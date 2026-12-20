@@ -1,0 +1,513 @@
+# 02 Architecture outline: Familiar for Mobile
+
+Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 4. Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
+SEC-/SR-, QA-, DI-, RD-, LC-, UX-, PM-, LS-), kept as planning inputs outside this repository. Settled choices and their
+evidence are in `07-decisions.md` (DEC-nn); epics in `04-epics.md` (E-nn); spikes in `06-spikes-raid.md` (SPK-nn).
+
+Conventions: **[U]** = unverified, to be closed by the named spike. Paths on the host are POSIX. "VSC" = `familiar-vscode`.
+
+## 1. Shape in one paragraph
+
+A Kotlin Multiplatform app (Android first, Compose UI) holds **one SSH connection per host** (key auth, LAN or
+Tailscale), multiplexed into at most 8 channels: a PTY per attached session (the real `claude attach`), exec channels
+for the session-state feed, transcript tails and the hook event tail, and one lazy SFTP subsystem for files and for
+writing signed decisions. On the host, the user's unmodified `claude` runs sessions as background sessions; a small
+POSIX `sh` hook package, installed globally after consent, turns approvals, questions and plan reviews into events in a
+spool and accepts only decisions signed by the phone's biometric-bound key. No backend, no relay, no remote push. Every prompt and every approval starts from a person (DEC-45). The
+only non-host network call is the update check against GitHub Releases (context.md §2, PM-12, SR-30).
+
+## 2. Component view
+
+```mermaid
+flowchart LR
+  subgraph Phone
+    UI[Compose UI]
+    Core[shared-core]
+    Host[shared-host ports]
+    Adp[adapter-claudecode]
+    Conn[Connection manager]
+    FGS[Foreground service]
+    Sec[Keystore and app lock]
+    Upd[Updater]
+  end
+  subgraph Computer
+    SSHD[OpenSSH server]
+    CLI[claude CLI and sessions]
+    Hook[familiar-hook sh]
+    Spool[Spool and lease]
+    Tx[Transcripts]
+    Files[Project files]
+  end
+  GH[GitHub Releases]
+  UI --> Core
+  Core --> Host
+  Adp --> Host
+  Host --> Conn
+  Conn -->|one SSH connection| SSHD
+  SSHD -->|PTY| CLI
+  SSHD -->|exec tails| Tx
+  SSHD -->|exec tail| Spool
+  SSHD -->|SFTP| Files
+  CLI -->|fires| Hook
+  Hook -->|events, decisions| Spool
+  FGS --> Conn
+  Sec --> Core
+  Upd -->|manifest, APK| GH
+```
+
+## 3. Module layout (AR-01, AR-02, AR-50, DI-48)
+
+| Module | Holds | May depend on | Must not |
+|---|---|---|---|
+| `shared-core` (KMP `commonMain`) | Models, ids, text helpers (port of VSC `model.js`, `ids.js`, `text.js`), new transcript parser, file-type detector and charset ladder, `ShellQuote`, `HostCommand` builder, connection and session state machines, notification `EventNormalizer` and `RuleEngine`, update-manifest verifier, decision-message builder, redactor | Kotlin stdlib, kotlinx (coroutines, serialization) | Import `java.*`, `android.*`, or any adapter |
+| `shared-host` (KMP) | Ports: `HostTransport`, `PtyChannel`, `ExecChannel`, `RemoteFs`, `Clock`, `SecretStore`, `Signer`, `KvStore`, `Notifier`, `AgentHost` + capability set | `shared-core` | Contain implementations |
+| `adapter-claudecode` (KMP) | `AgentHost` for Claude Code: command contract (§4.1), transcript source, hook protocol client, capability probes | `shared-core`, `shared-host` | Leak Claude Code names into UI strings or ids |
+| `androidApp` | Compose UI, SSH library adapter, Keystore `Signer`, FGS, notifications, SFTP adapter, PackageInstaller, WorkManager, Room/SQLDelight store | all above | Put business rules in ViewModels beyond mapping |
+| `host-package` (repo folder, shipped as an app asset) | `familiar-hook` (sh), `familiar-exec` (sh), `install.sh`, `uninstall.sh`, `host.json` manifest template | POSIX `sh`, coreutils, `ssh-keygen` | Parse JSON, need node/python |
+| `conformance/` (in this repo, `familiar-mobile/conformance/`; familiar-vscode consumes a pinned, SHA-256-verified copy; DEC-65) | Language-neutral golden corpus: `.jsonl` transcripts, argv cases, expected outputs; run by `node --test` (VSC) and Kotlin `commonTest` | none | Contain real user data (QA-02) |
+| `iosApp` (Later, E-34) | SwiftUI UI, Citadel/SwiftNIO SSH adapter, SwiftTerm, Keychain `Signer` | KMP framework of `shared-*` | Re-implement shared rules |
+
+Enforcement: `commonMain` has no JVM target dependency, so the compiler rejects `java.*`; an architecture test in CI
+checks the dependency direction (TE-02; tool chosen by `dependency-evaluation`, Konsist licence [U]); an `iosArm64`
+compile job in CI from M0 (TE-04, SPK-17) keeps the shared modules portable.
+
+### 3.1 Layers (owner engineering standards, `familiar-mobile/CLAUDE.md` §1)
+
+Dependencies point inward only: UI → presentation → domain → data → adapters. The adapters implement interfaces that
+the inner layers define.
+
+| Layer | Holds | Module | Must not |
+|---|---|---|---|
+| UI | Stateless Compose components; state and events as parameters (state hoisting); styling from design tokens only | `androidApp` (later `iosApp`) | Hold business state; hard-code colours, sizes or strings |
+| Presentation | State holders (ViewModels) exposing one immutable UI state and accepting events | `androidApp` | Call adapters directly |
+| Domain | Use cases, pure models, FSMs, parsers, host protocol, rules | `shared-core` | Import Android/JVM types or adapters |
+| Data | Repositories over the store, the host and the update source | `shared-host` interfaces, implementations in `androidApp` | Expose adapter types upward |
+| Adapters | SSH, SFTP, Keystore, notifications, FGS, file system, update installer, SQLite | `androidApp`, `adapter-claudecode` | Throw past their boundary (map to typed errors) |
+
+### 3.2 Patterns (named in every code review, enforced by TE-121)
+
+| Concern | Pattern | Where |
+|---|---|---|
+| Screens | Unidirectional data flow / MVVM: immutable UI state, events in, state out | every screen |
+| Host and agent access | Ports and adapters: `AgentHost`, `HostTransport`, `RemoteFs` … | §4, §15 |
+| Data access | Repository | profiles, sessions, approval log, settings |
+| Lifecycles | Explicit FSMs with sealed states, exhaustive `when` without `else` | connection (§6.1), session, hook lease and card (§5.3, §5.5), update (§10.3) |
+| Renderers and editors | Strategy, selected through a registry keyed by detected content type | §7 |
+| Streams | Kotlin `Flow`; cold by default, shared only when measured | feeds, tails, UI state |
+| Wiring | Constructor injection; manual DI baseline, alternative by `dependency-evaluation` | all modules |
+| Errors | Typed results with sealed error types; exceptions only at adapter boundaries, never swallowed | all layers |
+
+### 3.3 Every screen size (owner requirement 8, `familiar-mobile/CLAUDE.md` §8)
+
+| Concern | Design | Gate |
+|---|---|---|
+| Window state | Jetpack WindowManager supplies width class (compact < 600, medium 600-839, expanded 840-1199, large ≥ 1200 dp), height class and posture (flat, tabletop, book, hinge bounds) as one `WindowInfo` state passed down from the root; screens never query the window or the device type themselves | TE-154 architecture test, boundary widths ± 1 dp |
+| Layouts | Hand-built adaptive scaffold in M1 (DEC-63): bar at compact width, compact height (< 480 dp) or tabletop, where compact height wins; rail otherwise; Inbox + session list-detail from **840 dp** (E-07); readable width caps (720 dp chat and forms, 640 dp sheets); minimum window 300 × 360 dp; a separating fold aligns the pane divider to its bounds and no control sits in it (TE-156). Supporting panes, terminal beside chat and tabletop/book postures in M2 (E-36); `material3-adaptive` only if SPK-39 shows ≤ 1.0 MB APK and ≤ 3 MB PSS | TE-155: the screenshot matrix in `04-epics.md` (E-02), continuity scripts, fold postures |
+| Continuity | One activity handles size, layout, orientation, density and keyboard configuration changes itself (AR-53), so a fold recomposes instead of recreating; UI state lives in state holders plus SavedState (survives process death); connection and PTY live in the service scope; terminal size recomputed per change and SSH `window-change` sent only when columns or rows change, 150 ms after the last change; no orientation lock, no letterboxing | TE-157; TE-155 continuity scripts |
+| Input | Design-system primitives (TE-158, DEC-64): hardware Enter sends, Shift+Enter newline, swappable; focus order and a 3:1 focus ring; terminal focus sends keys to the PTY except Ctrl+Shift app shortcuts; hover, tooltips, right-click = long-press menu; 48 dp targets; **no shortcut ever approves a card** | TE-158 key-event tests; TE-155 keyboard and mouse journeys |
+
+## 4. Host contract
+
+### 4.1 Commands (AR-13, grounded in VSC; only documented CLI verbs)
+
+| Purpose | argv (`--` before free text) | Channel | Capability probe |
+|---|---|---|---|
+| List sessions | `claude agents --json --all` | exec, inside the feed loop (§6.2) | Array with `sessionId`, `state`, `cwd` |
+| New session | `claude --bg [--name <n>] -- <prompt>` in `<cwd>` | PTY when the folder may be untrusted (AR-49), else exec | Attach id parsed by `claude attach ([0-9a-f]{6,64})` |
+| Continue saved | `claude --resume <sessionId> --bg [--name <n>] [-- <prompt>]` | exec | as above |
+| Rename | `claude --resume <sessionId> --bg -- "/rename <name>"` | exec | M2 (E-23) |
+| Move to folder | `claude --resume <sessionId> --bg -- "/cd <folder>"` | exec | M2 (E-23) |
+| Open session | `claude attach <id>` | PTY | only to act (§6.4) |
+| Recent output | `claude logs <id>` | exec | |
+| Stop / restart / remove | `claude stop <id>`, `claude respawn <id>`, `claude rm <id>` (no own worktree) | exec | |
+| Version | `claude --version` | exec, once per connection | output format [U] |
+| Never used | `~/.claude/jobs/*/state.json` beyond optional summaries; credential store paths (SR-19) | n/a | n/a |
+
+### 4.2 Running commands without injection (AR-51, SR-21)
+
+1. Before the host package is installed: the exec request string is always the fixed `/bin/sh -s`; the script goes on
+   stdin; every argument is POSIX single-quoted by the one `ShellQuote` function in `shared-core`; an argument with NUL
+   is rejected. This parses the same under bash, zsh, fish and tcsh login shells.
+2. After install: exec `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/bin/familiar-exec` (absolute path resolved at install), which reads NUL-separated argv from stdin and `exec`s
+   it (no quoting at all). Its SHA-256 is in the host manifest check (§5.6).
+3. File I/O only through SFTP; no file content or secret in any argv (visible in `ps`).
+
+### 4.3 Discovery and compatibility (AR-14, AR-15, PM-37, PM-53, QA-07)
+
+- `claude` path: probe `command -v claude` in plain exec, then in `$SHELL -lc`, then known install dirs; store the
+  absolute path and the login-shell `PATH` in the host profile; later commands run as `env PATH=<stored> <abs> …`;
+  "Re-detect" and a manual override in the host screen (SPK-11).
+- Compatibility: `claude --version` for messages; **capability probes decide behaviour**. The app ships a
+  `knownGood` range and a floor = the oldest version on which the contract suite and SPK-01/SPK-02 pass (DEC-15).
+  Outside the range: warn, keep the terminal view working.
+- Host OS: Linux supported at M1; macOS "expected, untested"; Windows Later (E-29, SPK-33).
+
+## 5. Hook protocol (AR-17..AR-23, AR-52, SEC-16..SEC-21, SEC-58, DI-31, DI-32)
+
+### 5.1 Events and outputs
+
+| Need | Hook event and matcher | Blocking | Output the hook may print (only after a valid signature) |
+|---|---|---|---|
+| Tool approval | `PermissionRequest` | yes, only with a fresh lease | `decision.behavior` = `allow` or `deny`; **never** `updatedPermissions`; no `updatedInput` (SR-13) |
+| Question | `PreToolUse`, matcher `AskUserQuestion` | yes, only with a fresh lease | `permissionDecision: "allow"` + full `updatedInput` with `answers` |
+| Plan review | `PreToolUse`, matcher `ExitPlanMode` | yes, only with a fresh lease | `permissionDecision: "allow"` + `updatedInput`, or deny ("keep planning") |
+| State | `SessionStart`, `Stop`, `StopFailure`, `SessionEnd`, `Notification` | no (`async`) | nothing |
+
+Correlation: `PreToolUse` uses `tool_use_id`; `PermissionRequest` has none (F7), so the key is `session_id` + `tool_name`
++ SHA-256 of the raw stdin bytes. A matcher on `ExitPlanMode` changes `/plan` behaviour (`doc_hooks.md:2129`):
+accepted and documented (DEC-07).
+
+### 5.2 Files on the host
+
+| Path | Mode | Holds | Lifetime |
+|---|---|---|---|
+| `$XDG_RUNTIME_DIR/familiar/` (macOS: the state dir) | 0700, owner checked every run | `lease`, `nonce/<id>`, `payload/<id>` (raw stdin), `decision/<id>`, `cancel/<id>` | Payload deleted when the hook exits or after 1 h; if the dir is missing the hook makes no decision and never recreates it elsewhere (SR-15) |
+| `${XDG_STATE_HOME:-~/.local/state}/familiar/events.jsonl` | 0700/0600 | Metadata only: `v`, event id, kind, session id, nonce, input hash, decision, UTC time; never `tool_input` or text; lines < PIPE_BUF | 30 days or 50 MB |
+| `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/hooks/<bundleSha256>/` + `current` symlink | dir 0700, files 0500 | Immutable hook bundle versions; `current` flipped atomically (DI-31); the link and every target must resolve inside `familiar/`, otherwise the hook refuses | Previous version kept for rollback |
+| `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/bin/familiar-exec` | 0500 | Fixed argv helper (§4.2) | Until uninstall |
+| `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/host.json` | 0600 | `hookVersion`, `protocol`, file SHA-256s, `installedAt`, host id | Until uninstall |
+| `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/allowed_signers` | 0600 | Phone approval key (`namespaces="familiar-decision"`) and deny key (`namespaces="familiar-deny"`) per paired phone | Until unpaired |
+| `${XDG_CACHE_HOME:-~/.cache}/familiar/uploads/<sessionId>/` | 0700/0600 | Prompt attachments (E-24, M3) | 7 days or 200 MB |
+
+**Trust anchors in the protected path (DEC-52).** The documented outcomes per permission mode are: prompted in
+`default` and `acceptEdits`; routed to the classifier in `auto` and, per the docs, possibly in `plan`; denied in
+`dontAsk`; **allowed in `bypassPermissions`**; and a user may grant "allow edits in the config folder for this
+session" at a prompt. So a session in bypass mode, or one granted that permission, can change the anchors: the drift
+check (below) is the control for those cases, and the residual equals Claude Code's own for `settings.json` (RK-03).
+SPK-07 records every row.
+
+ Every host trust anchor (bundle, `current`, `familiar-exec`,
+`host.json`, `allowed_signers`) lives under `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/`, inside Claude Code's protected `.claude` directory:
+writes there are prompted in default and acceptEdits modes, sent to the classifier in auto, denied in dontAsk, and
+cannot be pre-approved by allow rules (https://code.claude.com/docs/en/permission-modes.md#protected-paths, read
+2026-12-21 by the owner-batch challenge and `sec-aspects`). `CLAUDE_CONFIG_DIR` is resolved once at install and absolute paths go
+into the hook entry in exec form. SPK-07 checks the protection per mode and that the anchors survive `claude update`
+and transcript cleanup. The spool and lease stay in `$XDG_RUNTIME_DIR` (above) because they change every 15 s.
+
+Files are created with `O_EXCL`/`O_NOFOLLOW` semantics (`set -C` and no-follow checks in `sh`), written tmp + rename.
+
+### 5.3 Lease (AR-18, SR-16, NFR-H1)
+
+The phone rewrites `lease` (expiry epoch inside) over SFTP every 15 s while connected. The hook blocks only when the
+lease is fresh; it then waits at most `W` (default 45 s; hook `timeout` = `W` + 15 s) for a decision. With no fresh
+lease it exits 0 with no output in ≤ 50 ms p95 (target; SR-16 sets 1 s as the hard ceiling). Every error path is
+"exit 0, no output", so Claude Code shows its normal dialog (fail-open, F8); never `onFailure: "block"`.
+
+### 5.4 Signed decision (AR-52, SR-11, SR-12, DEC-03)
+
+```mermaid
+sequenceDiagram
+  participant C as claude session
+  participant H as familiar-hook
+  participant P as Spool
+  participant A as App
+  C->>H: Event JSON on stdin
+  H->>H: Hash stdin while writing it once
+  H->>P: Payload copy, nonce, index line
+  H->>H: Lease fresh? else exit 0
+  P-->>A: Index line via exec tail
+  A->>P: SFTP read payload
+  A->>A: Parse, render card, biometric
+  A->>P: Signed decision, tmp then rename
+  H->>P: Read decision once
+  H->>H: Check with in-memory hash, nonce, expiry, host id
+  H->>H: ssh-keygen -Y verify
+  H-->>C: Decision JSON on stdout, exit 0
+```
+
+**Stdin hash.** The hook reads stdin exactly once and computes its SHA-256 while writing the payload copy
+(`tee "$payload" | sha256sum` or `shasum -a 256`), keeping the digest in a shell variable. It never reads
+`payload/<id>` back for verification. The payload file exists only so the phone can render the card; if a same-UID
+process swaps it, the phone signs the swapped bytes' hash, which differs from the in-memory digest, so no decision is
+made. Negative test (TE-24): payload replaced after write, phone signs the replacement ⇒ no decision.
+
+Signed message (SSHSIG) under `familiar-decision`: `v1 · sha256(raw stdin bytes) · nonce · host id · decision ·
+sha256(updatedInput) or "-" · sha256(decision stdout bytes) · expiry (≤ 120 s)`. Under `familiar-deny`: `v1 ·
+sha256(raw stdin bytes) · nonce · host id · "deny" · expiry`, with no stdout bytes. Keys and namespaces:
+
+| Key | Where | Auth | Namespace | What the hook prints after a valid signature |
+|---|---|---|---|---|
+| Approval key | Android Keystore, non-exportable | Biometric or device credential **per use** (SEC-03) | `familiar-decision` | The phone-signed stdout (allow, deny with reason, answers, plan approve, keep planning with feedback), only if a byte check finds no `updatedPermissions` (second control for SR-13) |
+| Deny key | Android Keystore, non-exportable | none (so Deny works from a notification without unlock) | `familiar-deny` | The signed token must be exactly `deny`; any other token fails verification and gives **no decision**. A `deny` token makes the hook print **its own fixed deny constant** for the event kind (`PermissionRequest` or `PreToolUse`; the kind is an argv of the installed hook command); any text is ignored; never an allow (DEC-04) |
+
+The hook checks the in-memory stdin digest, nonce single use, expiry and host id, runs
+`ssh-keygen -Y verify -f allowed_signers -I familiar-phone -n <namespace>`, and only then prints. One changed byte in
+stdin, a swapped payload file, nonce, namespace, host id or expiry, or a replayed nonce ⇒ no decision; a non-deny token
+signed with the deny key ⇒ no decision. Verification cost ≤ 100 ms p95 on the decision path only
+(NFR-H3, SPK-04).
+
+### 5.5 Races and lifecycle of a card (AR-22, UX-55)
+
+First writer wins at the hook. The card resolves to "Answered on computer" when the transcript shows the result, a
+`PostToolUse`/`PermissionDenied` record lands, or the hook stops waiting; the app writes `cancel/<id>`. When `W` ends
+the card becomes "Open in terminal". Behaviour of a late hook decision after a PC answer is SPK-01.
+
+### 5.6 Install, upgrade, uninstall (AR-23, DI-31, DI-32, SEC-17, SR-14, UX-13, PM-42)
+
+| Step | Rule |
+|---|---|
+| Consent | A screen lists exactly what changes (files, settings entries), with a dry-run preview; nothing is written before "Install" |
+| Backup | The config dir (`${CLAUDE_CONFIG_DIR:-~/.claude}`) is resolved once at install over the SSH session and compared with the login-shell value; a mismatch is shown in the host check and blocks install until the user picks one (test: the SSH session and the login shell export different `CLAUDE_CONFIG_DIR` values ⇒ mismatch shown, no write; equal values ⇒ no warning; TE-28). The phone reads `<config dir>/settings.json` only into memory to merge Familiar's entries: never written to app storage, logs, caches or diagnostics; the consent diff shows only Familiar's entries, and any `env` value or `apiKeyHelper` command in view is masked (canary test in TE-28). The backup `<config dir>/familiar/backup/settings.<UTC>.json` (0600) is written on the host before any edit and is never readable from the phone (TE-64); every later path uses the resolved dir |
+| Packaging | Local plugin if SPK-06 passes, else an atomic merge into user settings: read, add entries whose command path contains `familiar-hook`, write tmp + rename, refuse if the file changed between read and rename |
+| Paths | Absolute paths in exec form; bundle dir 0700, files 0500; SHA-256 recorded in `host.json` |
+| Drift | Trust anchors: every bundle file, the `current` symlink target (`readlink`), `familiar-exec`, `allowed_signers`, `host.json`, and the Familiar entries in `<config dir>/settings.json`. One `familiar-exec` call hashes all of them (about 6 small files) on connect, **before every approval signature** and on every lease write. Any mismatch blocks cards and signatures for that host and offers reinstall. Second control after the protected path (DEC-52); detection, not prevention |
+| Versioning | Every event carries `"v": <protocol>`; the app supports protocol N and N-1; every hook upgrade asks consent per host, showing the diff (AR-41) |
+| Uninstall | Removes our entries only, verifies the result, keeps the backup; one tap from host settings |
+| Several phones | `allowed_signers` holds one approval line and one deny line per paired phone, each with a device comment. Pairing another phone shows "New phone paired: <comment>, <fingerprint>" on the existing phones; the drift baseline updates only after the user confirms; reinstall writes only the signer lines the user confirms by fingerprint (TE-161) |
+| Session scope | Hooks take effect in sessions started after install [U]; the UI says "restart session to enable cards" |
+| Fallback | User declines the global install: per-session `--settings` for sessions the phone starts (AR-48); otherwise terminal view |
+
+Rollback: flip `current` to the previous bundle, or uninstall, which restores Claude Code's normal dialogs at once.
+
+### 5.7 Remote process lifecycle (owner standards §6)
+
+Every command the phone starts on the host runs through one wrapper (TE-20): its own process group (`setsid` where
+present, else `set -m` job control in `sh`), a timeout per command class (probes 10 s, search 30 s, feed loop and
+tails unbounded but bound to the channel), and a trap that kills the group when stdin (the channel) closes or the phone
+disconnects. No orphan `tail -F`, feed loop or search survives a disconnect. The hook exits within NFR-H1 (no lease)
+or `W` + 15 s (waiting). The fake host asserts zero leftover processes after every integration test and after a forced
+disconnect (TE-132).
+
+## 6. Connection, sessions and transcripts
+
+### 6.1 Connection manager (AR-06..AR-09, AR-12, SEC-09..SEC-11, UX-14, UX-15)
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Connecting
+  Connecting --> Authenticating
+  Authenticating --> Ready
+  Ready --> Degraded
+  Degraded --> Ready
+  Degraded --> Backoff
+  Connecting --> Backoff
+  Backoff --> Connecting
+  Ready --> Suspended
+  Suspended --> Connecting
+  Ready --> Idle
+```
+
+| Rule | Value |
+|---|---|
+| Topology | One SSH connection per host; channels: 1 PTY per attached session, exec for feeds and tails, 1 lazy SFTP |
+| Channel cap | 8 per connection (sshd `MaxSessions` default 10, F13); priority PTY > event tail > state feed > visible-session tails > SFTP > search; evict least-recently-viewed tail; "channel limit reached" is a diagnostic |
+| Keepalive | `keepalive@openssh.com` every 15 s foreground, 30 s background; dead after 3 missed keepalives (NFR-A3) |
+| Reconnect | On `NetworkCallback` loss/gain reconnect at once; else backoff with full jitter 1 s → 60 s; resume PTY, tails from stored offsets, event tail from offset |
+| Suspended | Explicit state for iOS and process death; everything is rebuilt from host offsets and spool |
+| Auth | Per-device SSH key in Keystore (not auth-bound, so background reconnect works while locked); host key pinned on first use with fingerprint, hard stop on change, no bypass (SR-04); strict KEX, no ssh-rsa SHA-1 or CBC (SR-05); no agent, port or X11 forwarding code path (SR-06) |
+| Library | ConnectBot sshlib or sshj, chosen by SPK-03 |
+| Bulk transfer | Same connection; a second "bulk" connection only if SPK-09 shows head-of-line blocking |
+
+### 6.2 Session-state feed (AR-11, F4)
+
+One long exec channel runs a host loop (via `familiar-exec`) that calls `claude agents --json --all` every 15 s
+foreground / 60 s background and prints a line only when the output hash changes; hook state events in the spool give
+sub-second wakeups; a 60 s reconciliation covers hosts without hooks. Host CPU ≤ 0.5 % of one core (NFR-H2).
+
+### 6.3 Transcript (AR-24..AR-26, AR-05, F1, F11)
+
+| Concern | Design |
+|---|---|
+| Open | SFTP ranged reads backwards in 256 KiB chunks; drop the partial first line; render the last N turns; "load earlier" |
+| Live | `tail -c +<offset> -F <file>` on exec; commit the offset after the last complete `\n` |
+| Replaced file | On reconnect compare SFTP size and a 4 KiB head fingerprint; reload the tail window if changed |
+| Path | Resolved from `agents --json` `cwd` + `sessionId` on every feed change (handles `/cd`, forks) |
+| Parser | New, tolerant: known record types typed, unknown records as a collapsed "unsupported item" chip, unknown fields kept, compatibility table per CLI version; sidechains as a subagent chip; compaction as a divider; 1 MiB per-line render cap; O(new bytes), memory O(window) |
+| Lag | The transcript may lag the PTY (F11); the PTY is the truth for "now" |
+| At rest | No transcript on disk in M1 (SR-44, DEC-11); memory window cache only |
+
+### 6.4 Ownership and attach policy (AR-47, PM-23, UX-32, UX-33)
+
+Read the transcript without attaching. Attach (PTY) only to send, interrupt, use the dialog fallback or open the
+terminal. A session open in a VS Code panel or attached elsewhere (detected by `agents --json` + a host `ps` table, as
+VSC does) is read-only on the phone with a banner; the phone never stops another client. Concurrent attach is SPK-02.
+
+### 6.5 Composer (SEC-31, SR-20, UX-36)
+
+Text is typed into the PTY as one bracketed paste + Enter after stripping C0/C1 controls except LF and TAB. `/` and
+`@` are typed as text. Bubble states Sending → Queued → Sent (seen in transcript) → Not sent; offline outbox until the
+text reaches the PTY. Password prompts use a secret field that writes only to the PTY (SR-35).
+
+## 7. Files (AR-27..AR-31, RD-01..RD-40, SEC-24..SEC-30, SEC-35, SEC-36)
+
+| Concern | Design |
+|---|---|
+| Transport | SFTP for list/stat/read/write/rename; exec accelerators (`git ls-files -co --exclude-standard`, `rg`, `sha256sum`) only after a capability probe (RD Q5 b) |
+| Listing | `git ls-files` in repos with a "show ignored" toggle, else paginated readdir (500 per page); symlink loop guard; locked entries shown |
+| Detection | Phone-side, first 64 KiB: in-house magic-byte table, NUL ratio and UTF-8 validity, charset ladder (BOM → UTF-8 → UTF-16 heuristics → platform detector [U] → Latin-1 read-only); extension only as tiebreaker; most restrictive renderer for polyglots (SR-25) |
+| Caps | Text view range-read and virtualised (any size); highlight ≤ 1 MiB; **edit ≤ 256 KiB** (read-only above, DEC-12); Markdown ≤ 1 MiB; HTML preview ≤ 2 MiB; CSV edit ≤ 5 MB; image decode bounds first, reject > 50 MP; hex of the first 64 KiB for unknown binaries |
+| Decoding | Every native decode of untrusted bytes (images from M1; PDF, media thumbnails, notebook PNG from M3) runs in an on-demand `android:isolatedProcess` service behind `ImageDecoderPort` (SR-45, DEC-55, TE-140): input only as a size-capped `ParcelFileDescriptor` or `SharedMemory`, bounds first, > 50 MP rejected in the service, 5 s decode limit, dimensions re-validated in the app, service unbinds after idle (0 idle memory; cost measured by SPK-37) |
+| HTML/SVG | WebView with JavaScript off, network blocked, file/content access off, no JS interface, every request intercepted and denied, navigation blocked (SR-22); no "allow scripts" toggle (DEC-13) |
+| Markdown | Native renderer, raw HTML as text, no remote images (SR-23) |
+| Save | Precondition size + mtime + SHA-256 at open; re-check before save; conflict sheet on change; temp file in the same dir, `fsync@openssh.com`, copy mode bits, `posix-rename@openssh.com` (SPK-26); encoding, BOM, EOL and final newline preserved |
+| Scope | Config-dir allowlist (SR-19): inside the config dir only `projects/**` (transcripts) and `familiar/**` **except `familiar/backup/**`** are readable; everything else there is refused in list, preview, transfer and search; `~/.claude.json` and `<config dir>/.claude.json` are refused by name (account details, MCP configuration); matched on the host-side `realpath` after resolving symlinks and `..`, for both the resolved and the default config dir (TE-64); ask before following a symlink outside the project (SR-28) |
+| Leaving the app | Only "Save a copy" through the system picker (DEC-14); no `ACTION_VIEW`, no share sheet through M3 |
+
+## 8. Phone data, keys and lock (AR-32..AR-34, SEC-01..SEC-08, SEC-39..SEC-44, SEC-57)
+
+| Item | Design |
+|---|---|
+| Store | One DB (Room KMP or SQLDelight, chosen in E-01 by `dependency-evaluation`) for profiles, session cache, offsets, events, notification log, approval log; DataStore for settings |
+| Keys | SSH key (no user auth), approval key (auth per use), deny key (no auth, deny-only); all generated in Keystore, non-exportable; algorithm per minSdk (Ed25519 on API 33+ subject to the Android 13-16 alias bug, else ECDSA P-256; SPK-03); **no private-key import or export in M0-M3** (DEC-10; import is E-41, Later) |
+| Pairing | `authorized_keys` line with `restrict,pty` and a device/date comment (SR-03); optional one-time password bootstrap that appends it, host key pinned first, password never stored (DEC-09, SEC-06) |
+| App lock | BiometricPrompt (strong or device credential), on by default, 5 min grace (SR-07); every approval needs its own biometric |
+| Screens | FLAG_SECURE always on approval cards and secret fields; a setting (default off) for chat, terminal, preview (DEC-05); recents screenshot off on API 33+ |
+| Backup | `allowBackup=false`, `dataExtractionRules` exclude all (SR-08) |
+| Caches | Under `cacheDir`: previews 100 MB LRU, thumbnails 20 MB, logs 5 MB ring (≤ 1 MiB per SR-31 for the redacted ring); transcript memory only in M1 |
+| Other | Sensitive clipboard flag + 60 s clear (SR-33); no-personalised-learning IME flag (SR-34); obscured-touch filter on approval screens (SR-36); only the launcher activity exported (SR-37); permission allowlist checked in CI (SR-38) |
+
+## 9. Notifications and background (AR-36..AR-38, SEC-14, SEC-46, UX-57..UX-64)
+
+Pipeline: spool events + feed diffs + end-of-turn → `EventNormalizer` → dedupe by event id, coalesce per session 5 s →
+`RuleEngine` (per host/session mute, kinds needs-input/approval/completed/failed) → `Notifier` (channels:
+Approvals high, Completed default, Connection low/ongoing). Approval notifications carry **Deny** (deny key, no unlock)
+and **Open** (unlock → app lock → full card); never Allow (SR-09). The FGS type is `specialUse` with a subtype
+explanation, started only from a user action, kept while a session is working or waiting plus 10 min (default policy B,
+DEC-16), never at boot, `onTimeout` handled. Doze survival and OEM killers are SPK-08.
+
+## 10. Update pipeline (DI-01..DI-44, SEC-47..SEC-51, SR-39..SR-41, PM-44..PM-48)
+
+### 10.1 Release
+
+```mermaid
+sequenceDiagram
+  participant O as Owner
+  participant G as GitHub
+  participant B as Build job
+  participant V as Verify job
+  participant T as Offline signing keys
+  O->>G: Push tag v*
+  G->>B: Build unsigned APK, SBOM, tests
+  G->>V: Rebuild on second runner, compare
+  B->>G: Attest unsigned APK and SBOM
+  O->>G: Download unsigned APK and attestation
+  O->>O: Verify attestation repo, workflow, commit, digest
+  O->>T: Sign APK and manifest offline
+  O->>G: Upload signed APK and update.json
+  G->>G: Publish immutable release
+```
+
+Two offline keys (DEC-21, DI-19): the **APK signing key** (an algorithm `apksigner` supports) and a separate
+**Ed25519 manifest key**, each generated offline and kept in 2 encrypted offline backups. The second-runner rebuild
+runs in the same CI trust domain, so it is a consistency check, not independent evidence; the owner's script (TE-72)
+therefore verifies the attestation against this repository, the signer workflow file and the tag's commit, and checks
+that commit equals the tag the owner reviewed. The owner first installs the exact signed build on the
+owner's own phone (local-deploy-first rule), then publishes.
+
+### 10.2 Manifest `update.json` (signed, DEC-17)
+
+| Field | Meaning |
+|---|---|
+| `schema`, `channel` | Format version; channel `stable`, `pre` (GitHub pre-releases for acceptance demos; DEC-66) or `beta` (the separate beta package, DEC-38). **One acceptance rule:** a build accepts a manifest only if its channel is in the build's accepted set: the stable package accepts `stable` always and `pre` only while Settings → "Receive pre-releases" is on; the beta package accepts `beta`. With `pre` on, the app fetches and verifies the stable manifest too and applies the union of both `blocked[]` lists and either manifest's `halt`. A manifest whose APK package differs from the running app is refused (TE-75) |
+| `versionCode`, `versionName`, `minSdk` | Target release |
+| `apk.url`, `apk.size`, `apk.sha256`, `apk.signerCertSha256` | Download and checks; `signerCertSha256` must equal one pin **embedded in the app**; the manifest can never add a pin |
+| `issuedAt`, `validUntil` | `validUntil` ≤ issuedAt + 90 days; expired = staleness warning, never a block; a stale manifest still allows install of a newer verified APK |
+| `halt` | `true` stops all installs until a later manifest clears it; precedence `halt` > `blocked[]` > normal |
+| `blocked[]` | versionCodes known bad; running one triggers an urgent update prompt |
+| `notesUrl` | Release notes |
+| `signature` | Detached Ed25519 signature by the manifest key; the app embeds the manifest key set {current, next} for rotation (TE-100 drill); format chosen in E-17 (SPK-36) |
+
+### 10.3 On the phone
+
+Update FSM (sealed states): Idle → Checking → Downloading → Verified → WaitingForSafeMoment → Installing → Done, or
+Failed(typed reason). "Updater enabled" is a persisted setting whose default comes from the build flavour (GitHub flavour:
+on, disclosed in onboarding and the privacy notice, with a switch; DEC-35, DEC-61). The app holds an ordered list of
+manifest URLs (one entry, GitHub, until a mirror is approved; DEC-57) and tries them in order; every manifest is
+verified the same way. Check at launch and daily (WorkManager, `If-None-Match`); verify the manifest signature against
+the embedded key set, `halt`, `validUntil`, higher `versionCode`, `blocked[]`; download resumably (Range/If-Range;
+Wi-Fi only by default); verify SHA-256 and the embedded signer pin; wait until no approval card is pending and no
+draft is unsent; open a `PackageInstaller` session that needs **at most one system confirmation** (SR-40; never silent
+through M3); after `MY_PACKAGE_REPLACED` restart the FGS, reconnect, check the host hook protocol. Rollback = forward
+hotfix plus `blocked[]`/`halt` (Android refuses downgrades). Silent install stays designed but off until reproducible
+builds and a hardware-held key are proven (SR-47, SR-48).
+
+## 11. Observability without a backend (AR-40, PM-34..PM-36, SR-31)
+
+Structured local log ring (JSON lines, UTC, correlation ids per connection, channel and event), host hook log (1 MB
+ring), on-device usage counters (PM-35), `ApplicationExitInfo` reasons, and a user-initiated "Export diagnostics" zip
+(≤ 2 MB, delivered through "Save a copy") with versions, probe results and the last 1,000 redacted lines: no prompt
+text, file content or tool input; paths hashed; host names as aliases; token shapes masked; no logcat in release builds.
+
+## 12. NFR budget: the only budget table in the plan
+
+Other files cite these IDs; where a file restates a number for readability it must equal this table. **Target** is the
+design goal; **Hard cap** is the gate that fails a change on the real reference device (TE-81, TE-133). Both columns
+use the same conditions as the Attribute column. Once SPK-16 gives a stable baseline, each gate freezes at measured
+baseline + 10 % or the hard cap, whichever is lower (DEC-18). Numbers marked [U] are confirmed by the named spike on
+the reference device (the owner's phone, read on M0 day 1; DEC-51).
+
+| ID | Attribute | Target | Hard cap | Measured by |
+|---|---|---|---|---|
+| NFR-P1 | Cold start to host list | ≤ 500 ms median | ≤ 800 ms p95 | Macrobenchmark `StartupTimingMetric`, baseline profile |
+| NFR-P2 | Tap session to first chat render (connected, LAN) | ≤ 1.0 s p50 | ≤ 2.0 s p95 | Trace sections, 30 runs |
+| NFR-P3 | Same with a 50 MB transcript | ≤ 1.0 s p50 | ≤ 2.0 s p95 | SPK-10 synthetic transcript |
+| NFR-P4 | Cold connect to first exec, p50 (LAN; Tailscale over LTE) | ≤ 1.5 s LAN; ≤ 2.0 s Tailscale over LTE [U] | ≤ 2.0 s LAN; ≤ 3.0 s Tailscale over LTE [U] | Connection-manager phase timestamps |
+| NFR-P5 | Host event to approval notification | ≤ 2 s p95 awake | ≤ 10 s p95 in Doze with FGS [U, SPK-08] | Host `ts` vs `Notification.when`, clock offset per connection |
+| NFR-P6 | PTY echo during a 50 MB download | ≤ 100 ms p95 | ≤ 150 ms p95 | SPK-09 |
+| NFR-P7 | Transcript write on the host to render on the phone (connected, awake) | ≤ 1 s p95 | ≤ 2 s p95 | Host write timestamp vs render trace, 30 samples |
+| NFR-P8 | Hook event written to approval card shown (connected, awake) | ≤ 1 s p95 | ≤ 2 s p95 | Spool `ts` vs card first frame |
+| NFR-P9 | Signed decision written to tool run started on the host | ≤ 2 s p95 | ≤ 5 s p95 | Decision file mtime vs `PostToolUse` timestamp |
+| NFR-R1 | Foreground RAM, one session attached | ≤ 80 MB PSS | ≤ 120 MB PSS | `dumpsys meminfo` after 5 min |
+| NFR-R2 | Background RAM with FGS, 3 watched sessions | ≤ 40 MB PSS | ≤ 45 MB PSS | same, 10 min after backgrounding |
+| NFR-R3 | Background idle CPU with FGS | ≤ 0.5 % over 10 min | ≤ 1 % over 10 min | `dumpsys cpuinfo` sampling |
+| NFR-R4 | Battery with FGS, screen off (idle connected; one working session) | ≤ 0.7 %/h idle; ≤ 1.5 %/h working [U] | ≤ 1.0 %/h idle; ≤ 2 %/h working [U] | `batterystats`, 2 h runs |
+| NFR-R5 | Background network when idle | ≤ 50 KB/h | ≤ 100 KB/h | `dumpsys netstats` per UID |
+| NFR-R6 | Frames while chat streams 20 lines/s | P90 ≤ 12 ms, P99 ≤ 20 ms, janky ≤ 1 % | P90 ≤ 16 ms, P99 ≤ 32 ms, janky ≤ 2 % | `FrameTimingMetric` with fake-host stream |
+| NFR-R7 | APK size | ≤ 12 MB per-ABI download (DEC-19) | ≤ 15 MB per-ABI | `apkanalyzer` in CI (TE-74) |
+| NFR-R8 | List scroll frames (Inbox, file lists, CSV grid, diffs) | P90 ≤ 16 ms | P99 ≤ 32 ms, janky ≤ 2 % | `FrameTimingMetric`, scripted fling |
+| NFR-R9 | Editor keystroke-to-frame at 256 KiB | ≤ 33 ms p95 | ≤ 50 ms p95 | SPK-25 method |
+| NFR-R10 | Widest layout (1280 dp, two panes, one session attached) | RAM and frames within NFR-R1 and NFR-R6 targets | within NFR-R1 and NFR-R6 hard caps | TE-155 widest-layout check |
+| NFR-H1 | Hook overhead, no lease | ≤ 50 ms p95 | ≤ 1 s (SR-16) | 100 invocations on the owner's workstation (SPK-05) |
+| NFR-H2 | Host CPU of the feed loop | ≤ 0.25 % of one core | ≤ 0.5 % of one core | `pidstat`, 10 min |
+| NFR-H3 | Hook decision path | ≤ 50 ms p95 | ≤ 100 ms p95 | SPK-04 |
+| NFR-A1 | Event delivery | 0 lost metadata records across disconnects ≤ 30 days | same | Fault-injection suite |
+| NFR-A2 | Reconnect after network change | Ready ≤ 2 s p50 | Ready ≤ 5 s p95 | SPK-08 |
+| NFR-A3 | Dead-link detection | 3 missed keepalives | ≤ 45 s foreground, ≤ 90 s background | Toxiproxy half-open cut (TE-09) |
+| NFR-S1 | Save safety | 0 torn writes; 100 % conflicts detected | same | 200-iteration concurrent-writer test |
+| NFR-O1 | Logs | ≤ 5 MB ring, export ≤ 2 MB | 0 secrets in exports | `sensitive-data-scan` patterns on exports |
+| NFR-D1 | Mobile data watching one active session | ≤ 2 MB/h | ≤ 5 MB/h | on-device per-host counter |
+
+## 13. Test strategy (QA §2, QA-01..QA-37)
+
+| Level | Covers | Runs |
+|---|---|---|
+| Static | format, lint, warnings as errors, complexity, licence and dependency records, pinned action SHAs, `iosArm64` compile, APK size, 16 KB alignment, permission allowlist (TE-119, TE-122, TE-74) | every task |
+| Unit (shared) | parser, state mapping, detector, encoding/EOL, `ShellQuote` fuzz, manifest verifier, decision builder, escape filter, redactor; productised corpora (TE-129); coverage gate (TE-123) | end of epic |
+| Unit (Android) + Compose UI | ViewModels, services, every screen state at 3 font scales, RTL, dark (TE-128); the screenshot matrix (TE-155: shared width set, 304 goldens at M1, 384 at M2) | changed screens on PR, all nightly; end of epic |
+| Integration | SSH client vs 3 pinned sshd versions + extended `fake-claude.js` and fake attach TUI (TE-07); canary/proxy (TE-125); fake update server (TE-126); zero leftover processes (TE-132) | end of epic |
+| Contract | `agents --json` and hook payloads vs pinned real `claude` floor and latest; docs watch; stub drift (TE-130) | nightly, standing |
+| E2E | 5 journeys on emulators at API 33/34/36 (DEC-51) with phone, foldable and tablet profiles (TE-10), Toxiproxy chaos and Doze variants; resize/fold and keyboard/mouse journeys (TE-155) | end of epic for its journey; nightly matrix |
+| Device | start, frames, PSS, battery, 60 min screen off, OEM, IME, TalkBack | release gate on the reference device, run from the owner's workstation (TE-133) |
+| Security | escape corpus, hostile HTML/SVG canary, spoofed cards, payload swap, deny-key misuse, secret canary, update tamper | end of the owning epic; repeated at the release gate |
+
+## 14. iOS-readiness rules (AR-42, DI-46..DI-48, RD-39, E-34)
+
+1. No Android or JVM type in `shared-core`/`shared-host`; `iosArm64` compile in CI from M0 (TE-04).
+2. Android FGS is an optimisation, not a correctness dependency: every state is rebuildable from host offsets, the
+   spool and the feed after `Suspended`.
+3. Signing, secrets, notifications, file picking and installing updates are ports; the iOS app supplies Keychain
+   (Secure Enclave P-256 for the approval key), local notifications, and no updater (App Store/TestFlight, DEC-20).
+4. Approval notifications on iOS while backgrounded are a documented limitation without remote push (follows from
+   "no backend, no push"; DEC-62).
+5. UI strings, layouts and icons are not shared; copy keys are (E-26).
+
+## 15. Agent-adapter seam (AR-50; second adapter is Later, E-35)
+
+M0 builds only the seam (TE-03, TE-23; 0.5 – 1 ideal day): `AgentHost` in `shared-host` with `listSessions`,
+`attach`, `transcriptSource` + parser, `approvalChannel`, `sendMessage`, `stop`/`remove`/`resume`, and a capability
+set (`jsonSessionList`, `queueMessage`, `approvalHooks`, `transcriptFormat`). Identifiers (modules, packages, classes,
+resource ids) never name an agent; user-visible copy such as "works with Claude Code" comes from strings supplied by
+the adapter (LC-29). One implementation, `adapter-claudecode`, holds the §4.1 contract and its conformance corpus. A
+second adapter is E-35 with its own spike (Codex CLI has no documented JSON session list, AR-50) and is gated by
+DEC-45 and counsel L-03.
+
+## 16. Rollback by component
+
+| Component | Rollback |
+|---|---|
+| Host hooks | Flip `current` to the previous bundle, or uninstall (restores normal dialogs at once); settings backup kept |
+| App release | Forward hotfix + `blocked[]` in the manifest; no downgrade on Android |
+| Manifest | Re-publish the previous signed manifest with a new `issuedAt` (signature valid, versionCode check prevents downgrade) |
+| Phone data migrations | Versioned DB migrations with tested down paths before each release; profiles and keys never migrated off-device |
+| Shared corpus | Pinned by commit in both repos; a corpus change lands with both runners green |

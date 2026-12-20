@@ -1,0 +1,23 @@
+# Local agent memory and scratch (never committed)
+.claude/agent-memory/
+**/.claude/agent-memory/
+.cache/
+trash/
+
+# Secrets and signing material
+.env
+*.jks
+*.keystore
+*.p12
+local.properties
+
+# Build output
+build/
+.gradle/
+*.apk
+*.aab
+*.ipa
+
+# Python bytecode
+__pycache__/
+*.pyc
