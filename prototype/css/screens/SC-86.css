@@ -1,0 +1,6 @@
+/* SC-86: every selector must start with [data-screen="SC-86"]. */
+[data-screen="SC-86"] .sc86__list { margin: 0; padding: 0; list-style: none; }
+[data-screen="SC-86"] .fam-row { border-radius: 0; }
+[data-screen="SC-86"] .fam-row__title,
+[data-screen="SC-86"] .fam-row__subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-screen="SC-86"] .fam-row__trail { flex: none; }

@@ -1,0 +1,51 @@
+/* SC-09 Sessions. Every selector starts with [data-screen="SC-09"]. Tokens only. */
+[data-screen="SC-09"] { position: relative; }
+
+/* Status strip: one line, 32 dp, inside the list scroller (b01's noticeHost), so it scrolls with the list. */
+[data-screen="SC-09"] .sc09-status {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  min-height: 2rem;
+  padding: 0 var(--fam-space-4);
+  border-bottom: 1px solid var(--fam-border);
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+}
+[data-screen="SC-09"] .sc09-status[hidden] { display: none; }
+[data-screen="SC-09"] .sc09-status[data-tone="stale"] { color: var(--fam-warning); }
+[data-screen="SC-09"] .sc09-status__text { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+
+/* One vertical scroller per pane: the body does not scroll; b01's list (.fam-sb__list) is the only scroller. */
+[data-screen="SC-09"] .fam-body { display: flex; flex-direction: column; overflow: hidden; }
+[data-screen="SC-09"] .sc09-host { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+[data-screen="SC-09"] .sc09-host > .fam-sb { flex: 1 1 auto; min-height: 0; }
+
+[data-screen="SC-09"] .sc09-panel { flex: 1 1 auto; min-height: 0; padding: var(--fam-space-4); overflow-y: auto; }
+[data-screen="SC-09"] .sc09-panel[hidden],
+[data-screen="SC-09"] .sc09-host[hidden] { display: none; }
+
+/* In the 64 dp rail only b01's rail is drawn. */
+[data-screen="SC-09"][data-sidebar-mode="rail"] .sc09-status,
+[data-screen="SC-09"][data-sidebar-mode="rail"] .fam-sysbanner-stack,
+[data-screen="SC-09"][data-sidebar-mode="rail"] .sc09-panel { display: none; }
+
+/* Pull to refresh: the helper sets --ptr-pull (px) and data-ptr. */
+[data-screen="SC-09"] .sc09-ptr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--ptr-pull, 0);
+  overflow: hidden;
+  color: var(--fam-fg-muted);
+  transition: height var(--fam-dur-fast) var(--fam-ease);
+}
+[data-screen="SC-09"] .sc09-ptr[data-ptr="pulling"] { transition: none; }
+[data-screen="SC-09"] .sc09-ptr[data-ptr="ready"] { transition: none; color: var(--fam-accent); }
+[data-screen="SC-09"] .sc09-ptr-icon { display: inline-flex; transition: transform var(--fam-dur-fast) var(--fam-ease); }
+[data-screen="SC-09"] .sc09-ptr[data-ptr="ready"] .sc09-ptr-icon { transform: rotate(180deg); }
+[data-screen="SC-09"] .sc09-ptr[data-ptr="refreshing"] .sc09-ptr-icon { animation: sc09-spin 1s linear infinite; }
+@keyframes sc09-spin { to { transform: rotate(360deg); } }
+.fam-app[data-reduced-motion="true"] [data-screen="SC-09"] .sc09-ptr-icon { animation: none; }
+

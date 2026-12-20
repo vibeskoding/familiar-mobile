@@ -1,0 +1,18 @@
+/* Page chrome: stage, device frame, status bar, navigation. */
+.fam-page { display: flex; height: 100vh; min-height: 0; }
+.fam-panel-host { flex: none; width: 320px; max-width: 40vw; overflow: auto; background: var(--fam-bg); border-right: 1px solid var(--fam-border); }
+.fam-stage { flex: 1; min-width: 0; display: flex; align-items: flex-start; justify-content: center; overflow: auto; padding: 24px; }
+.fam-device-wrap { flex: none; position: relative; }
+.fam-device { position: absolute; left: 0; top: 0; transform-origin: top left; padding: 12px; background: #111; border-radius: 28px; box-shadow: var(--fam-elevation-3); display: flex; flex-direction: column; }
+.fam-device[data-focused="false"] { filter: saturate(0.5) brightness(0.9); }
+.fam-statusbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 24px; padding: 0 12px; background: #111; color: #f2f2f2; font: 600 12px/24px system-ui, sans-serif; }
+.fam-statusbar__icons { flex: 1; display: flex; gap: 6px; min-width: 0; }
+.fam-statusbar__sys { display: inline-flex; gap: 4px; }
+.fam-resize { position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px; cursor: nwse-resize; display: none; background: linear-gradient(135deg, transparent 50%, #888 50%); }
+.fam-device-wrap[data-preset="desktop"] .fam-resize { display: block; }
+.fam-device .fam-app { border-radius: 4px; }
+
+.fam-debug { position: fixed; right: 8px; bottom: 8px; width: 380px; max-height: 60vh; overflow: auto; background: var(--fam-bg); color: var(--fam-fg); border: 1px solid var(--fam-border); border-radius: 8px; padding: 12px; font: 12px/1.4 var(--fam-font-mono); z-index: 1000; }
+.fam-debug h2 { font-size: 13px; margin-bottom: 6px; }
+.fam-debug__list { columns: 2; margin-top: 6px; }
+.fam-debug__list .is-placeholder { color: var(--fam-fg-muted); }

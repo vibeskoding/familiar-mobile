@@ -1,0 +1,5 @@
+/* SC-13 Trust this folder: every selector starts with [data-screen="SC-13"]. Tokens only. */
+[data-screen="SC-13"][data-away="true"] { display: none; }
+[data-screen="SC-13"] .sc13-path { display: inline-block; max-width: 100%; vertical-align: bottom; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--fam-font-mono); font-size: var(--fam-text-md); padding: 0 var(--fam-space-1); border-radius: var(--fam-radius-sm); background: var(--fam-surface); }
+/* Full screen: no sheet border, so the wizard inset is exactly the frame inset. */
+[data-screen="SC-13"][data-presentation="fullscreen"] { border: 0; }

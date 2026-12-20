@@ -1,0 +1,39 @@
+/* chat-05: session app bar (owner b09-chat-screen). Redesign R1 addendum B: icon toggles, no tab row. Tokens only. */
+.chat05-bullet { margin-inline: var(--fam-space-1); vertical-align: middle; }
+
+/* P1: ghost icon buttons, 32 dp visual, no boxes (a pressed toggle gets a tint only); the pseudo-element extends the hit area
+   to 48 dp on touch and 40 dp with a pointer, never the look. */
+.chat05-bar { --chat05-visual: var(--fam-ibtn, 2rem); --chat05-hit: var(--fam-ibtn-hit, 3rem); }
+@media (pointer: fine) { .chat05-bar { --chat05-hit: 2.5rem; } }
+.chat05-toggle {
+  position: relative; width: var(--chat05-visual); height: var(--chat05-visual); min-width: 0; min-height: 0; padding: 0;
+  border: 0; background: none; border-radius: var(--fam-radius-md);
+}
+.chat05-toggle::after { content: ""; position: absolute; inset: calc((var(--chat05-hit) - var(--chat05-visual)) / -2); }
+.chat05-toggle:hover { background: var(--fam-surface-2); }
+.chat05-toggle.is-toggled { background: var(--fam-tint-accent, color-mix(in srgb, var(--fam-accent) 8%, transparent)); color: var(--fam-accent); }
+/* Gap = hit minus visual, so neighbouring hit areas abut and never overlap. */
+.chat05-bar .fam-appbar__actions { gap: calc(var(--chat05-hit) - var(--chat05-visual)); padding-inline-end: var(--fam-space-1); }
+
+.chat05-bar .fam-appbar__title { font-size: 0.9375rem; font-weight: 600; line-height: 1.25; }
+.fam-app[data-size="compact"] .chat05-bar .fam-appbar__subtitle { display: none; }
+.fam-app:not([data-size="compact"]) .chat05-bar .fam-appbar__title { flex: 0 1 auto; min-width: 0; }
+.fam-app:not([data-size="compact"]) .chat05-bar .fam-appbar__subtitle { flex: 1 1 0; min-width: 0; font-size: var(--fam-text-sm); }
+
+/* Support pane header: one 40 dp row. */
+.chat05-bar--pane { min-height: 2.5rem; }
+.chat05-bar--pane .fam-appbar__title { font-size: var(--fam-text-md); }
+
+/* One line each for title and subtitle; at large font the title may wrap to two lines and the subtitle moves to Details. */
+.fam-appbar:not(.chat05-bar--large-font) .fam-appbar__title,
+.fam-appbar:not(.chat05-bar--large-font) .fam-appbar__subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat05-bar--large-font .fam-appbar__subtitle { display: none; }
+/* Large font: back, drawer and toggles share the first row; the title takes the full second row. */
+.chat05-bar--large-font { flex-wrap: wrap; }
+.chat05-bar--large-font .fam-appbar__text { order: 1; flex: 1 1 100%; }
+.chat05-bar--large-font .fam-appbar__actions { margin-inline-start: auto; gap: var(--fam-space-2); }
+.chat05-bar--large-font .fam-appbar__title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.chat05-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fam-space-2) var(--fam-space-4); margin: 0; }
+.chat05-details dt { color: var(--fam-fg-muted); }
+.chat05-details dd { margin: 0; overflow-wrap: anywhere; }

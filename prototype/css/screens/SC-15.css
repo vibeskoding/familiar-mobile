@@ -1,0 +1,38 @@
+/* SC-15: every selector must start with [data-screen="SC-15"]. Tokens only; sizes in rem. */
+[data-screen="SC-15"] { position: relative; }
+[data-screen="SC-15"] .sc15-banners {
+  position: sticky; top: 0; z-index: var(--fam-z-pane);
+  background: var(--fam-bg);
+}
+[data-screen="SC-15"] .sc15-banners:empty { display: none; }
+[data-screen="SC-15"] .sc15-state { padding: var(--fam-space-3); }
+[data-screen="SC-15"] .sc15-state:empty { display: none; }
+[data-screen="SC-15"] .sc15-list { padding-block: var(--fam-space-2); min-width: 0; }
+[data-screen="SC-15"] .sc15-list [hidden] { display: none; }
+[data-screen="SC-15"] .sc15-composer { min-width: 0; }
+[data-screen="SC-15"] .sc15-banners > [data-capped="true"] { display: none; }
+[data-screen="SC-15"] .sc15-card-dock { min-width: 0; }
+[data-screen="SC-15"] .sc15-card-dock:empty { display: none; }
+
+/* ---- Chat polish (redesign R1 section 3). Restyles chat-01 output; tokens fall back to existing ones until the new ones land. ---- */
+[data-screen="SC-15"] .fam-tx-list { font-size: var(--fam-fs-chat, 0.9375rem); line-height: 1.47; }
+
+/* User message: right-aligned bubble on the accent tint, 4 px tail corner at the bottom end. */
+[data-screen="SC-15"] .fam-tx-bubble {
+  background: var(--fam-tint-accent, color-mix(in srgb, var(--fam-accent) 12%, transparent));
+  border-radius: var(--fam-radius-sm);
+}
+
+/* G5: the transcript is the only vertical scroller; blocks scroll sideways only (long ones are collapsed by chat-01). */
+[data-screen="SC-15"] .fam-tx-pre, [data-screen="SC-15"] .fam-tx-dbody, [data-screen="SC-15"] .fam-tx-table-wrap { overflow-y: hidden; }
+
+/* P3: the transcript column and the composer share one centred column (max-width token, falls back to the content cap). */
+[data-screen="SC-15"] .fam-body, [data-screen="SC-15"] .fam-dock { max-width: var(--fam-transcript-max, var(--fam-cap-content)); }
+
+/* P4: in tabletop the upper half is the transcript (with the working line); the Agents panel fills the lower half under the composer. */
+[data-screen="SC-15"] .sc15-activity { padding: var(--fam-space-2) var(--fam-space-3) var(--fam-space-3); }
+
+/* Working line: no extra padding between the last block and the line (it adds its own 4 px). */
+[data-screen="SC-15"] .sc15-list:has(+ .chat08-activity:not([hidden])) { padding-bottom: 0; }
+[data-screen="SC-15"] .sc15-list:has(+ .chat08-activity:not([hidden])) .fam-tx-list { padding-bottom: var(--fam-space-1); }
+[data-screen="SC-15"] .fam-tx-undo:focus:not(:focus-visible) { outline: none; }

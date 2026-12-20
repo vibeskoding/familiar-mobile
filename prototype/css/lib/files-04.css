@@ -1,0 +1,27 @@
+/* files-04 (b12): PDF, audio/video, SQLite and font viewers. Prefix .fv- */
+.fv-pdf-stage { display: grid; place-items: center; padding: var(--fam-space-3); background: var(--fam-surface-2); border-radius: var(--fam-radius-md); }
+.fv-pdf-page { display: flex; flex-direction: column; gap: 3%; box-sizing: border-box; width: min(100%, 28rem); aspect-ratio: 1 / 1.414; padding: 8%; overflow: hidden; }
+.fv-pdf-title { margin: 0 0 4%; font-size: var(--fam-text-sm); font-weight: 600; }
+.fv-pdf-line { display: block; flex: none; height: 0.5rem; border-radius: var(--fam-radius-pill); background: var(--fam-border); }
+.fv-pdf-status { min-width: 8rem; text-align: center; }
+
+.fv-media { display: grid; place-items: center; aspect-ratio: 16 / 9; max-height: 18rem; background: var(--fam-surface-2); border-radius: var(--fam-radius-md); overflow: hidden; }
+.fv-video { display: grid; place-items: center; gap: var(--fam-space-2); color: var(--fam-fg-muted); }
+.fv-wave { display: flex; align-items: center; gap: 2px; box-sizing: border-box; width: 100%; height: 100%; padding: var(--fam-space-4); }
+.fv-wave-bar { flex: 1 1 0; min-width: 2px; border-radius: var(--fam-radius-pill); background: var(--fam-border); }
+.fv-wave-bar.is-played { background: var(--fam-accent); }
+.fv-seek { width: 100%; min-height: var(--fam-touch); accent-color: var(--fam-accent); }
+.fv-media-time { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+
+.fv-sql-out { display: flex; flex-direction: column; gap: var(--fam-space-2); min-height: 0; }
+.fv-schema { width: 100%; border-collapse: collapse; font-size: var(--fam-text-sm); }
+.fv-schema caption { padding-bottom: var(--fam-space-2); color: var(--fam-fg-muted); text-align: start; }
+.fv-schema th, .fv-schema td { padding: var(--fam-space-2); border-bottom: 1px solid var(--fam-border); text-align: start; }
+
+.fv-font-sample { margin: 0; font-size: var(--fv-sample, 2rem); line-height: 1.2; overflow-wrap: anywhere; }
+.fv-font-specimens p { margin: 0; font-size: var(--fam-text-lg); overflow-wrap: anywhere; }
+
+.fv-rows { margin: 0; padding: 0; list-style: none; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); }
+.fv-rows li { display: flex; align-items: center; gap: var(--fam-space-3); min-height: 2.25rem; padding: 0 var(--fam-space-3); border-bottom: 1px solid var(--fam-border); overflow-wrap: anywhere; }
+.fv-rows li:last-child { border-bottom: 0; }
+.fv-rows-no { min-width: 1.5rem; color: var(--fam-fg-muted); font-variant-numeric: tabular-nums; }

@@ -1,0 +1,34 @@
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--fam-font-ui);
+  background: var(--fam-surface-2);
+  color: var(--fam-fg);
+  font-size: 16px;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+/* Focus rings are for keyboard use: with touch or mouse (data-modality set by boot.js) a script-focused control shows none. */
+html[data-modality="pointer"] :focus-visible { outline: none; }
+html[data-modality="pointer"] .fam-input:focus-visible, html[data-modality="pointer"] .fam-select:focus-visible { border-color: var(--fam-accent); }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+.fam-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.fam-app {
+  font-size: calc(1rem * var(--fam-font-scale, 1));
+  line-height: var(--fam-leading);
+  background: var(--fam-bg);
+  color: var(--fam-fg);
+  font-size: calc(16px * var(--fam-font-scale, 1));
+}
+.fam-app :where(button, [role="button"]) { -webkit-tap-highlight-color: transparent; }
+.fam-spin svg { animation: fam-spin 1s linear infinite; }
+@keyframes fam-spin { to { transform: rotate(360deg); } }
+[data-reduced-motion="true"] .fam-spin svg { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fam-spin svg { animation: none; } }
+.fam-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 0; }
+
+:where(input, select, textarea) { background: var(--fam-bg); color: var(--fam-fg); }

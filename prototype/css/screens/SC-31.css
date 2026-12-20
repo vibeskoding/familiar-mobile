@@ -1,0 +1,108 @@
+/* SC-31: File preview. Every selector starts with [data-screen="SC-31"]. */
+[data-screen="SC-31"] .sc31 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-2);
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+}
+
+[data-screen="SC-31"] .sc31-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-2);
+}
+
+[data-screen="SC-31"] .sc31-notices:empty {
+  display: none;
+}
+
+[data-screen="SC-31"] .sc31-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fam-space-1);
+}
+
+[data-screen="SC-31"] .sc31-find[hidden] {
+  display: none;
+}
+
+[data-screen="SC-31"] .sc31-find__input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+[data-screen="SC-31"] .sc31-find__status {
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+}
+
+[data-screen="SC-31"] .sc31-stage {
+  display: flex;
+  padding-inline: var(--fam-space-3);
+  flex: 1;
+  min-height: 0;
+  gap: var(--fam-space-2);
+}
+
+[data-screen="SC-31"] .sc31-stage > .fam-empty,
+[data-screen="SC-31"] .sc31-stage > [role="status"] {
+  flex: 1;
+}
+
+[data-screen="SC-31"] .sc31-view {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  zoom: var(--sc31-zoom, 1);
+}
+
+/* The virtualised line views page by their own scroll position, so they own the scroll (no nested vertical scrollers). */
+[data-screen="SC-31"] .sc31-view:has(.files-lines) {
+  overflow-y: hidden;
+}
+
+/* .sc31-view is the only vertical scroller of the preview (no nested scrollers). */
+[data-screen="SC-31"] .fam-body {
+  overflow-y: hidden;
+}
+
+/* One 32 dp line, only when the file is read-only. */
+[data-screen="SC-31"] .sc31-ro {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  min-height: 32px;
+  margin: 0;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+}
+
+/* The two-view switch in the app bar: 28 dp tall. */
+[data-screen="SC-31"] .sc31-switch {
+  flex: none;
+}
+
+[data-screen="SC-31"] .sc31-switch .fam-segmented__item {
+  min-height: 28px;
+  padding-block: 0;
+}
+
+/* The viewer is edge to edge (like the editor, so the gutter does not move when Edit opens); notes and the find bar keep side margins. */
+[data-screen="SC-31"] .sc31-ro,
+[data-screen="SC-31"] .sc31-find,
+[data-screen="SC-31"] .sc31-notices > .fam-banner {
+  margin-inline: var(--fam-space-3);
+}
+
+[data-screen="SC-31"] .sc31-stage > .fam-ft__state {
+  align-self: flex-start;
+}
+
+[data-screen="SC-31"] .sc31-ro {
+  margin-inline: 0;
+  padding-inline: var(--fam-space-3);
+}

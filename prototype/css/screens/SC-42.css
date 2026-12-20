@@ -1,0 +1,4 @@
+/* SC-42 sheet: the sheet body supplies the inset; the actions live in the sheet footer. */
+[data-screen="SC-42"] .sc42 { display: flex; flex-direction: column; gap: var(--fam-space-3); }
+[data-screen="SC-42"] .sc42 p { margin: 0; }
+[data-screen="SC-42"] .sc42__system { margin: 0; }

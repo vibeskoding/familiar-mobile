@@ -1,0 +1,44 @@
+/* files-02: breadcrumb folder browser (.fam-fb). Tokens only; rem units so 200 % font scale reflows. */
+.fam-fb { display: flex; flex-direction: column; min-width: 0; }
+
+.fam-fb__crumbs {
+  position: sticky; top: 0; z-index: var(--fam-z-pane);
+  background: var(--fam-bg); border-bottom: 1px solid var(--fam-border);
+  padding: var(--fam-space-1) var(--fam-space-2);
+}
+.fam-fb__trail-list { display: flex; flex-wrap: wrap; align-items: center; margin: 0; padding: 0; list-style: none; font-size: var(--fam-text-md); }
+.fam-fb__crumb { display: flex; align-items: center; min-width: 0; }
+.fam-fb__crumb + .fam-fb__crumb::before { content: "›"; color: var(--fam-fg-muted); padding: 0 var(--fam-space-1); }
+.fam-fb__crumbbtn, .fam-fb__crumbhere {
+  display: inline-flex; align-items: center; min-height: var(--fam-touch); padding: 0 var(--fam-space-2);
+  border: 0; border-radius: var(--fam-radius-sm); background: none; font: inherit; color: var(--fam-accent);
+  overflow-wrap: anywhere; text-align: start;
+}
+.fam-fb__crumbbtn { cursor: pointer; }
+.fam-fb__crumbbtn:hover { background: var(--fam-surface-2); }
+.fam-fb__crumbhere { color: var(--fam-fg); font-weight: 600; }
+
+.fam-fb__body { min-width: 0; }
+.fam-fb__list { margin: 0; padding: 0; list-style: none; }
+.fam-fb__item { border-bottom: 1px solid var(--fam-border); }
+
+.fam-fb__row {
+  display: flex; align-items: center; gap: var(--fam-space-3); width: 100%; min-height: var(--fam-touch);
+  padding: var(--fam-space-2) var(--fam-space-4); border: 0; background: none; color: var(--fam-fg);
+  font: inherit; text-align: start; cursor: pointer;
+}
+.fam-fb__row:hover { background: var(--fam-surface); }
+.fam-fb__row.is-ignored { opacity: 0.55; }
+.fam-fb__row.is-disabled { color: var(--fam-fg-muted); cursor: default; }
+.fam-fb__row.is-disabled:hover { background: none; }
+.fam-fb__icon { display: inline-flex; flex: none; color: var(--fam-fg-muted); }
+.fam-fb__icon.is-folder { color: var(--fam-accent); }
+.fam-fb__row.is-disabled .fam-fb__icon.is-folder { color: var(--fam-fg-muted); }
+.fam-fb__text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.fam-fb__name { font-size: var(--fam-text-lg); overflow-wrap: anywhere; }
+.fam-fb__meta { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+.fam-fb__trail, .fam-fb__chev { display: inline-flex; flex: none; color: var(--fam-fg-muted); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fam-fb__row, .fam-fb__crumbbtn { transition: background var(--fam-dur-fast) var(--fam-ease); }
+}

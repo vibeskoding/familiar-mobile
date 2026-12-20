@@ -1,0 +1,1031 @@
+(function (Fam) {
+  'use strict';
+  // chat-02: the chat composer (SC-15 dock) and the picker list shared by SC-21 (@ files) and SC-22 (/ commands).
+  //
+  // Public API (owner b07-composer):
+  //   Fam.lib.chat.composer.mount(ctx, container, opts) -> {el, focus(), setMode(mode), setReadOnlyReason(text, {label, onClick}?),
+  //                                                         insertText(text), insertQuote(text) -> boolean, prefill(text) -> boolean, destroy()}
+  //     opts: {sessionId (required), onSend(text, {offline, fromQueue}) (required), onInterrupt(), onOpenTerminal(command),
+  //            placeholder}
+  //     One box: the field, then a footer `+ / ring agents model·effort ... clock mode Stop/Send` (addendum T4). "+" opens a menu
+  //     (mention, command, attach file, attach photo). The ring (chat-13, SC-88) shows the context window share. The mode
+  //     button shows its full label from 840 dp of window width (icon and chevron below) and opens SC-64; Shift+Tab cycles
+  //     modes with a hardware keyboard. When the footer does not fit, items move into a vertical ⋮ menu in the order
+  //     clock, model, ring, then the mode word shortens, then "/"; the agents chip never moves. Sending at 95 % of the context first compacts.
+  //     mode: 'normal' | 'working' | 'readonly' | 'offline'. "Working" is also derived from sessions[id] in the store.
+  //     Store: draft `ui.drafts.<sessionId>` (string), queue `ui.queue.<sessionId>` ([{id, text}]),
+  //            `ui.composer.<sessionId>` {model, mode, modeId} (SC-23, requestMode), attachments `ui.context.<sessionId>`.
+  //     Bus: `chat:composer:insert {sessionId, text}` inserts text at the caret (used by "Mention in chat").
+  //   Fam.lib.chat.composer.DRAG_MIME: a dragged file row sets this dataTransfer type to its project-relative path; dropping
+  //     it on the box inserts `@path ` (US-138).
+  //   Fam.lib.chat.composer.filesOf(sessionId) -> mentionable file nodes of the session's project (SC-21).
+  //   Fam.lib.chat.composer.util -> pure helpers (sanitize, byteLength, limitStatus, enterAction, triggerAt,
+  //                                 applyInsertion, hintFor, fuzzyScore, fuzzyRank).
+  //   Fam.lib.chat.picker.mount(ctx, container, spec) -> {focus(), refresh(), setStatus(status, text)} (SC-21, SC-22).
+  const h = Fam.h;
+  Fam.lib.chat = Fam.lib.chat || {};
+
+  const DRAG_MIME = 'application/x-familiar-path';
+  const MAX_MESSAGE_BYTES = 102400;
+  const NEAR_LIMIT_RATIO = 0.9;
+  const QUEUE_FLUSH_DELAY_MS = 500;
+  const MAX_QUEUED = 10;
+  const QUEUE_PREVIEW_CHARS = 60;
+  const PICKER_RESULT_CAP = 100;
+  const COMPOSER_MODES = ['normal', 'working', 'readonly', 'offline'];
+  const DEFAULT_MODE_ID = 'default';
+  const MODE_ICON_FALLBACK = 'circle-filled';
+  const DEFAULT_PLACEHOLDER = 'Message…';
+  const READ_ONLY_FALLBACK = 'Read-only while open in another window';
+  const OFFLINE_PLACEHOLDER = 'Queue a message · sends when connected';
+  const QUEUE_PLACEHOLDER = 'Queue a message…';
+  const FIELD_MAX_VIEW_RATIO = 0.4;
+  const FIELD_MIN_PX = 48; // never below one line with its padding, also with the phone keyboard open
+  const CLOCK_TICK_MS = 60000;
+  const MS_PER_MINUTE = 60000;
+  const DEFAULT_MODEL = 'Sonnet 5.5';
+  const DEFAULT_EFFORT = 'Medium';
+  // The agents chip never overflows (addendum Y): the live agent count is always visible.
+  const FOOTER_OVERFLOW_ORDER = ['clock', 'model', 'ring', 'slash'];
+  // What gives way, in order, when the footer is too narrow: the ring percentage, then the items that move into the ⋮ menu,
+  // the mode word before "/". Anything that still fits afterwards comes back (layoutFooter).
+  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'slash'];
+  // Addendum AB (#59): labels (the mode name, the word "agents") show from Fam.config.breakpoints.expanded (840 dp); values (ring %, clock, model) whenever they fit.
+  const FUZZY = { match: 1, consecutive: 5, boundary: 8, basename: 10, gapCap: 3, lengthPenalty: 0.01 };
+  const WORD_BOUNDARY = '/._- ';
+  // C0 (except tab and newline), DEL, C1, and bidi embedding/override/isolate controls.
+  const CONTROL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g;
+  const LINE_BREAK_RE = /\r\n?|\u2028|\u2029/g;
+  const WHITESPACE_RE = /\s/;
+  const encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
+
+  // ---- Pure helpers (no DOM) ---------------------------------------------------------------------------------------
+
+  /** Normalise line breaks to \n and drop control and bidi override characters. O(n). */
+  function sanitize(text) {
+    return String(text).replace(LINE_BREAK_RE, '\n').replace(CONTROL_RE, '');
+  }
+
+  function byteLength(text) {
+    return encoder ? encoder.encode(text).length : unescape(encodeURIComponent(text)).length;
+  }
+
+  /** Limit state of a message of `bytes` UTF-8 bytes: ok | near (counter shown) | over (Send disabled). */
+  function limitStatus(bytes) {
+    if (bytes > MAX_MESSAGE_BYTES) return 'over';
+    return bytes >= MAX_MESSAGE_BYTES * NEAR_LIMIT_RATIO ? 'near' : 'ok';
+  }
+
+  const formatCount = (n) => n.toLocaleString('en-US');
+
+  /** The single status line inside the box, only for states nothing else shows (limit, full queue); null otherwise. */
+  function hintFor(info) {
+    if (info.limit === 'over') {
+      return { tone: 'error', text: 'Message too long (' + formatCount(info.bytes) + ' bytes; limit ' + formatCount(MAX_MESSAGE_BYTES) + ')' };
+    }
+    if (info.limit === 'near') return { tone: 'warning', text: formatCount(info.bytes) + ' of ' + formatCount(MAX_MESSAGE_BYTES) + ' bytes' };
+    if (info.queueFull) return { tone: 'warning', text: 'Queue is full (' + MAX_QUEUED + '). Wait for the agent or remove one.' };
+    return null;
+  }
+
+  /**
+   * What an Enter keydown does. DEC-64: with a hardware keyboard Enter sends and Shift+Enter inserts a newline, swappable
+   * in settings (then Enter inserts a newline and Shift/Ctrl/Meta+Enter sends); the on-screen keyboard always inserts a
+   * newline. Returns 'send' or null (leave the default: a newline). Nothing here can answer a card.
+   */
+  function enterAction(event, enterSends, hardwareKeyboard) {
+    if (event.key !== 'Enter' || event.isComposing || !hardwareKeyboard) return null;
+    const modified = event.shiftKey || event.ctrlKey || event.metaKey;
+    if (enterSends) return event.shiftKey ? null : 'send';
+    return modified ? 'send' : null;
+  }
+
+  /** '@' or '/' when the character just typed (at caret - 1) opens a picker: @ after whitespace or at the start, / only at index 0. */
+  function triggerAt(text, caret) {
+    const at = caret - 1;
+    const ch = text[at];
+    if (ch === '/' && at === 0) return '/';
+    if (ch === '@' && (at === 0 || WHITESPACE_RE.test(text[at - 1]))) return '@';
+    return null;
+  }
+
+  /** Replace text[from, to) by `insert`; returns the new text and caret. */
+  function applyInsertion(text, from, to, insert) {
+    return { text: text.slice(0, from) + insert + text.slice(to), caret: from + insert.length };
+  }
+
+  /** A selection as a Markdown quote: every line prefixed "> ", then a blank line. Empty selection: ''. */
+  function quoteBlock(text) {
+    const body = sanitize(text).replace(/\s+$/, '');
+    return body ? body.split('\n').map((line) => '> ' + line).join('\n') + '\n\n' : '';
+  }
+
+  /** The text to insert after `before`: a blank line separates the quote from a draft already there. */
+  function quoteInsertion(before, text) {
+    const quote = quoteBlock(text);
+    if (!quote || !before || before.endsWith('\n\n')) return quote;
+    return (before.endsWith('\n') ? '\n' : '\n\n') + quote;
+  }
+
+  function fuzzyScore(query, text) {
+    const q = query.toLowerCase().replace(/\s+/g, '');
+    const t = text.toLowerCase();
+    const baseStart = t.lastIndexOf('/') + 1;
+    let from = 0;
+    let prev = -2;
+    let score = 0;
+    for (let i = 0; i < q.length; i += 1) {
+      const idx = t.indexOf(q[i], from);
+      if (idx < 0) return -1;
+      score += FUZZY.match;
+      if (idx === prev + 1) score += FUZZY.consecutive;
+      if (idx === 0 || WORD_BOUNDARY.includes(t[idx - 1])) score += FUZZY.boundary;
+      if (idx >= baseStart) score += FUZZY.basename;
+      score -= Math.min(idx - from, FUZZY.gapCap);
+      prev = idx;
+      from = idx + 1;
+    }
+    return score - t.length * FUZZY.lengthPenalty;
+  }
+
+  /** Items matching `query` best first; an empty query keeps `tiebreak` order. O(m (|q||t| + log m)). */
+  function fuzzyRank(items, query, textOf, tiebreak) {
+    const cmp = tiebreak || (() => 0);
+    if (!query.trim()) return items.slice().sort(cmp);
+    return items
+      .map((item) => ({ item, score: fuzzyScore(query, textOf(item)) }))
+      .filter((r) => r.score >= 0)
+      .sort((a, b) => b.score - a.score || cmp(a.item, b.item))
+      .map((r) => r.item);
+  }
+
+  // ---- Fake file tree for SC-21 ------------------------------------------------------------------------------------
+
+  const isMentionable = (n) => (n.type === 'file' || n.type === 'symlink') && !n.hidden && !n.ignored && !n.protected
+    && !/protected/i.test(String(n.family || n.detect || ''));
+
+  /** The path relative to the project root, or null when the node lies outside the project (an absolute path elsewhere, or a `..` step). */
+  function projectRelativePath(path, root) {
+    const rel = path.startsWith('/') ? (root && path.startsWith(root + '/') ? path.slice(root.length + 1) : null) : path;
+    return rel && !rel.split('/').includes('..') ? rel : null;
+  }
+
+  /** Mentionable files under the session's project root, newest first, with root-relative paths. The seed holds `files[projectId]` as a flat array of nodes. */
+  function filesOf(sessionId) {
+    const session = (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
+    const projectId = session && (session.projectId || session.project);
+    const project = (Fam.store.get('projects') || []).find((x) => x.id === projectId);
+    const nodes = (Fam.store.get('files') || {})[projectId] || [];
+    return nodes.filter(isMentionable)
+      .map((n) => ({ node: n, rel: projectRelativePath(n.path, project && project.path) }))
+      .filter((e) => e.rel !== null)
+      .map((e) => (e.rel === e.node.path ? e.node : Object.assign({}, e.node, { path: e.rel })))
+      .sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
+  }
+
+  // ---- Permission modes (US-102, US-129; data-driven) -------------------------------------------------------------
+  // The phone is a remote (owner decision 2026-12-21, brief §9): it offers exactly the modes the session itself allows
+  // (`session.permissionModes`, CLI order) and adds no restriction. A mode with `effect` needs one confirm naming it
+  // (no biometric); default and plan switch at once. Approval cards keep their biometric elsewhere.
+
+  const BYPASS_MODE_ID = 'bypassPermissions';
+  const PERMISSION_MODES = [
+    { id: 'default', label: 'Ask before edits', icon: 'shield', text: 'Every edit and command waits for you' },
+    { id: 'acceptEdits', label: 'Edit automatically', icon: 'edit', text: 'Edits apply at once; commands still ask', effect: 'The agent will edit files without asking.' },
+    { id: 'plan', label: 'Plan mode', icon: 'checklist', text: 'Plans only, changes nothing' },
+    { id: 'auto', label: 'Auto', icon: 'rocket', text: 'A classifier checks each action',
+      effect: 'The agent will edit files and run commands without asking you. A classifier checks each action.' },
+    { id: BYPASS_MODE_ID, label: 'Bypass permissions', icon: 'unlock', text: 'Runs every tool without asking. No approval cards will appear.',
+      effect: 'Runs every tool without asking. No approval cards will appear.', danger: true },
+  ];
+  const FALLBACK_MODE_IDS = ['default', 'acceptEdits', 'plan', 'auto'];
+  const MODE_TONES = PERMISSION_MODES.map((m) => m.id);
+
+  const metaOf = (sessionId) => Fam.store.get('ui.composer.' + sessionId) || {};
+  const sessionOf = (sessionId) => (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
+  const modelOf = (sessionId) => metaOf(sessionId).model || (sessionOf(sessionId) || {}).model || DEFAULT_MODEL;
+  const effortOf = (sessionId) => metaOf(sessionId).effort || (sessionOf(sessionId) || {}).effort || DEFAULT_EFFORT;
+  const modeById = (id) => PERMISSION_MODES.find((m) => m.id === id) || PERMISSION_MODES[0];
+
+  /** The modes the session allows, in CLI order. Falls back to the usual four while the seed has no field. */
+  function availableModes(sessionId) {
+    const session = sessionOf(sessionId);
+    const allowed = (session && session.permissionModes) || FALLBACK_MODE_IDS;
+    return PERMISSION_MODES.filter((m) => allowed.includes(m.id));
+  }
+
+  function currentModeId(sessionId) {
+    const session = sessionOf(sessionId);
+    return metaOf(sessionId).modeId || (session && session.permissionMode) || DEFAULT_MODE_ID;
+  }
+
+  /** One confirmation naming the effect; no biometric for a mode switch (owner decision, brief §9). Cancel, Esc and a tap outside keep the mode. */
+  function approveChange(mode) {
+    return Fam.ui.confirm({ title: 'Change to ' + mode.label + '?', text: mode.effect, confirmLabel: 'Change', tone: mode.danger ? 'danger' : undefined });
+  }
+
+  /** Switches the session's mode; resolves true when it is set. A cancelled confirm leaves the previous mode. */
+  async function requestMode(sessionId, modeId) {
+    const mode = availableModes(sessionId).find((m) => m.id === modeId);
+    if (!mode) return false;
+    if (mode.id === currentModeId(sessionId)) return true;
+    if (mode.effect && !(await approveChange(mode))) {
+      Fam.a11y.announce('Mode not changed.', 'polite');
+      return false;
+    }
+    setComposerMeta(sessionId, { mode: mode.label, modeId: mode.id });
+    postSystemRow(sessionId, 'Permission mode: ' + mode.label);
+    Fam.a11y.announce('Mode: ' + mode.label, 'polite');
+    return true;
+  }
+
+  /** Shift+Tab: the next mode the session allows after the current one (wraps). */
+  function cycleMode(sessionId) {
+    const list = availableModes(sessionId);
+    const at = list.findIndex((m) => m.id === currentModeId(sessionId));
+    return requestMode(sessionId, list[(at + 1) % list.length].id);
+  }
+
+  // ---- Composer view -----------------------------------------------------------------------------------------------
+
+  function footerButton(content, label, className) {
+    return h('button', { class: 'chat02-btn ' + (className || ''), type: 'button', title: label, aria: { label } }, content);
+  }
+
+  const chipText = (cls, text) => h('span', { class: cls }, text);
+
+  /** One box, two rows: the text row, then the footer (+ / agents model·effort ... clock mode Stop Send, with a ⋮ for overflow). */
+  function buildView(opts) {
+    const hintId = Fam.id('chat02-hint');
+    const queueList = h('ul', { class: 'chat02-queue', aria: { label: 'Queued messages' }, hidden: true });
+    const context = h('div', { class: 'chat02-context', hidden: true });
+    const field = h('textarea', {
+      class: 'chat02-field', rows: 1, placeholder: opts.placeholder, autocomplete: 'off', autocapitalize: 'sentences',
+      enterkeyhint: 'enter', aria: { label: 'Message', describedby: hintId },
+    });
+    const hint = h('p', { class: 'chat02-hint', id: hintId, hidden: true });
+    const plus = footerButton(Fam.icon('add'), 'Add to message', 'chat02-btn--plus');
+    plus.setAttribute('aria-haspopup', 'menu');
+    const slash = footerButton(h('span', { class: 'chat02-slash', 'aria-hidden': 'true' }, '/'), 'Commands', 'chat02-btn--slash');
+    const usage = Fam.lib.chat.context;
+    const ringGlyph = usage.ring(usage.get(opts.sessionId));
+    const ringPercent = h('span', { class: 'chat02-ring__pct', 'aria-hidden': 'true' });
+    const ring = footerButton([ringGlyph.el, ringPercent], 'Context', 'chat02-btn--ring');
+    ring.setAttribute('aria-haspopup', 'dialog');
+    const agents = h('button', { class: 'chat02-chip chat02-agents', type: 'button', hidden: true });
+    const model = h('button', { class: 'chat02-chip chat02-model', type: 'button' });
+    const more = footerButton(Fam.icon('kebab-vertical'), 'More composer options', 'chat02-btn--more');
+    more.hidden = true;
+    more.setAttribute('aria-haspopup', 'menu');
+    const clock = h('span', { class: 'chat02-clock', hidden: true });
+    const modeBtn = h('button', { class: 'chat02-modebtn', type: 'button', aria: { haspopup: 'dialog' } });
+    const stop = footerButton(h('span', { class: 'chat02-stopglyph', 'aria-hidden': 'true' }), 'Stop this turn', 'chat02-btn--stop');
+    stop.hidden = true;
+    const send = footerButton(Fam.icon('send'), 'Send', 'chat02-btn--send');
+    const footer = h('div', { class: 'chat02-footer' }, plus, slash, ring, agents, model, more, h('span', { class: 'chat02-spacer' }), clock, modeBtn, stop, send);
+    const box = h('div', { class: 'chat02-box' }, context, field, hint, footer);
+    const readOnlyAction = h('button', { class: 'chat02-readonly__action', type: 'button', hidden: true });
+    const readOnly = h('div', { class: 'chat02-readonly', tabindex: '-1', hidden: true }, Fam.icon('eye', { size: 16 }), h('span', { class: 'chat02-readonly__text' }), readOnlyAction);
+    const root = h('div', { class: 'chat02', dataset: { mode: 'normal' } }, queueList, box, readOnly);
+    return { root, queueList, context, field, hint, footer, plus, slash, ring, ringGlyph, ringPercent, agents, model, more, clock, modeBtn, stop, send, box, readOnly, readOnlyAction };
+  }
+
+  function labelButton(btn, label) {
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+  }
+
+  /** Text edits of the message field. Every edit goes through replaceRange so the draft and controls stay in sync. */
+  function createFieldEditor(field, onChange) {
+    function stripControlCharacters() {
+      const raw = field.value;
+      const clean = sanitize(raw);
+      if (clean === raw) return;
+      const caret = sanitize(raw.slice(0, field.selectionStart)).length;
+      field.value = clean;
+      field.setSelectionRange(caret, caret);
+    }
+
+    function replaceRange(from, to, insert) {
+      const next = applyInsertion(field.value, from, to, insert);
+      field.value = next.text;
+      field.setSelectionRange(next.caret, next.caret);
+      onChange();
+      field.focus();
+    }
+
+    function insertAtCaret(text) {
+      const caret = field.selectionStart;
+      const gap = caret > 0 && !WHITESPACE_RE.test(field.value[caret - 1]) ? ' ' : '';
+      replaceRange(caret, field.selectionEnd, gap + sanitize(text));
+    }
+
+    function insertMention(path, triggerIndex) {
+      const token = '@' + sanitize(path) + ' ';
+      if (triggerIndex !== null && field.value[triggerIndex] === '@') replaceRange(triggerIndex, triggerIndex + 1, token);
+      else insertAtCaret(token);
+    }
+
+    /** Replaces the typed "/" (or inserts at the start when none was typed) by the command, or by nothing when it opens a screen. */
+    function applyCommand(result, triggerIndex) {
+      const typed = triggerIndex !== null && field.value[triggerIndex] === '/';
+      const from = typed ? triggerIndex : 0;
+      replaceRange(from, typed ? from + 1 : from, result.opensTerminal || result.opensModel ? '' : result.command + ' ');
+    }
+
+    return { stripControlCharacters, replaceRange, insertAtCaret, insertMention, applyCommand };
+  }
+
+  /** Messages typed while the agent works: kept in the store, shown above the field, sent one per idle edge. */
+  function createQueue(ctx, scope, cfg) {
+    const read = () => Fam.store.get(cfg.path) || [];
+    let flushTimer = null;
+
+    function previewOf(text) {
+      return Fam.text.truncate(Fam.text.safe(text.replace(/\s+/g, ' ')), QUEUE_PREVIEW_CHARS);
+    }
+
+    function render() {
+      const items = read();
+      Fam.clear(cfg.listEl);
+      items.forEach((item) => {
+        const remove = Fam.ui.iconButton({
+          icon: 'close', label: 'Remove queued message: ' + previewOf(item.text), onClick: () => Fam.store.removeById(cfg.path, item.id),
+        });
+        cfg.listEl.append(h('li', { class: 'chat02-queue__item' },
+          h('span', { class: 'chat02-queue__text' }, previewOf(item.text)), h('span', { class: 'chat02-queue__tag' }, 'Queued'), remove));
+      });
+      cfg.listEl.hidden = cfg.isReadOnly() || items.length === 0;
+    }
+
+    function enqueue(text) {
+      Fam.store.append(cfg.path, { id: Fam.id('chat02-q'), text });
+      ctx.announce('Message queued. It is sent when the agent is idle.', 'polite');
+    }
+
+    function flushHead() {
+      flushTimer = null;
+      const head = read()[0];
+      if (!head || cfg.isBlocked()) return;
+      Fam.store.removeById(cfg.path, head.id);
+      ctx.announce('Sending a queued message.', 'polite');
+      cfg.deliver(head.text);
+    }
+
+    /** Call on every working edge: pause the flush while working, schedule the next one when idle. */
+    function onWorkingChange(working) {
+      if (working && flushTimer) { flushTimer.cancel(); flushTimer = null; }
+      if (!working && read().length && !flushTimer) flushTimer = scope.after(QUEUE_FLUSH_DELAY_MS, flushHead);
+    }
+
+    return { read, render, enqueue, onWorkingChange, isFull: () => read().length >= MAX_QUEUED };
+  }
+
+  function createComposer(ctx, container, opts) {
+    const sessionId = opts.sessionId;
+    const scope = Fam.createScope();
+    const view = buildView(opts);
+    const { root, field } = view;
+    const state = { mode: 'normal', picking: false, wasWorking: false, limit: 'ok', compacting: false, clockKey: null, layoutQueued: false };
+    const paths = { draft: 'ui.drafts.' + sessionId, queue: 'ui.queue.' + sessionId, meta: 'ui.composer.' + sessionId, context: 'ui.context.' + sessionId };
+
+    const storeWorking = () => {
+      const session = (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
+      return Boolean(session) && Fam.model.stateOf(session) === 'working';
+    };
+    const isWorking = () => state.mode === 'working' || state.compacting || storeWorking();
+    /** A compaction turn runs (started here or elsewhere): Send is off and nothing is queued behind it (T3). */
+    const isCompacting = () => state.compacting || Fam.lib.chat.turns.isCompacting(sessionId);
+    const messageText = () => sanitize(field.value).trim();
+    const attachments = () => Fam.store.get(paths.context) || [];
+    const hardwareKeyboard = () => Fam.store.get('ui.hardwareKeyboard') === true;
+    const enterSends = () => {
+      const setting = Fam.store.get('settings.enterSends');
+      return setting === undefined ? true : Boolean(setting);
+    };
+
+    // -- sync of the controls with the field, mode and store
+    function syncControls() {
+      const text = messageText();
+      const bytes = byteLength(text);
+      const limit = limitStatus(bytes);
+      const working = isWorking();
+      const queueFull = working && queue.isFull();
+      const canSend = Boolean(text) && limit !== 'over' && !queueFull && !isCompacting();
+      field.placeholder = (state.mode === 'offline' && OFFLINE_PLACEHOLDER) || (working ? QUEUE_PLACEHOLDER : opts.placeholder);
+      view.send.disabled = !canSend;
+      view.send.hidden = working && !text;
+      view.stop.hidden = !working;
+      labelButton(view.send, working ? 'Queue message' : 'Send');
+      const hint = hintFor({ limit, bytes, queueFull, offline: state.mode === 'offline', working });
+      view.hint.hidden = !hint;
+      if (hint) { view.hint.textContent = hint.text; view.hint.dataset.tone = hint.tone; }
+      announceLimit(limit, hint && hint.text);
+      renderClock();
+      layoutFooter();
+    }
+
+    function announceLimit(limit, text) {
+      if (limit === state.limit) return;
+      state.limit = limit;
+      if (limit === 'over') ctx.announce(text, 'assertive');
+      else if (limit === 'near') ctx.announce('The message is close to the length limit.', 'polite');
+    }
+
+    function applyMode() {
+      const readOnly = state.mode === 'readonly';
+      root.dataset.mode = readOnly ? 'readonly' : state.mode;
+      view.box.hidden = readOnly;
+      view.readOnly.hidden = !readOnly;
+      queue.render();
+      syncControls();
+    }
+
+    // -- field text and draft
+    function commitField() {
+      Fam.store.set(paths.draft, field.value);
+      syncControls();
+    }
+
+    const editor = createFieldEditor(field, commitField);
+
+    function openTerminal(command) {
+      if (opts.onOpenTerminal) opts.onOpenTerminal(command);
+      else Fam.router.setSupport('SC-16', { sessionId });
+      ctx.announce(command + ' opens in Terminal.', 'polite');
+    }
+
+    // -- overlays: SC-21, SC-22, SC-23, SC-64, SC-72
+    async function pick(screenId, anchor) {
+      if (state.picking || !Fam.screens.has(screenId)) return undefined;
+      state.picking = true;
+      try {
+        return await Fam.ui.open(screenId, { sessionId, anchor }).closed;
+      } finally {
+        state.picking = false;
+      }
+    }
+
+    async function applyCommandResult(result, triggerIndex) {
+      editor.applyCommand(result, triggerIndex);
+      if (result.opensTerminal) openTerminal(result.command);
+      else if (result.opensModel) await pick('SC-23', view.modeBtn);
+    }
+
+    const isTypedSlash = (index) => index !== null && field.value[index] === '/';
+
+    async function openPicker(kind, triggerIndex) {
+      const result = await pick(kind === '@' ? 'SC-21' : 'SC-22', root);
+      if (scope.disposed) return;
+      if (result && kind === '@' && result.path) editor.insertMention(result.path, triggerIndex);
+      else if (result && kind === '/' && result.command) await applyCommandResult(result, triggerIndex);
+      else if (result && result.handled && isTypedSlash(triggerIndex)) editor.replaceRange(triggerIndex, triggerIndex + 1, '');
+      else field.focus();
+    }
+
+    /** SC-72: "its path is added to your message" (SPEC), so the upload path goes into the text as a mention. */
+    async function openAttach() {
+      const result = await pick('SC-72', root);
+      if (scope.disposed) return;
+      if (result && result.path) editor.insertMention(result.path, null);
+      else field.focus();
+    }
+
+    async function attachProjectFile() {
+      const result = await pick('SC-21', root);
+      if (scope.disposed) return;
+      if (result && result.path) Fam.store.append(paths.context, { id: Fam.id('chat02-ctx'), path: result.path });
+      field.focus();
+    }
+
+    function openPlusMenu() {
+      Fam.ui.menu({
+        anchor: view.plus, title: 'Add to message',
+        items: [
+          { label: 'Attach file', icon: 'file', onClick: attachProjectFile },
+          { label: 'Attach photo', icon: 'file-media', onClick: openAttach },
+          { label: 'Mention a file', icon: 'mention', onClick: () => (opts.onOpenMention ? opts.onOpenMention() : openPicker('@', null)) },
+        ],
+      });
+    }
+
+    /** The control a popover anchors to: the control itself, or the ⋮ button while that control sits in the ⋮ menu. */
+    const anchorFor = (el) => (el.dataset.overflow === 'true' ? view.more : el);
+
+    async function openOverlayFrom(screenId, control) {
+      await pick(screenId, anchorFor(control));
+      if (!scope.disposed && Fam.shell.keyboardActive()) anchorFor(control).focus(); // no focus ring after a touch or mouse pick
+    }
+
+    const openModelSheet = () => openOverlayFrom('SC-23', view.model);
+    const openAgentsSheet = () => openOverlayFrom('SC-85', view.agents);
+    const openContextPopover = () => openOverlayFrom('SC-88', view.ring);
+
+    async function openModeSheet() {
+      await pick('SC-64', view.modeBtn);
+      if (!scope.disposed) view.modeBtn.focus();
+    }
+
+    // -- context chips (attachments) and the mode button
+    function renderContext() {
+      const items = attachments();
+      Fam.clear(view.context);
+      items.forEach((item) => {
+        view.context.append(Fam.ui.chip({
+          label: Fam.text.safe(Fam.path.basename(item.path)), icon: 'file-media', removable: true,
+          onRemove: () => Fam.store.removeById(paths.context, item.id),
+        }));
+      });
+      view.context.append(h('span', { class: 'chat02-ctxcount' }, items.length + ' attached'));
+      view.context.hidden = items.length === 0;
+    }
+
+    const labelsShown = () => Fam.layout.get().width >= Fam.config.breakpoints.expanded;
+
+    function renderModeButton() {
+      const mode = modeById(currentModeId(sessionId));
+      Fam.clear(view.modeBtn);
+      view.modeBtn.className = 'chat02-modebtn ' + modeClass(mode.id);
+      view.modeBtn.dataset.labeled = String(labelsShown());
+      view.modeBtn.append(Fam.icon(modeIcon(mode.id)), h('span', { class: 'chat02-modebtn__label' }, mode.label), Fam.icon('chevron-down', { size: 12 }));
+      view.modeBtn.setAttribute('aria-label', 'Mode: ' + mode.label);
+      view.modeBtn.title = 'Mode: ' + mode.label + (hardwareKeyboard() ? ' (Shift+Tab)' : '');
+      view.box.dataset.tone = mode.id;
+      layoutFooter();
+    }
+
+    // -- footer chips: model and effort, agents, clock
+    const sessionNow = () => sessionOf(sessionId) || {};
+    const modelName = () => modelOf(sessionId);
+    const effortName = () => effortOf(sessionId);
+    const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+
+    /** {running, total}: total counts every agent the session ever ran (chat-10), running the live ones. */
+    function agentCounts() {
+      const running = sessionNow().agentsRunning || 0;
+      const activity = Fam.lib.chat.activity;
+      const total = activity && typeof activity.counts === 'function' ? activity.counts(sessionId).total : running;
+      return { running, total: Math.max(total, running) };
+    }
+
+    function renderModel() {
+      Fam.clear(view.model);
+      view.model.append(chipText('chat02-model__name', modelName()), chipText('chat02-model__effort', effortName()));
+      view.model.setAttribute('aria-label', 'Model: ' + modelName() + ', effort ' + effortName() + '. Change');
+      layoutFooter();
+    }
+
+    /** Glyph and number ("5"), plus the word from 840 dp ("5 agents"); brand colour while one runs, muted when all finished, hidden when none ever ran. */
+    function renderAgents() {
+      const { running, total } = agentCounts();
+      const shown = running || total;
+      view.agents.hidden = total === 0;
+      view.agents.dataset.running = String(running > 0);
+      view.agents.dataset.labeled = String(labelsShown());
+      Fam.clear(view.agents);
+      view.agents.append(Fam.icon('hubot', { size: 14 }), chipText('chat02-agents__count', String(shown)), chipText('chat02-agents__word', shown === 1 ? 'agent' : 'agents'));
+      view.agents.setAttribute('aria-label', (running ? plural(running, 'agent') + ' running' : plural(total, 'agent') + ', all finished') + '. Open');
+      layoutFooter();
+    }
+
+    /** The clock chip ("4m"). Its width changes with the text and its presence, so the footer is measured again then. */
+    function renderClock() {
+      const since = sessionNow().workingSince;
+      const show = isWorking() && Boolean(since);
+      const minutes = show ? Math.max(0, Math.floor((Fam.clock.now() - since) / MS_PER_MINUTE)) : null;
+      const key = show ? String(minutes) : '';
+      if (key === state.clockKey) return;
+      state.clockKey = key;
+      view.clock.hidden = !show;
+      if (show) {
+        Fam.clear(view.clock);
+        view.clock.append(Fam.icon('clockface', { size: 14 }), chipText('chat02-clock__text', minutes + 'm'));
+        view.clock.title = 'Working for ' + minutes + ' min';
+      }
+      layoutFooter();
+    }
+
+    // -- context ring (chat-13): redraws on the store's `context.<sessionId>`
+    const contextInfo = () => Fam.lib.chat.context.get(sessionId);
+
+    function renderRing() {
+      const info = contextInfo();
+      view.ringGlyph.update(info);
+      view.ringPercent.textContent = Fam.lib.chat.context.percent(info.share) + '%';
+      labelButton(view.ring, Fam.lib.chat.context.describe(info));
+    }
+
+    // -- priority overflow. Values show whenever they fit (addendum T4, #59); when the footer is wider than its box the
+    // DEGRADE_STEPS give way one by one until it fits, then each step is tried again in the same order and kept
+    // if it still fits (so a wide model chip does not take the clock with it). At most 2 * DEGRADE_STEPS.length measures.
+    const movable = { clock: view.clock, model: view.model, ring: view.ring, slash: view.slash };
+    const moved = new Set();
+
+    const stepPresent = (step) => (step === 'percent' ? true : step === 'mode' ? labelsShown() : !movable[step].hidden);
+
+    function setStep(step, on) {
+      if (step === 'percent') view.ring.dataset.labeled = String(!on);
+      else if (step === 'mode') view.modeBtn.dataset.short = String(on);
+      else if (on) { movable[step].dataset.overflow = 'true'; moved.add(step); }
+      else { delete movable[step].dataset.overflow; moved.delete(step); }
+      view.more.hidden = moved.size === 0;
+    }
+
+    /** Measures once per task however many chips changed: every render asks, one microtask answers. */
+    function layoutFooter() {
+      if (state.layoutQueued) return;
+      state.layoutQueued = true;
+      queueMicrotask(() => {
+        state.layoutQueued = false;
+        if (!scope.disposed) measureFooter();
+      });
+    }
+
+    function measureFooter() {
+      if (!view.footer.clientWidth) return;
+      const fits = () => view.footer.scrollWidth <= view.footer.clientWidth;
+      const applied = [];
+      DEGRADE_STEPS.forEach((step) => setStep(step, false));
+      if (fits()) return;
+      const fitted = DEGRADE_STEPS.some((step) => {
+        if (!stepPresent(step)) return false;
+        setStep(step, true);
+        applied.push(step);
+        return fits();
+      });
+      if (!fitted) return;
+      applied.forEach((step) => {
+        setStep(step, false);
+        if (!fits()) setStep(step, true);
+      });
+    }
+
+    function openMoreMenu() {
+      const labels = {
+        clock: { label: view.clock.title, icon: 'clockface', onClick: openAgentsSheet },
+        model: { label: 'Model: ' + modelName() + ' · ' + effortName(), icon: 'hubot', onClick: openModelSheet },
+        ring: { label: Fam.lib.chat.context.describe(contextInfo()), icon: 'dashboard', onClick: openContextPopover },
+        slash: { label: 'Commands', icon: 'symbol-namespace', onClick: () => openPicker('/', null) },
+      };
+      Fam.ui.menu({ anchor: view.more, title: 'More', items: FOOTER_OVERFLOW_ORDER.filter((k) => moved.has(k)).map((k) => labels[k]) });
+    }
+
+    // -- queue
+    const queue = createQueue(ctx, scope, {
+      path: paths.queue,
+      listEl: view.queueList,
+      isReadOnly: () => state.mode === 'readonly',
+      isBlocked: () => isWorking() || state.mode === 'readonly',
+      deliver: (text) => deliver(text, true),
+    });
+
+    /** Sends through onSend. At the auto-compaction threshold the conversation is compacted first (addendum T3), then sent. */
+    async function deliver(text, fromQueue) {
+      const meta = { offline: state.mode === 'offline', fromQueue };
+      const info = contextInfo();
+      if (info.share >= Fam.lib.chat.context.thresholds.AUTO_COMPACT && !Fam.lib.chat.turns.isBusy(sessionId)) {
+        postSystemRow(sessionId, 'Compacting first: context is ' + Fam.lib.chat.context.percent(info.share) + ' % full');
+        setCompacting(true);
+        const result = await Fam.lib.chat.context.compact(sessionId, { auto: true }).finally(() => setCompacting(false));
+        if (!result.ok) { restoreUnsent(text); return; }
+      }
+      const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
+      if (actions && typeof actions.touch === 'function') actions.touch(sessionId); // a send cancels a pending removal
+      opts.onSend(text, meta);
+    }
+
+    /** A message whose auto-compaction did not finish goes back into the box, before any new draft. */
+    function restoreUnsent(text) {
+      field.value = field.value ? text + '\n' + field.value : text;
+      commitField();
+      ctx.announce('Not sent: the conversation was not compacted. Your message is back in the box.', 'polite');
+    }
+
+    /** While a compaction runs the box queues new messages like it does for a working agent. */
+    function setCompacting(value) {
+      state.compacting = value;
+      syncControls();
+      onWorkingChange();
+    }
+
+    function onWorkingChange() {
+      const working = isWorking();
+      if (working === state.wasWorking) return;
+      state.wasWorking = working;
+      syncControls();
+      queue.onWorkingChange(working);
+    }
+
+    // -- actions
+    const withAttachments = (text) => [text].concat(attachments().map((a) => '@' + a.path)).join('\n');
+
+    function submit() {
+      if (view.send.disabled || view.send.hidden) return;
+      const text = withAttachments(messageText());
+      field.value = '';
+      Fam.store.set(paths.context, []);
+      commitField();
+      if (isWorking()) queue.enqueue(text);
+      else deliver(text, false);
+      field.focus();
+    }
+
+    function interrupt() {
+      if (isWorking() && opts.onInterrupt) opts.onInterrupt();
+    }
+
+    // -- events
+    function onInput(event) {
+      if (event.isComposing) return;
+      editor.stripControlCharacters();
+      commitField();
+      const kind = event.inputType === 'insertText' ? triggerAt(field.value, field.selectionStart) : null;
+      if (kind) openPicker(kind, field.selectionStart - 1);
+    }
+
+    /** Shift+Tab cycles modes only when the field is empty or the caret is at its very start, so focus can still move back. */
+    function shouldCycleMode(event) {
+      const atStart = field.selectionStart === 0 && field.selectionEnd === 0;
+      return event.key === 'Tab' && event.shiftKey && hardwareKeyboard() && !event.isComposing && (!field.value || atStart);
+    }
+
+    const isCommandShortcut = (event) => hardwareKeyboard() && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
+
+    function onKeydown(event) {
+      if (enterAction(event, enterSends(), hardwareKeyboard()) === 'send') {
+        event.preventDefault();
+        submit();
+      } else if (isCommandShortcut(event)) {
+        event.preventDefault();
+        openPicker('/', null);
+      } else if (event.key === '.' && event.ctrlKey) {
+        event.preventDefault();
+        interrupt();
+      } else if (shouldCycleMode(event)) {
+        event.preventDefault();
+        cycleMode(sessionId);
+      } else if (event.key === 'Escape') {
+        event.stopPropagation();
+        view.modeBtn.focus();
+      }
+    }
+
+    // -- drag a file from the Files pane: the dragged row carries its project-relative path in DRAG_MIME (US-138)
+    const dragsPath = (event) => Boolean(event.dataTransfer) && Array.from(event.dataTransfer.types).includes(DRAG_MIME);
+
+    function onDragOver(event) {
+      if (!dragsPath(event) || state.mode === 'readonly') return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      view.box.dataset.drop = 'true';
+    }
+
+    function onDrop(event) {
+      delete view.box.dataset.drop;
+      const path = dragsPath(event) ? event.dataTransfer.getData(DRAG_MIME) : '';
+      if (!path || state.mode === 'readonly') return;
+      event.preventDefault();
+      editor.insertMention(path, null);
+    }
+
+    function wire() {
+      scope.listen(view.box, 'dragover', onDragOver);
+      scope.listen(view.box, 'dragleave', () => { delete view.box.dataset.drop; });
+      scope.listen(view.box, 'drop', onDrop);
+      scope.listen(field, 'input', onInput);
+      scope.listen(field, 'keydown', onKeydown);
+      scope.listen(field, 'compositionend', () => { editor.stripControlCharacters(); commitField(); });
+      scope.listen(view.send, 'click', submit);
+      scope.listen(view.stop, 'click', interrupt);
+      scope.listen(view.modeBtn, 'click', openModeSheet);
+      scope.listen(view.readOnlyAction, 'click', () => { if (readOnlyHandler) readOnlyHandler(); });
+      scope.listen(view.plus, 'click', openPlusMenu);
+      scope.listen(view.slash, 'click', () => openPicker('/', null));
+      scope.listen(view.model, 'click', openModelSheet);
+      scope.listen(view.agents, 'click', openAgentsSheet);
+      scope.listen(view.more, 'click', openMoreMenu);
+      scope.listen(view.ring, 'click', openContextPopover);
+      scope.subscribe('context.' + sessionId, renderRing);
+      scope.onDispose(Fam.layout.subscribe(() => { renderModeButton(); renderRing(); renderAgents(); }));
+      scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { field.value = value || ''; syncControls(); } });
+      scope.subscribe(paths.queue, () => { queue.render(); syncControls(); });
+      scope.subscribe(paths.meta, renderModeButton);
+      scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); });
+      scope.subscribe('agents.' + sessionId, renderAgents);
+      scope.subscribe(paths.meta, renderModel);
+      scope.every(CLOCK_TICK_MS, renderClock);
+      scope.subscribe(paths.context, renderContext);
+      scope.subscribe('sessions', onWorkingChange);
+      scope.on('chat:compaction:start', (event) => { if (event && event.sessionId === sessionId) syncControls(); });
+      scope.subscribe('settings.enterSends', syncControls);
+      scope.subscribe('ui.hardwareKeyboard', renderModeButton);
+      scope.on('chat:composer:insert', (event) => { if (event && event.sessionId === sessionId && !view.box.hidden) editor.insertAtCaret(event.text); });
+    }
+
+    /** Inserts a selection as a Markdown quote at the caret, then focuses the field; the draft is kept and the field grows. */
+    function insertQuote(text) {
+      if (state.mode === 'readonly') return false;
+      const caret = field.selectionStart;
+      const insert = quoteInsertion(field.value.slice(0, caret), text);
+      if (!insert) return false;
+      editor.replaceRange(caret, field.selectionEnd, insert);
+      return true;
+    }
+
+    /** Puts one line of text in an empty box (caret at the end) and never sends it. A draft in progress is kept: returns false. */
+    function prefill(text) {
+      if (field.value.trim() || state.mode === 'readonly') return false;
+      const line = sanitize(text).replace(/\s*\n\s*/g, ' ').trim();
+      field.value = line;
+      field.setSelectionRange(line.length, line.length);
+      commitField();
+      field.focus();
+      return true;
+    }
+
+    let readOnlyHandler = null;
+
+    /** The read-only line (replaces the box): text, and an optional text action {label, onClick} such as "Continue here". */
+    function setReadOnlyReason(text, action) {
+      view.readOnly.querySelector('.chat02-readonly__text').textContent = text || READ_ONLY_FALLBACK;
+      readOnlyHandler = action ? action.onClick : null;
+      view.readOnlyAction.hidden = !action;
+      if (action) view.readOnlyAction.textContent = action.label;
+    }
+
+    function setMode(mode) {
+      if (!COMPOSER_MODES.includes(mode)) throw new Error('chat-02: unknown composer mode ' + mode);
+      state.mode = mode;
+      applyMode();
+      onWorkingChange();
+    }
+
+    function destroy() {
+      scope.dispose();
+      root.remove();
+    }
+
+    const sizeField = (layout) => root.style.setProperty('--chat02-field-max', Math.max(FIELD_MIN_PX, Math.round(layout.height * FIELD_MAX_VIEW_RATIO)) + 'px');
+    scope.onDispose(Fam.layout.subscribe(sizeField));
+    sizeField(Fam.layout.get());
+    field.value = Fam.store.get(paths.draft) || '';
+    setReadOnlyReason();
+    renderModel();
+    renderAgents();
+    renderModeButton();
+    renderRing();
+    renderContext();
+    queue.render();
+    wire();
+    state.wasWorking = isWorking();
+    applyMode();
+    container.append(root);
+    const resizer = new ResizeObserver(layoutFooter);
+    resizer.observe(view.footer);
+    scope.onDispose(() => resizer.disconnect());
+    layoutFooter();
+    ctx.onDispose(destroy);
+    return { el: root, focus() { (state.mode === 'readonly' ? view.readOnly : field).focus(); }, setMode, setReadOnlyReason, insertText: editor.insertAtCaret, insertQuote, prefill, destroy };
+  }
+
+  function mount(ctx, container, opts) {
+    if (!opts || !opts.sessionId || typeof opts.onSend !== 'function') throw new Error('chat-02: mount needs {sessionId, onSend}');
+    return createComposer(ctx, container, Object.assign({ placeholder: DEFAULT_PLACEHOLDER }, opts));
+  }
+
+  const forcedState = () => Fam.store.get('ui.forceState') || 'auto';
+
+  /** Per-session choices written by SC-23 (model, effort) and requestMode (mode, modeId). */
+  function setComposerMeta(sessionId, partial) {
+    Fam.store.patch('ui.composer.' + sessionId, partial);
+  }
+
+  /** A system row at the end of the transcript, e.g. "Model set to Model B". */
+  function postSystemRow(sessionId, text) {
+    Fam.store.append('transcripts.' + sessionId, { id: Fam.id('chat02-sys'), type: 'system', text, ts: Fam.clock.now() });
+  }
+
+  /** CSS class for a permission-mode button (a mode id); styled in chat-02.css. Pair it with modeIcon. */
+  function modeClass(modeId) {
+    return 'chat02-mode--' + (MODE_TONES.includes(modeId) ? modeId : DEFAULT_MODE_ID);
+  }
+
+  /** Codicon of a permission mode; falls back while an icon is not vendored yet. */
+  function modeIcon(modeId) {
+    const name = modeById(modeId).icon;
+    return Fam.icons.has(name) ? name : MODE_ICON_FALLBACK;
+  }
+
+  Fam.lib.chat.composer = {
+    mount,
+    DRAG_MIME,
+    modeClass,
+    modeIcon,
+    modelOf,
+    effortOf,
+    modes: { list: availableModes, currentId: currentModeId, request: requestMode, cycle: cycleMode },
+    filesOf,
+    setComposerMeta,
+    postSystemRow,
+    forcedState,
+    util: { sanitize, byteLength, limitStatus, hintFor, enterAction, triggerAt, applyInsertion, quoteBlock, quoteInsertion, fuzzyScore, fuzzyRank },
+    MAX_MESSAGE_BYTES,
+  };
+
+  // ---- Picker list (filter field + listbox), the body of the SC-21 popup modal ------------------------------------------
+
+  const PICKER_LOAD_MS = 600;
+  const PICKER_ICON_SIZE = 16;
+
+  /**
+   * spec: {label, placeholder, loadingText, emptyText, errorText, search(query) -> [{id, icon | fileName, title, subtitle?, tag?}]
+   *        best first, onPick(item)}.
+   * Rows are one line (icon, title, muted subtitle, muted tag) and reuse the core picker styles; the list is the only scroller.
+   * The filter field keeps focus; arrows move the active option (aria-activedescendant), Enter picks, Esc is the overlay's.
+   * The picker lists after a short simulated load and honours the panel's Force state (loading, error, empty).
+   */
+  function mountPicker(ctx, container, spec) {
+    const listId = Fam.id('chat02-list');
+    const input = h('input', {
+      class: 'fam-picker__filter chat02-picker__search', type: 'search', placeholder: spec.placeholder, autocomplete: 'off', spellcheck: 'false',
+      role: 'combobox', aria: { label: spec.label, expanded: 'false', controls: listId, autocomplete: 'list' },
+    });
+    const list = h('ul', { class: 'fam-menu fam-menu--inline fam-picker__list chat02-picker__list', id: listId, role: 'listbox', aria: { label: spec.label } });
+    const status = h('p', { class: 'fam-picker__status chat02-picker__status' });
+    const retry = Fam.ui.button({ label: 'Retry', variant: 'tonal', onClick: () => load() });
+    retry.classList.add('chat02-picker__retry');
+    const filterBar = h('div', { class: 'fam-picker__filterbar' }, Fam.icon('search', { size: PICKER_ICON_SIZE }), input);
+    const root = h('div', { class: 'fam-picker chat02-picker' }, filterBar, status, retry, list);
+    const model = { status: 'ready', results: [], active: 0 };
+    container.append(root);
+
+    function setActive(index) {
+      const count = model.results.length;
+      model.active = count ? (index + count) % count : 0;
+      Array.from(list.children).forEach((li, i) => {
+        li.setAttribute('aria-selected', String(i === model.active));
+        if (i === model.active) {
+          input.setAttribute('aria-activedescendant', li.id);
+          li.scrollIntoView({ block: 'nearest' });
+        }
+      });
+      if (!count) input.removeAttribute('aria-activedescendant');
+    }
+
+    function rowOf(item) {
+      const li = h('li', { class: 'fam-menu__item chat02-picker__row', id: Fam.id('chat02-opt'), role: 'option', title: item.subtitle ? item.title + ' ' + item.subtitle : item.title, aria: { selected: 'false' } },
+        item.icon || !item.fileName ? Fam.icon(item.icon || 'file', { size: PICKER_ICON_SIZE }) : Fam.icons.file(item.fileName, { size: PICKER_ICON_SIZE }),
+        h('span', { class: 'fam-menu__label' }, item.title),
+        item.subtitle ? h('span', { class: 'fam-menu__hint' }, item.subtitle) : null,
+        item.tag ? h('span', { class: 'fam-menu__value' }, item.tag) : null);
+      li.addEventListener('click', () => spec.onPick(item));
+      return li;
+    }
+
+    const statusText = () => ({ loading: spec.loadingText, error: spec.errorText }[model.status] || (model.results.length ? '' : spec.emptyText));
+
+    function render() {
+      Fam.clear(list);
+      const listing = model.status === 'ready' && forcedState() !== 'empty';
+      model.results = listing ? spec.search(input.value).slice(0, PICKER_RESULT_CAP) : [];
+      model.results.forEach((item) => list.append(rowOf(item)));
+      list.hidden = !model.results.length;
+      input.setAttribute('aria-expanded', String(model.results.length > 0));
+      const text = statusText();
+      status.textContent = text;
+      status.hidden = !text;
+      status.dataset.tone = model.status === 'error' ? 'error' : 'info';
+      retry.hidden = model.status !== 'error';
+      input.setAttribute('aria-busy', String(model.status === 'loading'));
+      setActive(0);
+    }
+
+    function setStatus(next) {
+      model.status = next;
+      render();
+    }
+
+    function load() {
+      const forced = forcedState();
+      if (forced === 'error') { setStatus('error'); return; }
+      setStatus('loading');
+      if (forced !== 'loading') ctx.after(PICKER_LOAD_MS, () => setStatus('ready'));
+    }
+
+    ctx.listen(input, 'input', () => {
+      render();
+      ctx.announce(model.results.length ? model.results.length + ' matches' : spec.emptyText, 'polite');
+    });
+    ctx.listen(input, 'keydown', (event) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step) { event.preventDefault(); setActive(model.active + step); }
+      else if (event.key === 'Enter' && model.results[model.active]) { event.preventDefault(); spec.onPick(model.results[model.active]); }
+    });
+    ctx.subscribe('ui.forceState', () => load());
+
+    load();
+    return { focus() { input.focus(); }, refresh: render };
+  }
+
+  Fam.lib.chat.picker = { mount: mountPicker };
+}(window.Fam = window.Fam || {}));

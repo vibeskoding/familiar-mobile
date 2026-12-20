@@ -1,0 +1,29 @@
+/* files-07: virtualised line view, tokens, find highlights. Prefix .files- */
+.files-text { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0; min-width: 0; }
+.files-text__banner:empty { display: none; }
+.files-lines { --files-gutter: 4ch; flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--fam-code-bg); color: var(--fam-code-punct); font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); line-height: var(--fam-leading); tab-size: 4; }
+.files-lines__inner { position: relative; min-width: max-content; }
+.files-lines--wrap .files-lines__inner { min-width: 0; }
+.files-page { display: block; }
+.files-line { display: flex; align-items: flex-start; min-height: calc(var(--fam-text-sm) * var(--fam-leading)); white-space: pre; }
+.files-lines--wrap .files-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.files-line__no { position: sticky; left: 0; flex: none; width: var(--files-gutter); padding-right: var(--fam-space-2); text-align: right; background: var(--fam-code-bg); color: var(--fam-fg-muted); user-select: none; }
+.files-line__text { flex: 1 1 auto; min-width: 0; padding: 0 var(--fam-space-3); }
+.files-line__text:empty::before { content: "\200b"; }
+.files-line--error { background: color-mix(in srgb, var(--fam-danger) 18%, transparent); box-shadow: inset 3px 0 var(--fam-danger); }
+.files-tok-comment { color: var(--fam-code-comment); }
+.files-tok-string { color: var(--fam-code-string); }
+.files-tok-number { color: var(--fam-code-number); }
+.files-tok-keyword { color: var(--fam-code-keyword); }
+.files-tok-control { color: var(--fam-code-control); }
+.files-tok-type { color: var(--fam-code-type); }
+.files-tok-fn { color: var(--fam-code-function); }
+.files-tok-key { color: var(--fam-code-variable); }
+.files-tok-tag { color: var(--fam-code-tag); }
+.files-tok-attr { color: var(--fam-code-attribute); }
+.files-tok-heading { color: var(--fam-code-keyword); font-weight: 600; }
+.files-tok-meta { color: var(--fam-code-comment); }
+.files-tok-punct { color: var(--fam-code-punct); }
+.files-find { background: color-mix(in srgb, var(--fam-warning) 35%, transparent); color: inherit; outline: 1px solid var(--fam-warning); border-radius: var(--fam-radius-sm); }
+.files-find--current { background: var(--fam-accent); color: var(--fam-on-accent); outline-color: var(--fam-accent); }
+.files-line--target { background: color-mix(in srgb, var(--fam-accent) 18%, transparent); box-shadow: inset 3px 0 var(--fam-accent); }

@@ -1,0 +1,5 @@
+/* SC-30: Quick open (a picker). Every selector starts with [data-screen="SC-30"]. */
+[data-screen="SC-30"] .fam-menu__item.is-ignored,
+[data-screen="SC-30"] .fam-menu__item.is-ignored .fam-menu__hint {
+  color: var(--fam-git-ignored);
+}

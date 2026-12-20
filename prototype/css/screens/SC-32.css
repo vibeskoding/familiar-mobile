@@ -1,0 +1,167 @@
+/* SC-32: Text editor. Every selector starts with [data-screen="SC-32"]. */
+/* The gutter geometry of the viewer (files-07): a right-aligned number column of (digits + 1) ch with 8 dp of padding on its right, then 12 dp of padding
+   before the text. The editor uses the same numbers so nothing shifts when Edit opens. */
+
+[data-screen="SC-32"] .sc32 {
+  --sc32-digits: 3;
+  --sc32-text-start: calc(var(--sc32-digits) * 1ch + var(--fam-space-3));
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+}
+
+[data-screen="SC-32"] .sc32-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-2);
+}
+
+[data-screen="SC-32"] .sc32-notices:empty,
+[data-screen="SC-32"] [hidden] {
+  display: none;
+}
+
+[data-screen="SC-32"] .sc32-find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-1);
+}
+
+[data-screen="SC-32"] .sc32-find__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fam-space-1);
+}
+
+[data-screen="SC-32"] .sc32-find__row .fam-input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+[data-screen="SC-32"] .sc32-find__status {
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+}
+
+[data-screen="SC-32"] .sc32-panes {
+  display: flex;
+  padding-inline: var(--fam-space-3);
+  flex: 1;
+  gap: var(--fam-space-3);
+  min-height: 0;
+}
+
+[data-screen="SC-32"] .sc32-ed {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 12rem;
+}
+
+[data-screen="SC-32"] .sc32-preview {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-md);
+}
+
+[data-screen="SC-32"] .sc32-hl,
+[data-screen="SC-32"] .sc32-input {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 var(--fam-space-3) 0 0;
+  border: 0;
+  font-family: var(--fam-font-mono);
+  font-size: var(--fam-text-sm);
+  line-height: var(--fam-leading);
+  tab-size: 2;
+  white-space: pre;
+  scrollbar-gutter: stable;
+}
+
+[data-screen="SC-32"] .sc32-hl {
+  overflow: hidden;
+  background: var(--fam-code-bg);
+  color: var(--fam-code-punct);
+  pointer-events: none;
+}
+
+[data-screen="SC-32"] .sc32-input {
+  padding-inline-start: var(--sc32-text-start);
+  overflow: auto;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fam-code-punct);
+}
+
+[data-screen="SC-32"] .sc32-input::selection {
+  background: var(--fam-accent);
+  color: var(--fam-on-accent);
+}
+
+[data-screen="SC-32"] .sc32.is-wrap .sc32-hl,
+[data-screen="SC-32"] .sc32.is-wrap .sc32-input {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-screen="SC-32"] .sc32-line {
+  position: relative;
+  padding-inline-start: var(--sc32-text-start);
+}
+
+[data-screen="SC-32"] .sc32-line::before {
+  content: attr(data-n);
+  position: absolute;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  width: calc(var(--sc32-digits) * 1ch);
+  padding-inline-end: var(--fam-space-2);
+  color: var(--fam-fg-muted);
+  text-align: end;
+  user-select: none;
+}
+
+[data-screen="SC-32"] .sc32-ro {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  min-height: 32px;
+  margin: 0;
+  padding: 0 var(--fam-space-3);
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+}
+
+[data-screen="SC-32"] .sc32-find,
+[data-screen="SC-32"] .sc32-size,
+[data-screen="SC-32"] .sc32-notices > .fam-banner {
+  margin-inline: var(--fam-space-3);
+}
+
+/* The editor and the preview are the only scrollers; the body must not scroll as well. */
+[data-screen="SC-32"] .fam-body {
+  overflow-y: hidden;
+}
+
+[data-screen="SC-32"] .sc32-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fam-space-1) var(--fam-space-2);
+  padding: 0 var(--fam-space-3);
+  font-size: var(--fam-text-sm);
+}
+
+[data-screen="SC-32"] .sc32-draft__text {
+  flex: 1 1 12rem;
+}

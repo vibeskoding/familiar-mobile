@@ -1,0 +1,2 @@
+/* SC-10 only redirects to Sessions grouped by Project. */
+[data-screen="SC-10"] .fam-body { display: flex; justify-content: center; padding: var(--fam-space-6); }

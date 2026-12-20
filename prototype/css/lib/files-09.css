@@ -1,0 +1,13 @@
+/* files-09: structured data tree. Prefix .files-tree / .files-structured */
+.files-viewer:has(.files-structured) { min-height: 100%; }
+.files-structured { display: flex; flex-direction: column; flex: 1 1 auto; background: var(--fam-code-bg); }
+.files-tree { flex: 1 1 auto; background: var(--fam-code-bg); color: var(--fam-code-punct); overflow-x: auto; overflow-y: hidden; padding: var(--fam-space-2) 0; font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); line-height: var(--fam-leading); }
+.files-tree [role="group"] { margin-left: var(--fam-space-4); border-left: 1px solid var(--fam-border); }
+.files-tree__item { outline-offset: -2px; }
+.files-tree__row { display: flex; align-items: center; gap: var(--fam-space-1); min-height: 1.75rem; padding: 0 var(--fam-space-2); cursor: default; white-space: nowrap; }
+.files-tree__row:hover { background: var(--fam-surface); }
+.files-tree__item:focus-visible > .files-tree__row { background: var(--fam-surface-2); }
+.files-tree__twisty { display: inline-flex; flex: none; width: 1rem; }
+.files-tree__sep, .files-tree__summary { color: var(--fam-fg-muted); }
+.files-tree__value { overflow: hidden; text-overflow: ellipsis; }
+.files-tree__more { display: block; min-height: var(--fam-touch); margin: var(--fam-space-1) var(--fam-space-4); padding: 0 var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-surface); font-size: var(--fam-text-sm); }

@@ -1,0 +1,26 @@
+/* SC-37 Computers. Every selector starts with [data-screen="SC-37"]. */
+[data-screen="SC-37"] { --sc37-avatar: 1.5rem; }
+[data-screen="SC-37"] .sc37-content { padding: 0 0 var(--fam-space-8); }
+[data-screen="SC-37"] .sc37-heading {
+  padding: var(--fam-gap-section) var(--fam-pad) var(--fam-space-1);
+  font-size: var(--fam-text-sm); font-weight: 600; color: var(--fam-fg-muted);
+}
+[data-screen="SC-37"] .sc37-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: var(--sc37-avatar); height: var(--sc37-avatar); border-radius: var(--fam-radius-pill);
+  background: var(--fam-accent); color: var(--fam-on-accent);
+  font-size: var(--fam-text-md); font-weight: 600;
+}
+[data-screen="SC-37"] .sc37-avatar[data-accent="teal"] { background: var(--fam-computer-teal, var(--fam-accent)); color: var(--fam-on-computer, var(--fam-on-accent)); }
+[data-screen="SC-37"] .sc37-avatar[data-accent="pink"] { background: var(--fam-computer-pink, var(--fam-accent)); color: var(--fam-on-computer, var(--fam-on-accent)); }
+[data-screen="SC-37"] .sc37-avatar[data-accent="slate"] { background: var(--fam-computer-slate, var(--fam-accent)); color: var(--fam-on-computer, var(--fam-on-accent)); }
+/* A long chip (reconnecting, stale stamp) wraps inside the row instead of squeezing the name. */
+
+[data-screen="SC-37"] .sc37-name { display: inline-flex; align-items: center; gap: var(--fam-space-1); min-width: 0; }
+[data-screen="SC-37"] .sc37-dot { display: inline-flex; color: var(--fam-fg-muted); }
+[data-screen="SC-37"] .sc37-dot[data-tone="success"] { color: var(--fam-success); }
+[data-screen="SC-37"] .sc37-dot[data-tone="warning"] { color: var(--fam-warning); }
+[data-screen="SC-37"] .sc37-dot[data-tone="error"] { color: var(--fam-danger); }
+[data-screen="SC-37"] .fam-row__subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-screen="SC-37"] .fam-row__meta { flex: none; }
+[data-screen="SC-37"] .sc37-needs { color: var(--fam-warning); font-weight: 600; font-size: var(--fam-text-md); }

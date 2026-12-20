@@ -1,0 +1,26 @@
+/* SC-08 Enable cards and alerts: every selector starts with [data-screen="SC-08"]. Tokens only. */
+[data-screen="SC-08"] .sc08-content { display: flex; flex-direction: column; gap: var(--fam-space-3); flex: none; }
+[data-screen="SC-08"] .sc08-lead { font-size: var(--fam-text-lg); font-weight: 600; overflow-wrap: anywhere; }
+[data-screen="SC-08"] .sc08-muted { font-size: var(--fam-text-md); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+[data-screen="SC-08"] .sc08-bullets { margin: 0; padding-inline-start: var(--fam-space-5); list-style: disc; display: flex; flex-direction: column; gap: var(--fam-space-1); font-size: var(--fam-text-md); }
+[data-screen="SC-08"] .sc08-file { display: flex; flex-direction: column; gap: var(--fam-space-1); }
+[data-screen="SC-08"] .sc08-code { font-family: var(--fam-font-mono); font-size: var(--fam-text-md); overflow-wrap: anywhere; word-break: break-all; }
+[data-screen="SC-08"] .sc08-diffwrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-1); }
+[data-screen="SC-08"] .sc08-diff {
+  display: flex; flex-direction: column; align-self: stretch; overflow: visible;
+  padding: var(--fam-space-2) 0; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-surface);
+  font-family: var(--fam-font-mono); font-size: var(--fam-text-sm);
+}
+[data-screen="SC-08"] .sc08-line { display: flex; gap: var(--fam-space-2); padding: 0 var(--fam-space-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-screen="SC-08"] .sc08-line__mark { flex: none; width: 1ch; }
+[data-screen="SC-08"] .sc08-line__text { min-width: 0; }
+[data-screen="SC-08"] .sc08-line--add { background: color-mix(in srgb, var(--fam-success) 18%, transparent); }
+[data-screen="SC-08"] .sc08-line--add .sc08-line__mark { color: var(--fam-success); font-weight: 700; }
+[data-screen="SC-08"] .sc08-line--del { background: color-mix(in srgb, var(--fam-danger) 18%, transparent); }
+[data-screen="SC-08"] .sc08-line--del .sc08-line__mark { color: var(--fam-danger); font-weight: 700; }
+[data-screen="SC-08"] .sc08-line--gap { color: var(--fam-fg-muted); font-style: italic; }
+[data-screen="SC-08"] .sc08-status { display: flex; align-items: center; gap: var(--fam-space-2); font-size: var(--fam-text-md); }
+[data-screen="SC-08"] .sc08-status:empty { display: none; }
+[data-screen="SC-08"] .sc08-status .fam-banner { flex: 1; }
+/* Full screen: no sheet border, so the wizard inset is exactly the frame inset. */
+[data-screen="SC-08"][data-presentation="fullscreen"] { border: 0; }

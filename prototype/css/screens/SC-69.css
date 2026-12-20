@@ -1,0 +1,4 @@
+/* SC-69: the stage fills the body; the zoom controls sit in the dock. */
+[data-screen="SC-69"] .fam-body { display: flex; flex-direction: column; padding: var(--fam-space-3); box-sizing: border-box; }
+[data-screen="SC-69"] .fv-image { flex: 1 1 auto; min-height: 0; }
+[data-screen="SC-69"] .fam-dock .fv-img-controls { min-height: 2.25rem; padding: 0 var(--fam-space-3); box-sizing: border-box; border-top: 1px solid var(--fam-border); background: var(--fam-bg); }

@@ -1,0 +1,6 @@
+/* SC-36: the hex table is the only scroller and is full-bleed (no box); mono rows are 24 dp; the find bar lives in the fixed sub-bar (css/lib/files-05.css). */
+[data-screen="SC-36"] .fam-body { padding: 0; box-sizing: border-box; }
+[data-screen="SC-36"] .fv-vt { min-height: 0; max-height: none; }
+[data-screen="SC-36"] .fv-root { min-height: 0; }
+[data-screen="SC-36"] .fv-hex { --fv-row-h: 1.5rem; border: 0; border-radius: 0; }
+[data-screen="SC-36"] .fv-hex .fv-vt-cell { white-space: pre; }

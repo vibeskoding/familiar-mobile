@@ -1,0 +1,4 @@
+/* Lib styles chat-15, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+.chat15-title { gap: var(--fam-space-1); }
+.chat15-title .fam-iconbtn { margin-left: calc(-1 * var(--fam-space-2)); }
+.chat15-host { padding-bottom: var(--fam-space-1); }

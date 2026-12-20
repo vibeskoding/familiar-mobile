@@ -1,0 +1,4 @@
+/* SC-53 Group by and groups (owner b05-background): the anchored menu uses the shell's .fam-menu styles. */
+
+/* The two segments fit the menu; the row must not become a scroll area of its own. */
+[data-screen="SC-53"] .fam-menu__seg { overflow: visible; }

@@ -1,0 +1,315 @@
+/*
+ * SC-22 Command menu (owner b20-cmdmenu). Addendum T1 and V: a compact popup modal (Fam.ui.pickerBody) opened by the composer's "/"
+ * button, by typing "/" at the start of the box and by Ctrl/Cmd+K. Sections: Context, Session, Model, Customize, Settings, Account,
+ * Support. The filter also searches the session's slash commands, shown as a "Commands" section while filtering.
+ *
+ * Contract with the composer (chat-02 openPicker): ctx.close({command, opensTerminal, opensModel}) for a slash command (the composer
+ * puts it in the box); every other row does its work here and closes with {handled: true} (or keeps the menu open: switches, slider).
+ * A row that opens another screen (params.from = 'SC-22') hides this menu while that screen is open, then closes with {handled: true};
+ * a screen that closes with {back: true} (its back button) shows this menu again instead.
+ * Complexity: building the items is O(rows); each keystroke filters in O(rows) (core pickerBody) and re-adds the commands in O(commands).
+ */
+(function (Fam) {
+  'use strict';
+  const h = Fam.h;
+  const SOURCES = { builtin: 'Built-in', project: 'Project', skill: 'Skill' };
+  const COMMAND_ICON = 'symbol-namespace';
+  const TERMINAL_ICON = 'terminal';
+  const AGENT_ICON = 'hubot';
+  // Model and effort glyphs shared with SC-23 (vx-chat #3).
+  const MODEL_ICON = 'memory';
+  const EFFORT_ICON = 'speed';
+  const TERMINAL_LABEL = 'Terminal';
+  const FILTER_PLACEHOLDER = 'Filter commands\u2026';
+  const FALLBACK_FAMILIAR_VERSION = '0.1.0';
+  const FALLBACK_CLI_VERSION = '2.5.3';
+  const REWIND_LIMIT = 20;
+  const REWIND_LINE_CHARS = 80;
+  const COMMANDS = [
+    { name: '/compact', source: 'builtin', text: 'Summarise earlier messages to free up space' },
+    { name: '/model', source: 'builtin', text: 'Choose the model for this session', opensModel: true },
+    { name: '/cost', source: 'builtin', text: 'Show usage for this session' },
+    { name: '/review', source: 'builtin', text: 'Review the changes in the working folder' },
+    { name: '/cd', source: 'builtin', text: 'Change the working folder', interactive: true },
+    { name: '/lint-fix', source: 'project', text: 'Run the linter and fix what it can' },
+    { name: '/release-notes', source: 'skill', text: 'Draft release notes from recent commits' },
+  ];
+  const REFUSAL = {
+    working: 'Wait for the agent to finish, then compact.',
+    'read-only': 'This session is read-only here, so it cannot be compacted.',
+  };
+  const DEFAULT_REFUSAL = 'Could not compact the conversation.';
+
+  const lib = () => Fam.lib.chat;
+  const agentConfig = () => lib().agentConfig || {};
+  const percentOf = (c) => (c && c.limit ? Math.round((c.used / c.limit) * 100) : null);
+
+  function contextHint(sessionId) {
+    const context = lib().context;
+    const pct = percentOf(context && context.get ? context.get(sessionId) : null);
+    return pct === null ? 'Summarise earlier messages' : pct + ' % of context used';
+  }
+
+  const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id) || null;
+  const prefsPath = (id) => 'ui.agentPrefs.' + id;
+  const prefsOf = (id) => Fam.store.get(prefsPath(id)) || {};
+  const isBusy = (id) => Boolean(lib().turns && lib().turns.isBusy && lib().turns.isBusy(id));
+
+  function commandItems(env) {
+    return [{ section: 'Commands', icon: COMMAND_ICON }].concat(COMMANDS.map((c) => ({
+      label: c.name,
+      icon: c.interactive ? TERMINAL_ICON : (c.opensModel ? MODEL_ICON : COMMAND_ICON),
+      hint: c.text,
+      value: c.interactive ? TERMINAL_LABEL : SOURCES[c.source],
+      onClick: () => env.ctx.close({ command: c.name, opensTerminal: Boolean(c.interactive), opensModel: Boolean(c.opensModel) }),
+    })));
+  }
+
+  /** The Commands section for a query: nothing without a query; the matches only (core filtering runs on the result). */
+  const withCommands = (env, base, query) => (query.trim() ? base.concat(commandItems(env)) : base);
+
+  function rewindItems(env, back) {
+    const entries = (Fam.store.get('transcripts.' + env.sessionId) || []).filter((e) => e.type === 'user' && !e.rewound);
+    const rows = entries.slice(-REWIND_LIMIT).reverse().map((e) => ({
+      label: Fam.text.truncate(lib().bookmarks.firstLine(e.text) || 'Message', REWIND_LINE_CHARS),
+      icon: 'history',
+      value: Fam.format.time(e.ts),
+      onClick: () => env.rewind(e),
+    }));
+    const empty = rows.length ? [] : [{ label: 'No message to go back to yet', icon: 'info', disabled: true }];
+    return [{ label: 'Back to commands', icon: 'arrow-left', onClick: back }, { section: 'Go back to a message', icon: 'history' }].concat(rows, empty);
+  }
+
+  // ---- the env: every action a row can do, kept apart from the item table ---------------------------------------------------
+
+  function createEnv(ctx) {
+    const sessionId = ctx.params.sessionId;
+    const anchor = ctx.params.anchor;
+    const composer = () => lib().composer;
+    const toast = (text) => Fam.ui.toast({ text });
+    const env = { ctx, sessionId, toast };
+
+    env.done = () => ctx.close({ handled: true });
+
+    // Opens another screen over this menu (this menu hides meanwhile), then closes; resolves to the screen's result.
+    env.openOver = async function openOver(screenId, params) {
+      if (!Fam.screens.has(screenId)) { toast('This view is not available yet'); return undefined; }
+      const rec = ctx.entry.overlay;
+      rec.sheet.style.display = 'none';
+      rec.scrim.hidden = true;
+      const result = await Fam.ui.open(screenId, Object.assign({ sessionId, anchor, from: 'SC-22' }, params)).closed;
+      if (result && result.back) { rec.sheet.style.display = ''; rec.scrim.hidden = false; env.refocus(); return undefined; }
+      env.done();
+      return result;
+    };
+
+    env.attach = async () => {
+      const result = await env.openOver('SC-72', {});
+      if (result && result.path) Fam.store.append('ui.context.' + sessionId, { id: Fam.id('cmd-ctx'), path: result.path });
+    };
+    env.mention = async () => {
+      const result = await env.openOver('SC-21', {});
+      if (result && result.path) Fam.bus.emit('chat:composer:insert', { sessionId, text: '@' + result.path + ' ' });
+    };
+    env.go = (fn) => { env.done(); fn(); };
+    env.terminal = () => env.go(() => Fam.router.setSupport('SC-16', { sessionId }));
+    env.settings = () => env.go(() => Fam.router.go(Fam.routes.link('SC-39', {})));
+    env.docs = () => { env.done(); toast('Opens familiar docs in the browser'); };
+
+    env.rewind = (entry) => {
+      const result = lib().history.rewind(sessionId, entry.id);
+      env.done();
+      if (result.ok && result.text) Fam.bus.emit('chat:composer:insert', { sessionId, text: result.text });
+    };
+
+    env.compact = async () => {
+      const turns = lib().turns;
+      env.done();
+      if (!turns || !turns.compact) { toast('Compacting is not available yet'); return; }
+      const result = await turns.compact(sessionId, { auto: false });
+      if (result && result.ok === false) toast(REFUSAL[result.reason] || DEFAULT_REFUSAL);
+    };
+
+    env.clear = async () => {
+      const rec = ctx.entry.overlay;
+      rec.sheet.style.display = 'none';
+      rec.scrim.hidden = true;
+      const ok = await Fam.ui.confirm({
+        title: 'Clear and start fresh?', text: 'The agent forgets this conversation. The transcript stays here in the history.',
+        confirmLabel: 'Clear', tone: 'danger',
+      });
+      env.done();
+      if (ok) lib().turns.send(sessionId, '/clear', { offline: false });
+    };
+
+    env.setPref = (key, value) => Fam.store.patch(prefsPath(sessionId), { [key]: value });
+    env.setFocusView = (value) => Fam.store.set('ui.focusView', value);
+
+    env.setEffort = (name) => {
+      if (name === composer().effortOf(sessionId)) return;
+      composer().setComposerMeta(sessionId, { effort: name });
+      composer().postSystemRow(sessionId, 'Effort set to ' + name);
+      ctx.announce('Effort set to ' + name, 'polite');
+    };
+    return env;
+  }
+
+  // ---- the item table -----------------------------------------------------------------------------------------------------------
+
+  function effortRow(env) {
+    const efforts = Fam.store.get('efforts') || [];
+    if (!efforts.length) return [];
+    const current = () => lib().composer.effortOf(env.sessionId);
+    const labelOf = (name) => 'Effort \u00B7 ' + name;
+    return [{
+      type: 'slider', icon: EFFORT_ICON, label: labelOf(current()), min: 0, max: efforts.length - 1, step: 1,
+      value: Math.max(0, efforts.indexOf(current())),
+      onChange: (index) => {
+        env.setEffort(efforts[index]);
+        const input = env.ctx.body.querySelector('.fam-menu__slider');
+        if (!input) return;
+        input.setAttribute('aria-valuetext', efforts[index]);
+        input.closest('li').querySelector('.fam-menu__rowlabel').textContent = labelOf(efforts[index]);
+      },
+    }];
+  }
+
+  function switchRow(env, spec) {
+    return { type: 'switch', icon: spec.icon, label: spec.label, hint: spec.hint, checked: spec.get(), onChange: spec.set };
+  }
+
+  function agentsHint(sessionId) {
+    const activity = lib().activity;
+    const running = activity && activity.counts ? activity.counts(sessionId).running : ((sessionOf(sessionId) || {}).agentsRunning || 0);
+    return running ? running + ' running' : 'None running';
+  }
+
+  /** The session's workflow runs (chat-16 `workflows.list`); empty while that lib is absent. */
+  function workflowRuns(sessionId) {
+    const workflows = lib().workflows;
+    return workflows && workflows.list ? workflows.list(sessionId) || [] : [];
+  }
+
+  function workflowsHint(runs) {
+    const running = runs.filter((run) => run.status === 'running').length;
+    return running ? running + ' running' : 'None';
+  }
+
+  /** One run opens its own screen (SC-98); none or several open the Agents panel at its Workflows section (SC-85). */
+  function openWorkflowRuns(env) {
+    const runs = workflowRuns(env.sessionId);
+    if (runs.length === 1) env.openOver('SC-98', { runId: runs[0].id });
+    else env.openOver('SC-85', { section: 'workflows' });
+  }
+
+  function sessionItems(env) {
+    const busy = isBusy(env.sessionId);
+    const compactHint = busy ? REFUSAL.working : contextHint(env.sessionId);
+    return [
+      { section: 'Session', icon: 'comment-discussion' },
+      { label: 'Rewind', icon: 'history', hint: 'Code and conversation', next: true, onClick: () => env.showRewind() },
+      { label: 'Bookmarks', icon: 'bookmark', hint: 'Saved responses', next: true, onClick: () => env.openOver('SC-86', {}) },
+      { label: 'Export session', icon: 'export', hint: 'Copy or save as text', next: true, onClick: () => env.openOver('SC-87', {}) },
+      { label: 'Agents', icon: AGENT_ICON, hint: agentsHint(env.sessionId), keywords: 'subagents background tasks', next: true, onClick: () => env.openOver('SC-85', {}) },
+      { label: 'Workflow runs', icon: 'merge', hint: workflowsHint(workflowRuns(env.sessionId)), keywords: 'workflow multi-agent', next: true, onClick: () => openWorkflowRuns(env) },
+      { label: 'Compact conversation', icon: 'fold', hint: compactHint, disabled: busy, onClick: env.compact },
+      { label: 'Clear and start fresh', icon: 'clear-all', hint: 'Starts a new context', disabled: busy, onClick: env.clear },
+    ];
+  }
+
+  function modelItems(env) {
+    const prefs = prefsOf(env.sessionId);
+    const pref = (key) => () => Boolean(prefsOf(env.sessionId)[key]);
+    return [
+      { section: 'Model', icon: MODEL_ICON },
+      { label: 'Model', icon: MODEL_ICON, value: lib().composer.modelOf(env.sessionId), onClick: () => env.openOver('SC-23', {}) },
+    ].concat(effortRow(env), [
+      switchRow(env, { icon: 'merge', label: 'Workflows', hint: 'Run multi-agent workflows', get: () => Boolean(prefs.workflows), set: (v) => env.setPref('workflows', v) }),
+      switchRow(env, { icon: 'flame', label: 'Fast mode', hint: 'Faster replies, higher usage', get: pref('fast'), set: (v) => env.setPref('fast', v) }),
+      switchRow(env, { icon: 'arrow-swap', label: 'Fall back when flagged', hint: 'Retry on another model if a message is flagged', get: pref('fallback'), set: (v) => env.setPref('fallback', v) }),
+    ]);
+  }
+
+  function customizeItems(env) {
+    const open = (screen, extra) => () => env.openOver(screen, extra || {});
+    const summary = agentConfig().summary ? agentConfig().summary(env.sessionId) : {};
+    const row = (label, icon, onClick, hint) => ({ label, icon, hint, next: true, onClick });
+    return [
+      { section: 'Customize', icon: 'tools' },
+      row('MCP servers', 'server', open('SC-89'), summary.mcp),
+      row('Plugins', 'plug', open('SC-90'), summary.plugins),
+      row('Slash commands', COMMAND_ICON, () => env.showCommands(), COMMANDS.length + ' commands'),
+      row('Hooks', 'link', open('SC-91'), /^\d+$/.test(summary.hooks || '') ? summary.hooks + ' configured' : summary.hooks),
+      row('Instructions', 'book', open('SC-92', { group: 'instructions' }), 'CLAUDE.md files'),
+      row('Memory', 'database', open('SC-92', { group: 'memory' })),
+      row('Output style', 'color-mode', open('SC-93'), summary.outputStyle),
+      row('Permission rules', 'shield', open('SC-94')),
+      row('Sandbox', 'lock', open('SC-95'), summary.sandbox),
+      { label: 'Open in Terminal', icon: TERMINAL_ICON, hint: 'Switch to the terminal view', onClick: env.terminal },
+    ];
+  }
+
+  function accountNote(env) {
+    const open = Fam.ui.button({ label: 'Open Terminal', variant: 'text', onClick: env.terminal });
+    open.classList.add('sc22-note__action');
+    return { type: 'custom', node: h('div', { class: 'sc22-note' }, Fam.icon('info', { size: 16 }), h('p', { class: 'sc22-note__text' }, 'Sign-in is managed by claude on the computer ', h('span', { class: 'sc22-note__tail' }, '\u00B7 ', open))) };
+  }
+
+  /** "Familiar x · claude y": y is the session's own computer's claude version (agentConfig.cliVersion); the constant is only a fallback. */
+  function versionLine(sessionId) {
+    const config = agentConfig();
+    const cli = config.cliVersion ? config.cliVersion(sessionId) : (config.CLAUDE_CLI_VERSION || FALLBACK_CLI_VERSION);
+    return 'Familiar ' + (config.FAMILIAR_VERSION || FALLBACK_FAMILIAR_VERSION) + ' \u00B7 claude ' + cli;
+  }
+
+  function buildItems(env) {
+    const summary = agentConfig().summary ? agentConfig().summary(env.sessionId) : {};
+    return [
+      { section: 'Context', icon: 'layers' },
+      { label: 'Attach file', icon: 'attach', hint: 'From this phone', next: true, onClick: env.attach },
+      { label: 'Mention a file', icon: 'mention', hint: 'From this project', next: true, onClick: env.mention },
+    ].concat(sessionItems(env), modelItems(env), customizeItems(env), [
+      { section: 'Settings', icon: 'gear' },
+      { label: 'App settings', icon: 'settings-gear', next: true, onClick: env.settings },
+      switchRow(env, { icon: 'eye', label: 'Focus view', hint: 'Hide tool calls', get: () => Fam.store.get('ui.focusView') === true, set: env.setFocusView }),
+      { section: 'Account', icon: 'account' },
+      { label: 'Usage', icon: 'graph', hint: summary.usage || 'Plan usage on this computer', next: true, onClick: () => env.openOver('SC-96', {}) },
+      accountNote(env),
+      { section: 'Support', icon: 'question' },
+      { label: 'Status', icon: 'pulse', hint: 'Versions and model', next: true, onClick: () => env.openOver('SC-97', {}) },
+      { label: 'Help docs', icon: 'question', hint: 'Opens in the browser', onClick: env.docs },
+      { label: 'Report a problem', icon: 'bug', next: true, onClick: () => env.openOver('SC-81', {}) },
+    ]);
+  }
+
+  Fam.registerScreen('SC-22', {
+    title: 'Commands',
+    module: 'chat',
+    kind: 'sheet',
+    headless: true,
+    picker: true,
+    presentation: { compact: 'dialog', medium: 'dialog', expanded: 'dialog', large: 'dialog' },
+    size: 'pmd',
+    render(ctx, el) {
+      el.removeAttribute('aria-labelledby');
+      el.setAttribute('aria-label', 'Command menu');
+      const env = createEnv(ctx);
+      let base = buildItems(env);
+      const state = { view: 'menu' };
+      const footer = h('span', { class: 'sc22-version' }, versionLine(env.sessionId));
+      const picker = Fam.ui.pickerBody({ items: base, filter: true, placeholder: FILTER_PLACEHOLDER, footer });
+      ctx.body.append(picker.el);
+      const field = picker.el.querySelector('.fam-picker__filter');
+
+      function show() {
+        picker.setItems(state.view === 'rewind' ? rewindItems(env, () => env.showMenu()) : withCommands(env, base, field.value));
+      }
+      env.showMenu = () => { state.view = 'menu'; field.value = ''; base = buildItems(env); show(); };
+      env.showRewind = () => { state.view = 'rewind'; field.value = ''; show(); };
+      env.showCommands = () => { state.view = 'menu'; field.value = '/'; show(); field.focus(); };
+      env.refocus = () => { if (Fam.device.pointerFine() || Fam.shell.keyboardActive()) field.focus({ preventScroll: true }); };
+      ctx.listen(field, 'input', show);
+      show();
+    },
+  });
+}(window.Fam = window.Fam || {}));
