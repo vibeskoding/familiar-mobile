@@ -1,6 +1,6 @@
 # Familiar for Mobile: product definition
 
-- Owner: `plan-pm`. Revision: 2026-12-21, round 4. Status: plan.
+- Owner: `plan-pm`. Revision: 2026-12-21, round 5 (owner design decisions from the prototype review, DEC-69..DEC-99). Status: plan.
 - Inputs: the phase-1 planning context (C) and these aspect registers, written by the planning roles on 2026-12-21 and
   kept in the planning workspace, not in this repository. They are cited here by their stable IDs:
 
@@ -31,6 +31,8 @@
 | Computer | A machine the user owns and reaches over SSH, where their own `claude` runs ("host" only in SSH docs) |
 | Session | A Claude Code session on a computer, usually a background session (`claude --bg`) |
 | Card | An approval, question or plan dialog shown in the app and answered with a signed answer |
+| Sessions list | The one home list of sessions, with the sections Needs you, Working, Recent and Archived (collapsed), grouped by Status or by Project; Background is a filter. From 840 dp it is the sidebar beside the open session. It replaces the separate Inbox, Background and Archived screens (DEC-69) |
+| Permission mode | The session's own `claude` permission mode. The phone offers exactly the modes that session accepts, bypass included when the session allows it (DEC-73) |
 | Milestone | A dated, cumulative outcome the owner can see working: M0, M1, M2, M3, M4; **Later** is anything after M4 (`03-milestones.md`) |
 | **MVP** | **Alias of M2**: the first milestone at which all eight owner requirements are met. Defined here and in `03-milestones.md` §1 only |
 | Epic (E-nn), technical item (TE-nn), story (US-nnn) | Delivery units, see `04-epics.md` and `05-stories.md` |
@@ -52,7 +54,7 @@ mobile form, and nothing that only serves coding (capability map in §6).
 | | Statement | Evidence |
 |---|---|---|
 | Problem | A developer who runs Claude Code background sessions must go back to the desk for three things: to see which session needs them, to approve a tool or answer a question, and to give the next instruction. Phone TUIs are painful. The official phone client needs a claude.ai plan, keeps a flat list and routes the transcript through a third-party server | PM-01, PM-04; OF:41-43 and MK:135-140 cited in `product.md` |
-| Outcome (owner, M1-M2) | The owner runs their day's prompting from the phone on at least 5 of 7 days, with no lost or forked session | PM-34 north star, R4 |
+| Outcome (owner, M1-M2) | The owner runs their day's prompting from the phone on at least 5 of 7 days, with no session lost or forked by the app | PM-34 north star, R4 |
 | Outcome (public, M3) | Developers whom Remote Control does not serve, or serves poorly, reach a first prompt from the phone in 15 min or less, unaided: API-key, Bedrock, Vertex and ZDR users, multi-machine users, privacy-sensitive users | PM-01, R6 |
 
 ## 3. Personas
@@ -86,7 +88,18 @@ people with no computer that stays on; team admins who want central management; 
 **Product family (owner decision, 2026-12-21; context.md §4):** Familiar is two products. **Familiar for Mobile is the
 main product.** Familiar for Visual Studio Code is its companion on the computer: it shares the session model and state
 words (P7) and is where a session started at the desk lives. There is no separate shared-library or web product; shared
-Kotlin code lives inside `familiar-mobile`.
+Kotlin code lives inside `familiar-mobile`. The parity baseline is `familiar-vscode` 0.1.7 (DEC-88); the phone keeps its session
+menu, states and shapes, with recorded deliberate differences (one Sessions list instead of separate views, orange for
+"Needs you", no folder-relation colours) (DEC-69, DEC-77).
+
+**The phone is a remote (owner decision, 2026-12-21, DEC-73).** It offers what the session itself allows and adds
+no restriction of its own on the session's settings: "it depends on the session; mobile is the remote version, so no
+restrictions." Its own safeguards cover only what the phone itself does: verbatim cards, a biometric for every approval,
+no approval from a notification, and a person behind every prompt (P9, P11).
+
+**Look and feel (owner decisions, 2026-12-21):** compact and clean everywhere (P13), in the visible layout of the
+Claude Code extension for Visual Studio Code where that helps (composer footer, tool-call timeline, Explorer tree with git colours),
+built from public docs and observed UI only, with our own icons and copy (clean room).
 
 **Category:** a prompting workspace on your phone, connected straight to your own computer (PM-06).
 **Public line (draft):** "Keep prompting when you leave the desk. Familiar connects your phone straight to your own
@@ -111,39 +124,40 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 
 | # | Principle | Gate (pass/fail) | Source |
 |---|---|---|---|
-| P1 | Prompting first | Every session opens in Chat; the Chat / Terminal / Files switch is visible in every session | PM-10, UX-02 |
+| P1 | Prompting first | Every session opens in Chat. Terminal and Files are icon toggles in the session app bar of every session (Files moves into the app-bar menu below 400 dp); there is no tab row (DEC-71) | PM-10, UX-02 |
 | P2 | Light | The NFR gates in `02-architecture.md` §12 pass on the reference phone | PM-11, C §2, DEC-18 |
 | P3 | No backend | A traffic capture during a scripted session shows only the configured computers and the update source (SR-30) | PM-12, SEC-37 |
 | P4 | Your own computer, your own `claude` | No login UI; the host-command audit shows no credential path touched (SR-19, QA-11) | PM-13, PM-14, LC-26 |
 | P5 | Never lose work | 20 abrupt disconnects during working sessions: 0 lost, 0 new session ids (R2); disconnect = detach | PM-15 |
 | P6 | Terminal is the 100 % fallback | Every state the chat cannot handle shows "Open in Terminal" | PM-16, UX-56 |
-| P7 | One mental model with Familiar for Visual Studio Code | Same 8 state keys and the same state mapping as `familiar-vscode` (`src/core/model.js:20-50`, checked in the shared state corpus, TE-08). Same colour family per state, and the same shape rule (a full dot while the process runs, a ring once it stopped). Labels are per surface: the phone says "Needs you" and "In Visual Studio Code" where the extension says "Needs input" and "In chat panel" (DEC-68, agreed with ux-aspects) | PM-17, UX-31 |
-| P8 | Honest about preview dependencies | A CLI outside the tested range shows the version banner; the terminal still works | PM-18, PM-53, UX-88 |
-| P9 | A human sees exactly what runs | Cards show the full verbatim input, need a biometric for every approval, and never offer the bypass mode; notifications cannot approve | PM-19, SEC-14..16, SEC-23 |
+| P7 | One mental model with Familiar for Visual Studio Code | Same 8 state keys and the same state mapping as `familiar-vscode` (`src/core/model.js:20-50`, checked in the shared state corpus, TE-08). Same colour family per state, except one deliberate difference: waiting ("Needs you") is orange on the phone, and folder-relation colours are not used (DEC-77). Same shape rule (a full dot while the process runs, a ring once it stopped). Labels are per surface: the phone says "Needs you" and "In Visual Studio Code" where the extension says "Needs input" and "In chat panel" (DEC-68, agreed with ux-aspects) | PM-17, UX-31 |
+| P8 | Honest about preview dependencies | A CLI outside the tested range shows the version warning (an icon after the session title that opens the tested range and "Open Terminal"); the terminal still works | PM-18, PM-53, UX-88 |
+| P9 | A human sees exactly what the phone asks them to approve | Cards show the full verbatim input and need a biometric for every approval; notifications cannot approve. The mode menu offers exactly the session's own permission modes, bypass only when the session allows it; switching to Edit automatically, Auto or Bypass takes one confirmation that names the effect and no biometric. In bypass no cards appear, by the session's own setting; the owner accepted that risk (DEC-73) | PM-19, SEC-14..16, SEC-23 |
 | P10 | Nothing leaves the app silently | Files leave only through "Save a copy" (system picker); no implicit share or open-with intent | DEC-14 |
 | P11 | A person behind every prompt and approval | Every prompt and every answer starts from a user action in that moment; the host-command log of an idle run shows 0 sends and 0 answers (CAC-HUMAN) | LC-28, DEC-45 |
 | P12 | Every screen size | Every screen passes CAC-ADAPTIVE: compact, medium, expanded and large widths, compact height, portrait and landscape, folded and unfolded, split-screen, keyboard and mouse; no letterboxing, no orientation lock, nothing across a hinge | Owner requirement 8; `familiar-mobile/CLAUDE.md` §8; UX-06 |
+| P13 | Compact, clean and consistent | Every screen passes CAC-COMPACT: one 48 dp app bar at every width (40 dp at compact height), at most one quiet banner line under it, one vertical scroller per pane with sticky parent headers; the same control in the same place on every screen; one button and row scale from tokens; 8 px corners on boxes and square list rows; nothing floats except the scroll buttons and snackbars (no FAB; "+" sits in the header); labels only from 840 dp where an icon is enough, values whenever they fit; every menu item with an icon | Owner design decisions, 2026-12-21 (DEC-74, DEC-75, DEC-80, DEC-84, DEC-93, DEC-96, DEC-99) |
 
 ## 6. "Like VS Code, but for prompting": capability map (requirement 7)
 
 | VS Code capability | Familiar for Mobile | Milestone | Epic |
 |---|---|---|---|
 | Remote-SSH | Core: computers, keys, host check | M1 | E-03, E-04 |
-| Explorer | Project file browser | M1 | E-14 |
+| Explorer | Project file tree: everything shown, ignored entries dimmed, git colours, badges and a git info line (US-059, US-141) | M1 | E-14 |
 | Quick Open | Fuzzy file open | M2 | E-39 |
 | Open editors / preview | Preview any file by content | M1 | E-14 |
 | Markdown preview | Native renderer | M1 | E-14 |
 | Integrated terminal | Terminal view, the fallback | M1 | E-10 |
-| Chat panel | Chat view from the transcript | M1 | E-07, E-08 |
+| Chat panel | Chat view from the transcript: tool-call timeline, agent rows and the read-only agents panel (US-022, US-024), turn stepping (US-140), composer with the mode inside and the live agent count (US-027); quote a selection, rewind and fork (US-139); context gauge and compaction (US-145); copy, bookmark and export responses (US-146); agent actions and background tasks (US-147); workflow runs (US-148) | M1, M2 (US-139, US-145..148) | E-07, E-08, E-39, E-42 |
 | Notifications | Local notifications | M1 | E-13 |
 | Settings UI, themes | Small settings screen; light and dark follow the system | M1 | E-18 |
 | Text editor | Plain-text editing, 256 KiB or less, with a conflict guard | M2 | E-20 |
 | Custom editors | HTML static preview and source edit; CSV cell edit; JSON view | M2 | E-21 |
-| Command Palette | Slash-command palette in the composer | M2 | E-39 |
-| Multi-root workspace | Several computers and projects in one Inbox | M2 | E-25 |
+| Command Palette | Command menu from the composer: context, session, model and effort, a read-only view of the computer's setup, settings, usage and status, plus the session's slash commands (US-032, US-143, US-144; DEC-89) | M2 | E-39 |
+| Multi-root workspace | Several computers and projects in one Sessions list, grouped by Status or Project | M2 | E-25 |
 | Source Control view | Read-only changes (git diff) | M2 | E-22 |
 | Search in files | Full-text transcript search (host-side) | M3 | E-37 |
-| Keybindings, split editor | Hardware-keyboard shortcuts; list-detail panes (Inbox in M1); file, editor, plan or terminal beside the chat | M1 (Inbox), M2 | E-07, E-36 |
+| Keybindings, split editor | Hardware-keyboard shortcuts; the Sessions list as a sidebar beside the session (M1); file, editor, plan or terminal in a support pane beside the chat | M1 (sidebar), M2 | E-07, E-36 |
 | Extensions, LSP, debugger, build tasks, git commit UI | Non-goals | — | — |
 
 ## 7. Non-goals (PM-20)
@@ -159,9 +173,9 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | Voice | Own voice engine (system dictation works) |
 | Organisations and money | Team or multi-user features; payments; shared multi-user hosts |
 | Preview and files | JavaScript in HTML previews (SR-22, DEC-13); "Open with another app" (P10); picture-in-picture (LS-33) |
-| Approvals | "Allow" from a notification in M1-M3 (SR-09); the bypass permission mode (SR-18) |
+| Approvals | "Allow" from a notification in M1-M3 (SR-09). The bypass permission mode is no longer a non-goal: the phone offers it for sessions that allow it (DEC-73, P9) |
 | Keys | Exporting private keys (SR-02) |
-| **Automation (LC-28, DEC-45)** | No scheduled or recurring prompts, no generated or auto-sent prompts, no auto-approve rules, no rule that answers a dialog without a person. Every prompt and every approval comes from a user action. Features near this line (US-118, US-119, US-121, E-32, E-35) are gated on counsel L-03 |
+| **Automation (LC-28, DEC-45)** | No scheduled or recurring prompts, no generated or auto-sent prompts, no auto-approve rules, no rule that answers a dialog without a person. Every prompt and every approval comes from a user action. Features near this line (US-118, US-119, US-121, E-32, E-35) are gated on counsel L-03. A person switching a session into a mode the session allows, bypass included, is a user action and not an auto-approve rule; Familiar adds no rule of its own (DEC-73; counsel L-03 reviews this line) |
 
 ## 8. Success metrics (measured without telemetry)
 
@@ -181,7 +195,7 @@ DEC-18). This table cites their IDs and does not repeat their values.
 | Card latency | Input | Hook fires to card visible on a connected phone | QA timestamped test | NFR-P8 (UX-84) | M1 |
 | Footprint | Guardrail | Foreground and background RAM, idle CPU, battery, APK size | QA `dumpsys` and Macrobenchmark on the reference phone (E-19) | NFR-R1..NFR-R7 pass | M1 |
 | Mobile data | Guardrail | MB per hour while watching one active session | On-device per-computer counter | NFR-D1 | M1 |
-| Sessions lost or forked by the app | Guardrail | Count | Owner diary, issues, the R2 test | 0 | M1 |
+| Sessions lost or forked by the app | Guardrail | Count; a session the user creates with "Fork from here" (US-139) is not counted | Owner diary, issues, the R2 test | 0 | M1 |
 | Files corrupted by a save | Guardrail | Saves that produced partial or re-encoded content | Owner diary, issues, QA-24 property tests | 0 (NFR-S1) | M2 |
 | Crash-free days | Guardrail | Days without a crash in the local log ÷ active days | On-device | 95 % or more (Proposal) | M1 |
 | Update reach | Input | Days from release to install on the owner's phone | On-device update log (US-073..US-075) | 2 days or less, p50 (Proposal) | M1 |
@@ -194,10 +208,10 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 
 | Milestone | Outcome | Forecast | Range (fast to slow) |
 |---|---|---|---|
-| M0 | Foundation and spikes | 2027-02-08 | 2027-01-19 to 2027-03-08 |
-| M1 | Owner daily driver, adaptive on every screen, Inbox and session side by side | 2027-06-21 | 2027-03-29 to 2027-10-22 |
-| M2 (alias MVP) | Work on files and full large-screen layouts; all eight owner requirements met | 2027-08-03 | 2027-04-19 to 2028-01-06 |
-| M3 | Public Android beta | 2027-09-06 | 2027-05-10 to 2028-02-25 |
+| M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
+| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-06-25 | 2027-03-31 to 2027-11-01 |
+| M2 (alias MVP) | Work on files and full large-screen layouts; all eight owner requirements met | 2027-08-23 | 2027-04-28 to 2028-02-08 |
+| M3 | Public Android beta | 2027-09-23 | 2027-05-19 to 2028-03-29 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met
@@ -213,4 +227,4 @@ Story-level trace: `05-stories.md` §Summary, "Owner requirement coverage".
 | 5 | File explorer: preview every type by content, edit text, render and edit HTML and CSV | E-14, E-20, E-21 | M1 (preview), M2 (edit, HTML, CSV) |
 | 6 | Auto-update outside the stores | E-16, E-17 | M1 |
 | 7 | Like VS Code but for prompting | §6 map; E-22, E-25, E-36, E-39 | M1-M2 |
-| 8 | Big screens: foldables and tablets with proper layouts (owner, 2026-12-21) | Every UI epic (CAC-ADAPTIVE, TE-154, TE-155, TE-157, TE-158); E-07 (US-134), E-09 (US-135), E-12 (US-136); E-36 | M1 (every screen adapts; Inbox and session side by side, DEC-63; continuity; Enter sends, DEC-64), M2 (all list screens, supporting pane, terminal beside chat, postures, shortcuts, pointer) |
+| 8 | Big screens: foldables and tablets with proper layouts (owner, 2026-12-21) | Every UI epic (CAC-ADAPTIVE, TE-154, TE-155, TE-157, TE-158); E-07 (US-134), E-09 (US-135), E-12 (US-136); E-36 | M1 (every screen adapts; Sessions list and session side by side, DEC-63; continuity; Enter sends, DEC-64), M2 (all list screens, supporting pane, terminal beside chat, postures, shortcuts, pointer) |

@@ -1,6 +1,6 @@
 # 02 Architecture outline: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 4. Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
+Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 6 (prototype review, DEC-69..DEC-99). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
 SEC-/SR-, QA-, DI-, RD-, LC-, UX-, PM-, LS-), kept as planning inputs outside this repository. Settled choices and their
 evidence are in `07-decisions.md` (DEC-nn); epics in `04-epics.md` (E-nn); spikes in `06-spikes-raid.md` (SPK-nn).
 
@@ -102,7 +102,7 @@ the inner layers define.
 | Concern | Design | Gate |
 |---|---|---|
 | Window state | Jetpack WindowManager supplies width class (compact < 600, medium 600-839, expanded 840-1199, large ≥ 1200 dp), height class and posture (flat, tabletop, book, hinge bounds) as one `WindowInfo` state passed down from the root; screens never query the window or the device type themselves | TE-154 architecture test, boundary widths ± 1 dp |
-| Layouts | Hand-built adaptive scaffold in M1 (DEC-63): bar at compact width, compact height (< 480 dp) or tabletop, where compact height wins; rail otherwise; Inbox + session list-detail from **840 dp** (E-07); readable width caps (720 dp chat and forms, 640 dp sheets); minimum window 300 × 360 dp; a separating fold aligns the pane divider to its bounds and no control sits in it (TE-156). Supporting panes, terminal beside chat and tabletop/book postures in M2 (E-36); `material3-adaptive` only if SPK-39 shows ≤ 1.0 MB APK and ≤ 3 MB PSS | TE-155: the screenshot matrix in `04-epics.md` (E-02), continuity scripts, fold postures |
+| Layouts | Hand-built adaptive scaffold in M1 (DEC-63): the Sessions list is a permanent 320 dp sidebar from **840 dp** (collapsible to a 64 dp rail) beside the session, and below 840 dp the home screen plus a modal drawer inside a session; no bottom bar and no rail of destinations (DEC-69, E-07); the session view switches Terminal and Files by app-bar icon toggles into a support pane or in place of the chat (DEC-71); one app bar, at most one sub-bar and one content scroller per pane with sticky parent headers (DEC-74, DEC-85); readable width caps (720 dp chat and forms, 640 dp sheets); minimum window 300 × 360 dp; a separating fold aligns the pane divider to its bounds and no control sits in it (TE-156). Supporting panes, terminal beside chat and tabletop/book postures in M2 (E-36); `material3-adaptive` only if SPK-39 shows ≤ 1.0 MB APK and ≤ 3 MB PSS | TE-155: the screenshot matrix in `04-epics.md` (E-02), continuity scripts, fold postures |
 | Continuity | One activity handles size, layout, orientation, density and keyboard configuration changes itself (AR-53), so a fold recomposes instead of recreating; UI state lives in state holders plus SavedState (survives process death); connection and PTY live in the service scope; terminal size recomputed per change and SSH `window-change` sent only when columns or rows change, 150 ms after the last change; no orientation lock, no letterboxing | TE-157; TE-155 continuity scripts |
 | Input | Design-system primitives (TE-158, DEC-64): hardware Enter sends, Shift+Enter newline, swappable; focus order and a 3:1 focus ring; terminal focus sends keys to the PTY except Ctrl+Shift app shortcuts; hover, tooltips, right-click = long-press menu; 48 dp targets; **no shortcut ever approves a card** | TE-158 key-event tests; TE-155 keyboard and mouse journeys |
 
@@ -173,7 +173,9 @@ accepted and documented (DEC-07).
 `default` and `acceptEdits`; routed to the classifier in `auto` and, per the docs, possibly in `plan`; denied in
 `dontAsk`; **allowed in `bypassPermissions`**; and a user may grant "allow edits in the config folder for this
 session" at a prompt. So a session in bypass mode, or one granted that permission, can change the anchors: the drift
-check (below) is the control for those cases, and the residual equals Claude Code's own for `settings.json` (RK-03).
+check (below) is the control for those cases. Since DEC-73 the phone can itself switch a session into bypass when
+that session allows it (one confirmation, no biometric; owner risk acceptance), so the residual is Claude Code's own
+for `settings.json` plus that phone-initiated window (RK-03).
 SPK-07 records every row.
 
  Every host trust anchor (bundle, `current`, `familiar-exec`,
@@ -313,7 +315,7 @@ sub-second wakeups; a 60 s reconciliation covers hosts without hooks. Host CPU �
 | Live | `tail -c +<offset> -F <file>` on exec; commit the offset after the last complete `\n` |
 | Replaced file | On reconnect compare SFTP size and a 4 KiB head fingerprint; reload the tail window if changed |
 | Path | Resolved from `agents --json` `cwd` + `sessionId` on every feed change (handles `/cd`, forks) |
-| Parser | New, tolerant: known record types typed, unknown records as a collapsed "unsupported item" chip, unknown fields kept, compatibility table per CLI version; sidechains as a subagent chip; compaction as a divider; 1 MiB per-line render cap; O(new bytes), memory O(window) |
+| Parser | New, tolerant: known record types typed, unknown records as a collapsed "unsupported item" chip, unknown fields kept, compatibility table per CLI version; sidechains as subagent rows with type, task, tool count, elapsed and tokens, feeding Session activity (SC-85, DEC-78); consecutive tool calls grouped with a summary built from tool kinds (DEC-87); compaction as a divider; 1 MiB per-line render cap; O(new bytes), memory O(window) |
 | Lag | The transcript may lag the PTY (F11); the PTY is the truth for "now" |
 | At rest | No transcript on disk in M1 (SR-44, DEC-11); memory window cache only |
 
@@ -326,7 +328,11 @@ VSC does) is read-only on the phone with a banner; the phone never stops another
 ### 6.5 Composer (SEC-31, SR-20, UX-36)
 
 Text is typed into the PTY as one bracketed paste + Enter after stripping C0/C1 controls except LF and TAB. `/` and
-`@` are typed as text. Bubble states Sending → Queued → Sent (seen in transcript) → Not sent; offline outbox until the
+`@` are typed as text. The composer is one box whose footer holds `+`, `/`, the context ring, the agents chip, model · effort, the run
+clock, the permission mode (the session's own `permissionModes`, DEC-72, DEC-73) and Send or Stop; items overflow into a
+vertical ⋮ inside the composer toolbar by priority (clock, model · effort, context ring, `/`; the agents chip never),
+measured on mount and resize in O(n) (DEC-79, DEC-91). Context counts and compaction, per-agent stop and transcript,
+workflow runs and the read-only setup views each depend on a spike (SPK-42..SPK-45; DEC-89, DEC-90, DEC-97, DEC-98). Fork and rewind use the SPK-41 mechanism (DEC-87). Bubble states Sending → Queued → Sent (seen in transcript) → Not sent; offline outbox until the
 text reaches the PTY. Password prompts use a secret field that writes only to the PTY (SR-35).
 
 ## 7. Files (AR-27..AR-31, RD-01..RD-40, SEC-24..SEC-30, SEC-35, SEC-36)
@@ -334,7 +340,7 @@ text reaches the PTY. Password prompts use a secret field that writes only to th
 | Concern | Design |
 |---|---|
 | Transport | SFTP for list/stat/read/write/rename; exec accelerators (`git ls-files -co --exclude-standard`, `rg`, `sha256sum`) only after a capability probe (RD Q5 b) |
-| Listing | `git ls-files` in repos with a "show ignored" toggle, else paginated readdir (500 per page); symlink loop guard; locked entries shown |
+| Listing | One Explorer tree that shows everything (DEC-81): dotfiles shown, git-ignored entries dimmed (from `git ls-files -co --exclude-standard` vs the readdir), no hidden or ignored toggle; paginated readdir (500 per page); symlink loop guard; locked entries shown; git status, branch and ahead/behind from TE-164 |
 | Detection | Phone-side, first 64 KiB: in-house magic-byte table, NUL ratio and UTF-8 validity, charset ladder (BOM → UTF-8 → UTF-16 heuristics → platform detector [U] → Latin-1 read-only); extension only as tiebreaker; most restrictive renderer for polyglots (SR-25) |
 | Caps | Text view range-read and virtualised (any size); highlight ≤ 1 MiB; **edit ≤ 256 KiB** (read-only above, DEC-12); Markdown ≤ 1 MiB; HTML preview ≤ 2 MiB; CSV edit ≤ 5 MB; image decode bounds first, reject > 50 MP; hex of the first 64 KiB for unknown binaries |
 | Decoding | Every native decode of untrusted bytes (images from M1; PDF, media thumbnails, notebook PNG from M3) runs in an on-demand `android:isolatedProcess` service behind `ImageDecoderPort` (SR-45, DEC-55, TE-140): input only as a size-capped `ParcelFileDescriptor` or `SharedMemory`, bounds first, > 50 MP rejected in the service, 5 s decode limit, dimensions re-validated in the app, service unbinds after idle (0 idle memory; cost measured by SPK-37) |
@@ -455,7 +461,7 @@ the reference device (the owner's phone, read on M0 day 1; DEC-51).
 | NFR-R5 | Background network when idle | ≤ 50 KB/h | ≤ 100 KB/h | `dumpsys netstats` per UID |
 | NFR-R6 | Frames while chat streams 20 lines/s | P90 ≤ 12 ms, P99 ≤ 20 ms, janky ≤ 1 % | P90 ≤ 16 ms, P99 ≤ 32 ms, janky ≤ 2 % | `FrameTimingMetric` with fake-host stream |
 | NFR-R7 | APK size | ≤ 12 MB per-ABI download (DEC-19) | ≤ 15 MB per-ABI | `apkanalyzer` in CI (TE-74) |
-| NFR-R8 | List scroll frames (Inbox, file lists, CSV grid, diffs) | P90 ≤ 16 ms | P99 ≤ 32 ms, janky ≤ 2 % | `FrameTimingMetric`, scripted fling |
+| NFR-R8 | List scroll frames (Sessions list, file tree, CSV grid, diffs) | P90 ≤ 16 ms | P99 ≤ 32 ms, janky ≤ 2 % | `FrameTimingMetric`, scripted fling |
 | NFR-R9 | Editor keystroke-to-frame at 256 KiB | ≤ 33 ms p95 | ≤ 50 ms p95 | SPK-25 method |
 | NFR-R10 | Widest layout (1280 dp, two panes, one session attached) | RAM and frames within NFR-R1 and NFR-R6 targets | within NFR-R1 and NFR-R6 hard caps | TE-155 widest-layout check |
 | NFR-H1 | Hook overhead, no lease | ≤ 50 ms p95 | ≤ 1 s (SR-16) | 100 invocations on the owner's workstation (SPK-05) |
