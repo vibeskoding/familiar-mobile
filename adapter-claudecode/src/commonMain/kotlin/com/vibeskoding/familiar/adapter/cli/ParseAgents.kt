@@ -14,23 +14,32 @@ import kotlinx.serialization.json.JsonPrimitive
  */
 internal const val MAX_AGENTS_OUTPUT_CHARS: Int = 1024 * 1024
 
-/** The JSON tree of [text], or `null` when it is not JSON. Tree API only: no serializers, no polymorphism. */
-private fun readTree(text: String): JsonElement? = try {
-    Json.parseToJsonElement(text)
-} catch (expected: SerializationException) {
+/**
+ * The JSON tree of [text], or `null` when it is not JSON. [StrictJsonScanner] decides what JSON is (RFC 8259), because
+ * the library's reader also accepts bare words and raw control characters; the library then only builds the tree and
+ * enforces its nesting limit. Tree API only: no serializers, no polymorphism.
+ */
+private fun readTree(text: String): JsonElement? = if (!StrictJsonScanner(text).isValid()) {
     null
+} else {
+    try {
+        Json.parseToJsonElement(text)
+    } catch (expected: SerializationException) {
+        null
+    }
 }
 
 /**
  * The entries of the agent list command's JSON output (a JSON array) that are objects, in order, with every field kept
  * as received so a newer CLI's extra fields survive. Entries that are not objects (`null`, numbers, strings, arrays)
  * are dropped. The text is untrusted: it is refused above [MAX_AGENTS_OUTPUT_CHARS] and read as a tree only, so no
- * type named by the text is ever instantiated. The library's own nesting limit (between 300 and 500 levels) turns
- * deeper input into [AgentsError.NotJson]. Its grammar is looser than RFC 8259: a bare word such as `NaN` or `abc`
- * reads as a primitive and a raw control character is accepted inside a string, so a value must be validated by type
- * where it is used.
+ * type named by the text is ever instantiated. Text that is not valid RFC 8259 JSON is [AgentsError.NotJson], the same
+ * answer as the reference (`JSON.parse`): a bare word, a number such as `01` or `0x10`, a raw control character in a
+ * string, a trailing comma, a comment or content after the value never reaches a caller as a value. The library's own
+ * nesting limit (between 300 and 500 levels) turns deeper input into [AgentsError.NotJson] too.
  *
- * Time and space O(n) for n = text length, n at most [MAX_AGENTS_OUTPUT_CHARS].
+ * Time O(n) and space O(n) for n = text length, n at most [MAX_AGENTS_OUTPUT_CHARS]: the grammar check is one pass
+ * (see [StrictJsonScanner]) and the tree is the output.
  */
 internal fun parseAgents(stdout: String): Outcome<List<JsonObject>, AgentsError> = when {
     stdout.length > MAX_AGENTS_OUTPUT_CHARS -> Outcome.Failure(AgentsError.TooLarge(MAX_AGENTS_OUTPUT_CHARS))

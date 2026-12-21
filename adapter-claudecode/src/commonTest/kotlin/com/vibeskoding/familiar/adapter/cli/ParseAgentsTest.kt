@@ -12,6 +12,19 @@ import kotlin.test.assertTrue
 class ParseAgentsTest {
     private companion object {
         const val BYTE_ORDER_MARK = '\uFEFF'
+        const val NO_BREAK_SPACE = '\u00A0'
+        const val NUL = '\u0000'
+        const val CONTROL = '\u0001'
+        const val DELETE = '\u007F'
+        const val FORM_FEED = '\u000C'
+        const val VERTICAL_TAB = '\u000B'
+        const val BACKSPACE = '\b'
+        const val TAB = '\t'
+        const val CR = '\r'
+        const val LF = '\n'
+        const val QUOTE = '"'
+        const val BACKSLASH = '\\'
+        const val LONE_SURROGATE = '\uD800'
     }
 
     private fun entries(text: String): List<JsonObject> =
@@ -34,7 +47,7 @@ class ParseAgentsTest {
 
     @Test
     fun dropsEntriesThatAreNotObjects() {
-        assertEquals(1, entries("""[null,1,"x",true,[{"a":1}],{"a":1}]""").size)
+        assertEquals(1, entries("""[null,1,"x",true,[{"a":1}],[],{"a":1}]""").size)
     }
 
     @Test
@@ -86,8 +99,29 @@ class ParseAgentsTest {
     }
 
     @Test
-    fun aBareWordIsAPrimitiveNotAnEntry() {
-        assertEquals(1, entries("""[NaN, abc, 01, {"a":1}]""").size)
+    fun textThatIsLooserThanRfc8259IsNotJson() {
+        val bad = listOf(
+            "[NaN]", "[abc]", "abc", """[{"state":working}]""", "[null,tru]", "[nul]", "[truex]", "[True]",
+            "[01]", """[{"pid":01}]""", """[{"pid":0x10}]""", "[1.]", "[.5]", "[+1]", "[-]", "[1e]", "[1e+]", "[1.5.2]",
+            "[Infinity]", "[-Infinity]", "0x10", "1e3$BYTE_ORDER_MARK",
+            """["a${TAB}b"]""", """["a${CONTROL}b"]""", """["a${LF}b"]""", """["abc]""",
+            """["\x41"]""", """["\u00"]""", """["\u00g0"]""", """["\"]""",
+            "[1,]", "[,1]", "[,]", "[{,}]", """[{"a"}]""", """[{"a":}]""", """[{"a" 1}]""", "[{1:2}]", "['a']",
+            "[] x", "[]$NUL", "[]$NO_BREAK_SPACE", "$NO_BREAK_SPACE[]", "[]$VERTICAL_TAB", "[$FORM_FEED]", "[] // c",
+        )
+        for (text in bad) assertEquals(AgentsError.NotJson, errorOf(text), "<$text>")
+    }
+
+    @Test
+    fun theWholeRfc8259GrammarIsAccepted() {
+        val numbers = entries("""[{"a":0,"b":-1,"c":1.5e+3,"d":1E-2,"e":-0.5,"f":10,"g":1e0}]""").single()
+        assertEquals(7, numbers.size)
+        val escaped = entries("""[{"a":"\" \\ \/ \b \f \n \r \t \u00E9 \uD83D\uDE00 \uD800"}]""").single()["a"]
+        val decoded = "$QUOTE $BACKSLASH / $BACKSPACE $FORM_FEED $LF $CR $TAB \u00E9 \uD83D\uDE00 $LONE_SURROGATE"
+        assertEquals(decoded, (escaped as JsonPrimitive).content)
+        assertEquals(2, entries(""" $TAB$CR$LF[ $LF{"a":1}$TAB,$CR{"b":2} ]$LF """).size)
+        assertEquals(1, entries("""[{"a":"$DELETE $BYTE_ORDER_MARK"}]""").size)
+        assertEquals(1, entries("""[{"a":{"b":[true,false,null,{}]}}]""").size)
     }
 
     @Test

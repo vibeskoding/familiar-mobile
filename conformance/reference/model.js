@@ -36,7 +36,7 @@ function parseAgents(stdout) {
     throw new Error('claude agents --json did not return valid JSON');
   }
   if (!Array.isArray(data)) throw new Error('claude agents --json did not return an array');
-  return data.filter((s) => s && typeof s === 'object');
+  return data.filter((s) => s && typeof s === 'object' && !Array.isArray(s));
 }
 
 /** One clean line: whitespace collapsed, controls and bidi overrides removed, at most 200 code units, no cut surrogate pair. */
@@ -99,6 +99,14 @@ function stateOf(s) {
   if (!s) return 'saved';
   if (isFlag(s.inPanel) || isFlag(s.inOtherWindow)) return 'panel';
   if (s.kind !== 'background') return isText(s.rewoundTo) ? 'rewound' : END_STATE.get(s.endState) || 'saved';
+  const state = jobStateOf(s);
+  // The conversation was continued in a newer session after a compaction: its stopped or done job record is superseded.
+  const superseded = isFlag(s.continued) && isText(s.rewoundTo) && !isProcessId(s.pid);
+  return superseded && state !== 'working' && state !== 'waiting' ? 'rewound' : state;
+}
+
+/** State of a background job record from what the agent list says about it. */
+function jobStateOf(s) {
   if (s.status === 'waiting' || isText(s.waitingFor) || s.state === 'blocked') return 'waiting';
   if (s.state === 'working' || s.status === 'busy') return 'working';
   if (s.state === 'failed' || s.state === 'stopped') return 'stopped';

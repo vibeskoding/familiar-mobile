@@ -28,7 +28,7 @@
     },
     {
       "path": "cases/parseAgents.json",
-      "sha256": "e9d2704a1deaaf3b9953c26cbcbe26e2d121aa16216295636f06e3bc2f697de5"
+      "sha256": "06ec0d9cf746b772856dfe0e9ea969cae3b2ac15001d1a8dfd4fb40c70b2200d"
     },
     {
       "path": "cases/renameArgs.json",
@@ -36,12 +36,12 @@
     },
     {
       "path": "cases/stateOf.json",
-      "sha256": "dd3c993ce0e369213d46b673afab73ab42dbd23055f329a920e96d28fd96c85e"
+      "sha256": "5c71b54bbedb552ab16e1bc466d224b4d9ce66afb5e9cc45f2ff266614afc754"
     },
     {
       "path": "fixtures/agents/rows-8.json",
       "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
     }
   ],
-  "corpusSha256": "64af9f114d3d15aaf59d76f0056d9c9fe749e54debe6fbcecb928c8cf3c7e054"
+  "corpusSha256": "c4daf54c2124b032e8938422834ac2027a8bc8fbf9b831aa0a2b402e58016fa8"
 }

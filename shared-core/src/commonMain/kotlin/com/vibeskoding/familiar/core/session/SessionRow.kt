@@ -2,7 +2,7 @@ package com.vibeskoding.familiar.core.session
 
 /**
  * One row of the session list: the fields of an entry of the agent list the host prints as JSON, plus the annotations
- * the app adds ([inPanel], [inOtherWindow], [endState], [rewoundTo]).
+ * the app adds ([inPanel], [inOtherWindow], [endState], [rewoundTo], [continued]).
  *
  * Every text field is untrusted data from the host and is kept as received: an unknown value is not an error, it falls
  * through to a default in [stateOf]. A field that is absent is `null`.
@@ -34,6 +34,12 @@ public data class SessionRow(
     val endState: String? = null,
     /** Id of the conversation this one was rewound or forked into; non-empty marks the original as rewound. */
     val rewoundTo: String? = null,
+    /**
+     * [rewoundTo] names the session the host moved this conversation to after compacting it, not a rewind or a fork.
+     * Together with [rewoundTo] and no process, it makes a stopped or done job record of the old session read as
+     * [SessionState.Rewound] in [stateOf].
+     */
+    val continued: Boolean = false,
 ) {
     /** True when the row names a process. */
     public val hasProcess: Boolean get() = pid != null && pid != NO_PID

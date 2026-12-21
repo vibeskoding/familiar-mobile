@@ -130,4 +130,40 @@ class StateOfTest {
         assertEquals(SessionState.Saved, stateOf(SessionRow(kind = "interactive", pid = 9, status = "busy")))
         assertEquals(SessionState.Saved, stateOf(SessionRow(kind = "Background", state = "working")))
     }
+
+    @Test
+    fun aContinuedJobRecordWithoutAProcessIsRewound() {
+        for (state in listOf("stopped", "failed", "done", null)) {
+            val row = background(state = state).copy(rewoundTo = "0b3f1c52", continued = true)
+            assertEquals(SessionState.Rewound, stateOf(row), "state=$state")
+        }
+        val zeroPid = background(state = "stopped", pid = 0).copy(rewoundTo = "x", continued = true)
+        assertEquals(SessionState.Rewound, stateOf(zeroPid))
+    }
+
+    @Test
+    fun aContinuedJobRecordThatIsLiveKeepsItsState() {
+        val continued = background(state = "stopped").copy(rewoundTo = "x", continued = true)
+        assertEquals(SessionState.Stopped, stateOf(continued.copy(pid = 4242)))
+        assertEquals(SessionState.Working, stateOf(continued.copy(state = "working")))
+        assertEquals(SessionState.Working, stateOf(continued.copy(state = null, status = "busy")))
+        assertEquals(SessionState.Waiting, stateOf(continued.copy(status = "waiting")))
+        assertEquals(SessionState.Waiting, stateOf(continued.copy(state = "blocked")))
+        assertEquals(SessionState.Waiting, stateOf(continued.copy(waitingFor = "dialog")))
+    }
+
+    @Test
+    fun theContinuedMarkNeedsANonEmptyRewoundToAndAPanelBeatsIt() {
+        val stopped = background(state = "stopped")
+        assertEquals(SessionState.Stopped, stateOf(stopped.copy(continued = true)))
+        assertEquals(SessionState.Stopped, stateOf(stopped.copy(rewoundTo = "", continued = true)))
+        assertEquals(SessionState.Stopped, stateOf(stopped.copy(rewoundTo = "x")))
+        assertEquals(SessionState.Panel, stateOf(stopped.copy(rewoundTo = "x", continued = true, inPanel = true)))
+    }
+
+    @Test
+    fun theContinuedMarkChangesNothingForASavedConversation() {
+        assertEquals(SessionState.Rewound, stateOf(SessionRow(endState = "failed", rewoundTo = "x", continued = true)))
+        assertEquals(SessionState.Stopped, stateOf(SessionRow(endState = "failed", continued = true)))
+    }
 }

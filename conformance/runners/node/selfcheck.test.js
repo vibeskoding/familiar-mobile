@@ -31,13 +31,30 @@ test('mutant: ASCII-only whitespace in cleanName is caught by the Unicode whites
 
 test('mutant: a raw failed state mapped to working is caught', () => {
   const mutant = { ...reference, stateOf: (s) => (s && s.state === 'failed' ? 'working' : reference.stateOf(s)) };
-  assert.deepEqual(failedIds(mutant), ['stateOf/raw-failed', 'stateOf/raw-failed-with-pid', 'stateOf/rewound-ignored-for-background']);
+  assert.deepEqual(failedIds(mutant), [
+    'stateOf/continued-failed-job-is-rewound',
+    'stateOf/raw-failed',
+    'stateOf/raw-failed-with-pid',
+    'stateOf/rewound-ignored-for-background',
+  ]);
 });
 
 test('mutant: a raw failed or stopped state overruled by the process id is caught', () => {
   const overruled = (s) => s && s.kind === 'background' && (s.state === 'failed' || s.state === 'stopped') && s.pid;
   const mutant = { ...reference, stateOf: (s) => (overruled(s) ? 'working' : reference.stateOf(s)) };
-  assert.deepEqual(failedIds(mutant), ['stateOf/raw-failed-with-pid', 'stateOf/raw-stopped-with-pid']);
+  assert.deepEqual(failedIds(mutant), ['stateOf/continued-job-with-process-stays-stopped', 'stateOf/raw-failed-with-pid', 'stateOf/raw-stopped-with-pid']);
+});
+
+test('mutant: a continued job record that overrides a waiting or working state is caught', () => {
+  const eager = (s) => (s && s.kind === 'background' && s.continued === true && s.rewoundTo && !s.pid ? 'rewound' : reference.stateOf(s));
+  assert.deepEqual(failedIds({ ...reference, stateOf: eager }), [
+    'stateOf/continued-job-blocked-stays-waiting',
+    'stateOf/continued-job-busy-stays-working',
+    'stateOf/continued-job-waiting-for-stays-waiting',
+    'stateOf/continued-job-waiting-stays-waiting',
+    'stateOf/continued-job-working-stays-working',
+    'stateOf/panel-beats-continued',
+  ]);
 });
 
 test('mutant: a Unicode-aware word boundary after the attach id is caught', () => {
@@ -75,13 +92,18 @@ test('mutant: truthiness instead of types in stateOf is caught by the wrong-type
     if (!s) return 'saved';
     if (s.inPanel || s.inOtherWindow) return 'panel';
     if (s.kind !== 'background') return s.rewoundTo ? 'rewound' : new Map([['done', 'done'], ['failed', 'stopped'], ['waiting', 'waiting'], ['interrupted', 'interrupted']]).get(s.endState) || 'saved';
-    if (s.status === 'waiting' || s.waitingFor || s.state === 'blocked') return 'waiting';
-    if (s.state === 'working' || s.status === 'busy') return 'working';
-    if (s.state === 'failed' || s.state === 'stopped') return 'stopped';
-    if (s.state === 'done') return 'done';
-    return s.pid ? 'working' : 'stopped';
+    const state = (() => {
+      if (s.status === 'waiting' || s.waitingFor || s.state === 'blocked') return 'waiting';
+      if (s.state === 'working' || s.status === 'busy') return 'working';
+      if (s.state === 'failed' || s.state === 'stopped') return 'stopped';
+      if (s.state === 'done') return 'done';
+      return s.pid ? 'working' : 'stopped';
+    })();
+    return s.continued && s.rewoundTo && !s.pid && state !== 'working' && state !== 'waiting' ? 'rewound' : state;
   };
   assert.deepEqual(failedIds({ ...reference, stateOf: truthy }), [
+    'stateOf/wrong-type-continued-number-is-absent',
+    'stateOf/wrong-type-continued-string-is-absent',
     'stateOf/wrong-type-in-other-window-flag-is-absent',
     'stateOf/wrong-type-in-panel-flag-is-absent',
     'stateOf/wrong-type-pid-boolean-is-no-process',
@@ -112,7 +134,12 @@ test('mutant: a name that may start with a dash is caught by the flag cases', ()
 
 test('mutant: parseAgents that keeps non-object entries is caught', () => {
   const mutant = { ...reference, parseAgents: (out) => (reference.parseAgents(out), JSON.parse(out)) };
-  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-non-objects']);
+  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-array-entries', 'parseAgents/drops-non-objects']);
+});
+
+test('mutant: parseAgents that keeps nested arrays as entries is caught', () => {
+  const mutant = { ...reference, parseAgents: (out) => (reference.parseAgents(out), JSON.parse(out).filter((e) => e && typeof e === 'object')) };
+  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-array-entries']);
 });
 
 test('an error the corpus does not know is raised, not counted as a mismatch', () => {

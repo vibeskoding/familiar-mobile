@@ -137,6 +137,7 @@ internal object Ported {
             inOtherWindow = fields["inOtherWindow"] == Json.Bool(true),
             endState = fields["endState"].asText(),
             rewoundTo = fields["rewoundTo"].asText(),
+            continued = fields["continued"] == Json.Bool(true),
         )
     }
 }

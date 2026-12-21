@@ -51,7 +51,9 @@ private val END_STATES: Map<String, SessionState> = mapOf(
 /**
  * The state of [row]; `null` is a saved conversation. Order of precedence: open in a panel; for a session that is not
  * a background one, rewound, then its end state; for a background one, waiting, working, stopped (raw `failed` and
- * `stopped`), done, and last the process (`working` with one, `stopped` without).
+ * `stopped`), done, and last the process (`working` with one, `stopped` without). A background record of a
+ * conversation continued after a compaction ([SessionRow.continued] with a [SessionRow.rewoundTo] and no process) is
+ * [SessionState.Rewound] unless it is waiting or working.
  *
  * An unknown `endState` or `state` never fails: it falls to the default of its branch. O(1) time and space.
  */
@@ -68,7 +70,15 @@ private fun savedStateOf(row: SessionRow): SessionState =
 private fun isWaiting(row: SessionRow): Boolean =
     row.status == STATUS_WAITING || !row.waitingFor.isNullOrEmpty() || row.state == STATE_BLOCKED
 
-private fun backgroundStateOf(row: SessionRow): SessionState = when {
+private fun isSuperseded(row: SessionRow): Boolean = row.continued && !row.rewoundTo.isNullOrEmpty() && !row.hasProcess
+
+private fun backgroundStateOf(row: SessionRow): SessionState {
+    val state = jobStateOf(row)
+    val live = state == SessionState.Waiting || state == SessionState.Working
+    return if (isSuperseded(row) && !live) SessionState.Rewound else state
+}
+
+private fun jobStateOf(row: SessionRow): SessionState = when {
     isWaiting(row) -> SessionState.Waiting
     row.state == STATE_WORKING || row.status == STATUS_BUSY -> SessionState.Working
     row.state == STATE_FAILED || row.state == STATE_STOPPED -> SessionState.Stopped
