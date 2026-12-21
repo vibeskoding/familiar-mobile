@@ -15,7 +15,14 @@
 [data-screen="SC-15"] .sc15-card-dock:empty { display: none; }
 
 /* ---- Chat polish (redesign R1 section 3). Restyles chat-01 output; tokens fall back to existing ones until the new ones land. ---- */
-[data-screen="SC-15"] .fam-tx-list { font-size: var(--fam-fs-chat, 0.9375rem); line-height: 1.47; }
+[data-screen="SC-15"] .fam-tx-list {
+  --fam-ref-fs: var(--fam-fs-chat, 0.9375rem);
+  --fam-ref-lh: 1.47;
+  /* the derived code tokens are re-declared here so they resolve against the chat text (custom properties resolve where they are declared) */
+  --fam-code-fs: calc(var(--fam-ref-fs) * var(--fam-code-em));
+  --fam-code-lh: calc(var(--fam-ref-lh) * 0.78 / var(--fam-code-em));
+  font-size: var(--fam-ref-fs); line-height: var(--fam-ref-lh);
+}
 
 /* User message: right-aligned bubble on the accent tint, 4 px tail corner at the bottom end. */
 [data-screen="SC-15"] .fam-tx-bubble {

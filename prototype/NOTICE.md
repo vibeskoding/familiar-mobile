@@ -155,8 +155,12 @@ SOFTWARE.
 - **Title:** Mermaid 13.0.0 (`mermaid` on npm, https://github.com/mermaid-js/mermaid), the CDN bundle `dist/mermaid.min.js` (2.66 MB), vendored unmodified in
   `vendor/mermaid/` and loaded once, on the first diagram, from the app folder (no network). Loaded with `securityLevel: "strict"` and SVG labels.
 - **Licence:** MIT (npm field `license`, checked 2026-12-22; the package `LICENSE` is `vendor/mermaid/LICENSE`). The bundle carries third-party code under
-  other permissive licences (d3-sankey and d3-array: BSD-3-Clause, among others); their notices are in `vendor/mermaid/THIRD_PARTY_NOTICES` (the package file) and
-  in the bundle's own header comment.
+  other permissive licences; their notices are in `vendor/mermaid/THIRD_PARTY_NOTICES` (the package file) and in the bundle's own header comment. Listed there:
+  **ISC**: d3-hierarchy (release 3.1.2) and d3-format (release 3.1.2; Copyright 2010-2026 Mike Bostock), both ported into the bundled treemap and core code;
+  **BSD-3-Clause**: d3-sankey (0.12.3), d3-array (2.12.1), d3-shape (1.3.7) and fmin (0.0.4); **MIT**: venn.js (2.0.0) and ZenUML Core. The notices travel with
+  the vendored bundle.
+- **Policy flag:** ISC is outside the shipped licence rule (MIT, BSD, Apache-2.0). The prototype is not shipped, so nothing is violated here; shipping Mermaid
+  in the app needs the owner decision already tracked as OB-22 in the plan (see also the design note: an Android renderer is an open choice).
 - **Changes made:** none to the library; the prototype only draws the SVG it returns (`js/lib/files-18.js`).
 - **Size note:** 2.6 MiB of minified JavaScript is acceptable in this throwaway prototype; the Android client needs its own renderer decision (see the design note).
 
