@@ -59,3 +59,21 @@ Written by the backend-engineer. Ratified by tech-lead review, 2026-12-22 (`.cac
   `encodeProjectDir`, `cwdForProjectDir`, `attachIdFrom` and the three argv builders (`adapter-claudecode`, `adapter.cli`).
 - `parseAgents` (`adapter-claudecode`, `internal`, typed `AgentsError`) uses kotlinx-serialization-json: see
   `dep-kotlinx-serialization-json.md`. The corpus runs with 0 skipped cases; `Ported.NOT_PORTED` stays as the mechanism.
+- Grammar (review delta D1, 2026-12-22): the library's tree reader accepts bare words and raw control characters, so `parseAgents`
+  first runs `StrictJsonScanner`, an O(n) RFC 8259 check, and answers `invalid-json` exactly where `JSON.parse` throws. The corpus has
+  a case for each class (leading zero, hex, truncated literal, raw control character, bare word, trailing comma, comment, BOM, bad
+  escape) and for the valid forms that a too-strict scanner would refuse (number forms, escapes, white space). A differential fuzz
+  of 39,782 distinct inputs against the reference went from 8,055 mismatches to 0.
+- Entries (D2): an array is not an object entry in either runner; the reference filters it (`parseAgents/drops-array-entries`).
+  The real familiar-vscode `parseAgents` keeps nested arrays until it adopts the rule, like the other fixes recorded here.
+- Size cap (D3, D5): the 1 MiB cap on `parseAgents` is a runner policy outside the corpus (`FORMAT.md`, "Runner policy outside the
+  corpus"); no corpus error code was added, because a fixture cannot exceed 1 MiB, so no case could state it. The memory bound
+  belongs to the exec-channel reader that feeds `parseAgents` (TE-30, the host-side feed loop): it must cap the bytes it reads
+  before a `String` exists, and this check stays as the second line of defence.
+- Continued sessions (2026-12-22): familiar-vscode 1.0.1 (`d542bb0`, `src/core/model.js` `stateOf`) shows a conversation that
+  Claude Code continued in a new session after a compaction once. The old row carries `rewoundTo` (the new session) and
+  `continued: true`; a background job record of it with no process reads as `rewound` unless it is waiting or working. The row
+  gets `continued` from the host-side link (the new transcript opens with a copy of the old one's `compact_boundary` record, same
+  `uuid`), which is not a corpus function. `SessionRow.continued` is a Boolean, read as JSON `true` only (FORMAT.md, "Wrong
+  types"); 19 `stateOf` cases pin the rule, including the live states, the pid, the panel and a saved row. On d542bb0 the `vsc`
+  adapter passes all of them except the two `wrong-type-continued-*` cases (it uses truthiness) and `parseAgents/drops-array-entries`.

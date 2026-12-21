@@ -19,7 +19,7 @@ Apache-2.0, MIT or BSD. Should have: small, few transitive dependencies, maintai
 |---|---|---|---|
 | Multiplatform | Yes: common, JVM, iOS, JS, Wasm artifacts | **No**: one JVM jar on `okio-jvm`; cannot be used in `commonMain` | Yes |
 | Tree API | `Json.parseToJsonElement(String): JsonElement`; throws `SerializationException` on invalid JSON | `JsonReader.readJsonValue()` (JVM) | Written and tested by us |
-| Strict grammar, no polymorphism | Default `Json` is strict; the tree API instantiates no class | Reflection or codegen adapters; the tree API too | Ours to get right |
+| Strict grammar, no polymorphism | Strict for comments and trailing commas only, and looser than RFC 8259 elsewhere (see Risk); the tree API instantiates no class | Reflection or codegen adapters; the tree API too | Ours to get right |
 | Maintenance | Release 2026-11-11; 1.12.0 2026-10-19; JetBrains; Scorecard Maintained 10/10, Code-Review 9/10 | Last release **2024-12-05** (12.5 months); Scorecard Maintained 1/10 | Ours |
 | Licence | Apache-2.0 | Apache-2.0 | MIT (ours) |
 | Footprint | 2 jars (json-jvm 301 KB, core-jvm 416 KB, before shrinking) on kotlin-stdlib only | `moshi` plus `okio-jvm` and kotlin-stdlib | about 150 lines to write, with escapes, surrogate pairs, numbers and nesting depth to get right |
@@ -36,13 +36,13 @@ test does not parse its own expectations.
 - Use `Json.parseToJsonElement` and the `JsonElement` types only: no `@Serializable` classes, no `polymorphic`/`classDiscriminator`
   features, no compiler plugin (`org.jetbrains.kotlin.plugin.serialization` is not applied).
 - Declared `implementation` in `adapter-claudecode`; `JsonObject` is not part of any public signature (`parseAgents` is `internal`).
-- Input is size-capped before parsing (`MAX_AGENTS_OUTPUT_CHARS`, 1 MiB); the nesting limit and the looser grammar are covered by `ParseAgentsTest`; a value read from a parsed entry must be validated by type where it is used (E-07 row mapping), because a bare word is accepted as a primitive.
+- Input is size-capped before parsing (`MAX_AGENTS_OUTPUT_CHARS`, 1 MiB). The library's looser grammar is closed before it runs: `StrictJsonScanner` (one O(n) pass, no recursion) refuses any text that is not RFC 8259 JSON, so a bare word, `01`, `0x10` or a raw control character never reaches the library (review delta D1). `ParseAgentsTest` and the corpus cases cover both that and the nesting limit. A value read from a parsed entry is still validated by type where it is used (E-07 row mapping).
 - Pinned at 1.13.0 in `gradle/libs.versions.toml`; checksums in `gradle/verification-metadata.xml` (sha256; the two JVM jars were
   re-checked against the Maven Central `.sha1` files). Review date: with the next Kotlin upgrade, or 2027-06-22.
 
 ## Undo
 Replace the call in `ParseAgents.kt` and remove the catalog entry and the 81 lines of verification metadata; nothing else
-depends on the library.
+depends on the library. `StrictJsonScanner` does not use it and stays whichever reader is chosen.
 
 ## Sources (read 2026-12-22)
 - https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-json/maven-metadata.xml (latest 1.13.0, 2026-11-11) and the `.pom` (Apache-2.0)

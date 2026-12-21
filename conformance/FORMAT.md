@@ -29,7 +29,7 @@ with each case's `input`, and compares the result with `expect`. The node runner
 
 | Error code | Raised when |
 |---|---|
-| `invalid-json` | the text is not JSON |
+| `invalid-json` | the text is not JSON by RFC 8259 (a bare word, `01`, `0x10`, a raw control character in a string, a trailing comma, a comment or content after the value is not) |
 | `not-array` | the JSON is not an array |
 | `name-starts-with-dash` | a cleaned session name starts with `-` |
 | `invalid-session-id` | a session id is not a canonical UUID |
@@ -62,12 +62,19 @@ typed rows (Kotlin) and one with plain objects (JavaScript) must agree, and the 
 
 | Field | Counts only as |
 |---|---|
-| `inPanel`, `inOtherWindow`, and the third argument (`fold`) of `cwdForProjectDir` | JSON `true`; the number 1, a string and an object are `false` |
+| `inPanel`, `inOtherWindow`, `continued`, and the third argument (`fold`) of `cwdForProjectDir` | JSON `true`; the number 1, a string and an object are `false` |
 | `waitingFor`, `rewoundTo` | a non-empty string; `true`, an object, a number and `""` are absent |
 | `pid` | a non-zero integer; a string, a fraction, a boolean and `0` are no process |
 | `kind`, `state`, `status`, `endState`, `sessionId`, `name` (a row's, not an argument) | a string; any other type is absent |
 
 The other positional arguments always have the documented type; a case never passes a wrong-typed one.
+
+## Runner policy outside the corpus
+
+A runner or adapter may enforce limits that the corpus cannot express, because no corpus error code names them and a fixture
+is at most 1 MiB. They are not part of the contract and no case may depend on them. Today: the Kotlin `parseAgents` refuses
+text longer than 1 MiB (1,048,576 UTF-16 code units) with its own `TooLarge` error, which a runner reports as `too-large`, a
+code that is not in the table above; the reference has no size bound. Input up to 1 MiB behaves the same in both.
 
 ## Running
 
