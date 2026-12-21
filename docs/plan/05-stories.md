@@ -1,7 +1,7 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-147; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
-- UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, and SC-100, the diagram viewer, are on the two prototype branches of 2026-12-22 that are not yet merged, IS-08; ACCEPTANCE.md checks, PARITY.md
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-148; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
   few open differences are listed with the story that carries them.
@@ -101,6 +101,12 @@ heights 400 dp and the device default.
 
 State across size and configuration changes is US-136. Multi-pane layouts are US-134 (M1) and E-36 (M2). Density, icons,
 scrolling and chrome rules are CAC-COMPACT.
+
+### 0.2.2 CAC-CODE (code typography)
+
+| ID | Rule (Given/When/Then) | Verified by |
+|---|---|---|
+| CAC-CODE | **Applies to every story that renders code** (chat code blocks and inline code chips, tool cards and their input blocks, diffs, the code viewer). Given any code surface next to body text, then the code's x-height is 0.85 to 0.90 of the body's x-height and the code line pitch is 0.80 or less of the body line pitch, on every code surface including inline chips (DEC-148; the owner's decision OD-7 on the familiar-vscode side, 2026-12-22). **Assumption:** the terminal view is not a code surface (it has its own text size, US-041.9); confirm with the owner | A glyph-box acceptance check measures the x-height and the line pitch of each code surface against the body text in the golden screenshots (TE-155, TE-165) and fails outside the ranges (limits: 0.84, 0.85, 0.90 and 0.91 of the body x-height; 0.80 and 0.81 of the pitch) |
 
 ### 0.3 Definition of Ready (a story may start when)
 
@@ -549,6 +555,8 @@ Out of scope: rendering details (US-021..US-024).
 - US-020.5 Given one hour of watching one active session, then mobile data stays within NFR-D1 (on-device counter,
   `[release]`).
 - US-020.6 Given I leave the screen, then nothing about the conversation is on disk (I: storage inspection; SR-44).
+- US-020.7 Given a session with no messages, then the empty state shows the heading "No messages yet" and the body "Ask
+  about your code, or type / for commands" (shared wording, DEC-145) (C).
 - CAC: A11Y (new messages announced once in a polite live region), STATES, TEXT, TIME, BUDGET.
 
 ### US-021 Read assistant text safely
@@ -568,6 +576,9 @@ Out of scope: Mermaid (US-154, M3); linking paths to Files (US-026, E-14).
   snackbar names the format. Above 50 body rows the first 50 render and "Show all N rows" reveals the rest, kept per
   message; exactly 50 rows has no button (limit, limit + 1). A ragged row is padded or cut to the header width and a
   header-only table renders its header (U, C).
+- US-021.7 Given a code block or an inline code chip in assistant text (DEC-148), then CAC-CODE holds: code x-height is
+  0.85 to 0.90 of the body x-height and the code line pitch is 0.80 or less of the body pitch, chips included (C:
+  glyph-box check; limits 0.84, 0.85, 0.90, 0.91 and 0.80, 0.81).
 - US-021.2 Given raw HTML in Markdown, then it shows as text (SR-23). A remote image is not fetched; its URL shows
   instead. The logging proxy of the E-02 harness records 0 requests (I).
 - US-021.3 Given a link whose label differs from its target, an IDN host, or a bidi character in a path, then the real
@@ -589,7 +600,7 @@ Out of scope: approval cards (E-09); opening a file from a diff (US-026, E-14).
   ± 1). A single call reads as one row ("Ran a command ›").
 - US-022.2 Given a group with a running call, then it stays expanded, headed in the present tense ("Running a command…",
   muted "3 tool calls ›", "· 1 running" while agents run), with the live row last; a done group reads in the past tense
-  with a green diff stat for file changes ("Ran 2 commands, created a file +42"); assistant text between groups sits on
+  with a green diff stat for file changes ("Ran 2 commands, Created 1 file +42"; summary wording "Created {n} file(s)", DEC-145); assistant text between groups sits on
   the same turn timeline with a grey 6 px dot (DEC-95);
   given a tap on a row, then its input and output expand inline in mono, cut at 12 lines with "Show all" (12 lines show
   no "Show all", 13 do).
@@ -598,6 +609,8 @@ Out of scope: approval cards (E-09); opening a file from a diff (US-026, E-14).
 - US-022.4 Given a tool result with ANSI escapes, then the escapes are stripped and nothing reaches any terminal.
 - US-022.5 Given assistant text, then it shows as plain paragraphs (line height 1.5) with no avatar and no bubble; a code
   block has no header row: its language label and a Copy icon overlay its top corners (DEC-87).
+- US-022.6 Given a tool card's input block, a diff or any code in a tool row (DEC-148), then CAC-CODE holds: code
+  x-height is 0.85 to 0.90 of the body x-height and the code line pitch is 0.80 or less of the body pitch (C: glyph-box check).
 - CAC: A11Y, TEXT.
 
 ### US-023 Know the session is working
@@ -740,11 +753,12 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
   area on top (minimum 48 dp: one body line plus 12 dp padding top and bottom; it grows to 40 % of the view, also with
   the keyboard open, DEC-91), and a footer inside the box: `+` (Mention @ from US-031; Attach file and Attach
   photo with US-103), `/` (US-032), the context ring (US-145, M2), an agents chip (only once the session ran an agent;
-  opens US-024.5), model · effort (US-033), a clock (only while working; "Working for 4 min" as its name), the mode
+  opens US-024.5), model · effort (US-033), a clock (M1: the run clock, only while working, "Working for 4 min" as its name;
+  from M2 US-164 replaces it with the prompt-cache clock shown while idle, DEC-146), the mode
   button (US-129, US-102) and Send or Stop, in that order. Values show when they fit; labels only from 840 dp (DEC-91).
   The footer row is 36 dp (C; DEC-79, DEC-91).
 - US-027.10 Given the footer does not fit (portrait or a narrow window), then items move into a vertical ⋮ inside the
-  composer toolbar, lowest priority first: clock, model · effort, context ring, `/`; the menu lists them with icons and
+  composer toolbar, lowest priority first: clock (the same slot after US-164), model · effort, context ring, `/`; the menu lists them with icons and
   live values. `+`, the agents chip (DEC-97), the mode button and Send or Stop never move or wrap; ⋮ shows only when
   something overflowed (TN at 600 dp and wider: no ⋮). Layout is
   measured on mount and on resize: O(n) in footer items, no per-frame work (C at 300, 360, 600 and 840 dp).
@@ -836,7 +850,8 @@ Out of scope: "Always allow" (US-119, Later).
   (C, TalkBack variant).
 - US-034.3 Given bidi overrides, zero-width characters, homoglyphs or newline-hidden commands, then they show as visible
   escapes (fixtures; TP). Plain ASCII shows unchanged (TN).
-- US-034.4 Given an Edit or Write call, then a diff of the change shows.
+- US-034.4 Given an Edit or Write call, then a diff of the change shows. The command block and the diff meet CAC-CODE
+  (DEC-148): code x-height 0.85 to 0.90 of the body x-height, line pitch 0.80 or less of the body pitch (C).
 - US-034.5 Given event bytes with duplicate keys or invalid UTF-8, then no card shows and "Answer in Terminal" shows
   instead (SEC-20). The same holds for raw stdin over the size cap of 256 KiB (Proposal P-04): 262,144 bytes renders and
   262,145 bytes gives "Answer in Terminal" (limit ± 1).
@@ -844,7 +859,7 @@ Out of scope: "Always allow" (US-119, Later).
 - US-034.7 Given any card, then it follows the compact card pattern (DEC-80): 1 px neutral border with no red or orange
   border or tint (a failed card has only a red icon); one button row `[Deny] [Allow]` with the biometric glyph on Allow;
   more choices under the card's ⋯; no "Screenshots blocked" chip, while FLAG_SECURE stays on silently (DEC-05).
-- US-034.8 Given the card's ⋯ in M1 and M2, then it lists "Deny with reason…" (US-035.3) and "Always allow…" shown
+- US-034.8 Given the card's ⋯ in M1 and M2, then it lists "Deny and say what to do instead…" (US-035.3) and "Always allow…" shown
   disabled with "Coming later" (US-119, Later), as in prototype SC-24; tapping the disabled row does nothing (TN: no rule
   is written, no answer is sent).
 - CAC: A11Y, TEXT, HOST.
@@ -859,7 +874,7 @@ Out of scope: Allow from a notification (US-118, Later); session rules (US-119, 
   tool runs within NFR-P9 (I). The app-lock grace never skips this prompt.
 - US-035.2 Given the biometric fails or is cancelled, then nothing is sent and the card stays pending.
 - US-035.3 Given a plain Deny, then the answer is signed with the deny key, with no biometric and no text, and the
-  session receives a denial. Given the card's ⋯ › "Deny with reason…", then a "Tell it why (optional)" field shows; Deny
+  session receives a denial. Given the card's ⋯ › "Deny and say what to do instead…" (the ellipsis means a text field opens), then an optional text field shows; Deny
   with text needs a biometric, and the deny plus the reason is signed with the approval key; Deny with the field empty is
   the plain deny (DEC-04, SR-12). The card then reads "Denied by you".
 - US-035.4 Given forged or invalid answers, then the hook makes no decision (S: AC1, AC12; I). The cases are:
@@ -887,8 +902,8 @@ Out of scope: Allow from a notification (US-118, Later); session rules (US-119, 
   approval key in `allowed_signers`. The old key no longer verifies (I: hook rejects it; E with enrolment change on the
   emulator).
 - US-035.9 Given any card that asks for a decision (owner feedback 2026-12-22, SC-24, DEC-139), then it ends in one
-  shared two-button pair: Deny and Allow once on an approval, Cancel and Deny in its reason form, Skip and Submit on a
-  question, Keep planning and Approve on a plan. The two buttons are text only with no icon, identical in height, font,
+  shared two-button pair: Deny and Allow once on an approval, Cancel and Deny in its reason form, Skip and Send answer on a
+  question, Keep planning and Approve plan on a plan. The two buttons are text only with no icon, identical in height, font,
   weight, radius and width (equal share, right-aligned), and differ only in variant (outline for the secondary, filled
   for the primary, danger for a destructive primary). The terminal prompt lists the CLI's options as plain numbered text
   and echoes the answer without a check or cross. A card with one action ("Open Terminal") is not a pair. Deny with
@@ -900,11 +915,11 @@ M1 | M | UX-53, SC-26, AR-19 | SR-11, SR-13 | US-035 | U, C, I
 As the owner, I want multiple-choice questions as a card, so that I answer with taps.
 Out of scope: questions that need the terminal (US-039).
 - US-036.1 Given single-select or multi-select options, then the question is the card's title, options are 36 dp rows
-  with 16 px radios or checkboxes, and "Other…" turns into an inline 36 dp text field in place when tapped; there is no
-  separate heading, label or always-visible text area (DEC-80). Actions are `[Skip] [Submit]`.
-- US-036.2 Given Submit, then a biometric is required and the answer is sent as `updatedInput` signed with the approval
+  with 16 px radios or checkboxes, and "Something else…" turns into an inline 36 dp text field in place when tapped; there is no
+  separate heading, label or always-visible text area (DEC-80). Actions are `[Skip] [Send answer]` (shared wording, DEC-145).
+- US-036.2 Given Send answer, then a biometric is required and the answer is sent as `updatedInput` signed with the approval
   key. The session receives the chosen labels exactly, Unicode included.
-- US-036.3 Given no option selected and "Other" empty, then Submit is disabled. Given Skip, then a plain deny is signed
+- US-036.3 Given no option selected and "Something else" empty, then Send answer is disabled. Given Skip, then a plain deny is signed
   with the deny key.
 - US-036.4 Given a question, then it reaches the phone through the same `PermissionRequest` hook as approvals, so the
   computer shows its own dialog at the same time; whichever side answers first wins, and the card then reads "Answered on
@@ -916,12 +931,12 @@ M1 | M | UX-54, SC-27, AR-19, DEC-39 | SR-11, SR-13, SR-18 | US-035 | U, C, I
 As the owner, I want to read the plan in full and approve it or ask for changes, so that the agent builds what I want.
 Out of scope: editing the plan text; the mode choice next to Approve (US-102.6, M2: it needs the mode switch of
 US-102).
-- US-037.1 Given a plan event, then the card shows "Plan ready: <n> steps", the first 3 lines, "Open plan" and
-  `[Keep planning] [Approve]`; "Open plan" renders the plan full-screen as Markdown (SR-23 rules), or in the support pane
+- US-037.1 Given a plan event, then the card shows "Plan ready for review", followed by "· <n> steps" only when the plan has a countable list of steps
+  (shared wording, DEC-145), the first 3 lines, "Open plan" and `[Keep planning] [Approve plan]`; "Open plan" renders the plan full-screen as Markdown (SR-23 rules), or in the support pane
   from 840 dp (US-133.3).
-- US-037.2 Given Approve in M1, then a biometric is required, and the session continues in its current permission mode.
-  The hook output contains no `setMode` and no `updatedPermissions` (SR-13, DEC-06). The prototype's "Ask before edits /
-  Accept edits" choice next to Approve arrives with US-102.6.
+- US-037.2 Given Approve plan in M1, then a biometric is required, and the session continues in its current permission mode.
+  The hook output contains no `setMode` and no `updatedPermissions` (SR-13, DEC-06). The prototype's "Ask first /
+  Edit freely" choice next to Approve plan arrives with US-102.6.
 - US-037.3 Given "Keep planning" without text, then a plain deny is signed with the deny key. Given "Keep planning" with
   feedback, then a biometric is required and the deny with the feedback is signed with the approval key (SR-12). In both
   cases the session keeps planning.
@@ -983,7 +998,7 @@ As the owner, I want to see which permission mode a session runs in, inside the 
 does without asking.
 Out of scope: switching the mode (US-102, M2).
 - US-129.1 Given hook events that carry `permission_mode`, then the mode button at the bottom-left inside the composer box
-  shows default (`shield`, "Ask before edits"), acceptEdits (`edit`, "Edit automatically"), plan (`checklist`, "Plan"),
+  shows default (`shield`, "Ask first"), acceptEdits (`edit`, "Edit freely"), plan (`checklist`, "Plan only"),
   auto (`rocket_launch`, "Auto") or bypassPermissions (`lock_open`, "Bypass", in the warning colour). Below 840 dp, or at
   font scale 1.5 or more, it shows the icon only; its accessible name is always "Mode: <word>". In M1 it is read-only.
 - US-129.2 Given no hook event yet or an unknown value, then the button shows "Mode unknown" (no guess).
@@ -1136,9 +1151,11 @@ Out of scope: deep filesystem search.
 M1 | M | UX-32, SC-18, PM-23, AR-47, R-02, DEC-29 | — | US-020, US-034, SPK-02 | U, I, E
 As the owner, I want a session that is open in a Visual Studio Code chat panel to be read-only on the phone, with an
 explanation, so that I never fork it.
-Out of scope: asking Visual Studio Code to hand the session over (US-123, Later).
+Out of scope: asking Visual Studio Code to hand the session over (US-123, Later). From M2, DEC-147 and US-159 may lift
+the read-only rule for a session held by the Familiar 2.0 panel, after SPK-50; the other vendor's panel stays read-only.
 - US-049.1 Given a session in state panel, then the chat is live but read-only, with no banner: the composer slot shows one
-  40 dp line "Read-only · open in Visual Studio Code" with "How to continue here" (DEC-82). That sheet has 3 numbered
+  40 dp line "Open in Visual Studio Code. You can read it here." with "How to continue here" (DEC-82; shared wording
+  "Open in {client}. You can read it here.", DEC-145). That sheet has 3 numbered
   steps (close the chat tab of "<title>" on <computer>; Familiar for Visual Studio Code keeps it running in the
   background; this screen switches to live within a few seconds) and Got it.
 - US-049.2 Given read-only, then Send, Stop, End session and the card buttons are disabled. Any card for the session says
@@ -1154,9 +1171,11 @@ Out of scope: asking Visual Studio Code to hand the session over (US-123, Later)
 M1 | S | AR-47, R-07 | — | US-049, SPK-02 | I
 As the owner, I want the phone to stay read-only while `claude attach` runs at the computer, so that two clients do not
 type into one session.
-Out of scope: concurrent attach (only if SPK-02 proves it safe).
-- US-050.1 Given an attach process for the session on the computer, then the same composer-slot line shows, "Read-only ·
-  attached in Terminal on <computer>", with Continue here (US-027.13); there is no banner.
+Out of scope: concurrent attach (only if SPK-02 proves it safe). From M2, DEC-147 and US-159 may let the phone attach
+beside `claude attach` clients, after SPK-50.
+- US-050.1 Given an attach process for the session on the computer, then the same composer-slot line shows, "Open in
+  Terminal on <computer>. You can read it here." (shared wording "Open in {client}. You can read it here."; "another
+  program" when the holder is unknown; DEC-145), with Continue here (US-027.13); there is no banner.
 - US-050.2 Given the attach ends, then the phone becomes writable within 5 s.
 - CAC: A11Y.
 
@@ -1184,12 +1203,15 @@ Out of scope: End session (US-029).
 - CAC: HOST.
 
 ### US-053 See what happened at the computer
-M1 | S | UX-48 | — | US-020, US-038 | U, I
+M1 | S | UX-48 | — | US-020, US-038, SPK-53 (labels only) | U, I
 As the owner, I want messages typed at the computer and answers given there to appear in the chat, so that both places
 tell one story.
 Out of scope: identifying the device when the transcript cannot tell.
-- US-053.1 Given a message typed at the computer, then it appears in the chat; when its origin is known it is labelled
-  "from computer".
+- US-053.1 Given a message typed at the computer, then it appears in the chat. The "from computer" label (and the
+  "from phone" form on the other side), and the muted row "Attached from <client>" that the prototype shows, are
+  **inactive until SPK-53** (shared with familiar-vscode, its "SPK-client") reports who typed a message and which client
+  holds a session, an SSH attach from a second machine included; until then no origin label and no such row show (TN).
+  When SPK-53 passes, a message whose origin is known is labelled "from computer".
 - US-053.2 Given a card answered at the computer, then the card shows "Answered on computer" (US-038.2).
 - CAC: A11Y.
 
@@ -1391,6 +1413,8 @@ Out of scope: editing (E-20, M2).
 - US-061.3 Given UTF-8, UTF-8 with BOM, UTF-16 LE or BE, Latin-1 or invalid UTF-8, then the text shows correctly or with
   an "Encoding" picker, and nothing is re-encoded.
 - US-061.4 Given a diff or patch file, then +/- lines and hunk headers are coloured (RD-31).
+- US-061.5 Given the code viewer and the code in Markdown previews (DEC-148), then CAC-CODE holds: code x-height is 0.85
+  to 0.90 of the body x-height and the line pitch is 0.80 or less of the body pitch (C: glyph-box check).
 - CAC: A11Y, TEXT, BUDGET.
 
 ### US-062 Read Markdown rendered
@@ -1866,6 +1890,8 @@ Out of scope: staging, commit and push (non-goal).
 - US-092.2 Given a folder that is not a git repository, then "Not a git repository" shows. Given git is missing on the
   computer, then "git not found" shows.
 - US-092.3 Given a binary file change, then "Binary file changed" shows with both sizes.
+- US-092.4 Given a per-file diff (DEC-148), then CAC-CODE holds: code x-height 0.85 to 0.90 of the body x-height and
+  line pitch 0.80 or less of the body pitch (C: glyph-box check). The same holds for the Changes view of US-155.
 - CAC: A11Y, STATES, TEXT.
 
 ## E-23 Session organisation (M2)
@@ -2255,12 +2281,12 @@ Out of scope: launching a session with bypass allowed that was not allowed at th
 (they keep the biometric on every approval).
 - US-102.1 Given the mode button of US-129, then a tap opens the mode picker, a centred popup modal (DEC-94), listing
   exactly the session's own `permissionModes`, as reported by the SPK-28 mechanism, in the CLI order default →
-  acceptEdits → plan → auto → bypassPermissions, one line each with a muted effect hint (full text in the tooltip), the
+  acceptEdits → plan → auto → bypassPermissions (labelled Ask first, Edit freely, Plan only, Auto and Bypass; DEC-145), one line each with a muted effect hint (full text in the tooltip), the
   current one checked with a check icon and no radio circles. With a hardware keyboard Shift+Tab cycles the same list (C). Cases: a session with
   4 modes lists 4 and no bypass (TN); a session launched with bypass allowed lists 5 (TP); an unknown set shows the
   Terminal path.
 - US-102.2 Given acceptEdits, auto or bypassPermissions, when I pick it, then one confirmation names the effect (for
-  bypass: "Runs every tool without asking. No approval cards will appear.") and no biometric is asked (DEC-73). Default
+  bypass: "Runs every tool without asking. No approval cards appear.") and no biometric is asked (DEC-73). Default
   and plan need no confirmation (TN). Cancel leaves the mode unchanged.
 - US-102.3 Given the mechanism SPK-28 chose, then after the switch the hook's `permission_mode` equals the confirmed mode
   in 20 of 20 runs (I). If SPK-28 failed, the switch is hidden and the Terminal path shows.
@@ -2270,8 +2296,8 @@ Out of scope: launching a session with bypass allowed that was not allowed at th
   the composer border is danger, the row shows "Bypass" on line 2, and nothing else is blocked; no card appears because
   the CLI asks nothing (DEC-73).
 - US-102.6 Given the full plan review (US-037) of a session whose modes include acceptEdits, then two choices sit next to
-  Approve: "Ask before edits" (default) and "Accept edits"; Approve still needs the biometric of US-037.2, and with
-  "Accept edits" the session continues in acceptEdits through the US-102.3 mechanism, never through `setMode` or
+  Approve plan: "Ask first" (default) and "Edit freely" (mode names, DEC-145); Approve plan still needs the biometric of US-037.2, and with
+  "Edit freely" the session continues in acceptEdits through the US-102.3 mechanism, never through `setMode` or
   `updatedPermissions` in the signed answer (TN: hook output of the approval contains neither). A session without
   acceptEdits shows no choice (TN); if SPK-28 failed, no choice shows.
 - CAC: A11Y, HUMAN.
@@ -2296,11 +2322,11 @@ Out of scope: running a command without sending it; any sign-in, account switch 
   and focus in the message box (in the Sessions list Ctrl+K searches instead, US-095.1), then a centred modal (520 dp
   wide at most) opens with "Search commands…" (DEC-145) pinned on top (autofocus with a keyboard,
   never on touch) and one list as its only scroller. Sections, each header with an icon: Context (Attach file, Mention
-  a file), Session (Agents, Workflow runs, Rewind, Bookmarks, Export session, Compact conversation with "N % of context
-  used", Clear and start fresh with one confirmation), Model (Model, Effort; the Fast mode and "Fall back when a
+  a file), Session (Agents, Workflow runs, Rewind, Bookmarks, Export session, Compact conversation with "{pct}% of context
+  used", Start fresh (hint "Clears this session") with one confirmation), Model (Model, Effort; the Fast mode and "Fall back when a
   message is flagged" switches only as US-032.5 allows; no Workflows switch, DEC-135), Customize (US-143), Settings (App settings, Focus view switch "Hide tool
-  calls", default off), Account (Usage, US-144, and a muted line "Sign-in is managed by claude on the computer · Open
-  Terminal"), Support (Status, Help docs, Report a problem, a version footer).
+  calls", default off), Account (Usage, US-144, and a muted line "Sign-in is managed by the command line tool on your computer · Open
+  Terminal"), Support (Status, Help docs, Report a problem, a version footer "Familiar {version} · agent {agentVersion}"; shared wording, DEC-145).
 - US-032.2 Given a filter, then it matches labels, hints and the session's own slash commands (custom commands and skills
   found on the computer), which show as a "Commands" section; ↑/↓, Enter and Esc work; free typing in the composer
   always works. A command that opens an interactive screen is marked "Opens in Terminal", and sending it switches to the
@@ -2398,8 +2424,9 @@ M2 | M | UX-44, DEC-89, SC-89..SC-95 | SR-19, SR-21 | US-032, SPK-42 | U, I, C
 As the owner, I want to see the MCP servers, plugins, hooks, instructions, memory, output style, permission rules and
 sandbox that my `claude` uses on the computer, so that I understand a session's behaviour from my phone.
 Out of scope: the switches and edits the prototype shows on these screens (US-150); reading credentials.
-- US-143.1 Given the Customize section of the command menu, then MCP servers, Plugins, Slash commands, Hooks,
-  Instructions (the CLAUDE.md files in scope), Memory, Output style, Permission rules and Sandbox each open a read-only
+- US-143.1 Given the Customize section of the command menu, then Connected tools (hint "MCP servers"), Plugins, Slash
+  commands, Hooks, Instruction files (the CLAUDE.md files in scope), Memory, Output style, Permission rules and Sandbox
+  (shared wording, DEC-145) each open a read-only
   list or document view, built only from the documented sources SPK-42 found; Familiar's own hook entries are marked as
   Familiar's (U on fixtures; I on the fake host). Each is one scroller of one-line rows with a leading icon: MCP servers
   with transport and a status dot (no tool count: only the CLI's interactive view has it); plugins with name, version and source;
@@ -2471,18 +2498,20 @@ M2 | M | UX-39, DEC-92 | SR-33 | US-020, US-139 | U, C
 As the owner, I want to copy a response, bookmark it and see when it came, so that I keep and reuse what matters.
 Out of scope: syncing bookmarks to the computer or to Visual Studio Code.
 - US-146.1 Given a finished assistant response, then one 24 px row under its last block holds Copy (snackbar "Copied"),
-  Bookmark (a toggle, filled when saved) and the local time on the right; icons only below 840 dp; with a pointer it
+  Bookmark (a toggle, filled when saved; named "Bookmark this reply" when not set and "Remove bookmark" when set, DEC-145) and the local time on the right; icons only below 840 dp; with a pointer it
   shows on hover, on touch always. A running response has no row (TN).
 - US-146.2 Given Bookmarks (command menu, Session), then saved responses list by session and time and open the chat at
   that response; bookmarks are phone-local, hold the session id and message key only (no message text on disk, SR-44),
   and are removed with Clear cache (US-082).
 - US-146.3 Given Export session (SC-87), then exactly two actions show with the export size: "Copy as text" (sensitive
-  clipboard, US-072) and "Save as .md" (the system save picker, named after the session; DEC-14); there is no Share (TN).
+  clipboard, US-072) and "Save as Markdown file" (the system save picker, named after the session; DEC-14), under the hint
+  "Copy or save to a file" (shared wording, DEC-145); there is no Share (TN).
 - US-146.4 Given a quote (US-139.1), then the text lands in the composer text itself as `> line` lines plus a blank line,
   never as an attachment chip, on phone and tablet (C).
 - US-146.5 Given Bookmarks (SC-86), then each row shows the response's first line, its session and time, newest first;
-  the row's end button removes the bookmark with an Undo snackbar. Empty: "No saved responses" with "Tap the bookmark
-  under a response to keep it here." (C).
+  the row's end button removes the bookmark with an Undo snackbar. Empty: "No bookmarks yet" with "Use the bookmark
+  icon under a reply to keep it here."; empty in one session while others exist: "No bookmarks in this session yet" (shared
+  wording, DEC-145; "reply", never "response") (C).
 - US-146.6 Given a saved bookmark (owner feedback 2026-12-22, SC-86, SC-09, SC-15, DEC-138), then the same list opens
   from five places: the Bookmarks control of the Sessions sidebar (a fixed icon button in the header on the compact
   home and in the drawer, in the search row from 840 dp and in the collapsed rail, with a muted count such as "4",
@@ -2522,6 +2551,7 @@ answers on disk. Owner feedback 2026-12-22 (SC-99, the side question dialog).
   `/btw` typed in the Terminal still works as the CLI's own command.
 - US-151.7 Given any entry, then it starts only from a user action (CAC-HUMAN), and the log holds no question or answer
   text (CAC-LOG).
+- US-151.8 Given a side-question answer with code (DEC-148), then it meets CAC-CODE like the chat's code blocks (C).
 - CAC: A11Y, STATES, TEXT, LOG, HUMAN.
 
 ### US-152 Add a folder to a session for this session only
@@ -2556,7 +2586,7 @@ Out of scope: a remembered folder (never persisted); removing an added folder; e
 M2 | M | RD-05, RD-10, DEC-85, DEC-138, DEC-139 | — | US-061, US-078 | U, C
 As the owner, I want to pick the colour theme of code, so that code in chat, diffs and files reads the way I am used to.
 Out of scope: following an editor theme (the phone has none; DEC-139); custom or imported themes. Owner feedback
-2026-12-22 (the code theme picker; its prototype screen id collides with SC-99 and is renumbered at merge, IS-08).
+2026-12-22 (the code theme picker, SC-101, renumbered from SC-99 on the icons branch; DEC-138).
 - US-153.1 Given Settings › Appearance › Code theme (a row whose value is the current theme) or the code viewer's ⋮ ›
   Code theme (shown for files drawn with the code palette: code, diff, log, Markdown, JSON, YAML, TOML, XML, HTML, SVG,
   notebook; hidden for the others), then a picker opens as a centred popup with the filter field "Find a theme", one-line
@@ -2586,8 +2616,8 @@ surprise.
 Out of scope: choosing the auto-compaction threshold (the CLI's own).
 - US-145.1 Given token counts from the SPK-43 source, then a 16 px ring in the composer footer fills with used ÷ limit:
   neutral below 80 %, orange from 80 %, red from 95 % (limits: 79 % neutral, 80 % orange, 94 % orange, 95 % red);
-  accessible name "Context N % used". Without counts the ring is hidden (TN).
-- US-145.2 Given a tap on the ring, then a small popover shows "N % of context used · used of limit tokens", a thin bar,
+  accessible name "{pct}% of context used" (shared wording, DEC-145; the number follows the locale). Without counts the ring is hidden (TN).
+- US-145.2 Given a tap on the ring, then a small popover shows "{pct}% of context used · used of limit tokens", a thin bar,
   the CLI's auto-compact window for the session's model (read from the CLI, not a fixed 95 %; DEC-135) and "Compact
   now"; the command menu row "Compact conversation" shows the same value.
 - US-145.3 Given Compact now (ring, command menu or `/compact` typed), then a compaction turn runs by the SPK-43
@@ -2718,12 +2748,14 @@ Out of scope: starting a second chat panel; the other vendor's chat panel stays 
   opens the steps sheet (US-049). Given the holder is the Familiar 2.0 panel and SPK-50 passed (DEC-147), then there is no
   read-only state: the phone attaches live, a muted system row says "Also open in Visual Studio Code", and text typed at
   the other client shows the "typed elsewhere" notice (I: 3 clients, 20 sends rotating, each lands once, 0 forks).
-- US-159.3 Given a holder whose heartbeat is older than 10 min (P-24), then Continue here is enabled after the
+- US-159.3 Given a holder whose heartbeat is older than 10 min (PP-24), then Continue here is enabled after the
   confirmation "It looks idle there. Continue here?".
-- US-159.4 Given a session attached by more than one client, then before each paste the app sends Ctrl+U, because the
-  draft is shared (DEC-147). Given the shared draft is not empty, then the app first asks "There is text in the prompt at
-  the computer. Clear it and send?" (P-25; TN: nothing is cleared without that answer).
-- US-159.5 Given the Familiar 2.0 panel holds the session, then the app injects no continue prompt (P-136 is dropped for
+- US-159.4 Given a session attached by more than one client, then the shared prompt draft is kept and never wiped: the
+  app shows a "typed elsewhere" notice when text typed at another client is in the prompt (DEC-147, PP-25). The app
+  sends Ctrl+U before a paste only when the last user record has no reply and no interrupt marker, because the CLI then
+  restores the unsent prompt into the box and the paste would be appended to it (TP: Ctrl+U then paste gives the exact
+  text; TN: with a reply or an interrupt marker present, or a draft typed elsewhere, no Ctrl+U is sent) (I).
+- US-159.5 Given the Familiar 2.0 panel holds the session, then the app injects no continue prompt (PARITY P-136 is dropped for
   this holder). Given SPK-50 failed, then every holder keeps the read-only rule of US-050 (TN).
 - CAC: A11Y, HOST, HUMAN.
 
@@ -2745,7 +2777,7 @@ Out of scope: undoing a rewind forward (the CLI cannot, DEC-136).
 M2 | S | VS Code parity G-07 (P2-079), UX-37 | — | US-145 | U, C
 As the owner, I want the context ring to appear once the window is filling, so that the footer keeps its room for
 things I use all the time.
-- US-161.1 Given the setting "Show context use from" (0 to 90 %, default 50 %, 0 = always; P-22), then the ring is hidden
+- US-161.1 Given the setting "Show context use from" (0 to 90 %, default 50 %, 0 = always; PP-22), then the ring is hidden
   below the value and shown at or above it (U: 49 % and 50 % at 50; 0 % at 0).
 - US-161.2 Given a tap on the ring, then SC-88 shows the figure line and "Compact conversation", disabled with its reason
   while the session works or is read-only. The ring colours stay as in US-145.1. The command menu's "Compact
@@ -2769,24 +2801,37 @@ Out of scope: "Always allow…" (US-119, Later); number keys and Esc as decision
 - US-163.1 Given an approval card, then Allow once is the right button (biometric) and Deny the left. The More menu holds
   "Deny and say what to do instead…" (the optional reason field, sent as the deny message and signed with the approval key
   as in US-035.3) (C, I).
-- US-163.2 Given an edit or write card and a session whose modes include Edit automatically, then More also holds "Allow and
-  edit automatically for this session": it signs Allow once, then switches the mode through the SPK-28 mechanism with the
+- US-163.2 Given an edit or write card and a session whose modes include Edit freely, then More also holds "Allow and
+  edit freely for this session" (shared wording, DEC-145): it signs Allow once, then switches the mode through the SPK-28 mechanism with the
   confirmation of DEC-73, never as `updatedPermissions` (DEC-06, SR-13; I). Without the mode in the session's list the row
   is absent (TN).
 - CAC: A11Y, HOST, HUMAN.
 
 ### US-164 Show how long the prompt cache stays warm
-M2 | S | VS Code parity G-11 (P2-080), DEC-146 | — | US-027, TE-184, SPK-51 | U, C
+M2 | S | VS Code parity G-11 (P2-080), DEC-146 | — | US-027, TE-184, TE-186, SPK-51 (passed 2026-12-22) | U, C
 As the owner, I want to see how many minutes my next message is still cheap and fast, so that I know when waiting costs me.
-Out of scope: changing the cache lifetime. The shared definition is DEC-146.
+Out of scope: changing the cache lifetime. The shared, measured definition is DEC-146.
 - US-164.1 Given an idle session, then a clock in the composer footer shows the minutes left, such as "4m", named "Prompt
   cache: 4 minutes left". The elapsed-time clock that used the same slot is removed (elapsed time stays in the working
   line) (C).
-- US-164.2 Given minutes left = TTL − (now − the last assistant message that reported cache usage), then the TTL is 5 min,
-  or 60 min where the 1-hour cache is detected; with no cache reads or writes reported the clock is hidden; below 0 it
-  clamps to 0 and shows the cold glyph named "Prompt cache: cold" (U with the injected clock at 0, 1 min, TTL and TTL + 1
-  min, in two time zones).
-- US-164.3 Given SPK-51 has not passed, then the clock is hidden (TN).
+- US-164.2 Given the latest qualifying assistant record of the main transcript (not a sidechain, not an API-error
+  record, model not `<synthetic>`), then its TTL is read from the split of its cache writes (1 hour if only 1-hour
+  writes; 5 minutes if only 5-minute writes or both; a read-only record uses `promptCacheRequested`, else the nearest
+  earlier record with writes, else 5 minutes), and minutes left = ceil((TTL − elapsed) ÷ 60), with elapsed = max(0,
+  host now − the record's timestamp) (DEC-146; SPK-51 passed). The clock shows: hidden (no qualifying record; the record
+  has no cache tokens; a `compact_boundary` record follows it, until the next qualifying record; and while the session
+  is busy), warm (more than 20 % of the TTL left, the minutes), cooling (up to 20 %, i.e. 60 s of 5 minutes and 12 min
+  of 1 hour; the minutes, emphasised) and cold (0, the cold glyph named "Prompt cache: cold") (U on the shared
+  `cacheClock` corpus of 28 cases; limits: remaining 300 s and 299.999 s for 5 minutes, 3,600 s for 1 hour, the
+  record 30 s in the future, a record with an aggregate of 0 but a non-zero split, a failed synthetic turn after a good
+  one, 5 and 1-hour writes in one record, a TTL switch between records).
+- US-164.3 Given the transcript is written on the computer's clock, then "now" is that clock: the phone measures
+  `host now − phone now` once per connection over the open SSH channel (the midpoint of the round trip) and applies it;
+  a phone clock 5 min ahead or behind still gives the same minutes (U with the injected clock and offset). Subagent
+  transcripts are never read (TN).
+- US-164.4 Given the busy state of a background session, then the clock hides while the session is busy; **the mapping of
+  busy to `claude agents --json` `status: busy` was seen only on interactive sessions** and is checked on a `--bg`
+  session in TE-186 (open item IS-05).
 - CAC: A11Y, TIME.
 
 ### US-165 Open bookmarks by scope and order
@@ -2794,7 +2839,7 @@ M2 | S | VS Code parity G-12 (P2-008, 114, 115), DEC-109 | — | US-146 | C
 As the owner, I want a session's bookmarks in the order I read them and all bookmarks newest first, so that each list
 follows one rule.
 - US-165.1 Given Bookmarks opened from a session (⋮ or the snackbar), then it shows "This session" in transcript order,
-  oldest first (P-21), with the first entry selected; a tap shows it in the chat; the last row "All sessions ›" switches
+  oldest first (PP-21), with the first entry selected; a tap shows it in the chat; the last row "All sessions ›" switches
   to all sessions, newest first. Given it opened from the sidebar control, then it shows all sessions, newest first.
   Removing keeps the Undo snackbar of US-146.5 (C).
 - CAC: A11Y, TIME.
@@ -2807,7 +2852,7 @@ surprises me.
 - US-166.2 Given the prompt cache is cold (US-164.2), then a row under the last item reads "Idle for <duration>. Your next
   message may be slower and use more of your quota." **Assumption:** the idle threshold equals the cache lifetime of
   DEC-146; confirm with the shared rule.
-- US-166.3 Given a long user message, then it clamps to 4 lines on compact and 2 lines from 600 dp (P-23) with the chevron
+- US-166.3 Given a long user message, then it clamps to 4 lines on compact and 2 lines from 600 dp (PP-23) with the chevron
   "Show the full message".
 - US-166.4 Given a tool group with blocked or stopped calls, then its summary ends with "{n} blocked" (warning tone) or
   "{n} stopped" (muted hollow ring).
@@ -2842,11 +2887,11 @@ As the owner, I want the agent's task list pinned above the composer, so that I 
 - CAC: A11Y, STATES.
 
 ### US-170 Send a running command or agent to the background
-M2 | M | VS Code parity G-15 (P2-050), DEC-127 | — | US-022, US-024, TE-176, TE-185 | U, I, S
+M2 | M | VS Code parity G-15 (P2-050), DEC-127, DEC-144 | — | US-022, US-024, TE-176, TE-185 (its recorded screens come first: no spike has run this flow) | U, I, S
 As the owner, I want to send a running command or agent to the background from the phone, so that the session stays free.
 - US-170.1 Given a running command or agent row on a CLI version of the known-good set, then the text action "Send to
   background" shows under it; a tap asks one confirmation and the flow runs through the guarded driver with the option
-  picked by label (DEC-127). On an unknown version the action is hidden (TN).
+  picked by label (DEC-127). On an unknown version, or until the screens of TE-185 are recorded on the real CLI, the action is hidden (TN).
 - US-170.2 Given the flow, then the session keeps its id and keeps working, and no key is sent while a permission or
   question dialog is on screen (I: 20 of 20; TN: 0 stray keys; 0 leftover processes).
 - CAC: A11Y, HUMAN.
@@ -2864,7 +2909,7 @@ M2 | S | VS Code parity G-17 (P2-086, 082), DEC-73 | — | US-102, US-129 | C
 As the owner, I want the composer border to mean the same in both products, so that a risky mode is recognisable.
 Out of scope: a starting-mode setting (not built: a session starts in its own mode, DEC-73).
 - US-172.1 Given the composer, then its border is danger-coloured in Bypass, accent-coloured only in Auto, and neutral in
-  every other mode, Edit automatically included (C per mode).
+  every other mode, Edit freely included (C per mode).
 - CAC: A11Y.
 
 ### US-173 Show more facts in a session's Details
@@ -3061,7 +3106,7 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
   block of any other language is untouched (TN) (C).
 - US-154.2 Given a source that does not parse, then Source shows with the one-line "Diagram error: <message>" of at most
   140 characters and no preview (U, C).
-- US-154.3 Given a source of more than 200 nodes, or one that took more than 500 ms to draw before (P-26), then the block
+- US-154.3 Given a source of more than 200 nodes, or one that took more than 500 ms to draw before (PP-26), then the block
   shows "Show preview" and draws nothing until it is tapped; exactly 200 nodes is not gated (limit ± 1) (U, C).
 - US-154.4 Given a preview, then zoom and pan stay inside its box: pinch, drag, and Ctrl or Cmd with the wheel; a plain
   wheel scrolls the page; +, − and 0 act only inside the focused box. The box is 120 to 320 dp high and zooms up to 8×.
@@ -3184,12 +3229,14 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | P-18 | No interactive control within 24 dp of a fold in tabletop posture | US-130.2 | UX (tune on the foldable emulators, SPK-40) |
 | P-19 | New session shows Working within 5 s on LAN | US-030.1 | tech lead |
 | P-20 | CSV cell editing up to 5 MiB (5,242,880 bytes) and 10,000 rows, whichever is reached first (shown by the accepted prototype; recorded in DEC-117) | US-090.3 | plan-pm with tech lead |
-| P-21 | Bookmarks opened from a session list that session's bookmarks oldest first (transcript order); the prototype builds newest first for every scope | US-165.1 | plan-pm with UX |
-| P-22 | Context ring shown from 50 % used; the setting runs 0 to 90 % | US-161.1 | plan-pm |
-| P-23 | A long user message clamps to 4 lines on compact and 2 lines from 600 dp | US-166.3 | UX |
-| P-24 | A holder heartbeat older than 10 min counts as stale | US-159.3 | tech lead |
-| P-25 | Ask before clearing a non-empty shared draft (Ctrl+U) when the session is attached by several clients | US-159.4 | security with tech lead (RK-30) |
-| P-26 | Mermaid is gated above 200 nodes or after a draw slower than 500 ms (the prototype's limits) | US-154.3 | tech lead (after SPK-52) |
+| PP-21 | Bookmarks opened from a session list that session's bookmarks oldest first (transcript order); the prototype builds newest first for every scope | US-165.1 | plan-pm with UX |
+| PP-22 | Context ring shown from 50 % used; the setting runs 0 to 90 % | US-161.1 | plan-pm |
+| PP-23 | A long user message clamps to 4 lines on compact and 2 lines from 600 dp | US-166.3 | UX |
+| PP-24 | A holder heartbeat older than 10 min counts as stale | US-159.3 | tech lead |
+| PP-25 | In a session several clients attach to, keep the shared draft and show a "typed elsewhere" notice; send Ctrl+U before a paste only when the last user record has no reply and no interrupt marker (the extension side's recommendation, DEC-147) | US-159.4 | security with tech lead (RK-30, SPK-50) |
+| PP-26 | Mermaid is gated above 200 nodes or after a draw slower than 500 ms (the prototype's limits) | US-154.3 | tech lead (after SPK-52) |
+
+Ids `PP-nn` are plan proposals made from round 9 on; the prototype's own parity items are always written "PARITY P-nn".
 
 ### Owner requirement coverage
 
