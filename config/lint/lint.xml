@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Lint rules for every module. Every finding fails the build (warningsAsErrors); each relaxation below has a reason. -->
+<lint>
+    <!-- DEC-26: the app targets API 36 through M2; targeting 37 (runtime ACCESS_LOCAL_NETWORK) is its own epic, E-30. -->
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

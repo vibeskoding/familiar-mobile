@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Placeholder mark colour: the moon-amber brand token (light theme). The final mark arrives with the branding task. -->
+    <color name="ic_launcher_background">#E86A00</color>
+</resources>

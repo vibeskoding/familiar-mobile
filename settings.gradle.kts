@@ -34,3 +34,5 @@ rootProject.name = "familiar-mobile"
 include(":shared-core")
 include(":shared-host")
 include(":adapter-claudecode")
+include(":ui-system")
+include(":androidApp")

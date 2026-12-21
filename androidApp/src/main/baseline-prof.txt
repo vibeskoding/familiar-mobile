@@ -1,0 +1,9 @@
+# Baseline profile (TE-01 plumbing). Hand-written start-up rules so a release build already ships a profile; the
+# Macrobenchmark producer that regenerates it from the real start-up path is task TE-79. Format: flags (H hot, S startup,
+# P post-startup), then the class and method in ART descriptor syntax.
+HSPLcom/vibeskoding/familiar/app/FamiliarApplication;-><init>()V
+HSPLcom/vibeskoding/familiar/app/FamiliarApplication;->onCreate()V
+HSPLcom/vibeskoding/familiar/app/MainActivity;-><init>()V
+HSPLcom/vibeskoding/familiar/app/MainActivity;->onCreate(Landroid/os/Bundle;)V
+Lcom/vibeskoding/familiar/app/FamiliarApplication;
+Lcom/vibeskoding/familiar/app/MainActivity;
