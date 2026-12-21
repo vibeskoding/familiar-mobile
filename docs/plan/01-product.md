@@ -1,6 +1,11 @@
 # Familiar for Mobile: product definition
 
-- Owner: `plan-pm`. Revision: 2026-12-21, round 5 (owner design decisions from the prototype review, DEC-69..DEC-99). Status: plan.
+- Owner: `plan-pm`. Revision: 2026-12-21, round 7 (prototype accepted as the UX source of truth, DEC-100; owner design
+  decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan.
+- UX source of truth: the interactive HTML prototype in `prototype/` (`SPEC.md` screens SC-01..SC-98, `ACCEPTANCE.md`,
+  `PARITY.md`, `CONTRACT.md`). It is done: built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the
+  owner on 2026-12-21 ("the prototype is good enough"). The plan describes what it shows; no milestone schedules
+  building it.
 - Inputs: the phase-1 planning context (C) and these aspect registers, written by the planning roles on 2026-12-21 and
   kept in the planning workspace, not in this repository. They are cited here by their stable IDs:
 
@@ -32,6 +37,10 @@
 | Session | A Claude Code session on a computer, usually a background session (`claude --bg`) |
 | Card | An approval, question or plan dialog shown in the app and answered with a signed answer |
 | Sessions list | The one home list of sessions, with the sections Needs you, Working, Recent and Archived (collapsed), grouped by Status or by Project; Background is a filter. From 840 dp it is the sidebar beside the open session. It replaces the separate Inbox, Background and Archived screens (DEC-69) |
+| Sidebar, main, support pane | The three panes of every layout. Sidebar = the Sessions list (permanent 320 dp from 840 dp, collapsible to a 64 dp icon rail; the home screen below 840 dp and an edge-swipe drawer inside a session). Main = the open session, project, computer or settings page. Support pane = Terminal or Files (or a file, editor or plan) beside the chat when both fit, else replacing it. There is no bottom bar, nav rail of destinations, tab row or floating button |
+| Command menu | The filterable menu the composer's `/` opens (also `/` typed at the start of the box, or Ctrl/Cmd+K in the message box): sections Context, Session, Model, Customize, Settings, Account and Support (DEC-89) |
+| Agents panel | The centred popup that lists a session's main agent, subagents, background tasks and workflow runs; opened from the composer's live agent count, the working line or the command menu (DEC-97) |
+| Workflows | The label for multi-agent workflow runs (a timeline group in the chat and a run view); no product name (DEC-98) |
 | Permission mode | The session's own `claude` permission mode. The phone offers exactly the modes that session accepts, bypass included when the session allows it (DEC-73) |
 | Milestone | A dated, cumulative outcome the owner can see working: M0, M1, M2, M3, M4; **Later** is anything after M4 (`03-milestones.md`) |
 | **MVP** | **Alias of M2**: the first milestone at which all eight owner requirements are met. Defined here and in `03-milestones.md` §1 only |
@@ -63,7 +72,7 @@ mobile form, and nothing that only serves coding (capability map in §6).
 |---|---|---|---|---|
 | U0 | Owner: a Linux workstation and a second Linux computer, an Android phone (model and version read on M0 day 1, DEC-51; OEM battery behaviour handled per PM-43), Tailscale, many background sessions, uses Familiar for Visual Studio Code daily | J1-J5 daily, J6 weekly | Chat, approvals and notifications from the phone | M1 |
 | U1 | Solo developer away from the desk, with one computer and a subscription | J1, J2, J3 | Background-session model, files, no third-party server | M1-M3 |
-| U2 | Multi-machine power user: 2 or more computers, 5 or more concurrent sessions | J1 across computers, J7 | One "Needs you" list across computers | M2 |
+| U2 | Multi-machine power user: 2 or more computers, 5 or more concurrent sessions | J1 across computers, J7 | One Sessions list across computers, "Needs you" first | M2 |
 | U3 | API key, Bedrock, Vertex, Foundry or ZDR user | J1-J4 | Works with any auth, because it drives their own `claude` | M3 |
 | U4 | Privacy-sensitive developer | J1-J5 | Direct SSH, open source, no backend | M3 |
 | U5 | SSH and tmux user (Termius, Moshi) | J2, J3 | Chat over the same SSH, no new daemon | M3 |
@@ -99,7 +108,8 @@ no approval from a notification, and a person behind every prompt (P9, P11).
 
 **Look and feel (owner decisions, 2026-12-21):** compact and clean everywhere (P13), in the visible layout of the
 Claude Code extension for Visual Studio Code where that helps (composer footer, tool-call timeline, Explorer tree with git colours),
-built from public docs and observed UI only, with our own icons and copy (clean room).
+built from public docs and observed UI only, with our own icons and copy (clean room). The accepted prototype is the
+reference for every screen; `05-stories.md` maps each story to its screens.
 
 **Category:** a prompting workspace on your phone, connected straight to your own computer (PM-06).
 **Public line (draft):** "Keep prompting when you leave the desk. Familiar connects your phone straight to your own
@@ -133,7 +143,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | P7 | One mental model with Familiar for Visual Studio Code | Same 8 state keys and the same state mapping as `familiar-vscode` (`src/core/model.js:20-50`, checked in the shared state corpus, TE-08). Same colour family per state, except one deliberate difference: waiting ("Needs you") is orange on the phone, and folder-relation colours are not used (DEC-77). Same shape rule (a full dot while the process runs, a ring once it stopped). Labels are per surface: the phone says "Needs you" and "In Visual Studio Code" where the extension says "Needs input" and "In chat panel" (DEC-68, agreed with ux-aspects) | PM-17, UX-31 |
 | P8 | Honest about preview dependencies | A CLI outside the tested range shows the version warning (an icon after the session title that opens the tested range and "Open Terminal"); the terminal still works | PM-18, PM-53, UX-88 |
 | P9 | A human sees exactly what the phone asks them to approve | Cards show the full verbatim input and need a biometric for every approval; notifications cannot approve. The mode menu offers exactly the session's own permission modes, bypass only when the session allows it; switching to Edit automatically, Auto or Bypass takes one confirmation that names the effect and no biometric. In bypass no cards appear, by the session's own setting; the owner accepted that risk (DEC-73) | PM-19, SEC-14..16, SEC-23 |
-| P10 | Nothing leaves the app silently | Files leave only through "Save a copy" (system picker); no implicit share or open-with intent | DEC-14 |
+| P10 | Nothing leaves the app silently | Files leave only through "Save a copy" (system picker); no implicit share or open-with intent, except the one text share of DEC-116 (public key line and install command, as `text/plain`) | DEC-14, DEC-116 |
 | P11 | A person behind every prompt and approval | Every prompt and every answer starts from a user action in that moment; the host-command log of an idle run shows 0 sends and 0 answers (CAC-HUMAN) | LC-28, DEC-45 |
 | P12 | Every screen size | Every screen passes CAC-ADAPTIVE: compact, medium, expanded and large widths, compact height, portrait and landscape, folded and unfolded, split-screen, keyboard and mouse; no letterboxing, no orientation lock, nothing across a hinge | Owner requirement 8; `familiar-mobile/CLAUDE.md` §8; UX-06 |
 | P13 | Compact, clean and consistent | Every screen passes CAC-COMPACT: one 48 dp app bar at every width (40 dp at compact height), at most one quiet banner line under it, one vertical scroller per pane with sticky parent headers; the same control in the same place on every screen; one button and row scale from tokens; 8 px corners on boxes and square list rows; nothing floats except the scroll buttons and snackbars (no FAB; "+" sits in the header); labels only from 840 dp where an icon is enough, values whenever they fit; every menu item with an icon | Owner design decisions, 2026-12-21 (DEC-74, DEC-75, DEC-80, DEC-84, DEC-93, DEC-96, DEC-99) |
@@ -152,8 +162,8 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | Notifications | Local notifications | M1 | E-13 |
 | Settings UI, themes | Small settings screen; light and dark follow the system | M1 | E-18 |
 | Text editor | Plain-text editing, 256 KiB or less, with a conflict guard | M2 | E-20 |
-| Custom editors | HTML static preview and source edit; CSV cell edit; JSON view | M2 | E-21 |
-| Command Palette | Command menu from the composer: context, session, model and effort, a read-only view of the computer's setup, settings, usage and status, plus the session's slash commands (US-032, US-143, US-144; DEC-89) | M2 | E-39 |
+| Custom editors | HTML static preview and source edit; CSV cell edit up to 5 MiB and 10,000 rows (DEC-117); JSON view | M2 | E-21 |
+| Command Palette | Command menu from the composer: context, session, model and effort, the computer's setup (view, US-143; switches for MCP servers, plugins, hooks, output style and sandbox, US-150), settings, usage and status, plus the session's slash commands (US-032, US-144; DEC-89) | M2 | E-39 |
 | Multi-root workspace | Several computers and projects in one Sessions list, grouped by Status or Project | M2 | E-25 |
 | Source Control view | Read-only changes (git diff) | M2 | E-22 |
 | Search in files | Full-text transcript search (host-side) | M3 | E-37 |
@@ -209,9 +219,9 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 | Milestone | Outcome | Forecast | Range (fast to slow) |
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
-| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-06-25 | 2027-03-31 to 2027-11-01 |
-| M2 (alias MVP) | Work on files and full large-screen layouts; all eight owner requirements met | 2027-08-23 | 2027-04-28 to 2028-02-08 |
-| M3 | Public Android beta | 2027-09-23 | 2027-05-19 to 2028-03-29 |
+| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-02 | 2027-04-02 to 2027-11-12 |
+| M2 (alias MVP) | Work on files and full large-screen layouts; all eight owner requirements met | 2027-09-02 | 2027-05-04 to 2028-02-29 |
+| M3 | Public Android beta | 2027-10-06 | 2027-05-25 to 2028-04-19 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met

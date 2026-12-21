@@ -1,6 +1,10 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-21, round 6 (prototype review, DEC-69..DEC-99). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-21, round 7 (prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98, ACCEPTANCE.md checks, PARITY.md
+  deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
+  ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
+  few open differences are listed with the story that carries them.
   Technical items (TE) are in `04-epics.md`, spikes (SPK-nn) in `06-spikes-raid.md`, decisions (DEC-nn) and owner
   questions (OB-nn) in `07-decisions.md`, NFR budgets in `02-architecture.md` §12. The milestones M0-M4 and Later are
   defined in `03-milestones.md`.
@@ -49,7 +53,7 @@ A story that lists a CAC must pass it in addition to its own ACs.
 
 | ID | Rule (Given/When/Then) | Verified by |
 |---|---|---|
-| CAC-A11Y | Given the screen with TalkBack on, at font scale 100 %, 130 % and 200 %, in light and dark: every control has a spoken label and a role; focus order follows the visual order; no text or action is clipped (code and tables scroll sideways); touch targets are 48 dp or more; text contrast is 4.5:1 or more and UI contrast 3:1 or more; no state is shown by colour alone (UX-77, PM-54, QA-22, DEC-34) | C at 3 scales with the a11y and golden harness (E-02); D TalkBack walk-through `[release]` |
+| CAC-A11Y | Given the screen with TalkBack on, at font scale 100 %, 130 % and 200 %, in light and dark: every control has a spoken label and a role; focus order follows the visual order; no text or action is clipped (code and tables scroll sideways); touch targets are 48 dp or more, except menu and picker rows, which are 40 dp visual rows with a 44–48 dp hit area (DEC-99); text contrast is 4.5:1 or more and UI contrast 3:1 or more; no state is shown by colour alone (UX-77, PM-54, QA-22, DEC-34) | C at 3 scales with the a11y and golden harness (E-02); D TalkBack walk-through `[release]` |
 | CAC-STATES | Given the screen's remote data, then each state has a defined view: empty (first use and no results), loading (skeleton only after 300 ms), error (cause plus Retry), offline (cached data plus "Updated hh:mm"), reconnecting, stale and partial. No state shows a blank screen or a spinner longer than the operation timeout (UX-75, UX-76) | C per state |
 | CAC-TEXT | Given names, paths, prompts and messages with NFC and NFD forms, emoji with ZWJ, CJK, Arabic and Hebrew, then they are stored, sent and shown byte-identical. In trusted chrome (titles, cards, labels, notifications) bidi overrides, zero-width and C0/C1 characters show as visible escapes, and text longer than the view is truncated with an ellipsis and full text one tap away. RTL locales mirror the layout (SR-10, SR-27, QA-26) | U fixtures; C pseudo-locale and RTL |
 | CAC-TIME | Given times from the host (UTC in data), then they show in the device time zone with relative age ("2 min ago"). Tests pass with an injected clock and the zone set to Asia/Jakarta (+07:00), America/New_York (on a DST change day) and UTC | U with the clock and zone harness (E-02) |
@@ -57,7 +61,7 @@ A story that lists a CAC must pass it in addition to its own ACs.
 | CAC-LOG | Given the story's code paths run, then the local log contains no prompt text, tool input, file content or token-shaped string (SR-31) | U redactor test plus a canary run (QA-30) |
 | CAC-BUDGET | Given a hot-path change, then the NFR gates of `02-architecture.md` §12 do not regress beyond tolerance (DEC-18). The PR-level APK size and 16 KB alignment gate applies from the first PR; device gates apply once their TE exists (QA-33 R11) | CI size gate; device gate `[release]` |
 | CAC-ADAPTIVE | **Applies to every story with a UI, from M1 on, without being listed.** Given the screen at every width and height of the shared test set, in portrait and landscape, folded and unfolded, in split-screen and a desktop window, then rules (a)-(j) of §0.2.1 hold (owner requirement 8; `familiar-mobile/CLAUDE.md` §8) | A C test over the 16 cells of the shared test set (8 widths × 2 heights, §0.2.1), two kinds. The 12 matrix screens of TE-155 get golden screenshots (DEC-67). Every other UI screen gets a layout-assertion test with no golden: every control's bounds lie inside the window, no text node reports overflow, nothing lies in a fold, and navigation follows rule (d). Plus E resize and fold on the foldable emulators (TE-155, SPK-40) and a keyboard attach/detach and mouse test (TE-158) |
-| CAC-COMPACT | **Applies to every story with a UI, from M1 on, without being listed.** Given any screen, then: one global density (body 14 px, meta 12.5 px, line height 1.35; buttons 32 dp visual with a 48 dp hit area; inputs 36 dp; one-line list rows 36 dp, menu and picker rows 32 dp pointer / 40 dp touch, sheet and popup heads 44 dp; toolbars 36 dp; one app bar height of 48 dp at every width and 40 dp at compact height; icons 16 px in rows and menus, 20 px in bars; card padding 12 px; type and colour from tokens only; 8 px radius on boxes only (cards, composer, popovers, chips, buttons), square list rows and square start-edge accent bars, `50%` only for dots and avatars of 8 px or less; no decorative chips and no letter badges; ghost icon buttons, no bordered icon boxes); below 840 dp a control is icon-only when the icon carries the meaning, with the word in its tooltip and accessible name, while values (counts, %, times, model) show whenever they fit; the same thing sits in the same place on every screen (back and title left; actions right as primary, view toggles, ⋮ last; every ⋮ named "More actions"); sticky means app bar, section headers, toolbars and composer, and only the scroll buttons and snackbars float (no FAB); pickers are centred popup modals and short action menus anchored popovers; every menu item, settings row, option row and sheet action has a leading icon from the central map; every screen is a fixed app bar, at most one fixed sub-bar of 36 dp or less, and exactly one vertical content scroller in which every parent section header is sticky (horizontal scroll inside is allowed; overlays are their own layer); no visible scrollbars; a tap on the status bar or on the app-bar title or empty area scrolls a list or page to the top (the chat: US-140); at most one banner per pane, one quiet line of 40 dp or less directly under a bar, the rest behind "+N" (DEC-74, DEC-75, DEC-76, DEC-80, DEC-83..DEC-85, DEC-93, DEC-94, DEC-96, DEC-99; the 4 px radius of DEC-82 is superseded by DEC-93) | Layout-assertion C test per screen: nested vertical scrollers = 0, only radius tokens, fixed chrome within budget (48 dp on compact lists, 80 dp in the sidebar); icon lint fails any visible item without an icon (TE-165); TE-155 goldens |
+| CAC-COMPACT | **Applies to every story with a UI, from M1 on, without being listed.** Given any screen, then: one global density (body 14 px, meta 12.5 px, line height 1.35; buttons 32 dp visual with a 48 dp hit area; inputs 36 dp; one-line list rows 36 dp, menu and picker rows 32 dp pointer / 40 dp touch, sheet and popup heads 44 dp; toolbars 36 dp; one app bar height of 48 dp at every width and 40 dp at compact height; icons 16 px in rows and menus, 20 px in bars; card padding 12 px; type and colour from tokens only; 8 px radius on boxes only (cards, composer, popovers, chips, buttons), square list rows and square start-edge accent bars, `50%` only for dots and avatars of 8 px or less; no decorative chips and no letter badges; ghost icon buttons, no bordered icon boxes); below 840 dp a control is icon-only when the icon carries the meaning, with the word in its tooltip and accessible name, while values (counts, %, times, model) show whenever they fit; the same thing sits in the same place on every screen (back and title left; actions right as primary, view toggles, ⋮ last; every ⋮ named "More actions"); sticky means app bar, section headers, toolbars and composer, and only the scroll buttons and snackbars float (no FAB); pickers are centred popup modals and short action menus anchored popovers; every menu item, settings row, option row and sheet action has a leading icon from the central map; every screen is a fixed app bar, at most one fixed sub-bar of 36 dp or less, and exactly one vertical content scroller in which every parent section header is sticky (horizontal scroll inside is allowed; overlays are their own layer); no visible scrollbars; a tap on the status bar or on the app-bar title or empty area scrolls a list or page to the top (the chat: US-140); at most one banner per pane, one quiet line of 40 dp or less directly under a bar, the rest behind "+N" (DEC-74, DEC-75, DEC-76, DEC-80, DEC-83..DEC-85, DEC-93, DEC-94, DEC-96, DEC-99; the 4 px radius of DEC-82 is superseded by DEC-93) | Layout-assertion C test per screen: nested vertical scrollers = 0, only radius tokens, fixed chrome within budget (48 dp on compact lists; 84 dp in the sidebar header, its 48 dp row plus the 36 dp search row, +32 dp while the not-connected footer line shows); icon lint fails any visible item without an icon (TE-165); TE-155 goldens |
 | CAC-HUMAN | Given any code path that sends text to a session or answers a dialog, then it runs only because of a user action in that moment: a tap, a send or a biometric. Familiar has no scheduled, repeated, generated or rule-based prompts or approvals (LC-28, DEC-45). Test: the host-command log of a 30-min idle run with sessions waiting shows 0 sends and 0 answers (I) | I, code review |
 
 ### 0.2.1 CAC-ADAPTIVE rules
@@ -80,14 +84,14 @@ heights 400 dp and the device default.
 - (a) Layout follows the window size class, never the device type (LS-01).
 - (b) No letterboxing, and no orientation or resizability lock (LS-02).
 - (c) Chat and forms are capped at 720 dp wide and bottom sheets at 640 dp, centred. Buttons are never full width (LS-03).
-- (d) Navigation: the Sessions list is a permanent 320 dp sidebar from 840 dp (collapsible to a 64 dp rail with Ctrl+B)
+- (d) Navigation: the Sessions list is a permanent 320 dp sidebar from 840 dp (collapsible to a 64 dp icon rail with Ctrl+B)
   and the home screen below 840 dp, where it opens as a modal drawer inside a session by an edge swipe. There is no
   bottom bar and no rail of destinations at any width or height; Computers and Settings sit in the list header or its ⋮
   menu (DEC-69, superseding the former bottom bar and rail rule; LS-04; hand-rolled in M1).
-- (e) No control lies within the bounds of a separating fold. A single-pane screen on a separating fold uses one side
-  (LS-10).
-- (f) The screen works at the 300 × 360 dp minimum window. Below 480 dp height the app bar collapses and the composer is
-  one line: check it in the 400 dp screenshot (LS-17).
+- (e) No control lies within the bounds of a separating fold. A single-pane screen on a vertical separating fold uses the
+  right side (LS-10).
+- (f) The screen works at the 300 × 360 dp minimum window. Below 480 dp height the app bar is 40 dp and the composer shows
+  one text line plus its footer: check it in the 400 dp screenshot (LS-17).
 - (g) In split-screen and in an unfocused window, the screen keeps updating (LS-16).
 - (h) A hardware keyboard reaches every action by Tab and arrows, with a visible focus ring of 3:1 contrast or more.
   Attaching or detaching it needs no relaunch, and basic editing shortcuts work (LS-21, LS-22, LS-23).
@@ -164,8 +168,11 @@ Out of scope: importing a private key (US-128, Later; DEC-10); exporting a priva
 - US-003.1 Given no key exists, when I reach "Set up access", then a non-exportable Keystore key is created. It is
   Ed25519 on API 33 or later and ECDSA P-256 below, with security level TEE or StrongBox (SR-01) `[release]` for the
   StrongBox check on the reference phone.
-- US-003.2 Given the key, then the screen shows one line, `restrict,pty <type> <base64> familiar@<device> <YYYY-MM-DD>`,
-  with Copy and Save a copy. The comment date is the local creation date (CAC-TIME).
+- US-003.2 Given the key, then the wizard's Key step (SC-04) shows one line, `restrict,pty <type> <base64>
+  familiar@<device> <YYYY-MM-DD>`, in monospace, wrapped and never truncated, as two option rows: "Install with password
+  once" (US-005) and "Copy the command", which shows `mkdir -p ~/.ssh && echo '<line>' >> ~/.ssh/authorized_keys` with Copy,
+  Share (the public key line and the install command as `text/plain`, the only share-sheet use, DEC-116) and "I ran it,
+  connect". The comment date is the local creation date (CAC-TIME).
 - US-003.3 Given I turn on "Limit to my networks" (off by default), then the line gains
   `from="100.64.0.0/10,<LAN CIDR>"`, and the screen warns that connecting from other networks will fail (SEC-05 B).
 - US-003.4 Given any screen or menu, then no action exports, copies or shares the private key (SR-02; manual review and a
@@ -201,13 +208,13 @@ Out of scope: storing the password; password login after this step; keyboard-int
   the US-003 line to `~/.ssh/authorized_keys`. It creates `~/.ssh` (0700) and the file (0600) if missing and leaves all
   other lines byte-identical. It then reconnects with the key.
 - US-005.3 Given the line is already present, then nothing is appended (idempotent).
-- US-005.4 Given a wrong password, then "Password not accepted" shows with the attempt count. After the 3rd failure the
-  manual path (Copy line) shows; after the 2nd it does not (limit ± 1).
+- US-005.4 Given a wrong password, then "Password not accepted" shows with the attempt count, and "Copy the command"
+  (US-003.2) stays one tap away as the other option row after the 1st, 2nd and 3rd failure (TN: it is never hidden).
 - US-005.5 Given the password field, then it uses a password input type with no personalised learning (SR-34). The
   password is held only in a char array that is zeroed after use and never written to disk or log (I with a canary
   password: absent from storage, logs and diagnostics).
-- US-005.6 Given password auth is disabled on the server, then the option shows "Password login is off on this computer"
-  and the manual path.
+- US-005.6 Given password auth is disabled on the server, then the option shows "Password sign-in is turned off on this
+  computer. Use the command instead." and the command path.
 - CAC: A11Y, LOG.
 
 ### US-006 Stop when a computer's identity changed
@@ -222,8 +229,9 @@ Out of scope: automatic re-pairing.
   then a full screen shows the old and new fingerprints and the likely causes (TP). The only action is Close, and no
   credentials are sent (the server log shows no auth request).
 - US-006.4 Given a reconnect to the same computer on another port that presents the pinned key, then it connects (TN).
-- US-006.5 Given Computer detail → "Replace saved identity", when I confirm twice and compare the new fingerprint, then
-  the new key is pinned. The replacement is listed in Computer detail → History with the time and both fingerprints.
+- US-006.5 Given Computer detail → Identity → "Replace saved key…" (reached from the blocking screen's link "How to replace
+  the saved key"), when I confirm twice and compare the new fingerprint, then the new key is pinned. The Identity section
+  records the replacement with the time and both fingerprints.
 - US-006.6 Given the known-hosts store is corrupt, then the computer shows as "Not verified" with US-004; the app never
   connects silently.
 - CAC: A11Y, HOST.
@@ -234,8 +242,9 @@ As the owner, I want to know whether a computer is connected and have the app re
 never hides a dead link.
 Out of scope: Mosh (rejected, AR-09).
 - US-007.1 Given each of the 8 states (Connected via LAN or Tailscale, Connecting, Reconnecting (attempt n), No network,
-  Unreachable, Sign-in failed, Host key changed, Paused), then the computer chip shows a word plus a shape. One banner
-  shows when the current computer is affected.
+  Unreachable, Sign-in failed, Identity changed, Paused), then the computer chip shows a word plus an icon, never colour
+  alone. One quiet one-line banner (CAC-COMPACT) shows when the current computer is affected: "Reconnecting to <computer> ·
+  attempt n · Retry now".
 - US-007.2 Given a connected link, when the TCP stream is cut at a random byte (fault injection, 100 runs), then the dead
   link is detected within NFR-A3 and a reconnect starts. Backoff runs from 1 s up to 60 s with jitter drawn from an
   injected, seeded random source; "Retry now" skips the wait.
@@ -272,14 +281,18 @@ As a first-time user, I want one short, friendly setup wizard, so that I reach m
 Out of scope: guided network setup (US-110, M3); the content of each step (US-001, US-003..US-006, US-011, US-013).
 - US-010.1 Given the first launch, then one "Set up Familiar" wizard runs 7 steps in this order: Hello → Your computer
   (US-001; import from ssh config with US-002 in M2) → Say hi (host key, US-004, US-006) → Key (US-003, US-005) →
-  Check-up (US-011) → Approvals on your phone (US-013) → Done, with a ready list. The host key is pinned before any
-  credential is used (DEC-09). The Sessions list opens after Done.
+  Check-up (US-011) → Approvals on your phone (US-013) → Done, with a ready list and the one-line update-check
+  disclosure of US-073.5 (DEC-119 (b)). The host key is pinned before any credential is used (DEC-09). The Sessions list
+  opens after Done.
 - US-010.2 Given any step, then the frame is a 48 dp header (back or close, a progress indicator announced as "Step n of
   7", Skip only on an optional step), one content scroller, at most 2 short sentences with details behind "Why?", one
   primary action pinned at the bottom and at most one secondary text action. The step's task fills at least 60 % of the
   first viewport (C at 360 × 640 dp).
-- US-010.3 Given the Hello step, then it states that Familiar never asks for a Claude login and connects only to your
-  computers and the update source (P3, P4), with "What Familiar connects to" linked.
+- US-010.3 Given the Hello step, then it says in one line what is needed ("You need a computer you can reach with SSH,
+  with the `claude` command signed in."), and "Why?" expands three items: a computer reachable with SSH (home network or
+  Tailscale), the `claude` command installed and signed in on it ("works with Claude Code", plain text only), and "About
+  5 minutes". Its actions are Add a computer (primary) and Setup guide (text, US-110 in M3); there is no login field or
+  sign-in action anywhere (P4). What Familiar connects to is stated in About (US-079.1).
 - US-010.4 Given a completed step, then its progress dot fills and an animated check shows; Done shows a light
   celebration of 24 particles or fewer. The app mark is the guide, with one friendly line per step. Under reduced motion
   all motion is off (C with the animator duration scale 0).
@@ -302,28 +315,34 @@ Out of scope: installing Claude Code; checking the Claude login by reading any f
   "not signed in to Claude Code" hint is inferred only from the exit status and output of `claude agents --json`. The
   host-command audit (TE-11) has the credential paths on its forbidden list, and the test asserts 0 accesses (I).
 - US-011.3 Given `claude` is only on the login-shell PATH, then the row passes and stores the absolute path (TP). Given it
-  is nowhere, then the row fails with "Set path manually" and "Open install docs" (TN). Given a relative PATH entry, then
+  is nowhere, then the row fails with the fix actions "Set path", "Retry with login shell" and "Install guide" (TN). Given a
+  relative PATH entry, then
   it is ignored (FP guard, as `familiar-vscode` `host.js`).
 - US-011.4 Given the manual path field, when I enter a path that is not executable, then the row fails with that reason.
   A path with spaces or Unicode works.
 - US-011.5 Given `claude agents --json` exits non-zero or prints non-JSON, then the row fails and shows the first 200
   characters of stderr with escapes visible. Chat features show "Terminal only" for this computer.
 - US-011.6 Given the host-command audit (QA-11), then every command is sent as `/bin/sh -s` with a quoted script (SR-21).
-- US-011.7 Given "Re-run check" on Computer detail, then all rows finish within 10 s on LAN (Proposal P-02).
+- US-011.7 Given "Run check" on Computer detail, then all rows finish within 10 s on LAN (Proposal P-02).
+- US-011.8 Given the wizard's Check-up step (SC-07), then each row is 36 dp with a status icon, the word and one fix action
+  (the fix text sits behind the action or "Why?"); initial focus is on the first failed row, else on Continue, which goes to
+  the Approvals step, or to Done when the hook is already installed (C).
 - CAC: A11Y, STATES, HOST, LOG.
 
 ### US-012 Warn when the computer's Claude Code is outside the tested range
 M1 | S | UX-88, PM-18, PM-53, AR-14, QA-07 | — | US-011 | U, C
-As the owner, I want a clear banner when my CLI is newer or older than tested, so that I know why chat may miss details
+As the owner, I want a clear warning when my CLI is newer or older than tested, so that I know why chat may miss details
 and that Terminal still works.
 Out of scope: blocking the app for a newer CLI.
-- US-012.1 Given a version above the last tested one, then the banner "This computer runs a newer Claude Code than this
-  app was tested with. Chat may miss details; Terminal always works." appears once per version and can be dismissed.
+- US-012.1 Given a version above the last tested one, then no banner shows: a 16 px warning icon sits right after the
+  session title in the app bar, and a tap opens a small popover "claude <version> is newer than tested (≤ <last tested>).
+  Chat may miss details; Terminal always works." with Open Terminal (SC-68). In the Check-up (US-011) it is a row. The
+  icon has the accessible name "Version warning" (TN: no icon at the last tested version).
 - US-012.2 Given a version below the floor (DEC-15), then chat and cards are off for that computer and Terminal works.
 - US-012.3 Given the floor, floor − 1 patch, the last tested version and last tested + 1 patch, then the outcomes are: no
-  banner, below-floor state, no banner, newer banner (limit ± 1).
-- US-012.4 Given unparsable `--version` output, then capability probes decide the features and the banner says "Version
-  unknown".
+  warning, below-floor state, no warning, newer warning (limit ± 1).
+- US-012.4 Given unparsable `--version` output, then capability probes decide the features and the warning popover says
+  "Version unknown".
 - CAC: A11Y.
 
 ## E-05 Host package: hooks with consent
@@ -470,6 +489,8 @@ archiving (US-094, M2).
   within 60 s without hooks (reconciliation poll) (I with the injected clock).
 - US-017.5 Given 0 sessions, then the empty state offers "Start a session". Given 500 sessions, then scrolling meets
   NFR-R8 on the reference phone `[release]`.
+- US-017.9 Given ⋮ › Refresh or a pull on the list, then the list is read again from the computer, the menu closes, and
+  rows keep their place and selection (familiar-vscode `familiar.refresh`; C, I).
 - CAC: A11Y, STATES, TEXT, TIME, HOST, BUDGET.
 
 ### US-018 Open the Sessions list instantly from cache
@@ -491,6 +512,10 @@ Out of scope: the share sheet (DEC-14).
   reveals row buttons (US-142.1) and never runs an action (UX-30, DEC-88).
 - US-019.2 Given a copy, then a confirmation appears and the exact text is on the clipboard. The folder copy is marked
   sensitive and cleared after 60 s; the title and id copies are not marked.
+- US-019.3 Given the session menu (SC-19; also the session app bar ⋮ › Details), then Details lists the familiar-vscode
+  tooltip rows read-only (state word, process, folder, project, computer, last active as a local time with offset, and
+  "Also hides n older jobs of this conversation" when it does), each with an icon. While offline, Copy and Details stay
+  enabled and every item that needs the computer is disabled with "Needs a connection to <computer>" (C).
 - CAC: A11Y.
 
 ## E-07 Transcript parser and chat view
@@ -561,22 +586,25 @@ Out of scope: fake token animation (rejected).
   every 8 s while running; never the extension's verbs), then `· <elapsed> · <phase> · <tokens> · N agents`, updating
   each second; elapsed of 60 min or more reads "3h 0m" (limit: 59m 59s vs 1h 0m). No stub timeline rule, 4 px above
   the line (DEC-95). From 840 dp with
-  a hardware keyboard it shows "Esc to stop". A tap opens Session activity (US-024.5).
+  a hardware keyboard it shows "Esc to stop" (US-126.2). Its › opens the agents panel (US-024.5).
 - US-023.2 Given a transcript write, then it renders within NFR-P7 over Tailscale on 4G (30 samples, SPK-10)
   `[release]`.
 - US-023.3 Given the state changes to done, failed or needs you, then the line is replaced within 2 s (I, injected
   clock).
 - CAC: A11Y, TIME.
 
-### US-024 See compaction, subagents, session activity and unknown items
-M1 | L | AR-05, AR-26, DEC-78 | — | US-020, US-022, US-023 | U, C
+### US-024 See compaction, subagents, the agents panel and unknown items
+M1 | L | AR-05, AR-26, SC-15, SC-85, DEC-78, DEC-97 | — | US-020, US-022, US-023 | U, C
 As the owner, I want special records shown plainly and the agents and tools of a session visible, so that a new CLI
 version never breaks the chat and I always know what the session is doing.
-Out of scope: stopping a single subagent (no public mechanism).
-- US-024.1 Given a compaction boundary, then a divider "Earlier messages were summarised" shows.
+Out of scope: stopping a single agent, agent transcripts and background tasks (US-147, M2); compacting on demand
+(US-145, M2).
+- US-024.1 Given a compaction boundary, then a divider "Conversation compacted" shows, with "· <before> → <after>
+  tokens" when the record has the counts and "auto" when the CLI compacted by itself; below 840 dp it reads on one line
+  "Compacted · 168k → 21k · auto". A tap expands the summary when the record has one (C at 839/840 dp).
 - US-024.2 Given sidechain (subagent) records, then each subagent is one row in its turn: agent type, task in one line,
-  tool count, elapsed time, tokens when the record has them, and a state dot; a tap opens Session activity at that agent
-  (subagent drill-down, formerly Later, now in scope by DEC-78).
+  tool count, elapsed time, tokens when the record has them, and a state dot; a tap opens the agents panel at that agent's
+  drill-down (formerly Later, now in scope by DEC-78).
 - US-024.3 Given an unknown record type or field, then it shows as "Unsupported item" with its type name, and no
   exception occurs (corpus with 20 synthetic unknown shapes).
 - US-024.4 Given a `/cd` that moved the transcript, then the chat follows the new path from `agents --json` with no gap.
@@ -656,7 +684,7 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
 - US-027.4 Given the length limit of 102,400 bytes of UTF-8 (100 KiB, Proposal P-03), then 0 bytes disables Send. 102,400
   bytes are sent within 1 s on LAN, and 102,401 bytes show "Message too long (max 100 KiB)" (limit ± 1).
 - US-027.5 Given Enter on the on-screen keyboard, then a newline is inserted, and the Send button sends. On a hardware
-  keyboard, Enter sends and Shift+Enter inserts a newline. Settings → "Hardware Enter inserts a newline" swaps them
+  keyboard, Enter sends and Shift+Enter inserts a newline. Settings › Keyboard › "Enter sends" (on by default) swaps them when off
   (LS-20, DEC-64). The composer stays above the keyboard and uses no personalised learning (SR-34).
   Neither Enter mapping can ever answer a card (TN, US-035.7).
 - US-027.6 Given the session is not at its input prompt, then the message is held as Queued and typed only when the
@@ -718,8 +746,9 @@ work by mistake.
 Out of scope: Kill and Restart (US-098, M2).
 - US-029.1 Given a working session, then Send becomes Stop. A tap interrupts the turn and the session stays alive (state
   is not stopped).
-- US-029.2 Given overflow → End session, then a confirmation names the session and the computer. Only on confirm does the
-  app run `claude stop <id>`.
+- US-029.2 Given the session app bar ⋮ › Session actions… › End session…, then a confirmation names the session and the
+  computer and says "The session stops. Interrupt only stops the current turn.", with Cancel focused. Only on confirm does
+  the app run `claude stop <id>`; Esc closes the dialog and the session keeps working (TN).
 - US-029.3 Given leaving the screen, losing the network or killing the app (20 runs each), then no stop command is ever
   sent (host-command log; P5).
 - CAC: A11Y, HOST.
@@ -735,13 +764,19 @@ Out of scope: the model chip (US-033, M2).
 - US-030.3 Given a prompt or folder name with `$(touch x)`, quotes, newlines or a leading `-`, then no extra command runs
   (canary absent; S: AC2).
 - US-030.4 Given no connection, then the prompt is held and starts when connected (UX flow 3.2).
+- US-030.5 Given the header "+" (Ctrl+N), Project detail's New session or the empty list's "Start a session", then New
+  session (SC-14) opens with a project chip (alias and computer; a tap opens the switch-project picker of US-046), the
+  prompt field focused with the placeholder "What should it work on?", and Start. The optional name field is US-093.2
+  (M2); the model chip is US-033 (M2) (C).
 - CAC: A11Y, TEXT, HOST, HUMAN.
 
 ### US-031 Mention a file with @
 M1 | M | UX-43, SC-21 | SR-21, SR-19 | US-027, TE-45 (E-11, SFTP listing) | U, C, I
 As the owner, I want typing `@` to search project files, so that I reference files without typing paths.
 Out of scope: attachments (US-103, M3).
-- US-031.1 Given `@` in the composer, then a sheet lists recent files first and fuzzy-matches as I type.
+- US-031.1 Given `@` typed in the composer or "Mention @" in its `+` menu, then a picker (a centred popup modal with a
+  pinned filter, one-line 32 dp rows, 40 dp on touch, file-type icons; DEC-94) lists the session folder's recent files
+  first and fuzzy-matches as I type; "No file matches" shows when nothing matches.
 - US-031.2 Given a selection, then the relative path is inserted as text after `@`; a path with spaces is inserted quoted
   as the CLI expects.
 - US-031.3 Given a project with 100,000 files, then the first results show within 1 s on LAN and the search can be
@@ -775,6 +810,9 @@ Out of scope: "Always allow" (US-119, Later).
 - US-034.7 Given any card, then it follows the compact card pattern (DEC-80): 1 px neutral border with no red or orange
   border or tint (a failed card has only a red icon); one button row `[Deny] [Allow]` with the biometric glyph on Allow;
   more choices under the card's ⋯; no "Screenshots blocked" chip, while FLAG_SECURE stays on silently (DEC-05).
+- US-034.8 Given the card's ⋯ in M1 and M2, then it lists "Deny with reason…" (US-035.3) and "Always allow…" shown
+  disabled with "Coming later" (US-119, Later), as in prototype SC-24; tapping the disabled row does nothing (TN: no rule
+  is written, no answer is sent).
 - CAC: A11Y, TEXT, HOST.
 
 ### US-035 Allow once with a biometric, or Deny
@@ -787,8 +825,9 @@ Out of scope: Allow from a notification (US-118, Later); session rules (US-119, 
   tool runs within NFR-P9 (I). The app-lock grace never skips this prompt.
 - US-035.2 Given the biometric fails or is cancelled, then nothing is sent and the card stays pending.
 - US-035.3 Given a plain Deny, then the answer is signed with the deny key, with no biometric and no text, and the
-  session receives a denial. Given "Deny with a reason", then a biometric is required, and the deny plus the reason is
-  signed with the approval key (DEC-04, SR-12).
+  session receives a denial. Given the card's ⋯ › "Deny with reason…", then a "Tell it why (optional)" field shows; Deny
+  with text needs a biometric, and the deny plus the reason is signed with the approval key; Deny with the field empty is
+  the plain deny (DEC-04, SR-12). The card then reads "Denied by you".
 - US-035.4 Given forged or invalid answers, then the hook makes no decision (S: AC1, AC12; I). The cases are:
   - unsigned, signed with a wrong key, or for a wrong host;
   - expired: at expiry + 1 s by the hook's clock; a valid answer at expiry − 1 s is accepted;
@@ -824,19 +863,21 @@ Out of scope: questions that need the terminal (US-039).
   separate heading, label or always-visible text area (DEC-80). Actions are `[Skip] [Submit]`.
 - US-036.2 Given Submit, then a biometric is required and the answer is sent as `updatedInput` signed with the approval
   key. The session receives the chosen labels exactly, Unicode included.
-- US-036.3 Given no option selected and "Other" empty, then Submit is disabled. Given Cancel, then a plain deny is signed
+- US-036.3 Given no option selected and "Other" empty, then Submit is disabled. Given Skip, then a plain deny is signed
   with the deny key.
 - CAC: A11Y, TEXT, HUMAN.
 
 ### US-037 Review a plan
 M1 | M | UX-54, SC-27, AR-19, DEC-39 | SR-11, SR-13, SR-18 | US-035 | U, C, I
 As the owner, I want to read the plan in full and approve it or ask for changes, so that the agent builds what I want.
-Out of scope: editing the plan text; changing the permission mode (US-102, M2).
-- US-037.1 Given a plan event, then the card shows the title, the first 3 lines, "Open plan" and `[Keep planning]
-  [Approve]`; "Open plan" renders the plan full-screen as Markdown (SR-23 rules), or in the support pane from 840 dp
-  (US-133.3).
-- US-037.2 Given Approve, then a biometric is required, and the session continues in its current permission mode. No mode
-  choice is offered, and the hook output contains no `setMode` and no `updatedPermissions` (SR-13, DEC-06).
+Out of scope: editing the plan text; the mode choice next to Approve (US-102.6, M2: it needs the mode switch of
+US-102).
+- US-037.1 Given a plan event, then the card shows "Plan ready: <n> steps", the first 3 lines, "Open plan" and
+  `[Keep planning] [Approve]`; "Open plan" renders the plan full-screen as Markdown (SR-23 rules), or in the support pane
+  from 840 dp (US-133.3).
+- US-037.2 Given Approve in M1, then a biometric is required, and the session continues in its current permission mode.
+  The hook output contains no `setMode` and no `updatedPermissions` (SR-13, DEC-06). The prototype's "Ask before edits /
+  Accept edits" choice next to Approve arrives with US-102.6.
 - US-037.3 Given "Keep planning" without text, then a plain deny is signed with the deny key. Given "Keep planning" with
   feedback, then a biometric is required and the deny with the feedback is signed with the approval key (SR-12). In both
   cases the session keeps planning.
@@ -877,8 +918,10 @@ Out of scope: imitating TUI dialogs.
 M1 | S | SEC-54, DEC-40 | SR-42 | US-035 | U, C
 As the owner, I want a local log of my approvals, so that I can see later what I allowed from the phone.
 Out of scope: syncing the log anywhere.
-- US-040.1 Given answers, then Settings → Approval history lists time, computer, session, tool, input hash, decision and
-  auth method, newest first.
+- US-040.1 Given answers, then Approval history (Settings › Privacy and security › Approval history, and the session app
+  bar ⋮ › Approval history) lists time (local, with offset), computer, session, tool, input hash, decision (Allowed,
+  Denied or Answered, each with its icon and the word in the accessible name), the deny reason when one was sent, and
+  auth method, newest first. It works offline (C with 12 seeded entries: 7 Allowed, 3 Denied, 2 Answered).
 - US-040.2 Given "Delete history", then it is emptied after a confirmation. Given the cap of 10,000 entries (Proposal
   P-06), then entry 10,001 drops the oldest (limit + 1).
 - CAC: A11Y, TIME, HOST.
@@ -899,12 +942,14 @@ Out of scope: switching the mode (US-102, M2).
 M1 | S | LS-09 (M1 part), UX-52, UX-55 | SR-10 | US-034, US-134 | C, E
 As the owner, I want a pending card always visible in the session, so that no layout hides what needs me.
 Out of scope: placing the full-screen card detail in a supporting pane, and tabletop placement (US-130, M2).
-- US-135.1 Given a pending card in a session, then it shows inline in the chat and as a sticky "Needs you" bar above the
-  composer. A tap on the bar scrolls to the card. In the two-pane layout, the session's row in the sidebar shows it.
-- US-135.2 Given 0 pending cards, then no bar shows. Given 2, then the bar reads "2 need you" and scrolls to the oldest
-  first (limit cases).
-- US-135.3 Given the window resizes, folds or unfolds while a card is pending, then the card and the bar stay visible,
-  and no part of either lies within a separating fold (E).
+- US-135.1 Given a pending card in a session, then it shows inline in the chat. Below 840 dp, while the card is scrolled
+  off-screen, a 32 dp sticky bar above the composer reads "Needs you: <one-line ask>" with Review, which scrolls to the
+  card and focuses its first button. From 840 dp there is no bar: the session's row in the sidebar carries the ask and the
+  count (TN: no bar at 840 dp; C at 839/840 dp).
+- US-135.2 Given 0 pending cards, or the only pending card on screen, then no bar shows. Given 2 pending cards off-screen,
+  then the bar names the oldest and adds "· 1 more", and Review goes to the oldest first (limit cases).
+- US-135.3 Given the window resizes, folds or unfolds while a card is pending, then the card (and the bar where US-135.1
+  shows it) stays reachable, and no part of either lies within a separating fold (E).
 - CAC: A11Y (the bar is announced once when it appears), HOST.
 
 ## E-10 Terminal view
@@ -930,6 +975,9 @@ Out of scope: accessibility of terminal text (a documented exception, DEC-34).
   stays in the terminal (LS-21).
 - US-041.7 Given the terminal has focus, then every key goes to the PTY, including Esc, Ctrl+F and Ctrl+P. Only
   Ctrl+Shift+<key> app shortcuts are kept by the app (LS-25; U on the key router).
+- US-041.8 Given "Open in Terminal" in the session menu, or "Open agent view in Terminal" in a section's ⋯ menu, then the
+  Terminal opens on that session, or on the computer's agent view (familiar-vscode `familiar.attach` and
+  `familiar.openAgentView`); the Terminal toggle shows pressed (C, I).
 - CAC: HOST.
 
 ### US-042 Type a password into the terminal safely
@@ -958,7 +1006,7 @@ Out of scope: auto-answering any dialog.
 ## E-11 Project directory picker and switching
 
 ### US-044 Pick a project from the ones I use
-M1 | M | UX-20, SC-10, SC-11, AR-26 | — | US-017, TE-45 (SFTP listing) | U, C, I
+M1 | M | UX-20, SC-11, SC-12, AR-26 | — | US-017, TE-45 (SFTP listing) | U, C, I
 As the owner, I want my projects listed as Recent and "With sessions", so that I rarely type a path.
 Out of scope: pinning and aliases (US-048, M2); git-root discovery (Later).
 - US-044.1 Given transcripts on the computer, then "With sessions" lists each real folder, resolved from the
@@ -967,7 +1015,13 @@ Out of scope: pinning and aliases (US-048, M2); git-root discovery (Later).
 - US-044.2 Given two folders whose encoded names collide (`a-b` and `a/b`), then both show with their real paths (TP for
   the cwd resolver; corpus).
 - US-044.3 Given a folder that no longer exists, then its row shows "Folder no longer exists" with "Remove from list".
-- US-044.4 Given a project, then Project detail shows its sessions, New session and Files.
+- US-044.4 Given a project, then Project detail (SC-11; in main beside the sidebar from 840 dp, full screen below) shows
+  the alias, full path and computer, New session and Files (Changes from M2, US-092), then a session tree as the
+  familiar-vscode Projects view: an "In Visual Studio Code" node first when panel sessions exist, sessions at the root,
+  then compacted sub-folders ("src/api") with their sessions, as sticky parents, with Expand all and Collapse all. With
+  no session the empty state reads "No session in this folder yet." with New session. There is no separate Projects
+  screen: the Recent and With sessions lists live in the folder picker (US-045) and the switch-project picker (US-046),
+  and the `projects` route opens the Sessions list grouped by Project (US-096, M2).
 - CAC: A11Y, STATES, TEXT, TIME, HOST.
 
 ### US-045 Browse to any folder
@@ -992,12 +1046,15 @@ Out of scope: deep filesystem search (Later).
 - CAC: A11Y, STATES, TEXT.
 
 ### US-046 Switch the current project
-M1 | S | UX-27, UX-29 | — | US-044 | C, I
+M1 | S | UX-27, UX-29, SC-76 | — | US-044 | C, I
 As the owner, I want to switch the current project in one tap, so that New session and Files point at it without
 touching any running session.
 Out of scope: filtering the Sessions list by project (US-095, M2).
-- US-046.1 Given the switcher in Projects or Files, when I pick another project, then New session and the Projects Files
-  destination use it, and the Sessions list is unchanged.
+- US-046.1 Given the switch-project picker (SC-76: a centred popup modal per computer with recent and pinned projects,
+  a check on the current one and Browse…; reached from New session's project chip, Settings, and from M2 a project
+  group's ⋯ › Set as current project), when I pick another project, then the picker closes with the snackbar "Current
+  project: <alias>", New session, Files and "Move to current project" use it, and the Sessions list is unchanged (TN: no
+  filter).
 - US-046.2 Given a session's Files view (US-059), then it always follows that session's cwd, whatever the current project is.
 - US-046.3 Given an app restart, then the current project is kept. Given the computer is offline, then the switcher
   shows the last-known projects with "Updated hh:mm". Given the current project's folder was deleted on the host, then
@@ -1022,12 +1079,14 @@ M1 | M | UX-32, SC-18, PM-23, AR-47, R-02, DEC-29 | — | US-020, US-034, SPK-02
 As the owner, I want a session that is open in a Visual Studio Code chat panel to be read-only on the phone, with an
 explanation, so that I never fork it.
 Out of scope: asking Visual Studio Code to hand the session over (US-123, Later).
-- US-049.1 Given a session in state panel, then the chat is live but read-only, with the banner "Open in Visual Studio
-  Code on <computer>" and "How to continue here". The sheet says: close the tab, and Familiar for Visual Studio Code keeps
-  the session running in the background.
+- US-049.1 Given a session in state panel, then the chat is live but read-only, with no banner: the composer slot shows one
+  40 dp line "Read-only · open in Visual Studio Code" with "How to continue here" (DEC-82). That sheet has 3 numbered
+  steps (close the chat tab of "<title>" on <computer>; Familiar for Visual Studio Code keeps it running in the
+  background; this screen switches to live within a few seconds) and Got it.
 - US-049.2 Given read-only, then Send, Stop, End session and the card buttons are disabled. Any card for the session says
   "Answer in Visual Studio Code".
-- US-049.3 Given the panel closes on the computer, then the composer becomes active within 5 s without reopening (I).
+- US-049.3 Given the panel closes on the computer, then the composer becomes active within 5 s without reopening, and the
+  line reads "Now running in the background. You can continue here." for 4 s (I, C).
 - US-049.4 Given the panel detection (`agents --json` plus the process table), then a panel session is detected (TP) and
   a background session is not (TN). A session in a plain terminal is detected as attached elsewhere (US-050), not as a
   panel (FP guard).
@@ -1038,8 +1097,8 @@ M1 | S | AR-47, R-07 | — | US-049, SPK-02 | I
 As the owner, I want the phone to stay read-only while `claude attach` runs at the computer, so that two clients do not
 type into one session.
 Out of scope: concurrent attach (only if SPK-02 proves it safe).
-- US-050.1 Given an attach process for the session on the computer, then the same read-only banner pattern shows, with
-  "Attached on <computer>".
+- US-050.1 Given an attach process for the session on the computer, then the same composer-slot line shows, "Read-only ·
+  attached in Terminal on <computer>", with Continue here (US-027.13); there is no banner.
 - US-050.2 Given the attach ends, then the phone becomes writable within 5 s.
 - CAC: A11Y.
 
@@ -1101,8 +1160,8 @@ Out of scope: two windows of the app at once (LS-19, Later).
   same rules, and the outer screen uses the compact layout (LS-13).
 - US-136.4 Given Familiar in split-screen and not focused, then new messages and cards keep arriving in its window
   (LS-16; E with T-Multi-Window_Focus). Given a window of 300 × 360 dp, then the chat and the composer both show. Below
-  480 dp height the app bar collapses and the composer is one line (LS-17). Oracle: the C test at 400 dp height asserts
-  that the composer's line count is 1 and the app bar is in its collapsed state.
+  480 dp height the app bar is 40 dp and the composer shows one text line plus its footer (LS-17). Oracle: the C test at
+  400 dp height asserts that the composer's text line count is 1 and the app bar height is 40 dp (48 dp at 480 dp).
 - US-136.5 Given a configuration change, then the activity is not recreated for size, density, keyboard or orientation
   changes (AR-53), and the SSH and PTY stay in the service scope (I: no reconnect during 50 resizes).
 - CAC: A11Y, STATES, BUDGET.
@@ -1167,7 +1226,8 @@ Out of scope: always-on as the default; starting at boot (never).
   to <computer> · 1 working · 1 needs you", with Disconnect and Lock now. Lock now makes the next open ask for the app
   lock at once.
 - US-057.2 Given no session working or waiting for 10 min, then the service stops; at 9 min 59 s it still runs (limit,
-  injected clock). Settings → Background connection = Always or "App open only" applies that policy instead.
+  injected clock). Settings › Background connection = "Always" or "Only while the app is open" applies that policy
+  instead.
 - US-057.3 Given screen off for 60 min with fake-host events at T+10, T+30 and T+55 min, then 3 of 3 notifications arrive
   within the NFR-P5 Doze bound `[release]` (emulator `force-idle` plus the reference phone; Samsung and Xiaomi recorded if
   owner item OB-06.3 is yes). Battery drain meets NFR-R4, measured with `batterystats` over a 2 h run `[release]`.
@@ -1186,7 +1246,8 @@ M1 | S | UX-64 | — | US-054 | U, E
 As the owner, I want one summary after a gap instead of a burst of stale alerts, so that I see only what still matters.
 Out of scope: a history of past alerts.
 - US-058.1 Given the phone was offline while 2 sessions finished and 1 started waiting, then on reconnect one summary
-  "While you were away: 2 done, 1 needs you" posts, plus one alert for the waiting session.
+  "While you were away: 2 done, 1 needs you" posts with Show, plus one alert for the waiting session; the Sessions list
+  shows the same text as its one quiet banner line. A gap of 5 min or less gives no summary (limit; injected clock).
 - US-058.2 Given 0 events during the gap, then no summary posts. Given 1 event, then only its own notification posts, no
   summary. Given events on 2 computers, then one summary per computer posts.
 - CAC: TIME, HOST.
@@ -1198,7 +1259,8 @@ M1 | M | UX-29, UX-65, SC-17, SC-29, AR-27a, AR-30, DEC-81 | SR-21 | US-046, TE-
 As the owner, I want the session's folder as an Explorer tree that shows everything, so that I see what the agent works
 on, as in Visual Studio Code.
 Out of scope: Quick Open (US-069, M2); creating, renaming or deleting files (Later); git status (US-141).
-- US-059.1 Given the Files toggle (US-133.1), then one tree opens at the session's cwd with inline expand and collapse
+- US-059.1 Given the Files toggle in the session app bar (Ctrl+Shift+E; full screen below 840 dp with Back to the chat;
+  the support pane from 840 dp is US-133.1, M2), then one tree opens at the session's cwd with inline expand and collapse
   (chevron, 12 px indent per level), folders first and then files in natural name order. Rows are 32 dp: a 16 px file
   icon (Material Icon Theme, DEC-86) and the name on one line with an ellipsis; size and time are in long-press or ⋯ ›
   Details. There are no sort pills, no folder title row and no drill-down pages.
@@ -1242,8 +1304,10 @@ Out of scope: editing (E-20, M2).
 M1 | L | UX-67, RD-01, RD-02, RD-06, AR-27b, QA-23, DEC-30 | SR-25 | US-059, SPK-22 | U, C, I
 As the owner, I want every file to open in the right viewer whatever its name, so that I can look at anything.
 Out of scope: viewers that arrive in M3 (PDF, media, notebooks); those files open as info and hex until then.
-- US-060.1 Given the first 8 KiB, then the type is detected by content. The header shows the detected type, the size and
-  "View as…" to override.
+- US-060.1 Given the first 8 KiB, then the type is detected by content. The app bar carries the file name, the view
+  switch (two modes at most), Edit and ⋮; there is no meta line and no bottom dock. ⋮ › Details shows the detected type
+  ("Detected: Markdown"), folder, size and modified time, and ⋮ › "View as…" overrides the type; ⋮ also holds Copy path,
+  Mention in chat and Save a copy (DEC-85).
 - US-060.2 Given the corpus (E-02 corpus productisation TE):
   - a PNG named `.txt` opens as an image (TP);
   - text named `.png` opens as text (TN for image);
@@ -1272,11 +1336,12 @@ Out of scope: editing (E-20, M2).
 
 ### US-062 Read Markdown rendered
 M1 | M | RD-16, UX-67, DEC-43 | SR-23 | US-060, US-021 | U, C
-As the owner, I want Markdown files rendered with a Source toggle, so that plans and READMEs read well.
+As the owner, I want Markdown files rendered with a Preview | Source switch, so that plans and READMEs read well.
 Out of scope: Mermaid (Later).
 - US-062.1 Given a Markdown file of 1 MiB or less, then it renders with the safe rules of US-021. At 1 MiB + 1 byte, the
   source view shows with a note (limit + 1).
-- US-062.2 Given the Rendered / Source toggle, then each view keeps its own scroll position.
+- US-062.2 Given the Preview | Source switch in the app bar (an icon toggle below 400 dp; DEC-85), then each view keeps
+  its own scroll position, and Mermaid blocks show as code in both views.
 - CAC: A11Y, TEXT.
 
 ### US-063 See images
@@ -1301,7 +1366,9 @@ M1 | M | RD-35, SC-36 | SR-24 | US-060 | U, C
 As the owner, I want unknown files shown as info and hex, so that no file is a dead end.
 Out of scope: binary editing.
 - US-064.1 Given an unknown binary, then an info sheet shows size, modification time, mode and the detected type with its
-  confidence. A hex view follows: 16-byte rows with an ASCII column, read by range, with "Jump to offset".
+  confidence. A hex view follows: rows of 16 bytes when the width fits them and 8 bytes otherwise (never more than 16),
+  with offset and text columns, read by range, with "Jump to offset", Find (Ctrl+F, bytes or text) and Save to phone (C at
+  360 and 840 dp).
 - US-064.2 Given an archive (zip, tar, gz), then it shows info and hex in M1; entry listing is US-070 (M2).
 - CAC: A11Y, TIME.
 
@@ -1316,7 +1383,9 @@ Out of scope: downloading whole large files (Save a copy, US-068).
   - the SSH keepalive survives;
   - PSS stays under the NFR-R1 hard cap.
 - US-065.2 Given any preview, then Cancel stops the read within 1 s. The read times out at 30 s (Proposal P-08) and shows
-  "Took too long · Retry".
+  "The computer did not answer within 30 s" with Retry.
+- US-065.3 Given a text file larger than 1 MiB, then the preview reads "Showing the first 1 MiB of <size>" in its status
+  line with Load more; a file of exactly 1 MiB shows whole with no Load more (limit ± 1 byte; C).
 - CAC: STATES, BUDGET.
 
 ### US-066 Keep secrets and Claude credentials out of the phone
@@ -1327,16 +1396,19 @@ Out of scope: scanning file content for secrets.
   folder if different), then inside it only `projects/**` (transcripts) and `familiar/**` minus `familiar/backup/**` are
   readable. `familiar/backup/**` holds settings backups that may contain `env` values or an `apiKeyHelper`. Every other
   path there is refused, as are `~/.claude.json` and `<config dir>/.claude.json` (account details and MCP server
-  configurations), by name, wherever they sit. Refused through browse, preview, `@file`, Quick Open or Save a copy, with
-  "Familiar never opens Claude credentials" (allowlist, TE-64, SR-19). The match runs after a host-side `realpath`.
+  configurations), by name, wherever they sit, and so is the trash of US-142.0 (DEC-114). Refused through browse,
+  preview, `@file`, Quick Open or Save a copy, with "Protected file. Familiar does not open secrets or sign-in files."
+  (allowlist, TE-64, SR-19). The match runs after a host-side `realpath`.
 - US-066.1b Given a symlink from the project into the config folder, a `..` path, a case variant and the alternate config
   folder, each pointing outside the allowlist, then each is refused (TP). A file in `familiar/backup/`, `~/.claude.json`
   and `<config dir>/.claude.json`, each opened directly or through a symlink from the project, are refused (TP).
   Transcripts under `projects/` and the rest of `familiar/` stay readable for the features that need them (TN: chat,
   host check and drift check work). A new file that
   Claude Code adds to its config folder is refused without any plan change (fail closed).
-- US-066.2 Given `.env`, `id_*`, `*.pem` or `*.key` (secret patterns), then a confirm sheet appears before preview. The view
-  is never cached and its screen is a secure surface (FLAG_SECURE). `.env.example` is not treated as secret (FP guard).
+- US-066.2 Given `.env`, `id_*`, `*.pem` or `*.key` (secret patterns), then the tree shows the file with a lock icon and it
+  never opens: the preview shows only "Protected file. Familiar does not open secrets or sign-in files." with no content
+  read from the computer (TP; I: no read of the file in the host-command log). `.env.example` is not treated as secret and
+  opens normally (FP guard) (DEC-81).
 - CAC: A11Y.
 
 ### US-067 Follow symlinks only when I agree
@@ -1381,13 +1453,15 @@ As the owner, I want secure surfaces always protected and the rest under a setti
 for bug reports.
 Out of scope: detecting screen recording.
 - US-072.1 Given a screen marked as a secure surface, then screenshots and recents thumbnails are blocked whatever the
-  setting. Secure surfaces are approval cards (US-034), secret fields (US-005, US-042) and secret-pattern previews
-  (US-066). Verified with a test screen.
-- US-072.2 Given Settings → "Protect screens from screenshots" (default off), when I turn it on, then chat, terminal and
-  preview are blocked too.
+  setting. Secure surfaces are approval cards (US-034) and secret fields (US-005, US-042); secret-pattern files never
+  open at all (US-066.2). Verified with a test screen.
+- US-072.2 Given Settings › Privacy and security › "Protect all screens" ("Block screenshots and hide content in recent
+  apps.", default off), when I turn it on, then chat, terminal and preview are blocked too.
 - US-072.3 Given a copy of a command, path or file text, then the clip is cleared after 60 s and, on API 33 or later, marked
   sensitive. On API 31-32 (only if the DEC-51 fallback applies) there is no sensitive flag, and the clip is cleared after 30 s instead
   (Proposal P-09).
+- US-072.4 Given Settings › Privacy and security, then "Clear copied folder paths after 60 s" is an information row
+  with its icon and no switch: the clearing is always on and cannot be turned off (DEC-119 (e); TN: no toggle exists).
 - CAC: A11Y.
 
 ## E-16 In-app self-update
@@ -1405,8 +1479,10 @@ Out of scope: the public beta (US-107, M3); mirrors (Later).
   update server).
 - US-073.4 Given Settings → "Check for updates" off, then no request is made (capture by the E-02 logging proxy), and
   About shows "Updates off".
-- US-073.5 Given onboarding, then it discloses, next to the switch: "Familiar checks GitHub once a day for updates;
-  GitHub sees your IP and app version."
+- US-073.5 Given the wizard's Done step (US-010.1) and Settings › Updates (US-078.1), then each shows the one line
+  "Familiar checks GitHub once a day for updates; GitHub sees your IP and app version." (DEC-35 as refined by DEC-119
+  (b)). The first daily check runs only after Done; there is no update step or switch in the wizard (C; I: no manifest
+  request before Done).
 - US-073.6 Given a manifest fetch that fails, then the app keeps the current version, retries at the next daily check,
   and shows no error unless I open About (I on the fake update server). The failures are 404, 5xx, a rate-limit 403, a
   captive-portal HTML page, malformed JSON, or a body over 64 KiB (Proposal P-10). A 304 changes nothing.
@@ -1480,8 +1556,9 @@ Out of scope: TLS pinning (rejected).
 M1 | S | DI-26, PM-45 | SR-39 | US-073 | U, I
 As the owner, I want an urgent prompt when my version is flagged, so that I move off a broken build fast.
 Out of scope: remotely disabling features.
-- US-077.1 Given my versionCode in the signed `blocked[]` list, then a persistent banner "This version has a known problem"
-  offers Update now. After a confirmation it ignores the Wi-Fi-only setting. Checks: my version N listed → banner (TP);
+- US-077.1 Given my versionCode in the signed `blocked[]` list, then a persistent one-line banner "This version of
+  Familiar has a known problem. Update now." shows; it cannot be dismissed when the entry is security-flagged. Its
+  Update now, after a confirmation, ignores the Wi-Fi-only setting. Checks: my version N listed → banner (TP);
   N-1 or N+1 listed → no banner (TN); an empty list → no banner; a malformed list → the manifest is rejected as in US-076.1.
 - US-077.2 Given `halt: true`, then no update from this manifest is offered or installed, and the daily check continues.
   The `blocked[]` banner still shows when it applies: `halt` stops installs and never hides a known-bad warning. The
@@ -1495,14 +1572,23 @@ M1 | M | SC-39, UX-81, UX-16, UX-59 | SR-07, SR-32 | US-057, US-071, US-073 | C
 As the owner, I want one small settings screen, so that I control theme, background connection, notifications, app
 lock, screenshots and updates.
 Out of scope: per-session notification rules (Later).
-- US-078.1 Given Settings (in the Computers overflow), then it holds:
-  - Theme (system, light, dark);
-  - Background connection (while working + 10 min, always, app open only), with Connection health;
-  - Lock-screen details;
-  - App lock and grace (1, 5 or 15 min);
-  - Protect screens;
-  - Updates (check, network);
-  - Approval history, Clear cache, Usage, Diagnostics and About.
+- US-078.1 Given Settings (the Settings icon in the sidebar header or rail from 840 dp, ⋮ › Settings on the phone home,
+  and the Computers overflow), then it opens in main as one page of categories with sticky group headers, every row with
+  a leading icon, a 2-3 choice as an inline segmented row and a boolean as a switch (sub-pages below 840 dp, category
+  list and section side by side from 840 dp):
+  - Appearance: theme (System, Light, Dark), with "Follows your phone's font size";
+  - Sessions: the rows of their stories as they ship (sort, US-095; group by, US-096; notify when a session needs you,
+    US-055);
+  - Background connection: "While sessions run, plus 10 minutes" (default), "Always", "Only while the app is open", each
+    with a battery note, and Connection health;
+  - Notifications: the Android channels (US-055.1) and "Show details on the lock screen" (off);
+  - Privacy and security: app lock and its grace (1, 5 or 15 min), "Protect all screens" (US-072.2), the information
+    row "Clear copied folder paths after 60 s" (always on, no switch; US-072.3, DEC-119 (e)), Approval history;
+  - Keyboard: "Enter sends" (US-027.5) and Keyboard shortcuts (US-126, M2);
+  - Updates: version, Check now, network, "Receive pre-releases" (US-073.8), What's new, and the update-check
+    disclosure line of US-073.5 (DEC-119 (b));
+  - Storage: cached list and preview sizes, Clear cached data (US-082);
+  - About, with Usage and Diagnostics (US-079..US-081).
 - US-078.2 Given a change, then it applies at once and survives a restart and an update.
 - CAC: A11Y.
 
@@ -1575,8 +1661,8 @@ Out of scope: drafts synced to the computer.
 - US-084.1 Given unsaved changes, when I press Back, then "Save", "Discard" and "Keep editing" are offered.
 - US-084.2 Given the app is killed, then the next open offers "Restore unsaved changes from hh:mm?". Drafts live only in
   app-private storage and are deleted on save or discard.
-- US-084.3 Given a file that matches a secret pattern (US-066.2), then no draft is stored. On leave, the prompt says that
-  unsaved changes will be lost if the app is closed (I: storage inspection).
+- US-084.3 Given a file that matches a secret pattern (US-066.2), then it never opens in the editor, so no draft can exist;
+  as defence in depth the draft store refuses any path that matches a secret pattern (I: storage inspection).
 - CAC: A11Y, TIME.
 
 ### US-085 Resolve a conflict when the agent changed the file
@@ -1606,7 +1692,9 @@ Out of scope: three-way merge.
 - US-085.5 Given the file was deleted, replaced by a directory, made read-only, or the disk filled between open and save,
   then the save fails with that reason. The original (if any) is unchanged, and the edit stays in the editor with "Save as
   copy" (I).
-- US-085.6 Given a session in this project is working when I open the file, then a warning shows.
+- US-085.6 Given a session in this project is working when I tap Edit, then the editor opens at once with the toast "A
+  session is working in this project and may change this file."; there is no blocking dialog, and the conflict rule of
+  US-085.1 still protects the save (TN: no toast when no session works there).
 - US-085.7 Given the save is cut at each step of the US-085.4 order (after the hard link, after the rename, before the
   backup is deleted), then at the next connect the app lists any `<name>.familiar-<time>` backup it created and left in
   that folder, and offers Keep or Remove for each. It never removes a file it did not create, and it records its backup
@@ -1619,7 +1707,7 @@ As the owner, I want the editor to stay read-only, with the reason, when a save 
 never surprised.
 Out of scope: an editor for large files (Later).
 - US-086.1 Given a file over 256 KiB, a lossy decode (the round trip differs), no write permission, or a file owned by
-  another user, then Edit is disabled with the exact reason.
+  another user, then Edit is disabled with the exact reason (over the cap: "Too large to edit here: <size>; limit 256 KiB").
 - US-086.2 Given a symlink target outside the project or a hard-linked file, then saving needs an explicit confirmation
   first.
 - CAC: A11Y.
@@ -1645,7 +1733,7 @@ M2 | M | RD-19, UX-72 | SR-22, SR-29 | US-083, US-085, US-087 | C, E, S (AC9)
 As the owner, I want to edit HTML source and switch to the preview, so that I can fix a page from my phone.
 Out of scope: a side-by-side view (none, DEC-85).
 - US-088.1 Given the Preview | Source switch in the app bar (a 28 dp segmented control, an icon toggle below 400 dp;
-  DEC-85), then the preview re-renders 300 ms after the last keystroke with the
+  DEC-85; one view at a time at every size), then the preview re-renders 500 ms after the last keystroke with the
   restrictions of US-087. Typing a payload from the US-087.3 corpus into the source gives the same 0-request result (S).
 - US-088.2 Given Save, then US-083 and US-085 apply.
 - CAC: A11Y.
@@ -1665,7 +1753,8 @@ Out of scope: charts; formulas.
 - US-089.2 Given quoted fields with embedded newlines, ragged rows and `=cmd|…` formula cells, then they display as text
   and nothing is evaluated.
 - US-089.3 Given 10 M rows, then rows stream through a row index, and scrolling meets NFR-R8 `[release]`.
-- US-089.4 Given the CSV view, then its controls are one 36 dp toolbar (delimiter as a compact ghost dropdown "Auto ▾",
+- US-089.4 Given the CSV view, then the app bar has a Table | Source switch (DEC-85), the table has a frozen header, and
+  its controls are one 36 dp toolbar (delimiter as a compact ghost dropdown "Auto ▾",
   a "Header row" toggle chip, ⋮), and the stats ("4 columns · 12,000 rows · comma · LF") and read-only notes are one
   muted status line at the bottom; there is no native-looking select or large checkbox and no stacked lines above the
   grid (DEC-95; C).
@@ -1685,8 +1774,9 @@ Out of scope: inserting or deleting rows and columns (Later).
   - a leading `=` is kept as typed (display-only);
   - an empty value is written as empty;
   - in a ragged row, only that row's fields are touched.
-- US-090.3 Given a 5 MiB (5,242,880-byte) file, then editing is allowed. At 5,242,881 bytes the grid is read-only (limit
-  ± 1).
+- US-090.3 Given a 5 MiB (5,242,880-byte) file of 10,000 rows or fewer, then editing is allowed. At 5,242,881 bytes, or at
+  10,001 rows (Proposal P-20, DEC-117; whichever cap is reached first), the grid is read-only with the reason, for rows "files above 10,000 rows cannot be edited"
+  (limit ± 1 on both).
 - US-090.4 Given Save, then US-083 (atomic save) and US-085 (conflict guard) apply.
 - CAC: A11Y, TEXT.
 
@@ -1695,8 +1785,8 @@ M2 | M | RD-21, DEC-85 | — | US-061 | U, C
 As the owner, I want structured files shown as a tree or as source, validated with line and column, so that I spot
 config errors.
 Out of scope: YAML and TOML validation.
-- US-091.1 Given invalid JSON or XML, then the first error shows with line and column. Given valid input, then "Valid"
-  shows.
+- US-091.1 Given invalid JSON or XML, then the file opens in Source with the first error and its line and column. Given
+  valid input, then ⋮ › Details reads "JSON, valid" (or "XML, valid").
 - US-091.2 Given a JSON, YAML, TOML or XML file, then a Tree | Source switch sits in the app bar (28 dp segmented control,
   an icon toggle below 400 dp). There is no Pretty and no Side by side mode. Source shows a minified file pretty-printed,
   read-only, with the original bytes under ⋮ › Show original; it never rewrites the file. There is no bottom dock: Edit
@@ -1726,7 +1816,11 @@ M2 | S | UX-49, PM-21 | SR-21 | US-017 | I, C
 As the owner, I want to rename a session, so that I recognise it.
 Out of scope: renaming the project folder.
 - US-093.1 Given a new name, then `claude --resume <id> --bg -- "/rename <name>"` runs, and the Sessions list shows the name within
-  5 s. An empty name is refused. Unicode and quotes pass through exactly (S: AC2 corpus).
+  5 s. An empty name and a name starting with "-" are refused ("Enter a name"); a name is at most 200 characters, and control
+  and bidi characters are removed on save with "Removed n hidden character(s)". Unicode and quotes pass through exactly
+  (S: AC2 corpus). The rename dialog (SC-54) opens from the session menu with the field prefilled and selected.
+- US-093.2 Given New session's optional "Name (optional)" field (US-030.5), when I start with a name, then the new session
+  carries that name by the US-093.1 rules; with the field empty it keeps the CLI's own title (TN).
 - CAC: A11Y, TEXT, HUMAN.
 
 ### US-094 Archive and unarchive
@@ -1744,7 +1838,8 @@ Out of scope: archive marks shared with Visual Studio Code (US-122, Later); auto
 M2 | M | UX-04, UX-50, DEC-69 | — | US-017 | U, C
 As the owner, I want to search and filter the one Sessions list, so that I find a session quickly.
 Out of scope: full-text search in transcripts (US-104, E-37, M3).
-- US-095.1 Given the search icon (or Ctrl+K), then the list's header row turns into a search field with ← to close, and
+- US-095.1 Given the search icon (or Ctrl+K with focus in the list; in the message box Ctrl+K opens the command menu,
+  US-032.1), then the list's header row turns into a search field with ← to close, and
   the list filters in place with matches highlighted. Title and project match case- and diacritics-insensitively
   (US-047.1 fixtures). An empty query shows everything. A query is capped at 256 characters (Proposal P-12): the 257th
   character is not accepted. From 840 dp the field is a pill in the sidebar's search row.
@@ -1755,6 +1850,12 @@ Out of scope: full-text search in transcripts (US-104, E-37, M3).
 - US-095.3 Given the former routes `inbox`, `background`, `archived`, `search` and `projects` (deep links and
   notification intents), then they open the Sessions list unfiltered, with Background only, with Archived expanded and
   scrolled to, with the search field focused, and grouped by Project (C; DEC-69).
+- US-095.4 Given ⋮ › Sort… (SC-52, an anchored popover with a check on the current choice; also Settings › Sessions ›
+  Sort), then the six familiar-vscode sorts are offered as Name A → Z, Name Z → A, Last active newest first, Last active
+  oldest first, Status: needs you first (phone default, PARITY D-14) and Status reversed; the choice applies to every
+  section except Needs you, which always stays oldest wait first (US-017.3). Name A → Z reorders the Recent section (C).
+- US-095.5 Given a query with matches, then search results start with every section expanded, each hit row is square with
+  the matched words highlighted, and the section ⋯ offers Expand all and Collapse all; ← or Esc clears the query (C).
 - CAC: A11Y, TEXT.
 
 ### US-096 Group sessions my way
@@ -1767,16 +1868,29 @@ Out of scope: sharing groups with Visual Studio Code (US-122, Later).
   folder…, and the batch actions of US-142.2). Archived stays one collapsed group at the bottom. Both groupings use state
   colours only (DEC-77). Group headers are sticky (DEC-85).
 - US-096.2 Given "Groups…", then custom groups (`layers` icon) can be created, renamed and deleted; deleting one moves its
-  sessions back to ungrouped. The phone-only groupings None and Computer stay available under Groups… (PARITY D-15).
+  sessions back to ungrouped (no confirmation; the snackbar "Group deleted. Its n sessions are now ungrouped." offers
+  Undo). Until the owner decides how custom groups show, they appear as extra groups in Project grouping with the
+  `layers` icon. Move to group… (SC-78, a centred picker with Ungrouped and New group…) and Remove from group are in the
+  session menu. The View menu offers only Status | Project and Groups…: the former phone-only groupings None and
+  Computer are superseded (the computer chip filters by computer; PARITY D-15 is replaced by DD-R1).
 - CAC: A11Y.
 
 ### US-097 Remove a session from the list, with a restore window
 M2 | M | PM-21 | SR-21 | US-017 | I, C
 As the owner, I want to remove a finished session from the list with 60 s to undo, so that a mis-tap costs nothing.
-Out of scope: delete to trash (Later).
-- US-097.1 Given Remove on a session with no worktree of its own, then the row hides with Undo for 60 s, and at 60 s
-  `claude rm <id>` runs. At 59 s Undo still works; at 61 s it is gone (limit ± 1, injected clock).
-- US-097.2 Given a session with its own worktree, or one that is working, then Remove is not offered, with the reason.
+Out of scope: delete permanently (US-142) and restore from the trash (US-149).
+- US-097.1 Given Remove from Background on a session with no worktree of its own, then the row hides and a persistent
+  snackbar "Removed "<title>". It will be deleted from the list in 60 s." shows Restore and a visible countdown ("59 s");
+  at 0 s `claude rm <id>` runs and the snackbar says "Removed" for 4 s. At 59 s Restore still works; at 61 s it is gone
+  (limit ± 1, injected clock). Using the session meanwhile (open, rename, move, restart, delete) cancels the removal with
+  "Removal cancelled: you used this session". Several pending removals stack into one snackbar "n removals pending ·
+  Restore all · Show" (PARITY D-09).
+- US-097.2 Given a session with its own worktree, or one that is working, then Remove is shown disabled with the reason
+  ("It has its own worktree; remove it from the computer", "Stop it first").
+- US-097.3 Given a running background session's menu, then "Show recent output" opens a read-only, full-bleed monospace
+  view of the job's last 200 output lines with ANSI stripped, Copy and Open in Terminal (familiar-vscode `familiar.logs`;
+  full screen below 600 dp, side sheet at medium, support pane from 840 dp). It is not offered for a saved session (TN).
+  Empty: "No output yet".
 - CAC: A11Y.
 
 ### US-098 Restart or kill a session
@@ -1800,6 +1914,58 @@ Out of scope: batch move (Later).
   with Retry and Open Terminal.
 - US-099.3 Given the target needs trust, then US-043 applies.
 - CAC: A11Y, HOST.
+
+### US-142 Delete a session or a whole group permanently
+M2 | M | PM-21, UX-30, DEC-88 | SR-21 | US-097, US-098 | U, I, C
+As the owner, I want to delete sessions permanently from a row or a whole group, with running ones stopped first, so
+that I clean up as in Familiar for Visual Studio Code 0.1.7.
+Out of scope: deleting sessions open in Visual Studio Code or attached in a terminal (refused); restoring from the trash
+(US-149).
+- US-142.0 Given Delete permanently… on a stopped session, then a plan lists what moves to the trash on the computer (only
+  existing items: transcript, session folder, background job folder, session environment, file history, tasks), the
+  trash folder and its manifest, and the note "Your shared prompt history is not edited. Nothing is erased: you can
+  restore it from Restore deleted session."; Cancel has focus and Delete is the danger button. After "Moving n items to
+  the trash…" the snackbar reads "Deleted. Restore from ⋮ › Restore deleted session…" (familiar-vscode 0.1.7 deletion).
+  The trash is `<config dir>/trash/familiar-<UTC>/` with `manifest.json`, the root familiar-vscode 0.1.7 uses. It lies
+  outside the browse allowlist of US-066.1 and is read and written only by the fixed host script, never by the Explorer,
+  preview, SFTP browse or search (DEC-114; TN: browsing the trash path is refused).
+- US-142.1 Given a touch swipe left on a row, then it reveals the familiar-vscode 0.1.7 inline buttons, icon-only, in
+  this order: Stop · Kill · Delete for a running background job (also a running archived one); Delete only for a stopped
+  job, a saved conversation or an archived session without a process; Unarchive first on archived rows; none on an "In
+  Visual Studio Code" row. The swipe only reveals: a full swipe runs nothing (TN). With a pointer the buttons show on
+  hover. The same items stay in the session menu (long-press, Shift+F10) as the alternative to the swipe (P-129,
+  WCAG 2.5.1).
+- US-142.2 Given a section, project group or custom group with sessions, then its ⋯ menu has Delete all…, plus Stop all
+  and Kill all… while a session below runs, destructive last (P-131). Not on the "In Visual Studio Code" node or search
+  hits.
+- US-142.3 Given Delete on a running background session, then one question "Stop and delete "<title>" permanently?"
+  shows the plan and what stopping ends, with one danger button "Stop and Delete" and Cancel focused. Nothing stops
+  before the button. On confirm the app cancels a waiting Remove, stops the session, waits until it ended, lists and
+  plans again, then deletes. If it still runs, a new job appeared or the plan grew, nothing is deleted and the reason
+  shows (P-133; I on the fake host: the session is gone from `claude agents --json` and 0 processes are left).
+- US-142.4 Given Delete all… on a group of 5 with 2 running and 1 open in Visual Studio Code, then one question names how
+  many are stopped first and which, the open one is skipped and counted, and the result reads "Deleted 4 · skipped 1
+  (open in Visual Studio Code)" (P-134; limit cases 0 running and all skipped).
+- US-142.5 Given a chat-panel process with no conversation (no transcript), then no section, group, count or search
+  shows it (P-135; TN).
+- CAC: A11Y, HOST, HUMAN.
+
+### US-149 Restore a deleted session from the trash
+M2 | M | PM-21, DEC-88, SC-57 | SR-21 | US-142 | U, I, C
+As the owner, I want to bring back a session I deleted permanently, so that a mistaken delete costs nothing, as in
+Familiar for Visual Studio Code 0.1.7.
+Out of scope: emptying the trash from the phone; restoring as a copy.
+- US-149.1 Given ⋮ › "Restore deleted session…" on the Sessions list, then a page lists the trash entries per computer:
+  title, folder, "Deleted <local time with offset>" and the item count, newest first. Empty: "Trash is empty".
+- US-149.2 Given a tap on an entry, then a confirmation lists the items it puts back, with Cancel focused and Restore; on
+  Restore the items move back by the entry's manifest, the session appears in its section as before (saved or
+  background), and its row is outlined once (I on the fake host: the session is listed by `claude agents --json` again,
+  0 processes left).
+- US-149.3 Given an entry whose manifest is unreadable or corrupt, then it shows disabled with "Could not read the trash
+  manifest" (TP), and the other entries still restore (TN). Given a session with the same id exists again, then Restore is
+  refused with "A session with this id exists again. Remove the newer one first." and nothing moves.
+- US-149.4 Given no connection to that computer, then its entries are shown disabled with "Connect to restore".
+- CAC: A11Y, STATES, TIME, HOST, HUMAN.
 
 ## E-25 Multi-host overview and computer import (M2)
 
@@ -1833,32 +1999,6 @@ Out of scope: Wi-Fi-SSID-based switching (needs location, rejected in SEC-45).
   Proposal P-01).
 - CAC: A11Y, HOST.
 
-### US-142 Delete a session or a whole group permanently
-M2 | M | PM-21, UX-30, DEC-88 | SR-21 | US-097, US-098 | U, I, C
-As the owner, I want to delete sessions permanently from a row or a whole group, with running ones stopped first, so
-that I clean up as in Familiar for Visual Studio Code 0.1.7.
-Out of scope: deleting sessions open in Visual Studio Code or attached in a terminal (refused); a trash with undo.
-- US-142.1 Given a touch swipe left on a row, then it reveals the familiar-vscode 0.1.7 inline buttons, icon-only, in
-  this order: Stop · Kill · Delete for a running background job (also a running archived one); Delete only for a stopped
-  job, a saved conversation or an archived session without a process; Unarchive first on archived rows; none on an "In
-  Visual Studio Code" row. The swipe only reveals: a full swipe runs nothing (TN). With a pointer the buttons show on
-  hover. The same items stay in the session menu (long-press, Shift+F10) as the alternative to the swipe (P-129,
-  WCAG 2.5.1).
-- US-142.2 Given a section, project group or custom group with sessions, then its ⋯ menu has Delete all…, plus Stop all
-  and Kill all… while a session below runs, destructive last (P-131). Not on the "In Visual Studio Code" node or search
-  hits.
-- US-142.3 Given Delete on a running background session, then one question "Stop and delete "<title>" permanently?"
-  shows the plan and what stopping ends, with one danger button "Stop and Delete" and Cancel focused. Nothing stops
-  before the button. On confirm the app cancels a waiting Remove, stops the session, waits until it ended, lists and
-  plans again, then deletes. If it still runs, a new job appeared or the plan grew, nothing is deleted and the reason
-  shows (P-133; I on the fake host: the session is gone from `claude agents --json` and 0 processes are left).
-- US-142.4 Given Delete all… on a group of 5 with 2 running and 1 open in Visual Studio Code, then one question names how
-  many are stopped first and which, the open one is skipped and counted, and the result reads "Deleted 4 · skipped 1
-  (open in Visual Studio Code)" (P-134; limit cases 0 running and all skipped).
-- US-142.5 Given a chat-panel process with no conversation (no transcript), then no section, group, count or search
-  shows it (P-135; TN).
-- CAC: A11Y, HOST, HUMAN.
-
 ### US-100 See all my computers in one Sessions list
 M2 | M | UX-04, PM-25 | SR-43 | US-017, US-008 | U, C, I
 As a multi-machine user, I want one Sessions list across computers, so that I see who needs me anywhere.
@@ -1886,8 +2026,8 @@ Out of scope: always-on connections to idle computers (policy "Always" covers th
 Owner requirement 8 (2026-12-21). From M1, every screen adapts through CAC-ADAPTIVE; US-134 (Sessions sidebar and session
 side by side), US-135 (sticky "Needs you" bar) and US-136 (continuity) are also in M1. The stories below add the M2 large-screen
 layouts. Sources: `aspects/ux-large-screens.md` (LS-nn, pane model §1, per-screen table §3, shortcuts §4, test matrix §5,
-QA-37), plus UX-06, UX-80 and PM-58. Pane names: L = list, D = detail (Chat), S = supporting pane (file, editor,
-terminal or plan).
+QA-37), plus UX-06, UX-80 and PM-58. Pane names (prototype: sidebar, main, support pane): L = the Sessions sidebar or a
+list screen, D = main (the chat or a detail), S = support pane (files, a file, editor, terminal or plan).
 
 ### US-125 Use list and detail on every list screen, with menus that fit the screen
 M2 | M | LS-05 (M2 part), LS-06, LS-31, LS-04 (M2 part), PM-58 | SR-43 | US-134, US-044, US-059, US-060 | U, C, E
@@ -1898,10 +2038,12 @@ Sessions list (US-096.1), not a separate screen (DEC-69).
 - US-125.1 Given an expanded or wider window, then project detail, Computers, Computer detail and Settings open in main
   beside the sidebar, and the file tree and the preview pair as L + D, with the LS-06 resize rules of US-134 (C at
   839/840 dp).
-- US-125.2 Given any width, then pickers (mode, command menu, model and effort, @file, switch project, move to group)
-  are centred popup modals (DEC-94), and short action menus are the compact anchored popover of DEC-76 (no title bar, 44 dp touch or 32 dp
-  pointer rows, at most 280 dp wide and 70 % high); they fall back to a bottom sheet only without an anchor or with more
-  than 10 items on compact. From medium width details open in side sheets, and confirmations in centred dialogs 560 dp or narrower (LS-31; C at 599/600 dp).
+- US-125.2 Given any width, then pickers (mode, command menu, model and effort, @file, Quick Open, switch project, move
+  to group, output style) are centred popup modals (DEC-94), and short action menus (row ⋮, app-bar ⋮, composer ⋮,
+  section ⋯) are the compact anchored popover of DEC-76 (no title bar, 40 dp touch or 32 dp pointer rows per DEC-99, at
+  most 280 dp wide and 70 % high); they fall back to a bottom sheet only without an anchor or with more than 10 items on
+  compact. Content-heavy surfaces (plans, diffs, forms) are a bottom sheet on compact, a dialog at medium and a side
+  sheet from expanded; confirmations are centred dialogs 560 dp or narrower (LS-31; C at 599/600 and 839/840 dp).
 - US-125.3 Given the LS-30 spike passed, then navigation may use the platform's adaptive navigation scaffold. The
   layouts and screenshots equal the hand-rolled M1 version (LS-04; C screenshot diff = 0).
 - CAC: A11Y (focus moves L → D in order), STATES, HOST, BUDGET.
@@ -1913,12 +2055,12 @@ Out of scope: dual-screen devices with a physical gap wider than the platform's 
 - US-130.1 Given book posture (half-opened, vertical fold), then L sits on the left half and D on the right; in a session
   Chat is left and S right. The divider sits on the fold bounds (LS-12; E on the foldable emulators).
 - US-130.2 Given tabletop posture (half-opened, horizontal fold), then the transcript or terminal output is in the upper
-  half. The composer docks at the top of the lower half (full pane width), followed by the session activity of US-024.5
-  filling the rest; card buttons and the extra-keys row are in the lower half too, and there is no floating card or
+  half. The composer docks at the top of the lower half (full pane width, 24 dp below the fold), followed by the agents
+  panel content of US-024.5 as compact rows filling the rest; card buttons and the extra-keys row are in the lower half too, and there is no floating card or
   empty half (DEC-83). Nothing
   interactive lies within 24 dp of the fold (LS-11; the 24 dp value is an LS assumption, Proposal P-18).
 - US-130.3 Given a pending card in tabletop posture, then its buttons are in the lower half. In two panes with S open,
-  the "Needs you" bar stays in D, never in S (LS-09).
+  the pending card stays in D, never in S; the "Needs you" bar shows only below 840 dp (US-135.1) (LS-09).
 - US-130.4 Given a fold or unfold during a session, an open card or an edit, then US-136 holds, and the approval in
   progress is not cancelled. Oracle: after the fold, the card is still Pending, and the BiometricPrompt reported by
   `dumpsys window` is on the display that now hosts the app (E on the foldable emulator).
@@ -1946,21 +2088,26 @@ M2 performance and safety checks.
 M2 | M | LS-22, LS-23 (M2 part), LS-24, LS-25, UX-80, DEC-64 | — | US-125, US-027, US-041, TE-158 | U, C, E
 As a tablet user with a keyboard, I want app shortcuts that I can discover, so that I work without touching the screen.
 Out of scope: user-defined key bindings. Enter sends from M1 (US-027.5). Focus navigation is in CAC-ADAPTIVE from M1.
-- US-126.1 Given a hardware keyboard, then the LS §4 set works and is published to the system helper (Meta+/) and to an
-  in-app list (Ctrl+/):
+- US-126.1 Given a hardware keyboard, then this set works and is published to the system helper (Meta+/) and to the
+  in-app Keyboard shortcuts sheet (Ctrl+/ or Settings › Keyboard; grouped, with the note "No shortcut ever approves a
+  card"):
   - Ctrl+. interrupts the running turn;
-  - Ctrl+K jumps to a session, and Ctrl+N starts a new session;
-  - Ctrl+1/2/3 switch Chat, Terminal and Files;
+  - Ctrl+K works by focus: in the Sessions list it searches sessions (US-095.1), in the message box it opens the command
+    menu (US-032.1); Ctrl+N starts a new session; Ctrl+B collapses or expands the sidebar;
+  - Ctrl+` toggles the Terminal and Ctrl+Shift+E toggles Files; Shift+Tab cycles the session's permission modes (US-102);
   - Ctrl+[ and Ctrl+] go to the previous and next session;
   - Ctrl+P opens Quick Open;
   - Ctrl+F finds, Ctrl+H replaces and Ctrl+S saves in the editor;
   - Ctrl+= and Ctrl+- change the terminal font size;
-  - Esc closes a sheet, menu or pane and clears search.
-- US-126.2 Given Esc, then it never interrupts a turn and never answers a card (TN). Ctrl+. while idle does nothing (TN).
+  - Esc closes the top overlay, then the support pane, and clears search.
+  There are no Ctrl+1/2/3 view shortcuts: Chat, Terminal and Files are not tabs (DEC-71).
+- US-126.2 Given Esc in the composer from 840 dp with a hardware keyboard and no overlay or support pane open, while a
+  turn runs, then Esc stops the turn (the working line's "Esc to stop"). In every other case Esc never interrupts a turn
+  (TN at 839 dp, TN with a sheet open), and Esc never answers a card (TN). Ctrl+. while idle does nothing (TN).
 - US-126.3 Given an approval card, then no shortcut answers it (US-035.7, LS-24). Each of the above shortcuts, pressed
   while a card shows, produces no answer (TN, U on the key router).
-- US-126.4 Given the terminal has focus, then the navigation shortcuts work only as Ctrl+Shift+1/2/3, and every other
-  key goes to the PTY (LS-25).
+- US-126.4 Given the terminal has focus, then app shortcuts work only as Ctrl+Shift+<key> (Ctrl+Shift+E still toggles
+  Files), and every other key, Ctrl+` included, goes to the PTY (LS-25).
 - CAC: A11Y, HUMAN.
 
 ### US-132 Use a mouse or trackpad
@@ -1997,7 +2144,7 @@ Out of scope: the terminal beside the chat (US-137); a resizable divider (LS-32,
 - US-133.2 Given S is open, then × or Esc closes it, and the chat keeps its scroll position. Terminal and Files share S;
   the last one toggled wins.
 - US-133.3 Given the full-screen card detail or the plan review at expanded width, then it opens in S, while the inline
-  card and the "Needs you" bar stay in D (LS-09). With focus in S, the US-035.7 and US-037.4 no-shortcut tests pass
+  card stays in D (LS-09). With focus in S, the US-035.7 and US-037.4 no-shortcut tests pass
   unchanged (TN).
 - CAC: A11Y (focus order D → S).
 
@@ -2040,8 +2187,8 @@ Out of scope: launching a session with bypass allowed that was not allowed at th
 (they keep the biometric on every approval).
 - US-102.1 Given the mode button of US-129, then a tap opens the mode picker, a centred popup modal (DEC-94), listing
   exactly the session's own `permissionModes`, as reported by the SPK-28 mechanism, in the CLI order default →
-  acceptEdits → plan → auto → bypassPermissions, one line each with a muted effect hint, the current one checked, and a "Model:
-  <name> ›" line at the foot (US-033). With a hardware keyboard Shift+Tab cycles the same list (C). Cases: a session with
+  acceptEdits → plan → auto → bypassPermissions, one line each with a muted effect hint (full text in the tooltip), the
+  current one checked with a check icon and no radio circles. With a hardware keyboard Shift+Tab cycles the same list (C). Cases: a session with
   4 modes lists 4 and no bypass (TN); a session launched with bypass allowed lists 5 (TP); an unknown set shows the
   Terminal path.
 - US-102.2 Given acceptEdits, auto or bypassPermissions, when I pick it, then one confirmation names the effect (for
@@ -2054,6 +2201,11 @@ Out of scope: launching a session with bypass allowed that was not allowed at th
 - US-102.5 Given a session in bypassPermissions, then the mode button shows `lock_open` + "Bypass" in the warning colour,
   the composer border is danger, the row shows "Bypass" on line 2, and nothing else is blocked; no card appears because
   the CLI asks nothing (DEC-73).
+- US-102.6 Given the full plan review (US-037) of a session whose modes include acceptEdits, then two choices sit next to
+  Approve: "Ask before edits" (default) and "Accept edits"; Approve still needs the biometric of US-037.2, and with
+  "Accept edits" the session continues in acceptEdits through the US-102.3 mechanism, never through `setMode` or
+  `updatedPermissions` in the signed answer (TN: hook output of the approval contains neither). A session without
+  acceptEdits shows no choice (TN); if SPK-28 failed, no choice shows.
 - CAC: A11Y, HUMAN.
 
 ## E-39 Chat, composer and explorer extras (M2)
@@ -2068,12 +2220,13 @@ Out of scope: attaching images (US-103, M3); zoom (US-117, M3).
 - CAC: A11Y (each image has a text label), BUDGET.
 
 ### US-032 Open everything from the command menu
-M2 | L | UX-44, SC-22, DEC-89, DEC-94 | — | US-027 | U, C, I
+M2 | L | UX-44, SC-22, DEC-89, DEC-94, DEC-108 | — | US-027, SPK-46 | U, C, I
 As the owner, I want one filterable command menu in the composer, so that every session, model, setup and help action is
 one tap away without remembering commands.
 Out of scope: running a command without sending it; any sign-in, account switch or sign-out (P4).
-- US-032.1 Given `/` in the composer footer, `/` typed at the start of the box, or Ctrl/Cmd+K with a hardware keyboard,
-  then a centred modal (520 dp wide at most) opens with "Filter commands…" pinned on top (autofocus with a keyboard,
+- US-032.1 Given `/` in the composer footer, `/` typed at the start of the box, or Ctrl/Cmd+K with a hardware keyboard
+  and focus in the message box (in the Sessions list Ctrl+K searches instead, US-095.1), then a centred modal (520 dp
+  wide at most) opens with "Filter commands…" pinned on top (autofocus with a keyboard,
   never on touch) and one list as its only scroller. Sections, each header with an icon: Context (Attach file, Mention
   a file), Session (Agents, Workflow runs, Rewind, Bookmarks, Export session, Compact conversation with "N % of context
   used", Clear and start fresh with one confirmation), Model (Model, Effort, Workflows switch, Fast mode switch, Fall
@@ -2086,15 +2239,23 @@ Out of scope: running a command without sending it; any sign-in, account switch 
   Terminal view (US-041.1).
 - US-032.3 Given a row whose story or spike is not shipped (for example Customize before SPK-42), then the row is absent,
   never a dead entry (TN). Each row is one 32 dp line (40 dp touch) with icon, label, muted hint and a right-side value,
-  switch or ›.
+  switch, slider or ›; a source such as "Built-in", "Project" or "Skill" is muted text, never a tag box.
+- US-032.4 Given a row that opens another screen (for example Bookmarks or Status), then the menu hides while that screen
+  is open and returns when its back button closes it. Given Focus view on, then tool groups are hidden from the
+  transcript of that session until it is turned off (phone-local; TN: assistant text and cards still show).
+- US-032.5 Given the Model section's Workflows, Fast mode and "Fall back when a message is flagged" switches, then a tap
+  applies the change by typing the CLI's documented slash command for it through the PTY as one user action
+  (CAC-HUMAN), and the switch shows the new state once the transcript or the CLI confirms it, else "Not confirmed" after
+  10 s. A switch whose documented command SPK-46 did not find is hidden (TN: no dead switch; DEC-108).
 - CAC: A11Y, HUMAN.
 
 ### US-033 Choose the model and effort
 M2 | S | UX-45, SC-23, DEC-79 | — | US-027 | C, I
 As the owner, I want a model · effort chip in the composer footer, so that I switch models without typing.
 Out of scope: listing models from an API.
-- US-033.1 Given the chip (or "Model: <name> ›" in the mode picker, the command menu's Model and Effort rows, or
-  `/model`), when I pick a model or an effort in the model picker (a centred modal, DEC-94), then
+- US-033.1 Given the chip (or "Model: <name> · <effort>" in the composer ⋮ when the chip overflowed, the command menu's
+  Model and Effort rows, or `/model`), when I pick a model or an effort in the model picker (a centred modal with two
+  sections, Model and Effort (Low, Medium, High, Extra high), a check on each current choice; DEC-94), then
   `/model <name>` (and the effort command the CLI documents) is sent as a message, and the chip shows the choice once the
   transcript confirms it. If no confirmation arrives within 10 s, the chip shows "Not confirmed". The chip shows the
   CLI-reported model name as data, never as our branding.
@@ -2113,8 +2274,10 @@ Out of scope: sharing aliases with Visual Studio Code (US-122, Later).
 M2 | M | UX-66, SC-30 | SR-21, SR-19 | US-059 | U, C, I
 As the owner, I want fuzzy search over the project's files, so that I open a file in a few keystrokes.
 Out of scope: searching file contents (US-104, M3).
-- US-069.1 Given Quick Open, then recent files show first and fuzzy matches update as I type. Ignored files stay hidden
-  unless toggled. Credential deny-list paths never appear.
+- US-069.1 Given Quick Open (Ctrl+P, or the search icon in Files), then a picker (a centred popup modal with the filter on
+  top and one-line rows with file-type icons; DEC-94) shows recent files first, and fuzzy matches update as I type.
+  Git-ignored files are listed last and dimmed, with no toggle (DEC-81). Credential deny-list paths never appear; Enter
+  opens the file.
 - US-069.2 Given 100,000 files, then the first results show within 1 s on LAN (I).
 - CAC: A11Y, TEXT.
 
@@ -2122,7 +2285,8 @@ Out of scope: searching file contents (US-104, M3).
 M2 | M | RD-29 | SR-24 | US-060 | U, I
 As the owner, I want zip, tar and gz entries listed without extracting, so that I can see what a build produced.
 Out of scope: extracting files; 7z and rar listing.
-- US-070.1 Given a zip, then entries list from the central directory by range read, with no full download. Names with
+- US-070.1 Given a zip, then entries list from the central directory by range read, with no full download, each with
+  path, size and compressed size, and "Encrypted entry" where the entry is encrypted. Names with
   `..`, absolute paths or escapes show as data (marked) and are never followed.
 - US-070.2 Given a truncated archive, then the entries found so far show, with "Archive is incomplete".
 - CAC: A11Y, TEXT.
@@ -2131,7 +2295,8 @@ Out of scope: extracting files; 7z and rar listing.
 M2 | L | UX-33, UX-36, DEC-87 | SR-20 | US-027, US-020, SPK-41 | U, C, I
 As the owner, I want to quote part of the chat into my next message and to fork or rewind from one of my messages, so
 that I steer the agent as in the extension's chat.
-Out of scope: rewinding file changes on the computer (only the conversation); merging forks.
+Out of scope: merging forks; a rewind of code that the SPK-41 mechanism cannot do safely (then only the conversation is
+offered).
 - US-139.1 Given a text selection in any transcript block (assistant text, code, tool output), then a small Quote chip
   (`format_quote`) shows beside it; a tap inserts the selection at the caret as a Markdown quote (`> ` per line, then a
   blank line) and focuses the composer, without sending (CAC-HUMAN; U for empty lines, CRLF and RTL text).
@@ -2147,17 +2312,24 @@ Out of scope: rewinding file changes on the computer (only the conversation); me
   unchanged (I: original transcript SHA-256 unchanged).
 - US-139.5 Given SPK-41 found no safe mechanism for rewind or fork from outside the TUI, then that item is hidden and
   "Open Terminal" is offered (TN: no keystrokes are typed into a dialog).
+- US-139.6 Given the command menu's Session › Rewind, then it offers the CLI's own rewind of the code and the conversation
+  to a chosen earlier message, with one confirmation that names what goes back; code is offered only when SPK-41 found a
+  safe mechanism for it (TN: otherwise the row rewinds the conversation only and says so).
 - CAC: A11Y, TEXT, HUMAN.
 
 ### US-143 See the computer's setup from the command menu
-M2 | M | UX-44, DEC-89 | SR-19, SR-21 | US-032, SPK-42 | U, I, C
+M2 | M | UX-44, DEC-89, SC-89..SC-95 | SR-19, SR-21 | US-032, SPK-42 | U, I, C
 As the owner, I want to see the MCP servers, plugins, hooks, instructions, memory, output style, permission rules and
 sandbox that my `claude` uses on the computer, so that I understand a session's behaviour from my phone.
-Out of scope: editing any of them (read-only; "Open in Terminal" is the route to change them); reading credentials.
+Out of scope: the switches and edits the prototype shows on these screens (US-150); reading credentials.
 - US-143.1 Given the Customize section of the command menu, then MCP servers, Plugins, Slash commands, Hooks,
   Instructions (the CLAUDE.md files in scope), Memory, Output style, Permission rules and Sandbox each open a read-only
   list or document view, built only from the documented sources SPK-42 found; Familiar's own hook entries are marked as
-  Familiar's (U on fixtures; I on the fake host).
+  Familiar's (U on fixtures; I on the fake host). Each is one scroller of one-line rows with a leading icon: MCP servers
+  with transport, a status dot and the tool count (a tap expands the tools); plugins with name, version and source;
+  hooks grouped by event with matcher and command; instruction and memory files with path and size (a tap opens the
+  file in the preview, US-060); permission rules with their scope (user, project, local), filterable by scope; sandbox
+  state with its write paths and network allow-list. They are bottom sheets on compact and dialogs from 600 dp.
 - US-143.2 Given a source that is missing, unreadable or of an unknown format, then that row shows "Not available on this
   computer" with Open in Terminal, and no other row is affected (TN).
 - US-143.3 Given any value that looks like a secret (token shapes, `env` values of MCP servers, `apiKeyHelper` output),
@@ -2169,11 +2341,40 @@ Out of scope: editing any of them (read-only; "Open in Terminal" is the route to
 M2 | S | DEC-89 | SR-19 | US-032, SPK-42 | U, I
 As the owner, I want plan usage and the versions in play on this computer, so that I know my limits and what to report.
 Out of scope: sign-in, account switch or sign-out (P4); any request to an Anthropic service from the phone.
-- US-144.1 Given Account › Usage, then the usage the computer's `claude` reports through the SPK-42 mechanism shows, with
-  "Updated hh:mm"; if none is available, "Usage is not available on this computer · Open Terminal" (TN).
-- US-144.2 Given Support › Status, then Familiar's version, the `claude` version, the session's model and the computer
-  show, with Copy; the version footer reads "Familiar <version> · claude <version>".
+- US-144.1 Given Account › Usage (SC-96), then the usage the computer's `claude` reports through the SPK-42 mechanism
+  shows as a session bar and a weekly bar with their reset times (local time with the UTC offset) and the tokens used
+  today, with "Updated hh:mm" and Refresh; a muted line says sign-in is managed by `claude` on the computer, with Open
+  Terminal. If none is available, "Usage is not available on this computer · Open Terminal" (TN).
+- US-144.2 Given Support › Status (SC-97), then Familiar's version, the `claude` version, the session's model, the
+  computer's name and host, the connection state, an MCP summary and the state of Familiar's hook show read-only, with
+  Copy details; the command menu's version footer reads "Familiar <version> · claude <version>".
 - CAC: A11Y, STATES, TIME.
+
+### US-150 Change the computer's setup from the command menu
+M2 | M | UX-44, DEC-89, DEC-108, SC-89..SC-95 | SR-13, SR-19, SR-21 | US-143, SPK-42, SPK-46, US-083 | U, I, C
+As the owner, I want to switch an MCP server, plugin or hook on or off, pick an output style and turn the sandbox on or
+off from my phone, so that I adjust a session's setup without going back to the desk.
+Out of scope: installing plugins or MCP servers (done in the computer's terminal, and a muted line says so); adding or
+changing permission rules from the phone (Familiar never adds a rule; SR-13); editing credentials or `env` values.
+Gate: SPK-42 reads each source, and SPK-46 (the write question) must find a documented, reversible route to apply each
+change; a control without a route is absent and its view stays read-only (TN; DEC-108, which narrows the read-only
+clause of DEC-89).
+- US-150.1 Given MCP servers (SC-89), then each server row has an enabled switch, and a failed server offers Reconnect;
+  given Plugins (SC-90), then each plugin has an enabled switch. A switch applies on the computer and the row shows the
+  new state once the computer reports it; if it does not within 10 s, the row shows "Not applied" and the switch returns
+  (I on the fake host: config before and after).
+- US-150.2 Given Hooks (SC-91), then other hooks have an enabled switch, and Familiar's own hook shows a lock icon with
+  "Required for approvals; cannot be removed" and no switch (TP for the lock; TN: no switch on it).
+- US-150.3 Given Output style (SC-93, a centred picker with a check on the current style: Default, Explanatory, Learning
+  and any custom style), then a choice applies to this session only and the picker closes.
+- US-150.4 Given Sandbox (SC-95), then its switch asks one confirmation ("Turn the sandbox on?" / "Turn the sandbox
+  off?", the off case in the danger tone) and then applies to the computer; Cancel changes nothing (TN).
+- US-150.5 Given Permission rules (SC-94) › "Edit in settings file", then the project's `.claude/settings.json` opens in
+  the text editor (US-083 rules); the user's own config folder stays refused (US-066.1, TN). Given an instruction or
+  memory file opened from SC-92, then Edit is offered by US-083.
+- US-150.6 Given any change in this story, then it starts only from a tap in that moment (CAC-HUMAN), and the local log
+  records which control changed, never a value (CAC-LOG).
+- CAC: A11Y, STATES, HOST, LOG, HUMAN.
 
 ### US-146 Copy, bookmark and export responses
 M2 | M | UX-39, DEC-92 | SR-33 | US-020, US-139 | U, C
@@ -2185,10 +2386,13 @@ Out of scope: syncing bookmarks to the computer or to Visual Studio Code.
 - US-146.2 Given Bookmarks (command menu, Session), then saved responses list by session and time and open the chat at
   that response; bookmarks are phone-local, hold the session id and message key only (no message text on disk, SR-44),
   and are removed with Clear cache (US-082).
-- US-146.3 Given Export session, then the transcript is copied as text (sensitive clipboard, US-072) or saved through
-  "Save a copy" (DEC-14); no share sheet.
+- US-146.3 Given Export session (SC-87), then exactly two actions show with the export size: "Copy as text" (sensitive
+  clipboard, US-072) and "Save as .md" (the system save picker, named after the session; DEC-14); there is no Share (TN).
 - US-146.4 Given a quote (US-139.1), then the text lands in the composer text itself as `> line` lines plus a blank line,
   never as an attachment chip, on phone and tablet (C).
+- US-146.5 Given Bookmarks (SC-86), then each row shows the response's first line, its session and time, newest first;
+  the row's end button removes the bookmark with an Undo snackbar. Empty: "No saved responses" with "Tap the bookmark
+  under a response to keep it here." (C).
 - CAC: A11Y, TEXT, TIME.
 
 ## E-42 Agents, context and workflow visibility (M2)
@@ -2229,7 +2433,7 @@ Out of scope: starting agents from the phone; editing an agent's prompt.
 - CAC: A11Y, STATES, HOST, HUMAN.
 
 ### US-148 Watch a workflow run
-M2 | M | AR-26, DEC-98 | — | US-022, US-024, SPK-45 | U, I, C
+M2 | M | AR-26, DEC-98 | — | US-022, US-024, US-032, SPK-45, SPK-46 | U, I, C
 As the owner, I want to watch a multi-agent workflow run live, so that I know which phase it is in and what it returned.
 Out of scope: starting or editing workflows from the phone beyond the Workflows switch of the command menu.
 - US-148.1 Given a workflow call in the transcript, then it renders as one timeline group: running "Running workflow
@@ -2243,14 +2447,23 @@ Out of scope: starting or editing workflows from the phone beyond the Workflows 
   under it, never repeated (TN: an agent of a run is not also a top-level row).
 - US-148.4 Given SPK-45 found no way to read phases or to stop a run, then the group shows only what the transcript holds
   and Stop workflow is absent (TN).
+- US-148.5 Given the command menu's Workflows switch (US-032.5), then turning it on or off types the CLI's documented
+  slash command through the PTY on that tap and shows the state once confirmed; if SPK-46 found no documented command,
+  the switch is hidden and runs started at the computer are still watched here (TN).
 - CAC: A11Y, STATES, TIME, HUMAN.
 
 ## E-24 Prompt attachments (M3)
 
-### US-103 Attach a photo or screenshot to a prompt
-M3 | M | PM-30, UX-41, AR-46 | SR-21, SR-24 | US-027, US-068 | U, I, E
-As the owner, I want to attach a photo or screenshot to a message, so that the agent sees what I see.
-Out of scope: attaching non-image files; uploading into the project folder.
+### US-103 Attach a photo, screenshot or file to a prompt
+M3 | M | PM-30, UX-41, AR-46, SC-72 | SR-21, SR-24 | US-027, US-068 | U, I, E
+As the owner, I want to attach a photo, a screenshot or a file from my phone to a message, so that the agent sees what I
+see.
+Out of scope: uploading into the project folder.
+- US-103.0 Given the composer's `+` menu (Attach file, Attach photo, Mention @) or the command menu's Context › Attach
+  file, then Attach photo opens the system photo picker and Attach file the system document picker; the picked item
+  shows as a chip on top of the composer box (a thumbnail for images, else the name) with its size, and after sending
+  the chip sits inside the user bubble above the text (C). Files follow the same path, modes, name and size rules as
+  images below.
 - US-103.1 Given an image picked with the system photo picker (no storage permission, SR-38), when I send, then it is
   uploaded over SFTP to `${XDG_CACHE_HOME:-~/.cache}/familiar/uploads/<sessionId>/<utc-ts>-<sanitised-name>`. The
   directory mode is 0700 and the file mode 0600, and the message carries `@<absolute path>` (I: path, modes, bytes equal).
@@ -2328,7 +2541,7 @@ Out of scope: other store clients.
 M3 | M | PM-38, UX-19, R6, R-03 | — | US-010, US-011 | C, D
 As a new user, I want guided setup with network help, so that I reach my first prompt alone.
 Out of scope: setting up Tailscale for the user.
-- US-110.1 Given the welcome flow, then it offers "Reach your computer": LAN on the same Wi-Fi, or Tailscale with a link to
+- US-110.1 Given the "Set up Familiar" wizard (US-010), then its Setup guide offers "Reach your computer": LAN on the same Wi-Fi, or Tailscale with a link to
   its install page. It also offers a "Test connection" step that names the failing part (network, SSH, key).
 - US-110.2 Given 3 external testers on a fresh computer with Tailscale installed, then 3 of 3 reach a first prompt in 15 min
   or less, unaided (R6) `[release]`. A failure is recorded with the step where they stopped.
@@ -2472,22 +2685,23 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-20 Text editing | | 4 (US-083-086) | | | 4 |
 | E-21 Rich formats | | 5 (US-087-091) | | | 5 |
 | E-22 Changes view | | 1 (US-092) | | | 1 |
-| E-23 Organisation | | 8 (US-093-099, 142) | | | 8 |
+| E-23 Organisation | | 9 (US-093-099, 142, 149) | | | 9 |
 | E-25 Multi-host and import | | 4 (US-002, 008, 100, 101) | | | 4 |
 | E-36 Adaptive layouts | | 8 (US-125, 126, 130-133, 137, 138) | | | 8 |
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
-| E-39 Extras | | 10 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146) | | | 10 |
+| E-39 Extras | | 11 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150) | | | 11 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 15 (US-103-117) | | 15 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **80** | **44** | **15** | **9** | **148** |
+| **Total** | **80** | **46** | **15** | **9** | **150** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 80 stories = 22 S, 41 M, 17 L ≈ 88.05 d mid;
-- M2, 44 stories = 7 S, 34 M, 3 L ≈ 43.55 d mid;
+- M2, 46 stories = 7 S, 36 M, 3 L ≈ 45.55 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+  SC-89..SC-95);
 - M3, 15 stories = 4 S, 9 M, 2 L ≈ 15.1 d mid.
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).
@@ -2517,6 +2731,7 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | P-17 | Metric targets marked "Proposal" in `01-product.md` §8 | north star, time to first prompt, crash-free days, update reach | plan-pm, with the owner at the M1 demo |
 | P-18 | No interactive control within 24 dp of a fold in tabletop posture | US-130.2 | UX (tune on the foldable emulators, SPK-40) |
 | P-19 | New session shows Working within 5 s on LAN | US-030.1 | tech lead |
+| P-20 | CSV cell editing up to 5 MiB (5,242,880 bytes) and 10,000 rows, whichever is reached first (shown by the accepted prototype; recorded in DEC-117) | US-090.3 | plan-pm with tech lead |
 
 ### Owner requirement coverage
 
@@ -2528,7 +2743,7 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | 4 | Local notifications | US-054-058, 101 |
 | 5 | Files: preview every type by content, edit text, render and edit HTML and CSV | US-026, 059-068, 069, 070, 083-091, 092 |
 | 6 | Auto-update outside the stores | US-073-077 |
-| 7 | Like VS Code but for prompting | `01-product.md` §6 capability map: US-032 (palette), US-069 (Quick Open), US-092 (Source Control view), US-100 (multi-root), US-041 (terminal), US-078 (settings), US-126 (keybindings), US-133 (split editor) |
+| 7 | Like VS Code but for prompting | `01-product.md` §6 capability map: US-032 (command menu), US-143 and US-150 (the computer's setup), US-069 (Quick Open), US-092 (Source Control view), US-100 (multi-root), US-041 (terminal), US-078 (settings), US-126 (keybindings), US-133 (split editor) |
 | 8 | Big screens: foldables and tablets with proper layouts | M1: CAC-ADAPTIVE on every UI story, US-134, 135, 136, plus US-027.5, US-035.7, US-041.5-.7. M2: US-125, 126, 130, 131, 132, 133, 137, 138. LS trace below |
 
 ### Large-screen aspect coverage (LS-01..LS-35, `aspects/ux-large-screens.md`)
@@ -2538,8 +2753,8 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | LS-01, LS-02, LS-03, LS-22, LS-27, LS-35 | M1 | CAC-ADAPTIVE (a), (b), (c), (h), (i), (j); LS-35 also US-134.5 |
 | LS-04 | M1 (hand-rolled), M2 (scaffold) | CAC-ADAPTIVE (d), US-134.4; US-125.3 |
 | LS-05, LS-06 | M1 (Sessions sidebar, DEC-69), M2 (others) | US-134 (DEC-63); US-125.1 |
-| LS-07 | M2 | US-133 (70/30 supporting pane) |
-| LS-08 | M2 | US-137 (terminal beside chat from 1,200 dp) |
+| LS-07 | M2 | US-133 (70/30 support pane) |
+| LS-08 | M2 | US-137 (terminal beside chat when the chat keeps 400 dp and the terminal 560 dp, about 960 dp of main width) |
 | LS-09 | M1, M2 | US-135 (inline card and sticky bar); US-130.3, US-133.3 |
 | LS-10 | M1, M2 | CAC-ADAPTIVE (e), US-134.3; US-130 |
 | LS-11, LS-12 | M2 | US-130 (tabletop, book) |

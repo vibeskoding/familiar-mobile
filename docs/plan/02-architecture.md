@@ -1,6 +1,6 @@
 # 02 Architecture outline: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 6 (prototype review, DEC-69..DEC-99). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
+Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 7 (prototype accepted as the UX source of truth, DEC-100..DEC-119). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
 SEC-/SR-, QA-, DI-, RD-, LC-, UX-, PM-, LS-), kept as planning inputs outside this repository. Settled choices and their
 evidence are in `07-decisions.md` (DEC-nn); epics in `04-epics.md` (E-nn); spikes in `06-spikes-raid.md` (SPK-nn).
 
@@ -22,6 +22,7 @@ only non-host network call is the update check against GitHub Releases (context.
 flowchart LR
   subgraph Phone
     UI[Compose UI]
+    DS[ui-system]
     Core[shared-core]
     Host[shared-host ports]
     Adp[adapter-claudecode]
@@ -39,7 +40,9 @@ flowchart LR
     Files[Project files]
   end
   GH[GitHub Releases]
+  UI --> DS
   UI --> Core
+  DS --> Core
   Core --> Host
   Adp --> Host
   Host --> Conn
@@ -59,9 +62,10 @@ flowchart LR
 
 | Module | Holds | May depend on | Must not |
 |---|---|---|---|
-| `shared-core` (KMP `commonMain`) | Models, ids, text helpers (port of VSC `model.js`, `ids.js`, `text.js`), new transcript parser, file-type detector and charset ladder, `ShellQuote`, `HostCommand` builder, connection and session state machines, notification `EventNormalizer` and `RuleEngine`, update-manifest verifier, decision-message builder, redactor | Kotlin stdlib, kotlinx (coroutines, serialization) | Import `java.*`, `android.*`, or any adapter |
+| `shared-core` (KMP `commonMain`) | Models, ids, text helpers (port of VSC `model.js`, `ids.js`, `text.js`), new transcript parser and the session read models (§6.6), command registry, file-type detector and charset ladder, `ShellQuote`, `HostCommand` builder, connection and session state machines, notification `EventNormalizer` and `RuleEngine`, update-manifest verifier, decision-message builder, redactor, the measured token table as data, the layout policy and the formatters (§3.4) | Kotlin stdlib, kotlinx (coroutines, serialization) | Import `java.*`, `android.*`, or any adapter |
 | `shared-host` (KMP) | Ports: `HostTransport`, `PtyChannel`, `ExecChannel`, `RemoteFs`, `Clock`, `SecretStore`, `Signer`, `KvStore`, `Notifier`, `AgentHost` + capability set | `shared-core` | Contain implementations |
 | `adapter-claudecode` (KMP) | `AgentHost` for Claude Code: command contract (§4.1), transcript source, hook protocol client, capability probes | `shared-core`, `shared-host` | Leak Claude Code names into UI strings or ids |
+| `ui-system` (Android library, Compose) | Design system (§3.4): the Compose binding of the token table, themes, icons (TE-165), overlay, scaffold and list primitives (TE-168, TE-169); stateless components only | `shared-core` | Hold screen state, call a repository or adapter, or define a token value of its own |
 | `androidApp` | Compose UI, SSH library adapter, Keystore `Signer`, FGS, notifications, SFTP adapter, PackageInstaller, WorkManager, Room/SQLDelight store | all above | Put business rules in ViewModels beyond mapping |
 | `host-package` (repo folder, shipped as an app asset) | `familiar-hook` (sh), `familiar-exec` (sh), `install.sh`, `uninstall.sh`, `host.json` manifest template | POSIX `sh`, coreutils, `ssh-keygen` | Parse JSON, need node/python |
 | `conformance/` (in this repo, `familiar-mobile/conformance/`; familiar-vscode consumes a pinned, SHA-256-verified copy; DEC-65) | Language-neutral golden corpus: `.jsonl` transcripts, argv cases, expected outputs; run by `node --test` (VSC) and Kotlin `commonTest` | none | Contain real user data (QA-02) |
@@ -102,9 +106,36 @@ the inner layers define.
 | Concern | Design | Gate |
 |---|---|---|
 | Window state | Jetpack WindowManager supplies width class (compact < 600, medium 600-839, expanded 840-1199, large ≥ 1200 dp), height class and posture (flat, tabletop, book, hinge bounds) as one `WindowInfo` state passed down from the root; screens never query the window or the device type themselves | TE-154 architecture test, boundary widths ± 1 dp |
-| Layouts | Hand-built adaptive scaffold in M1 (DEC-63): the Sessions list is a permanent 320 dp sidebar from **840 dp** (collapsible to a 64 dp rail) beside the session, and below 840 dp the home screen plus a modal drawer inside a session; no bottom bar and no rail of destinations (DEC-69, E-07); the session view switches Terminal and Files by app-bar icon toggles into a support pane or in place of the chat (DEC-71); one app bar, at most one sub-bar and one content scroller per pane with sticky parent headers (DEC-74, DEC-85); readable width caps (720 dp chat and forms, 640 dp sheets); minimum window 300 × 360 dp; a separating fold aligns the pane divider to its bounds and no control sits in it (TE-156). Supporting panes, terminal beside chat and tabletop/book postures in M2 (E-36); `material3-adaptive` only if SPK-39 shows ≤ 1.0 MB APK and ≤ 3 MB PSS | TE-155: the screenshot matrix in `04-epics.md` (E-02), continuity scripts, fold postures |
+| Layouts | Hand-built adaptive scaffold in M1 (DEC-63): the Sessions list is a permanent 320 dp sidebar from **840 dp** (collapsible to a 64 dp icon rail, never a squashed list; DEC-95) beside the session, and below 840 dp the home screen plus a modal drawer inside a session; no bottom bar and no rail of destinations (DEC-69, E-07); the session view switches Terminal and Files by app-bar icon toggles into a support pane or in place of the chat (DEC-71); one app bar, at most one sub-bar and one content scroller per pane with sticky parent headers (DEC-74, DEC-85); readable width caps (720 dp chat and forms, 640 dp sheets, 560 dp dialogs, pickers per §3.4); minimum window 300 × 360 dp; a separating fold aligns the pane divider to its bounds and no control sits in it (TE-156); every sheet, dialog and picker sits inside one screen half (right in book, lower in tabletop) and tabletop splits each screen as DEC-102 and DEC-112 state, computed by the one layout policy (TE-167). Supporting panes, terminal beside chat and tabletop/book postures in M2 (E-36); `material3-adaptive` only if SPK-39 shows ≤ 1.0 MB APK and ≤ 3 MB PSS | TE-155: the screenshot matrix in `04-epics.md` (E-02), continuity scripts, fold postures |
 | Continuity | One activity handles size, layout, orientation, density and keyboard configuration changes itself (AR-53), so a fold recomposes instead of recreating; UI state lives in state holders plus SavedState (survives process death); connection and PTY live in the service scope; terminal size recomputed per change and SSH `window-change` sent only when columns or rows change, 150 ms after the last change; no orientation lock, no letterboxing | TE-157; TE-155 continuity scripts |
-| Input | Design-system primitives (TE-158, DEC-64): hardware Enter sends, Shift+Enter newline, swappable; focus order and a 3:1 focus ring; terminal focus sends keys to the PTY except Ctrl+Shift app shortcuts; hover, tooltips, right-click = long-press menu; 48 dp targets; **no shortcut ever approves a card** | TE-158 key-event tests; TE-155 keyboard and mouse journeys |
+| Input | Design-system primitives (TE-158, DEC-64): hardware Enter sends, Shift+Enter newline, swappable; focus order and a 3:1 focus ring; terminal focus sends keys to the PTY except Ctrl+Shift app shortcuts; hover, tooltips, right-click = long-press menu; 48 dp touch targets (40 dp with a fine pointer from 840 dp, DEC-101); Ctrl/Cmd+K and Esc act by focus (DEC-104); **no shortcut ever approves a card** | TE-158 key-event tests; TE-155 keyboard and mouse journeys |
+
+### 3.4 Design system and measured tokens (DEC-100..DEC-105, DEC-111)
+
+The accepted prototype is the UX source of truth (DEC-100). Its measured values live **once**, as data in `shared-core`
+(TE-166), so Android and a later iOS app read the same numbers; `ui-system` binds them to Compose. Screens never hold a
+literal size, colour or duration (TE-05 lint). This table is the one the TE-166 value test compares against.
+
+| Token group | Values (dp unless stated) | Source |
+|---|---|---|
+| Shape | radius 8 on boxes (cards, composer, popovers, chips, buttons, bubbles); switch thumb 6; list rows and start-edge accent bars square; `50%` only for dots and avatars ≤ 8 | DEC-93; `prototype/CONTRACT.md:274` |
+| Bars | app bar 48 at every width, 40 at compact height (≤ 480 dp tall); toolbars and sub-bars 36; sheet and popup heads 44; support-pane header = app bar height | DEC-99; `prototype/css/components.css:139` |
+| Rows | one-line 36; two- and three-line 52 / 68 (session rows 60 / 76 below 840 dp); Explorer tree 32; menu and picker 32 pointer / 40 touch; card option rows 36 | DEC-99, DEC-81, DEC-80 |
+| Controls | icon button 32 visual, hit 48 on touch and 40 with a fine pointer from 840 dp; buttons 32 visual, 48 hit; chips 28; text input 36; composer text area ≥ 48, footer 36 | DEC-83, DEC-91, DEC-101 |
+| Icons | 16 px in rows and menus, 20 px in bars; Material Symbols and Material Icon Theme (TE-165) | DEC-86, DEC-99 |
+| Caps | content 720; bottom sheet 640; dialog 560; picker min(100 % − 32, 400), 520 for the Command menu and Agents panel, height min(70 %, 560) (Agents panel 80 %); menu ≤ 280 wide, ≤ 70 % high | DEC-94, DEC-97, DEC-103 |
+| Panes | sidebar 320; rail 64; drawer 85 % up to 360; support minimum Terminal 560, Files 320 (the Agents panel is a modal, DEC-97); chat keeps ≥ 400 beside a support pane | DEC-69, DEC-71, DEC-102 |
+| Chrome budget | ≤ 48 above the compact list; ≤ 84 in the sidebar (48 + 36), + 32 status line only while a computer is offline; session view = app bar + composer; one banner line ≤ 40 under a bar | DEC-75, DEC-101 |
+| Type | body 14 px, meta 12.5 px, line height 1.35 (assistant text 1.5); roles fixed by one visual pass before the first screen merges | DEC-80 |
+| Colour | neutral surfaces, accent (VS Code blue), state tokens incl. waiting orange (DEC-77), `brand` moon-amber for the mark, working dots and running agents chip only (DEC-111), `code` and diff tokens (VS Code Light+ / Dark+, DEC-85); text ≥ 4.5:1, non-text ≥ 3:1 | DEC-70, DEC-77, DEC-85, DEC-111 |
+| Motion | durations from tokens; all 0 under reduced motion; working dots static then | DEC-70, DEC-95 |
+| Formats | tokens, durations, bytes, ages and times through one formatter (TE-170) | DEC-105 |
+
+Primitives (`ui-system`, DEC-103): menu, picker, content sheet, confirm, banner slot, snackbar queue (TE-168); app bar,
+sub-bar, single scroller with sticky parent headers, tap-top, scroll ↓/↑ buttons, ghost icon button, chip, segmented
+row, select, checkbox row (TE-169). Each overlay is placed by the layout policy (TE-167): one half under a hinge, the
+anchor's half for a popover. The prototype's smoke gates become Compose checks in TE-169: CHROME-BUDGET, NESTED-SCROLL,
+DUP-CONTROL, MENU-ICON and HINGE.
 
 ## 4. Host contract
 
@@ -120,6 +151,9 @@ the inner layers define.
 | Open session | `claude attach <id>` | PTY | only to act (§6.4) |
 | Recent output | `claude logs <id>` | exec | |
 | Stop / restart / remove | `claude stop <id>`, `claude respawn <id>`, `claude rm <id>` (no own worktree) | exec | |
+| Delete permanently (US-142, DEC-88) | `claude stop <id>` first when running, wait until ended, then one fixed `familiar-exec` script plans again and moves the session's own files into `<config dir>/trash/familiar-<UTC>/` with a `manifest.json`, as familiar-vscode 0.1.7 does (`src/vscode/deletion.js`, `src/core/trash.js:2`, our MIT code, checked 2026-12-21); nothing is erased; a grown plan or a new job aborts with the reason; paths resolved with `realpath` and constrained to that session [U: file layout per CLI version, checked by the contract job TE-130] | exec | M2 (E-23) |
+| Restore a deleted session (US-149, DEC-114) | The same fixed script lists `<config dir>/trash/familiar-*/manifest.json`, reads each manifest as untrusted input (size cap, schema, every path inside the session's original locations) and moves the files back; refuses when the id exists again; the trash is never browsable (TE-64 allowlist unchanged) | exec | M2 (E-23) |
+| Capability-gated routes | Fork and rewind (SPK-41), setup reads (SPK-42), token counts and compaction (SPK-43), agent stop, agent transcript and background tasks (SPK-44), workflow runs (SPK-45), setup controls (SPK-46): only documented commands, flags, settings keys or transcript fields [U]; each fills one capability flag (§15) | exec, SFTP | the control is hidden while its flag is false |
 | Version | `claude --version` | exec, once per connection | output format [U] |
 | Never used | `~/.claude/jobs/*/state.json` beyond optional summaries; credential store paths (SR-19) | n/a | n/a |
 
@@ -167,6 +201,7 @@ accepted and documented (DEC-07).
 | `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/bin/familiar-exec` | 0500 | Fixed argv helper (§4.2) | Until uninstall |
 | `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/host.json` | 0600 | `hookVersion`, `protocol`, file SHA-256s, `installedAt`, host id | Until uninstall |
 | `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/allowed_signers` | 0600 | Phone approval key (`namespaces="familiar-decision"`) and deny key (`namespaces="familiar-deny"`) per paired phone | Until unpaired |
+| `${CLAUDE_CONFIG_DIR:-~/.claude}/trash/familiar-<UTC>/` + `manifest.json` | as the moved files had | A deleted session's own files, moved by the fixed delete script (DEC-114); the same trash familiar-vscode 0.1.7 uses; not browsable (outside the TE-64 allowlist) | Until restored (US-149); Familiar never empties it |
 | `${XDG_CACHE_HOME:-~/.cache}/familiar/uploads/<sessionId>/` | 0700/0600 | Prompt attachments (E-24, M3) | 7 days or 200 MB |
 
 **Trust anchors in the protected path (DEC-52).** The documented outcomes per permission mode are: prompted in
@@ -315,7 +350,7 @@ sub-second wakeups; a 60 s reconciliation covers hosts without hooks. Host CPU �
 | Live | `tail -c +<offset> -F <file>` on exec; commit the offset after the last complete `\n` |
 | Replaced file | On reconnect compare SFTP size and a 4 KiB head fingerprint; reload the tail window if changed |
 | Path | Resolved from `agents --json` `cwd` + `sessionId` on every feed change (handles `/cd`, forks) |
-| Parser | New, tolerant: known record types typed, unknown records as a collapsed "unsupported item" chip, unknown fields kept, compatibility table per CLI version; sidechains as subagent rows with type, task, tool count, elapsed and tokens, feeding Session activity (SC-85, DEC-78); consecutive tool calls grouped with a summary built from tool kinds (DEC-87); compaction as a divider; 1 MiB per-line render cap; O(new bytes), memory O(window) |
+| Parser | New, tolerant: known record types typed, unknown records as a collapsed "unsupported item" chip, unknown fields kept, compatibility table per CLI version; sidechains as subagent rows with type, task, tool count, elapsed and tokens, feeding the read models of §6.6 (Agents panel SC-85, DEC-97); consecutive tool calls grouped with a summary built from tool kinds (DEC-87); compaction as a divider and a context-state event; 1 MiB per-line render cap; O(new bytes), memory O(window) |
 | Lag | The transcript may lag the PTY (F11); the PTY is the truth for "now" |
 | At rest | No transcript on disk in M1 (SR-44, DEC-11); memory window cache only |
 
@@ -323,7 +358,7 @@ sub-second wakeups; a 60 s reconciliation covers hosts without hooks. Host CPU �
 
 Read the transcript without attaching. Attach (PTY) only to send, interrupt, use the dialog fallback or open the
 terminal. A session open in a VS Code panel or attached elsewhere (detected by `agents --json` + a host `ps` table, as
-VSC does) is read-only on the phone with a banner; the phone never stops another client. Concurrent attach is SPK-02.
+VSC does) is read-only on the phone, shown as one 40 dp line in the composer slot, not a banner (DEC-82); the phone never stops another client. Concurrent attach is SPK-02.
 
 ### 6.5 Composer (SEC-31, SR-20, UX-36)
 
@@ -331,9 +366,34 @@ Text is typed into the PTY as one bracketed paste + Enter after stripping C0/C1 
 `@` are typed as text. The composer is one box whose footer holds `+`, `/`, the context ring, the agents chip, model · effort, the run
 clock, the permission mode (the session's own `permissionModes`, DEC-72, DEC-73) and Send or Stop; items overflow into a
 vertical ⋮ inside the composer toolbar by priority (clock, model · effort, context ring, `/`; the agents chip never),
-measured on mount and resize in O(n) (DEC-79, DEC-91). Context counts and compaction, per-agent stop and transcript,
+measured on mount and resize in O(n) (DEC-79, DEC-91). The text area is at least 48 dp and grows to 40 % of the view, also with the keyboard open. The `/` button, `/` typed at the start of the box, Ctrl/Cmd+K in the box and the ⋮ overflow read one command registry (§6.6); Esc follows DEC-104. Context counts and compaction, per-agent stop and transcript,
 workflow runs and the read-only setup views each depend on a spike (SPK-42..SPK-45; DEC-89, DEC-90, DEC-97, DEC-98). Fork and rewind use the SPK-41 mechanism (DEC-87). Bubble states Sending → Queued → Sent (seen in transcript) → Not sent; offline outbox until the
 text reaches the PTY. Password prompts use a secret field that writes only to the PTY (SR-35).
+
+### 6.6 Session read models and registries (DEC-106, DEC-107)
+
+All live in `shared-core`, are fed by the parser and the host feed, update in O(new records) and keep bounded memory.
+
+| Model | Holds | Feeds | Bound |
+|---|---|---|---|
+| Tool-group timeline | Consecutive tool calls with a summary in our words; a running group stays expanded | Chat (DEC-87, DEC-95) | Window of the chat list (§6.3) |
+| Agent registry (TE-171) | Main session and subagents as a tree: status, title, elapsed, current action, tokens; background shell tasks | Composer agents chip (live count), row line 3 "· N agents", Agents panel SC-85 | Finished agents beyond 10 folded; at most 200 agents kept per session, oldest finished dropped first |
+| Workflow registry (TE-172) | Runs with phases and their agents (an agent of a run is never a top-level row), status, result | Workflow group, Agents panel Workflows section, SC-98 | At most 20 runs per session |
+| Context state (TE-172) | Used, limit and threshold tokens; compaction FSM below | Context ring, SC-88, compaction divider | O(1) |
+| Command registry (TE-173) | Sections, the session's slash commands, icon and enabled state per entry | Command menu SC-22, composer ⋮ | O(entries); filter O(n) per keystroke |
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Compacting
+  Compacting --> Compacted
+  Compacting --> Failed
+  Compacted --> Idle
+  Failed --> Idle
+```
+
+While the state is Compacting nothing can be queued behind it (DEC-90). A send at or above the threshold waits for
+Compacted, then goes once. Every control that acts on these models appears only when its capability flag (§15) is true.
 
 ## 7. Files (AR-27..AR-31, RD-01..RD-40, SEC-24..SEC-30, SEC-35, SEC-36)
 
@@ -342,19 +402,20 @@ text reaches the PTY. Password prompts use a secret field that writes only to th
 | Transport | SFTP for list/stat/read/write/rename; exec accelerators (`git ls-files -co --exclude-standard`, `rg`, `sha256sum`) only after a capability probe (RD Q5 b) |
 | Listing | One Explorer tree that shows everything (DEC-81): dotfiles shown, git-ignored entries dimmed (from `git ls-files -co --exclude-standard` vs the readdir), no hidden or ignored toggle; paginated readdir (500 per page); symlink loop guard; locked entries shown; git status, branch and ahead/behind from TE-164 |
 | Detection | Phone-side, first 64 KiB: in-house magic-byte table, NUL ratio and UTF-8 validity, charset ladder (BOM → UTF-8 → UTF-16 heuristics → platform detector [U] → Latin-1 read-only); extension only as tiebreaker; most restrictive renderer for polyglots (SR-25) |
-| Caps | Text view range-read and virtualised (any size); highlight ≤ 1 MiB; **edit ≤ 256 KiB** (read-only above, DEC-12); Markdown ≤ 1 MiB; HTML preview ≤ 2 MiB; CSV edit ≤ 5 MB; image decode bounds first, reject > 50 MP; hex of the first 64 KiB for unknown binaries |
+| Caps | Text view range-read and virtualised (any size); highlight ≤ 1 MiB; **edit ≤ 256 KiB** (read-only above, DEC-12); Markdown ≤ 1 MiB; HTML preview ≤ 2 MiB; CSV edit ≤ 5 MiB and ≤ 10,000 rows (read-only grid above either, DEC-117); image decode bounds first, reject > 50 MP; hex of the first 64 KiB for unknown binaries |
 | Decoding | Every native decode of untrusted bytes (images from M1; PDF, media thumbnails, notebook PNG from M3) runs in an on-demand `android:isolatedProcess` service behind `ImageDecoderPort` (SR-45, DEC-55, TE-140): input only as a size-capped `ParcelFileDescriptor` or `SharedMemory`, bounds first, > 50 MP rejected in the service, 5 s decode limit, dimensions re-validated in the app, service unbinds after idle (0 idle memory; cost measured by SPK-37) |
 | HTML/SVG | WebView with JavaScript off, network blocked, file/content access off, no JS interface, every request intercepted and denied, navigation blocked (SR-22); no "allow scripts" toggle (DEC-13) |
 | Markdown | Native renderer, raw HTML as text, no remote images (SR-23) |
 | Save | Precondition size + mtime + SHA-256 at open; re-check before save; conflict sheet on change; temp file in the same dir, `fsync@openssh.com`, copy mode bits, `posix-rename@openssh.com` (SPK-26); encoding, BOM, EOL and final newline preserved |
 | Scope | Config-dir allowlist (SR-19): inside the config dir only `projects/**` (transcripts) and `familiar/**` **except `familiar/backup/**`** are readable; everything else there is refused in list, preview, transfer and search; `~/.claude.json` and `<config dir>/.claude.json` are refused by name (account details, MCP configuration); matched on the host-side `realpath` after resolving symlinks and `..`, for both the resolved and the default config dir (TE-64); ask before following a symlink outside the project (SR-28) |
-| Leaving the app | Only "Save a copy" through the system picker (DEC-14); no `ACTION_VIEW`, no share sheet through M3 |
+| Leaving the app | Only "Save a copy" through the system picker (DEC-14); session export as "Copy as text" (≤ 1 MiB) or "Save as .md" through the same picker, streamed in chunks (DEC-109); no `ACTION_VIEW`, no share sheet through M3 except the one text share of DEC-116 (public key line and its install command) |
+| Edit while a session works | Edit opens at once with a toast; the save-time conflict check is the guard, no blocking dialog (DEC-110) |
 
 ## 8. Phone data, keys and lock (AR-32..AR-34, SEC-01..SEC-08, SEC-39..SEC-44, SEC-57)
 
 | Item | Design |
 |---|---|
-| Store | One DB (Room KMP or SQLDelight, chosen in E-01 by `dependency-evaluation`) for profiles, session cache, offsets, events, notification log, approval log; DataStore for settings |
+| Store | One DB (Room KMP or SQLDelight, chosen in E-01 by `dependency-evaluation`) for profiles, session cache, offsets, events, notification log, approval log and bookmarks (session id, message key, created time; no message text, DEC-109); DataStore for settings |
 | Keys | SSH key (no user auth), approval key (auth per use), deny key (no auth, deny-only); all generated in Keystore, non-exportable; algorithm per minSdk (Ed25519 on API 33+ subject to the Android 13-16 alias bug, else ECDSA P-256; SPK-03); **no private-key import or export in M0-M3** (DEC-10; import is E-41, Later) |
 | Pairing | `authorized_keys` line with `restrict,pty` and a device/date comment (SR-03); optional one-time password bootstrap that appends it, host key pinned first, password never stored (DEC-09, SEC-06) |
 | App lock | BiometricPrompt (strong or device credential), on by default, 5 min grace (SR-07); every approval needs its own biometric |
@@ -502,7 +563,7 @@ the reference device (the owner's phone, read on M0 day 1; DEC-51).
 
 M0 builds only the seam (TE-03, TE-23; 0.5 – 1 ideal day): `AgentHost` in `shared-host` with `listSessions`,
 `attach`, `transcriptSource` + parser, `approvalChannel`, `sendMessage`, `stop`/`remove`/`resume`, and a capability
-set (`jsonSessionList`, `queueMessage`, `approvalHooks`, `transcriptFormat`). Identifiers (modules, packages, classes,
+set (`jsonSessionList`, `queueMessage`, `approvalHooks`, `transcriptFormat`; from the prototype acceptance also `contextCounts`, `agentStop`, `agentTranscript`, `backgroundTasks`, `workflowRuns`, `workflowStop`, `forkRewind`, `setupRead`, `setupWrite`, each false until its spike SPK-41..SPK-46 records a mechanism; DEC-106). Identifiers (modules, packages, classes,
 resource ids) never name an agent; user-visible copy such as "works with Claude Code" comes from strings supplied by
 the adapter (LC-29). One implementation, `adapter-claudecode`, holds the §4.1 contract and its conformance corpus. A
 second adapter is E-35 with its own spike (Codex CLI has no documented JSON session list, AR-50) and is gated by

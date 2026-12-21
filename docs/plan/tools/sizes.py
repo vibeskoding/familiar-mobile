@@ -19,6 +19,7 @@ EPICS = {
     "E-01": ("M0", "", "TE-01:M TE-02:S TE-03:S TE-04:S TE-05:M TE-06:M TE-119:M TE-120:S TE-121:M TE-122:S TE-124:S TE-154:M TE-156:S TE-157:M TE-158:M TE-165:M"),
     "E-02": ("M0", "", "TE-07:L TE-08:M TE-09:M TE-10:M TE-11:S TE-74:S TE-79:M TE-80:S TE-123:S TE-125:M TE-126:M TE-127:S TE-128:M TE-129:M TE-130:M TE-131:S TE-132:S TE-155:L TE-160:M TE-163:S"),
     "E-19": ("M0", "", "TE-81:S TE-133:S"),
+    "E-43": ("M1", "", "TE-166:M TE-167:M TE-168:L TE-169:L TE-170:S"),
     "E-03": ("M1", "US-001:M US-003:M US-004:M US-005:M US-006:M US-007:L US-009:M", "TE-12:L TE-14:M"),
     "E-04": ("M1", "US-010:M US-011:L US-012:S", "TE-20:M TE-23:S"),
     "E-15": ("M1", "US-071:M US-072:S", "TE-46:M TE-49:M"),
@@ -38,12 +39,12 @@ EPICS = {
     "E-20": ("M2", "US-083:L US-084:M US-085:M US-086:S", ""),
     "E-21": ("M2", "US-087:M US-088:M US-089:M US-090:M US-091:M", ""),
     "E-22": ("M2", "US-092:M", ""),
-    "E-23": ("M2", "US-093:S US-094:S US-095:M US-096:M US-097:M US-098:S US-099:M US-142:M", ""),
+    "E-23": ("M2", "US-093:S US-094:S US-095:M US-096:M US-097:M US-098:S US-099:M US-142:M US-149:M", ""),
     "E-25": ("M2", "US-002:M US-008:M US-100:M US-101:M", "TE-95:M"),
     "E-38": ("M2", "US-102:M", ""),
-    "E-39": ("M2", "US-025:M US-032:L US-033:S US-048:S US-069:M US-070:M US-139:L US-143:M US-144:S US-146:M", ""),
+    "E-39": ("M2", "US-025:M US-032:L US-033:S US-048:S US-069:M US-070:M US-139:L US-143:M US-144:S US-146:M US-150:M", ""),
     "E-42": ("M2", "US-145:M US-147:M US-148:M", ""),
-    "E-36": ("M2", "US-125:M US-126:M US-130:M US-131:M US-132:M US-133:M US-137:M US-138:M", ""),
+    "E-36": ("M2", "US-125:M US-126:M US-130:M US-131:M US-132:M US-133:M US-137:M US-138:M", "TE-175:M"),
     "E-27": ("M3", "US-107:M US-108:S US-109:S US-110:M", "TE-98:S TE-100:M"),
     "E-28": ("M3", "", "TE-102:S TE-103:S TE-104:M TE-138:S TE-153:S"),
     "E-26": ("M3", "US-105:M US-106:M", ""),
@@ -59,7 +60,7 @@ EPICS = {
 }
 
 # Spike time boxes per milestone (06-spikes-raid.md section 1.1)
-SPIKES = {"M0": 10.75, "M1": 7.25, "M2": 5.5, "M3": 3.25}
+SPIKES = {"M0": 10.75, "M1": 7.25, "M2": 6.5, "M3": 3.25}
 # Owner-attention calendar adds in working days (04-epics.md section 6): acceptance demo 0.25 per milestone,
 # release gate 0.5 per release (M1-M3), device soaks 1.0 (M1), developer-verification wait 5 working days (M3)
 CAL_ADD = {"M0": 0.25, "M1": 1.75, "M2": 0.75, "M3": 5.75}
