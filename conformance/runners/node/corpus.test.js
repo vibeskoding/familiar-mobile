@@ -20,6 +20,11 @@ test('the shipped corpus loads: 9 suites, unique ids, every directive resolved',
   assert.equal(parse.expect.ok.length, 8, '$json becomes parsed data');
 });
 
+test('a subfolder of cases/ is an error, not silently ignored', () => {
+  const root = rootWith({ 'cases/f.json': suite(), 'cases/sub/g.json': suite() });
+  assert.throws(() => loadCorpus(root), /subfolder/);
+});
+
 test('a valid minimal suite loads', () => {
   assert.deepEqual(loadF(suite()).cases.map((c) => c.id), ['a']);
 });

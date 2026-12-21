@@ -20,9 +20,9 @@ function encodeProjectDir(dir) {
   return String(dir).replace(/[^A-Za-z0-9]/g, '-');
 }
 
-/** The cwd among `cwds` whose encoding is `dirName` (case-insensitively when `fold`), else undefined. O(cwds). */
+/** The cwd among `cwds` whose encoding is `dirName` (case-insensitively when `fold` is exactly `true`), else undefined. O(cwds). */
 function cwdForProjectDir(dirName, cwds, fold = false) {
-  const key = (n) => (fold ? n.toLowerCase() : n);
+  const key = (n) => (fold === true ? n.toLowerCase() : n);
   const want = key(dirName);
   return cwds.find((c) => key(encodeProjectDir(c)) === want);
 }
@@ -71,7 +71,8 @@ function newSessionArgs(prompt, name) {
 /** argv that continues a saved conversation as a background session under the same id. */
 function moveToBackgroundArgs(s, prompt) {
   const args = ['--resume', requireSessionId(s.sessionId), '--bg'];
-  if (cleanName(s.name)) args.push('--name', flagSafeName(s.name));
+  const name = typeof s.name === 'string' ? s.name : undefined; // a wrong type reads as absent (FORMAT.md, "Wrong types")
+  if (cleanName(name)) args.push('--name', flagSafeName(name));
   if (prompt) args.push('--', prompt);
   return args;
 }
@@ -87,16 +88,22 @@ function attachIdFrom(text) {
   return m ? m[1] : undefined;
 }
 
+// A field of the wrong JSON type reads as absent (FORMAT.md, "Wrong types"): no truthiness, so `inPanel: 1`, `waitingFor: true`
+// and `pid: "123"` mean what a typed row (the Kotlin port) means.
+const isFlag = (v) => v === true;
+const isText = (v) => typeof v === 'string' && v !== '';
+const isProcessId = (v) => Number.isInteger(v) && v !== 0;
+
 /** State key of a session row. */
 function stateOf(s) {
   if (!s) return 'saved';
-  if (s.inPanel || s.inOtherWindow) return 'panel';
-  if (s.kind !== 'background') return s.rewoundTo ? 'rewound' : END_STATE.get(s.endState) || 'saved';
-  if (s.status === 'waiting' || s.waitingFor || s.state === 'blocked') return 'waiting';
+  if (isFlag(s.inPanel) || isFlag(s.inOtherWindow)) return 'panel';
+  if (s.kind !== 'background') return isText(s.rewoundTo) ? 'rewound' : END_STATE.get(s.endState) || 'saved';
+  if (s.status === 'waiting' || isText(s.waitingFor) || s.state === 'blocked') return 'waiting';
   if (s.state === 'working' || s.status === 'busy') return 'working';
   if (s.state === 'failed' || s.state === 'stopped') return 'stopped';
   if (s.state === 'done') return 'done';
-  return s.pid ? 'working' : 'stopped';
+  return isProcessId(s.pid) ? 'working' : 'stopped';
 }
 
 module.exports = { encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };

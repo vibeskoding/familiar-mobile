@@ -298,6 +298,152 @@
       "description": "raw state `stopped` shows as stopped even when the row still names a process id"
     },
     {
+      "id": "pid-zero-is-no-process",
+      "description": "pid 0 is no process: an unknown state without one is stopped",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "pid": 0
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-in-panel-flag-is-absent",
+      "description": "only JSON true marks a row as in a panel; the number 1 does not",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "done",
+          "inPanel": 1
+        }
+      ],
+      "expect": {
+        "ok": "done"
+      }
+    },
+    {
+      "id": "wrong-type-in-other-window-flag-is-absent",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "done",
+          "inOtherWindow": "yes"
+        }
+      ],
+      "expect": {
+        "ok": "done"
+      }
+    },
+    {
+      "id": "wrong-type-waiting-for-is-absent",
+      "description": "waitingFor counts only as a non-empty string; true and an object do not",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "done",
+          "waitingFor": true
+        }
+      ],
+      "expect": {
+        "ok": "done"
+      }
+    },
+    {
+      "id": "wrong-type-waiting-for-object-is-absent",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "done",
+          "waitingFor": {
+            "k": 1
+          }
+        }
+      ],
+      "expect": {
+        "ok": "done"
+      }
+    },
+    {
+      "id": "wrong-type-pid-string-is-no-process",
+      "description": "pid counts only as a non-zero integer: a string is no process",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "pid": "123"
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-pid-fractional-is-no-process",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "pid": 0.5
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-pid-boolean-is-no-process",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "pid": true
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-rewound-to-is-absent",
+      "description": "rewoundTo marks a rewound conversation only as a non-empty string",
+      "input": [
+        {
+          "sessionId": "x",
+          "endState": "failed",
+          "rewoundTo": true
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
       "id": "unknown-state-with-pid",
       "description": "an unknown state with a live process is working",
       "input": [

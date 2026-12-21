@@ -8,11 +8,11 @@
     },
     {
       "path": "cases/cleanName.json",
-      "sha256": "102e6f9165f3d5eb53afb849b65ef5091e5f45db56dd84de4b5e86b9dbe7c4c7"
+      "sha256": "b2fc9a2023c932b5b1e308230f6d8776c6c7b7b9d5bd4786da3fe640e8bfd67d"
     },
     {
       "path": "cases/cwdForProjectDir.json",
-      "sha256": "487423a68faaa7b0d810c32f9c2c372b6debd21923c5f0947d6f87ddd11d2800"
+      "sha256": "539aa0863ad6cf57fb812fe7362e1baf170a78315f7868d4035839b5498ab5f6"
     },
     {
       "path": "cases/encodeProjectDir.json",
@@ -20,7 +20,7 @@
     },
     {
       "path": "cases/moveToBackgroundArgs.json",
-      "sha256": "21618df24c659929e851fe9f45573a7ad48c0b9efa7270bc486ca59d4df70fd9"
+      "sha256": "bdc67cad6e9ac59bbb6f2fd4b9eb0a667ed56ae885a68af1a99c7b6a2719e228"
     },
     {
       "path": "cases/newSessionArgs.json",
@@ -32,16 +32,16 @@
     },
     {
       "path": "cases/renameArgs.json",
-      "sha256": "0c883b0c7725899896a7d3a264e05c4b4318842bcb4fa84ea623a09b2afe8f79"
+      "sha256": "2dd0f5eb3baeaa125d1edc69405db32f2f546beac9615a64945db3603573abfd"
     },
     {
       "path": "cases/stateOf.json",
-      "sha256": "fcac725fc2d561514518489d93869d08916e27a1019bef3c9cbe429e14ca971d"
+      "sha256": "dd3c993ce0e369213d46b673afab73ab42dbd23055f329a920e96d28fd96c85e"
     },
     {
       "path": "fixtures/agents/rows-8.json",
       "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
     }
   ],
-  "corpusSha256": "9b9d5b04fc463145d496d71ede6654e4d16b1bc2aa1d2d72f7caf73d3a5e5c60"
+  "corpusSha256": "64af9f114d3d15aaf59d76f0056d9c9fe749e54debe6fbcecb928c8cf3c7e054"
 }

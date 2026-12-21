@@ -63,3 +63,11 @@ test('a non-regular file in the corpus is refused', () => {
   fs.symlinkSync(path.join(root, 'cases/a.json'), path.join(root, 'cases/link.json'));
   assert.throws(() => listCovered(root), /not a regular file/);
 });
+
+test('a manifest that lists a path twice is refused, not verified', () => {
+  const root = corpus();
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, MANIFEST), 'utf8'));
+  manifest.files.push(manifest.files[0]);
+  fs.writeFileSync(path.join(root, MANIFEST), `${JSON.stringify(manifest)}\n`);
+  assert.throws(() => verifyManifest(root), /listed twice/);
+});

@@ -45,6 +45,61 @@ test('mutant: a Unicode-aware word boundary after the attach id is caught', () =
   assert.deepEqual(failedIds(mutant), ['attachIdFrom/non-ascii-letter-after-id-ends-it']);
 });
 
+test('mutant: no trim after the cut at 200 code units is caught', () => {
+  const invisible = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
+  const clean = (name) => String(name ?? '').replace(/\s+/g, ' ').replace(invisible, '').replace(/ {2,}/g, ' ').trim();
+  const mutant = {
+    ...reference,
+    cleanName: (name) => {
+      const line = clean(name);
+      const cut = line.slice(0, 200);
+      return cut.length < line.length ? cut.replace(/[\ud800-\udbff]$/, '') : cut;
+    },
+  };
+  assert.deepEqual(failedIds(mutant), ['cleanName/cut-lands-on-space']);
+});
+
+test('mutant: pid 0 counted as a process is caught', () => {
+  const mutant = { ...reference, stateOf: (s) => (s && s.kind === 'background' && s.pid === 0 && !s.state && !s.status ? 'working' : reference.stateOf(s)) };
+  assert.deepEqual(failedIds(mutant), ['stateOf/pid-zero-is-no-process']);
+});
+
+test('mutant: a session id whose dashes are not checked is caught', () => {
+  const lax = (id) => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
+  const mutant = { ...reference, renameArgs: (id, name) => (lax(id) ? ['--resume', id, '--bg', '--', `/rename ${reference.cleanName(name)}`] : reference.renameArgs(id, name)) };
+  assert.deepEqual(failedIds(mutant), ['renameArgs/bad-id-dashes-shifted', 'renameArgs/bad-id-hex-in-dash-position']);
+});
+
+test('mutant: truthiness instead of types in stateOf is caught by the wrong-type cases', () => {
+  const truthy = (s) => {
+    if (!s) return 'saved';
+    if (s.inPanel || s.inOtherWindow) return 'panel';
+    if (s.kind !== 'background') return s.rewoundTo ? 'rewound' : new Map([['done', 'done'], ['failed', 'stopped'], ['waiting', 'waiting'], ['interrupted', 'interrupted']]).get(s.endState) || 'saved';
+    if (s.status === 'waiting' || s.waitingFor || s.state === 'blocked') return 'waiting';
+    if (s.state === 'working' || s.status === 'busy') return 'working';
+    if (s.state === 'failed' || s.state === 'stopped') return 'stopped';
+    if (s.state === 'done') return 'done';
+    return s.pid ? 'working' : 'stopped';
+  };
+  assert.deepEqual(failedIds({ ...reference, stateOf: truthy }), [
+    'stateOf/wrong-type-in-other-window-flag-is-absent',
+    'stateOf/wrong-type-in-panel-flag-is-absent',
+    'stateOf/wrong-type-pid-boolean-is-no-process',
+    'stateOf/wrong-type-pid-fractional-is-no-process',
+    'stateOf/wrong-type-pid-string-is-no-process',
+    'stateOf/wrong-type-rewound-to-is-absent',
+    'stateOf/wrong-type-waiting-for-is-absent',
+    'stateOf/wrong-type-waiting-for-object-is-absent',
+  ]);
+});
+
+test('mutant: a truthy fold and a stringified row name are caught by the wrong-type cases', () => {
+  const folded = (dirName, cwds, fold) => reference.cwdForProjectDir(dirName, cwds, Boolean(fold));
+  assert.deepEqual(failedIds({ ...reference, cwdForProjectDir: folded }), ['cwdForProjectDir/wrong-type-fold-is-false']);
+  const named = (s, prompt) => reference.moveToBackgroundArgs({ ...s, name: s.name === undefined ? s.name : `${s.name}` }, prompt);
+  assert.deepEqual(failedIds({ ...reference, moveToBackgroundArgs: named }), ['moveToBackgroundArgs/wrong-type-name-is-absent']);
+});
+
 test('mutant: an unbounded attach id is caught at 65 digits', () => {
   const mutant = { ...reference, attachIdFrom: (text) => (/claude attach ([0-9a-f]{6,})/.exec(String(text || '')) || [])[1] };
   assert.deepEqual(failedIds(mutant), ['attachIdFrom/embedded-in-longer-word-rejected', 'attachIdFrom/sixty-five-too-long']);

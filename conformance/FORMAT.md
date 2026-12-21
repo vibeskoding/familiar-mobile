@@ -55,6 +55,20 @@ most 1 MiB. Any other `$` key, or a directive mixed with other keys, is a corpus
   U+205F, U+3000, U+FEFF), not the ASCII set that a default Java `\s` matches.
 - Numbers in fixtures are integers below 2^53.
 
+## Wrong types
+
+A field whose JSON type is not the one a function reads counts as absent; JavaScript truthiness does not apply. A runner with
+typed rows (Kotlin) and one with plain objects (JavaScript) must agree, and the corpus has a case per rule:
+
+| Field | Counts only as |
+|---|---|
+| `inPanel`, `inOtherWindow`, and the third argument (`fold`) of `cwdForProjectDir` | JSON `true`; the number 1, a string and an object are `false` |
+| `waitingFor`, `rewoundTo` | a non-empty string; `true`, an object, a number and `""` are absent |
+| `pid` | a non-zero integer; a string, a fraction, a boolean and `0` are no process |
+| `kind`, `state`, `status`, `endState`, `sessionId`, `name` (a row's, not an argument) | a string; any other type is absent |
+
+The other positional arguments always have the documented type; a case never passes a wrong-typed one.
+
 ## Running
 
 ```
