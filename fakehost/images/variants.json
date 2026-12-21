@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "description": "The three fake host images: OpenSSH server versions that differ in key exchange, host key and shell behaviour. Each is built from its Dockerfile at the repository root and pinned by version and digest (FH-001).",
+  "variants": [
+    { "name": "ubuntu-22.04", "dockerfile": "fakehost/images/ubuntu-22.04.Dockerfile", "tag": "fam-fakehost/ubuntu-22.04:openssh-8.9p1", "openssh": "8.9p1", "loginShell": "/bin/bash" },
+    { "name": "debian-12", "dockerfile": "fakehost/images/debian-12.Dockerfile", "tag": "fam-fakehost/debian-12:openssh-9.2p1", "openssh": "9.2p1", "loginShell": "/bin/bash" },
+    { "name": "alpine-3.24", "dockerfile": "fakehost/images/alpine-3.24.Dockerfile", "tag": "fam-fakehost/alpine-3.24:openssh-10.3p1", "openssh": "10.3p1", "loginShell": "/bin/ash" }
+  ]
+}

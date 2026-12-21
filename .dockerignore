@@ -1,0 +1,9 @@
+# Build context of the fake host images (fakehost/images/*.Dockerfile, built from the repository root):
+# only what the images copy goes into the context.
+*
+!fakehost/stub
+!fakehost/oracle
+!fakehost/images/common
+!conformance/reference
+fakehost/stub/test
+fakehost/oracle/test
