@@ -189,6 +189,6 @@ Scores: likelihood (L) and impact (I) 1-5; exposure = L × I. Status on 2026-12-
 | DP-07 | Counsel answers L-01, L-02, L-03, L-05, L-06, L-07, L-09 | E-28, M3 publish; start of US-118, US-119, US-121, E-32, E-35 | Deferred item OB-07, trigger M1 acceptance |
 | DP-09 | Claude Code public docs remain the contract (hooks, agents `--json`) | all host epics | Weekly docs check (RK-02) |
 | DP-10 | The result of SPK-51 (prompt-cache clock inputs), run by familiar-vscode; mobile adds 0.25 d (the corpus and the Kotlin port, TE-186) | US-164 (E-44) | Closed 2026-12-22: PASS (§1.3); US-164 is unblocked |
-| DP-11 | The result of SPK-53 (who typed a message, which client holds a session, an SSH attach from a second machine included), which familiar-vscode may run; linked to SPK-50, DEC-147 and RK-30 (the same attach fixtures and the same holder question) | US-053.1 labels (E-12), US-159 (E-44) | Open; the "from computer" label and the "Attached from <client>" row stay inactive until it reports |
+| DP-11 | The result of SPK-53 (who typed a message, which client holds a session, an SSH attach from a second machine included), which familiar-vscode may run; linked to SPK-50, DEC-147 and RK-30 (the same attach fixtures and the same holder question) | US-053.1 origin labels only, M2 (E-12; the rest of US-053 is not blocked), US-159 (E-44) | Open; the "from computer" label and the "Attached from <client>" row stay inactive until it reports |
 
 DP-08 is retired (Mac and Windows test hosts are resolved by the DEC-31 default); the IDs are not renumbered.
