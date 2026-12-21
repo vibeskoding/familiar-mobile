@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.core.result.getOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class StrategyRegistryTest {
@@ -45,5 +46,12 @@ class StrategyRegistryTest {
         val result = StrategyRegistry.of("fallback", listOf("a" to "1", "b" to "2", "a" to "3"))
         assertEquals(RegistryError.DuplicateKey("a"), result.errorOrNull())
         assertTrue(result is Outcome.Failure)
+    }
+
+    @Test
+    fun theKeySetIsBuiltOnceInRegistrationOrder() {
+        val registry = registry("b" to "B", "a" to "A")
+        assertEquals(listOf("b", "a"), registry.keys.toList())
+        assertSame(registry.keys, registry.keys)
     }
 }

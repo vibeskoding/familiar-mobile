@@ -32,9 +32,15 @@ public data class AgentSession(val id: SessionId, val workingDirectory: String, 
 public enum class MessageDelivery { Immediate, Queued }
 
 /** One line of a session transcript with its byte [offset] in the host file; [text] is untrusted. */
-public data class TranscriptLine(val offset: Long, val text: String) {
-    init {
-        require(offset >= 0) { "A transcript offset is never negative" }
+@ConsistentCopyVisibility
+public data class TranscriptLine private constructor(val offset: Long, val text: String) {
+    public companion object {
+        /** A line at [offset]; a negative offset from the host is a typed rejection, never an exception. */
+        public fun of(offset: Long, text: String): Outcome<TranscriptLine, HostError> = if (offset >= 0) {
+            Outcome.Success(TranscriptLine(offset, text))
+        } else {
+            Outcome.Failure(HostError.Rejected("negative transcript offset"))
+        }
     }
 }
 
@@ -86,8 +92,8 @@ public interface AgentHost {
     /** The transcript of [id]. */
     public fun transcriptSource(id: SessionId): TranscriptSource
 
-    /** The approval channel; available only while [AgentCapability.APPROVAL_HOOKS] is declared. */
-    public fun approvalChannel(): ApprovalChannel
+    /** The approval channel, or [HostError.Unsupported] while [AgentCapability.APPROVAL_HOOKS] is not declared. */
+    public fun approvalChannel(): Outcome<ApprovalChannel, HostError>
 
     /** Sends [text] to session [id]. Queued delivery needs [AgentCapability.QUEUE_MESSAGE]. */
     public suspend fun sendMessage(id: SessionId, text: String, delivery: MessageDelivery): Outcome<Unit, HostError>

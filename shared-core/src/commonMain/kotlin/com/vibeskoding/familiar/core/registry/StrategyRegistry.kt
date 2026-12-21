@@ -16,8 +16,8 @@ public class StrategyRegistry<K : Any, S : Any> private constructor(
     private val strategies: Map<K, S>,
     private val fallback: S,
 ) {
-    /** The keys that have a dedicated strategy. */
-    public val keys: Set<K> get() = strategies.keys
+    /** The keys that have a dedicated strategy: a copy made once, so a caller cannot change the registry through it. */
+    public val keys: Set<K> = strategies.keys.toSet()
 
     /** The strategy for [key], or the fallback strategy when none is registered. */
     public fun resolve(key: K): S = strategies[key] ?: fallback

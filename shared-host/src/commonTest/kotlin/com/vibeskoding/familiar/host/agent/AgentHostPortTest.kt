@@ -3,12 +3,10 @@ package com.vibeskoding.familiar.host.agent
 import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class AgentHostPortTest {
@@ -27,12 +25,8 @@ class AgentHostPortTest {
 
         override fun transcriptSource(id: SessionId): TranscriptSource = TranscriptSource { emptyFlow() }
 
-        override fun approvalChannel(): ApprovalChannel = object : ApprovalChannel {
-            override fun requests(): Flow<Outcome<ApprovalRequest, HostError>> = emptyFlow()
-
-            override suspend fun answer(requestId: String, answer: ApprovalAnswer): Outcome<Unit, HostError> =
-                Outcome.Failure(HostError.Unsupported(AgentCapability.APPROVAL_HOOKS))
-        }
+        override fun approvalChannel(): Outcome<ApprovalChannel, HostError> =
+            Outcome.Failure(HostError.Unsupported(AgentCapability.APPROVAL_HOOKS))
 
         override suspend fun sendMessage(
             id: SessionId,
@@ -68,13 +62,14 @@ class AgentHostPortTest {
         assertEquals(Outcome.Failure(HostError.Failed("gone")), host.resume(id))
         assertEquals(
             Outcome.Failure(HostError.Unsupported(AgentCapability.APPROVAL_HOOKS)),
-            host.approvalChannel().answer("r1", ApprovalAnswer.Deny),
+            host.approvalChannel(),
         )
     }
 
     @Test
-    fun aTranscriptLineRejectsANegativeOffsetAndAcceptsZero() {
-        assertEquals(0L, TranscriptLine(0L, "").offset)
-        assertFailsWith<IllegalArgumentException> { TranscriptLine(-1L, "x") }
+    fun aTranscriptLineRejectsANegativeOffsetAndAcceptsTheBoundary() {
+        assertEquals(0L, TranscriptLine.of(0L, "").getOrNull()?.offset)
+        assertEquals(Long.MAX_VALUE, TranscriptLine.of(Long.MAX_VALUE, "x").getOrNull()?.offset)
+        assertEquals(Outcome.Failure(HostError.Rejected("negative transcript offset")), TranscriptLine.of(-1L, "x"))
     }
 }

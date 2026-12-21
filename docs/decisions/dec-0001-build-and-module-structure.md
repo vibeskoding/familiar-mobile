@@ -27,6 +27,7 @@ to be ratified by the tech lead. Every version was read from the live source on 
 | 5 | Release artifact is **unsigned**; no signing config in the repository | DEC-21: CI builds, the owner signs offline | none needed |
 | 6 | Manual constructor injection stays the baseline; the architecture test rejects DI framework imports | Plan section 3.2; a DI library needs its own `dependency-evaluation` | Delete the rule and add a `dep-*.md` record |
 | 7 | Gradle logic lives in an included build `build-logic/` as convention plugins (`familiar.kmp-library`, `.quality`, `.android-*`, `.compose-stability`, `.jvm-tests`, `.root-gates`) | One place per concern instead of the same block in five modules | Inline into the module files |
+| 9 | **Exemption from TE-03:** the Gradle module id and directory `adapter-claudecode` names the agent, because `docs/plan/02-architecture.md` section 3 names the module exactly so. TE-03 is read as "no agent name in a *shipped* id": packages, classes, resource ids and strings outside the adapter stay neutral, and a check of the release APK entries and `mapping.txt` finds 0 matches for the agent name (review m2, accepted; the tech lead amends the TE-03 wording) | Rename the module and its directory to `adapter-cli`; the architecture test already treats it as the one exempt name | none |
 | 8 | Daemons exit on their own after 10 minutes idle (`org.gradle.daemon.idletimeout`) | No zombie process after a build, as engineering standard 6 asks | Remove the property |
 
 ## Known limits
