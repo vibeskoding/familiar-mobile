@@ -21,7 +21,8 @@ Needs Node 22 or newer and no package install.
 
 The Kotlin runner lives in the Gradle module `adapter-claudecode` (`src/commonTest/.../conformance/`; the folder and SHA-256
 binding is `src/jvmTest/`), because it needs both `shared-core` and the adapter. It loads every case, checks `MANIFEST.json`,
-and reports a function without a Kotlin port as skipped by name (`Ported.NOT_PORTED`), never as passed:
+and reports a function without a Kotlin port as skipped by name (`Ported.NOT_PORTED`), never as passed. The manifest check is a
+consistency check (manifest and files agree); the pin is the `corpusSha256` that familiar-vscode records for its copy:
 
 ```
 ./gradlew :adapter-claudecode:jvmTest --tests '*ConformanceCorpusTest*'

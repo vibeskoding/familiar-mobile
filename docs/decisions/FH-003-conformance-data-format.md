@@ -41,11 +41,17 @@ and the Kotlin side is written by another agent in a Gradle module that does not
   `Map`. The adapter `vsc` passes all 161 cases on the fixed checkout and fails these 5 on the 7e25a67 release.
 
 ## Kotlin runner (2026-12-22)
-Written by the backend-engineer; to be ratified by the tech lead.
+Written by the backend-engineer. Ratified by tech-lead review, 2026-12-22 (`.cache/20261222_corpus-review.md`).
 - Where: `adapter-claudecode` `commonTest` (loader, directives, manifest verifier, dispatch, runner) and `jvmTest` (folder
   reader and `MessageDigest` SHA-256). Common Kotlin has neither file access nor SHA-256, and iOS cannot run the corpus
   on this host anyway, so the platform binding is the only JVM code; the corpus folder reaches the test as the system
   property `familiar.conformance.dir`, set by Gradle from the project, and its files are task inputs.
+- The manifest check is a **consistency check**: it proves that `MANIFEST.json` and the files agree (changed, missing and unlisted
+  files, a path listed twice, a wrong `corpusSha256`). It does not pin the corpus: if a file and the manifest are both rebuilt it
+  passes. The pin is the `corpusSha256` that familiar-vscode records for its copy (TE-08).
+- Wrong types (FORMAT.md, "Wrong types", 2026-12-22): a field of the wrong JSON type reads as absent in both runners; the
+  reference no longer uses truthiness and the corpus has a case per rule. The `vsc` adapter (the real familiar-vscode functions,
+  which use truthiness) fails these cases until familiar-vscode adopts the rule.
 - JSON: a strict test-only reader (`Json.kt`, covered by `JsonReaderTest`), because the plan has no JSON library yet.
 - A corpus function without a port must be listed in `Ported.NOT_PORTED`; otherwise every case fails. Skipped cases show as
   skipped in the test report.
