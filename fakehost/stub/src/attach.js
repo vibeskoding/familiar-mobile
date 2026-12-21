@@ -55,14 +55,14 @@ async function attach(config, key, io) {
       clearTimeout(escTimer);
       escTimer = setTimeout(input.flush, ESC_TIMEOUT_MS);
     };
-    const finish = () => {
+    const finish = async () => {
       if (finished) return;
       finished = true;
       clearTimeout(escTimer);
       input.end();
-      connection.close();
       io.stdout.write(BRACKETED_PASTE_OFF);
       io.detach();
+      await connection.close(); // the worker must read every prompt we sent before we exit
       resolve();
     };
     const show = (text) => io.stdout.write(`${text}${CRLF}`);
@@ -72,18 +72,18 @@ async function attach(config, key, io) {
         dialog = m.dialog;
         ready = true;
         held.splice(0).forEach(feed);
-        if (inputEnded) return finish();
+        if (inputEnded) return void finish();
       } else if (m.t === 'output') show(m.text);
       else if (m.t === 'dialog') dialog = m.dialog;
       if (dialog && (m.t === 'dialog' || m.t === 'screen')) show(describeDialog(dialog));
       return undefined;
     });
-    connection.onClose(finish);
+    connection.onClose(() => void finish());
     io.stdout.write(`${BRACKETED_PASTE_ON}claude ${record.id}${record.name ? ` ${record.name}` : ''}${CRLF}`);
     io.onData((chunk) => (ready ? feed(chunk) : held.push(chunk)));
     io.onEnd(() => {
       inputEnded = true;
-      if (ready) finish();
+      if (ready) void finish();
     });
   });
 }

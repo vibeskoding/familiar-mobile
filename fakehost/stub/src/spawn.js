@@ -27,7 +27,7 @@ function spawnWorker(id, env = process.env) {
 }
 
 /** True when a worker accepts connections at `{dir, name}`. */
-const listening = (endpoint) => ipc.connect(endpoint).then((c) => (c.close(), true), () => false);
+const listening = (endpoint) => ipc.connect(endpoint).then((c) => c.close().then(() => true), () => false);
 
 /** Resolves when the worker of job `id` listens and has recorded its pid; rejects after READY_TIMEOUT_MS or when the worker dies. */
 async function waitReady(config, id, pid) {

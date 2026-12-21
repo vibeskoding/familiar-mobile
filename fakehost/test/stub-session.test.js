@@ -694,3 +694,23 @@ for (const event of ['PreToolUse', 'PermissionRequest']) {
     assert.equal(readJsonl(box.hookLog).some((h) => h.job === id && h.event === 'Notification'), false);
   });
 }
+
+test('prompts typed into attach after a real /cd reach the job every time, also when the input ends at once (D2)', async (t) => {
+  const box = createSandbox('attach-after-cd');
+  t.after(box.cleanup);
+  const RUNS = 20;
+  const missing = [];
+  for (let i = 0; i < RUNS; i += 1) {
+    const target = path.join(box.root, `elsewhere-${i}`);
+    fs.mkdirSync(target);
+    const id = await startJob(box, 'echo', `start ${i}`);
+    await waitState(box, id, 'done');
+    const prompt = `hello ${i}`;
+    const attached = await box.run(['attach', id], { input: `/cd ${target}\r${prompt}\r` });
+    assert.equal(attached.code, 0, attached.stderr);
+    const arrived = await waitFor(() => fs.readFileSync(box.receivedFile, 'utf8').split('\n').includes(prompt), { timeoutMs: 3000, what: prompt }).then(() => true, () => false);
+    if (!arrived) missing.push(prompt);
+    await box.run(['stop', id]);
+  }
+  assert.deepEqual(missing, [], `${missing.length} of ${RUNS} prompts never reached the job`);
+});

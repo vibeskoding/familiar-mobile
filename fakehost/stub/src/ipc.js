@@ -17,6 +17,7 @@ const path = require('path');
 
 const MAX_LINE_BYTES = 1024 * 1024;
 const CONNECT_TIMEOUT_MS = 2000;
+const CLOSE_TIMEOUT_MS = 2000;
 const DIR_MODE = 0o700;
 const SOCKET_MODE = 0o600;
 const GROUP_AND_OTHER_BITS = 0o077;
@@ -84,11 +85,32 @@ const send = (socket, message) => {
   if (!socket.destroyed) socket.write(`${JSON.stringify(message)}\n`);
 };
 
-/** The `{send, close, onMessage, onClose}` face of a connected socket. */
+/**
+ * Ends our side and resolves when the connection is closed (the peer reads everything we wrote, sees the end and closes), or after
+ * CLOSE_TIMEOUT_MS. A client that exits right after writing must wait for this: a peer that answers a message while the client is
+ * already gone gets a write error, destroys the socket and never reads the messages still queued behind the first one.
+ */
+function closeGracefully(socket) {
+  return new Promise((resolve) => {
+    if (socket.destroyed) return resolve();
+    const timer = setTimeout(() => {
+      socket.destroy();
+      resolve();
+    }, CLOSE_TIMEOUT_MS);
+    socket.once('close', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    socket.end();
+    return undefined;
+  });
+}
+
+/** The `{send, close, onMessage, onClose}` face of a connected socket; `close()` resolves when the connection is closed. */
 function wrap(socket, handlers) {
   return {
     send: (m) => send(socket, m),
-    close: () => socket.end(),
+    close: () => closeGracefully(socket),
     onMessage: (h) => handlers.message.push(h),
     onClose: (h) => handlers.close.push(h),
   };

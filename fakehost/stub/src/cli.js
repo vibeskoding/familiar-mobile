@@ -85,7 +85,7 @@ async function startWorker(ctx, record, prompt, resumed) {
 async function sendPrompt(ctx, record, prompt) {
   const connection = await ipc.connect(socketEndpointOf(ctx.config, record.id));
   connection.send({ t: 'submit', text: prompt });
-  connection.close();
+  await connection.close();
 }
 
 async function startNew(ctx, args) {

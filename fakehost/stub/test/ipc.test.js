@@ -147,3 +147,30 @@ test('the stub refuses a platform other than Linux, where the socket cannot be b
   const { fd } = ipc.openPrivateDir(path.join(scratchDir('ipc-platform'), 'run'), undefined, 'linux');
   fs.closeSync(fd);
 });
+
+test('close() resolves once the peer has read everything and closed; every message written before it was delivered (D2)', async (t) => {
+  const dir = path.join(scratchDir('ipc-graceful'), 'run');
+  const got = [];
+  const server = await ipc.listen({ dir, name: NAME }, (c) => c.onMessage((m) => { got.push(m.n); c.send({ t: 'ack', n: m.n }); }));
+  t.after(() => server.close());
+  const client = await ipc.connect({ dir, name: NAME });
+  for (let n = 0; n < 50; n += 1) client.send({ t: 'x', n });
+  await client.close();
+  assert.deepEqual(got, Array.from({ length: 50 }, (_, n) => n), 'all 50 reached the server, in order, although the client closed at once');
+  await client.close();
+});
+
+test('close() is bounded: a peer that never closes does not hold the caller beyond the close timeout (D2)', async (t) => {
+  const dir = path.join(scratchDir('ipc-bounded'), 'run');
+  const { fd, address } = ipc.openPrivateDir(dir);
+  const sockets = [];
+  const raw = require('net').createServer({ allowHalfOpen: true }, (s) => sockets.push(s));
+  await new Promise((resolve) => raw.listen(address('mute.sock'), resolve));
+  fs.closeSync(fd);
+  t.after(() => new Promise((resolve) => { sockets.forEach((x) => x.destroy()); raw.close(resolve); }));
+  const client = await ipc.connect({ dir, name: 'mute.sock' });
+  const started = Date.now();
+  await client.close();
+  const took = Date.now() - started;
+  assert.ok(took >= 1800 && took < 4000, `closed after ${took} ms`);
+});
