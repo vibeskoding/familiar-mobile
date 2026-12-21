@@ -3,6 +3,7 @@
   --sc16-zoom: 1;
   --sc16-dim: 0.65;
   --sc16-line: 1.35;
+  --sc16-key-h: 28px;
 }
 
 [data-screen="SC-16"] .fam-body {
@@ -75,9 +76,9 @@
 [data-screen="SC-16"] .sc16-cursor { outline: 1px solid var(--fam-term-cursor); outline-offset: -1px; }
 [data-screen="SC-16"] .sc16-term:focus-within .sc16-cursor { background: var(--fam-term-cursor); color: var(--fam-term-bg); outline: 0; }
 
-/* extra keys: one compact scrolling row */
-[data-screen="SC-16"] .sc16-keys { display: flex; flex-wrap: nowrap; gap: var(--fam-space-1); overflow-x: auto; overflow-y: hidden; padding: var(--fam-space-1) var(--fam-space-2); border-top: 1px solid var(--fam-border); scrollbar-width: none; }
-[data-screen="SC-16"] .sc16-keys > * { flex: none; min-width: 2.5rem; padding-inline: var(--fam-space-1); white-space: nowrap; justify-content: center; }
+/* extra keys: one row of equal cells that never scrolls; 28 dp buttons fill the row (no padding), the 48 dp hit area is their ::after */
+[data-screen="SC-16"] .sc16-keys { --fam-btn-h: var(--sc16-key-h); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--fam-space-1); padding: 0 var(--fam-space-2); border-top: 1px solid var(--fam-border); }
+[data-screen="SC-16"] .sc16-keys > * { min-width: 0; padding-inline: 0; white-space: nowrap; justify-content: center; }
 [data-screen="SC-16"] .sc16-keys [aria-pressed="true"] { background: var(--fam-tint-accent); color: var(--fam-accent); }
 
 /* ANSI palette */

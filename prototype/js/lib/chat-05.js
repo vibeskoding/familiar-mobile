@@ -2,7 +2,7 @@
  * chat-05: the session app bar shared by SC-15, SC-16 and SC-17 (owner b09-chat-screen). Call at RENDER time.
  * Redesign R1 addendum B: no tab or pill row. The view switch is two icon toggles in the app bar.
  *
- *   chat.sessionHeader(ctx, {sessionId, active?, paneTitle?, paneIcon?})
+ *   chat.sessionHeader(ctx, {sessionId, active?, paneTitle?, paneIcon?, menuItems?, menuLabel?})
  *       Draws the whole app bar and keeps it current: title + subtitle, [terminal] [files] [more].
  *       active: omit in SC-15 (the toggles follow the router); SC-16 passes 'terminal', SC-17 'files'.
  *       Session mode (SC-15 always; SC-16/17 below 840 dp, when they fill the main view):
@@ -11,8 +11,11 @@
  *         On compact widths (below 600 dp) Files moves into the more menu. At font scale >= 1.5 the title may take two lines and the
  *         subtitle is hidden (it lives in the more menu under Details).
  *       More menu, in order: [Files on compact widths,] Changes, Recent output, Approval history, Details, Session actions...
+ *       menuItems: optional function returning the screen's own more-menu items (SC-16 keeps Paste, Page up, Page down and the text
+ *         size there, not in the key row). They come first, then a rule.
  *       Pane mode (SC-16/17 from 840 dp, in the support pane): a 40 dp header with `paneIcon` + `paneTitle`
- *         (the router already draws the close button). The screen must not touch title, subtitle or actions.
+ *         (the router already draws the close button) and, only when `menuItems` is given, one overflow button named `menuLabel` that opens only those
+ *         items (the chat beside it has the session's more menu). The screen must not touch title, subtitle or actions.
  *       Answers the shell's bus events 'session:toggle-terminal' (Ctrl+`) and 'session:toggle-files' (Ctrl+Shift+E):
  *       from 840 dp the chat screen does, below 840 dp whichever screen is visible. The shell draws the drawer button.
  *   chat.toggleView(sessionId, view)  'terminal' | 'files': open it, or return to Chat when it already shows.
@@ -154,9 +157,10 @@
   }
 
   // Exactly: [Files when the bar is narrow,] Changes, Recent output, Approval history, Details, Session actions...
-  function openMoreMenu(sessionId, anchor, narrow) {
+  // `own` are the open screen's own items (SC-16: Paste, Page up, Page down, text size); they come first, then a rule.
+  function openMoreMenu(sessionId, anchor, narrow, own) {
     const sessions = Fam.lib.sessions && Fam.lib.sessions.actions;
-    const items = [];
+    const items = own && own.length ? own.concat([{ separator: true }]) : [];
     if (narrow) items.push({ label: VIEWS.files.label, icon: VIEWS.files.icon, shortcut: VIEWS.files.shortcut, onClick: () => toggleView(sessionId, 'files') });
     MORE_SCREENS.forEach((m) => items.push({ label: m.label, icon: m.icon, onClick: () => Fam.router.setSupport(m.screen, { sessionId }) }));
     items.push({ label: DETAILS_LABEL, icon: 'info', onClick: () => openDetails(sessionId) });
@@ -164,14 +168,27 @@
     Fam.ui.menu({ anchor, title: MORE_LABEL, items });
   }
 
-  function drawActions(host, sessionId) {
+  function moreButton(sessionId, narrow, menuItems) {
+    const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label: MORE_LABEL, size: BAR_ICON_PX, onClick: () => openMoreMenu(sessionId, more, narrow, menuItems && menuItems()) });
+    more.classList.add('chat05-toggle');
+    more.dataset.view = 'more';
+    return more;
+  }
+
+  // Pane header (the chat is beside it and has its own more menu): one overflow that holds only the pane screen's own items.
+  function paneMoreButton(menuItems, label) {
+    const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label, size: BAR_ICON_PX, onClick: () => Fam.ui.menu({ anchor: more, title: label, items: menuItems() }) });
+    more.classList.add('chat05-toggle');
+    more.dataset.view = 'more';
+    return more;
+  }
+
+  function drawActions(host, sessionId, menuItems) {
     const focused = host.contains(document.activeElement) ? document.activeElement.dataset.view || 'more' : null;
     const view = viewOf();
     const layout = Fam.layout.get();
     const narrow = layout.sizeClass === 'compact';
-    const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label: MORE_LABEL, size: BAR_ICON_PX, onClick: () => openMoreMenu(sessionId, more, narrow) });
-    more.classList.add('chat05-toggle');
-    more.dataset.view = 'more';
+    const more = moreButton(sessionId, narrow, menuItems);
     Fam.clear(host);
     host.append(toggleButton(sessionId, 'terminal', view === 'terminal'));
     if (!narrow) host.append(toggleButton(sessionId, 'files', view === 'files'));
@@ -208,10 +225,10 @@
       const pane = !primary && isWide();
       ctx.appbar.classList.toggle('chat05-bar--pane', pane);
       ctx.appbar.classList.toggle('chat05-bar--large-font', layout.fontScale >= LARGE_FONT_SCALE);
-      if (pane) { drawPaneTitle(ctx, titleEl, opts); Fam.clear(actionsEl); const stale = titleEl.parentElement.querySelector('.chat05-drift'); if (stale) stale.remove(); return; }
+      if (pane) { drawPaneTitle(ctx, titleEl, opts); Fam.clear(actionsEl); if (opts.menuItems) actionsEl.append(paneMoreButton(opts.menuItems, opts.menuLabel || MORE_LABEL)); const stale = titleEl.parentElement.querySelector('.chat05-drift'); if (stale) stale.remove(); return; }
       drawSessionTitle(ctx, titleEl, sessionId);
       drawDrift(ctx, titleEl, sessionId);
-      drawActions(actionsEl, sessionId);
+      drawActions(actionsEl, sessionId, opts.menuItems);
     }
 
     ctx.onLayout(draw);
