@@ -49,31 +49,26 @@ internal object KotlinLexer {
         private fun scanCode(untilClosingBrace: Boolean) {
             var depth = 0
             while (i < s.length) {
-                when {
-                    startsWith("//") -> lineComment()
-
-                    startsWith("/*") -> blockComment()
-
-                    startsWith("\"\"\"") -> rawString()
-
-                    s[i] == '"' -> string()
-
-                    s[i] == '\'' -> character()
-
-                    untilClosingBrace && s[i] == '{' -> {
-                        depth++
-                        advance()
-                    }
-
-                    untilClosingBrace && s[i] == '}' -> {
-                        if (depth == 0) return
-                        depth--
-                        advance()
-                    }
-
-                    else -> advance()
-                }
+                val c = s[i]
+                if (untilClosingBrace && c == '}' && depth == 0) return
+                if (untilClosingBrace) depth += braceDelta(c)
+                scanToken()
             }
+        }
+
+        private fun braceDelta(c: Char): Int = when (c) {
+            '{' -> 1
+            '}' -> -1
+            else -> 0
+        }
+
+        private fun scanToken() = when {
+            startsWith("//") -> lineComment()
+            startsWith("/*") -> blockComment()
+            startsWith("\"\"\"") -> rawString()
+            s[i] == '"' -> string()
+            s[i] == '\'' -> character()
+            else -> advance()
         }
 
         private fun lineComment() {
@@ -100,11 +95,8 @@ internal object KotlinLexer {
                     advance()
                 }
             }
-            comments += Comment(
-                s.substring(start + 2, (i - 2).coerceAtLeast(start + 2)),
-                startLine,
-                doc = s.startsWith("/**", start),
-            )
+            val text = s.substring(start + 2, (i - 2).coerceAtLeast(start + 2))
+            comments += Comment(text, startLine, doc = s.startsWith("/**", start))
             blank(start, i)
         }
 

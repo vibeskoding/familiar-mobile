@@ -37,8 +37,8 @@ internal object ProjectSources {
 
     private fun isTestSet(name: String): Boolean = name == "test" || name == "androidTest" || name.endsWith("Test")
 
-    private fun seedDirectories(): List<Path> {
-        val seedRoot = seed?.let { root.resolve(SEED_DIRECTORY).resolve(it) } ?: return emptyList()
+    private fun seedDirectories(name: String? = seed): List<Path> {
+        val seedRoot = name?.let { root.resolve(SEED_DIRECTORY).resolve(it) } ?: return emptyList()
         return modules.map(seedRoot::resolve).filter { it.isDirectory() }
     }
 
@@ -62,16 +62,9 @@ internal object ProjectSources {
     fun scopeOf(directories: List<Path>): KoScope =
         Konsist.scopeFromExternalDirectories(directories.filter { it.isDirectory() }.map { it.toString() })
 
-    /** Every file under a `res` directory of any source set of the modules. */
-    fun resourceFiles(): List<Path> = (
-        modules.flatMap(::resourceDirectories) + seedDirectories().map {
-            it.resolve(
-                "res",
-            )
-        }
-        )
-        .filter { it.isDirectory() }
-        .flatMap { res -> Files.walk(res).use { walk -> walk.filter { !it.isDirectory() }.toList() } }
+    /** Every regular file under the given directories (missing ones are skipped). */
+    private fun filesIn(directories: List<Path>): List<Path> = directories.filter { it.isDirectory() }
+        .flatMap { dir -> Files.walk(dir).use { walk -> walk.filter { !it.isDirectory() }.toList() } }
 
     private fun resourceDirectories(module: String): List<Path> {
         val src = root.resolve(module).resolve("src")
@@ -79,33 +72,24 @@ internal object ProjectSources {
         return Files.list(src).use { sets -> sets.toList() }.map { it.resolve("res") }
     }
 
-    /** The icon list files in each module's `icons` directory, which name every vendored icon. */
-    fun iconLists(): List<Path> = (
-        modules.map { root.resolve(it).resolve("icons") } +
-            seedDirectories().map {
-                it.resolve(
-                    "icons",
-                )
-            }
-        )
-        .filter { it.isDirectory() }
-        .flatMap { dir -> Files.list(dir).use { files -> files.filter { it.name.endsWith(".txt") }.toList() } }
+    private fun iconDirectories(): List<Path> = modules.map { root.resolve(it).resolve("icons") }
 
-    /** Resource files of the seed [seed] only, for the rule self-tests. */
-    fun resourceFilesOf(seed: String): List<Path> = modules.map {
-        root.resolve(SEED_DIRECTORY).resolve(seed).resolve(it).resolve(
-            "res",
-        )
-    }
-        .filter { it.isDirectory() }
-        .flatMap { res -> Files.walk(res).use { walk -> walk.filter { !it.isDirectory() }.toList() } }
+    private fun isIconList(path: Path): Boolean = path.name.endsWith(".txt")
 
-    /** Icon list files of the seed [seed] only, for the rule self-tests. */
-    fun iconListsOf(seed: String): List<Path> = modules.map {
-        root.resolve(SEED_DIRECTORY).resolve(seed).resolve(it).resolve(
-            "icons",
-        )
-    }
-        .filter { it.isDirectory() }
-        .flatMap { dir -> Files.list(dir).use { files -> files.filter { it.name.endsWith(".txt") }.toList() } }
+    /** Every file under a `res` directory of any source set of the modules, and of the active seed. */
+    fun resourceFiles(): List<Path> =
+        filesIn(modules.flatMap(::resourceDirectories) + seedDirectories().map { it.resolve("res") })
+
+    /** The icon list files of each module (and the active seed), which name every vendored icon. */
+    fun iconLists(): List<Path> = filesIn(iconDirectories() + seedDirectories().map { it.resolve("icons") }).filter(
+        ::isIconList,
+    )
+
+    /** Resource files of the seed [name] only, for the rule self-tests. */
+    fun resourceFilesOf(name: String): List<Path> = filesIn(seedDirectories(name).map { it.resolve("res") })
+
+    /** Icon list files of the seed [name] only, for the rule self-tests. */
+    fun iconListsOf(name: String): List<Path> = filesIn(seedDirectories(name).map { it.resolve("icons") }).filter(
+        ::isIconList,
+    )
 }
