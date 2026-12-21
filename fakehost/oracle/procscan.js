@@ -42,10 +42,15 @@ function parseUid(text) {
   return m ? Number(m[1]) : null;
 }
 
-/** `NAME=value` entries of an environ block (NUL-separated) as a Map; a cut last entry is dropped. */
-function parseEnviron(block) {
+/**
+ * `NAME=value` entries of an environ block (NUL-separated) as a Map. A block that fills `max` bytes was cut by the read cap, so its
+ * last entry may be a prefix (`FAMILIAR_RUN=r1` of `FAMILIAR_RUN=r10`): it is dropped, never matched.
+ */
+function parseEnviron(block, max = MAX_ENVIRON_BYTES) {
   const env = new Map();
-  for (const entry of block.toString('utf8').split('\0')) {
+  const entries = block.toString('utf8').split('\0');
+  if (block.length >= max) entries.pop();
+  for (const entry of entries) {
     const eq = entry.indexOf('=');
     if (eq > 0) env.set(entry.slice(0, eq), entry.slice(eq + 1));
   }
@@ -85,4 +90,4 @@ function snapshot(procRoot = '/proc') {
   return out;
 }
 
-module.exports = { snapshot, readProcess, parseStat, parseUid, parseEnviron, parseCmdline };
+module.exports = { MAX_ENVIRON_BYTES, snapshot, readProcess, parseStat, parseUid, parseEnviron, parseCmdline };

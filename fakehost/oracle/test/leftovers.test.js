@@ -188,3 +188,39 @@ test('on this machine: a marked process started with setsid is found, a process 
   const result = await scanUntilClean({ marker: mine }, 5);
   assert.deepEqual(result.leftovers, []);
 });
+
+test('findLeftovers is linear: 30,000 children of init, all marked, are classified in well under a second', () => {
+  const COUNT = 30000;
+  const table = [P(1, 0)];
+  for (let pid = 1000; pid < 1000 + COUNT; pid += 1) table.push(P(pid, 1, { environ: marked() }));
+  const started = Date.now();
+  const found = find(table);
+  const took = Date.now() - started;
+  assert.equal(found.length, COUNT);
+  assert.ok(took < 1500, `took ${took} ms (a quadratic copy of the child list takes tens of seconds)`);
+});
+
+test('the zombie scope has one default, marked, in the CLI and in findLeftovers', () => {
+  assert.equal(parseArgs(['--marker', 'A=x']).zombies, 'marked');
+  const z = P(51, 20, { state: 'Z', cmdline: '' });
+  assert.deepEqual(find([P(20, 1), z], { uid: USER }), [], 'findLeftovers: an unrelated zombie is not counted by default');
+  assert.deepEqual(pidsOf(find([P(20, 1), z], { zombies: 'all' })), [51]);
+});
+
+test('an environment cut by the read cap never matches a marker: a cut "FAMILIAR_RUN=r1" is not run r1', () => {
+  const { MAX_ENVIRON_BYTES } = require('../procscan');
+  const filler = `PAD=${'x'.repeat(MAX_ENVIRON_BYTES - 'FAMILIAR_RUN=r1'.length - 'PAD='.length - 1)}`;
+  const block = Buffer.from(`${filler}\u0000FAMILIAR_RUN=r10\u0000`).subarray(0, MAX_ENVIRON_BYTES);
+  assert.equal(block.length, MAX_ENVIRON_BYTES);
+  assert.equal(parseEnviron(block).get('FAMILIAR_RUN'), undefined, 'the cut entry is dropped');
+  assert.equal(parseEnviron(Buffer.from('A=1\u0000FAMILIAR_RUN=r1\u0000')).get('FAMILIAR_RUN'), 'r1', 'a complete block keeps its last entry');
+  assert.equal(parseEnviron(Buffer.from('A=1\u0000B=2'), 7).get('B'), undefined, 'the cap is a parameter: a block that fills it loses the last entry');
+  const root = scratchDir('procfs-cap');
+  fs.mkdirSync(path.join(root, '7'));
+  fs.writeFileSync(path.join(root, '7', 'stat'), '7 (sleep) S 1 7 7 0');
+  fs.writeFileSync(path.join(root, '7', 'status'), 'Uid:\t1000\t1000\t1000\t1000\n');
+  fs.writeFileSync(path.join(root, '7', 'environ'), Buffer.concat([Buffer.from(`${filler}\u0000FAMILIAR_RUN=r10\u0000`)]));
+  const proc = readProcess(7, root);
+  assert.equal(proc.environ.get('FAMILIAR_RUN'), undefined);
+  assert.deepEqual(find([proc], { marker: { name: 'FAMILIAR_RUN', value: 'r1' } }), [], 'run r1 does not own the process of run r10');
+});

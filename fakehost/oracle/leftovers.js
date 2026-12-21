@@ -5,8 +5,9 @@
 //      orphan that called setsid and was reparented to init;
 //   2. it is a descendant of an sshd session of the test: the sshd session that is the ancestor of a marked process, or one
 //      named by --session-pid; the session process itself counts, because a session still open after the test is a leak;
-//   3. it is a zombie (state Z) whose parent is a leftover under rules 1-2, or, with --zombies all, any zombie of the test user
-//      whose parent is not PID 1 (a parent that does not reap is a bug; use `all` in the container, where only the test runs).
+//   3. it is a zombie (state Z) whose parent is a leftover under rules 1-2 (`--zombies marked`, the default in the CLI and in
+//      `findLeftovers`), or, with `--zombies all`, any zombie of the test user whose parent is not PID 1 (a parent that does not
+//      reap is a bug; use `all` in the container, where only the test runs, as the harness does).
 // A process of another run (a different marker value) is not counted by rule 1.
 //
 //   node leftovers.js --marker FAMILIAR_RUN=<id> [--user <name> | --uid <n>] [--session-pid <pid>]... [--zombies marked|all] [--wait <s>] [--json]
@@ -44,16 +45,22 @@ function sessionRootOf(proc, byPid) {
   return root;
 }
 
-/** Pure: the leftovers among `processes`. `options = {marker: {name, value}, uid, sessionPids, selfPid}`. O(processes). */
+/** Appends `item` to the list of `key` in `map`, creating it: O(1), where copying the list on every insert is quadratic. */
+function pushTo(map, key, item) {
+  const list = map.get(key);
+  if (list) list.push(item);
+  else map.set(key, [item]);
+}
+
+/** Pure: the leftovers among `processes`. `options = {marker: {name, value}, uid, sessionPids, selfPid, zombies}`; `zombies` is `marked` (default) or `all`. O(processes). */
 function findLeftovers(processes, options) {
   const { marker, uid, sessionPids = [], selfPid, zombies = 'marked' } = options;
   const byPid = new Map(processes.map((p) => [p.pid, p]));
   const children = new Map();
-  for (const p of processes) children.set(p.ppid, [...(children.get(p.ppid) || []), p]);
+  for (const p of processes) pushTo(children, p.ppid, p);
   const reasons = new Map();
   const add = (p, reason) => {
-    if (p.pid === selfPid) return;
-    reasons.set(p.pid, [...(reasons.get(p.pid) || []), reason]);
+    if (p.pid !== selfPid) pushTo(reasons, p.pid, reason);
   };
   const ours = (p) => uid === undefined || p.uid === uid;
 
@@ -105,7 +112,7 @@ class UsageError extends Error {}
 
 /** Command-line options as `{marker, uid, sessionPids, waitS, json}`. */
 function parseArgs(argv) {
-  const out = { sessionPids: [], waitS: 0, json: false, zombies: 'all' };
+  const out = { sessionPids: [], waitS: 0, json: false, zombies: 'marked' };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
     const value = () => {
