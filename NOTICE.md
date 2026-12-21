@@ -3,7 +3,23 @@
 Familiar for Mobile is MIT-licensed, copyright Vibeskoding. The app contains, or was built with, the third-party
 material below. Licences were checked on 2026-12-21. Not legal advice.
 
+## Licence texts
+
+The full texts ship inside the app (assets `licenses/`, copied from `legal/licenses/` and this file at build time) and are
+shown by the About screen: `APACHE-2.0.txt`, `MIT-material-icon-theme.txt`, `MIT-vscode-colour-registry.txt` and `NOTICE.md`.
+
 ## Shipped in the app
+
+### Libraries (Apache License 2.0, `APACHE-2.0.txt`)
+Resolved from the release runtime classpath of `androidApp` on 2026-12-21.
+
+| Artifacts | Owner |
+|---|---|
+| AndroidX: activity, annotation, arch.core, autofill, collection, compose (animation, foundation, runtime, ui and their `-android`, geometry, graphics, text, unit, util), concurrent, core, customview, emoji2, graphics, interpolator, lifecycle, navigationevent, profileinstaller, savedstate, startup, tracing, versionedparcelable, window | Google LLC / The Android Open Source Project |
+| Kotlin standard library (`org.jetbrains.kotlin:kotlin-stdlib`), `org.jetbrains:annotations` | JetBrains s.r.o. |
+| kotlinx-coroutines (core, android) | JetBrains s.r.o. and contributors |
+| `org.jspecify:jspecify` | JSpecify authors |
+| `com.google.guava:listenablefuture` | Google LLC |
 
 ### Material Symbols (UI icons)
 - Source: `@material-symbols/svg-400` 0.51.0, Outlined style, weight 400 (https://github.com/marella/material-symbols;
