@@ -17,19 +17,37 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Proves the guards of TE-120 on a device: a seeded main-thread read and a seeded leaked closable are each reported,
- * and the clean variants are not. If a guard stops working, the seeded cases turn red.
+ * and the clean variants are not. StrictMode reports after the violating message finishes, so every positive case waits
+ * on a latch that the recorder counts down; none of them races the report.
  */
 @RunWith(AndroidJUnit4::class)
 class DebugGuardsTest {
     private val seen = ConcurrentLinkedQueue<Throwable>()
+    private val reported = CountDownLatch(1)
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
     /** StrictMode thread policies are per thread, so the recorder is installed on the main thread. */
-    private fun record() = instrumentation.runOnMainSync { DebugGuards.install(GuardReaction.Record { seen.add(it) }) }
+    private fun record() = instrumentation.runOnMainSync {
+        DebugGuards.install(
+            GuardReaction.Record {
+                seen.add(it)
+                reported.countDown()
+            },
+        )
+    }
 
     @After
     fun restoreCrashOnViolation() = instrumentation.runOnMainSync { DebugGuards.install(GuardReaction.Crash) }
+
+    private fun awaitReport(): Boolean = reported.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+
+    /** Returns once every message that was queued on the main thread before this call has finished. */
+    private fun awaitMainThreadIdle() {
+        val idle = CountDownLatch(1)
+        Handler(Looper.getMainLooper()).post { idle.countDown() }
+        assertTrue("the main thread did not become idle", idle.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+    }
 
     // reason: a leaked closable is reported only when the garbage collector finalizes it, so the test must force that.
     @Suppress("ExplicitGarbageCollectionCall")
@@ -38,35 +56,24 @@ class DebugGuardsTest {
         Runtime.getRuntime().runFinalization()
     }
 
-    private fun readOnMainThread(file: File) {
-        val done = CountDownLatch(1)
-        Handler(Looper.getMainLooper()).post {
-            check(file.readText().isNotEmpty())
-            done.countDown()
-        }
-        assertTrue("the main thread did not finish", done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
-    }
-
-    private fun readOnBackgroundThread(file: File) {
-        val worker = Thread { check(file.readText().isNotEmpty()) }
-        worker.start()
-        worker.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
-    }
-
     @Test
     fun aSeededMainThreadReadIsReported() {
         val file = File(context.filesDir, "seeded-main-thread-read.txt").apply { writeText("seed") }
         record()
-        readOnMainThread(file)
+        Handler(Looper.getMainLooper()).post { check(file.readText().isNotEmpty()) }
+        val reportedInTime = awaitReport()
         file.delete()
-        assertFalse("the seeded main-thread read went unnoticed", seen.isEmpty())
+        assertTrue("the seeded main-thread read went unnoticed", reportedInTime)
     }
 
     @Test
     fun aBackgroundReadIsNotReported() {
         val file = File(context.filesDir, "clean-background-read.txt").apply { writeText("clean") }
         record()
-        readOnBackgroundThread(file)
+        val worker = Thread { check(file.readText().isNotEmpty()) }
+        worker.start()
+        worker.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
+        awaitMainThreadIdle()
         file.delete()
         assertTrue("StrictMode reported: $seen", seen.isEmpty())
     }
@@ -77,7 +84,7 @@ class DebugGuardsTest {
         record()
         FileInputStream(file)
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS)
-        while (seen.isEmpty() && System.nanoTime() < deadline) {
+        while (!reported.await(POLL_MILLIS, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) {
             forceFinalization()
         }
         file.delete()
@@ -88,13 +95,15 @@ class DebugGuardsTest {
     fun aClosedStreamIsNotReported() {
         val file = File(context.cacheDir, "clean-closed.txt").apply { writeText("clean") }
         record()
-        FileInputStream(file).use { it.read() }
+        FileInputStream(file).use { check(it.read() >= 0) }
         forceFinalization()
+        awaitMainThreadIdle()
         file.delete()
         assertTrue("StrictMode reported: $seen", seen.isEmpty())
     }
 
     private companion object {
         const val TIMEOUT_SECONDS = 10L
+        const val POLL_MILLIS = 100L
     }
 }
