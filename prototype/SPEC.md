@@ -754,7 +754,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     background and `aria-pressed="true"`; no labels; tooltip and accessible name carry them ("Terminal (Ctrl+`)",
     "Files (Ctrl+Shift+E)").
   - **⋮ menu**, in this order, each with an icon: Changes (SC-62), Recent output (SC-60), Approval history (SC-61),
-    Details, then "Session actions…" which opens SC-19. Nothing else.
+    Details, then "Session actions…" which opens SC-19. Nothing else. **In the terminal view** (SC-16) the menu starts with Paste, Page up, Page down,
+    Larger text and Smaller text, then a rule, then the items above.
   - The same session app bar component serves SC-15, SC-16 and SC-17 whenever they fill main, so the toggles never move.
     Old routes `session/:id/terminal` and `session/:id/files` still land in the same states.
   - The support pane has its own 48 dp header (from 840 dp): an icon, the title, and × — nothing else.
@@ -875,8 +876,14 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   "Open Agent View in Terminal" (agent-view mode).
 - Content: **full-bleed** fake terminal: no card border, frame or rails; fake programs print plain lines; the input is one
   `›` line; hints are dim output lines, not bordered regions. Monospace, 80×24 default, resizes columns to width (a
-  "120 × 32" size badge for 1 s on resize), scrollback, extra-keys row (Esc, Tab, Ctrl, ↑ ↓ ← →, Shift+Tab, PgUp, PgDn;
-  hidden when the panel's "Hardware keyboard" toggle is on, LS-21); "Back to chat" chip when the switch was automatic.
+  "120 × 32" size badge for 1 s on resize), scrollback, **extra-keys row** (owner feedback 2026-12-22: 8 text keys that fit one row without
+  scrolling: Esc, Tab, ⇧Tab, Ctrl, ↑ ↓ ← →; 28 dp buttons in a 29 dp row with the 48 dp hit area, no icons; hidden when the panel's "Hardware
+  keyboard" toggle is on, LS-21); "Back to chat" chip when the switch was automatic.
+  **Icon budget (owner feedback 2026-12-22 "masih terlalu boros"; asserted per preset by C-041-T1): at most three icon buttons plus one overflow ⋮
+  in the terminal view's chrome at every size** (compact: Back, Terminal toggle, ⋮; medium: Back, Terminal, Files, ⋮; from 840 dp the pane header:
+  close ×, ⋮). The keys that left the row (Paste, Page up, Page down, Larger text Ctrl+=, Smaller text Ctrl+-) are the first items of that ⋮ menu
+  (from 840 dp the pane's own ⋮, named "Terminal options", holds only them); the old zoom icons and the PgUp, PgDn and Paste keys are gone from the row.
+  Extra-keys row 41 dp -> 29 dp: +12 dp of terminal in every preset that shows it at the bottom.
   Password prompt mode (US-042): when the fake output ends with "password:", the input row shows "Password mode: input
   hidden, not saved" and characters echo as nothing. Colours: `--fam-term-*`.
 - Entry: the `[>_]` toggle in the session app bar (Ctrl+`), not a tab. Route `session/:id/terminal` lands here.
@@ -1174,8 +1181,17 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   git-ignored entries shown dimmed (`--fam-git-ignored`); protected files (`.env`, keys) keep the `lock` icon and never
   open (US-066).
 - Rows: 32 dp, a 16 px icon and a 14 px name on one line with an ellipsis; no size or time on the row (they live in
-  long-press / ⋮ › Details and in the preview). Icons come from `Fam.icons.file(name, {folder, open})`, the Material Icon
-  Theme (MIT), coloured by family; folders `folder` / `folder_open`. Symlinks show `file-symlink-file` + "→
+  long-press / ⋮ › Details and in the preview). Icons come from `Fam.icons.file(name, {folder, open})`, the **actual SVGs of the Material Icon
+  Theme** (MIT, `material-icon-theme` 5.41.0; owner feedback 2026-12-22: not look-alikes). The lookup is the theme's own: whole file name (lower case),
+  then the longest extension (`a.test.ts` tries `test.ts`, then `ts`), then the default file icon; folders by lower-case name with the open
+  variant when expanded (`src`, `docs`, `test(s)`, `node_modules`, `.git`, `.github`, `.vscode`, `config`, `assets`, ... 106 names), else the default
+  folder. 288 SVGs are vendored (162 extensions, 73 file names, 106 folder names; `tools/gen-file-icons.js` copies them from the package; NOTICE.md
+  1b). An icon with a light-theme variant draws both and CSS shows the one for the app theme (toml, jinja, ...). **Fallback**: an unknown name gets
+  `file`, an unknown folder `folder`. **Not vendored on purpose**: icons of AI vendors and spark or star shapes (`folder-claude`, gemini, copilot,
+  openai ...): such names fall back to the default. **State glyphs keep Material Symbols**: protected `lock`, unreadable `lock`, symlink
+  `file-symlink-file`. **Same icon everywhere a file or folder appears**: Explorer, quick open (and its recent files), mention picker, changes list,
+  system file picker, breadcrumbs (folder icons), archive contents, chat path chips, tool rows, diff heads, image chips, composer attachment chips.
+  App UI icons stay Material Symbols. Symlinks show `file-symlink-file` + "→
   ../atlas-api/shared". Row tap opens the preview; long-press = file menu (Copy path, Mention in chat, Save to phone,
   Details).
 - **Git decorations** (VS Code colour registry values, MIT; badge = a right-aligned 11 px letter in the same colour):
@@ -1297,8 +1313,8 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 **SC-39 · Settings · S · M1 · proto-system**
 - Stories: US-078, US-055 (channels), US-057 (background policy), US-071 (lock), US-072, US-073 (update options),
   US-082, US-105 (M3 language), US-107 (M3 beta channel), US-109 (M3 one updater), parity settings (§C.3).
-- Categories (L at E/L; one list with sub-pages at C/M): **Appearance** (theme System/Light/Dark; text size note
-  "Follows your phone's font size") · **Sessions** (sort, group by, archive after N days 0–365 with "0 = never",
+- Categories (L at E/L; one list with sub-pages at C/M): **Appearance** (theme System/Light/Dark; **Code theme** row, value = current theme, opens
+  SC-99; text size note "Follows your phone's font size") · **Sessions** (sort, group by, archive after N days 0–365 with "0 = never",
   "Ask before moving a session that is running", "Notify when a session needs you") · **Background connection**
   (While sessions run + 10 min (default) · Always · Only while the app is open; each with battery note) ·
   **Notifications** (channels list as on Android: Needs you, Finished, Failed or stopped, Connection, Background
@@ -1329,6 +1345,23 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 - Stories: US-108. Prefilled title, environment block (app version, Android level, device class), body cap 6,000
   characters with counter (P-15), "Opens the issue page in your browser; nothing is sent from the app." **Open issue
   page** (simulated: shows a toast "Would open the browser").
+
+**SC-99 · Code theme · Sh · M1 · frontend (owner feedback 2026-12-22)**
+- Purpose: choose the syntax colours of the code viewer, diffs, Markdown and tree views, editors and chat code blocks (palette and rules: §D.1 "Code themes").
+  Stories: US-078 (Appearance setting), US-060 (code viewer). Entry: **Settings › Appearance › Code theme** (a row, value = the current theme) and the code
+  viewer's ⋮ › **Code theme** (shown for files drawn with the code palette: code, diff, log, Markdown, JSON/YAML/TOML/XML, HTML, SVG, notebook; none for a
+  spreadsheet, image, PDF or binary).
+- A **picker** (`Fam.ui.pickerBody`, §0.6): a centred popup modal at every size, 8 px corners, filter field "Find a theme", one-line rows, footer **Done**.
+  From the top: a **live preview** (4 lines of TypeScript and a 2-line diff, drawn by the same renderers as the app, with the theme name, its mode and a
+  note when colours were adjusted for contrast) · the switch **Follow app light and dark** (on) · the rows.
+- Rows (each with a leading icon and a 4-colour swatch on the theme's own background): on, one per **family** (16) with "Light · Dark", "Dark only" or
+  "Light only" and "· N styles"; off, section "Light themes" then "Dark themes" with every **variant** (40). A tap applies at once (the app behind
+  changes) and the picker stays open; the preview follows the highlighted row (pointer, focus, arrow keys), else the current theme; the check mark is the
+  current choice. Typing filters by name.
+- States: std; no match "No matches". There is no loading, offline or error state (local setting).
+- Keyboard: ↓ from the filter enters the list, arrows / Home / End / letter move, Enter or Space picks, Esc closes. Screen reader: rows are `menuitemradio`
+  with the family or variant name and mode; picking announces "Code theme: <name>".
+- Layout: dialog at C / M / E / L.
 
 **SC-40 · Update available / What's new · Sh · M1 · proto-system**
 - Stories: US-073, US-075, US-076, US-077 (security release cannot be skipped), US-109 (M3).
@@ -1435,8 +1468,9 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 | SC-44..SC-48 | 5 | = N-01..N-05 of `ux.md` |
 | SC-49..SC-84 | 36 | new: parity views and flows, missing story surfaces, simulated system surfaces |
 | SC-85 | 1 | new in R1 (brief §15 K3); rebuilt in R2 as the **Agents panel** (brief §30) |
+| SC-99 | 1 | **new 2026-12-22**: Code theme picker (owner feedback; slot recorded in LIB-CLAIMS) |
 | SC-86..SC-98 | 13 | new in R2: Bookmarks, Export session, Context window usage, MCP servers, Plugins, Hooks, Instructions and memory, Output style, Permission rules, Sandbox, Usage, Status, Workflow run (brief §25, §30, §31) |
-| **Total** | **98** | IDs are final; new screens take SC-99+ (SC-99 is a reserved placeholder file with no screen) and are announced to `proto-shell` and `proto-spec` |
+| **Total** | **99** | IDs are final; new screens take SC-100+ and are announced to `proto-shell` and `proto-spec` |
 
 Redirects and folded screens (R1): **SC-10** Projects, **SC-49** Background and **SC-50** Archived are redirects to SC-09
 (brief §1); **SC-51** Search is the inline field of SC-09. **SC-01..SC-08** are the steps of one wizard (brief §13). SC-16
@@ -1725,15 +1759,35 @@ Our own tokens (not from VS Code; neutral, no terracotta or cream):
 | keyword | `#0000FF` | `#569CD6` |
 | control | `#AF00DB` | `#C586C0` |
 | string | `#A31515` | `#CE9178` |
-| number | `#098658` | `#B5CEA8` |
+| number | `#087E53` (was `#098658`, 4.33:1; owner feedback 2026-12-22) | `#B5CEA8` |
 | comment | `#008000` | `#6A9955` |
 | function | `#795E26` | `#DCDCAA` |
-| type / class | `#267F99` | `#4EC9B0` |
+| type / class | `#247790` (was `#267F99`, 4.32:1) | `#4EC9B0` |
 | variable / property | `#001080` | `#9CDCFE` |
 | tag | `#800000` | `#569CD6` |
 | attribute | `#E50000` | `#9CDCFE` |
 | punctuation / plain | `#000000` | `#D4D4D4` |
 | code background | `#F8F8F8` | `#1E1E1E` |
+
+**Code themes (owner feedback 2026-12-22; SC-99).** The table above is the **default look** (VS Code Light+ in a light app, Dark+ in a dark one);
+every colour reaches 4.5:1 on the code background (light: number 4.80, type 4.80). **Settings › Appearance › Code theme** and the code viewer's ⋮ › Code theme open
+SC-99, which switches all `--fam-code-*` roles (plus `--fam-code-muted`, line numbers and labels on the code background, and `--fam-code-hover`, a
+hover or hunk-header tint) for the code viewer, JSON/YAML trees, Markdown code, diffs, editors and chat code blocks. **16 families, 40 variants**,
+every one with an MIT or Apache-2.0 licence (list and licence texts: NOTICE.md 5): VS Code (Light+, Dark+), GitHub (Light, Light high contrast, Dark, Dark
+dimmed, Dark high contrast), One (Atom One Light, One Dark), Dracula (Dracula, Soft), Monokai, Solarized (Light, Dark), Nord, Tokyo Night,
+Catppuccin (Latte, Mocha, Macchiato, Frappé), Gruvbox (Light, Dark), Material (Lighter, Default, Darker, Ocean, Palenight), Night Owl (Light Owl,
+Night Owl), Ayu (Light, Dark, Mirage), Rosé Pine (Dawn, Rosé Pine, Moon), Everforest (Light, Dark), Vitesse (Light, Dark, Black). A theme is reduced to
+its colours (background, text, keyword, control, string, number, comment, function, type, variable, tag, attribute, diff tints), each taken from the
+theme's own TextMate rule for that scope. **Follow app light and dark** (default on): the family's first variant of the app's mode is used (GitHub:
+Light / Dark; Catppuccin: Latte / Mocha; Material: Lighter / Default; Ayu: Light / Dark; Rosé Pine: Dawn / Rosé Pine); a family with one mode
+(Dracula, Monokai, Nord, Tokyo Night) keeps it in both app modes. Off: every variant is listed (light themes, then dark) and the picked one is fixed.
+Stored in `settings.codeTheme` (family), `settings.codeThemeFollow` and `settings.codeThemeVariant`. **Contrast**: a colour below 4.5:1 on the theme's
+background is moved along its lightness (hue and saturation kept) to 4.8:1 and the original stays in the data (`adjusted`); `text` also passes
+on the diff line and word tints, and `comment` (the muted colour) on the line tints and the hover tint. 120 of 440 role colours are adjusted
+(every theme at least 4.55:1 on its background); themes with no adjusted role: GitHub Light high contrast, GitHub Dark high contrast and Catppuccin
+Mocha; the most adjusted: Solarized Light and Everforest Light (10 each), Material Lighter and Ayu Light (9). Syntax colours inside a 20 % word-level
+diff tint (on top of the 10 % line tint) fall to 2.9-4.9:1 depending on the theme (VS Code Light+ 3.2); that tint is reported, not enforced. A scan of every variant in both app modes over the code viewer, Markdown, diff,
+JSON tree, chat code block and diff and the picker preview found 0 of 261,353 text nodes below 4.5:1.
 
 ### D.2 State bullets and the ring rule
 - Bullet = a state glyph (filled dot, ring, spinner; shapes unchanged by the Material swap, brief §23 R4) in the state token
@@ -1766,8 +1820,8 @@ callers change nothing. Mapping examples fixed by the brief: `trash` → `delete
 `notifications`, `history` → `history`, `archive` → `archive`, `rocket` → `rocket_launch`, `unlock` → `lock_open`,
 `hubot` → `smart_toy`, quote → `format_quote`. State bullets keep their shapes. **Forbidden**: sparkle, star, asterisk and
 `auto_awesome`. **File and folder icons** are the **Material Icon Theme** (MIT, the set the owner uses in VS Code), a vendored
-subset behind one helper, `Fam.icons.file(name, {folder, open})`, used by the Explorer, previews, chat file mentions, quick
-open and the folder picker. NOTICE.md lists Material Symbols (Apache-2.0) and Material Icon Theme (MIT); the codicons notice
+subset (288 unmodified SVGs, `material-icon-theme` 5.41.0) behind one helper, `Fam.icons.file(name, {folder, open})`, used by the Explorer, previews,
+chat file mentions and chips, quick open, the folder picker, breadcrumbs and the system file picker (see SC-29). NOTICE.md lists Material Symbols (Apache-2.0) and Material Icon Theme (MIT); the codicons notice
 stays only if any codicon remains. Dependency choice recorded in the brief: Material Symbols beat Lucide (ISC) and Phosphor
 (MIT).
 
@@ -2274,12 +2328,12 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 | **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98 | 21 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
 | **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79 | 15 |
-| **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84 | 32 |
-| **Total** | | **98** |
+| **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-99 | 33 |
+| **Total** | | **99** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin
-redirects; SC-99 is a reserved placeholder file with no screen. The R2 screens have builders `b20` (Command menu, Bookmarks,
+redirects; SC-99 (2026-12-22) is the Code theme picker. The R2 screens have builders `b20` (Command menu, Bookmarks,
 Export) and `b21` (agent configuration), per the file headers.
 
 Notes for splitting into many builders (waves of 20):
