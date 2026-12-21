@@ -6,10 +6,16 @@
  *   bookmarks.remove(sessionId, entryId)
  *   bookmarks.list(sessionId?)           -> [{sessionId, entryId, savedAt}] newest first; one session when an id is given.
  *   bookmarks.resolve(bookmark)          -> {bookmark, session, entry} | null   (null when the transcript no longer has it)
+ *   bookmarks.rows(sessionId?)           -> [{bookmark, session|null, entry|null, line, available}] newest first, one session when an id is
+ *                                           given. Nothing but {sessionId, entryId, savedAt} is stored (DEC-109): `line` is resolved from the
+ *                                           transcript, "" when the response is gone (available false), session null when the session is gone.
+ *   bookmarks.restore(bookmark)          re-inserts a removed bookmark with its original savedAt (the Undo of SC-86).
+ *   bookmarks.stampOf(ts)                "hh:mm" today, "yyyy-mm-dd hh:mm" on another day.
+ *   bookmarks.open(sessionId, entryId)   opens the session and scrolls to the response (store flag `ui.chatJump`, read by SC-15).
  *   bookmarks.firstLine(text)            -> first non-empty line, trimmed and shortened.
  *   bookmarks.exportText(sessionId)      -> plain-text transcript of the session.
  *   bookmarks.exportName(sessionId)      -> file name "<title>-YYYYMMDD.md".
- *   cmdSheet.mount(ctx, {icon, title})   -> {list}  picker-style body for SC-86 / SC-87 (title row with a back button when ctx.params.from is SC-22).
+ *   cmdSheet.mount(ctx, {icon, title, trailing?}) -> {list}  picker-style body for SC-86 / SC-87 (title row with a back button when ctx.params.from is SC-22).
  *
  * Store path: `bookmarks` (array). Subscribe to it to refresh a bookmark icon.
  * Complexity: toggle, has, remove O(b) in the number of bookmarks; list O(b log b); exportText O(transcript).
@@ -57,9 +63,36 @@
     return entry ? { bookmark, session: sessionOf(bookmark.sessionId), entry } : null;
   }
 
+  /** Re-inserts a removed bookmark; a bookmark that is already saved stays as it is. O(b log b). */
+  function restore(bookmark) {
+    if (has(bookmark.sessionId, bookmark.entryId)) return;
+    Fam.store.set(PATH, all().concat([{ sessionId: bookmark.sessionId, entryId: bookmark.entryId, savedAt: bookmark.savedAt }]).sort((a, b) => b.savedAt - a.savedAt).slice(0, MAX_BOOKMARKS));
+  }
+
+  const sameDay = (a, b) => Fam.format.date(a) === Fam.format.date(b);
+  const stampOf = (ts) => (sameDay(ts, Fam.clock.now()) ? Fam.format.time(ts) : Fam.format.dateTime(ts));
+
   function firstLine(text) {
     const line = String(text || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) || '';
     return Fam.text.truncate(Fam.text.safe(line.replace(/^[#>*\-\s]+/, '')), FIRST_LINE_CHARS);
+  }
+
+  /** The rows of the bookmark list. O(b * transcript) with one pass per bookmarked session. */
+  function rows(sessionId) {
+    const entriesOf = new Map();
+    const entryFor = (b) => {
+      if (!entriesOf.has(b.sessionId)) entriesOf.set(b.sessionId, new Map(transcriptOf(b.sessionId).map((e) => [e.id, e])));
+      return entriesOf.get(b.sessionId).get(b.entryId) || null;
+    };
+    return list(sessionId).map((bookmark) => {
+      const entry = entryFor(bookmark);
+      return { bookmark, session: sessionOf(bookmark.sessionId), entry, line: entry ? firstLine(entry.text) : '', available: Boolean(entry) };
+    });
+  }
+
+  function open(sessionId, entryId) {
+    Fam.store.set('ui.chatJump', { sessionId, entryId });
+    Fam.router.go('#/session/' + sessionId + '/chat');
   }
 
   function toolLine(entry) {
@@ -100,11 +133,31 @@
       : null;
     const list = h('div', { class: 'fam-picker__list chat15-host' });
     ctx.body.append(h('div', { class: 'fam-picker' },
-      h('div', { class: 'fam-picker__title chat15-title' }, back, Fam.icon(spec.icon, { size: 16 }), h('span', null, spec.title)), list));
+      h('div', { class: 'fam-picker__title chat15-title' }, back, Fam.icon(spec.icon, { size: 16 }), h('span', null, spec.title), spec.trailing ? h('span', { class: 'chat15-title__end' }, spec.trailing) : null), list));
     ctx.setTitle(spec.title);
     return { list };
   }
 
-  Fam.lib.chat.bookmarks = { toggle, has, remove, list, resolve, firstLine, exportText, exportName };
+  // Seed: four saved responses across sessions (newest first in the list) and one whose response is gone, so SC-86 shows every row kind.
+  const SEED_MINUTE_MS = 60000;
+  const SEED_HOUR_MS = 60 * SEED_MINUTE_MS;
+  const SEED_DAY_MS = 24 * SEED_HOUR_MS;
+  Fam.data.extend('bookmarks', [
+    { sessionId: 's13', entryId: 'e-tbl-a1', savedAt: Fam.data.base - 25 * SEED_MINUTE_MS },
+    { sessionId: 's12', entryId: 'e53', savedAt: Fam.data.base - 3 * SEED_HOUR_MS },
+    { sessionId: 's08', entryId: 'e48', savedAt: Fam.data.base - 2 * SEED_DAY_MS },
+    { sessionId: 's09', entryId: 'e-gone-1', savedAt: Fam.data.base - 4 * SEED_DAY_MS },
+  ]);
+
+  // The glyph of the sidebar entry (Material Symbols "bookmarks", Outlined 400, Apache-2.0, same source as core/icons-data.js). Added here at load
+  // because that file is generated and shared; a regeneration that lists the name makes this block redundant. Callers use Fam.icon('bookmarks').
+  const BOOKMARKS_GLYPH = '<path d="M160-80v-581q0-24.75 17.63-42.38Q195.25-721 220-721h360q24.75 0 42.38 17.62Q640-685.75 640-661v581L400-199 160-80Zm60-97 180-89 180 89v-484H220v484Zm520-62v-582H284v-60h456q24.75 0 42.38 17.62Q800-845.75 800-821v582h-60ZM220-661h360-360Z"/>';
+  const GLYPH_BOX = '0 -960 960 960';
+  if (Fam.iconData && !Fam.iconData.bookmarks) {
+    Fam.iconData = Object.freeze(Object.assign({}, Fam.iconData, { bookmarks: BOOKMARKS_GLYPH }));
+    Fam.iconBox = Object.freeze(Object.assign({}, Fam.iconBox, { bookmarks: GLYPH_BOX }));
+  }
+
+  Fam.lib.chat.bookmarks = { toggle, has, remove, restore, list, rows, resolve, stampOf, open, firstLine, exportText, exportName };
   Fam.lib.chat.cmdSheet = { mount: mountSheet };
 }(window.Fam = window.Fam || {}));

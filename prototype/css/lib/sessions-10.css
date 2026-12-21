@@ -425,3 +425,12 @@
 .fam-sb__search .fam-sb__clear::before { width: 1.75rem; height: 1.75rem; }
 .fam-sb__search .fam-sb__clear[hidden] { display: none; }
 .fam-sb__search:has(.fam-sb__clear:not([hidden])) .fam-sb__kbd { display: none; }
+
+/* ---- Bookmarks control (owner feedback 2026-12-22 #3): icon + muted count. Header (compact home and drawer), search row (sidebar), rail. ---- */
+.fam-sb__act-bookmarks, .fam-sb__tool-bookmarks { display: none; }
+.fam-sb[data-mode="home"] .fam-sb__act-bookmarks, .fam-sb[data-mode="drawer"] .fam-sb__act-bookmarks, .fam-sb[data-mode="permanent"] .fam-sb__tool-bookmarks { display: inline-flex; }
+.fam-sb__bm { width: auto; min-width: 2rem; gap: 2px; padding-inline: var(--fam-space-1); }
+.fam-sb__bmcount { color: var(--fam-fg-muted); font-size: var(--fam-text-xs); font-variant-numeric: tabular-nums; line-height: 1; }
+.fam-sb__bmcount[hidden] { display: none; }
+.fam-sb__rail .fam-sb__bm { width: 2rem; }
+.fam-sb__rail .fam-sb__bmcount { position: absolute; top: 2px; inset-inline-end: 2px; }

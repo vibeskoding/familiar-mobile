@@ -11,7 +11,7 @@
    *       opts   {variant?: 'sidebar'|'drawer'|'home' (fallback when no data-sidebar-mode ancestor),
    *               selectedId?(): id (default Fam.router.selection().sessionId),
    *               onOpen(s) (default Fam.router.show('SC-15')), onReview(s) (default onOpen), onMenu(s, rowEl),
-   *               onNewSession(), onComputers(), onSettings(), onClose() (drawer),
+   *               onNewSession(), onComputers(), onSettings(), onBookmarks() (the global list, SC-86), onClose() (drawer),
    *               onRefresh(): the View menu's Refresh entry; menuItems(): [{label, icon, onClick}] appended after it,
    *               onOpenHit(s, hit) (default: store ui.chatJump {sessionId, entryId, at}, then onOpen),
    *               rowOptions?(s, section) -> extra row opts (e.g. {ask}), states?: {view} (read at render time, by reference)}
@@ -46,6 +46,8 @@
   const ICON_SIZE = 16;
   const ARCHIVED_ID = 'archived';
   const BATCH_SCREEN = 'SC-59';
+  const BOOKMARKS_SCREEN = 'SC-86';
+  const BOOKMARKS_PATH = 'bookmarks';
   const SECTION_LABEL = Object.freeze({ 'needs-you': 'Needs you', working: 'Working', recent: 'Recent' });
   const CONNECTED = 'connected';
   const MS_PER_SECOND = 1000;
@@ -258,6 +260,23 @@
     return b;
   }
 
+  // The Bookmarks control (owner feedback 2026-12-22 #3): an icon button with a muted count, in the header (compact and drawer), in the
+  // search row (sidebar) and in the rail. It opens the global list (SC-86). The accessible name carries the count.
+  function bookmarksButton(onClick, extraClass) {
+    const count = h('span', { class: 'fam-sb__bmcount', 'aria-hidden': 'true' });
+    const button = iconBtn('bookmarks', 'Bookmarks', onClick, extraClass);
+    button.classList.add('fam-sb__bm');
+    button.append(count);
+    const paint = (list) => {
+      const n = Array.isArray(list) ? list.length : 0;
+      count.textContent = n ? String(n) : '';
+      count.hidden = n === 0;
+      button.setAttribute('aria-label', n ? 'Bookmarks, ' + n + ' saved' : 'Bookmarks');
+    };
+    paint(Fam.store.get(BOOKMARKS_PATH));
+    return { button, paint };
+  }
+
   function batchParams(sec, anchor) {
     return {
       scope: 'section', section: sec.kind, label: sec.title, sessionIds: sec.sessions.map(L.keyOf).join(','),
@@ -305,6 +324,7 @@
       computers: o.onComputers || (() => Fam.router.show('SC-37')),
       settings: o.onSettings || (() => Fam.router.show('SC-39')),
       close: o.onClose || (() => Fam.shell.sidebar.closeDrawer()),
+      bookmarks: o.onBookmarks || (() => Fam.ui.open(BOOKMARKS_SCREEN, {})),
       refresh: o.onRefresh,
       menuItems: o.menuItems,
       selectedId: o.selectedId || (() => (Fam.router.selection() || {}).sessionId || ''),
@@ -343,6 +363,7 @@
       { label: 'Sort…', icon: 'list-ordered', onClick: () => Fam.ui.open('SC-52', {}) },
       { label: 'Groups…', icon: 'group-by-ref-type', onClick: () => Fam.ui.open('SC-53', {}) },
       { label: 'Restore deleted session…', icon: 'discard', onClick: () => Fam.router.push('SC-57') },
+      { label: 'Bookmarks', icon: 'bookmarks', onClick: () => Fam.ui.open(BOOKMARKS_SCREEN, {}) },
     ].concat(refresh, hooks.menuItems ? hooks.menuItems() : [], [
       { separator: true },
       { label: 'Computers', icon: 'vm', onClick: () => hooks.computers() },
@@ -404,12 +425,16 @@
     // The View button sits at the end of the field, so the search row keeps its height.
     search.pill.append(iconBtn('filter', 'View: group and filter', (e) => { e.preventDefault(); openViewMenu(e.currentTarget); }, 'fam-sb__view'));
 
+    const openBookmarks = () => { hooks.bookmarks(); if (root.dataset.mode === 'drawer') hooks.close(); };
+    const bm = { header: bookmarksButton(openBookmarks, 'fam-sb__act-bookmarks'), tool: bookmarksButton(openBookmarks, 'fam-sb__tool-bookmarks'), rail: bookmarksButton(() => { Fam.ui.open(BOOKMARKS_SCREEN, {}); }, 'fam-sb__rail-bookmarks') };
+
     // Compact: one 48 dp row (mark, computer, search icon, menu); searching swaps it for [back] [field] [view].
     // Sidebar: a 44 dp row (mark, name, computer, new, collapse) and a 36 dp row (field, view).
     const header = h('header', { class: 'fam-sb__header' },
       h('div', { class: 'fam-sb__brand' }, Fam.appMark(20), h('span', { class: 'fam-sb__word' }, 'Familiar')),
       chip,
       h('div', { class: 'fam-sb__acts' },
+        bm.header.button,
         iconBtn('add', 'New session', () => hooks.newSession(), 'fam-sb__act-new'),
         iconBtn('search', 'Search sessions', openSearch, 'fam-sb__act-search'),
         iconBtn('kebab-vertical', 'More', (e) => openViewMenu(e.currentTarget), 'fam-sb__act-menu'),
@@ -418,11 +443,12 @@
     header.addEventListener('click', (e) => { if (!e.target.closest('button')) ctx.tapTop(); });
     const toolbar = h('div', { class: 'fam-sb__toolbar' },
       iconBtn('arrow-left', 'Close search', closeSearch, 'fam-sb__back'),
-      search.pill);
+      search.pill, bm.tool.button);
     const footer = h('button', { type: 'button', class: 'fam-sb__footer', on: { click: () => hooks.computers() } }, footStatus);
     const rail = h('nav', { class: 'fam-sb__rail', 'aria-label': 'Sidebar rail' },
       iconBtn('menu', 'Expand sidebar', () => Fam.shell.sidebar.setCollapsed(false)),
       iconBtn('search', 'Search sessions', () => { Fam.shell.sidebar.setCollapsed(false); focusSearch(); }),
+      bm.rail.button,
       iconBtn('add', 'New session', () => hooks.newSession()),
       h('span', { class: 'fam-sb__railwrap' },
         iconBtn('bell', 'Needs you', () => { Fam.shell.sidebar.setCollapsed(false); expandSection('needs-you', { scroll: true }); }), railBadge),
@@ -596,6 +622,7 @@
     ctx.onDispose(() => scope.dispose());
     ['sessions', 'groups', 'computers', 'projects', 'store', 'settings', 'workspace'].forEach((path) => scope.subscribe(path, onData));
     scope.subscribe(UI_PATH, onUi);
+    scope.subscribe(BOOKMARKS_PATH, (list) => Object.values(bm).forEach((x) => x.paint(list)));
     scope.on('route:change', onData);
     scope.every(Fam.MS.minute, onData);
     // The "Removing in N s" tag counts down while such a row is on screen.

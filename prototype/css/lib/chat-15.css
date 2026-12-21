@@ -1,4 +1,10 @@
 /* Lib styles chat-15, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
 .chat15-title { gap: var(--fam-space-1); }
 .chat15-title .fam-iconbtn { margin-left: calc(-1 * var(--fam-space-2)); }
+.chat15-title__end { margin-inline-start: auto; display: inline-flex; }
 .chat15-host { padding-bottom: var(--fam-space-1); }
+
+/* A snackbar with an action ("Bookmark removed" + Undo in SC-86, "Side questions cleared" + Undo in SC-99) must stay tappable while the dialog is
+   open, and a modal scrim sits above it by default: lift it above the dialog while one of these sheets is open. */
+.fam-app:has(.chat15-host) .fam-toasts,
+.fam-app:has(.chat15-host) .fam-snackbar-host { z-index: calc(var(--fam-z-sheet) + 1); }
