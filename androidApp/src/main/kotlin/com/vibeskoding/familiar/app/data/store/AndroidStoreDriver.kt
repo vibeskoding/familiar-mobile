@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.data.store
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
@@ -41,8 +42,9 @@ internal object AndroidStoreDriver {
 
     /**
      * Empties the file of a newer build and makes it a current, empty store ([StoreDowngrade]); lost data stays lost.
-     * The open helper is told to leave a downgrade alone (it would throw), and [StoreDowngrade.reset] runs once the
-     * file is open.
+     * The reset runs inside the open helper's own `onDowngrade`, one transaction with the version stamp: if the
+     * reset fails both roll back, the file keeps its newer version and [open] reports the downgrade again, so the reset
+     * can be retried. A file that is not newer is left alone.
      */
     fun reset(context: Context, name: String = DATABASE_NAME) {
         val driver = AndroidSqliteDriver(
@@ -54,9 +56,7 @@ internal object AndroidStoreDriver {
                     db.setForeignKeyConstraintsEnabled(true)
                 }
 
-                override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
-
-                override fun onOpen(db: SupportSQLiteDatabase) {
+                override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
                     StoreDowngrade.reset(AndroidSqliteDriver(database = db, cacheSize = 1))
                 }
             },
@@ -64,10 +64,19 @@ internal object AndroidStoreDriver {
         driver.use { it.executeQuery(null, "SELECT 1", { cursor -> QueryResult.Value(cursor.next().value) }, 0) }
     }
 
-    /** `user_version` of the file, read without writing; 0 when there is no file yet. */
+    /**
+     * `user_version` of the file, read without writing; 0 when there is no file yet or it cannot be read. A corrupt
+     * file makes the read-only open throw (and Android's default handler deletes it): 0 lets the normal open below
+     * run, which recovers by creating a new store, so a corrupt file never crashes the start (US-018.3).
+     */
+    @Suppress("SwallowedException") // reason: an unreadable file is not a newer one; the open helper recovers from it
     private fun fileVersion(context: Context, name: String): Long {
         val file = context.getDatabasePath(name)
         if (!file.exists()) return 0L
-        return SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version.toLong() }
+        return try {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { it.version.toLong() }
+        } catch (_: SQLiteException) {
+            0L
+        }
     }
 }

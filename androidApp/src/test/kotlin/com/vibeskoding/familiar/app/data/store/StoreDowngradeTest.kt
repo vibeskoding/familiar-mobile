@@ -63,6 +63,26 @@ class StoreDowngradeTest {
     }
 
     @Test
+    fun aResetThatFailsHalfwayChangesNothingAndKeepsTheNewerVersion() {
+        TestStore.file(directory.resolve("store.db")).use { store ->
+            StoreMigrations.caseFor(1).seed.forEach { TestStore.execute(store.driver, it) }
+            makeItNewer(store)
+            val before = schema(store)
+            val rowsBefore = TestStore.scalar(store.driver, "SELECT count(*) FROM computer")
+            assertFailsWith<IllegalStateException> {
+                StoreDowngrade.reset(store.driver, createSchema = { error("the schema cannot be created") })
+            }
+            assertEquals(before, schema(store))
+            assertEquals(rowsBefore, TestStore.scalar(store.driver, "SELECT count(*) FROM computer"))
+            assertEquals("99", TestStore.pragma(store.driver, "user_version"))
+            assertEquals(
+                StoreOpenResult.StoreDowngradeDetected(99, 1),
+                StoreVersionGuard.check(99, FamiliarDatabase.Schema.version),
+            )
+        }
+    }
+
+    @Test
     fun idsStartAgainAfterTheReset() {
         TestStore.file(directory.resolve("store.db")).use { store ->
             StoreMigrations.caseFor(1).seed.forEach { TestStore.execute(store.driver, it) }

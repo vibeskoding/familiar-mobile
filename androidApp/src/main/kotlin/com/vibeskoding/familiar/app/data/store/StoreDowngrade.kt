@@ -13,20 +13,21 @@ import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
  *
  * One transaction: foreign keys are deferred (`PRAGMA defer_foreign_keys`, which works inside a transaction), so a
  * child table of the newer schema without `ON DELETE CASCADE` cannot block the drops; then every trigger, view, index
- * and table of the newer schema is dropped, the current schema is created and `user_version` is set to it. If any step
- * fails the transaction rolls back and the file stays as it was.
+ * and table of the newer schema is dropped, the current schema is created ([createSchema], a parameter so a test can
+ * make that step fail) and `user_version` is set to it. If any step fails the transaction rolls back and the file stays
+ * as it was; on Android it runs inside the open helper's `onDowngrade`, so the version stamp rolls back with it.
  */
 internal object StoreDowngrade {
     private const val QUOTE = "\u0022"
     private val dropOrder = listOf("trigger", "view", "index", "table")
 
-    fun reset(driver: SqlDriver) {
+    fun reset(driver: SqlDriver, createSchema: (SqlDriver) -> Unit = { FamiliarDatabase.Schema.create(it) }) {
         object : TransacterImpl(driver) {}.transaction {
             driver.execute(null, "PRAGMA defer_foreign_keys = ON", 0)
             schemaObjects(driver).forEach { (type, name) ->
                 driver.execute(null, "DROP $type IF EXISTS ${quoted(name)}", 0)
             }
-            FamiliarDatabase.Schema.create(driver)
+            createSchema(driver)
             driver.execute(null, "PRAGMA user_version = ${FamiliarDatabase.Schema.version}", 0)
         }
     }

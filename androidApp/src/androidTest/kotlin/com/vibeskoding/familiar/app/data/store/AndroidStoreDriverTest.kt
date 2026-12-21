@@ -71,6 +71,17 @@ class AndroidStoreDriverTest {
     }
 
     @Test
+    fun aCorruptFileDoesNotCrashTheStartAndBecomesANewStore() {
+        val file = context.getDatabasePath(name)
+        file.parentFile?.mkdirs()
+        file.writeBytes(ByteArray(CORRUPT_FILE_BYTES) { CORRUPT_BYTE })
+        opened().use { driver ->
+            assertEquals(FamiliarDatabase.Schema.version.toString(), pragma(driver, "user_version"))
+            assertEquals("ok", pragma(driver, "integrity_check"))
+        }
+    }
+
+    @Test
     fun theExplicitResetMakesItACurrentEmptyStore() {
         createFileOfANewerBuild()
         AndroidStoreDriver.reset(context, name)
@@ -78,5 +89,11 @@ class AndroidStoreDriverTest {
             assertEquals(FamiliarDatabase.Schema.version.toString(), pragma(driver, "user_version"))
             assertTrue(pragma(driver, "foreign_keys") == "1")
         }
+    }
+
+    private companion object {
+        /** Eight KiB of one byte value: not a SQLite header, so opening it reports a corrupt database. */
+        const val CORRUPT_FILE_BYTES = 8192
+        const val CORRUPT_BYTE: Byte = 0x41
     }
 }
