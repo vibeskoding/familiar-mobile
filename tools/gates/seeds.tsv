@@ -1,0 +1,5 @@
+# seed	gradle tasks that must fail	regex the output must match
+java-import	:shared-core:compileCommonMainKotlinMetadata	Unresolved reference 'java'
+android-import	:shared-core:compileCommonMainKotlinMetadata	Unresolved reference 'android'
+compiler-warning	:shared-core:compileKotlinJvm	(warnings found|Variable 'unused' is never used)
+unchecked-cast	:shared-core:compileKotlinJvm	(warnings found|Unchecked cast)
