@@ -24,9 +24,10 @@ internal class ApprovalLogStore(private val database: FamiliarDatabase) {
     private val queries = database.approvalQueries
 
     /**
-     * Appends [entry] and, in the same transaction, drops the entries older than the newest [maxEntries] (Proposal
-     * P-06: entry 10,001 drops the oldest). Ids only grow and Delete history empties the table, so "older than the
-     * cap" is "id <= newest id - cap": O(log n) plus the rows removed, with no walk over the cap's worth of rows.
+     * Appends [entry] and, in the same transaction, drops the entries beyond the newest [maxEntries] (Proposal P-06:
+     * entry 10,001 drops the oldest). The first entry outside the cap is found by rank, so gaps left in the ids by
+     * a removed computer cannot make the log hold fewer than the cap. O(cap) in the worst case: one walk over the
+     * index entries to skip.
      */
     fun record(entry: ApprovalEntry, maxEntries: Long = MAX_ENTRIES) {
         database.transaction {
@@ -40,7 +41,10 @@ internal class ApprovalLogStore(private val database: FamiliarDatabase) {
                 authMethod = entry.outcome.authMethod,
                 decidedAtMs = entry.decidedAtMs,
             )
-            queries.deleteApprovalsUpTo(queries.lastApprovalId().executeAsOne() - maxEntries)
+            val newestOutsideCap = queries.approvalIdAtRank(Long.MAX_VALUE, maxEntries).executeAsOneOrNull()
+            if (newestOutsideCap != null) {
+                queries.deleteApprovalsUpTo(newestOutsideCap)
+            }
         }
     }
 

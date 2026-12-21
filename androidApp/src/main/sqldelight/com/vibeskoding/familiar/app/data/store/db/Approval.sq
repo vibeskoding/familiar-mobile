@@ -28,11 +28,12 @@ approvalsBefore:
 SELECT id, computer_id, session_id, tool, input_hash, decision, deny_reason, auth_method, decided_at_ms
 FROM approval_log WHERE id < :beforeId ORDER BY id DESC LIMIT :limit;
 
--- Ids only grow (AUTOINCREMENT) and Delete history empties the table, so the entries inside the cap are the ids above
--- (newest id - cap): O(log n) instead of walking the cap's worth of rows to count them.
--- bounded: the id of the row inserted on this connection, one value
-lastApprovalId:
-SELECT last_insert_rowid();
+-- The id of the entry ranked :offset-th newest (0 = newest) among ids at or below :atOrBelowId. With offset = cap it is
+-- the newest entry outside the cap (Proposal P-06: 10,000 entries). Ranked, not computed from the newest id: removing a
+-- computer cascades its entries away and leaves gaps in the ids, so "newest id - cap" would delete entries that are
+-- still inside the cap. The walk is bounded by the cap.
+approvalIdAtRank:
+SELECT id FROM approval_log WHERE id <= :atOrBelowId ORDER BY id DESC LIMIT 1 OFFSET :offset;
 
 deleteApprovalsUpTo:
 DELETE FROM approval_log WHERE id <= :id;

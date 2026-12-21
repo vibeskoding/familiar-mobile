@@ -20,11 +20,13 @@ CREATE UNIQUE INDEX computer_label_unique ON computer (label COLLATE NOCASE);
 CREATE TABLE host_key (
     computer_id INTEGER NOT NULL PRIMARY KEY REFERENCES computer (id) ON DELETE CASCADE,
     key_type TEXT NOT NULL CHECK (length(key_type) BETWEEN 1 AND 64),
-    -- The SSH wire-format key blob. It starts with its own type name after a 4-byte length, so `key_type`, which the
-    -- client asks the server for first (US-006.1), cannot disagree with the key. The fingerprint (US-004.2) is not
-    -- stored: it is computed from this blob (`HostKeyFingerprint`), so it cannot disagree either.
+    -- The SSH wire-format key blob. It starts with a 4-byte big-endian length and then its own type name, so
+    -- `key_type`, which the client asks the server for first (US-006.1), cannot disagree with the key: the length must
+    -- equal the length of `key_type` (a prefix such as 'ssh-ed' of 'ssh-ed25519' fails here) and the name must match.
+    -- The fingerprint (US-004.2) is not stored: it is computed from this blob (`HostKeyFingerprint`).
     public_key BLOB NOT NULL CHECK (
         length(public_key) BETWEEN 1 AND 16384
+            AND hex(substr(public_key, 1, 4)) = printf('%08X', length(CAST(key_type AS BLOB)))
             AND substr(public_key, 5, length(CAST(key_type AS BLOB))) = CAST(key_type AS BLOB)
     ),
     pinned_at_ms INTEGER NOT NULL CHECK (pinned_at_ms >= 0)

@@ -130,6 +130,22 @@ class StoreOperationsTest {
     }
 
     @Test
+    fun theCapHoldsAfterRemovingAComputerLeavesAGapInTheIds() {
+        // Review D-1: 10 entries over 2 computers, remove one (its 5 entries cascade away), 5 more inserts: the log
+        // must
+        // hold the cap (10) again, which "id <= newest id - cap" does not (it keeps 8).
+        val log = ApprovalLogStore(database)
+        (1..10).forEach { n ->
+            log.record(entry(n, computer = if (n % 2 == 0) computerId else otherComputerId), maxEntries = 10)
+        }
+        database.computerQueries.deleteComputer(otherComputerId)
+        assertEquals(5L, count("approval_log"))
+        (11..15).forEach { log.record(entry(it), maxEntries = 10) }
+        assertEquals(10L, count("approval_log"))
+        assertEquals(listOf(15L, 14L, 13L, 12L, 11L, 10L, 8L, 6L, 4L, 2L), log.page(null, 20).map { it.decided_at_ms })
+    }
+
+    @Test
     fun aCapLargerThanTheLogRemovesNothing() {
         val log = ApprovalLogStore(database)
         (1..3).forEach { log.record(entry(it), maxEntries = 100) }

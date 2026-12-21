@@ -87,11 +87,24 @@ class SchemaConstraintsTest {
         run(computer(3))
         rejected(hostKey(3, type = Fixtures.ED25519, blob = Fixtures.hostKeyBlob("ssh-rsa")))
         rejected(hostKey(3, blob = ByteArray(0)))
+        rejected(hostKey(3, type = "ssh-ed", blob = Fixtures.hostKeyBlob(Fixtures.ED25519)))
+        rejected(hostKey(3, type = Fixtures.ED25519, blob = Fixtures.hostKeyBlob("ssh-ed")))
         rejected("INSERT INTO host_key VALUES (3, '', x'0000000001', 0)")
         val largest = Fixtures.hostKeyBlob(Fixtures.ED25519).let { it + ByteArray(PUBLIC_KEY_MAX - it.size) }
         run(hostKey(3, blob = largest))
         run(computer(4))
         rejected(hostKey(4, blob = largest + 0.toByte()))
+    }
+
+    @Test
+    fun hostKeyBlobLengthPrefixMustEqualTheTypeLengthExactly() {
+        val size = Fixtures.ED25519.length
+        run(computer(1))
+        run(computer(2))
+        run(computer(3))
+        run(hostKey(1, blob = Fixtures.hostKeyBlob(Fixtures.ED25519, declaredLength = size)))
+        rejected(hostKey(2, blob = Fixtures.hostKeyBlob(Fixtures.ED25519, declaredLength = size - 1)))
+        rejected(hostKey(3, blob = Fixtures.hostKeyBlob(Fixtures.ED25519, declaredLength = size + 1)))
     }
 
     @Test

@@ -22,13 +22,11 @@ internal object Fixtures {
     const val ED25519: String = "ssh-ed25519"
 
     /** An SSH wire-format key blob in the shape the schema checks: length, type name, then 4 filler bytes. */
-    fun hostKeyBlob(type: String): ByteArray {
+    fun hostKeyBlob(type: String, declaredLength: Int = type.toByteArray().size): ByteArray {
         val name = type.toByteArray()
         val length = ByteArray(LENGTH_PREFIX_BYTES) { i ->
-            (
-                name.size shr
-                    (BITS_PER_BYTE * (LENGTH_PREFIX_BYTES - 1 - i))
-                ).toByte()
+            val shift = BITS_PER_BYTE * (LENGTH_PREFIX_BYTES - 1 - i)
+            (declaredLength shr shift).toByte()
         }
         return length + name + ByteArray(FILLER_BYTES) { it.toByte() }
     }
