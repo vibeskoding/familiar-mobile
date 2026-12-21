@@ -39,21 +39,23 @@ internal object HygieneRules {
         }
     }
 
-    private fun hasReason(lines: List<String>, index: Int): Boolean {
-        fun reasonIn(line: String?): Boolean {
-            val at = line?.indexOf("// $REASON_MARK") ?: -1
-            return at >= 0 && line!!.substring(at + "// $REASON_MARK".length).trim().length >= MIN_REASON_LENGTH
-        }
-        return reasonIn(lines[index]) || (index > 0 && reasonIn(lines[index - 1]))
+    private fun reasonIn(line: String?): Boolean {
+        val marker = "// $REASON_MARK"
+        val at = line?.indexOf(marker) ?: -1
+        return line != null && at >= 0 && line.substring(at + marker.length).trim().length >= MIN_REASON_LENGTH
     }
 
-    /** A `@Suppress` needs `// reason: <why>` on its line or the line above (TE-119: a reviewed reason). */
+    private fun hasReason(lines: List<String>, index: Int): Boolean =
+        reasonIn(lines[index]) || (index > 0 && reasonIn(lines[index - 1]))
+
+    /** A `@Suppress` needs `// reason: <why>` on its line or the line above (TE-119). O(L) for L lines per file. */
     fun suppressionsHaveReasons(scope: KoScope): List<Violation> = scope.files.flatMap { file ->
         val lines = file.text.lines()
         val lexed = KotlinLexer.lex(file.text)
         val where = ProjectSources.relative(file.path)
-        val annotations = lexed.code.lines().indices
-            .filter { suppression.containsMatchIn(lexed.code.lines()[it]) && !hasReason(lines, it) }
+        val codeLines = lexed.code.lines()
+        val annotations = codeLines.indices
+            .filter { suppression.containsMatchIn(codeLines[it]) && !hasReason(lines, it) }
             .map { Violation("hygiene", "$where:${it + 1}", "suppression without '// reason: ...'") }
         val duplicateSwitches = lexed.comments
             .filter { it.text.contains(CPD_SWITCH) && !it.text.contains(REASON_MARK) }

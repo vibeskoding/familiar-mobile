@@ -26,6 +26,9 @@ coroutines:
     active: true
 
 potential-bugs:
+  UnsafeCallOnNullableType:
+    # CLAUDE.md section 4 forbids `!!` everywhere, tests included; the default exclusion of test sources is removed.
+    excludes: []
   ElseCaseInsteadOfExhaustiveWhen:
     active: true
 

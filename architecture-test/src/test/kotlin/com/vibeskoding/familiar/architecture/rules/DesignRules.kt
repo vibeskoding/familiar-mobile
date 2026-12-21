@@ -22,7 +22,8 @@ internal object DesignRules {
     )
     private val lengthValue = Regex("""\.(dp|sp|em)\b|\b(Dp|Sp)\(""")
     private val durationValue = Regex(
-        """\b(tween|spring|keyframes|snap)\(|\.(milliseconds|seconds)\b|\b(durationMillis|delayMillis|delay)\s*[=(]\s*[1-9]""",
+        """\b(tween|spring|keyframes|snap)\(|\.(milliseconds|seconds)\b""" +
+            """|\b(durationMillis|delayMillis|delay)\s*[=(]\s*[1-9]""",
     )
     private val menuLike = Regex(".*(MenuItem|SettingsRow|OptionRow|SheetAction)$")
     private const val FORBIDDEN_BRAND_HEX = "d97757"
@@ -38,8 +39,9 @@ internal object DesignRules {
     )
 
     /**
-     * Material Symbols whose artwork is a star, a spark or a starred badge, by name. This list is explicit because a name
-     * check alone is not enough (`folder_special` is a folder with a five-point star); the path check below catches the rest.
+     * Material Symbols whose artwork is a star, a spark or a starred badge, by name. The list is explicit because a
+     * name check alone is not enough (`folder_special` is a folder with a five-point star); the path check catches
+     * the rest.
      */
     private val starIconNames = Regex(
         "(?<![a-z])(folder_special|grade|kid_star|award_star|hotel_class|editor_choice|stars?|auto_awesome" +
@@ -59,7 +61,8 @@ internal object DesignRules {
         }
 
     /**
-     * Allowlist: colours, lengths, text sizes and durations are produced only in the theme package, from the token data.
+     * Allowlist: colours, lengths, text sizes and durations are produced only in the theme package, from the
+     * token data.
      * Everywhere else in a Compose module, writing one is a violation, with a literal or with a variable.
      */
     fun noVisualValuesOutsideTheme(scope: KoScope): List<Violation> =

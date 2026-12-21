@@ -4,10 +4,10 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Finds star and spark shapes in vector path data (trademark rule: no spark or asterisk shapes). It reads the straight-line
- * sub-paths (`M m L l H h V v Z z`), which is how Material icons draw their stars, and reports a sub-path as a star when it
- * has 8, 10, 12 or 16 vertices whose distances from the centre alternate between an outer and an inner radius.
- * O(n) time and space for n path characters.
+ * Finds star and spark shapes in vector path data (trademark rule: no spark or asterisk shapes). It reads the
+ * straight-line sub-paths (`M m L l H h V v Z z`), which is how Material icons draw stars, and reports a sub-path as
+ * a star when it has 8, 10, 12 or 16 vertices whose distances from the centre alternate between an outer and an inner
+ * radius. O(n) time and space for n path characters.
  */
 internal object StarShapeDetector {
     private val tokens = Regex("""([A-Za-z])|(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)""")
@@ -20,38 +20,63 @@ internal object StarShapeDetector {
     private data class Point(val x: Double, val y: Double)
 
     /** True when any sub-path of [pathData] is a star. */
-    fun containsStar(pathData: String): Boolean = subPaths(pathData).any(::isStar)
+    fun containsStar(pathData: String): Boolean = SubPathReader().read(pathData).any(::isStar)
 
-    private fun subPaths(pathData: String): List<List<Point>> {
-        val result = mutableListOf<List<Point>>()
-        var current = mutableListOf<Point>()
-        var curved = false
-        var x = 0.0
-        var y = 0.0
-        var command = ' '
-        val numbers = ArrayDeque<Double>()
+    /** Reads the straight-line sub-paths of path data; a sub-path with a curve or arc is dropped. */
+    private class SubPathReader {
+        private val result = mutableListOf<List<Point>>()
+        private val current = mutableListOf<Point>()
+        private val numbers = ArrayDeque<Double>()
+        private var curved = false
+        private var x = 0.0
+        private var y = 0.0
+        private var command = ' '
 
-        fun finish() {
-            if (current.isNotEmpty() && !curved) result += current
-            current = mutableListOf()
+        fun read(pathData: String): List<List<Point>> {
+            for (match in tokens.findAll(pathData)) {
+                val letter = match.groupValues[1]
+                if (letter.isEmpty()) numbers.addLast(match.groupValues[2].toDouble()) else begin(letter[0])
+            }
+            applyNumbers()
+            endSubPath()
+            return result
+        }
+
+        private fun begin(next: Char) {
+            applyNumbers()
+            command = next
+            if (next == 'M' || next == 'm') endSubPath()
+            if (next == 'Z' || next == 'z') current.firstOrNull()?.let { moveTo(it.x, it.y, record = false) }
+        }
+
+        private fun endSubPath() {
+            if (current.isNotEmpty() && !curved) result += current.toList()
+            current.clear()
             curved = false
         }
 
-        fun add(px: Double, py: Double) {
+        private fun moveTo(px: Double, py: Double, record: Boolean = true) {
             x = px
             y = py
-            current += Point(x, y)
+            if (record) current += Point(x, y)
         }
 
-        fun consume() {
+        private fun applyNumbers() {
             when (command) {
-                'M', 'L' -> while (numbers.size >= 2) add(numbers.removeFirst(), numbers.removeFirst())
-                'm', 'l' -> while (numbers.size >= 2) add(x + numbers.removeFirst(), y + numbers.removeFirst())
-                'H' -> while (numbers.isNotEmpty()) add(numbers.removeFirst(), y)
-                'h' -> while (numbers.isNotEmpty()) add(x + numbers.removeFirst(), y)
-                'V' -> while (numbers.isNotEmpty()) add(x, numbers.removeFirst())
-                'v' -> while (numbers.isNotEmpty()) add(x, y + numbers.removeFirst())
+                'M', 'L' -> pairs { dx, dy -> moveTo(dx, dy) }
+
+                'm', 'l' -> pairs { dx, dy -> moveTo(x + dx, y + dy) }
+
+                'H' -> singles { moveTo(it, y) }
+
+                'h' -> singles { moveTo(x + it, y) }
+
+                'V' -> singles { moveTo(x, it) }
+
+                'v' -> singles { moveTo(x, y + it) }
+
                 'Z', 'z', ' ' -> numbers.clear()
+
                 else -> {
                     curved = true
                     numbers.clear()
@@ -59,26 +84,23 @@ internal object StarShapeDetector {
             }
         }
 
-        for (match in tokens.findAll(pathData)) {
-            val letter = match.groupValues[1]
-            if (letter.isEmpty()) {
-                numbers.addLast(match.groupValues[2].toDouble())
-                continue
-            }
-            consume()
-            command = letter[0]
-            if (command == 'M' || command == 'm') finish()
-            if (command == 'Z' || command == 'z') {
-                current.firstOrNull()?.let { x = it.x; y = it.y }
-            }
+        private fun pairs(action: (Double, Double) -> Unit) {
+            while (numbers.size >= 2) action(numbers.removeFirst(), numbers.removeFirst())
         }
-        consume()
-        finish()
-        return result
+
+        private fun singles(action: (Double) -> Unit) {
+            while (numbers.isNotEmpty()) action(numbers.removeFirst())
+        }
     }
 
     private fun isStar(points: List<Point>): Boolean {
-        val vertices = if (points.size > 1 && distance(points.first(), points.last()) < EPSILON) points.dropLast(1) else points
+        val vertices = if (points.size > 1 &&
+            distance(points.first(), points.last()) < EPSILON
+        ) {
+            points.dropLast(1)
+        } else {
+            points
+        }
         if (vertices.size !in vertexCounts) return false
         val cx = vertices.sumOf { it.x } / vertices.size
         val cy = vertices.sumOf { it.y } / vertices.size

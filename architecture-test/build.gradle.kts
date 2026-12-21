@@ -14,5 +14,7 @@ tasks.test {
     inputs.files(rootProject.fileTree("gate-seeds"))
     rootProject.subprojects.filter { it != project }.forEach { module -> inputs.files(module.fileTree("src")) }
     systemProperty("familiar.projectRoot", rootProject.projectDir.absolutePath)
+    // Every other Gradle module is read by the rules, so a new module cannot be left out of them by accident.
+    systemProperty("familiar.modules", rootProject.subprojects.map { it.name }.filter { it != project.name }.joinToString(","))
     providers.gradleProperty("seedViolation").orNull?.let { systemProperty("familiar.seed", it) }
 }

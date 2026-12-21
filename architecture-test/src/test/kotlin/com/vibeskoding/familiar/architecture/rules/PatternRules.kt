@@ -7,6 +7,8 @@ import com.vibeskoding.familiar.architecture.support.Violation
 /** Rules that keep the standard design patterns recognisable (TE-121, plan section 3.2). */
 internal object PatternRules {
     private const val CORE = "com.vibeskoding.familiar.core"
+    private const val HOST = "com.vibeskoding.familiar.host"
+    private val REPOSITORY_PORTS = listOf("Repository", "ReadRepository")
     private val serviceLocatorImports = listOf(
         "dagger.",
         "javax.inject.",
@@ -24,8 +26,8 @@ internal object PatternRules {
         Expected("$CORE.fsm", "interface", "FsmState"),
         Expected("$CORE.fsm", "class", "StateMachine"),
         Expected("$CORE.registry", "class", "StrategyRegistry"),
-        Expected("$CORE.repository", "interface", "Repository"),
-        Expected("$CORE.repository", "interface", "ReadRepository"),
+        Expected("$HOST.repository", "interface", "Repository"),
+        Expected("$HOST.repository", "interface", "ReadRepository"),
     )
 
     /** Each pattern of the skeleton exists in its package. */
@@ -82,9 +84,16 @@ internal object PatternRules {
         return imports + state
     }
 
-    /** A `*Repository` class (an implementation) lives in the data layer; interfaces live inward of it. */
-    fun repositoriesHaveTheirLayer(scope: KoScope): List<Violation> =
-        scope.classes().filter { it.name.endsWith("Repository") }.mapNotNull { type ->
+    /**
+     * A repository implementation lives in the data layer. It is found by its supertype (`Repository`,
+     * `ReadRepository`),
+     * so a `ProfileStore : Repository<...>` is caught as well as a class whose name ends with `Repository`.
+     */
+    fun repositoriesHaveTheirLayer(scope: KoScope): List<Violation> {
+        val classes = scope.classes().filter {
+            it.name.endsWith("Repository") || it.parents().any { parent -> parent.name.substringBefore('<') in REPOSITORY_PORTS }
+        }
+        return classes.mapNotNull { type ->
             val layer = type.packagee?.name?.let(LayerRules::layerOf)
             if (layer == Layer.Data) {
                 null
@@ -96,4 +105,5 @@ internal object PatternRules {
                 )
             }
         }
+    }
 }

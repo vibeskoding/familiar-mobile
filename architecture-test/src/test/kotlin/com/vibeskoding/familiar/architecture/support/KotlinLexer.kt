@@ -19,6 +19,8 @@ internal data class LexedSource(val code: String, val comments: List<Comment>, v
  * ordinary and raw strings, and `${...}` templates (whose contents are code). O(n) time and space for n characters.
  */
 internal object KotlinLexer {
+    private enum class StringKind { Plain, Raw }
+
     fun lex(source: String): LexedSource = Scanner(source).run()
 
     private class Scanner(private val s: String) {
@@ -115,45 +117,53 @@ internal object KotlinLexer {
         }
 
         private fun string() {
-            val start = i + 1
             val startLine = line
             i++
-            val body = StringBuilder()
-            while (i < s.length && s[i] != '"' && s[i] != '\n') {
-                if (s[i] ==
-                    '\\'
-                ) {
-                    body.append(s[i])
-                    i++
-                    if (i < s.length) {
-                        body.append(s[i])
-                        i++
-                    }
-                } else if (startsWith(
-                        "\${",
-                    )
-                ) {
-                    i += 2
-                    scanCode(untilClosingBrace = true)
-                    if (i < s.length) i++
-                } else {
-                    body.append(s[i])
-                    i++
-                }
-            }
-            strings += StringLiteral(body.toString(), startLine)
-            blank(start, i)
+            strings += StringLiteral(readBody(StringKind.Plain), startLine)
             if (i < s.length && s[i] == '"') i++
         }
 
         private fun rawString() {
-            val start = i + 3
             val startLine = line
             i += 3
-            while (i < s.length && !startsWith("\"\"\"")) advance()
-            strings += StringLiteral(s.substring(start, i), startLine)
-            blank(start, i)
+            strings += StringLiteral(readBody(StringKind.Raw), startLine)
             if (i < s.length) i += 3
+        }
+
+        private fun atEnd(kind: StringKind): Boolean = if (kind ==
+            StringKind.Raw
+        ) {
+            startsWith("\"\"\"")
+        } else {
+            s[i] == '"' || s[i] == '\n'
+        }
+
+        /**
+         * Reads a string body up to its closing quote. Only the literal segments are blanked in [code]; a `${...}`
+         * template is code and stays visible to the rules.
+         */
+        private fun readBody(kind: StringKind): String {
+            val body = StringBuilder()
+            var segment = i
+            while (i < s.length && !atEnd(kind)) {
+                if (startsWith("\${")) {
+                    blank(segment, i)
+                    i += 2
+                    scanCode(untilClosingBrace = true)
+                    if (i < s.length) i++
+                    segment = i
+                } else {
+                    val escaped = kind == StringKind.Plain && s[i] == '\\'
+                    body.append(s[i])
+                    advance()
+                    if (escaped && i < s.length) {
+                        body.append(s[i])
+                        advance()
+                    }
+                }
+            }
+            blank(segment, i)
+            return body.toString()
         }
     }
 }

@@ -59,6 +59,10 @@ internal object LayerRules {
                 Violation("layers", where, "package '${file.packagee?.name}' is outside the layer map"),
             )
 
+            module !in moduleLayers -> listOf(
+                Violation("layers", where, "module $module has no entry in the layer rules"),
+            )
+
             own !in moduleLayers.getValue(module) ->
                 listOf(Violation("layers", where, "layer $own does not belong in module $module"))
 
