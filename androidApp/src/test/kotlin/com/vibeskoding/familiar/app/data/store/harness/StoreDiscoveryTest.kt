@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.data.store.harness
 
+import app.cash.sqldelight.db.SqlDriver
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +22,13 @@ class StoreDiscoveryTest {
 
         private fun hidden() = database.hashCode()
     }
+
+    @Suppress("unused") // reason: a probe that reflection reads, never called
+    private class BuiltOnTheDriver(private val driver: SqlDriver) {
+        fun write() = driver.hashCode()
+    }
+
+    private data class HoldsTheDriver(val driver: SqlDriver)
 
     @Suppress("unused") // reason: a probe that reflection reads, never called
     private class NotAStore(private val number: Int) {
@@ -46,6 +54,27 @@ class StoreDiscoveryTest {
             listOf("WithInternalFunction.writeInternally", "WithInternalFunction.writePublicly"),
             StoreDiscovery.operations(type).sorted(),
         )
+    }
+
+    @Test
+    fun aStoreBuiltOnTheDriverIsFound() {
+        assertTrue(StoreDiscovery.isStore(BuiltOnTheDriver::class.java))
+        assertEquals(listOf("BuiltOnTheDriver.write"), StoreDiscovery.operations(BuiltOnTheDriver::class.java))
+    }
+
+    @Test
+    fun anExtensionFunctionOnTheDatabaseIsFoundThroughItsFileFacade() {
+        val facade = Class.forName("com.vibeskoding.familiar.app.data.store.harness.StoreDiscoveryProbesKt")
+        assertTrue(StoreDiscovery.isStore(facade))
+        assertEquals(
+            listOf("StoreDiscoveryProbesKt.probeExtensionWithTwoWrites"),
+            StoreDiscovery.operations(facade),
+        )
+    }
+
+    @Test
+    fun aDataClassThatOnlyHoldsTheDriverIsNotAStore() {
+        assertFalse(StoreDiscovery.isStore(HoldsTheDriver::class.java))
     }
 
     @Test

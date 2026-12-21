@@ -20,8 +20,9 @@ internal data class PlanViolation(val query: String, val rule: String, val detai
  *  - `automatic-index`: SQLite built a throw-away index for a join, so the real one is missing;
  *  - `unbounded`: a `SELECT` without `LIMIT` needs a `-- bounded: <reason>` comment, and the reason must not be blank;
  *  - `bounded-not-unique`: the comment is trusted only when the plan shows one row (a constant, an aggregate without
- *    `GROUP BY`, or a `SEARCH` fixing every column of a primary key or unique index with `=`, no `OR`, no `IN` of
- *    several values, no expression in the index; both plan spellings `SEARCH t` and `SEARCH TABLE t` are read);
+ *    `GROUP BY`, or a `SEARCH` fixing every column of a primary key or unique index with `=`, no `OR`, no `UNION`,
+ *    no `IN` of several elements in any form, no expression in the index; both plan spellings `SEARCH t` and
+ *    `SEARCH TABLE t` are read);
  *  - a `DELETE` or `UPDATE` without `WHERE` is a whole-table purge: it scans by nature, so a `-- bounded: <reason>`
  *    comment is what allows it (without the comment it is a `full-scan`).
  * The plan depends on the schema and the SQLite version, not on the rows, so an empty database proves it. Run it
@@ -40,7 +41,9 @@ internal object QueryPlanChecker {
         """^SEARCH (?:TABLE )?(\S+)(?: AS \S+)? USING (?:COVERING )?(?:INDEX \S+|(?:INTEGER )?PRIMARY KEY) \((.*)\)$""",
     )
     private val equality = Regex("""^(\w+)=\?$""")
-    private val severalValues = Regex("""\bIN\s*\(([^)]*)\)""", RegexOption.IGNORE_CASE)
+    private val inStart = Regex("""\bIN\s*\(""", RegexOption.IGNORE_CASE)
+    private val compound = Regex("""\b(UNION|INTERSECT|EXCEPT)\b""", RegexOption.IGNORE_CASE)
+    private val literal = Regex("""'(?:[^']|'')*'""")
     private val disjunction = Regex("""\bOR\b""", RegexOption.IGNORE_CASE)
 
     /** The plan of [sql] on [driver]; parameters stay unbound, which does not change the plan. */
@@ -102,11 +105,7 @@ internal object QueryPlanChecker {
         val searches = plan.mapNotNull { row -> search.matchEntire(row.detail)?.let { row to it } }
         val constant = plan.isNotEmpty() && plan.all { it.detail.startsWith("SCAN CONSTANT ROW") }
         val aggregate = aggregate.containsMatchIn(query.sql) && !groupBy.containsMatchIn(query.sql)
-        val manyKeys = disjunction.containsMatchIn(query.sql) || severalValues.findAll(query.sql).any {
-            listsSeveral(
-                it.groupValues[1],
-            )
-        }
+        val manyKeys = mayReturnSeveralRows(query.sql, plan)
         val lookups = searches.map { (row, match) ->
             Triple(
                 row,
@@ -119,7 +118,11 @@ internal object QueryPlanChecker {
             constant || aggregate -> emptyList()
 
             manyKeys -> listOf(
-                PlanViolation(query.id, "bounded-not-unique", "OR or IN with several values returns several rows"),
+                PlanViolation(
+                    query.id,
+                    "bounded-not-unique",
+                    "OR, a compound or IN with several elements returns several rows",
+                ),
             )
 
             lookups.isEmpty() -> listOf(
@@ -136,8 +139,48 @@ internal object QueryPlanChecker {
         }
     }
 
-    /** An `IN (...)` list with a comma or a subquery can match several keys; one value is just an equality. */
-    private fun listsSeveral(values: String): Boolean = ',' in values || values.contains("SELECT", ignoreCase = true)
+    /**
+     * True when the statement can return several rows even though every `SEARCH` fixes a key: `OR`, a compound
+     * (`UNION`, `INTERSECT`, `EXCEPT`, or a compound plan), or an `IN (...)` of several elements in any form. String
+     * literals are blanked first, so `'or'` is not an `OR`.
+     */
+    private fun mayReturnSeveralRows(sql: String, plan: List<PlanRow>): Boolean {
+        val code = literal.replace(sql, "''")
+        return disjunction.containsMatchIn(code) || compound.containsMatchIn(code) ||
+            plan.any { it.detail.contains("COMPOUND QUERY") } || inLists(code).any(::listsSeveral)
+    }
+
+    /** The text between the parentheses of every `IN (...)`, with nested parentheses matched. */
+    private fun inLists(code: String): List<String> = inStart.findAll(code).map { match ->
+        val start = match.range.last + 1
+        var depth = 1
+        var end = start
+        while (end < code.length && depth > 0) {
+            if (code[end] == '(') {
+                depth++
+            } else if (code[end] == ')') {
+                depth--
+            }
+            end++
+        }
+        code.substring(start, if (depth == 0) end - 1 else end)
+    }.toList()
+
+    /** A comma outside nested parentheses, or a subquery, means several elements; one element is just an equality. */
+    private fun listsSeveral(elements: String): Boolean {
+        var depth = 0
+        val topLevelComma = elements.any { char ->
+            if (char == '(') {
+                depth++
+            } else if (char == ')') {
+                depth--
+            } else if (char == ',' && depth == 0) {
+                return@any true
+            }
+            false
+        }
+        return topLevelComma || elements.contains("SELECT", ignoreCase = true)
+    }
 
     /** The columns a `SEARCH` step fixes with `=`; a range (`<`, `>`) fixes nothing. */
     private fun equalityColumns(conditions: String): Set<String> =

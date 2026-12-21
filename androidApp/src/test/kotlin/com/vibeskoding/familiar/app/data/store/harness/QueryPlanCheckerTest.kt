@@ -139,6 +139,27 @@ class QueryPlanCheckerTest {
     }
 
     @Test
+    fun aBoundedReasonOnAnInListWithNestedCallsOrACompoundIsRejected() {
+        val rejected = "bounded-not-unique"
+        assertEquals(listOf(rejected), rules("SELECT id FROM t WHERE id IN (abs(:x), :y)", bounded = "key"))
+        assertEquals(emptyList(), rules("SELECT id FROM t WHERE id IN (abs(:x))", bounded = "one key"))
+        assertEquals(emptyList(), rules("SELECT id FROM t WHERE id IN (max(:x, :y))", bounded = "one key"))
+        val union = "SELECT id FROM t WHERE id = :x UNION ALL SELECT id FROM t WHERE id = :y"
+        assertTrue(rejected in rules(union, bounded = "key"))
+        assertTrue(
+            rejected in rules("SELECT id FROM t WHERE id = :x EXCEPT SELECT id FROM t WHERE id = :y", bounded = "key"),
+        )
+    }
+
+    @Test
+    fun anOrOrInInsideAStringLiteralIsNotAnOrOrIn() {
+        assertEquals(
+            emptyList(),
+            rules("SELECT 1 FROM k WHERE a = :a AND b = 'x or in (1, 2)'", bounded = "unique key"),
+        )
+    }
+
+    @Test
     fun anIndexWithAnExpressionColumnIsNoKey() {
         assertEquals(listOf("bounded-not-unique"), rules("SELECT 1 FROM x WHERE a = :a", bounded = "key"))
     }

@@ -131,9 +131,8 @@ class StoreOperationsTest {
 
     @Test
     fun theCapHoldsAfterRemovingAComputerLeavesAGapInTheIds() {
-        // Review D-1: 10 entries over 2 computers, remove one (its 5 entries cascade away), 5 more inserts: the log
-        // must
-        // hold the cap (10) again, which "id <= newest id - cap" does not (it keeps 8).
+        // Review D-1: 10 entries over 2 computers, remove one (its 5 entries cascade away), then 5 more inserts: the
+        // log must hold the cap (10) again, which "id <= newest id - cap" does not (it keeps 8).
         val log = ApprovalLogStore(database)
         (1..10).forEach { n ->
             log.record(entry(n, computer = if (n % 2 == 0) computerId else otherComputerId), maxEntries = 10)
