@@ -8,6 +8,7 @@
  *   Fam.lib.system.codeTheme.label()             -> "GitHub" / "Dracula (fixed)"  (Settings value, viewer menu hint)
  *   Fam.lib.system.codeTheme.styleFor(variant)   -> inline style text of the --fam-code-* custom properties (the picker preview scopes them to itself)
  *   Fam.lib.system.codeTheme.contrast(a, b)      -> WCAG contrast ratio of two #rrggbb colours
+ *   Fam.lib.system.codeTheme.type.calibrate()    -> sets --fam-code-em from the measured x-heights (boot); type.TYPE holds the 0.85-0.90 / 0.80 limits
  *   Fam.lib.system.codeTheme.apply()             -> writes <style id="fam-code-theme">; the default look (VS Code Light+/Dark+ for the app mode) writes nothing
  * Pairing: the first variant of each mode in a family's list is the one "follow app light and dark" uses; a family with one mode keeps it in both app modes.
  * Complexity: resolve and apply are O(variants of one family); apply runs on a setting or app theme change only.
@@ -124,7 +125,43 @@
     return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
   }
 
+  // ---- code type size (owner rule 2026-12-22): code x-height is 0.85-0.90 of the body x-height, line pitch at most 0.80 of the body's ----------------
+  // Font-size values alone do not give that: the x-height per em differs between the UI font and the monospace font and between platforms. So the
+  // glyph box of "x" is measured in both real fonts (canvas) and --fam-code-em is set so that code x-height = 0.875 of body x-height. Line pitch follows in CSS
+  // (--fam-code-lh = 1.5 * 0.78 / em). O(1): two canvas measurements, run at boot.
+  const TYPE = Object.freeze({ targetX: 0.875, xMin: 0.85, xMax: 0.9, pitchMax: 0.8, emMin: 0.6, emMax: 1 });
+  let canvas2d = null;
+  function xHeightPerPx(family) {
+    if (!canvas2d) canvas2d = document.createElement('canvas').getContext('2d');
+    const probePx = 200;
+    canvas2d.font = probePx + 'px ' + family;
+    return canvas2d.measureText('x').actualBoundingBoxAscent / probePx;
+  }
+  function fontFamilies() {
+    const host = document.querySelector('.fam-app') || document.body;
+    const body = document.createElement('div');
+    body.className = 'fam-tx-assistant';
+    const mono = document.createElement('span');
+    mono.style.fontFamily = 'var(--fam-font-mono)';
+    body.append(mono);
+    body.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none';
+    host.append(body);
+    const out = { ui: getComputedStyle(body).fontFamily, mono: getComputedStyle(mono).fontFamily };
+    body.remove();
+    return out;
+  }
+  function calibrateType() {
+    const f = fontFamilies();
+    const ui = xHeightPerPx(f.ui);
+    const mono = xHeightPerPx(f.mono);
+    if (!ui || !mono) return null;
+    const em = Math.min(TYPE.emMax, Math.max(TYPE.emMin, TYPE.targetX * ui / mono));
+    document.documentElement.style.setProperty('--fam-code-em', em.toFixed(4));
+    return { em, uiX: ui, monoX: mono };
+  }
+
   const bootApply = () => {
+    calibrateType();
     ['family', 'follow', 'variant'].forEach((k) => Fam.store.subscribe(PATH[k], () => { lastKey = null; apply(); }));
     Fam.layout.subscribe(apply);
     Fam.bus.on('app:reset', () => { lastKey = null; apply(); });
@@ -136,6 +173,6 @@
   Fam.lib.system.codeTheme = {
     PATH, SAMPLE_CODE, SAMPLE_DIFF, MIN_CONTRAST: data.source.minContrast,
     families: () => families, family: (id) => familyById.get(id) || null, variant: (id) => data.variants[id] || null, state, resolve, setFamily, setVariant, setFollow, label, apply,
-    styleFor: declarations, contrast,
+    styleFor: declarations, contrast, type: { TYPE, calibrate: calibrateType, xHeightPerPx },
   };
 }(window.Fam = window.Fam || {}));

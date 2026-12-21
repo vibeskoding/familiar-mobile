@@ -63,7 +63,7 @@
 .fam-card__input { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-1); min-width: 0; width: 100%; }
 .fam-card__code {
   box-sizing: border-box; width: 100%; margin: 0; padding: var(--fam-space-2) var(--fam-space-3);
-  font-family: var(--fam-font-mono); font-size: var(--fam-card-text-sm); line-height: 1.35;
+  font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh);
   white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fam-fg); background: var(--fam-surface-2); border-radius: var(--fam-radius-sm);
 }
 .fam-card__esc {

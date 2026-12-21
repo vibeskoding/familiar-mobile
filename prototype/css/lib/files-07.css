@@ -1,7 +1,7 @@
 /* files-07: virtualised line view, tokens, find highlights. Prefix .files- */
 .files-text { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0; min-width: 0; }
 .files-text__banner:empty { display: none; }
-.files-lines { --files-gutter: 4ch; flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--fam-code-bg); color: var(--fam-code-punct); font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); line-height: var(--fam-leading); tab-size: 4; }
+.files-lines { --files-gutter: 4ch; flex: 1 1 auto; min-height: 0; overflow: auto; background: var(--fam-code-bg); color: var(--fam-code-punct); font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); tab-size: 4; }
 .files-lines__inner { position: relative; min-width: max-content; }
 .files-lines--wrap .files-lines__inner { min-width: 0; }
 .files-page { display: block; }

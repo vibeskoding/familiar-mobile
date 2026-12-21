@@ -1314,7 +1314,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 - Stories: US-078, US-055 (channels), US-057 (background policy), US-071 (lock), US-072, US-073 (update options),
   US-082, US-105 (M3 language), US-107 (M3 beta channel), US-109 (M3 one updater), parity settings (§C.3).
 - Categories (L at E/L; one list with sub-pages at C/M): **Appearance** (theme System/Light/Dark; **Code theme** row, value = current theme, opens
-  SC-99; text size note "Follows your phone's font size") · **Sessions** (sort, group by, archive after N days 0–365 with "0 = never",
+  SC-101; text size note "Follows your phone's font size") · **Sessions** (sort, group by, archive after N days 0–365 with "0 = never",
   "Ask before moving a session that is running", "Notify when a session needs you") · **Background connection**
   (While sessions run + 10 min (default) · Always · Only while the app is open; each with battery note) ·
   **Notifications** (channels list as on Android: Needs you, Finished, Failed or stopped, Connection, Background
@@ -1346,7 +1346,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   characters with counter (P-15), "Opens the issue page in your browser; nothing is sent from the app." **Open issue
   page** (simulated: shows a toast "Would open the browser").
 
-**SC-99 · Code theme · Sh · M1 · frontend (owner feedback 2026-12-22)**
+**SC-101 · Code theme · Sh · M1 · frontend (owner feedback 2026-12-22; SC-99 is proto-chat's side question)**
 - Purpose: choose the syntax colours of the code viewer, diffs, Markdown and tree views, editors and chat code blocks (palette and rules: §D.1 "Code themes").
   Stories: US-078 (Appearance setting), US-060 (code viewer). Entry: **Settings › Appearance › Code theme** (a row, value = the current theme) and the code
   viewer's ⋮ › **Code theme** (shown for files drawn with the code palette: code, diff, log, Markdown, JSON/YAML/TOML/XML, HTML, SVG, notebook; none for a
@@ -1493,9 +1493,9 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 | SC-44..SC-48 | 5 | = N-01..N-05 of `ux.md` |
 | SC-49..SC-84 | 36 | new: parity views and flows, missing story surfaces, simulated system surfaces |
 | SC-85 | 1 | new in R1 (brief §15 K3); rebuilt in R2 as the **Agents panel** (brief §30) |
-| SC-99..SC-100 | 2 | **new 2026-12-22**: SC-99 Code theme picker, SC-100 Diagram viewer (owner feedback; slots recorded in LIB-CLAIMS) |
+| SC-100..SC-101 | 2 | **new 2026-12-22**: SC-100 Diagram viewer (Mermaid), SC-101 Code theme picker (owner feedback; slots recorded in LIB-CLAIMS; SC-99 belongs to proto-chat) |
 | SC-86..SC-98 | 13 | new in R2: Bookmarks, Export session, Context window usage, MCP servers, Plugins, Hooks, Instructions and memory, Output style, Permission rules, Sandbox, Usage, Status, Workflow run (brief §25, §30, §31) |
-| **Total** | **100** | IDs are final; new screens take SC-101+ and are announced to `proto-shell` and `proto-spec` |
+| **Total** | **98** | IDs are final; new screens take SC-99+ (SC-99 is a reserved placeholder file with no screen) and are announced to `proto-shell` and `proto-spec` |
 
 Redirects and folded screens (R1): **SC-10** Projects, **SC-49** Background and **SC-50** Archived are redirects to SC-09
 (brief §1); **SC-51** Search is the inline field of SC-09. **SC-01..SC-08** are the steps of one wizard (brief §13). SC-16
@@ -1794,9 +1794,9 @@ Our own tokens (not from VS Code; neutral, no terracotta or cream):
 | punctuation / plain | `#000000` | `#D4D4D4` |
 | code background | `#F8F8F8` | `#1E1E1E` |
 
-**Code themes (owner feedback 2026-12-22; SC-99).** The table above is the **default look** (VS Code Light+ in a light app, Dark+ in a dark one);
+**Code themes (owner feedback 2026-12-22; SC-101).** The table above is the **default look** (VS Code Light+ in a light app, Dark+ in a dark one);
 every colour reaches 4.5:1 on the code background (light: number 4.80, type 4.80). **Settings › Appearance › Code theme** and the code viewer's ⋮ › Code theme open
-SC-99, which switches all `--fam-code-*` roles (plus `--fam-code-muted`, line numbers and labels on the code background, and `--fam-code-hover`, a
+SC-101, which switches all `--fam-code-*` roles (plus `--fam-code-muted`, line numbers and labels on the code background, and `--fam-code-hover`, a
 hover or hunk-header tint) for the code viewer, JSON/YAML trees, Markdown code, diffs, editors and chat code blocks. **16 families, 40 variants**,
 every one with an MIT or Apache-2.0 licence (list and licence texts: NOTICE.md 5): VS Code (Light+, Dark+), GitHub (Light, Light high contrast, Dark, Dark
 dimmed, Dark high contrast), One (Atom One Light, One Dark), Dracula (Dracula, Soft), Monokai, Solarized (Light, Dark), Nord, Tokyo Night,
@@ -1932,6 +1932,7 @@ escaped (`Fam.text.safe`), never HTML.
 | `--fam-font-ui` | `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif` |
 | `--fam-font-mono` | `ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", "Noto Sans Mono", monospace` |
 | Type scale (× font scale) | body 14, secondary 12.5, line-height 1.35 (brief §17 M1); session title 15 semibold; section label 11/16 caps +0.06em muted; app title 20/28; meta and timestamps 11-12.5; mono 13; assistant text line-height 1.5. Supersedes the earlier xs..2xl scale |
+| **Code type (owner rule 2026-12-22, shared with familiar-vscode OD-7)** | On **every code surface** (code blocks, tool-call snippets and previews, command blocks incl. approval cards, diffs, the code viewer, JSON/YAML trees, Markdown code blocks, editors, inline code chips and path chips) code text looks smaller than body text: **code x-height = 0.85-0.90 of the body x-height and code line pitch <= 0.80 of the body line pitch**. Measured on the real fonts (the glyph box of "x" in the code font at its size against the body font at its size), not on `font-size` values: `--fam-code-em` is set at boot from the two measured x-heights (target 0.875), `--fam-code-fs = 1rem * em` for blocks, `1em * em` for inline chips, `--fam-code-lh = 1.5 * 0.78 / em` (body line-height `--fam-body-leading` 1.5). Here: body 16 px / 24 px pitch, code 14 px / 18.7 px, x ratio 0.875 (was 0.781 at 12.5 px), pitch ratio 0.780 (was 0.703). The terminal grid (SC-16) is not a code surface. Checks F-CODE-T1..T3 (phone, book, tablet landscape, 200 % font; negative probe: equal size, 0.6 em, 0.84, 0.91 and pitch 0.81 fail) |
 | `--fam-radius-*` (s, m, l, sm, md, lg, pill) and `--chat02-radius` | **all 8 px** (brief §26, overriding §19 O1's 4 px; the switch thumb is 6 px). Session and search-hit list rows are square (0), and accent bars keep square start corners. No other radius, except `50%` for state dots and avatars ≤ 8 px |
 | `--fam-touch` | 48 dp min hit target (40 dp with a pointer); icon buttons 32 dp visual, 20 px glyph (18 px from 840 dp) |
 | Row heights | 44 / 60 / 76 dp for 1 / 2 / 3 lines (36 / 52 / 68 dp from 840 dp); Explorer rows 32 dp (grow with font scale, never clip) |
@@ -2353,12 +2354,12 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 | **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98 | 21 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
 | **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79, SC-100 | 16 |
-| **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-99 | 33 |
-| **Total** | | **100** |
+| **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-101 | 33 |
+| **Total** | | **98** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin
-redirects; SC-99 (2026-12-22) is the Code theme picker. The R2 screens have builders `b20` (Command menu, Bookmarks,
+redirects; SC-99 is a reserved placeholder file with no screen. The R2 screens have builders `b20` (Command menu, Bookmarks,
 Export) and `b21` (agent configuration), per the file headers.
 
 Notes for splitting into many builders (waves of 20):

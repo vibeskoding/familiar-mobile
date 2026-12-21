@@ -1,13 +1,13 @@
 /* files-08: rendered Markdown. Prefix .files-md */
-.files-md { padding: var(--fam-space-4); background: var(--fam-bg); color: var(--fam-fg); font-size: var(--fam-text-lg); line-height: var(--fam-leading); overflow-wrap: anywhere; }
+.files-md { padding: var(--fam-space-4); background: var(--fam-bg); color: var(--fam-fg); font-size: var(--fam-text-lg); line-height: var(--fam-body-leading); overflow-wrap: anywhere; }
 .files-md > * { max-width: var(--fam-cap-content); }
 .files-md > * + * { margin-top: var(--fam-space-3); }
 .files-md__h { margin-top: var(--fam-space-5); line-height: 1.25; }
 h2.files-md__h { font-size: var(--fam-text-2xl); border-bottom: 1px solid var(--fam-border); padding-bottom: var(--fam-space-1); }
 h3.files-md__h { font-size: var(--fam-text-xl); }
 h4.files-md__h, h5.files-md__h, h6.files-md__h { font-size: var(--fam-text-lg); }
-.files-md__code-inline { padding: 0 var(--fam-space-1); border-radius: var(--fam-radius-sm); background: var(--fam-surface-2); font-family: var(--fam-font-mono); font-size: 0.9em; }
-.files-md__pre { margin: 0; padding: var(--fam-space-3); overflow-x: auto; overflow-y: hidden; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-code-bg); color: var(--fam-code-punct); font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); white-space: pre; }
+.files-md__code-inline { padding: 0 var(--fam-space-1); border-radius: var(--fam-radius-sm); background: var(--fam-surface-2); font-family: var(--fam-font-mono); font-size: calc(1em * var(--fam-code-em)); line-height: var(--fam-code-lh); }
+.files-md__pre { margin: 0; padding: var(--fam-space-3); overflow-x: auto; overflow-y: hidden; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-code-bg); color: var(--fam-code-punct); font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); white-space: pre; }
 .files-md__quote { margin-left: 0; padding-left: var(--fam-space-3); border-left: 4px solid var(--fam-border); color: var(--fam-fg-muted); }
 .files-md__list { padding-left: var(--fam-space-6); list-style: revert; }
 .files-md__list > li + li { margin-top: var(--fam-space-1); }

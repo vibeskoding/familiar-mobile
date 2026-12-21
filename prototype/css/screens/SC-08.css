@@ -4,7 +4,7 @@
 [data-screen="SC-08"] .sc08-muted { font-size: var(--fam-text-md); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
 [data-screen="SC-08"] .sc08-bullets { margin: 0; padding-inline-start: var(--fam-space-5); list-style: disc; display: flex; flex-direction: column; gap: var(--fam-space-1); font-size: var(--fam-text-md); }
 [data-screen="SC-08"] .sc08-file { display: flex; flex-direction: column; gap: var(--fam-space-1); }
-[data-screen="SC-08"] .sc08-code { font-family: var(--fam-font-mono); font-size: var(--fam-text-md); overflow-wrap: anywhere; word-break: break-all; }
+[data-screen="SC-08"] .sc08-code { font-family: var(--fam-font-mono); font-size: calc(1em * var(--fam-code-em)); line-height: var(--fam-code-lh); overflow-wrap: anywhere; word-break: break-all; }
 [data-screen="SC-08"] .sc08-diffwrap { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-1); }
 [data-screen="SC-08"] .sc08-diff {
   display: flex; flex-direction: column; align-self: stretch; overflow: visible;

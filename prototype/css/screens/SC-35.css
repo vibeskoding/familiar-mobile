@@ -35,7 +35,8 @@
   background: var(--fam-code-bg);
   color: var(--fam-code-punct);
   font-family: var(--fam-font-mono);
-  font-size: var(--fam-text-sm);
+  font-size: var(--fam-code-fs);
+  line-height: var(--fam-code-lh);
 }
 
 [data-screen="SC-35"] .sc35-table th {
