@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const { cleanName } = require('../../../conformance/reference/model');
-const { isWorkerAlive, shortIdOf } = require('./store');
+const { isWorkerAlive, isWorkerOf, alive, shortIdOf } = require('./store');
 const { spawnWorker } = require('./spawn');
 const { createDetachedTranscript, transcriptPath } = require('./transcript');
 
@@ -18,6 +18,13 @@ const ID_CHARS = 8;
  * `env` is the environment a successor worker is started with.
  */
 function createLocalCommands({ config, env, store, source, io, transcript }) {
+  /** folder -> {id, pid} of the successor this job started there. Its worker records its pid only once it listens, so until then the record alone cannot show that it runs. */
+  const started = new Map();
+  const startedAndRunning = (folder) => {
+    const job = started.get(folder);
+    return job && alive(job.pid) && isWorkerOf(job.pid, job.id) ? job : undefined;
+  };
+
   /** True for an absolute, existing directory of a sane length. */
   const isFolder = (folder) => folder.startsWith('/') && folder.length <= MAX_PATH_CHARS && !folder.includes('\0') && fs.existsSync(folder) && fs.statSync(folder).isDirectory();
 
@@ -36,7 +43,7 @@ function createLocalCommands({ config, env, store, source, io, transcript }) {
   function changeFolder(folder) {
     const { sessionId, name } = io.session();
     if (!isFolder(folder)) return io.emit(`Cannot change to ${folder}`);
-    const open = store.list().find((r) => r.sessionId === sessionId && r.cwd === folder && isWorkerAlive(r));
+    const open = store.list().find((r) => r.sessionId === sessionId && r.cwd === folder && isWorkerAlive(r)) || startedAndRunning(folder);
     if (open) return io.emit(`Already open in ${folder} as ${open.id}`);
     const current = transcript.get();
     if (current.detached && current.file !== transcriptPath(config.configDir, folder, sessionId)) return io.emit('Cannot change folder: this job gave the session to the job in the folder it moved to');
@@ -47,7 +54,7 @@ function createLocalCommands({ config, env, store, source, io, transcript }) {
     store.save({
       kind: 'background', id, sessionId, cwd: folder, name, startedAt: source.now(), state: 'done', fake: { resumed: true },
     });
-    spawnWorker(id, env);
+    started.set(folder, { id, pid: spawnWorker(id, env) });
     return io.emit(`Moved to ${folder}`);
   }
 

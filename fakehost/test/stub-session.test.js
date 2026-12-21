@@ -714,3 +714,20 @@ test('prompts typed into attach after a real /cd reach the job every time, also 
   }
   assert.deepEqual(missing, [], `${missing.length} of ${RUNS} prompts never reached the job`);
 });
+
+test('two /cd to the same folder sent at the same time start one job there, not two (D3)', async (t) => {
+  const box = createSandbox('cd-concurrent');
+  t.after(box.cleanup);
+  const target = path.join(box.root, 'elsewhere');
+  fs.mkdirSync(target);
+  const id = await startJob(box, 'echo', 'hi');
+  await waitState(box, id, 'done');
+  const sessionId = sessionIdOf(box, id);
+  await Promise.all([1, 2, 3].map(() => box.run(['--resume', id, '--bg', '--', `/cd ${target}`])));
+  await waitFor(async () => (await box.run(['logs', id])).stdout.includes('Already open'), { what: 'the later /cd to be refused' });
+  await waitFor(async () => (await box.rows()).some((r) => r.sessionId === sessionId && r.cwd === target && r.pid), { what: 'the job in the folder' });
+  const inFolder = (await box.rows()).filter((r) => r.sessionId === sessionId && r.cwd === target);
+  assert.equal(inFolder.length, 1, `jobs in the folder: ${JSON.stringify(inFolder.map((r) => r.id))}`);
+  assert.deepEqual(workersOf(inFolder[0].id), [inFolder[0].pid]);
+  assert.equal(box.transcriptsOf(sessionId).length, 1);
+});
