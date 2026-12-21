@@ -21,3 +21,6 @@ build/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Kotlin compiler session files
+.kotlin/
