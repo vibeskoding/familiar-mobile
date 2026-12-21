@@ -31,10 +31,11 @@ dependencies {
     "detektPlugins"(libs.findLibrary("detekt-rules-ktlint-wrapper").get())
 }
 
-// Generated code (for example the SQLDelight queries, written to build/generated) is not ours to lint: the generator
-// decides its layout, and the SQL it comes from is checked by the store tests instead.
+// Generated code (for example the SQLDelight queries, written to the build directory) is not ours to lint: the
+// generator decides its layout, and the SQL it comes from is checked by the store tests instead.
 tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
-    exclude { element -> element.file.invariantSeparatorsPath.contains("/build/generated/") }
+    val generated = layout.buildDirectory.dir("generated").get().asFile.toPath()
+    exclude { element -> element.file.toPath().startsWith(generated) }
 }
 
 // Gate self-test: the seeded violations of tools/gates are analysed together with the module's own sources.
