@@ -24,7 +24,7 @@
     [/^(session actions|more|more actions|options|actions)$/, 'ellipsis'], [/^(new session|new|add|add to message)$/, 'add'], [/^(save a copy|save as copy|save to phone|save as|export)$/, 'save-as'],
     [/^save$/, 'save'], [/^(share|send to)$/, 'share'], [/^(show all|expand|show more)$/, 'unfold'], [/^(why\?|help|why)$/, 'question'], [/^connect$/, 'plug'],
     [/^disconnect$/, 'debug-disconnect'], [/^(lock now|lock|app lock)$/, 'lock'], [/^search$/, 'search'], [/^(filter|view)$/, 'filter'], [/^(close|cancel|dismiss|not now|done|got it|skip)$/, 'close'],
-    [/^(allow|allow once|approve)$/, 'check'], [/^(deny|reject)$/, 'circle-slash'], [/^model$/, 'memory'], [/^effort$/, 'speed'], [/^(plan|plan mode)$/, 'checklist'],
+    [/^model$/, 'memory'], [/^effort$/, 'speed'], [/^(plan|plan mode)$/, 'checklist'],
     [/^(theme|appearance)$/, 'color-mode'], [/^(notifications?|alerts?)$/, 'bell'], [/^keyboard$/, 'keyboard'], [/^shortcuts$/, 'keyboard-tab'], [/^(storage|cache)$/, 'database'],
     [/^(language)$/, 'globe'], [/^(updates?|update)$/, 'cloud-download'], [/^(privacy and security|security)$/, 'shield'], [/^(sessions?)$/, 'list-flat'],
     [/^system default$/, 'device-mobile'], [/^light$/, 'lightbulb'], [/^dark$/, 'color-mode'], [/^ask before edits$/, 'shield'], [/^edit automatically$/, 'edit'],
