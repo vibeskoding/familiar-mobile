@@ -22,6 +22,8 @@ test('config: defaults, overrides, and a bad number or scenario name is refused'
   assert.deepEqual([o.configDir, o.stateDir, o.timeScale, o.version, o.scenario, o.seed], ['/c', '/s', 0, '9.9.9', 'approve-rm', 'x']);
   for (const bad of ['-1', 'abc', 'NaN', 'Infinity']) assert.throws(() => resolveConfig({ FAKE_CLAUDE_TIME_SCALE: bad }), /must be a number/, bad);
   assert.equal(resolveConfig({ FAKE_CLAUDE_TIME_SCALE: '' }).timeScale, 1, 'empty means unset');
+  assert.deepEqual([resolveConfig({}, '/h').attachTimeoutMs, resolveConfig({ FAKE_CLAUDE_ATTACH_TIMEOUT_S: '0.5' }, '/h').attachTimeoutMs], [10000, 500]);
+  assert.throws(() => resolveConfig({ FAKE_CLAUDE_ATTACH_TIMEOUT_S: '-3' }), /must be a number/);
   for (const bad of ['../x', 'A', 'a b', '', '1a', 'a'.repeat(42)]) assert.throws(() => resolveConfig({ FAKE_CLAUDE_SCENARIO: bad }), /scenario name/, JSON.stringify(bad));
   assert.doesNotThrow(() => resolveConfig({ FAKE_CLAUDE_SCENARIO: 'a'.repeat(41) }));
 });

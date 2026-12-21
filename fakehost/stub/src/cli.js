@@ -169,6 +169,8 @@ function terminalIo(stdin, stdout) {
     onEnd: (fn) => {
       on(stdin, 'end', fn);
       on(stdin, 'close', fn);
+    },
+    onSignal: (fn) => {
       for (const signal of ['SIGHUP', 'SIGTERM', 'SIGINT']) on(process, signal, fn);
     },
     detach: () => {

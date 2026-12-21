@@ -9,11 +9,12 @@
 //   FAKE_CLAUDE_SEED              when set, ids and timestamps are deterministic
 //   FAKE_CLAUDE_DIALOG_TIMEOUT_S  a pending dialog nobody answers is denied after this    default 300
 //   FAKE_CLAUDE_MAX_LIFETIME_S    a session worker ends itself after this                 default 900
+//   FAKE_CLAUDE_ATTACH_TIMEOUT_S  `attach` gives up when the worker shows no screen        default 10
 const os = require('os');
 const path = require('path');
 const { MS_PER_S } = require('../../lib/wait');
 
-const DEFAULTS = Object.freeze({ version: '2.1.348', timeScale: 1, dialogTimeoutS: 300, maxLifetimeS: 900 });
+const DEFAULTS = Object.freeze({ version: '2.1.348', timeScale: 1, dialogTimeoutS: 300, maxLifetimeS: 900, attachTimeoutS: 10 });
 const SCENARIO_NAME = /^[a-z][a-z0-9-]{0,40}$/;
 const SCENARIO_DIR = path.join(__dirname, '..', 'scenarios');
 
@@ -54,6 +55,7 @@ function resolveConfig(env = process.env, home = os.homedir()) {
     timeScale: nonNegative('FAKE_CLAUDE_TIME_SCALE', env.FAKE_CLAUDE_TIME_SCALE, DEFAULTS.timeScale),
     seed: env.FAKE_CLAUDE_SEED,
     dialogTimeoutMs: nonNegative('FAKE_CLAUDE_DIALOG_TIMEOUT_S', env.FAKE_CLAUDE_DIALOG_TIMEOUT_S, DEFAULTS.dialogTimeoutS) * MS_PER_S,
+    attachTimeoutMs: nonNegative('FAKE_CLAUDE_ATTACH_TIMEOUT_S', env.FAKE_CLAUDE_ATTACH_TIMEOUT_S, DEFAULTS.attachTimeoutS) * MS_PER_S,
     maxLifetimeMs: nonNegative('FAKE_CLAUDE_MAX_LIFETIME_S', env.FAKE_CLAUDE_MAX_LIFETIME_S, DEFAULTS.maxLifetimeS) * MS_PER_S,
   };
 }

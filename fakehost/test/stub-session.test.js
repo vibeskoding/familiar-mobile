@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { attachIdFrom } = require('../../conformance/reference/model');
 const { validateAgentRow, validateHookPayload, validateTranscriptRow } = require('../contract/validate');
-const { createSandbox, readJsonl, waitFor, writeScript } = require('./support');
+const { createSandbox, readJsonl, waitFor, writeScript, CLAUDE_BIN } = require('./support');
 
 const ANSWER_ALLOW = '1';
 const lines = (text) => text.split('\n').filter(Boolean);
@@ -731,3 +731,54 @@ test('two /cd to the same folder sent at the same time start one job there, not 
   assert.deepEqual(workersOf(inFolder[0].id), [inFolder[0].pid]);
   assert.equal(box.transcriptsOf(sessionId).length, 1);
 });
+
+/** Starts `claude attach <id>` as a child process with stdin open; resolves `{child, exited}` where `exited` settles with `{code, signal, stderr, ms}`. */
+function spawnAttach(box, id, env = {}) {
+  const { spawn } = require('child_process');
+  const child = spawn(process.execPath, [CLAUDE_BIN, 'attach', id], { cwd: box.dirs.project, env: { ...box.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const started = Date.now();
+  let stderr = '';
+  child.stderr.on('data', (d) => { stderr += d; });
+  const exited = new Promise((resolve) => child.on('exit', (code, signal) => resolve({ code, signal, stderr, ms: Date.now() - started })));
+  return { child, exited };
+}
+
+test('attach to a frozen worker ends at the first-screen cap with an error, and at once on SIGTERM, SIGHUP or SIGINT (D6)', async (t) => {
+  const box = createSandbox('attach-frozen', { FAKE_CLAUDE_ATTACH_TIMEOUT_S: '0.6' });
+  t.after(box.cleanup);
+  const id = await startJob(box, 'echo');
+  const { pid } = await waitState(box, id, 'done');
+  process.kill(pid, 'SIGSTOP');
+  t.after(() => { try { process.kill(pid, 'SIGCONT'); } catch { /* gone */ } }); // runs after cleanup; the finally below is what lets cleanup stop the job
+  try {
+    await frozenAttachChecks(box, id);
+  } finally {
+    process.kill(pid, 'SIGCONT');
+  }
+});
+
+async function frozenAttachChecks(box, id) {
+
+  const capped = spawnAttach(box, id);
+  const afterCap = await capped.exited;
+  assert.equal(afterCap.code, 1, afterCap.stderr);
+  assert.match(afterCap.stderr, /did not answer within 0\.6 s/);
+  assert.ok(afterCap.ms < 4000, `took ${afterCap.ms} ms`);
+
+  const ended = spawnAttach(box, id);
+  ended.child.stdin.end('hello\r');
+  const afterEnd = await ended.exited;
+  assert.equal(afterEnd.code, 1, 'end of input does not make a frozen worker answer: the cap ends the wait');
+  assert.ok(afterEnd.ms < 4000);
+
+  for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT']) {
+    const held = spawnAttach(box, id, { FAKE_CLAUDE_ATTACH_TIMEOUT_S: '60' });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const sentAt = Date.now();
+    held.child.kill(signal);
+    const result = await held.exited;
+    assert.equal(result.signal, null, `${signal} was handled, not fatal`);
+    assert.equal(result.code, 0, result.stderr);
+    assert.ok(Date.now() - sentAt < 1000, `${signal}: the attach ended ${Date.now() - sentAt} ms after the signal (the cap is 60 s)`);
+  }
+}

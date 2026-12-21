@@ -106,11 +106,12 @@ function closeGracefully(socket) {
   });
 }
 
-/** The `{send, close, onMessage, onClose}` face of a connected socket; `close()` resolves when the connection is closed. */
+/** The `{send, close, destroy, onMessage, onClose}` face of a connected socket; `close()` resolves when the connection is closed, `destroy()` drops it at once. */
 function wrap(socket, handlers) {
   return {
     send: (m) => send(socket, m),
     close: () => closeGracefully(socket),
+    destroy: () => socket.destroy(),
     onMessage: (h) => handlers.message.push(h),
     onClose: (h) => handlers.close.push(h),
   };

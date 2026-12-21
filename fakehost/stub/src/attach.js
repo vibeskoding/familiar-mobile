@@ -2,6 +2,7 @@
 // `claude attach <id>`: the fake terminal UI of a running job. It draws the job's output, enables bracketed paste, feeds every
 // input byte to the state machine in tui.js, forwards submitted prompts and dialog answers to the worker, and appends the
 // oracle events (paste-begin, paste-end, submit, dialog-input, paste-incomplete, eof, ...) to tui-events.jsonl.
+const { MS_PER_S } = require('../../lib/wait');
 const { appendJsonl } = require('./files');
 const { createInput } = require('./tui');
 const ipc = require('./ipc');
@@ -26,8 +27,10 @@ function describeDialog(dialog) {
 }
 
 /**
- * Attaches `io.stdin` and `io.stdout` to job `key`. Resolves when the input ends, the worker goes away, or `io.onSignal`
- * delivers a hang-up. Never leaves a listener, timer or socket behind.
+ * Attaches `io.stdin` and `io.stdout` to job `key`. Resolves when the input ends (after the worker has drawn the screen), the
+ * worker goes away, or a signal arrives (at once, at any moment). If the worker shows no screen within
+ * `config.attachTimeoutMs` (a frozen worker accepts the connection and never answers) it rejects with AttachError. Never leaves
+ * a listener, timer or socket behind.
  */
 async function attach(config, key, io) {
   const record = createStore(config.sessionsDir).get(key);
@@ -46,7 +49,7 @@ async function attach(config, key, io) {
     answer: (d, reply) => connection.send({ t: 'answer', dialogId: d.id, behavior: reply.behavior, answers: reply.answers }),
   });
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let ready = false; // input is held back until the worker has shown the screen, as a real terminal shows it before you type
     let inputEnded = false;
     const held = [];
@@ -55,15 +58,20 @@ async function attach(config, key, io) {
       clearTimeout(escTimer);
       escTimer = setTimeout(input.flush, ESC_TIMEOUT_MS);
     };
-    const finish = async () => {
+    let screenTimer = null;
+    /** Ends the attach. `graceful`: the worker must read every prompt we sent first. Otherwise (signal, no answer) the socket is dropped at once. */
+    const finish = async ({ graceful = true, error } = {}) => {
       if (finished) return;
       finished = true;
       clearTimeout(escTimer);
+      clearTimeout(screenTimer);
       input.end();
       io.stdout.write(BRACKETED_PASTE_OFF);
       io.detach();
-      await connection.close(); // the worker must read every prompt we sent before we exit
-      resolve();
+      if (graceful) await connection.close();
+      else connection.destroy();
+      if (error) reject(error);
+      else resolve();
     };
     const show = (text) => io.stdout.write(`${text}${CRLF}`);
     connection.onMessage((m) => {
@@ -71,6 +79,7 @@ async function attach(config, key, io) {
         m.recent.forEach(show);
         dialog = m.dialog;
         ready = true;
+        clearTimeout(screenTimer);
         held.splice(0).forEach(feed);
         if (inputEnded) return void finish();
       } else if (m.t === 'output') show(m.text);
@@ -80,11 +89,13 @@ async function attach(config, key, io) {
     });
     connection.onClose(() => void finish());
     io.stdout.write(`${BRACKETED_PASTE_ON}claude ${record.id}${record.name ? ` ${record.name}` : ''}${CRLF}`);
+    screenTimer = setTimeout(() => void finish({ graceful: false, error: new AttachError(`session ${record.id} did not answer within ${config.attachTimeoutMs / MS_PER_S} s`) }), config.attachTimeoutMs);
     io.onData((chunk) => (ready ? feed(chunk) : held.push(chunk)));
     io.onEnd(() => {
       inputEnded = true;
       if (ready) void finish();
     });
+    io.onSignal(() => void finish({ graceful: false }));
   });
 }
 
