@@ -1,7 +1,7 @@
 'use strict';
 // Hook configuration and execution, following the public hooks documentation:
-//  - hooks come from `<config dir>/settings.json` and `<cwd>/.claude/settings.json` (+ `settings.local.json`), read when the
-//    session starts, so a hook installed afterwards applies to sessions started later;
+//  - hooks come from `<config dir>/settings.json` and, in a trusted folder only (trust.js), `<cwd>/.claude/settings.json` (+
+//    `settings.local.json`), read when the session starts, so a hook installed afterwards applies to sessions started later;
 //  - a command hook is shell form (`command`) or exec form (`command` + `args`); stdin is the payload JSON;
 //  - exit 0 with JSON stdout may carry `hookSpecificOutput` (a decision); exit 2 blocks a PreToolUse and is not a decision on
 //    PermissionRequest; any other exit is a non-blocking error; a hook past its timeout is killed with its whole process group
@@ -19,27 +19,35 @@ const KILL_GRACE_MS = 200;
 const EXACT_LIST = /^[A-Za-z0-9_ ,|-]+$/;
 const BLOCKING_EXIT = 2;
 
-/** Hook entries `{event, matcher, hook}` found in the settings files of `configDir` and `cwd`. */
-function loadHookConfig(configDir, cwd) {
-  const files = [path.join(configDir, 'settings.json'), path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json')];
+/** The hook entries `{event, matcher, hook}` of one settings file; a missing, damaged or oversized file has none. */
+function hooksOfFile(file) {
+  let settings;
+  try {
+    if (fs.statSync(file).size > MAX_SETTINGS_BYTES) return [];
+    settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return [];
+  }
   const entries = [];
-  for (const file of files) {
-    let settings;
-    try {
-      if (fs.statSync(file).size > MAX_SETTINGS_BYTES) continue;
-      settings = JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch {
-      continue;
-    }
-    for (const [event, groups] of Object.entries((settings && settings.hooks) || {})) {
-      for (const group of Array.isArray(groups) ? groups : []) {
-        for (const hook of Array.isArray(group.hooks) ? group.hooks : []) {
-          if (hook && hook.type === 'command' && typeof hook.command === 'string') entries.push({ event, matcher: group.matcher, hook });
-        }
+  for (const [event, groups] of Object.entries((settings && settings.hooks) || {})) {
+    for (const group of Array.isArray(groups) ? groups : []) {
+      for (const hook of Array.isArray(group.hooks) ? group.hooks : []) {
+        if (hook && hook.type === 'command' && typeof hook.command === 'string') entries.push({ event, matcher: group.matcher, hook });
       }
     }
   }
   return entries;
+}
+
+/**
+ * The hooks of a session: always those of `<configDir>/settings.json`; those of `<cwd>/.claude/settings.json` and
+ * `settings.local.json` only when `projectTrusted` (a project's hooks run shell commands, so an untrusted folder gets none).
+ * Returns `{entries, skipped}`; `skipped` counts the project hooks that were left out.
+ */
+function loadHookConfig(configDir, cwd, { projectTrusted = false } = {}) {
+  const user = hooksOfFile(path.join(configDir, 'settings.json'));
+  const project = [path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json')].flatMap(hooksOfFile);
+  return projectTrusted ? { entries: [...user, ...project], skipped: 0 } : { entries: user, skipped: project.length };
 }
 
 /** Whether `matcher` selects `toolName`: empty or `*` all; letters, digits and `| ,` an exact list; anything else a regular expression. */
@@ -172,4 +180,4 @@ function createHooks({ entries, cwd, env, log, defaultTimeoutS = DEFAULT_TIMEOUT
   return { fire, settle, abortAll };
 }
 
-module.exports = { loadHookConfig, matches, createHooks, interpret, combine, runCommand };
+module.exports = { loadHookConfig, hooksOfFile, matches, createHooks, interpret, combine, runCommand };

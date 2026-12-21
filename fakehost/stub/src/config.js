@@ -5,6 +5,7 @@
 //   FAKE_CLAUDE_VERSION           printed by `claude --version`                           default 2.1.348
 //   FAKE_CLAUDE_SCENARIO          scenario of new turns (see scenario.js)                 default: the `scenario` file, else `echo`
 //   FAKE_CLAUDE_TIME_SCALE        multiplier of every scripted delay; 0 = no waiting      default 1
+//   FAKE_CLAUDE_SCENARIO_DIR      folder of scenario files, an absolute path              default: the shipped scenarios
 //   FAKE_CLAUDE_SEED              when set, ids and timestamps are deterministic
 //   FAKE_CLAUDE_DIALOG_TIMEOUT_S  a pending dialog nobody answers is denied after this    default 300
 //   FAKE_CLAUDE_MAX_LIFETIME_S    a session worker ends itself after this                 default 900
@@ -14,6 +15,7 @@ const path = require('path');
 const DEFAULTS = Object.freeze({ version: '2.1.348', timeScale: 1, dialogTimeoutS: 300, maxLifetimeS: 900 });
 const MS_PER_S = 1000;
 const SCENARIO_NAME = /^[a-z][a-z0-9-]{0,40}$/;
+const SCENARIO_DIR = path.join(__dirname, '..', 'scenarios');
 
 /** A finite number >= 0 from `raw`, or `fallback` when `raw` is unset; anything else is a configuration error. */
 function nonNegative(name, raw, fallback) {
@@ -21,6 +23,13 @@ function nonNegative(name, raw, fallback) {
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0) throw new Error(`${name} must be a number >= 0, got ${JSON.stringify(raw)}`);
   return value;
+}
+
+/** The scenario folder: the shipped one, or an absolute folder named by the environment. */
+function scenarioDirOf(raw) {
+  if (raw === undefined || raw === '') return SCENARIO_DIR;
+  if (!path.isAbsolute(raw) || raw.includes('\0')) throw new Error('FAKE_CLAUDE_SCENARIO_DIR must be an absolute path');
+  return raw;
 }
 
 function resolveConfig(env = process.env, home = os.homedir()) {
@@ -38,6 +47,8 @@ function resolveConfig(env = process.env, home = os.homedir()) {
     keystrokeLog: path.join(stateDir, 'tui-events.jsonl'),
     receivedFile: path.join(stateDir, 'received.txt'),
     scenarioFile: path.join(stateDir, 'scenario'),
+    scenarioDir: scenarioDirOf(env.FAKE_CLAUDE_SCENARIO_DIR),
+    trustFile: path.join(stateDir, 'trusted-folders'),
     scenario,
     version: env.FAKE_CLAUDE_VERSION || DEFAULTS.version,
     timeScale: nonNegative('FAKE_CLAUDE_TIME_SCALE', env.FAKE_CLAUDE_TIME_SCALE, DEFAULTS.timeScale),
@@ -47,4 +58,4 @@ function resolveConfig(env = process.env, home = os.homedir()) {
   };
 }
 
-module.exports = { resolveConfig, SCENARIO_NAME, DEFAULTS };
+module.exports = { resolveConfig, SCENARIO_NAME, SCENARIO_DIR, DEFAULTS };

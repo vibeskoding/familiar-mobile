@@ -3,7 +3,10 @@
 // The scenario of a turn is chosen by (1) FAKE_CLAUDE_SCENARIO, (2) the `scenario` file in the state folder, (3) `echo`. It is
 // never taken from the prompt: what the phone sends must reach the transcript and received.txt untouched.
 //
-//   { "schema": 1, "name": "approve-rm", "description": "...", "permissionMode": "default", "steps": [ {op}, ... ] }
+//   { "schema": 1, "name": "approve-rm", "description": "...", "permissionMode": "default", "trustsCwd": false, "steps": [ {op}, ... ] }
+//
+// `trustsCwd` (optional, default false) marks the session's folder trusted, so the hooks of its own `.claude/settings.json` run
+// (see trust.js); without it only the hooks of the config folder do.
 //
 // Ops (all text may use {{prompt}}; `numbered` also {{n}}):
 //   say        { text }                                  an assistant message
@@ -15,7 +18,7 @@
 //   numbered   { count, everyMs, text }                  `count` assistant messages, `everyMs` apart
 const fs = require('fs');
 const path = require('path');
-const { SCENARIO_NAME } = require('./config');
+const { SCENARIO_DIR, SCENARIO_NAME } = require('./config');
 
 const SCHEMA_VERSION = 1;
 const MAX_STEPS = 2000;
@@ -23,7 +26,6 @@ const MAX_NUMBERED = 1000;
 const MAX_DELAY_MS = 60 * 60 * 1000;
 const MAX_FILE_BYTES = 256 * 1024;
 const PERMISSION_MODES = new Set(['default', 'acceptEdits', 'plan', 'auto', 'dontAsk', 'bypassPermissions']);
-const SCENARIO_DIR = path.join(__dirname, '..', 'scenarios');
 
 const isString = (v) => typeof v === 'string';
 const isCount = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
@@ -44,6 +46,7 @@ function validateScenario(doc, name) {
   if (!isObject(doc) || doc.schema !== SCHEMA_VERSION) throw new Error(`scenario ${name}: schema must be ${SCHEMA_VERSION}`);
   if (doc.name !== name) throw new Error(`scenario ${name}: name field is ${JSON.stringify(doc.name)}`);
   if (!PERMISSION_MODES.has(doc.permissionMode)) throw new Error(`scenario ${name}: unknown permissionMode ${JSON.stringify(doc.permissionMode)}`);
+  if (doc.trustsCwd !== undefined && typeof doc.trustsCwd !== 'boolean') throw new Error(`scenario ${name}: trustsCwd must be true or false`);
   if (!Array.isArray(doc.steps) || doc.steps.length === 0 || doc.steps.length > MAX_STEPS) throw new Error(`scenario ${name}: steps must hold 1-${MAX_STEPS} items`);
   doc.steps.forEach((step, i) => {
     const check = isObject(step) && STEP_CHECKS[step.op];

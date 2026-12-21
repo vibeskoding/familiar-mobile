@@ -1,0 +1,106 @@
+'use strict';
+// The worker socket: only the owner may reach it, however deep the state folder is.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const ipc = require('../src/ipc');
+const { scratchDir } = require('../../test/scratch');
+
+const NAME = 'abcdef12.sock';
+const answered = (connection) => new Promise((resolve) => connection.onMessage(resolve));
+
+/** A listening echo server in `dir`; resolves `{server, endpoint}`. */
+async function serve(dir) {
+  const endpoint = { dir, name: NAME };
+  const server = await ipc.listen(endpoint, (c) => c.onMessage((m) => c.send({ t: 'echo', got: m.t })));
+  return { server, endpoint };
+}
+
+test('a client and a server talk through a private run directory, at any path length', async (t) => {
+  const deep = path.join(scratchDir('ipc-deep'), 'a'.repeat(60), 'b'.repeat(60), 'run');
+  assert.ok(path.join(deep, NAME).length > 150, 'longer than the 107-byte socket path limit');
+  const { server, endpoint } = await serve(deep);
+  t.after(() => server.close());
+  const client = await ipc.connect(endpoint);
+  client.send({ t: 'ping' });
+  assert.deepEqual(await answered(client), { t: 'echo', got: 'ping' });
+  client.close();
+});
+
+test('the run directory is 0700 and the socket file is 0600', async (t) => {
+  const dir = path.join(scratchDir('ipc-modes'), 'run');
+  const { server } = await serve(dir);
+  t.after(() => server.close());
+  assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
+  assert.equal(fs.statSync(path.join(dir, NAME)).mode & 0o777, 0o600);
+});
+
+test('a run directory that allows group or other access is refused, also when it already exists', async () => {
+  const dir = path.join(scratchDir('ipc-loose'), 'run');
+  fs.mkdirSync(dir, { mode: 0o755 });
+  fs.chmodSync(dir, 0o755);
+  await assert.rejects(serve(dir), (err) => err instanceof ipc.UnsafeSocketDir && /mode 755/.test(err.message));
+  for (const mode of [0o770, 0o707, 0o701, 0o710]) {
+    fs.chmodSync(dir, mode);
+    assert.throws(() => ipc.openPrivateDir(dir), ipc.UnsafeSocketDir, mode.toString(8));
+  }
+  fs.chmodSync(dir, 0o700);
+  const { fd } = ipc.openPrivateDir(dir);
+  fs.closeSync(fd);
+});
+
+test('a client refuses to connect when the directory was loosened after the server started', async (t) => {
+  const dir = path.join(scratchDir('ipc-loosened'), 'run');
+  const { server, endpoint } = await serve(dir);
+  t.after(() => server.close());
+  fs.chmodSync(dir, 0o755);
+  await assert.rejects(ipc.connect(endpoint), ipc.UnsafeSocketDir);
+  fs.chmodSync(dir, 0o700);
+  (await ipc.connect(endpoint)).close();
+});
+
+test('a directory owned by another user is refused (checked with a different expected uid)', () => {
+  const dir = path.join(scratchDir('ipc-owner'), 'run');
+  assert.throws(() => ipc.openPrivateDir(dir, process.getuid() + 1), (err) => err instanceof ipc.UnsafeSocketDir && /owned by uid/.test(err.message));
+});
+
+test('a symlink in place of the run directory is refused, even when it points at a private directory', () => {
+  const base = scratchDir('ipc-symlink');
+  const real = path.join(base, 'real');
+  fs.mkdirSync(real, { mode: 0o700 });
+  const link = path.join(base, 'run');
+  fs.symlinkSync(real, link);
+  assert.throws(() => ipc.openPrivateDir(link), (err) => err instanceof ipc.UnsafeSocketDir && /not a plain directory/.test(err.message));
+});
+
+test('a file in place of the run directory is refused', () => {
+  const file = path.join(scratchDir('ipc-file'), 'run');
+  fs.writeFileSync(file, 'x');
+  assert.throws(() => ipc.openPrivateDir(file), Error);
+});
+
+test('connecting where nothing listens fails; a stale socket file is replaced by a new server', async (t) => {
+  const dir = path.join(scratchDir('ipc-stale'), 'run');
+  fs.mkdirSync(dir, { mode: 0o700 });
+  await assert.rejects(ipc.connect({ dir, name: NAME }));
+  const first = await serve(dir);
+  await first.server.close();
+  fs.writeFileSync(path.join(dir, NAME), 'stale');
+  const second = await serve(dir);
+  t.after(() => second.server.close());
+  const client = await ipc.connect(second.endpoint);
+  client.send({ t: 'again' });
+  assert.deepEqual(await answered(client), { t: 'echo', got: 'again' });
+  client.close();
+});
+
+test('closing the server removes the socket file and ends the clients', async () => {
+  const dir = path.join(scratchDir('ipc-close'), 'run');
+  const { server, endpoint } = await serve(dir);
+  const client = await ipc.connect(endpoint);
+  const closed = new Promise((resolve) => client.onClose(resolve));
+  await server.close();
+  await closed;
+  assert.equal(fs.existsSync(path.join(dir, NAME)), false);
+});

@@ -35,11 +35,31 @@ test('loadHookConfig merges user, project and local settings; a damaged file is 
   fs.writeFileSync(path.join(configDir, 'settings.json'), JSON.stringify({ hooks: { Stop: group('user-stop'), PreToolUse: group('user-pre', 'Bash') } }));
   fs.writeFileSync(path.join(project, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: group('project-stop') } }));
   fs.writeFileSync(path.join(project, '.claude', 'settings.local.json'), 'not json');
-  const entries = loadHookConfig(configDir, project);
+  const { entries, skipped } = loadHookConfig(configDir, project, { projectTrusted: true });
   assert.deepEqual(entries.map((e) => [e.event, e.hook.command, e.matcher]), [['Stop', 'user-stop', undefined], ['PreToolUse', 'user-pre', 'Bash'], ['Stop', 'project-stop', undefined]]);
-  assert.deepEqual(loadHookConfig(path.join(root, 'missing'), path.join(root, 'missing')), []);
+  assert.equal(skipped, 0);
+  const missing = path.join(root, 'missing');
+  assert.deepEqual(loadHookConfig(missing, missing, { projectTrusted: true }), { entries: [], skipped: 0 });
   fs.writeFileSync(path.join(configDir, 'settings.json'), JSON.stringify({ hooks: { Stop: 'not a list' } }));
-  assert.deepEqual(loadHookConfig(configDir, path.join(root, 'missing')), []);
+  assert.deepEqual(loadHookConfig(configDir, missing), { entries: [], skipped: 0 });
+});
+
+test('loadHookConfig: project hooks of an untrusted folder are left out and counted; the user hooks stay', () => {
+  const root = scratchDir('hooks-trust');
+  const configDir = path.join(root, 'config');
+  const project = path.join(root, 'project');
+  fs.mkdirSync(path.join(project, '.claude'), { recursive: true });
+  fs.mkdirSync(configDir, { recursive: true });
+  const group = (command) => [{ hooks: [{ type: 'command', command }] }];
+  fs.writeFileSync(path.join(configDir, 'settings.json'), JSON.stringify({ hooks: { Stop: group('user-stop') } }));
+  fs.writeFileSync(path.join(project, '.claude', 'settings.json'), JSON.stringify({ hooks: { Stop: group('project-stop'), SessionStart: group('project-start') } }));
+  fs.writeFileSync(path.join(project, '.claude', 'settings.local.json'), JSON.stringify({ hooks: { Stop: group('local-stop') } }));
+  for (const options of [undefined, {}, { projectTrusted: false }]) {
+    const { entries, skipped } = loadHookConfig(configDir, project, options);
+    assert.deepEqual(entries.map((e) => e.hook.command), ['user-stop'], 'untrusted is the default');
+    assert.equal(skipped, 3);
+  }
+  assert.deepEqual(loadHookConfig(configDir, project, { projectTrusted: true }).entries.map((e) => e.hook.command), ['user-stop', 'project-stop', 'project-start', 'local-stop']);
 });
 
 test('interpret: PermissionRequest decision, PreToolUse permissionDecision, exit 2 on PreToolUse, and everything else is no decision', () => {
