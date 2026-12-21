@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-21, round 7 (prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-21, round 8 (real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98, ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -314,8 +314,9 @@ Out of scope: installing Claude Code; checking the Claude login by reading any f
 - US-011.2 Given the Claude Code login, then it is never checked by opening, listing or stating any credential path. A
   "not signed in to Claude Code" hint is inferred only from the exit status and output of `claude agents --json`. The
   host-command audit (TE-11) has the credential paths on its forbidden list, and the test asserts 0 accesses (I).
-- US-011.3 Given `claude` is only on the login-shell PATH, then the row passes and stores the absolute path (TP). Given it
-  is nowhere, then the row fails with the fix actions "Set path", "Retry with login shell" and "Install guide" (TN). Given a
+- US-011.3 Given `claude` is only on the login-shell PATH (for example `~/.local/bin`), then the row stores the absolute
+  path and passes only after running it once in the same non-login exec the phone uses (TP); without the stored path that
+  exec fails and the row says so (TN) (DEC-126). Given it is nowhere, then the row fails with the fix actions "Set path", "Retry with login shell" and "Install guide" (TN). Given a
   relative PATH entry, then
   it is ignored (FP guard, as `familiar-vscode` `host.js`).
 - US-011.4 Given the manual path field, when I enter a path that is not executable, then the row fails with that reason.
@@ -327,6 +328,9 @@ Out of scope: installing Claude Code; checking the Claude login by reading any f
 - US-011.8 Given the wizard's Check-up step (SC-07), then each row is 36 dp with a status icon, the word and one fix action
   (the fix text sits behind the action or "Why?"); initial focus is on the first failed row, else on Continue, which goes to
   the Approvals step, or to Done when the hook is already installed (C).
+- US-011.9 Given the check, then a row shows the user's default permission mode; when allow rules or `bypassPermissions`
+  mean no request will reach the phone, it reads "No approvals needed on this computer" (TP with a bypass fixture, TN
+  with default) (DEC-120, DEC-122).
 - CAC: A11Y, STATES, HOST, LOG.
 
 ### US-012 Warn when the computer's Claude Code is outside the tested range
@@ -368,7 +372,13 @@ Out of scope: per-project install; any hook change without consent (AR-41).
   computer, try again" and nothing is written.
 - US-013.4 Given the settings file is invalid JSON or sets `disableAllHooks` or `allowManagedHooksOnly`, then the sheet
   explains that cards cannot work, changes nothing and keeps answering in Terminal.
-- US-013.5 Given install succeeds, then sessions already running show "Restart session to enable cards" (AR-23).
+- US-013.5 Given install succeeds, then sessions already running show "Restart session to enable cards". This copy is
+  removed only after the fake-host check shows user-scope settings hooks reach running sessions (verified at project
+  scope only, SPK-06). A session started with `--plugin-dir` shows "Restart session to update cards" after a hook update
+  (DEC-125).
+- US-013.6 Given the install route, then install merges Familiar's entries into the user settings file as text (atomic,
+  tmp + rename); the plugin is used only through `--plugin-dir` for sessions the phone starts. Install also writes deny
+  rules for `~/.claude/familiar/**` in both `//<home>/…` and `~/…` forms (DEC-121, DEC-122).
 - CAC: A11Y, HOST.
 
 ### US-014 Decline or uninstall the hook
@@ -376,8 +386,9 @@ M1 | M | UX-13, PM-42 | SR-14 | US-013 | I, C
 As the owner, I want to say no, or remove the hook later, so that my computer returns to its prior state.
 Out of scope: removing the user's own hooks.
 - US-014.1 Given I decline, then nothing on the computer changes, and the computer shows "Cards off: answer in Terminal".
-- US-014.2 Given Uninstall, then only the entries with the Familiar marker and the Familiar directories are removed. All
-  other hooks and settings stay byte-identical (diff against the backup minus Familiar's entries).
+- US-014.2 Given Uninstall, then only the entries with the Familiar marker and the Familiar directories are removed.
+  Familiar's entries are removed and every other byte of the file stays identical, also when another tool changed the
+  file after install (diff against the file before uninstall minus Familiar's entries) (DEC-121).
 - US-014.3 Given "Restore backup" during uninstall, then the backup is restored only if the current file still matches
   what Familiar wrote (compared by hash on the host). Otherwise the app asks, naming only the settings file path, the
   backup file name and both modification times.
@@ -694,9 +705,9 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
 - US-027.7 Given the connection breaks at 3 points (before the first byte, mid-paste, after Enter), 20 runs each (I,
   fault injection), then the outcomes are:
   - Before the first byte: the message stays queued and is sent once after reconnect.
-  - Mid-paste: no Enter was sent, and the bubble shows "Not sent · Retry". What happens to the partial input in the
-    real `claude attach` is the outcome SPK-02 records on the real CLI. The fake TUI is set to that recorded behaviour,
-    and if partial input stays in the prompt, the app clears it before the retry is typed.
+  - Mid-paste: no Enter was sent; the computer keeps the delivered part in its prompt (SPK-02, 5/5), so on reattach the
+    app reads the prompt, clears that part with Ctrl+U and never appends to it; the bubble shows "Not sent · Retry" and
+    nothing is submitted without a tap (DEC-123).
   - After Enter: the message is never re-sent automatically. If the transcript shows it within 30 s of reconnect, the
     bubble turns Sent; otherwise it shows "Check the chat before resending".
   No variant produces a duplicate message.
@@ -865,6 +876,9 @@ Out of scope: questions that need the terminal (US-039).
   key. The session receives the chosen labels exactly, Unicode included.
 - US-036.3 Given no option selected and "Other" empty, then Submit is disabled. Given Skip, then a plain deny is signed
   with the deny key.
+- US-036.4 Given a question, then it reaches the phone through the same `PermissionRequest` hook as approvals, so the
+  computer shows its own dialog at the same time; whichever side answers first wins, and the card then reads "Answered on
+  computer" (DEC-120).
 - CAC: A11Y, TEXT, HUMAN.
 
 ### US-037 Review a plan
@@ -885,6 +899,13 @@ US-102).
   is reachable only by Tab plus Enter or Space, followed by the biometric. Test (TN): Enter, Ctrl+Enter, Esc and every
   app shortcut, pressed with focus inside the plan text, produce no answer. A plan-approve shortcut proposed in the
   large-screen aspects (SC-27 row) is superseded by DEC-64.
+- US-037.5 Given a plan event, then it reaches the phone through the same `PermissionRequest` hook as approvals, so the
+  computer shows its own dialog at the same time; whichever side answers first wins, and the card then reads "Answered on
+  computer" (DEC-120).
+- US-037.6 Given the 2026-12-21 run covered approval and question 10/10 and plan 5 sessions (10 decisions), in `default`
+  mode only, then before E-09 acceptance the plan path passes 10/10 sessions and the other permission modes (acceptEdits,
+  plan, auto, bypassPermissions where the session allows it) pass too, on the owner's checklist `[release]` (DEC-120,
+  DEC-137).
 - CAC: A11Y, TEXT, HUMAN.
 
 ### US-038 Know what happened to every card
@@ -2229,8 +2250,8 @@ Out of scope: running a command without sending it; any sign-in, account switch 
   wide at most) opens with "Filter commands…" pinned on top (autofocus with a keyboard,
   never on touch) and one list as its only scroller. Sections, each header with an icon: Context (Attach file, Mention
   a file), Session (Agents, Workflow runs, Rewind, Bookmarks, Export session, Compact conversation with "N % of context
-  used", Clear and start fresh with one confirmation), Model (Model, Effort, Workflows switch, Fast mode switch, Fall
-  back when a message is flagged switch), Customize (US-143), Settings (App settings, Focus view switch "Hide tool
+  used", Clear and start fresh with one confirmation), Model (Model, Effort; the Fast mode and "Fall back when a
+  message is flagged" switches only as US-032.5 allows; no Workflows switch, DEC-135), Customize (US-143), Settings (App settings, Focus view switch "Hide tool
   calls", default off), Account (Usage, US-144, and a muted line "Sign-in is managed by claude on the computer · Open
   Terminal"), Support (Status, Help docs, Report a problem, a version footer).
 - US-032.2 Given a filter, then it matches labels, hints and the session's own slash commands (custom commands and skills
@@ -2243,10 +2264,12 @@ Out of scope: running a command without sending it; any sign-in, account switch 
 - US-032.4 Given a row that opens another screen (for example Bookmarks or Status), then the menu hides while that screen
   is open and returns when its back button closes it. Given Focus view on, then tool groups are hidden from the
   transcript of that session until it is turned off (phone-local; TN: assistant text and cards still show).
-- US-032.5 Given the Model section's Workflows, Fast mode and "Fall back when a message is flagged" switches, then a tap
-  applies the change by typing the CLI's documented slash command for it through the PTY as one user action
+- US-032.5 Given the command menu's Model section, then it has no Workflows switch (it would write the user's settings;
+  DEC-135), and the Fast mode and "Fall back when a message is flagged" switches are hidden until a spike lists a
+  documented route for each (SPK-46 did not test them; orchestrator decision 2026-12-21, option (a)). Once a route is
+  listed, a tap applies the change by typing the CLI's documented slash command through the PTY as one user action
   (CAC-HUMAN), and the switch shows the new state once the transcript or the CLI confirms it, else "Not confirmed" after
-  10 s. A switch whose documented command SPK-46 did not find is hidden (TN: no dead switch; DEC-108).
+  10 s (TN today: none of the three switches is shown; DEC-108).
 - CAC: A11Y, HUMAN.
 
 ### US-033 Choose the model and effort
@@ -2295,8 +2318,8 @@ Out of scope: extracting files; 7z and rar listing.
 M2 | L | UX-33, UX-36, DEC-87 | SR-20 | US-027, US-020, SPK-41 | U, C, I
 As the owner, I want to quote part of the chat into my next message and to fork or rewind from one of my messages, so
 that I steer the agent as in the extension's chat.
-Out of scope: merging forks; a rewind of code that the SPK-41 mechanism cannot do safely (then only the conversation is
-offered).
+Out of scope: merging forks; restoring changes made by shell commands, subagents or through symlinks (the CLI's code
+rewind does not cover them, US-139.6).
 - US-139.1 Given a text selection in any transcript block (assistant text, code, tool output), then a small Quote chip
   (`format_quote`) shows beside it; a tap inserts the selection at the caret as a Markdown quote (`> ` per line, then a
   blank line) and focuses the composer, without sending (CAC-HUMAN; U for empty lines, CRLF and RTL text).
@@ -2304,17 +2327,23 @@ offered).
   Rewind to here · Fork from here · Edit and resend · Copy, each with its icon. The timestamp sits under the bubble, and
   attachment chips sit inside it above the text.
 - US-139.3 Given Rewind to here, then a dialog says "The conversation goes back to this message. Later messages stay in
-  the history as rewound." with Cancel focused; on confirm the session goes back by the SPK-41 mechanism, later entries
-  show as Rewound, and the composer is pre-filled with this message's text, not sent. Edit and resend is Rewind plus that
-  pre-fill.
+  the history as rewound." with Cancel focused; on confirm the session goes back through the guarded driver (options
+  chosen by label, CLI version in the known-good set); later entries show as Rewound, derived from the `parentUuid` chain
+  because the CLI writes no marker; a rewind cannot be undone forward and is lost if the session ends before the next
+  prompt (the dialog says so); and the composer is pre-filled with this message's text, not sent. Edit and resend is
+  Rewind plus that pre-fill (DEC-127, DEC-136).
 - US-139.4 Given Fork from here, then a new session "Fork of <title>" with the transcript up to this message is created
-  by the SPK-41 mechanism, opens, appears in the Sessions list, and has the message text in its composer; the original is
-  unchanged (I: original transcript SHA-256 unchanged).
-- US-139.5 Given SPK-41 found no safe mechanism for rewind or fork from outside the TUI, then that item is hidden and
-  "Open Terminal" is offered (TN: no keystrokes are typed into a dialog).
+  by `/branch` for the latest message, and by the guarded driver (`/branch` then rewind) for an older message, opens,
+  appears in the Sessions list, and has the message text in its composer. Invariant (I): for the latest message by
+  `/branch` the original transcript gains one bookkeeping line, so the old file is a byte prefix of the new one; with
+  `--resume --fork-session` on a session that has exited, the original SHA-256 is unchanged (DEC-136).
+- US-139.5 Given the CLI version is not in the driver's known-good set, or the screen does not match, then Rewind, Fork
+  from an older message and Edit and resend are hidden and "Open Terminal" is offered (TN: no key is sent into an unknown
+  dialog) (DEC-127).
 - US-139.6 Given the command menu's Session › Rewind, then it offers the CLI's own rewind of the code and the conversation
-  to a chosen earlier message, with one confirmation that names what goes back; code is offered only when SPK-41 found a
-  safe mechanism for it (TN: otherwise the row rewinds the conversation only and says so).
+  to a chosen earlier message, with one confirmation that names what goes back; code rewind is offered (SPK-41: 6/6 by
+  SHA-256), and the confirmation says that changes made by shell commands, subagents and through symlinks are not
+  restored (DEC-136).
 - CAC: A11Y, TEXT, HUMAN.
 
 ### US-143 See the computer's setup from the command menu
@@ -2326,15 +2355,22 @@ Out of scope: the switches and edits the prototype shows on these screens (US-15
   Instructions (the CLAUDE.md files in scope), Memory, Output style, Permission rules and Sandbox each open a read-only
   list or document view, built only from the documented sources SPK-42 found; Familiar's own hook entries are marked as
   Familiar's (U on fixtures; I on the fake host). Each is one scroller of one-line rows with a leading icon: MCP servers
-  with transport, a status dot and the tool count (a tap expands the tools); plugins with name, version and source;
-  hooks grouped by event with matcher and command; instruction and memory files with path and size (a tap opens the
-  file in the preview, US-060); permission rules with their scope (user, project, local), filterable by scope; sandbox
+  with transport and a status dot (no tool count: only the CLI's interactive view has it); plugins with name, version and source;
+  hooks grouped by event, a user-scope hook showing only its executable name (never its matcher or full command,
+  DEC-128); instruction and memory files with path and size (a tap opens the file in the preview, US-060, except the
+  user's own CLAUDE.md below); permission rules with their scope (user, project, local), filterable by scope; sandbox
   state with its write paths and network allow-list. They are bottom sheets on compact and dialogs from 600 dp.
+  User-scope hooks, permission rules and sandbox come from Familiar's host read helper through a key allowlist; the
+  user's own CLAUDE.md shows path and size only; Status never shows the authentication variable or the base URL
+  (DEC-128, DEC-135).
 - US-143.2 Given a source that is missing, unreadable or of an unknown format, then that row shows "Not available on this
   computer" with Open in Terminal, and no other row is affected (TN).
 - US-143.3 Given any value that looks like a secret (token shapes, `env` values of MCP servers, `apiKeyHelper` output),
   then it is never fetched or shown: only its name with "hidden" (SR-19; TP and TN with a token-shaped fixture and a
   plain value).
+- US-143.4 Given a transcript, then instruction and system-prompt attachments it carries (the user's CLAUDE.md, the
+  prompt snapshot, the environment) never reach the phone's screen, log or memory dump (TN with a canary; the host
+  helper drops them) (DEC-128).
 - CAC: A11Y, STATES, TEXT, LOG.
 
 ### US-144 See usage and status
@@ -2342,8 +2378,8 @@ M2 | S | DEC-89 | SR-19 | US-032, SPK-42 | U, I
 As the owner, I want plan usage and the versions in play on this computer, so that I know my limits and what to report.
 Out of scope: sign-in, account switch or sign-out (P4); any request to an Anthropic service from the phone.
 - US-144.1 Given Account › Usage (SC-96), then the usage the computer's `claude` reports through the SPK-42 mechanism
-  shows as a session bar and a weekly bar with their reset times (local time with the UTC offset) and the tokens used
-  today, with "Updated hh:mm" and Refresh; a muted line says sign-in is managed by `claude` on the computer, with Open
+  shows the tokens used today (summed from the session transcripts); the session and weekly plan bars stay hidden until
+  they are proven on a computer signed in with a subscription (DEC-133). It shows "Updated hh:mm" and Refresh; a muted line says sign-in is managed by `claude` on the computer, with Open
   Terminal. If none is available, "Usage is not available on this computer · Open Terminal" (TN).
 - US-144.2 Given Support › Status (SC-97), then Familiar's version, the `claude` version, the session's model, the
   computer's name and host, the connection state, an MCP summary and the state of Familiar's hook show read-only, with
@@ -2352,23 +2388,30 @@ Out of scope: sign-in, account switch or sign-out (P4); any request to an Anthro
 
 ### US-150 Change the computer's setup from the command menu
 M2 | M | UX-44, DEC-89, DEC-108, SC-89..SC-95 | SR-13, SR-19, SR-21 | US-143, SPK-42, SPK-46, US-083 | U, I, C
-As the owner, I want to switch an MCP server, plugin or hook on or off, pick an output style and turn the sandbox on or
-off from my phone, so that I adjust a session's setup without going back to the desk.
+As the owner, I want to switch an MCP server or plugin on or off, pick an output style and turn a project's sandbox on
+or off from my phone, so that I adjust a session's setup without going back to the desk.
 Out of scope: installing plugins or MCP servers (done in the computer's terminal, and a muted line says so); adding or
 changing permission rules from the phone (Familiar never adds a rule; SR-13); editing credentials or `env` values.
 Gate: SPK-42 reads each source, and SPK-46 (the write question) must find a documented, reversible route to apply each
 change; a control without a route is absent and its view stays read-only (TN; DEC-108, which narrows the read-only
-clause of DEC-89).
+clause of DEC-89) (results 2026-12-21: 4 of 5 controls proven; the per-hook switch has no route, DEC-130).
 - US-150.1 Given MCP servers (SC-89), then each server row has an enabled switch, and a failed server offers Reconnect;
   given Plugins (SC-90), then each plugin has an enabled switch. A switch applies on the computer and the row shows the
   new state once the computer reports it; if it does not within 10 s, the row shows "Not applied" and the switch returns
-  (I on the fake host: config before and after).
-- US-150.2 Given Hooks (SC-91), then other hooks have an enabled switch, and Familiar's own hook shows a lock icon with
-  "Required for approvals; cannot be removed" and no switch (TP for the lock; TN: no switch on it).
+  (I on the fake host: config before and after). The MCP state is kept by the CLI in its own file and the undo is the
+  reverse switch (Familiar's settings backup does not cover that file); for servers from the project's `.mcp.json` the
+  fallback is `disabledMcpjsonServers` in the project's local settings; plugins switch with `--scope local` (DEC-131).
+- US-150.2 Given Hooks (SC-91), then hooks are listed without a switch (the CLI cannot disable one hook); Familiar's own
+  hook shows the lock with "Required for approvals; cannot be removed" (TP for the lock; TN: no switch on any hook)
+  (DEC-130).
 - US-150.3 Given Output style (SC-93, a centred picker with a check on the current style: Default, Explanatory, Learning
-  and any custom style), then a choice applies to this session only and the picker closes.
+  and any custom style), then a choice applies to this project (local) and the picker says so; for a session the phone
+  starts, the choice can be given to that session only at launch; the picker closes (DEC-134).
 - US-150.4 Given Sandbox (SC-95), then its switch asks one confirmation ("Turn the sandbox on?" / "Turn the sandbox
-  off?", the off case in the danger tone) and then applies to the computer; Cancel changes nothing (TN).
+  off?", the off case in the danger tone) and then applies to this project (the project's local settings,
+  `sandbox.enabled`); Cancel changes nothing (TN) (DEC-135). The sandbox switch shows only when the computer has the
+  sandbox's dependencies (bubblewrap, socat and an AppArmor profile that allows them); otherwise it is absent and the
+  view states why (TN).
 - US-150.5 Given Permission rules (SC-94) › "Edit in settings file", then the project's `.claude/settings.json` opens in
   the text editor (US-083 rules); the user's own config folder stays refused (US-066.1, TN). Given an instruction or
   memory file opened from SC-92, then Edit is offered by US-083.
@@ -2406,13 +2449,15 @@ Out of scope: choosing the auto-compaction threshold (the CLI's own).
   neutral below 80 %, orange from 80 %, red from 95 % (limits: 79 % neutral, 80 % orange, 94 % orange, 95 % red);
   accessible name "Context N % used". Without counts the ring is hidden (TN).
 - US-145.2 Given a tap on the ring, then a small popover shows "N % of context used · used of limit tokens", a thin bar,
-  the auto-compaction threshold and "Compact now"; the command menu row "Compact conversation" shows the same value.
+  the CLI's auto-compact window for the session's model (read from the CLI, not a fixed 95 %; DEC-135) and "Compact
+  now"; the command menu row "Compact conversation" shows the same value.
 - US-145.3 Given Compact now (ring, command menu or `/compact` typed), then a compaction turn runs by the SPK-43
   mechanism: the working line reads "Compacting conversation" with elapsed and the falling token count, and nothing can
   be queued behind it. At the end a divider "Conversation compacted · before → after tokens" (plus "auto" when automatic)
   expands to the summary, and the ring drops (I on the fake host).
-- US-145.4 Given a send in a session at or above the threshold, then the CLI's compaction runs first and one line says so;
-  the message is sent once after it (I: exactly one send; CAC-HUMAN: the send is the user's tap).
+- US-145.4 Given a send in a session at or above the threshold, then the phone sends it once and adds no compaction step
+  of its own; the CLI compacts at turn start and the divider shows it (I: exactly one send, TN: no phone-side
+  compaction; CAC-HUMAN: the send is the user's tap) (DEC-135).
 - CAC: A11Y, STATES, HUMAN.
 
 ### US-147 Stop an agent, open its transcript, manage background tasks
@@ -2420,36 +2465,38 @@ M2 | M | AR-26, UX-37, DEC-97 | SR-21 | US-024, SPK-44 | U, I, C
 As the owner, I want to stop a single agent, read its own transcript and see background tasks with their output, so that
 I control a busy session without stopping all of it.
 Out of scope: starting agents from the phone; editing an agent's prompt.
-- US-147.1 Given an agent's drill-down (US-024.5), then "Stop agent" asks once and stops only that agent by the SPK-44
-  mechanism; the agent shows Stopped and the main session keeps running (I on the fake host: the other agents and the
+- US-147.1 Given an agent's drill-down (US-024.5), then "Stop agent" asks once and stops only that agent through the
+  guarded driver (agents panel keys chosen by label); the stop-all chord is never sent (DEC-127); the agent shows Stopped and the main session keeps running (I on the fake host: the other agents and the
   main turn continue; 0 leftover processes for that agent).
 - US-147.2 Given "Open transcript", then that agent's own transcript opens read-only with the chat renderers (US-020 rules:
   no attach, nothing on disk).
 - US-147.3 Given background tasks, then a "Background tasks" section lists each shell task with state, command, elapsed
   and ›; its drill-down shows "Running · shell · elapsed", a live tail of its output (mono, capped as US-022.2) and Stop
-  with one confirmation.
-- US-147.4 Given SPK-44 found no mechanism for one of these, then that control is absent and "Open in Terminal" is
-  offered; nothing is typed into the TUI blindly (TN).
+  with one confirmation; Stop runs through the guarded driver (`/tasks`, keys chosen by label) and never sends the
+  stop-all chord (DEC-127).
+- US-147.4 Given the guarded driver does not recognise the screen, or the CLI version is not known-good, then that
+  control is absent and "Open in Terminal" is offered; nothing is typed into the TUI blindly (TN; DEC-127; SPK-44
+  proved per-subagent stop 5/5 on 2026-12-21, each run after the main turn had ended; a stop while the main turn still
+  runs is not yet proven).
+- US-147.5 Given an agent reported completed while its own shell task still runs, then the agents panel shows it as
+  waiting, not finished (TP), and as finished once the task ends (TN) (TE-171).
 - CAC: A11Y, STATES, HOST, HUMAN.
 
 ### US-148 Watch a workflow run
-M2 | M | AR-26, DEC-98 | — | US-022, US-024, US-032, SPK-45, SPK-46 | U, I, C
+M2 | M | AR-26, DEC-98, DEC-127, DEC-132, DEC-135 | — | US-022, US-024, SPK-45 | U, I, C
 As the owner, I want to watch a multi-agent workflow run live, so that I know which phase it is in and what it returned.
-Out of scope: starting or editing workflows from the phone beyond the Workflows switch of the command menu.
+Out of scope: starting or editing workflows from the phone, and the Workflows switch (hidden, US-032.5, DEC-135).
 - US-148.1 Given a workflow call in the transcript, then it renders as one timeline group: running "Running workflow
   <name> · <phase> (k of n) · N agents" with the three dots; done "Ran workflow <name> · n phases · N agents · <duration>";
   › opens the run view (SC-98).
 - US-148.2 Given the run view (a centred modal, one scroller), then it shows name, description and status (Running /
   Done / Failed / Stopped with elapsed and tokens), phases as a vertical stepper ("3 of 4 agents done"), the current
   phase's agents as one-line rows that open the agent drill-down (US-024.5), and the result when done (collapsible),
-  with Stop workflow (one confirmation), Open transcript and Copy result.
+  with Stop workflow (one confirmation; it runs through the guarded driver, DEC-127), Open transcript and Copy result.
 - US-148.3 Given the agents panel, then a Workflows section above the tree lists each run once, and its agents are grouped
   under it, never repeated (TN: an agent of a run is not also a top-level row).
-- US-148.4 Given SPK-45 found no way to read phases or to stop a run, then the group shows only what the transcript holds
-  and Stop workflow is absent (TN).
-- US-148.5 Given the command menu's Workflows switch (US-032.5), then turning it on or off types the CLI's documented
-  slash command through the PTY on that tap and shows the state once confirmed; if SPK-46 found no documented command,
-  the switch is hidden and runs started at the computer are still watched here (TN).
+- US-148.4 Given the CLI version's run-record layout fails the probe, then the call renders as a plain group from the
+  main transcript and the run view, the Workflows section and Stop workflow are hidden (TN) (DEC-132).
 - CAC: A11Y, STATES, TIME, HUMAN.
 
 ## E-24 Prompt attachments (M3)
