@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "function": "parseAgents",
+  "description": "Parses the stdout of `claude agents --json`: a JSON array, keeping only the object entries.",
+  "source": [
+    "familiar-vscode (MIT) at 7e25a67 test/core/model.test.js \"parseAgents\"",
+    "familiar-vscode (MIT) at 7e25a67 test/fixtures/claude-2.1.348/agents.json (invented values)"
+  ],
+  "cases": [
+    {
+      "id": "empty-array",
+      "input": [
+        "[]"
+      ],
+      "expect": {
+        "ok": []
+      }
+    },
+    {
+      "id": "object-is-not-array",
+      "input": [
+        "{}"
+      ],
+      "expect": {
+        "error": "not-array"
+      }
+    },
+    {
+      "id": "null-is-not-array",
+      "input": [
+        "null"
+      ],
+      "expect": {
+        "error": "not-array"
+      }
+    },
+    {
+      "id": "string-is-not-array",
+      "input": [
+        "\"x\""
+      ],
+      "expect": {
+        "error": "not-array"
+      }
+    },
+    {
+      "id": "invalid-json",
+      "input": [
+        "not json"
+      ],
+      "expect": {
+        "error": "invalid-json"
+      }
+    },
+    {
+      "id": "empty-string",
+      "input": [
+        ""
+      ],
+      "expect": {
+        "error": "invalid-json"
+      }
+    },
+    {
+      "id": "truncated-json",
+      "input": [
+        "[{\"id\":\"a\""
+      ],
+      "expect": {
+        "error": "invalid-json"
+      }
+    },
+    {
+      "id": "drops-non-objects",
+      "input": [
+        "[null,1,\"x\",true,{\"a\":1}]"
+      ],
+      "expect": {
+        "ok": [
+          {
+            "a": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "keeps-unknown-fields",
+      "input": [
+        "[{\"id\":\"abc12345\",\"future\":{\"k\":[1,2]}}]"
+      ],
+      "expect": {
+        "ok": [
+          {
+            "id": "abc12345",
+            "future": {
+              "k": [
+                1,
+                2
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "unicode-name",
+      "input": [
+        "[{\"name\":\"日本語 😀\"}]"
+      ],
+      "expect": {
+        "ok": [
+          {
+            "name": "日本語 😀"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fixture-eight-rows",
+      "description": "rows of CLI 2.1.348 with invented values: background done, stopped, blocked, working, dialog and interactive",
+      "input": [
+        {
+          "$file": "fixtures/agents/rows-8.json"
+        }
+      ],
+      "expect": {
+        "ok": {
+          "$json": "fixtures/agents/rows-8.json"
+        }
+      }
+    }
+  ]
+}

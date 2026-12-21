@@ -24,3 +24,9 @@ __pycache__/
 
 # Kotlin compiler session files
 .kotlin/
+
+# Test host: keys and scratch of the tests live in .cache/ (ignored above)
+fakehost/**/*.pid
+
+# Node
+node_modules/

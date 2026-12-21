@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "name": "echo",
+  "description": "The prompt reaches received.txt and the transcript untouched; one short answer ends the turn.",
+  "permissionMode": "default",
+  "steps": [
+    {
+      "op": "say",
+      "text": "ok"
+    }
+  ]
+}

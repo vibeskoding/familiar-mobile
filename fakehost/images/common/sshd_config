@@ -1,0 +1,33 @@
+# sshd of the fake host: what a phone client needs and nothing more. One user, keys only, no forwarding.
+# The same file runs on every OpenSSH version of the image set, so it uses only options that exist since OpenSSH 8.7.
+Port 22
+HostKey /etc/fakehost/hostkeys/ssh_host_ed25519_key
+HostKey /etc/fakehost/hostkeys/ssh_host_ecdsa_key
+HostKey /etc/fakehost/hostkeys/ssh_host_rsa_key
+PidFile /run/sshd.pid
+
+PermitRootLogin no
+AllowUsers famtest
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthorizedKeysFile .ssh/authorized_keys
+StrictModes yes
+MaxAuthTries 3
+LoginGraceTime 20
+
+AllowTcpForwarding no
+X11Forwarding no
+PermitTunnel no
+PermitUserEnvironment no
+PrintMotd no
+
+# The run marker of a test reaches the commands it starts (TE-20, TE-132).
+AcceptEnv FAMILIAR_*
+
+# A cut connection ends its sshd session within ClientAliveInterval x (ClientAliveCountMax + 1) seconds: 15 s.
+ClientAliveInterval 5
+ClientAliveCountMax 2
+
+LogLevel VERBOSE
+Subsystem sftp internal-sftp

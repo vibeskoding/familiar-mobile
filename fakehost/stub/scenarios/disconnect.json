@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "name": "disconnect",
+  "description": "Numbered messages, an approval that arrives while the phone may be away, then more numbered messages: cut the connection at any point and compare ids after reconnecting.",
+  "permissionMode": "default",
+  "steps": [
+    {
+      "op": "numbered",
+      "count": 3,
+      "everyMs": 1000,
+      "text": "message {{n}} of the first part"
+    },
+    {
+      "op": "tool",
+      "name": "Bash",
+      "input": {
+        "command": "rm -rf cache",
+        "description": "Remove the cache"
+      },
+      "permission": "ask",
+      "result": ""
+    },
+    {
+      "op": "numbered",
+      "count": 3,
+      "everyMs": 1000,
+      "text": "message {{n}} of the second part"
+    }
+  ]
+}

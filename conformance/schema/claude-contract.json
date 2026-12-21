@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "description": "Shape of the data the claude CLI hands to Familiar: `agents --json` rows, hook payloads and transcript rows. The fake claude stub and the real CLI must both satisfy it (SPK-12, TE-130). Fields not listed are additive and allowed; a missing required field, a wrong type or a value outside an enum is a mismatch.",
+  "source": "Derived 2026-12-21 from SPK-12 (real CLI 2.1.348, 39 hook payloads, 9 agents rows, 31 transcript rows, 0 mismatches), the public hooks documentation and the fields the plan's consumers read (architecture 4.1, 5, 6).",
+  "agentRow": {
+    "fields": {
+      "cwd": {"types": ["string"], "required": true},
+      "kind": {"types": ["string"], "required": true},
+      "startedAt": {"types": ["integer"], "required": true},
+      "id": {"types": ["string"], "required": false},
+      "state": {"types": ["string"], "required": false},
+      "sessionId": {"types": ["string"], "required": true},
+      "name": {"types": ["string"], "required": false},
+      "pid": {"types": ["integer"], "required": false},
+      "status": {"types": ["string"], "required": false},
+      "waitingFor": {"types": ["string"], "required": false}
+    },
+    "enums": {
+      "kind": ["interactive", "background"],
+      "state": ["working", "blocked", "done", "failed", "stopped"],
+      "status": ["busy", "waiting", "idle"],
+      "waitingFor": ["permission prompt", "input needed", "sandbox request", "worker request", "dialog open", "dialog"]
+    },
+    "requiredWhen": {"kind": "background", "fields": ["id", "state"]}
+  },
+  "hookCommon": {
+    "session_id": {"types": ["string"], "required": true},
+    "transcript_path": {"types": ["string"], "required": true},
+    "cwd": {"types": ["string"], "required": true},
+    "hook_event_name": {"types": ["string"], "required": true},
+    "prompt_id": {"types": ["string"], "required": false},
+    "permission_mode": {"types": ["string"], "required": false}
+  },
+  "hookByEvent": {
+    "PermissionRequest": {
+      "tool_name": {"types": ["string"], "required": true},
+      "tool_input": {"types": ["object"], "required": true},
+      "permission_suggestions": {"types": ["array"], "required": false}
+    },
+    "PreToolUse": {
+      "tool_name": {"types": ["string"], "required": true},
+      "tool_input": {"types": ["object"], "required": true},
+      "tool_use_id": {"types": ["string"], "required": true}
+    },
+    "PostToolUse": {
+      "tool_name": {"types": ["string"], "required": true},
+      "tool_input": {"types": ["object"], "required": true},
+      "tool_use_id": {"types": ["string"], "required": true},
+      "tool_response": {"types": ["object", "string", "array"], "required": false}
+    },
+    "SessionStart": {
+      "source": {"types": ["string"], "required": true}
+    },
+    "Stop": {
+      "last_assistant_message": {"types": ["string"], "required": false}
+    },
+    "SessionEnd": {
+      "reason": {"types": ["string"], "required": true}
+    },
+    "Notification": {
+      "message": {"types": ["string"], "required": true},
+      "notification_type": {"types": ["string"], "required": false}
+    }
+  },
+  "transcriptByType": {
+    "user": {
+      "uuid": {"types": ["string"], "required": true},
+      "parentUuid": {"types": ["string", "null"], "required": true},
+      "timestamp": {"types": ["string"], "required": true},
+      "sessionId": {"types": ["string"], "required": true},
+      "message": {"types": ["object"], "required": true},
+      "cwd": {"types": ["string"], "required": true}
+    },
+    "assistant": {
+      "uuid": {"types": ["string"], "required": true},
+      "parentUuid": {"types": ["string", "null"], "required": true},
+      "timestamp": {"types": ["string"], "required": true},
+      "sessionId": {"types": ["string"], "required": true},
+      "message": {"types": ["object"], "required": true}
+    },
+    "system": {
+      "uuid": {"types": ["string"], "required": true},
+      "timestamp": {"types": ["string"], "required": true},
+      "subtype": {"types": ["string"], "required": true}
+    }
+  }
+}

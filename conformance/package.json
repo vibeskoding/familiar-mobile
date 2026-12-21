@@ -1,0 +1,13 @@
+{
+  "name": "familiar-conformance",
+  "private": true,
+  "description": "Language-neutral conformance corpus and its node runner (no dependencies).",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"runners/node/**/*.test.js\"",
+    "manifest:build": "node runners/node/manifest.js build .",
+    "manifest:verify": "node runners/node/manifest.js verify ."
+  }
+}

@@ -1,0 +1,3 @@
+conformance/cases/** -text
+conformance/fixtures/** -text
+conformance/MANIFEST.json -text

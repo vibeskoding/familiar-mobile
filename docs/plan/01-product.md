@@ -1,7 +1,8 @@
 # Familiar for Mobile: product definition
 
-- Owner: `plan-pm`. Revision: 2026-12-21, round 7 (prototype accepted as the UX source of truth, DEC-100; owner design
-  decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan.
+- Owner: `plan-pm`. Revision: 2026-12-21, round 8 (real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
+  UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status:
+  plan.
 - UX source of truth: the interactive HTML prototype in `prototype/` (`SPEC.md` screens SC-01..SC-98, `ACCEPTANCE.md`,
   `PARITY.md`, `CONTRACT.md`). It is done: built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the
   owner on 2026-12-21 ("the prototype is good enough"). The plan describes what it shows; no milestone schedules
@@ -163,7 +164,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | Settings UI, themes | Small settings screen; light and dark follow the system | M1 | E-18 |
 | Text editor | Plain-text editing, 256 KiB or less, with a conflict guard | M2 | E-20 |
 | Custom editors | HTML static preview and source edit; CSV cell edit up to 5 MiB and 10,000 rows (DEC-117); JSON view | M2 | E-21 |
-| Command Palette | Command menu from the composer: context, session, model and effort, the computer's setup (view, US-143; switches for MCP servers, plugins, hooks, output style and sandbox, US-150), settings, usage and status, plus the session's slash commands (US-032, US-144; DEC-89) | M2 | E-39 |
+| Command Palette | Command menu from the composer: context, session, model and effort, the computer's setup (view, US-143; switches for MCP servers, plugins, output style and the project's sandbox, US-150; hooks are view-only, DEC-130), settings, usage and status, plus the session's slash commands (US-032, US-144; DEC-89) | M2 | E-39 |
 | Multi-root workspace | Several computers and projects in one Sessions list, grouped by Status or Project | M2 | E-25 |
 | Source Control view | Read-only changes (git diff) | M2 | E-22 |
 | Search in files | Full-text transcript search (host-side) | M3 | E-37 |
@@ -220,8 +221,8 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
 | M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-02 | 2027-04-02 to 2027-11-12 |
-| M2 (alias MVP) | Work on files and full large-screen layouts; all eight owner requirements met | 2027-09-02 | 2027-05-04 to 2028-02-29 |
-| M3 | Public Android beta | 2027-10-06 | 2027-05-25 to 2028-04-19 |
+| M2 (alias MVP) | Work on files and full large-screen layouts; all eight owner requirements met | 2027-09-09 | 2027-05-07 to 2028-03-10 |
+| M3 | Public Android beta | 2027-10-12 | 2027-05-28 to 2028-05-01 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met

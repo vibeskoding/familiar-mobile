@@ -1,6 +1,6 @@
 # 02 Architecture outline: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 7 (prototype accepted as the UX source of truth, DEC-100..DEC-119). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
+Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 8 (real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
 SEC-/SR-, QA-, DI-, RD-, LC-, UX-, PM-, LS-), kept as planning inputs outside this repository. Settled choices and their
 evidence are in `07-decisions.md` (DEC-nn); epics in `04-epics.md` (E-nn); spikes in `06-spikes-raid.md` (SPK-nn).
 
@@ -153,7 +153,8 @@ DUP-CONTROL, MENU-ICON and HINGE.
 | Stop / restart / remove | `claude stop <id>`, `claude respawn <id>`, `claude rm <id>` (no own worktree) | exec | |
 | Delete permanently (US-142, DEC-88) | `claude stop <id>` first when running, wait until ended, then one fixed `familiar-exec` script plans again and moves the session's own files into `<config dir>/trash/familiar-<UTC>/` with a `manifest.json`, as familiar-vscode 0.1.7 does (`src/vscode/deletion.js`, `src/core/trash.js:2`, our MIT code, checked 2026-12-21); nothing is erased; a grown plan or a new job aborts with the reason; paths resolved with `realpath` and constrained to that session [U: file layout per CLI version, checked by the contract job TE-130] | exec | M2 (E-23) |
 | Restore a deleted session (US-149, DEC-114) | The same fixed script lists `<config dir>/trash/familiar-*/manifest.json`, reads each manifest as untrusted input (size cap, schema, every path inside the session's original locations) and moves the files back; refuses when the id exists again; the trash is never browsable (TE-64 allowlist unchanged) | exec | M2 (E-23) |
-| Capability-gated routes | Fork and rewind (SPK-41), setup reads (SPK-42), token counts and compaction (SPK-43), agent stop, agent transcript and background tasks (SPK-44), workflow runs (SPK-45), setup controls (SPK-46): only documented commands, flags, settings keys or transcript fields [U]; each fills one capability flag (§15) | exec, SFTP | the control is hidden while its flag is false |
+| Capability-gated routes (spike results 2026-12-21, CLI 2.1.348) | Fork from the latest message: `/branch` typed as text (SPK-41). Token counts, limit and compaction: transcript `usage` and `compact_boundary`, the window from `/autocompact` (SPK-43). Agent transcripts: `subagents/agent-<id>.jsonl`; shell task output files (SPK-44). Workflow runs: run record + journal + main transcript, version-gated (SPK-45, DEC-132). Setup reads: files, `claude plugin list --json`, `claude mcp get/list`, init fields, the helper (§5.2) and the warm session (DEC-129). Setup writes: `/mcp enable\|disable\|reconnect`, `claude plugin enable\|disable --scope local`, `/output-style`, `sandbox.enabled` in the project's local settings (SPK-46, DEC-131, DEC-134, DEC-135). Each fills one capability flag (§15) | exec, SFTP, PTY | the control is hidden while its flag is false |
+| Guarded PTY routes (DEC-127, TE-176, TE-178) | Rewind (conversation, code, both), fork from an older message (`/branch` then `/rewind`), edit and resend, stop one agent (agents panel keys), stop one shell task (`/tasks`), stop a workflow run (`/workflows`): screen parsed before every key, options chosen by label, CLI version in the recorded known-good set, refused while a permission or question dialog shows, never the stop-all chord | PTY | hidden when the version or the screen does not match |
 | Version | `claude --version` | exec, once per connection | output format [U] |
 | Never used | `~/.claude/jobs/*/state.json` beyond optional summaries; credential store paths (SR-19) | n/a | n/a |
 
@@ -170,7 +171,10 @@ DUP-CONTROL, MENU-ICON and HINGE.
 
 - `claude` path: probe `command -v claude` in plain exec, then in `$SHELL -lc`, then known install dirs; store the
   absolute path and the login-shell `PATH` in the host profile; later commands run as `env PATH=<stored> <abs> …`;
-  "Re-detect" and a manual override in the host screen (SPK-11).
+  "Re-detect" and a manual override in the host screen (SPK-11). The host check passes only after the stored command
+  ran once in the same non-login exec environment the phone uses (DEC-126; SPK-02 found `~/.local/bin` missing there).
+- The host check also shows the user's default permission mode and "No approvals needed" when allow rules or
+  `bypassPermissions` mean no `PermissionRequest` fires (DEC-120, DEC-122).
 - Compatibility: `claude --version` for messages; **capability probes decide behaviour**. The app ships a
   `knownGood` range and a floor = the oldest version on which the contract suite and SPK-01/SPK-02 pass (DEC-15).
   Outside the range: warn, keep the terminal view working.
@@ -183,13 +187,13 @@ DUP-CONTROL, MENU-ICON and HINGE.
 | Need | Hook event and matcher | Blocking | Output the hook may print (only after a valid signature) |
 |---|---|---|---|
 | Tool approval | `PermissionRequest` | yes, only with a fresh lease | `decision.behavior` = `allow` or `deny`; **never** `updatedPermissions`; no `updatedInput` (SR-13) |
-| Question | `PreToolUse`, matcher `AskUserQuestion` | yes, only with a fresh lease | `permissionDecision: "allow"` + full `updatedInput` with `answers` |
-| Plan review | `PreToolUse`, matcher `ExitPlanMode` | yes, only with a fresh lease | `permissionDecision: "allow"` + `updatedInput`, or deny ("keep planning") |
+| Question | `PermissionRequest` for `AskUserQuestion` (DEC-120) | yes, only with a fresh lease | `decision.behavior: "allow"` + `decision.updatedInput` with `answers` |
+| Plan review | `PermissionRequest` for `ExitPlanMode` (DEC-120) | yes, only with a fresh lease | `allow` + `decision.updatedInput`, or deny with feedback ("keep planning"); the next mode is applied afterwards by the mode switch (DEC-115) |
 | State | `SessionStart`, `Stop`, `StopFailure`, `SessionEnd`, `Notification` | no (`async`) | nothing |
 
-Correlation: `PreToolUse` uses `tool_use_id`; `PermissionRequest` has none (F7), so the key is `session_id` + `tool_name`
-+ SHA-256 of the raw stdin bytes. A matcher on `ExitPlanMode` changes `/plan` behaviour (`doc_hooks.md:2129`):
-accepted and documented (DEC-07).
+Correlation: `PermissionRequest` has no `tool_use_id` (F7), so the key is `session_id` + `tool_name` + SHA-256 of the
+raw stdin bytes for all three kinds. `PreToolUse` is never used to wait: it blocks the tool call, so the computer's
+dialog stayed hidden for the whole wait in SPK-01, while under `PermissionRequest` it appeared in 29-45 ms (DEC-120).
 
 ### 5.2 Files on the host
 
@@ -199,6 +203,7 @@ accepted and documented (DEC-07).
 | `${XDG_STATE_HOME:-~/.local/state}/familiar/events.jsonl` | 0700/0600 | Metadata only: `v`, event id, kind, session id, nonce, input hash, decision, UTC time; never `tool_input` or text; lines < PIPE_BUF | 30 days or 50 MB |
 | `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/hooks/<bundleSha256>/` + `current` symlink | dir 0700, files 0500 | Immutable hook bundle versions; `current` flipped atomically (DI-31); the link and every target must resolve inside `familiar/`, otherwise the hook refuses | Previous version kept for rollback |
 | `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/bin/familiar-exec` | 0500 | Fixed argv helper (§4.2) | Until uninstall |
+| `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/bin/familiar-read` | 0500 | Reviewed read helper (DEC-128, TE-177): user-scope settings through a key allowlist; transcript reads with the attachment allowlist, original offsets kept | Until uninstall; hashed by the drift check |
 | `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/host.json` | 0600 | `hookVersion`, `protocol`, file SHA-256s, `installedAt`, host id | Until uninstall |
 | `${CLAUDE_CONFIG_DIR:-~/.claude}/familiar/allowed_signers` | 0600 | Phone approval key (`namespaces="familiar-decision"`) and deny key (`namespaces="familiar-deny"`) per paired phone | Until unpaired |
 | `${CLAUDE_CONFIG_DIR:-~/.claude}/trash/familiar-<UTC>/` + `manifest.json` | as the moved files had | A deleted session's own files, moved by the fixed delete script (DEC-114); the same trash familiar-vscode 0.1.7 uses; not browsable (outside the TE-64 allowlist) | Until restored (US-149); Familiar never empties it |
@@ -225,7 +230,8 @@ Files are created with `O_EXCL`/`O_NOFOLLOW` semantics (`set -C` and no-follow c
 
 ### 5.3 Lease (AR-18, SR-16, NFR-H1)
 
-The phone rewrites `lease` (expiry epoch inside) over SFTP every 15 s while connected. The hook blocks only when the
+The phone rewrites `lease` (expiry epoch inside) over SFTP every 15 s while connected. The hook checks the lease
+**first**, with shell built-ins; without a fresh lease it drains stdin and exits (6.5 ms p95 in SPK-05, DEC-124). The hook blocks only when the
 lease is fresh; it then waits at most `W` (default 45 s; hook `timeout` = `W` + 15 s) for a decision. With no fresh
 lease it exits 0 with no output in ≤ 50 ms p95 (target; SR-16 sets 1 s as the hard ceiling). Every error path is
 "exit 0, no output", so Claude Code shows its normal dialog (fail-open, F8); never `onFailure: "block"`.
@@ -265,7 +271,7 @@ sha256(raw stdin bytes) · nonce · host id · "deny" · expiry`, with no stdout
 | Key | Where | Auth | Namespace | What the hook prints after a valid signature |
 |---|---|---|---|---|
 | Approval key | Android Keystore, non-exportable | Biometric or device credential **per use** (SEC-03) | `familiar-decision` | The phone-signed stdout (allow, deny with reason, answers, plan approve, keep planning with feedback), only if a byte check finds no `updatedPermissions` (second control for SR-13) |
-| Deny key | Android Keystore, non-exportable | none (so Deny works from a notification without unlock) | `familiar-deny` | The signed token must be exactly `deny`; any other token fails verification and gives **no decision**. A `deny` token makes the hook print **its own fixed deny constant** for the event kind (`PermissionRequest` or `PreToolUse`; the kind is an argv of the installed hook command); any text is ignored; never an allow (DEC-04) |
+| Deny key | Android Keystore, non-exportable | none (so Deny works from a notification without unlock) | `familiar-deny` | The signed token must be exactly `deny`; any other token fails verification and gives **no decision**. A `deny` token makes the hook print **its own fixed `PermissionRequest` deny constant** (DEC-120); any text is ignored; never an allow (DEC-04) |
 
 The hook checks the in-memory stdin digest, nonce single use, expiry and host id, runs
 `ssh-keygen -Y verify -f allowed_signers -I familiar-phone -n <namespace>`, and only then prints. One changed byte in
@@ -277,7 +283,8 @@ signed with the deny key ⇒ no decision. Verification cost ≤ 100 ms p95 on th
 
 First writer wins at the hook. The card resolves to "Answered on computer" when the transcript shows the result, a
 `PostToolUse`/`PermissionDenied` record lands, or the hook stops waiting; the app writes `cancel/<id>`. When `W` ends
-the card becomes "Open in terminal". Behaviour of a late hook decision after a PC answer is SPK-01.
+the card becomes "Open in terminal". A computer answer does not end a waiting hook (SPK-01): the hook polls
+`cancel/<id>` and traps TERM (sent by `claude stop`); a late decision is discarded and never runs twice (SPK-01 2a).
 
 ### 5.6 Install, upgrade, uninstall (AR-23, DI-31, DI-32, SEC-17, SR-14, UX-13, PM-42)
 
@@ -285,13 +292,13 @@ the card becomes "Open in terminal". Behaviour of a late hook decision after a P
 |---|---|
 | Consent | A screen lists exactly what changes (files, settings entries), with a dry-run preview; nothing is written before "Install" |
 | Backup | The config dir (`${CLAUDE_CONFIG_DIR:-~/.claude}`) is resolved once at install over the SSH session and compared with the login-shell value; a mismatch is shown in the host check and blocks install until the user picks one (test: the SSH session and the login shell export different `CLAUDE_CONFIG_DIR` values ⇒ mismatch shown, no write; equal values ⇒ no warning; TE-28). The phone reads `<config dir>/settings.json` only into memory to merge Familiar's entries: never written to app storage, logs, caches or diagnostics; the consent diff shows only Familiar's entries, and any `env` value or `apiKeyHelper` command in view is masked (canary test in TE-28). The backup `<config dir>/familiar/backup/settings.<UTC>.json` (0600) is written on the host before any edit and is never readable from the phone (TE-64); every later path uses the resolved dir |
-| Packaging | Local plugin if SPK-06 passes, else an atomic merge into user settings: read, add entries whose command path contains `familiar-hook`, write tmp + rename, refuse if the file changed between read and rename |
+| Packaging | Atomic text-level merge into user settings (DEC-121; SPK-06 failed the plugin route): read, insert entries whose command path contains `familiar-hook` as text without re-serialising the rest, write tmp + rename, refuse if the file changed between read and rename. The plugin is used only through `--plugin-dir` for sessions the phone starts. Install also writes the user-scope deny rules for the anchors in both forms `//<home>/.claude/familiar/**` and `~/.claude/familiar/**` (DEC-122) |
 | Paths | Absolute paths in exec form; bundle dir 0700, files 0500; SHA-256 recorded in `host.json` |
-| Drift | Trust anchors: every bundle file, the `current` symlink target (`readlink`), `familiar-exec`, `allowed_signers`, `host.json`, and the Familiar entries in `<config dir>/settings.json`. One `familiar-exec` call hashes all of them (about 6 small files) on connect, **before every approval signature** and on every lease write. Any mismatch blocks cards and signatures for that host and offers reinstall. Second control after the protected path (DEC-52); detection, not prevention |
+| Drift | Trust anchors: every bundle file, the `current` symlink target (`readlink`), `familiar-exec`, `familiar-read`, `allowed_signers`, `host.json`, and the Familiar entries in `<config dir>/settings.json`. One `familiar-exec` call hashes all of them (about 6 small files) on connect, **before every approval signature** and on every lease write. Any mismatch blocks cards and signatures for that host and offers reinstall. Second control after the protected path (DEC-52); detection, not prevention |
 | Versioning | Every event carries `"v": <protocol>`; the app supports protocol N and N-1; every hook upgrade asks consent per host, showing the diff (AR-41) |
-| Uninstall | Removes our entries only, verifies the result, keeps the backup; one tap from host settings |
+| Uninstall | Removes our entries only and verifies: **our entries removed, every other byte identical** (DEC-121); keeps the backup; one tap from host settings |
 | Several phones | `allowed_signers` holds one approval line and one deny line per paired phone, each with a device comment. Pairing another phone shows "New phone paired: <comment>, <fingerprint>" on the existing phones; the drift baseline updates only after the user confirms; reinstall writes only the signer lines the user confirms by fingerprint (TE-161) |
-| Session scope | Hooks take effect in sessions started after install [U]; the UI says "restart session to enable cards" |
+| Session scope | Settings-file hooks reached a running session at project scope (SPK-06); user scope, which the merge route uses, is pending a fake-host check before E-05. Until it passes, the UI keeps "Restart session to enable cards"; sessions started with `--plugin-dir` need a restart after a hook update (DEC-125) |
 | Fallback | User declines the global install: per-session `--settings` for sessions the phone starts (AR-48); otherwise terminal view |
 
 Rollback: flip `current` to the previous bundle, or uninstall, which restores Claude Code's normal dialogs at once.
@@ -347,10 +354,10 @@ sub-second wakeups; a 60 s reconciliation covers hosts without hooks. Host CPU �
 | Concern | Design |
 |---|---|
 | Open | SFTP ranged reads backwards in 256 KiB chunks; drop the partial first line; render the last N turns; "load earlier" |
-| Live | `tail -c +<offset> -F <file>` on exec; commit the offset after the last complete `\n` |
+| Live | `tail -c +<offset> -F <file>` on exec through `familiar-read` once installed, which drops non-allowlisted attachment records and keeps the original offsets (DEC-128); commit the offset after the last complete `\n` |
 | Replaced file | On reconnect compare SFTP size and a 4 KiB head fingerprint; reload the tail window if changed |
 | Path | Resolved from `agents --json` `cwd` + `sessionId` on every feed change (handles `/cd`, forks) |
-| Parser | New, tolerant: known record types typed, unknown records as a collapsed "unsupported item" chip, unknown fields kept, compatibility table per CLI version; sidechains as subagent rows with type, task, tool count, elapsed and tokens, feeding the read models of §6.6 (Agents panel SC-85, DEC-97); consecutive tool calls grouped with a summary built from tool kinds (DEC-87); compaction as a divider and a context-state event; 1 MiB per-line render cap; O(new bytes), memory O(window) |
+| Parser | New, tolerant: attachment records only from an allowlist (DEC-128); the active chain is derived from `parentUuid`, and an abandoned branch after a rewind is shown as rewound (the CLI writes no marker, DEC-136); known record types typed, unknown records as a collapsed "unsupported item" chip, unknown fields kept, compatibility table per CLI version; sidechains as subagent rows with type, task, tool count, elapsed and tokens, feeding the read models of §6.6 (Agents panel SC-85, DEC-97); consecutive tool calls grouped with a summary built from tool kinds (DEC-87); compaction as a divider and a context-state event; 1 MiB per-line render cap; O(new bytes), memory O(window) |
 | Lag | The transcript may lag the PTY (F11); the PTY is the truth for "now" |
 | At rest | No transcript on disk in M1 (SR-44, DEC-11); memory window cache only |
 
@@ -367,8 +374,8 @@ Text is typed into the PTY as one bracketed paste + Enter after stripping C0/C1 
 clock, the permission mode (the session's own `permissionModes`, DEC-72, DEC-73) and Send or Stop; items overflow into a
 vertical ⋮ inside the composer toolbar by priority (clock, model · effort, context ring, `/`; the agents chip never),
 measured on mount and resize in O(n) (DEC-79, DEC-91). The text area is at least 48 dp and grows to 40 % of the view, also with the keyboard open. The `/` button, `/` typed at the start of the box, Ctrl/Cmd+K in the box and the ⋮ overflow read one command registry (§6.6); Esc follows DEC-104. Context counts and compaction, per-agent stop and transcript,
-workflow runs and the read-only setup views each depend on a spike (SPK-42..SPK-45; DEC-89, DEC-90, DEC-97, DEC-98). Fork and rewind use the SPK-41 mechanism (DEC-87). Bubble states Sending → Queued → Sent (seen in transcript) → Not sent; offline outbox until the
-text reaches the PTY. Password prompts use a secret field that writes only to the PTY (SR-35).
+workflow runs and the read-only setup views each depend on a spike (SPK-42..SPK-45; DEC-89, DEC-90, DEC-97, DEC-98). Fork from the latest message types `/branch`; rewind, older fork and edit-and-resend use the guarded driver (DEC-127, DEC-136). Bubble states Sending → Queued → Sent (seen in transcript) → Not sent; offline outbox until the
+text reaches the PTY. Outbox after a cut (SPK-02, DEC-123): before any byte, the queued text is sent once after reconnect; mid-paste, the computer keeps the delivered prefix in its prompt, so on reattach the app reads the prompt and clears our prefix (Ctrl+U), never appends, and shows "Not sent · Retry" (nothing submits without a tap); after Enter, never resent, marked Sent when the transcript shows it. Password prompts use a secret field that writes only to the PTY (SR-35).
 
 ### 6.6 Session read models and registries (DEC-106, DEC-107)
 
@@ -392,8 +399,8 @@ stateDiagram-v2
   Failed --> Idle
 ```
 
-While the state is Compacting nothing can be queued behind it (DEC-90). A send at or above the threshold waits for
-Compacted, then goes once. Every control that acts on these models appears only when its capability flag (§15) is true.
+While the state is Compacting nothing can be queued behind it (DEC-90). The phone adds no compact-before-send step: the
+CLI compacts at turn start (SPK-43, DEC-135). The threshold shown is the CLI's own auto-compact window, read per model. Every control that acts on these models appears only when its capability flag (§15) is true.
 
 ## 7. Files (AR-27..AR-31, RD-01..RD-40, SEC-24..SEC-30, SEC-35, SEC-36)
 
@@ -407,7 +414,7 @@ Compacted, then goes once. Every control that acts on these models appears only 
 | HTML/SVG | WebView with JavaScript off, network blocked, file/content access off, no JS interface, every request intercepted and denied, navigation blocked (SR-22); no "allow scripts" toggle (DEC-13) |
 | Markdown | Native renderer, raw HTML as text, no remote images (SR-23) |
 | Save | Precondition size + mtime + SHA-256 at open; re-check before save; conflict sheet on change; temp file in the same dir, `fsync@openssh.com`, copy mode bits, `posix-rename@openssh.com` (SPK-26); encoding, BOM, EOL and final newline preserved |
-| Scope | Config-dir allowlist (SR-19): inside the config dir only `projects/**` (transcripts) and `familiar/**` **except `familiar/backup/**`** are readable; everything else there is refused in list, preview, transfer and search; `~/.claude.json` and `<config dir>/.claude.json` are refused by name (account details, MCP configuration); matched on the host-side `realpath` after resolving symlinks and `..`, for both the resolved and the default config dir (TE-64); ask before following a symlink outside the project (SR-28) |
+| Scope | Config-dir allowlist (SR-19): inside the config dir only `projects/**` (transcripts) and `familiar/**` **except `familiar/backup/**`** are readable; everything else there is refused in list, preview, transfer and search; `~/.claude.json` and `<config dir>/.claude.json` are refused by name (account details, MCP configuration); matched on the host-side `realpath` after resolving symlinks and `..`, for both the resolved and the default config dir (TE-64); ask before following a symlink outside the project (SR-28). User-scope settings are read only through the helper's key allowlist, and transcript attachment records outside the allowlist (`instructions`, `prompt_snapshot`, environment) are dropped on the host and again in the parser (DEC-128) |
 | Leaving the app | Only "Save a copy" through the system picker (DEC-14); session export as "Copy as text" (≤ 1 MiB) or "Save as .md" through the same picker, streamed in chunks (DEC-109); no `ACTION_VIEW`, no share sheet through M3 except the one text share of DEC-116 (public key line and its install command) |
 | Edit while a session works | Edit opens at once with a toast; the save-time conflict check is the guard, no blocking dialog (DEC-110) |
 
@@ -563,7 +570,7 @@ the reference device (the owner's phone, read on M0 day 1; DEC-51).
 
 M0 builds only the seam (TE-03, TE-23; 0.5 – 1 ideal day): `AgentHost` in `shared-host` with `listSessions`,
 `attach`, `transcriptSource` + parser, `approvalChannel`, `sendMessage`, `stop`/`remove`/`resume`, and a capability
-set (`jsonSessionList`, `queueMessage`, `approvalHooks`, `transcriptFormat`; from the prototype acceptance also `contextCounts`, `agentStop`, `agentTranscript`, `backgroundTasks`, `workflowRuns`, `workflowStop`, `forkRewind`, `setupRead`, `setupWrite`, each false until its spike SPK-41..SPK-46 records a mechanism; DEC-106). Identifiers (modules, packages, classes,
+set (`jsonSessionList`, `queueMessage`, `approvalHooks`, `transcriptFormat`; from the prototype acceptance also `contextCounts`, `agentStop`, `agentTranscript`, `backgroundTasks`, `workflowRuns`, `workflowStop`, `forkRewind`, `setupRead`, `setupWrite`, each false until its spike SPK-41..SPK-46 records a mechanism; DEC-106; per the 2026-12-21 results all are filled, `agentStop`, `workflowStop` and `forkRewind` (older messages) through the guarded driver and only for a known-good CLI version, `workflowRuns` behind a layout probe, and plan-usage bars stay off until proven, DEC-133). Identifiers (modules, packages, classes,
 resource ids) never name an agent; user-visible copy such as "works with Claude Code" comes from strings supplied by
 the adapter (LC-29). One implementation, `adapter-claudecode`, holds the §4.1 contract and its conformance corpus. A
 second adapter is E-35 with its own spike (Codex CLI has no documented JSON session list, AR-50) and is gated by
