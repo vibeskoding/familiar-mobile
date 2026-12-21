@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.architecture.rules
 
 import com.lemonappdev.konsist.api.container.KoScope
+import com.lemonappdev.konsist.api.declaration.KoClassDeclaration
 import com.vibeskoding.familiar.architecture.support.ProjectSources
 import com.vibeskoding.familiar.architecture.support.Violation
 
@@ -91,7 +92,7 @@ internal object PatternRules {
      */
     fun repositoriesHaveTheirLayer(scope: KoScope): List<Violation> {
         val classes = scope.classes().filter {
-            it.name.endsWith("Repository") || it.parents().any { parent -> parent.name.substringBefore('<') in REPOSITORY_PORTS }
+            it.name.endsWith("Repository") || implementsRepositoryPort(it)
         }
         return classes.mapNotNull { type ->
             val layer = type.packagee?.name?.let(LayerRules::layerOf)
@@ -106,4 +107,7 @@ internal object PatternRules {
             }
         }
     }
+
+    private fun implementsRepositoryPort(type: KoClassDeclaration): Boolean =
+        type.parents().any { parent -> parent.name.substringBefore('<') in REPOSITORY_PORTS }
 }
