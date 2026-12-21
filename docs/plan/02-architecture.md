@@ -1,6 +1,6 @@
 # 02 Architecture outline: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 8 (real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-147; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
 SEC-/SR-, QA-, DI-, RD-, LC-, UX-, PM-, LS-), kept as planning inputs outside this repository. Settled choices and their
 evidence are in `07-decisions.md` (DEC-nn); epics in `04-epics.md` (E-nn); spikes in `06-spikes-raid.md` (SPK-nn).
 
@@ -127,7 +127,7 @@ literal size, colour or duration (TE-05 lint). This table is the one the TE-166 
 | Panes | sidebar 320; rail 64; drawer 85 % up to 360; support minimum Terminal 560, Files 320 (the Agents panel is a modal, DEC-97); chat keeps ≥ 400 beside a support pane | DEC-69, DEC-71, DEC-102 |
 | Chrome budget | ≤ 48 above the compact list; ≤ 84 in the sidebar (48 + 36), + 32 status line only while a computer is offline; session view = app bar + composer; one banner line ≤ 40 under a bar | DEC-75, DEC-101 |
 | Type | body 14 px, meta 12.5 px, line height 1.35 (assistant text 1.5); roles fixed by one visual pass before the first screen merges | DEC-80 |
-| Colour | neutral surfaces, accent (VS Code blue), state tokens incl. waiting orange (DEC-77), `brand` moon-amber for the mark, working dots and running agents chip only (DEC-111), `code` and diff tokens (VS Code Light+ / Dark+, DEC-85); text ≥ 4.5:1, non-text ≥ 3:1 | DEC-70, DEC-77, DEC-85, DEC-111 |
+| Colour | neutral surfaces, accent (VS Code blue), state tokens incl. waiting orange (DEC-77), `brand` moon-amber for the mark, working dots and running agents chip only (DEC-111), `code` and diff tokens (VS Code Light+ / Dark+ by default, DEC-85; the picker of US-153 switches the whole set to one of 40 variants, every role at ≥ 4.5:1 on the theme's background, TE-181); text ≥ 4.5:1, non-text ≥ 3:1 | DEC-70, DEC-77, DEC-85, DEC-111, DEC-139 |
 | Motion | durations from tokens; all 0 under reduced motion; working dots static then | DEC-70, DEC-95 |
 | Formats | tokens, durations, bytes, ages and times through one formatter (TE-170) | DEC-105 |
 
