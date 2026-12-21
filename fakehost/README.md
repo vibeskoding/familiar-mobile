@@ -1,0 +1,90 @@
+# fakehost/
+
+The "computer" of the tests: an OpenSSH server in three versions, a stub of the `claude` CLI, and the assertion that nothing is left running
+afterwards. Plan: E-02, tasks TE-07 and TE-132. Decisions: [FH-001](../docs/decisions/FH-001-fake-host-images.md) images,
+[FH-002](../docs/decisions/FH-002-stub-design.md) stub, [FH-004](../docs/decisions/FH-004-leftover-process-oracle.md) oracle,
+[FH-005](../docs/decisions/FH-005-stub-contract-schema.md) contract schema.
+
+| Folder | Holds |
+|---|---|
+| `images/` | Three Dockerfiles (`ubuntu-22.04`, `debian-12`, `alpine-3.24`), `variants.json`, and the shared `sshd_config` and `entrypoint.sh` |
+| `stub/` | The fake `claude`: `bin/claude`, `src/`, `scenarios/*.json` (event scripts), its unit tests |
+| `oracle/` | `leftovers.js`: the zero-leftover-process scan (TE-132), and `procscan.js` (reads `/proc`) |
+| `contract/` | `validate.js`: checks `agents` rows, hook payloads and transcript rows against `../conformance/schema/claude-contract.json` |
+| `harness/` | `host.js`: start, ssh into and remove containers from tests; `cli.js`: build the images |
+| `test/` | Image checks, stub tests on this machine, and the container tests |
+
+Needs Node 22 or newer, `docker`, and an `ssh` client. No package install: nothing here has a dependency.
+
+## Commands (from the repository root; each verified on 2026-12-21)
+
+```
+node fakehost/harness/cli.js build              # the three images, once (about 3 minutes on a slow network)
+node fakehost/harness/cli.js list
+node --test "fakehost/stub/test/*.test.js" "fakehost/oracle/test/*.test.js" "fakehost/contract/test/*.test.js" fakehost/test/images.static.test.js
+node --test --test-concurrency=3 fakehost/test/stub-session.test.js    # real stub processes on this machine, no container
+node --test fakehost/test/fakehost.docker.test.js                      # every scenario over ssh to 127.0.0.1 on the three images, and TE-132
+```
+
+Every container is named `fam-fakehost-<variant>-<random>` and labelled `fam-fakehost.run=<run id>`; each test removes its own, and a final check lists any left.
+No network and no volume is created. Test ssh keys are generated per run under `.cache/fakehost-keys/` (git-ignored) and never committed.
+
+## The image contract (for Testcontainers and the Kotlin integration tests)
+
+| Item | Value |
+|---|---|
+| Images | `fam-fakehost/ubuntu-22.04:openssh-8.9p1`, `fam-fakehost/debian-12:openssh-9.2p1`, `fam-fakehost/alpine-3.24:openssh-10.3p1` (built locally; never pushed) |
+| Port, user | sshd on 22 inside; user `famtest` (uid 1000), key login only |
+| `FAKEHOST_AUTHORIZED_KEY` | The public key line of the test user (not a secret). Or mount a file at `/etc/fakehost/authorized_keys` |
+| `FAKEHOST_CLAUDE_PATH_MODE` | `login` (default): `claude` is `~/.local/bin/claude`, on the PATH of a login shell only. `plain`: also on the PATH of a plain ssh command |
+| `/etc/fakehost/hostkeys` | Mount to keep host keys; missing keys are generated at start |
+| Run marker | `AcceptEnv FAMILIAR_*`: send `FAMILIAR_RUN=<id>` with the command (ssh `SetEnv` or `SendEnv`) |
+| PID 1 | `tini`, which reaps every orphan |
+| Capabilities | Drop all, add CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, SYS_CHROOT, KILL, NET_BIND_SERVICE (see `harness/host.js`) |
+
+Note: a cut connection ends its sshd session within 15 s (`ClientAliveInterval 5` x 2), so scan with a wait.
+
+## The stub
+
+`claude --version` | `agents [--json] [--all]` | `--bg [--name n] -- prompt` | `--resume <id> --bg [--name n] [-- prompt]` | `attach <id>` | `logs <id>` | `stop <id>` | `respawn <id>` | `rm <id>`.
+Anything else is a usage error (exit 2). Slash commands sent as a prompt: `/rename <name>`, `/cd <folder>`, `/compact`.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `FAKE_CLAUDE_STATE` | State folder: job records, `received.txt`, `calls.jsonl`, `hooks.jsonl`, `tui-events.jsonl`, `trusted-folders`, `scenario` | `~/.fake-claude` |
+| `CLAUDE_CONFIG_DIR` | Config folder: `settings.json` (hooks), `projects/<encoded cwd>/<session>.jsonl` | `~/.claude` |
+| `FAKE_CLAUDE_SCENARIO` | Scenario of new turns; else the `scenario` file in the state folder; else `echo` | |
+| `FAKE_CLAUDE_SCENARIO_DIR` | Absolute folder of extra scenario files | the shipped ones |
+| `FAKE_CLAUDE_TIME_SCALE` | Multiplier of every scripted delay (0 = none) | 1 |
+| `FAKE_CLAUDE_SEED` | Makes ids and timestamps repeat exactly | random |
+| `FAKE_CLAUDE_VERSION` | Printed by `--version` | 2.1.348 |
+| `FAKE_CLAUDE_DIALOG_TIMEOUT_S`, `FAKE_CLAUDE_MAX_LIFETIME_S` | An unanswered dialog is denied; a worker ends itself | 300, 900 |
+
+| Scenario | What it does |
+|---|---|
+| `echo` | The prompt reaches `received.txt` (verbatim, one `\n` after each) and the transcript; answers `ok` |
+| `approve-rm` | `Bash rm -rf build` needs approval: PermissionRequest, then a dialog (`waitingFor: permission prompt`) |
+| `question` | AskUserQuestion; a hook with `updatedInput.answers` or the terminal answers (`input needed`) |
+| `plan` | ExitPlanMode in plan mode |
+| `compaction` | A compaction boundary and summary row mid-turn |
+| `disconnect` | Three numbered messages, an approval, three more |
+| `long-work` | Forty numbered messages |
+
+A dialog is answered on the fake `attach` terminal: `1` or `y` or Enter allows, `n` or Esc denies, a digit picks a question option. The terminal honours
+bracketed paste; every event (`paste-begin`, `paste-end`, `submit`, `dialog-input`, `paste-incomplete`, `eof`) is a line of `tui-events.jsonl`.
+Project hooks (`<cwd>/.claude/settings.json`) run only in a trusted folder (`trusted-folders`, or a scenario with `trustsCwd` for the folder a session starts in).
+A job is a detached worker that outlives the ssh session; `claude stop`, a lifetime cap, or the end of the container ends it.
+
+## The zero-leftover assertion
+
+```
+docker exec -u famtest <container> node /opt/familiar/fakehost/oracle/leftovers.js --marker FAMILIAR_RUN=<id> --user famtest --zombies all --wait 20 --json
+```
+
+Exit 0 and `"ok":true`: nothing of the run is left. Exit 1 lists each leftover with the reason: the marker found in `/proc/<pid>/environ` (also for a process that called `setsid`),
+a descendant of the run's sshd session, or a zombie. A process of another run is not counted. Details and limits: FH-004.
+
+## Not here yet
+
+Toxiproxy and fault injection (TE-9), the fake update server (TE-126), IME replay, the demo kit scenarios of `03-milestones.md` (`untrusted`, `states`, `agents`,
+`workflow`, `context`, `modes`), the trust dialog, `StopFailure`, shells other than bash, ash and dash (TE-129), and the CI jobs (need a push).
