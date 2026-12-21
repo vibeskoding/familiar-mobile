@@ -65,8 +65,23 @@
     })));
   }
 
+  // "/btw <question>" typed in the filter: one row on top that asks a side question (SC-99) instead of filtering (owner feedback 2026-12-22).
+  const SIDE_QUERY = /^\/?btw(?:\s+([\s\S]*))?$/i;
+  const SIDE_QUESTION_ICON = 'comment';
+  const SIDE_QUESTION_CHARS = 60;
+
+  function sideQuestionRow(env, query) {
+    const m = SIDE_QUERY.exec(query.trim());
+    if (!m) return [];
+    const question = (m[1] || '').trim();
+    return [{
+      label: question ? 'Ask: ' + Fam.text.truncate(Fam.text.safe(question), SIDE_QUESTION_CHARS) : 'Side question', icon: SIDE_QUESTION_ICON,
+      hint: question ? 'Not added to the conversation' : '/btw', keywords: query, onClick: () => env.openOver('SC-99', { question }),
+    }];
+  }
+
   /** The Commands section for a query: nothing without a query; the matches only (core filtering runs on the result). */
-  const withCommands = (env, base, query) => (query.trim() ? base.concat(commandItems(env)) : base);
+  const withCommands = (env, base, query) => (query.trim() ? sideQuestionRow(env, query).concat(base, commandItems(env)) : base);
 
   function rewindItems(env, back) {
     const entries = (Fam.store.get('transcripts.' + env.sessionId) || []).filter((e) => e.type === 'user' && !e.rewound);
@@ -210,6 +225,7 @@
       { label: 'Rewind', icon: 'history', hint: 'Code and conversation', next: true, onClick: () => env.showRewind() },
       { label: 'Bookmarks', icon: 'bookmark', hint: 'Saved responses', next: true, onClick: () => env.openOver('SC-86', {}) },
       { label: 'Export session', icon: 'export', hint: 'Copy or save as text', next: true, onClick: () => env.openOver('SC-87', {}) },
+      { label: 'Side question', icon: SIDE_QUESTION_ICON, hint: '/btw, not added to the conversation', keywords: 'btw ask quick', next: true, onClick: () => env.openOver('SC-99', {}) },
       { label: 'Agents', icon: AGENT_ICON, hint: agentsHint(env.sessionId), keywords: 'subagents background tasks', next: true, onClick: () => env.openOver('SC-85', {}) },
       { label: 'Workflow runs', icon: 'merge', hint: workflowsHint(workflowRuns(env.sessionId)), keywords: 'workflow multi-agent', next: true, onClick: () => openWorkflowRuns(env) },
       { label: 'Compact conversation', icon: 'fold', hint: compactHint, disabled: busy, onClick: env.compact },

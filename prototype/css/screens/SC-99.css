@@ -1,1 +1,50 @@
-/* SC-99: every selector must start with [data-screen="SC-99"]. */
+/* SC-99: every selector must start with [data-screen="SC-99"]. Tokens only. */
+[data-screen="SC-99"] .sc99__tools { display: inline-flex; align-items: center; gap: var(--fam-space-1); }
+[data-screen="SC-99"] .sc99__cmd { font-family: var(--fam-font-mono); font-size: var(--fam-text-xs); font-weight: 400; }
+[data-screen="SC-99"] .sc99__host { padding: var(--fam-space-1) var(--fam-pad) var(--fam-space-3); }
+
+/* Earlier side questions: dimmed one-line rows above the current answer (newest 5, then "N older"). */
+[data-screen="SC-99"] .sc99__earlier { display: flex; flex-direction: column; margin-bottom: var(--fam-space-2); opacity: 0.7; }
+[data-screen="SC-99"] .sc99__prev {
+  display: flex; align-items: baseline; gap: var(--fam-space-2); min-height: 2rem; width: 100%; padding: var(--fam-space-1) 0; background: none; border: 0;
+  border-bottom: 1px solid var(--fam-border); color: var(--fam-fg); font: inherit; font-size: var(--fam-text-sm); text-align: start; cursor: pointer;
+}
+[data-screen="SC-99"] .sc99__prevq { flex: 0 1 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+[data-screen="SC-99"] .sc99__preva { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fam-fg-muted); }
+[data-screen="SC-99"] .sc99__prev:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+[data-screen="SC-99"] .sc99__older { padding: var(--fam-space-1) 0; font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
+
+/* The current question and its state. */
+[data-screen="SC-99"] .sc99__current:focus { outline: none; }
+[data-screen="SC-99"] .sc99__q { display: flex; align-items: flex-start; gap: var(--fam-space-2); padding: var(--fam-space-2) var(--fam-space-2); border-radius: var(--fam-radius-sm); background: var(--fam-tint-accent); }
+[data-screen="SC-99"] .sc99__q .fam-icon { flex: none; margin-top: 2px; color: var(--fam-fg-muted); }
+[data-screen="SC-99"] .sc99__qtext { margin: 0; min-width: 0; font-size: var(--fam-text-md); overflow-wrap: anywhere; white-space: pre-wrap; }
+[data-screen="SC-99"] .sc99__asking { padding: var(--fam-space-3) var(--fam-space-1) 0; }
+[data-screen="SC-99"] .sc99__answer { padding: var(--fam-space-2) var(--fam-space-1) 0; font-size: var(--fam-text-md); line-height: 1.5; min-width: 0; }
+[data-screen="SC-99"] .sc99__md { min-width: 0; }
+[data-screen="SC-99"] .sc99__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--fam-space-2); margin-top: var(--fam-space-2); color: var(--fam-fg-muted); }
+[data-screen="SC-99"] .sc99__note { font-size: var(--fam-text-xs); }
+[data-screen="SC-99"] .sc99__error { display: flex; align-items: flex-start; gap: var(--fam-space-2); padding: var(--fam-space-3) var(--fam-space-1) 0; }
+[data-screen="SC-99"] .sc99__error > .fam-icon { flex: none; margin-top: 2px; color: var(--fam-danger); }
+[data-screen="SC-99"] .sc99__errtext { display: flex; flex-direction: column; gap: var(--fam-space-1); flex: 1 1 auto; min-width: 0; font-size: var(--fam-text-md); }
+
+/* Empty: a hint and three example questions as one-line rows. */
+[data-screen="SC-99"] .sc99__intro { margin: 0 0 var(--fam-space-2); color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
+[data-screen="SC-99"] .sc99__suggest { display: flex; flex-direction: column; }
+[data-screen="SC-99"] .sc99__sugg {
+  display: flex; align-items: center; gap: var(--fam-space-2); min-height: 2.5rem; width: 100%; padding: 0 var(--fam-space-1); background: none; border: 0; border-bottom: 1px solid var(--fam-border);
+  color: var(--fam-fg); font: inherit; font-size: var(--fam-text-md); text-align: start; cursor: pointer;
+}
+[data-screen="SC-99"] .sc99__sugg .fam-icon { color: var(--fam-fg-muted); }
+[data-screen="SC-99"] .sc99__sugg:hover { background: var(--fam-surface); }
+[data-screen="SC-99"] .sc99__sugg:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+.fam-app[data-pointer="fine"] [data-screen="SC-99"] .sc99__sugg { min-height: 2rem; }
+
+/* The pinned question row (not part of the scroller). */
+[data-screen="SC-99"] .sc99__ask { display: flex; align-items: center; gap: var(--fam-space-1); flex: none; padding: var(--fam-space-1) var(--fam-pad); border-top: 1px solid var(--fam-border); }
+[data-screen="SC-99"] .sc99__input {
+  flex: 1 1 auto; min-width: 0; height: 2.25rem; padding: 0 var(--fam-space-2); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm);
+  background: var(--fam-bg); color: var(--fam-fg); font: inherit; font-size: var(--fam-text-md);
+}
+[data-screen="SC-99"] .sc99__input:focus { outline: none; border-color: var(--fam-accent); }
+[data-screen="SC-99"] .sc99__input:disabled { background: var(--fam-surface); color: var(--fam-fg-muted); }
