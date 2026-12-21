@@ -1,0 +1,38 @@
+-- Local approval history (US-040, TE-54). The tool input is never stored, only its SHA-256, so the log cannot leak the
+-- input text (SR-44, SR-42). The deny reason is the owner's own text and is kept only for a denial.
+
+CREATE TABLE approval_log (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    computer_id INTEGER NOT NULL REFERENCES computer (id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL CHECK (length(session_id) BETWEEN 1 AND 128),
+    tool TEXT NOT NULL CHECK (length(tool) BETWEEN 1 AND 128),
+    input_hash BLOB NOT NULL CHECK (length(input_hash) = 32),
+    decision TEXT NOT NULL CHECK (decision IN ('allowed', 'denied', 'answered')),
+    deny_reason TEXT CHECK (deny_reason IS NULL OR decision = 'denied'),
+    auth_method TEXT NOT NULL CHECK (auth_method IN ('biometric', 'device_credential', 'none')),
+    decided_at_ms INTEGER NOT NULL CHECK (decided_at_ms >= 0)
+);
+
+-- Serves the foreign key: removing a computer finds its rows through this index instead of scanning the log.
+CREATE INDEX approval_log_computer ON approval_log (computer_id);
+
+insertApproval:
+INSERT INTO approval_log (computer_id, session_id, tool, input_hash, decision, deny_reason, auth_method, decided_at_ms)
+VALUES (:computerId, :sessionId, :tool, :inputHash, :decision, :denyReason, :authMethod, :decidedAtMs);
+
+-- Newest first by id, which grows with every decision. The first page passes Long.MAX_VALUE.
+approvalsBefore:
+SELECT id, computer_id, session_id, tool, input_hash, decision, deny_reason, auth_method, decided_at_ms
+FROM approval_log WHERE id < :beforeId ORDER BY id DESC LIMIT :limit;
+
+-- The id of the entry that is the :offset-th newest at or below :atOrBelowId; with offset = cap it is the newest entry
+-- that falls outside the cap (Proposal P-06: 10,000 entries).
+approvalIdAtRank:
+SELECT id FROM approval_log WHERE id <= :atOrBelowId ORDER BY id DESC LIMIT 1 OFFSET :offset;
+
+deleteApprovalsUpTo:
+DELETE FROM approval_log WHERE id <= :id;
+
+-- bounded: whole-table purge for "Delete history"
+deleteAllApprovals:
+DELETE FROM approval_log;

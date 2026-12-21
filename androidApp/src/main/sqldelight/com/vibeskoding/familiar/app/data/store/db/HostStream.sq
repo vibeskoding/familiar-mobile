@@ -1,0 +1,68 @@
+-- What the phone has already read from a computer: the host event ledger used to dedupe notifications (AR-36) and the
+-- byte offsets that tails resume from after a reconnect (02-architecture section 6.3). Metadata only: no `tool_input`,
+-- no transcript text (SR-44).
+
+CREATE TABLE host_event (
+    computer_id INTEGER NOT NULL REFERENCES computer (id) ON DELETE CASCADE,
+    event_id TEXT NOT NULL CHECK (length(event_id) BETWEEN 1 AND 128),
+    session_id TEXT NOT NULL CHECK (length(session_id) BETWEEN 1 AND 128),
+    kind TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 32),
+    event_at_ms INTEGER NOT NULL CHECK (event_at_ms >= 0),
+    received_at_ms INTEGER NOT NULL CHECK (received_at_ms >= 0),
+    PRIMARY KEY (computer_id, event_id)
+) WITHOUT ROWID;
+
+CREATE INDEX host_event_received ON host_event (received_at_ms);
+
+CREATE TABLE event_offset (
+    computer_id INTEGER NOT NULL PRIMARY KEY REFERENCES computer (id) ON DELETE CASCADE,
+    byte_offset INTEGER NOT NULL CHECK (byte_offset >= 0),
+    updated_at_ms INTEGER NOT NULL CHECK (updated_at_ms >= 0)
+);
+
+CREATE TABLE transcript_offset (
+    computer_id INTEGER NOT NULL REFERENCES computer (id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL CHECK (length(session_id) BETWEEN 1 AND 128),
+    byte_offset INTEGER NOT NULL CHECK (byte_offset >= 0),
+    -- SHA-256 of the first 4 KiB of the transcript: a changed head means the file was replaced (section 6.3).
+    head_fingerprint BLOB NOT NULL CHECK (length(head_fingerprint) = 32),
+    updated_at_ms INTEGER NOT NULL CHECK (updated_at_ms >= 0),
+    PRIMARY KEY (computer_id, session_id)
+) WITHOUT ROWID;
+
+-- Returns the number of rows written: 1 for a new event, 0 for a duplicate. Only a duplicate id is skipped: `OR IGNORE`
+-- would also swallow a CHECK or NOT NULL violation and lose the event silently, `ON CONFLICT DO NOTHING` does not.
+recordEvent:
+INSERT INTO host_event (computer_id, event_id, session_id, kind, event_at_ms, received_at_ms)
+VALUES (:computerId, :eventId, :sessionId, :kind, :eventAtMs, :receivedAtMs)
+ON CONFLICT (computer_id, event_id) DO NOTHING;
+
+deleteEventsReceivedBefore:
+DELETE FROM host_event WHERE received_at_ms < :cutoffMs;
+
+upsertEventOffset:
+INSERT INTO event_offset (computer_id, byte_offset, updated_at_ms) VALUES (:computerId, :byteOffset, :updatedAtMs)
+ON CONFLICT (computer_id) DO UPDATE SET byte_offset = excluded.byte_offset, updated_at_ms = excluded.updated_at_ms;
+
+-- bounded: primary key lookup
+eventOffset:
+SELECT byte_offset FROM event_offset WHERE computer_id = :computerId;
+
+upsertTranscriptOffset:
+INSERT INTO transcript_offset (computer_id, session_id, byte_offset, head_fingerprint, updated_at_ms)
+VALUES (:computerId, :sessionId, :byteOffset, :headFingerprint, :updatedAtMs)
+ON CONFLICT (computer_id, session_id) DO UPDATE SET
+    byte_offset = excluded.byte_offset,
+    head_fingerprint = excluded.head_fingerprint,
+    updated_at_ms = excluded.updated_at_ms;
+
+-- bounded: primary key lookup
+transcriptOffset:
+SELECT byte_offset, head_fingerprint FROM transcript_offset WHERE computer_id = :computerId AND session_id = :sessionId;
+
+deleteTranscriptOffsetsOf:
+DELETE FROM transcript_offset WHERE computer_id = :computerId;
+
+-- bounded: whole-table purge for Clear cache on all computers
+deleteAllTranscriptOffsets:
+DELETE FROM transcript_offset;

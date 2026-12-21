@@ -1,0 +1,26 @@
+-- Notifications the phone has posted (AR-36): the rule engine reads the last post per session to coalesce within 5 s.
+-- Kinds are the four rule-engine kinds of 02-architecture section 9. No notification text is stored.
+
+CREATE TABLE notification_log (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    computer_id INTEGER NOT NULL REFERENCES computer (id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL CHECK (length(session_id) BETWEEN 1 AND 128),
+    kind TEXT NOT NULL CHECK (kind IN ('needs_input', 'approval', 'completed', 'failed')),
+    posted_at_ms INTEGER NOT NULL CHECK (posted_at_ms >= 0)
+);
+
+-- Serves the foreign key (prefix computer_id) and the coalescing lookup.
+CREATE INDEX notification_log_session ON notification_log (computer_id, session_id, posted_at_ms DESC);
+CREATE INDEX notification_log_posted ON notification_log (posted_at_ms);
+
+insertNotification:
+INSERT INTO notification_log (computer_id, session_id, kind, posted_at_ms)
+VALUES (:computerId, :sessionId, :kind, :postedAtMs);
+
+lastNotificationForSession:
+SELECT kind, posted_at_ms FROM notification_log
+WHERE computer_id = :computerId AND session_id = :sessionId
+ORDER BY posted_at_ms DESC LIMIT 1;
+
+deleteNotificationsPostedBefore:
+DELETE FROM notification_log WHERE posted_at_ms < :cutoffMs;
