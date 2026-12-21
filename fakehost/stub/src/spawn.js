@@ -7,6 +7,7 @@ const { spawn } = require('child_process');
 const ipc = require('./ipc');
 const { alive, createStore } = require('./store');
 const { socketEndpointOf } = require('./paths');
+const { poll } = require('../../lib/wait');
 
 const WORKER_ENTRY = path.join(__dirname, '..', 'bin', 'claude');
 const READY_TIMEOUT_MS = 5000;
@@ -14,8 +15,6 @@ const STOP_TIMEOUT_MS = 5000;
 const POLL_MS = 20;
 // What a worker keeps of the environment of the command that started it. FAMILIAR_RUN and SSH_* are deliberately not kept.
 const KEPT_ENV = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z_]+|TZ|TMPDIR|CLAUDE_CONFIG_DIR|FAKE_CLAUDE_[A-Z_]+)$/;
-
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The environment of a worker: the allow-listed variables of `env`. */
 const workerEnv = (env) => Object.fromEntries(Object.entries(env).filter(([k]) => KEPT_ENV.test(k)));
@@ -33,26 +32,21 @@ const listening = (endpoint) => ipc.connect(endpoint).then((c) => (c.close(), tr
 /** Resolves when the worker of job `id` listens and has recorded its pid; rejects after READY_TIMEOUT_MS or when the worker dies. */
 async function waitReady(config, id, pid) {
   const store = createStore(config.sessionsDir);
-  const deadline = Date.now() + READY_TIMEOUT_MS;
-  while (Date.now() < deadline) {
+  const { timedOut } = await poll(async () => {
     const record = store.get(id);
-    if (record && record.pid === pid && (await listening(socketEndpointOf(config, id)))) return;
+    if (record && record.pid === pid && (await listening(socketEndpointOf(config, id)))) return true;
     if (!alive(pid)) throw new Error(`the worker of ${id} exited before it was ready`);
-    await pause(POLL_MS);
-  }
-  throw new Error(`the worker of ${id} was not ready in ${READY_TIMEOUT_MS} ms`);
+    return false;
+  }, { timeoutMs: READY_TIMEOUT_MS, intervalMs: POLL_MS });
+  if (timedOut) throw new Error(`the worker of ${id} was not ready in ${READY_TIMEOUT_MS} ms`);
 }
 
 /** Asks the worker with `pid` to stop (SIGTERM) and waits until it is gone; false when it ignored the request for STOP_TIMEOUT_MS. */
 async function stopWorker(pid) {
   if (!alive(pid)) return true;
   process.kill(pid, 'SIGTERM');
-  const deadline = Date.now() + STOP_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (!alive(pid)) return true;
-    await pause(POLL_MS);
-  }
-  return false;
+  const { timedOut } = await poll(() => !alive(pid), { timeoutMs: STOP_TIMEOUT_MS, intervalMs: POLL_MS });
+  return !timedOut;
 }
 
 module.exports = { spawnWorker, waitReady, stopWorker, workerEnv };

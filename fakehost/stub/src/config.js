@@ -11,9 +11,9 @@
 //   FAKE_CLAUDE_MAX_LIFETIME_S    a session worker ends itself after this                 default 900
 const os = require('os');
 const path = require('path');
+const { MS_PER_S } = require('../../lib/wait');
 
 const DEFAULTS = Object.freeze({ version: '2.1.348', timeScale: 1, dialogTimeoutS: 300, maxLifetimeS: 900 });
-const MS_PER_S = 1000;
 const SCENARIO_NAME = /^[a-z][a-z0-9-]{0,40}$/;
 const SCENARIO_DIR = path.join(__dirname, '..', 'scenarios');
 

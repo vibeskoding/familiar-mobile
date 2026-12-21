@@ -10,11 +10,11 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { MS_PER_S } = require('../../lib/wait');
 
 const DEFAULT_TIMEOUT_S = 600;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 const MAX_SETTINGS_BYTES = 1024 * 1024;
-const MS_PER_S = 1000;
 const KILL_GRACE_MS = 200;
 const EXACT_LIST = /^[A-Za-z0-9_ ,|-]+$/;
 const BLOCKING_EXIT = 2;

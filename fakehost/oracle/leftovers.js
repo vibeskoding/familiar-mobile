@@ -14,13 +14,13 @@
 // (a cut connection ends its sshd session only after the keepalive interval), then reports.
 const fs = require('fs');
 const { snapshot } = require('./procscan');
+const { MS_PER_S, poll } = require('../lib/wait');
 
 const OK = 0;
 const FOUND = 1;
 const USAGE = 2;
 const POLL_MS = 100;
 const MAX_WAIT_S = 120;
-const MS_PER_S = 1000;
 const INIT_PID = 1;
 const MAX_SHOWN_CMDLINE = 200;
 const SSHD_SESSION = /^sshd(-session)?: /;
@@ -135,17 +135,13 @@ function parseArgs(argv) {
   return out;
 }
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** Scans until clean or `waitS` elapsed. Resolves `{leftovers, scanned}` from the last scan. */
 async function scanUntilClean(options, waitS, read = snapshot) {
-  const deadline = Date.now() + waitS * MS_PER_S;
-  for (;;) {
+  const { value } = await poll(() => {
     const processes = read();
-    const leftovers = findLeftovers(processes, { ...options, selfPid: process.pid });
-    if (!leftovers.length || Date.now() >= deadline) return { leftovers, scanned: processes.length };
-    await pause(POLL_MS);
-  }
+    return { leftovers: findLeftovers(processes, { ...options, selfPid: process.pid }), scanned: processes.length };
+  }, { timeoutMs: waitS * MS_PER_S, intervalMs: POLL_MS, done: (scan) => scan.leftovers.length === 0 });
+  return value;
 }
 
 async function main(argv, out = process.stdout, err = process.stderr) {

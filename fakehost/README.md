@@ -9,6 +9,7 @@ afterwards. Plan: E-02, tasks TE-07 and TE-132. Decisions: [FH-001](../docs/deci
 |---|---|
 | `images/` | Three Dockerfiles (`ubuntu-22.04`, `debian-12`, `alpine-3.24`), `variants.json`, and the shared `sshd_config` and `entrypoint.sh` |
 | `stub/` | The fake `claude`: `bin/claude`, `src/`, `scenarios/*.json` (event scripts), its unit tests |
+| `lib/` | `wait.js`: the one bounded wait (`pause`, `poll`, `pollUntil`) used by the stub, the oracle, the harness and the tests |
 | `oracle/` | `leftovers.js`: the zero-leftover-process scan (TE-132), and `procscan.js` (reads `/proc`) |
 | `contract/` | `validate.js`: checks `agents` rows, hook payloads and transcript rows against `../conformance/schema/claude-contract.json` |
 | `harness/` | `host.js`: start, ssh into and remove containers from tests; `cli.js`: build the images |
@@ -21,7 +22,7 @@ Needs Node 22 or newer, `docker`, and an `ssh` client. No package install: nothi
 ```
 node fakehost/harness/cli.js build              # the three images, once (about 3 minutes on a slow network)
 node fakehost/harness/cli.js list
-node --test "fakehost/stub/test/*.test.js" "fakehost/oracle/test/*.test.js" "fakehost/contract/test/*.test.js" fakehost/test/images.static.test.js
+node --test "fakehost/stub/test/*.test.js" "fakehost/oracle/test/*.test.js" "fakehost/lib/test/*.test.js" "fakehost/contract/test/*.test.js" fakehost/test/images.static.test.js
 node --test --test-concurrency=3 fakehost/test/stub-session.test.js    # real stub processes on this machine, no container
 node --test fakehost/test/fakehost.docker.test.js                      # every scenario over ssh to 127.0.0.1 on the three images, and TE-132
 ```

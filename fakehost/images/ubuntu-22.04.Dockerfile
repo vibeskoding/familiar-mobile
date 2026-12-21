@@ -22,6 +22,7 @@ COPY fakehost/images/common/sshd_config /etc/fakehost/sshd_config
 COPY fakehost/images/common/entrypoint.sh /opt/fakehost/entrypoint.sh
 COPY fakehost/stub /opt/familiar/fakehost/stub
 COPY fakehost/oracle /opt/familiar/fakehost/oracle
+COPY fakehost/lib /opt/familiar/fakehost/lib
 COPY conformance/reference /opt/familiar/conformance/reference
 
 # `claude` sits in the known install folder and is on the PATH of a login shell only (see entrypoint.sh, FAKEHOST_CLAUDE_PATH_MODE).

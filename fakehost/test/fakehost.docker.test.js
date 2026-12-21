@@ -8,6 +8,7 @@ const { spawnSync } = require('child_process');
 const { attachIdFrom } = require('../../conformance/reference/model');
 const { validateAgentRow, validateHookPayload, validateTranscriptRow } = require('../contract/validate');
 const hostApi = require('../harness/host');
+const { waitFor } = require('./support');
 
 const { VARIANTS, CLAUDE_PATH, TEST_HOME, claudeCommand } = hostApi;
 const RUN_ID = `it${process.pid}`;
@@ -16,19 +17,9 @@ const WAIT_MS = 40000;
 const HAS_DOCKER = spawnSync('docker', ['version', '--format', '{{.Server.Version}}'], { timeout: 15000 }).status === 0;
 const ANSWER_ALLOW = '1';
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const lines = (text) => text.split('\n').filter(Boolean);
 
-/** Polls `read()` until it is truthy; throws `what` after WAIT_MS. */
-async function until(read, what) {
-  const deadline = Date.now() + WAIT_MS;
-  for (;;) {
-    const value = await read();
-    if (value) return value;
-    if (Date.now() >= deadline) throw new Error(`timed out waiting for ${what}`);
-    await pause(POLL_MS);
-  }
-}
+const until = (read, what) => waitFor(read, { timeoutMs: WAIT_MS, intervalMs: POLL_MS, what });
 
 const rows = async (host) => JSON.parse((await host.claude(['agents', '--json', '--all'])).stdout);
 const waitRow = (host, id, state) => until(async () => (await rows(host)).find((r) => r.id === id && r.state === state), `job ${id} in state ${state}`);

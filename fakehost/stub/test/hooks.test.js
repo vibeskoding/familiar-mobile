@@ -6,6 +6,7 @@ const path = require('path');
 const { loadHookConfig, matches, interpret, combine, runCommand, createHooks } = require('../src/hooks');
 const { scratchDir } = require('../../test/scratch');
 const { readProcess } = require('../../oracle/procscan');
+const { pollUntil } = require('../../lib/wait');
 
 const allow = { behavior: 'allow' };
 const ok = (stdout, extra = {}) => ({ exitCode: 0, stdout: JSON.stringify(stdout), stderr: '', timedOut: false, ...extra });
@@ -106,15 +107,8 @@ test('runCommand: a hook past its timeout is killed with its whole process group
   assert.ok(Date.now() - started < 5000, 'returned long before the 30 s sleep');
   const childPid = Number(fs.readFileSync(marker, 'utf8'));
   // A killed process stays visible as a zombie until its parent (init, after the shell died) reaps it: it is dead once it is gone or a zombie.
-  const dead = async () => {
-    for (let waited = 0; waited < 3000; waited += 20) {
-      const proc = readProcess(childPid);
-      if (!proc || proc.state === 'Z') return true;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
-    return false;
-  };
-  assert.equal(await dead(), true, 'the sleep was killed with the group');
+  const dead = () => pollUntil(() => { const proc = readProcess(childPid); return !proc || proc.state === 'Z'; }, { timeoutMs: 3000, intervalMs: 20, what: 'the sleep to die' });
+  await dead();
 });
 
 test('runCommand: a command that cannot start is an error result, not a rejection', async () => {

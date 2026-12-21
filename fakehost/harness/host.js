@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { poll } = require('../lib/wait');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const VARIANTS = JSON.parse(fs.readFileSync(path.join(REPO, 'fakehost', 'images', 'variants.json'), 'utf8')).variants;
@@ -31,8 +32,6 @@ const RANDOM_BYTES = 3;
 // What sshd needs and nothing else: privilege separation, pty ownership, port 22, reading the home folder as root.
 const CAPABILITIES = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'SYS_CHROOT', 'KILL', 'NET_BIND_SERVICE'];
 const SAFE_NAME = /^[a-z0-9][a-z0-9.-]*$/;
-
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Runs `file args` without a shell. Resolves `{code, stdout, stderr}`; never rejects (a timeout gives code 124). */
 function run(file, args, { timeoutMs = DOCKER_TIMEOUT_MS, input, env, killSignal = 'SIGKILL' } = {}) {
@@ -97,13 +96,12 @@ function sshArgs({ port, privateKey, knownHosts }, extra = []) {
 
 /** The ed25519 public host key line of the container, once its entry point has generated it; polls up to READY_TIMEOUT_MS. */
 async function readHostKey(name) {
-  const deadline = Date.now() + READY_TIMEOUT_MS;
-  for (;;) {
+  const { value, timedOut } = await poll(async () => {
     const got = await docker(['exec', name, 'cat', '/etc/fakehost/hostkeys/ssh_host_ed25519_key.pub']);
-    if (got.code === 0 && got.stdout.startsWith('ssh-ed25519 ')) return got.stdout.trim().split(' ').slice(0, 2).join(' ');
-    if (Date.now() >= deadline) throw new Error(`${name} produced no host key in ${READY_TIMEOUT_MS} ms: ${(await docker(['logs', '--tail', '20', name])).stderr}`);
-    await pause(READY_POLL_MS);
-  }
+    return got.code === 0 && got.stdout.startsWith('ssh-ed25519 ') ? got.stdout.trim().split(' ').slice(0, 2).join(' ') : '';
+  }, { timeoutMs: READY_TIMEOUT_MS, intervalMs: READY_POLL_MS });
+  if (timedOut) throw new Error(`${name} produced no host key in ${READY_TIMEOUT_MS} ms: ${(await docker(['logs', '--tail', '20', name])).stderr}`);
+  return value;
 }
 
 /**
@@ -144,14 +142,12 @@ async function startHost(variant, { runId = `r${crypto.randomBytes(RANDOM_BYTES)
 
 /** Polls ssh until the server answers; resolves the server software string from the handshake. */
 async function waitUntilReady(host, name) {
-  const deadline = Date.now() + READY_TIMEOUT_MS;
-  for (;;) {
-    const probe = await run('ssh', ['-v', ...sshArgs(host), 'true'], { timeoutMs: 10000 });
-    const banner = /remote software version (\S+)/.exec(probe.stderr);
-    if (probe.code === 0 && banner) return banner[1];
-    if (Date.now() >= deadline) throw new Error(`${name} did not accept ssh in ${READY_TIMEOUT_MS} ms: ${probe.stderr.split('\n').slice(-5).join(' | ')}\n${(await docker(['logs', '--tail', '20', name])).stderr}`);
-    await pause(READY_POLL_MS);
-  }
+  const { value: probe, timedOut } = await poll(async () => {
+    const result = await run('ssh', ['-v', ...sshArgs(host), 'true'], { timeoutMs: 10000 });
+    return { ...result, banner: /remote software version (\S+)/.exec(result.stderr) };
+  }, { timeoutMs: READY_TIMEOUT_MS, intervalMs: READY_POLL_MS, done: (r) => r.code === 0 && r.banner });
+  if (timedOut) throw new Error(`${name} did not accept ssh in ${READY_TIMEOUT_MS} ms: ${probe.stderr.split('\n').slice(-5).join(' | ')}\n${(await docker(['logs', '--tail', '20', name])).stderr}`);
+  return probe.banner[1];
 }
 
 /** The `claude` command line for the test user: absolute path, stub state in a known folder so its workers carry the state marker. */

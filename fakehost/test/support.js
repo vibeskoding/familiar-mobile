@@ -5,25 +5,16 @@ const fs = require('fs');
 const path = require('path');
 const { findLeftovers } = require('../oracle/leftovers');
 const { snapshot } = require('../oracle/procscan');
+const { pollUntil } = require('../lib/wait');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const CACHE = path.join(REPO, '.cache', 'fakehost-tests');
 const CLAUDE_BIN = path.join(REPO, 'fakehost', 'stub', 'bin', 'claude');
 const DEFAULT_TIMEOUT_MS = 15000;
-const POLL_MS = 20;
-
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const DEFAULT_INTERVAL_MS = 20;
 
 /** Polls `read()` until it returns a truthy value; throws after `timeoutMs`. The only waiting the tests do, always bounded. */
-async function waitFor(read, { timeoutMs = DEFAULT_TIMEOUT_MS, what = 'condition' } = {}) {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = await read();
-    if (value) return value;
-    if (Date.now() >= deadline) throw new Error(`timed out after ${timeoutMs} ms waiting for ${what}`);
-    await pause(POLL_MS);
-  }
-}
+const waitFor = (read, { timeoutMs = DEFAULT_TIMEOUT_MS, intervalMs = DEFAULT_INTERVAL_MS, what = 'condition' } = {}) => pollUntil(read, { timeoutMs, intervalMs, what });
 
 const readJsonl = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 
@@ -89,4 +80,4 @@ function writeScript(file, body) {
   return file;
 }
 
-module.exports = { createSandbox, waitFor, readJsonl, writeScript, REPO, CACHE, CLAUDE_BIN, pause };
+module.exports = { createSandbox, waitFor, readJsonl, writeScript, REPO, CACHE, CLAUDE_BIN };

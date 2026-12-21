@@ -3,7 +3,9 @@
 *
 !fakehost/stub
 !fakehost/oracle
+!fakehost/lib
 !fakehost/images/common
 !conformance/reference
 fakehost/stub/test
 fakehost/oracle/test
+fakehost/lib/test

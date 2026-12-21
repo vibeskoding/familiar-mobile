@@ -7,6 +7,7 @@ const { spawn } = require('child_process');
 const { findLeftovers, sessionRootOf, parseArgs, scanUntilClean, UsageError, isSshdSession } = require('../leftovers');
 const { parseStat, parseUid, parseEnviron, parseCmdline, readProcess, snapshot } = require('../procscan');
 const { scratchDir } = require('../../test/scratch');
+const { pollUntil } = require('../../lib/wait');
 
 const RUN = { name: 'FAMILIAR_RUN', value: 'run-1' };
 const USER = 1000;
@@ -176,11 +177,7 @@ test('on this machine: a marked process started with setsid is found, a process 
   await start(run);
   await start(`${run}-other`);
   const mine = { name: 'FAMILIAR_RUN', value: run };
-  let found;
-  const deadline = Date.now() + 5000;
-  do {
-    found = findLeftovers(snapshot(), { marker: mine, selfPid: process.pid });
-  } while (!found.length && Date.now() < deadline && (await new Promise((r) => setTimeout(r, 20))) === undefined);
+  const found = await pollUntil(() => { const hit = findLeftovers(snapshot(), { marker: mine, selfPid: process.pid }); return hit.length ? hit : false; }, { timeoutMs: 5000, intervalMs: 20, what: 'the seeded orphan' });
   t.after(() => {
     for (const value of [run, `${run}-other`]) for (const p of findLeftovers(snapshot(), { marker: { name: 'FAMILIAR_RUN', value }, selfPid: process.pid })) process.kill(p.pid, 'SIGKILL');
   });
