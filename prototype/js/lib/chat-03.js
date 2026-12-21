@@ -133,6 +133,18 @@
   // ---- shared pieces for kind action rows ------------------------------------------------------------------------
   const NOT_CONFIRMED = 'Not confirmed. Nothing was sent.';
   const buttonRow = (...buttons) => h('div', { class: 'fam-card__buttons' }, buttons);
+  // The decision pair of an action card (Deny / Allow once, Skip / Submit, Keep planning / Approve, Cancel / Send, Cancel / Always allow): ONE
+  // component so the two buttons always match (owner feedback 2026-12-22): text only, no icon on either, the same height, font, radius and width;
+  // only the variant tells them apart (secondary: outline, primary: filled, or danger for a destructive primary). Each spec: {label, key, onClick,
+  // disabled?, variant?, autofocus?}. Reused by the inline card, the detail pane, SC-25 and every card kind.
+  function decisionPair(secondary, primary) {
+    const make = (b, variant) => {
+      const button = Fam.ui.button({ label: b.label, variant: b.variant || variant, disabled: b.disabled, autofocus: b.autofocus, onClick: b.onClick });
+      button.dataset.noAutoIcon = '';
+      return b.key ? keyed(button, b.key) : button;
+    };
+    return h('div', { class: 'fam-card__buttons fam-decision' }, make(secondary, 'outline'), make(primary, 'filled'));
+  }
   const withNote = (api, nodes) => {
     const note = api.view().note;
     return note ? [h('p', { class: 'fam-card__note', role: 'status' }, note)].concat(nodes) : nodes;
@@ -542,7 +554,7 @@
     STATUS, KIND, DECISION, VIA, VARIANT, INLINE_MAX_LINES, APPROVAL_CAP, SENDING_MS,
     find, forSession, pending, summary, statusOf, computerName, sessionTitle, stamp,
     registerKind, render, arrive, open, openDetail, openTerminal, focusCard, routeFor,
-    commandView, agentNote, lineField, visible, escapeText, firstLine, keyed, buttonRow, withNote, gated,
+    commandView, agentNote, lineField, visible, escapeText, firstLine, keyed, buttonRow, decisionPair, withNote, gated,
     answerDeny: actions.answerDeny, allow: actions.allow, alwaysAllow: actions.alwaysAllow, ruleOf, laterEnabled, RULE_SCOPE, submitAnswer: actions.submitAnswer, approvePlan: actions.approvePlan,
     keepPlanning: actions.keepPlanning, retry: actions.retry, answerOnComputer: actions.answerOnComputer,
     expire: actions.expire, skip: actions.skip, supersede: actions.supersede, failNext: actions.failNext,

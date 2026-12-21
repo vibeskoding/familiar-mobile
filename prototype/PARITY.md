@@ -308,3 +308,14 @@ Unchanged in 0.1.5-0.1.7: 51 commands and 13 settings; states, colours, the ring
 Defects are reported to the owning builder (SPEC §G, `LIB-CLAIMS.md`) with the item id, the preset, expected vs actual,
 and a screenshot from `tools/smoke.js` (written to the git-ignored scratch folder). The final tally is in the review
 report to the orchestrator.
+
+---
+
+## 13. Owner feedback 2026-12-22 (R3): rows that follow the extension's 2.0 design
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-138 | Add folder to a session: panel command `familiar.addFolder` (**planned for 2.0, decided 2026-12-22**; the CLI's `/add-dir`, session only, never persisted, answers the "Add directory to workspace" prompt with "Yes, for this session") | Session ⋮ > **Add folder…** opens SC-12 in add mode ("Add a folder to this session"); folders listed in ⋮ > Details; disabled with a reason when the session is not live here | SPEC SC-12, SC-15 |
+| P-139 | Move to folder / Move to current project (`familiar.moveToFolder`, `familiar.moveToCurrentProject`) | Also in the session's ⋮ menu, names unchanged; live sessions use `/cd` in the real build (plan note), the prototype keeps stop, move, resume | SPEC SC-12, SC-19 |
+| P-140 | Side question: the CLI's `/btw` (answer outside the conversation, no tools); the extension opens a side-question panel | SC-99: a dialog from the composer's + menu, `/btw <question>` and the Command menu; answer not in the transcript, one at a time, earlier ones dimmed (5) | SPEC SC-99 |
+| D-20 | Approval prompt: the extension shows numbered choices (1 Yes, 2 Yes and do not ask again, 3 No) | Mobile shows a **two-button pair** (Deny, Allow once; icon-free, identical size) plus a **More** menu (Deny with reason, Always allow when enabled). **Intentional difference**, not a defect: touch targets, biometric on Allow once, no number keys. The terminal view keeps the CLI's numbered list | SPEC §0.6 decision pair, SC-24 |

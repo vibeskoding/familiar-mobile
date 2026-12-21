@@ -46,13 +46,7 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 .fam-tx-path { font-family: var(--fam-font-mono); font-size: var(--fam-text-md); }
 .fam-tx-idn { display: inline-flex; vertical-align: middle; margin-inline-start: var(--fam-space-1); color: var(--fam-warning); }
 
-/* ---- tables ---- */
-.fam-tx-table-wrap { overflow-x: auto; overflow-y: hidden; margin: var(--fam-space-2) 0; max-width: 100%; }
-.fam-tx-table { border-collapse: collapse; font-size: var(--fam-text-sm); }
-.fam-tx-table th, .fam-tx-table td { border: 1px solid var(--fam-border); padding: var(--fam-space-1) var(--fam-space-2); text-align: start; vertical-align: top; }
-.fam-tx-table th { background: var(--fam-surface-2); }
-.fam-tx-table [data-align="center"] { text-align: center; }
-.fam-tx-table [data-align="right"] { text-align: end; }
+/* ---- tables: see chat-20.css ---- */
 
 /* ---- expandable rows (tools, steps, thinking, subagent) ---- */
 .fam-tx-row { border: 0; border-radius: var(--fam-radius-md); background: var(--fam-surface-2); min-width: 0; }

@@ -68,9 +68,8 @@
     cards.keyed(field.input, 'feedback');
     return [
       field.el,
-      cards.buttonRow(
-        cards.keyed(Fam.ui.button({ label: 'Cancel', variant: 'text', onClick: () => { api.setView({ feedbackOpen: false }); api.focus('keep'); } }), 'cancel'),
-        cards.keyed(Fam.ui.button({ label: 'Send', variant: 'tonal', onClick: send }), 'send-feedback')),
+      cards.decisionPair({ label: 'Cancel', key: 'cancel', onClick: () => { api.setView({ feedbackOpen: false }); api.focus('keep'); } },
+        { label: 'Send', key: 'send-feedback', onClick: send }),
     ];
   }
 
@@ -79,13 +78,9 @@
 
   function actions(card, api) {
     if (api.view().feedbackOpen) return feedbackForm(card, api);
-    const keep = cards.keyed(Fam.ui.button({
-      label: 'Keep planning', variant: 'text', onClick: () => { api.setView({ feedbackOpen: true, note: null }); api.focus('feedback'); },
-    }), 'keep');
-    const approveBtn = cards.keyed(Fam.ui.button({
-      label: 'Approve', icon: api.variant === cards.VARIANT.DETAIL ? 'verified' : null, variant: 'filled', onClick: () => approve(card, api, chosenMode(api)),
-    }), 'approve');
-    const row = cards.buttonRow(keep, approveBtn);
+    const row = cards.decisionPair(
+      { label: 'Keep planning', key: 'keep', onClick: () => { api.setView({ feedbackOpen: true, note: null }); api.focus('feedback'); } },
+      { label: 'Approve', key: 'approve', onClick: () => approve(card, api, chosenMode(api)) });
     return cards.withNote(api, api.variant === cards.VARIANT.DETAIL ? [modeGroup(api), row] : [row]);
   }
 

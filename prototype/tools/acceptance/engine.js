@@ -129,7 +129,10 @@ const INIT_SCRIPT = `(() => {
     document.querySelectorAll('[data-acc-target]').forEach((e) => e.removeAttribute('data-acc-target'));
     const el = A.find(spec, opts);
     if (!el) return null;
-    el.scrollIntoView({ block: 'center', inline: 'center' });
+    // A stuck sticky control (a pinned header or strip) is already in reach: centring it would move the scroller it is pinned in.
+    const stuck = (n) => { for (let e = n; e && e !== document.body; e = e.parentElement) { if (getComputedStyle(e).position === 'sticky') return true; } return false; };
+    const reachable = (n) => { const r = n.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return Boolean(hit) && (hit === n || n.contains(hit)); };
+    if (!(stuck(el) && reachable(el))) el.scrollIntoView({ block: 'center', inline: 'center' });
     el.setAttribute('data-acc-target', '1');
     return A.describe(el);
   };

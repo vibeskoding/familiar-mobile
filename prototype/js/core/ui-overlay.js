@@ -83,7 +83,7 @@
     const hg = win.hinge;
     let xMin = EDGE_MARGIN; let xMax = win.width - EDGE_MARGIN; let yMin = EDGE_MARGIN; let yMax = win.height - EDGE_MARGIN;
     if (hg && hg.orientation === 'vertical') { if (aLeft >= hg.x + hg.w) xMin = hg.x + hg.w + EDGE_MARGIN; else xMax = hg.x - EDGE_MARGIN; }
-    if (hg && hg.orientation === 'horizontal') { if (aTop >= hg.y + hg.h) yMin = hg.y + hg.h + EDGE_MARGIN; else yMax = hg.y - EDGE_MARGIN; }
+    if (hg && hg.orientation === 'horizontal') { if (aTop >= hg.y + hg.h) yMin = hg.y + hg.h + FOLD_CLEARANCE; else yMax = hg.y - FOLD_CLEARANCE; } // no control within 24 dp of a tabletop fold
     let x = aLeft > (xMin + xMax) / 2 ? aRight - w : aLeft;
     x = Math.max(xMin, Math.min(xMax - w, x));
     const below = yMax - aBottom - POPOVER_GAP;
@@ -295,7 +295,7 @@
       }
       const b = h('button', {
         type: 'button', role: item.checked === undefined ? 'menuitem' : 'menuitemradio', class: ['fam-menu__item', item.danger ? 'is-danger' : ''],
-        disabled: Boolean(item.disabled), 'aria-checked': item.checked === undefined ? null : String(Boolean(item.checked)),
+        dataset: { tone: item.tone || null }, disabled: Boolean(item.disabled), 'aria-checked': item.checked === undefined ? null : String(Boolean(item.checked)),
         on: { click: () => { onPick(item); if (item.onClick) item.onClick(); } },
       }, lead(item), h('span', { class: 'fam-menu__label' }, item.label), inline && item.hint ? h('span', { class: 'fam-menu__hint' }, item.hint) : null,
       item.value !== undefined && item.value !== null ? h('span', { class: 'fam-menu__value' }, item.value) : null,

@@ -584,7 +584,8 @@
     };
   }
 
-  // A single question with numbered options, drawn on the main screen. Digits pick, arrows move, Enter confirms.
+  // A single question with numbered options, drawn on the main screen. Digits pick, arrows move, Enter confirms. The echoed answer carries no
+  // check or cross glyph on any option (owner feedback 2026-12-22: Allow once and Deny are text only everywhere); the colour tells accepted from declined.
   function dialogProgram(api, dialog, onAnswered) {
     let index = 0;
     let answered = false;
@@ -606,7 +607,7 @@
     function answer(i) {
       answered = true;
       const option = dialog.options[i];
-      out('\r\n\r\n' + paint(option.accept ? COLOUR.green : COLOUR.yellow, (option.accept ? '✔ ' : '✖ ') + (i + 1) + '. ' + option.label) + '\r\n');
+      out('\r\n\r\n' + paint(option.accept ? COLOUR.green : COLOUR.yellow, (i + 1) + '. ' + option.label) + '\r\n');
       onAnswered({ kind: dialog.kind, index: i, label: option.label, accepted: option.accept });
     }
 

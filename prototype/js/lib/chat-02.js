@@ -8,7 +8,7 @@
   //     opts: {sessionId (required), onSend(text, {offline, fromQueue}) (required), onInterrupt(), onOpenTerminal(command),
   //            placeholder}
   //     One box: the field, then a footer `+ / ring agents model·effort ... clock mode Stop/Send` (addendum T4). "+" opens a menu
-  //     (mention, command, attach file, attach photo). The ring (chat-13, SC-88) shows the context window share. The mode
+  //     (attach file, attach photo, mention, side question). Sending "/btw <question>" opens SC-99 instead of sending (never queued). The ring (chat-13, SC-88) shows the context window share. The mode
   //     button shows its full label from 840 dp of window width (icon and chevron below) and opens SC-64; Shift+Tab cycles
   //     modes with a hardware keyboard. When the footer does not fit, items move into a vertical ⋮ menu in the order
   //     clock, model, ring, then the mode word shortens, then "/"; the agents chip never moves.
@@ -456,11 +456,11 @@
     }
 
     // -- overlays: SC-21, SC-22, SC-23, SC-64, SC-72
-    async function pick(screenId, anchor) {
+    async function pick(screenId, anchor, extra) {
       if (state.picking || !Fam.screens.has(screenId)) return undefined;
       state.picking = true;
       try {
-        return await Fam.ui.open(screenId, { sessionId, anchor }).closed;
+        return await Fam.ui.open(screenId, Object.assign({ sessionId, anchor }, extra)).closed;
       } finally {
         state.picking = false;
       }
@@ -498,6 +498,12 @@
       field.focus();
     }
 
+    /** SC-99 (owner feedback 2026-12-22): a side question about this session, not added to the conversation. Never queued behind a running turn. */
+    async function openSideQuestion(question) {
+      await pick('SC-99', root, { question });
+      if (!scope.disposed) field.focus();
+    }
+
     function openPlusMenu() {
       Fam.ui.menu({
         anchor: view.plus, title: 'Add to message',
@@ -505,6 +511,8 @@
           { label: 'Attach file', icon: 'file', onClick: attachProjectFile },
           { label: 'Attach photo', icon: 'file-media', onClick: openAttach },
           { label: 'Mention a file', icon: 'mention', onClick: () => (opts.onOpenMention ? opts.onOpenMention() : openPicker('@', null)) },
+          { separator: true },
+          { label: 'Side question', icon: 'comment', onClick: () => openSideQuestion('') },
         ],
       });
     }
@@ -700,6 +708,13 @@
 
     function submit() {
       if (view.send.disabled || view.send.hidden) return;
+      const side = Fam.lib.chat.sideQuestion && Fam.lib.chat.sideQuestion.parse(messageText());
+      if (side) {
+        field.value = '';
+        commitField();
+        openSideQuestion(side.question);
+        return;
+      }
       const text = withAttachments(messageText());
       field.value = '';
       Fam.store.set(paths.context, []);

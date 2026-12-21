@@ -1,16 +1,22 @@
 (function (Fam) {
   'use strict';
   // SC-12 Folder picker: breadcrumb browser of a computer's folders (files-02) with pinned, recent and known projects.
-  // Modes: pick (-> SC-14), move (-> SC-20), current (-> sets the current project).
+  // Modes: pick (-> SC-14), move (-> SC-20), current (-> sets the current project), add (owner feedback 2026-12-22 #4: add a folder to a live
+  // session with the CLI's /add-dir, for this session only; params sessionId, path = the session's folder; lib sessions-12).
   const h = Fam.h;
   const lib = () => Fam.lib.sessions;
   const files = () => Fam.lib.files;
+  const folders = () => Fam.lib.sessions.folders;
 
   const MODES = {
     pick: { title: 'Choose a folder', button: 'Use this folder' },
     move: { title: 'Move to folder', button: 'Move here' },
     current: { title: 'Choose current project', button: 'Use as current project' },
+    add: { title: 'Add a folder to this session', button: 'Add folder' },
   };
+  const ADD_NOTE = 'For this session only. Nothing is saved to settings.';
+  const ADDING_TEXT = 'Adding\u2026';
+  const ADDING_PROMPT_TEXT = 'Adding\u2026 answering the folder prompt with \u201CYes, for this session\u201D';
   const WIDE_CLASSES = ['expanded', 'large'];
   const COMPLETION_MAX = 20;
   const KNOWN_MAX = 5;
@@ -41,6 +47,8 @@
     render(ctx) {
       const mode = modeOf(ctx.params);
       const sessionIds = idsOf(ctx.params);
+      const sessionId = ctx.params.sessionId;
+      let addError = '';
       const start = startContext(ctx.params);
       const { computerId, computer } = start;
       const view = { path: start.path, filter: '', atStart: true };
@@ -149,7 +157,7 @@
       // ---- computer switch: a chip in the app bar (another computer = another picker, so nothing leaks) -----------------
       const computers = Fam.store.get('computers') || [];
       function mountComputerChip() {
-        if (computers.length < 2 || mode === 'move') return;
+        if (computers.length < 2 || mode === 'move' || mode === 'add') return;
         const chip = h('button', { type: 'button', class: 'sc12-computer', 'aria-haspopup': 'menu', 'aria-label': 'Computer: ' + computer.name + '. Change' },
           h('span', { class: 'sc12-computer__dot', dataset: { reachable: String(lib().isReachable(computer)) }, 'aria-hidden': 'true' }),
           h('span', { class: 'sc12-computer__name' }, computer.name), Fam.icon('chevron-down', { size: 14 }));
@@ -171,6 +179,7 @@
       function blockedReason() {
         if (BLOCKING_FORCED.includes(lib().forcedState())) return 'The folder list is not available right now';
         if (!listingOk(view.path)) return 'This folder cannot be read';
+        if (mode === 'add') return folders().availability(sessionId).reason || folders().check(sessionId, view.path);
         if (mode === 'move' && sessionIds.length && sessionIds.every((id) => ((Fam.store.get('sessions') || []).find((s) => lib().keyOf(s) === id) || {}).cwd === view.path)) {
           return 'Already in this folder';
         }
@@ -180,17 +189,41 @@
       // Offline is already explained by the browser's own state, so the bar shows no text for it.
       const offline = () => !lib().isReachable(computer);
 
+      const adding = () => mode === 'add' && folders().state(sessionId).status === 'adding';
+      // Add folder: the status line names the state (adding, a refusal, the session-only note); the button spins while the session answers.
+      function addStatus(why) {
+        if (adding()) return folders().state(sessionId).prompt ? ADDING_PROMPT_TEXT : ADDING_TEXT;
+        return addError || why || ADD_NOTE;
+      }
+
       function paintDock() {
         const why = offline() ? '' : blockedReason();
-        status.textContent = why || (mode === 'move' ? 'Moving ' + Fam.format.count(sessionIds.length, 'session') : '');
+        const busy = adding();
+        status.textContent = mode === 'add' ? addStatus(why) : (why || (mode === 'move' ? 'Moving ' + Fam.format.count(sessionIds.length, 'session') : ''));
         const label = mode === 'move' && sessionIds.length > 1 ? 'Move ' + sessionIds.length + ' here' : MODES[mode].button;
-        const button = Fam.ui.button({ label, icon: mode === 'move' ? 'move' : 'check', variant: 'filled', disabled: offline() || Boolean(why), onClick: commit });
+        const icon = busy ? 'loading~spin' : (mode === 'move' ? 'move' : (mode === 'add' ? 'new-folder' : 'check'));
+        const button = Fam.ui.button({ label: busy ? ADDING_TEXT : label, icon, variant: 'filled', disabled: offline() || Boolean(why) || busy, onClick: commit });
         if (why) button.setAttribute('aria-describedby', status.id);
         useButtonHost.replaceChildren(button);
       }
 
+      async function commitAdd() {
+        addError = '';
+        const result = await folders().add(sessionId, view.path);
+        if (!alive) return;
+        if (result.ok) {
+          Fam.ui.toast({ text: 'Added ' + result.name + ' for this session' });
+          Fam.router.back();
+          return;
+        }
+        addError = result.reason;
+        ctx.announce(result.reason, 'assertive');
+        paintDock();
+      }
+
       function commit() {
         if (offline() || blockedReason()) return;
+        if (mode === 'add') { commitAdd(); return; }
         if (mode === 'move') {
           const handle = Fam.ui.open('SC-20', { sessionIds: sessionIds.join(','), targetPath: view.path, computerId });
           handle.closed.then((result) => { if (alive && result && result.moved) Fam.router.back(); });
@@ -229,6 +262,7 @@
       ctx.select((s) => ({ projects: s.projects, sessions: s.sessions, computers: s.computers, alias: s.store && s.store.alias, force: s.ui && s.ui.forceState }), () => {
         paintPlaces(); paintKnown(); syncPlaces(); paintDock();
       });
+      if (mode === 'add') ctx.subscribe('ui.addFolder.' + sessionId, paintDock);
       ctx.listen(document, 'keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && ctx.isVisible()) { e.preventDefault(); commit(); } });
       paintPlaces();
       syncPlaces();

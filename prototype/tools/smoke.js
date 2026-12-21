@@ -33,7 +33,7 @@ const FILE_FOR = { 'SC-31': 'README.md', 'SC-32': 'src/app.ts', 'SC-33': 'data/u
 // Files screens that must show real seed content: an offline, empty or not-found state fails them.
 const FILE_STATE_SCREENS = ['SC-17', 'SC-29', 'SC-30', 'SC-31', 'SC-32', 'SC-33', 'SC-36', 'SC-62', 'SC-63', 'SC-69', 'SC-70', 'SC-71'];
 const BAD_FILE_STATE = /not connected|need a connection|file not found|no files|couldn.t load/i;
-const EXPECT = { 'SC-31': 'README', 'SC-32': 'main', 'SC-33': 'User 1', 'SC-36': '7F 45 4C 46', 'SC-63': 'index.html', 'SC-69': 'logo.png', 'SC-70': 'index.html', 'SC-62': 'login.test.ts', 'SC-98': 'review-changes' };
+const EXPECT = { 'SC-31': 'README', 'SC-32': 'main', 'SC-33': 'User 1', 'SC-36': '7F 45 4C 46', 'SC-63': 'index.html', 'SC-69': 'logo.png', 'SC-70': 'index.html', 'SC-62': 'login.test.ts', 'SC-98': 'review-changes', 'SC-86': 'Bookmarks', 'SC-99': 'Side question' };
 // Card components are shown inside their session's chat; notification surfaces through the shade; SC-84 on a locked phone.
 const VIA_SESSION = { 'SC-26': 's03', 'SC-28': 's16' };
 const REDIRECTS = ['SC-10', 'SC-49', 'SC-50', 'SC-51'];

@@ -58,20 +58,18 @@
     cards.keyed(field.input, 'reason');
     return [
       field.el,
-      cards.buttonRow(
-        cards.keyed(Fam.ui.button({ label: 'Cancel', variant: 'text', onClick: () => api.setView({ reasonOpen: false }) }), 'cancel'),
-        cards.keyed(Fam.ui.button({ label: 'Deny', variant: 'danger', onClick: send }), 'send-deny')),
+      cards.decisionPair({ label: 'Cancel', key: 'cancel', onClick: () => api.setView({ reasonOpen: false }) },
+        { label: 'Deny', key: 'send-deny', variant: 'danger', onClick: send }),
     ];
   }
 
   function actions(card, api) {
     const id = card.id;
     if (api.view().reasonOpen) return reasonForm(card, api);
-    const deny = cards.keyed(Fam.ui.button({ label: 'Deny', variant: 'text', onClick: () => cards.answerDeny(id, { via: cards.VIA.APP }) }), 'deny');
-    const allow = cards.keyed(Fam.ui.button({
-      label: 'Allow once', icon: 'verified', variant: 'filled', onClick: () => cards.gated(api, id, () => cards.allow(id)),
-    }), 'allow');
-    return cards.withNote(api, [cards.buttonRow(deny, allow)]);
+    const pair = cards.decisionPair(
+      { label: 'Deny', key: 'deny', onClick: () => cards.answerDeny(id, { via: cards.VIA.APP }) },
+      { label: 'Allow once', key: 'allow', onClick: () => cards.gated(api, id, () => cards.allow(id)) });
+    return cards.withNote(api, [pair]);
   }
 
   cards.registerKind('permission', { icon: 'shield', title: titleOf, body, actions, menu: menuItems });

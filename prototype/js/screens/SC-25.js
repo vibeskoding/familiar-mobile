@@ -22,15 +22,13 @@
         h('pre', { class: 'sc25-rule', tabindex: 0, role: 'region', 'aria-label': 'Rule' }, cards.visible(rule)),
         h('p', { class: 'sc25-where' }, Fam.icon('lock'), h('span', 'Saved: ' + cards.RULE_SCOPE)),
         note));
-      const confirm = Fam.ui.button({
-        label: 'Always allow', icon: 'shield', variant: 'filled',
-        onClick: async () => {
+      ctx.dock.append(cards.decisionPair(
+        { label: 'Cancel', autofocus: true, onClick: () => ctx.close(false) },
+        { label: 'Always allow', onClick: async () => {
           const sent = await cards.alwaysAllow(card.id);
           if (sent) { ctx.close(true); return; }
           note.textContent = 'Not confirmed. Nothing was saved or sent.';
-        },
-      });
-      ctx.dock.append(Fam.ui.button({ label: 'Cancel', variant: 'text', autofocus: true, onClick: () => ctx.close(false) }), confirm);
+        } }));
     },
   });
 }(window.Fam = window.Fam || {}));

@@ -61,8 +61,11 @@
     const hinge = Fam.layout.get().hinge;
     const vertical = hinge && hinge.orientation === 'vertical' ? hinge : null;
     host.style.setProperty('--fam-snackbar-left', vertical ? (vertical.x + vertical.w) + 'px' : '0px');
+    // Tabletop: the docked composer starts right under the fold, so a snackbar "above it" would sit on the fold (no control within 24 dp of it);
+    // it stays at the bottom of the lower half instead and may cover its panel for a few seconds.
+    const tabletop = hinge && hinge.orientation === 'horizontal';
     const found = obstructions();
-    host.style.setProperty('--fam-snackbar-obstruction', Math.max(0, ...found.map((o) => o.height)) + 'px');
+    host.style.setProperty('--fam-snackbar-obstruction', (tabletop ? 0 : Math.max(0, ...found.map((o) => o.height))) + 'px');
     watch(found.map((o) => o.el));
   }
 

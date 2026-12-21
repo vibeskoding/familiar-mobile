@@ -44,3 +44,7 @@ prefix (`.fam-srow`, `.fam-card`, `.fv-`, ...). Screens use `[data-screen="SC-nn
 | chat-15 | b20-cmdmenu | `Fam.lib.chat.bookmarks` (saved responses: toggle/has/list; SC-86) and SC-87 export helper — addendum T1/T5, 04:35 |
 | chat-16 | b24-workflows | `Fam.lib.chat.workflows` (fake workflow runs: phases, agents, status, tokens; SC-98) — addendum Z, 04:58 |
 | chat-17 | b09-chat-screen | `Fam.lib.chat.agents` (agents registry: seed `agents.<sid>`, counts, stop, settle; sets `sessions[].agentsRunning` via `Fam.data.extend`; SC-85 is a headless picker-style popup sheet) |
+| chat-18 | frontend-engineer (owner feedback 2026-12-22, OF2) | `Fam.lib.chat.sideQuestion` (`/btw` side questions: parse, availability, ask, retry, list, clear, restore, answerFor; store `ui.btw.<sid>`; SC-99) |
+| chat-19 | frontend-engineer (owner feedback 2026-12-22, OF3) | `Fam.lib.chat.stickyTurn` (the sticky prompt of the turn in view inside the SC-15 scroller: mount, pick) |
+| chat-20 | frontend-engineer (owner feedback 2026-12-22, OF4) | `Fam.lib.chat.tables` (GFM tables: render, toMarkdown, toTsv, summary, row cap; demo transcript seed of s13) |
+| sessions-12 | frontend-engineer (owner feedback 2026-12-22, OF8) | `Fam.lib.sessions.folders` (Add folder: of, availability, check, state, add; the transcript's `folder-added` records; SC-12 mode `add`) |

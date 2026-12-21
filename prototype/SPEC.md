@@ -28,6 +28,12 @@ section headers are **sticky**, and there is **no nested scrolling** (brief §17
 (brief §15). Where an older sentence below still says "tab", "Inbox", "rail", "bottom bar" or "yellow" for these, §0.6
 and the screen entry that carries a "Brief §" citation win.
 
+Revision R3 (owner feedback 2026-12-22, cited "OF1..OF4") adds four chat features: **OF1** the Bookmarks list (SC-86) reachable from a
+session and globally, **OF2** the side question `/btw` (new SC-99), **OF3** a sticky prompt of the turn in view (SC-15), **OF4** real
+Markdown tables with copy and a row cap (SC-15). Four follow-ups of the same day: **OF5** the Bookmarks control in the sidebar, rail and drawer plus a "Saved to Bookmarks" snackbar, **OF6** the version-drift
+notice moves from the app-bar title into the more menu, **OF7** one Deny / Allow once button pair without icons on every action card, **OF8** Add folder
+and Move in the session's more menu (new SC-12 mode `add`). Each is specified in its screen entry below; R3 wins over R1 and R2 where they differ.
+
 Revision R2 (brief §25-§35, owner 04:20-05:05 and orchestrator decisions #50-#70) changes R1 as follows; **R2 wins over R1
 wherever they differ**: corners are **8 px** (not 4 px) with **square list rows and square accent bars** (§26); the app bar is
 **48 dp at every size, 40 dp at compact height** (§35 #66, #70); **no FABs**, "+" is a header icon button everywhere (§29);
@@ -75,8 +81,8 @@ is either the **64 dp rail or the full 320 dp sidebar, never one inside the othe
 - Chrome budget (brief §12, §34 #60): fixed chrome above the list at most **48 dp on compact** and at most **84 dp in the
   sidebar**; one quiet banner line ≤ 40 dp directly under a bar is allowed. Session view: app bar 48 dp plus the composer,
   no other fixed bars.
-- Sticky versus floating (brief §33): **sticky** = app bar, section headers, toolbars, composer; **floating or absolute** =
-  only the scroll ↓ / ↑ buttons and snackbars; nothing else floats.
+- Sticky versus floating (brief §33): **sticky** = app bar, section headers, toolbars, composer, and (OF3) the pinned prompt of the turn in
+  view inside the chat scroller; **floating or absolute** = only the scroll ↓ / ↑ buttons and snackbars; nothing else floats.
 - Tabletop overlays: a dialog, picker or sheet sits in the lower half and starts at least 24 dp below the fold, like every control
   (`ui-overlay.js` `FOLD_CLEARANCE`; found by the fold-tabletop acceptance runs of the Command menu sheets, 2026-12-21).
 - Support pane beside the chat only when both fit (brief §7.4): chat keeps ≥ 400 dp and the pane gets its minimum
@@ -216,6 +222,12 @@ The layout panel has a **Force state** selector (`auto`, `empty`, `loading`, `er
   taps keep stepping up; at the oldest loaded turn the next tap loads earlier items.
 - **Code palette (brief §23 R3)**: every highlighter (chat code blocks, file viewers, editors, diffs) uses only the
   `--fam-code-*` tokens in §D.1, taken from the VS Code default themes (MIT).
+- **Decision pair (owner feedback 2026-12-22, OF7)**: every card that asks for a decision ends in ONE shared component, `cards.decisionPair(secondary, primary)`
+  (chat-03): Deny / Allow once (SC-24), Cancel / Deny (its reason form), Skip / Submit (SC-26), Keep planning / Approve and Cancel / Send (SC-27),
+  Cancel / Always allow (SC-25). The two buttons are **text only, with no icon** (the auto-icon map has no entry for allow, allow once, approve, deny or
+  reject, and the pair opts out of the dialog auto-icon), identical in height, font size, weight, line height, radius and width (equal flex, 5-10 rem each,
+  right-aligned, 8 px gap); only the variant differs (outline for the secondary, filled for the primary, danger for a destructive primary). The terminal
+  prompt lists its options as plain numbered text and echoes the answer without a check or cross glyph. A single-action card ("Open Terminal") is not a pair. **This differs on purpose from familiar-vscode, whose approval prompt is a list of numbered choices; mobile is a two-button pair plus a More menu (PARITY D-20).**
 - **Cards** (SC-24, SC-26, SC-27, SC-28) follow brief §17 M2: one-line header with the type icon (orange for needs-you), no
   computer or project chip inside the session view, no "Screenshots blocked" chip, 36 dp option rows, 1 px neutral border;
   a failed card uses a red left icon only; no red or orange borders, no tints.
@@ -419,6 +431,12 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   Renamed from "Inbox". There is no Inbox / Background / Archived segmented control and no tabs.
 - Purpose: every session across computers in one list, "Needs you" first. Stories: US-017, US-018, US-100 (M2), US-095
   (M2 filters), US-096 (M2 group by), US-134 (list-detail), US-135 (badge), US-058 (catch-up banner), US-136.
+- **Bookmarks control (owner feedback 2026-12-22, OF5)**: a fixed icon button **Bookmarks** (Material Symbols `bookmarks`) with a **muted count** of saved
+  responses ("4"; no count at 0; accessible name "Bookmarks, 4 saved", else "Bookmarks"). It sits in the top chrome, never in the list: in the
+  **header** next to New session on the compact home and in the drawer (before New session, Search and ⋮), in the **search row** after the field
+  from 840 dp (the sidebar), and in the **collapsed rail** after Search. It opens SC-86 with ALL sessions (newest saved first, each row names its
+  session); from the drawer it also closes the drawer. The View menu keeps its Bookmarks row. The chrome heights (48 dp header, 84 dp sidebar chrome) are
+  unchanged. Search has no filter row, so it gets no "Bookmarked" chip.
 - Entry: app start; the sidebar at ≥ 840 dp; the home screen below 840 dp; notification Open; Back from a session.
   Routes (brief §1): `#/inbox` → Sessions; `#/background` → Sessions with "Background only" on; `#/archived` → Sessions
   with Archived expanded and scrolled to; `#/projects` → Sessions grouped by Project; `#/search` → focuses the search
@@ -648,6 +666,9 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   like `buildProjectTree()`: a "In Visual Studio Code" node first when panel sessions exist (`comment-discussion`
   icon), then sessions at the root, then sub-folders compacted ("src/api") with their sessions. Expand all / Collapse
   all action.
+- **Move (OF8)**: "Move to current project" and "Move to folder…" are also in the session's ⋮ menu (same names, rules and reasons as the list's long-press menu).
+  Behaviour note: when the session is **live**, Move sends `/cd <path>` to it (the turn is not interrupted; the transcript is re-resolved by session id after its
+  `relocated` record); otherwise it stops, moves and resumes as in SC-20. The prototype keeps today's stop, move, resume flow.
 - Brief §1: opens in **main** (E/L, beside the sidebar) or full screen (C, M), from a project group in SC-09. Single
   scroller; the "In Visual Studio Code" node and sub-folder rows are sticky parents (§0.6). Narrow project rows must not
   clip (brief §4, b04).
@@ -658,8 +679,19 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 **SC-12 · Folder picker · S · M1 · proto-sessions**
 - Purpose: browse the computer's folders; also used to pick a move target. Stories: US-044, US-045, US-047, US-099
   (move mode), US-067 (symlink).
-- Modes: **pick** (title "Choose a folder", button "Use this folder") and **move** (title "Move to folder", button
-  "Move here").
+- Modes: **pick** (title "Choose a folder", button "Use this folder"), **move** (title "Move to folder", button
+  "Move here") and, from owner feedback 2026-12-22 (OF8), **add** (title **"Add a folder to this session"**, button **Add folder**).
+- **Add mode** (lib `sessions-12`, `Fam.lib.sessions.folders`; parity: familiar-vscode 2.0 panel `familiar.addFolder`, planned): reached from the session's ⋮ ›
+  **Add folder…**, params `{mode:'add', sessionId, computerId, path}`; it starts at the **session's folder** (where Add folder is off with "Already part of this
+  session") and has no computer chip. The dock shows one line and the button: the line is "For this session only. Nothing is saved to settings." until
+  something else applies. States: **picking**; **adding** (button "Adding…" with a spinner, ~1.2 s; for a folder outside the session's folder the line reads
+  "Adding… answering the folder prompt with “Yes, for this session”"); **added** (snackbar "Added <name> for this session", back to the chat; the transcript
+  gets a system row "Added <path> for this session", the record ⋮ › Details reads); **refused or lost** (the line shows the reason: "The session did not accept
+  this folder. Try again." or "The connection was lost before the session answered.", the button is back on); **blocked** (root: "Choose a folder below the
+  root"; an added or working folder: "Already part of this session"; not live, open elsewhere or offline: the reason of the menu row). Behaviour (public CLI
+  docs): the app sends `/add-dir <absolute path>` to the live PTY; the CLI's "Add directory to workspace" prompt, shown for a folder outside the working
+  folder, is answered with **"Yes, for this session"**; the app **never** picks the remember option and **never writes settings**; the folder lasts for the
+  session only. The prototype asserts that settings and the session row are unchanged.
 - Content: breadcrumb (each segment a button; CH collapses to "…/parent/current"), editable path field with completion,
   filter field ("Filter this folder", type-to-filter), hidden-files toggle, list: folders first (`folder`), files
   greyed (not selectable), symlinks marked `file-symlink-file` + "→ target", unreadable rows disabled with `lock` and
@@ -729,6 +761,38 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     transcript shows that as the same divider with "auto".
   - **Composer** (§25 T4, §32): see the composer bullet; the footer order and the overflow ⋮ are in the composer toolbar.
   - **Agents** (§30): the agents chip is the live count and the last item to overflow; SC-85 is the Agents panel.
+- **R3 amendments to this screen (owner feedback 2026-12-22; they win over any older bullet)**:
+  - **Sticky prompt (OF3, lib `chat-19`)**: while a long response scrolls, the user message that started the turn in view stays pinned at
+    the top of the chat scroller as one compact strip: the text clamped to **2 lines (1 line at compact height)** on an accent tint with a
+    2 px accent start edge and a 1 px bottom line, plus a chevron button. It is `position: sticky` with **zero layout height inside the one
+    transcript scroller** (so no layout shift, no second scroller, no floating layer), mounted before the banner line and offset by it.
+    **Rule**: it shows the LAST user message whose top has scrolled above the top edge; nothing shows while none has (the top of the
+    transcript, a short session). The next prompt **pushes it up and out** as it arrives, like a native sticky header, then the strip shows the
+    new prompt, so two prompts never overlap. **Tap the text** = scroll so that prompt starts at the top edge (focus moves to its message
+    actions; its own strip is then hidden); **the chevron, a press-and-hold (touch) or a right-click** expands it to at most **6 lines (3 at compact
+    height)** and collapses it again; a swap collapses it. Region name "Your message for this turn"; text button "Go to your message: …";
+    chevron "Expand message" / "Collapse message". Rewound prompts never pin. In the tabletop the strip is in the upper half (24 dp clear
+    of the fold); in the book it stays in the chat half. Cost per scroll event O(n) over the rendered prompts (windowed to 80 items).
+  - **Tables (OF4, lib `chat-20`)**: a GFM table is a real `<table>` in a block of: a 24 px bar (muted "5 columns, 4 rows" left, a **Copy table**
+    icon button right), the table (the **only** element that scrolls sideways, never the page or the transcript; focusable, named
+    "Table, 5 columns, 4 rows"), and, past the cap, **Show all N rows**. Header row bold with a 1 px muted bottom line; **clean lines**: only
+    horizontal 1 px rules between rows, no vertical rules, no zebra, no fill. Alignment comes from the delimiter row (`:---` left, `:---:`
+    centre, `---:` right with tabular numerals). Cells hold the inline Markdown subset (code, emphasis, links, paths, escaped `\|`); raw
+    HTML and remote images stay text, `javascript:` links are blocked. Cells are at least 4 rem and **at most 18 rem wide, longer text wraps**;
+    the table is as wide as its cells need (never narrower than the pane). **Copy table** opens a menu: **Copy as Markdown** (the GFM source with
+    its alignment row, `|` escaped) and **Copy as TSV** (plain text, one tab-separated line per row, tabs and line breaks in a cell become
+    a space); both copy **every row**, also the ones not shown; snackbar "Table copied as Markdown / TSV". **More than 50 body rows** (the cap
+    `tables.MAX_ROWS`): the first 50 render and "Show all 120 rows" reveals the rest (state kept per message). Exactly 50 rows has no button.
+    A ragged row is padded or cut to the header width; a header-only table renders its header. Seed: session "Try new router (fork)" (s13) ends
+    with four demo turns (§F.10).
+  - **App bar ⋮ menu (OF1, OF6, OF8)**: see the ⋮ menu bullet below; Bookmarks opens SC-86 for this session (with a one-tap switch to all sessions).
+  - **Bookmark toast (OF5)**: bookmarking a response shows the snackbar **Saved to Bookmarks** with **View**, which opens SC-86 on this session. Removing
+    a bookmark shows no snackbar.
+  - **Session folders (OF8)**: added folders show as a small "+N folders" fact after the computer in the subtitle (from 600 dp) and as the list "Folders" in
+    ⋮ › Details (the working folder first, each added folder tagged "added"). They are read from the transcript's folder records, never stored by the app.
+  - **Composer entries (OF2)**: the "+" menu adds **Side question** (after a separator); sending text that starts with `/btw` (`/btw <question>`)
+    opens SC-99 with that question and **never sends it to the conversation or queues it**; the draft is cleared. A message that only contains
+    the word "btw" is a normal message.
 - **App bar** (one row; 48 dp, 40 dp at compact height, per R2 above; earlier text had 44 dp for compact):
   ```
   [←] ● Fix flaky login test ⚠      [>_] [🗀] [pulse] [⋮]
@@ -738,8 +802,12 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - A state dot or spinner (8 px) before the title. Title 15 px semibold, one line, ellipsis; no subtitle on compact
     (project · computer is in ⋮ › Details); from 600 dp a 12 px muted subtitle may follow the title on the same line. At
     font scale ≥ 1.5 the title may wrap to 2 lines and the subtitle moves to ⋮ › Details (brief §7.2).
-  - **Version drift** (SC-68): no banner; a 16 px `warning` icon right after the title opens a small popover "claude
-    2.6.0 is newer than tested (≤ 2.5.x). Chat may miss details; Terminal always works." + **Open Terminal**.
+  - **Version drift** (SC-68; moved by owner feedback 2026-12-22, OF6): **no banner and no icon in the bar** (the `warning` icon after the title is
+    removed in every preset). When the computer's `claude` is newer than tested, the ⋮ menu starts with the row **Newer claude version**
+    (warning-tone icon, then a separator); it opens the same small popover "claude 2.6.0 is newer than tested (≤ 2.5.x). Chat may miss
+    details; Terminal always works." + **Open Terminal**, anchored at the ⋮ button. While the row is there the ⋮ button carries a **7 px dot**
+    (`--fam-warning`, not the orange of Needs you; no icon). ⋮ › Details keeps the fact as a line "Version: claude 2.6.0 · newer than tested (≤ 2.5.x)"
+    (just "claude 2.4.1" without drift). Without drift neither the row nor the dot exists.
   - **Terminal toggle** `[>_]` (`terminal`, Ctrl+`): a pressed / unpressed icon toggle at every size, never swapped for
     another glyph (`comment-discussion` is reserved for the "In Visual Studio Code" node). < 840 dp: swaps main between
     Chat and Terminal. ≥ 840 dp: opens or closes the Terminal in the support pane when it fits (§0.2), else it replaces
@@ -753,8 +821,12 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - Toggle look: 32 dp icon button (36 dp visual with a 48 dp hit on touch per K5), active = `--fam-tint-accent`
     background and `aria-pressed="true"`; no labels; tooltip and accessible name carry them ("Terminal (Ctrl+`)",
     "Files (Ctrl+Shift+E)").
-  - **⋮ menu**, in this order, each with an icon: Changes (SC-62), Recent output (SC-60), Approval history (SC-61),
-    Details, then "Session actions…" which opens SC-19. Nothing else.
+  - **⋮ menu**, in this order, each with an icon: [**Newer claude version** and a separator, only on drift (OF6)], [Files on compact widths,]
+    Changes (SC-62), Recent output (SC-60), Approval history (SC-61), **Bookmarks** (SC-86, OF1), Details, **Add folder…** (OF8), **Move to current
+    project** (only outside the current project; the list's own action, same name and rules), **Move to folder…** (same), then "Session actions…" which
+    opens SC-19. Nothing else. **Add folder…** is disabled with its reason as hint when the session is not live here ("Continue the session first:
+    adding a folder needs the running session."), open elsewhere ("Read-only here: this session is open elsewhere. Continue it here first.") or its
+    computer is offline. Move items are disabled with the session menu's reasons ("It is working. Move it when it is idle.").
   - The same session app bar component serves SC-15, SC-16 and SC-17 whenever they fill main, so the toggles never move.
     Old routes `session/:id/terminal` and `session/:id/files` still land in the same states.
   - The support pane has its own 48 dp header (from 840 dp): an icon, the title, and × — nothing else.
@@ -776,7 +848,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
       the message text in the composer; the original is untouched; the new session appears in the sidebar.
     - **Edit and resend** = Rewind + edit.
   - **Assistant text**: plain paragraphs, no avatar and no bubble (the per-turn cat avatar is removed), line-height 1.5,
-    inline code as chips; Markdown headings, lists, tables scroll sideways; raw HTML shown as text; remote image URLs
+    inline code as chips; Markdown headings, lists, tables (R3 amendments: they scroll sideways inside themselves); raw HTML shown as text; remote image URLs
     shown as text (US-021). Code blocks have **no header row**: a 10 px language label top-left and a copy icon top-right
     overlay the code (brief §15 K7); highlighting uses `--fam-code-*`.
   - **Tool calls as a timeline** (brief §24 S1, S5; replaces K1): a group header of 28 dp that is a natural-language
@@ -828,7 +900,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   ```
   | Item | Behaviour |
   |---|---|
-  | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21) |
+  | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21), then after a separator **Side question** (SC-99, OF2) |
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
   | context ring | 16 px ring filled with the share of the context window used: neutral below 80 %, `--fam-state-waiting` (orange) from 80 %, error red from 95 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
   | agents chip | agent glyph + number ("5" on phone; the word "agents" from 840 dp per #59); brand colour while any agent runs, muted when all finished, hidden when the session never ran one; opens SC-85; the **last item to overflow** (§30 #53) |
@@ -941,6 +1013,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   popover**). Rebuilt from the old command palette. Clean room: built from the observed UI, our own wording, no "Claude" in
   labels. Source header: `js/screens/SC-22.js`.
 - Opened by the composer's `/` button, by typing `/` at the start of the box, and by Ctrl/Cmd+K with a keyboard.
+- **`/btw` (OF2)**: typing `btw` or `/btw` in the filter shows a top row **Side question** (hint `/btw`); with text after it ("btw which file?") the row
+  reads **Ask: which file?** (hint "Not added to the conversation") and opens SC-99 with that question asked at once (Enter on the filter does the same).
 - Layout: a centred popup modal (`Fam.ui.picker`, `size: 'md'` = 520 px; width min(100 % − 32 px, 520 px); max height
   min(70 %, 560 px)); the filter field is pinned on top ("Filter commands…", autofocus with a keyboard, none on touch); **the
   list is the only scroller** (no nested scroll, no visible scrollbar). Rows are one line (32 dp, 40 dp on touch): icon ·
@@ -949,7 +1023,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   | Section | Rows |
   |---|---|
   | Context | Attach file (phone storage, existing flow) · Mention a file from this project (SC-21) |
-  | Session | Rewind (code and conversation) · Bookmarks (SC-86) · Export session (SC-87) · Compact conversation (hint "62 % of context used", SC-88) · Clear and start fresh (`/clear`, one confirmation) · Agents (hint "N running", SC-85) · Workflow runs (hint "1 running", SC-85 scrolled to Workflows) |
+  | Session | Rewind (code and conversation) · Bookmarks (SC-86, this session first) · Export session (SC-87) · **Side question** (SC-99, hint "/btw", OF2) · Compact conversation (hint "62 % of context used", SC-88) · Clear and start fresh (`/clear`, one confirmation) · Agents (hint "N running", SC-85) · Workflow runs (hint "1 running", SC-85 scrolled to Workflows) |
   | Model | Model (value on the right, SC-23) · Effort (inline 5-step slider, value in the label) · Fast mode (switch) · Fall back when a message is flagged (switch) |
   | Customize | MCP servers (SC-89) · Plugins (SC-90) · Slash commands (the session's commands list) · Hooks (SC-91) · Instructions (SC-92, CLAUDE.md files) · Memory (SC-92) · Output style (SC-93) · Permission rules (SC-94) · Sandbox (SC-95) · Open in Terminal (switches the view) |
   | Settings | App settings · Focus view (switch, hint "Hide tool calls", default off) |
@@ -1003,8 +1077,9 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   ("Deletes files", "Uses the network", "Outside the project") as one muted text line, since they carry a decision [the brief
   does not say whether they stay; kept as a line, not chips]. Edits show a diff. Border 1 px neutral; no red or orange
   border, no tint; a failed card shows a red left icon only.
-- Actions, one row: `[Deny] [Allow]`, **Allow** with a fingerprint glyph (biometric SC-73 every time, US-035; never default
-  focus). **Deny** opens an optional reason field "Tell it why (optional)". More choices ("Always allow…" SC-25, "Deny with
+- Actions, one row: `[Deny] [Allow once]` as **the decision pair** (§0.6): both text only, **no icon on either**, the same height (32 dp, 48 dp hit), font
+  size, weight and line height, the same 8 px radius and the same width; Deny is the outlined one and Allow once the filled one, that is the only
+  difference. Allow once asks for the biometric (SC-73) every time, US-035; never default focus. **Deny** opens an optional reason field "Tell it why (optional)". More choices ("Always allow…" SC-25, "Deny with
   reason…") are under the card's ⋯; "Always allow…" is shown disabled with "Coming later" in M1/M2 and enabled in the Later
   preview toggle. No swipe-to-approve. Tab + Enter only.
 - Lifecycle states (US-038): Pending · Sending ("Sending your answer…") · Answered here ("Allowed by you at 14:03") ·
@@ -1080,9 +1155,28 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 `chat-14` (data and actions) and `Fam.lib.chat.cmdSheet`. Param on all: `sessionId`.
 
 **SC-86 · Bookmarks · Picker · M2 · proto-chat (b20)**
-- Brief §25 T5, T1. The responses saved with the bookmark button, newest first. Row: the first line, the session and the time of
-  the response; tapping opens that session and scrolls to the response (bus `chat:scrollto`); the end button removes the bookmark
-  (snackbar with **Undo**). States: empty "No saved responses" / "Tap the bookmark under a response to keep it here."; content.
+- Brief §25 T5, T1; **rebuilt by owner feedback 2026-12-22 (OF1)**: the list of responses saved with the bookmark button, reachable from the
+  session and from anywhere. Lib `chat-15` (`bookmarks.rows / restore / open / stampOf`), source `js/screens/SC-86.js`. Phone-local only (DEC-109):
+  a bookmark is `{sessionId, entryId, savedAt}` and **no message text is stored**; the text is resolved from the transcript when the list opens.
+- Entry points (owner feedback 2026-12-22, OF5: "where can I see my bookmarks?", so there are five, all opening this same list): the **Bookmarks control
+  of the sidebar** (header on compact and in the drawer, search row from 840 dp, rail when collapsed; global, with a muted count, SC-09), the **session app bar
+  ⋮ > Bookmarks** (starts on "This session", one-tap switch to "All sessions"), the snackbar **Saved to Bookmarks · View** that follows bookmarking a
+  response (this session), the Command menu > Session > Bookmarks (this session) and the Sessions View menu > Bookmarks (global). The toggle itself sits
+  under every finished response (SC-15 response actions).
+- Layout: a centred popup modal of the picker family (§0.6); title row (icon, "Bookmarks", and, when opened from a session, a compact
+  **Show: This session / All sessions** dropdown); **the list is the only scroller**. Sorted **newest saved first** (`savedAt`).
+- Row (one line + one muted line, 36-40 dp): bookmark icon · **first line of the response** (Markdown marks stripped, 120 characters) ·
+  muted "<session title> · <time of the response>" (hh:mm today, yyyy-mm-dd hh:mm on another day; the session title shrinks first) · an end
+  **×** "Remove bookmark: <first line>". Tap = close the dialog, open that session and scroll to the response, highlighted for 1.5 s (store flag
+  `ui.chatJump`, the same path as a message-search hit; earlier items are loaded when the response is older than the window).
+- **Response no longer available** (the transcript no longer has the entry, e.g. after a rewind or a cleanup): the row reads that, in muted text
+  with an info icon, still shows its session and the time it was saved, still opens the session (without a jump) and can be removed. A bookmark of a
+  deleted session reads "Session no longer available", cannot be opened and can be removed.
+- **Remove** = a snackbar "Bookmark removed" with **Undo**; Undo restores it with its original time, so it returns to the same place. Focus moves to
+  the row that took its place. Without Undo it stays removed.
+- States: content; empty "No saved responses" / "Tap the bookmark under a response to keep it here." (global); in a session scope with none saved
+  there: "No saved responses in this session" and, when other sessions have some, **Show all sessions**. Limits: 500 bookmarks (oldest dropped).
+- Keyboard: Esc closes; rows and × are buttons; the dropdown opens with Arrow Down. Seed: §F.10.
 
 **SC-87 · Export session · Picker · M2 · proto-chat (b20)**
 - Brief §25 T1, §35 decision #71. The session as plain text. **Two actions only**: **Copy as text** and **Save as .md** (the
@@ -1156,6 +1250,36 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 **SC-72 · Attach a photo or screenshot · Sh · M3 · proto-chat**
 - Brief §16 L: opened from the composer's `+` menu (Attach photo). Stories: US-103. Choose from the simulated photo picker (3 fake images), preview, size (cap 20 MiB, P-14), "It is
   uploaded to Familiar's cache folder on your computer, never into the project folder, and its path is added to your message." **Attach**.
+
+
+**SC-99 · Side question · Picker-style popup modal · M2 · proto-chat**
+- Owner feedback 2026-12-22 (OF2): "ask a quick question about the current session without adding it to the conversation". Behaviour follows only the
+  public documentation of the CLI's `/btw` command (https://code.claude.com/docs/en/interactive-mode, "Side questions with /btw", read 2026-12-22):
+  the question and answer are **not added to the conversation**; it **works while a turn runs and does not interrupt it**; it has **no tool access**
+  (it answers from what the session already holds); the answer is **one response** (ask again for another); the newest 20 exchanges are kept and
+  the newest **5 earlier** ones show dimmed above the current answer with a count of older ones; the answer can be copied as raw Markdown; it can be
+  dismissed at any time and reopened on the latest exchange. Not built (documented but out of scope): forking the answer into a background agent.
+  Lib `chat-18` (`Fam.lib.chat.sideQuestion`: `parse, availability, ask, retry, list, clear, restore, answerFor`), source `js/screens/SC-99.js`. Store
+  `ui.btw.<sessionId>` only; nothing is written to `transcripts.*`, the session row or the outbox. The prototype's answers are generated from the
+  session's own transcript (last file, last command, tool counts as a table, a summary).
+- Params: `sessionId`, `question?` (asked at once), `from?` ('SC-22' adds a back button). **Entry points**: composer **+ > Side question**; typing
+  **`/btw <question>`** in the box and sending; Command menu > Session > **Side question** and "btw <question>" in its filter (SC-22).
+- Layout: a centred popup modal (picker family, 520 px, max height 70 %); title row (icon, "Side question", muted `/btw`, **Clear side questions**
+  icon button when exchanges exist); ONE scroller (earlier questions, the current question, its state); a **pinned question row** (36 dp text field
+  "Ask about this session…" + **Ask**). Autofocus on the field only with a keyboard or pointer (as the pickers).
+- States:
+  | State | What shows |
+  |---|---|
+  | empty (nothing asked) | one muted sentence ("It is not added to the conversation, uses no tools and does not interrupt the agent.") and three example questions as one-line rows (Which file did you change last? · Summarise what you did so far · Which tools did you use?) |
+  | asking | the question on an accent tint and the working line (three brand dots, "Answering…"); Ask is disabled; Esc dismisses, the answer arrives meanwhile (~1.5 s) |
+  | answer | the Markdown answer (tables, code, paths), the note "From this conversation only. Not saved in it." and **Copy answer** (raw Markdown, snackbar "Answer copied") |
+  | error | "Could not get an answer" + the cause + **Retry** (Retry recovers; disabled while offline); reached with the panel's Force state = error or when the connection is lost before the answer |
+  | offline / read-only | the reason as one muted line ("Not connected to Studio desktop. Side questions run on the computer, so they need a connection."); the field is disabled ("Not available"); earlier answers stay readable; asking is refused with the reason |
+- Limits: a question is 1..2,000 characters (empty and 2,001 are refused), one question at a time per session ("busy" otherwise). Question and answer text is
+  Fam.text-safe; HTML and bidi controls are shown as text.
+- Accessibility: the dialog is labelled "Side question"; "Answer ready" or "Could not get an answer" is announced politely once; Enter asks, Esc closes; earlier
+  questions are buttons that show that exchange.
+- Keyboard: initial focus the field (keyboard or pointer) else the dialog; Enter asks; Esc closes (never sends anything to the conversation).
 
 ### A.4 Files: explorer, previews and editors
 
@@ -1357,8 +1481,8 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 
 **SC-73 · Biometric prompt (system, simulated) · Sys · M1 · proto-system**
 - Stories: US-035, US-071, US-102, US-036/US-037 (signed answers). Bottom system sheet "Confirm it's you" + context
-  line ("Allow once: npm run build on Studio desktop") + fingerprint glyph (drawn with codicon `verified`, since there
-  is no fingerprint codicon) + **Use PIN** + **Cancel**. Prototype controls: tap the glyph = success after 600 ms;
+  line ("Allow once: npm run build on Studio desktop") + the system fingerprint glyph (the sheet's own symbol; the card's Allow once button
+  never carries an icon, OF7) + **Use PIN** + **Cancel**. Prototype controls: tap the glyph = success after 600 ms;
   long-press = failure "Not recognised. Try again." (3 failures → "Too many attempts. Use PIN."); **Cancel** returns
   "cancelled" (the card stays Pending).
 
@@ -1373,9 +1497,9 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   several banners apply, only the most important shows, with a "+N" chip that cycles through the rest.
 
 **SC-68 · Version drift / known-bad version · Ov (icon popover + banner) · M1 · proto-system**
-- Brief §19 O3. Stories: US-012, US-077. **Drift in a session has no banner**: a 16 px `warning` icon right after the session
-  title in the app bar opens a small popover "claude 2.6.0 is newer than tested (≤ 2.5.x). Chat may miss details; Terminal
-  always works." + **Open Terminal**. (In the SC-07 check-up it is a row.) Known-bad app version (a one-line banner): "This version of Familiar has a known
+- Brief §19 O3, moved by owner feedback 2026-12-22 (OF6). Stories: US-012, US-077. **Drift in a session has no banner and no icon in the app bar**: the
+  session's ⋮ menu starts with the row **Newer claude version**, which opens a small popover "claude 2.6.0 is newer than tested (≤ 2.5.x). Chat
+  may miss details; Terminal always works." + **Open Terminal**; a 7 px warning dot on the ⋮ button marks it; ⋮ › Details lists the version. (In the SC-07 check-up it is a row.) Known-bad app version (a one-line banner): "This version of Familiar has a known
   problem. Update now." (cannot be dismissed when security-flagged).
 
 **SC-67 · Keyboard shortcuts · Sh · M2 · proto-system**
@@ -1435,8 +1559,9 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 | SC-44..SC-48 | 5 | = N-01..N-05 of `ux.md` |
 | SC-49..SC-84 | 36 | new: parity views and flows, missing story surfaces, simulated system surfaces |
 | SC-85 | 1 | new in R1 (brief §15 K3); rebuilt in R2 as the **Agents panel** (brief §30) |
+| SC-99 | 1 | new in R3 (owner feedback 2026-12-22, OF2): Side question |
 | SC-86..SC-98 | 13 | new in R2: Bookmarks, Export session, Context window usage, MCP servers, Plugins, Hooks, Instructions and memory, Output style, Permission rules, Sandbox, Usage, Status, Workflow run (brief §25, §30, §31) |
-| **Total** | **98** | IDs are final; new screens take SC-99+ (SC-99 is a reserved placeholder file with no screen) and are announced to `proto-shell` and `proto-spec` |
+| **Total** | **99** | IDs are final; new screens take SC-100+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
 
 Redirects and folded screens (R1): **SC-10** Projects, **SC-49** Background and **SC-50** Archived are redirects to SC-09
 (brief §1); **SC-51** Search is the inline field of SC-09. **SC-01..SC-08** are the steps of one wizard (brief §13). SC-16
@@ -1803,7 +1928,7 @@ Command menu and its screens (codicon keys as in the screen files): `bookmark` (
 
 The codicon table below is the key list (what `Fam.icon` accepts); it was vendored from `@vscode/codicons` 0.0.46-24 (CC BY
 4.0; names checked against `src/template/mapping.json` on 2026-12-21; `fingerprint` does not exist as a codicon, so the
-biometric glyph uses `verified`; `zap` is not in 0.0.46, so Auto uses `rocket`, brief §10).
+biometric glyph uses `verified` (only inside the SC-73 sheet, never on a button); `zap` is not in 0.0.46, so Auto uses `rocket`, brief §10).
 
 | Codicon | familiar-vscode use (source) | Mobile use (SC) |
 |---|---|---|
@@ -2252,7 +2377,13 @@ Other projects get 3–6 files each (README.md, a source file, a CSV for ledger-
   finished) and one background shell task with output; a session that never ran an agent hides the chip.
 - **Workflow runs (SC-98)**: s01 one **running** run `review-changes` (phases Review and Verify; 4 + 2 agents; one failed
   agent); s14 one **done** run `lint-sweep` (1 phase, 5 agents) and one **stopped** run.
-- **Bookmarks (SC-86)**: at least two seeded bookmarks so the list is not empty on first open.
+- **Bookmarks (SC-86)**: four seeded bookmarks (newest first): the router comparison table of s13 (25 min ago), "Here is a first version." of s12 (3 h),
+  "There are three options…" of s08 (2 days) and one whose response is gone (s09, 4 days: "Response no longer available"), so every row kind shows on
+  first open. Seed ids live in `chat-15`.
+- **Demo turns for tables and the sticky prompt (OF3, OF4)**: "Try new router (fork)" (s13, writable, done) continues after its first exchange with
+  four turns (ids `e-tbl-*`, lib `chat-20`): a 5-column options table (alignment `:--`, `--:`, `:-:`, inline code, a link, a long Notes cell, an escaped
+  pipe, an empty cell); a response with an 8-column benchmark table (scrolls sideways on a phone) and a **120-row generated-routes table** (cut at 50 rows);
+  a long recommendation (headings, lists, code) that answers a three-line prompt, so the sticky strip swaps three times, clamps to two lines and expands.
 - **Agent configuration (SC-89..SC-97)**: per computer, MCP servers (one failed, which reconnects on the second try), installed
   plugins, hooks by event including Familiar's own non-removable hook, instruction and memory files, permission rules by scope,
   sandbox paths and hosts, usage (tokens today; no plan bars), status facts (Familiar 0.1.0, `claude` 2.5.3).
@@ -2271,15 +2402,15 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 | Module | SC IDs | Count |
 |---|---|---|
 | **proto-sessions** | SC-09, SC-10, SC-11, SC-12, SC-14, SC-19, SC-20, SC-37, SC-49, SC-50, SC-51, SC-52, SC-53, SC-54, SC-55, SC-56, SC-57, SC-58, SC-59, SC-76, SC-78 | 21 |
-| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98 | 21 |
+| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99 | 22 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
 | **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79 | 15 |
 | **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84 | 32 |
-| **Total** | | **98** |
+| **Total** | | **99** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin
-redirects; SC-99 is a reserved placeholder file with no screen. The R2 screens have builders `b20` (Command menu, Bookmarks,
+redirects; SC-99 is the R3 side question (lib chat-18, owner feedback 2026-12-22). The R2 screens have builders `b20` (Command menu, Bookmarks,
 Export) and `b21` (agent configuration), per the file headers.
 
 Notes for splitting into many builders (waves of 20):

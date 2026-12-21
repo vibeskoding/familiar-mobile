@@ -212,3 +212,6 @@ html .fam-ncard[data-channel], html .fam-tx-error, html .fam-tx-quote, html .fil
 .fam-checkrow { min-height: 32px; font-size: var(--fam-text-md); }
 .fam-checkrow .fam-check { width: 16px; height: 16px; }
 .fam-chip.is-selected .fam-chip__main { background: var(--fam-tint-accent); }
+
+/* A menu row may carry a tone (item.tone = 'warning'): the leading icon takes the warning colour, the text stays neutral. */
+.fam-menu__item[data-tone="warning"] > .fam-icon { color: var(--fam-warning); }

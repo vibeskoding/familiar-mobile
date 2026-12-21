@@ -907,7 +907,7 @@
   // ===== Environment, defaults, small DOM helpers ===============================================================
   const FILE_ROUTE_QUERY = '?mode=preview';
   const COPIED_ANNOUNCE = 'Copied';
-  const SYSTEM_ICON = { info: 'info', attached: 'device-mobile', stopped: 'circle-slash', rewound: 'history' };
+  const SYSTEM_ICON = { info: 'info', attached: 'device-mobile', stopped: 'circle-slash', rewound: 'history', 'folder-added': 'new-folder' };
   const SEND_STATES = {
     sending: { icon: 'loading~spin', text: 'Sending' },
     queued: { icon: 'watch', text: 'Queued' },
@@ -1035,16 +1035,18 @@
   // ===== Truncated blocks (output, code, diff) ==================================================================
   // Paints `paint(limit)` into `host` with a "Show all" button when `total` exceeds `max`. The expanded flag
   // lives in env.state under `${key}:more`. O(rendered lines).
-  function truncated(env, key, total, max, paint) {
+  // `labels` (optional) {unit, label}: the counted noun ("line" by default) and the button text ("Show all").
+  function truncated(env, key, total, max, paint, labels) {
     const host = h('div', { class: 'fam-tx-trunc' });
+    const unit = (labels && labels.unit) || 'line';
     const render = () => {
       const open = env.state.isOpen(key + ':more');
       Fam.clear(host);
       const rest = open ? 0 : Math.max(0, total - max);
       host.append(paint(open ? total : Math.min(total, max)));
       if (rest > 0) {
-        const more = textButton('Show all', () => { env.state.setOpen(key + ':more', true); render(); });
-        more.setAttribute('aria-label', 'Show all ' + Fam.format.count(total, 'line'));
+        const more = textButton((labels && labels.label) || 'Show all', () => { env.state.setOpen(key + ':more', true); render(); });
+        more.setAttribute('aria-label', 'Show all ' + Fam.format.count(total, unit));
         host.append(more);
       }
     };
@@ -1259,12 +1261,11 @@
   const HEADING_TAG_OFFSET = 2;         // transcript headings start at h3: h1 is the app bar, h2 the pane
   const HEADING_TAG_MAX = 6;
 
-  function tableNode(b, env) {
-    const cell = (tag, text, i) => h(tag, { dataset: { align: b.align[i] || null } }, inlineNodes(parseInline(text), env));
-    const table = h('table', { class: 'fam-tx-table' },
-      h('thead', null, h('tr', null, b.head.map((t, i) => cell('th', t, i)))),
-      h('tbody', null, b.rows.map((row) => h('tr', null, b.head.map((_, i) => cell('td', row[i] || '', i))))));
-    return h('div', { class: 'fam-tx-table-wrap', tabindex: '0', role: 'group', aria: { label: 'Table' } }, table);
+  // GFM table -> chat-20 (bar with copy, sideways-scrolling table, "Show all N rows" past 50 rows).
+  function tableNode(b, env, key) {
+    return chat.tables.render(b, env, {
+      key, truncated, copy: copyText, inline: (text) => inlineNodes(parseInline(text), env), plain: (text) => plainText(parseInline(text)),
+    });
   }
 
   function listItemNode(item, env) {
@@ -1282,7 +1283,7 @@
         case 'quote': return h('blockquote', { class: 'fam-tx-quote' }, blockNodes(b.c, env, false));
         case 'hr': return h('hr', { class: 'fam-tx-hr' });
         case 'code': return renderCode(b.text, { lang: b.lang, env, key: env.mdKey ? env.mdKey + ':c' + i : undefined });
-        case 'table': return tableNode(b, env);
+        case 'table': return tableNode(b, env, env.mdKey ? env.mdKey + ':t' + i : undefined);
         default: return '';
       }
     }).flat();
@@ -1525,7 +1526,11 @@
       button.dataset.saved = String(saved);
       Fam.clear(button).append(Fam.icon(saved && Fam.icons.has('bookmark-filled') ? 'bookmark-filled' : 'bookmark'));
     };
-    button.addEventListener('click', () => { api.toggle(env.sessionId, entry.id); paint(); });
+    button.addEventListener('click', () => {
+      const saved = api.toggle(env.sessionId, entry.id);
+      paint();
+      if (saved && Fam.ui && Fam.ui.toast) Fam.ui.toast({ text: 'Saved to Bookmarks', action: { label: 'View', onClick: () => Fam.ui.open('SC-86', { sessionId: env.sessionId }) } });
+    });
     paint();
     return button;
   }

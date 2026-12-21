@@ -1,1 +1,24 @@
-/* Lib styles chat-19, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* Lib styles chat-19 (the sticky prompt of the turn in view). Prefix .chat19. Tokens only. A zero-height sticky strip: no layout shift.
+   It is mounted before the banner line (same z level), so a banner always paints above a strip that is being pushed up. */
+.chat19 { position: sticky; top: var(--chat19-top, 0); height: 0; z-index: var(--fam-z-pane); pointer-events: none; }
+.chat19[data-pushed="true"] { visibility: hidden; }
+.chat19[hidden] { display: none; }
+.chat19__bar {
+  pointer-events: auto; display: flex; align-items: flex-start; gap: var(--fam-space-1); box-sizing: border-box; width: 100%;
+  padding: 0 var(--fam-space-2) 0 var(--fam-space-4); border-bottom: 1px solid var(--fam-border); border-inline-start: 2px solid var(--fam-accent);
+  background: var(--fam-bg) linear-gradient(var(--fam-tint-accent), var(--fam-tint-accent));
+}
+.chat19__text {
+  flex: 1 1 auto; min-width: 0; min-height: 2rem; margin: 0; padding: var(--fam-space-1) 0; background: none; border: 0; color: var(--fam-fg);
+  font: inherit; font-size: var(--fam-text-md); line-height: 1.35; text-align: start; cursor: pointer; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; touch-action: manipulation; user-select: none;
+}
+.chat19__chev {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; position: relative; width: 2rem; min-height: 2rem; padding: 0; background: none; border: 0;
+  color: var(--fam-fg-muted); cursor: pointer; border-radius: var(--fam-radius-sm);
+}
+.chat19__chev::after { content: ""; position: absolute; inset: -0.25rem -0.25rem; }
+.chat19__text:focus-visible, .chat19__chev:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+.chat19[data-expanded="true"] .chat19__text { -webkit-line-clamp: 6; line-clamp: 6; white-space: pre-line; }
+.fam-app[data-height="compact"] .chat19__text { -webkit-line-clamp: 1; line-clamp: 1; }
+.fam-app[data-height="compact"] .chat19[data-expanded="true"] .chat19__text { -webkit-line-clamp: 3; line-clamp: 3; }

@@ -107,6 +107,7 @@
 
     const hasEarlier = () => Boolean(view.el.querySelector('.fam-tx-earlier:not([hidden])'));
 
+    let sticky = null;
     const saved = Fam.store.get(uiPath('scroll', sessionId)) || { following: true, top: 0 };
     let following = saved.following;
     let seen = 0;
@@ -157,6 +158,7 @@
       count = list.length;
       view.el.hidden = Boolean(kind);
       view.sync(kind ? [] : list);
+      if (sticky) sticky.refresh();
       if (following && ctx.isVisible()) toTail();
       else updateButtons();
       parts.needs.refresh();
@@ -221,13 +223,20 @@
     ctx.listen(scroller, 'scroll', onScroll, { passive: true });
     ctx.listen(ctx.dock, 'focusin', updateButtons);
     ctx.listen(ctx.dock, 'focusout', updateButtons);
-    ctx.onVisibility((visible) => { if (visible) { restore(); applyJump(); parts.needs.refresh(); } });
-    ctx.onLayout(() => { if (following && ctx.isVisible()) toTail(); else updateButtons(); parts.needs.refresh(); });
+    ctx.onVisibility((visible) => { if (visible) { restore(); applyJump(); parts.needs.refresh(); if (sticky) sticky.refresh(); } });
+    ctx.onLayout(() => { if (following && ctx.isVisible()) toTail(); else updateButtons(); parts.needs.refresh(); if (sticky) sticky.refresh(); });
     ctx.subscribe('transcripts.' + sessionId, onEntries, { immediate: true });
     ctx.subscribe('ui.forceState', () => onEntries(Fam.store.get('transcripts.' + sessionId)));
     ctx.subscribe(JUMP_FLAG, onJumpFlag, { immediate: true });
     ctx.onDispose(() => view.destroy());
     parts.list.append(view.el);
+    // Feature 3 (owner feedback 2026-12-22): the prompt of the turn in view stays pinned at the top of this scroller (chat-19).
+    sticky = chat().stickyTurn.mount(ctx, {
+      sessionId, scroller, list: view.el, inset: () => parts.banners.offsetHeight, observe: parts.banners,
+      behavior: () => (Fam.layout.get().reducedMotion ? 'auto' : 'smooth'),
+    });
+    ctx.body.prepend(sticky.el);
+    sticky.refresh();
     chat().quote.mount(ctx, { root: scroller.closest('.fam-screen'), scope: view.el, onQuote: (text) => parts.composer && parts.composer.insertQuote(text) });
     chat().messageMenu.bindLongPress(ctx, view.el, (entryId, bubble) => {
       const entry = (Fam.store.get('transcripts.' + sessionId) || []).find((e) => e.id === entryId);

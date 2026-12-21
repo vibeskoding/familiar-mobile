@@ -4,3 +4,7 @@
 [data-screen="SC-86"] .fam-row__title,
 [data-screen="SC-86"] .fam-row__subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-screen="SC-86"] .fam-row__trail { flex: none; }
+[data-screen="SC-86"] .sc86__gone .fam-row__title { font-weight: 400; color: var(--fam-fg-muted); }
+[data-screen="SC-86"] .sc86__sub { display: flex; min-width: 0; }
+[data-screen="SC-86"] .sc86__where { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+[data-screen="SC-86"] .sc86__stamp { flex: none; white-space: pre; }

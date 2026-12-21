@@ -77,9 +77,10 @@
   }
 
   function actions(card, api) {
-    const skip = cards.keyed(Fam.ui.button({ label: 'Skip', variant: 'text', onClick: () => cards.skip(card.id) }), 'skip');
-    const submitBtn = cards.keyed(Fam.ui.button({ label: 'Submit', variant: 'filled', disabled: !isReady(card, api), onClick: () => submit(card, api) }), 'submit');
-    return cards.withNote(api, [cards.buttonRow(skip, submitBtn)]);
+    const pair = cards.decisionPair(
+      { label: 'Skip', key: 'skip', onClick: () => cards.skip(card.id) },
+      { label: 'Submit', key: 'submit', disabled: !isReady(card, api), onClick: () => submit(card, api) });
+    return cards.withNote(api, [pair]);
   }
 
   cards.registerKind('question', { icon: 'question', title: (card) => cards.escapeText(card.question || 'Question'), body, actions });

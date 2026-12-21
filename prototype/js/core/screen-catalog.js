@@ -101,6 +101,7 @@
     ['SC-96', 'Usage', 'sheet', 'chat', null],
     ['SC-97', 'Status', 'sheet', 'chat', null],
     ['SC-98', 'Workflow run', 'sheet', 'chat', null],
+    ['SC-99', 'Side question', 'sheet', 'chat', null],
   ];
   Fam.catalog = Object.freeze(ROWS.map((r) => Object.freeze({
     id: r[0], title: r[1], kind: r[2], module: r[3], route: r[4],
