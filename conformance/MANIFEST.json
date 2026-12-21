@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "algorithm": "sha256",
+  "files": [
+    {
+      "path": "cases/attachIdFrom.json",
+      "sha256": "2b619dd0b9ecd6dddc8e5bcfd9fc24270be7b033a7399f3ebe4d40f118b73c09"
+    },
+    {
+      "path": "cases/cleanName.json",
+      "sha256": "102e6f9165f3d5eb53afb849b65ef5091e5f45db56dd84de4b5e86b9dbe7c4c7"
+    },
+    {
+      "path": "cases/cwdForProjectDir.json",
+      "sha256": "487423a68faaa7b0d810c32f9c2c372b6debd21923c5f0947d6f87ddd11d2800"
+    },
+    {
+      "path": "cases/encodeProjectDir.json",
+      "sha256": "32b8d2bedc02caf047b76efc3f3d88793652953855b9a933cc7a1e9edd78fa8d"
+    },
+    {
+      "path": "cases/moveToBackgroundArgs.json",
+      "sha256": "21618df24c659929e851fe9f45573a7ad48c0b9efa7270bc486ca59d4df70fd9"
+    },
+    {
+      "path": "cases/newSessionArgs.json",
+      "sha256": "2e263e506aea5a39fa77ac777cc3d0809b8cbbec524b9e4cf8f158e02a2edd0c"
+    },
+    {
+      "path": "cases/parseAgents.json",
+      "sha256": "e9d2704a1deaaf3b9953c26cbcbe26e2d121aa16216295636f06e3bc2f697de5"
+    },
+    {
+      "path": "cases/renameArgs.json",
+      "sha256": "0c883b0c7725899896a7d3a264e05c4b4318842bcb4fa84ea623a09b2afe8f79"
+    },
+    {
+      "path": "cases/stateOf.json",
+      "sha256": "8a6b24aefbdf789070b974023fb12cefcc79a6c3541958e0bdc2b4a423c34d69"
+    },
+    {
+      "path": "fixtures/agents/rows-8.json",
+      "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
+    }
+  ],
+  "corpusSha256": "1797db98392901194851e2c9b5f0be7538b063506dea6a89f584e01c569891ca"
+}
