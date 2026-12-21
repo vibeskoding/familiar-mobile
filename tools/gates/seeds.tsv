@@ -1,12 +1,28 @@
 # seed	gradle tasks that must fail	regex the output must match
 java-import	:shared-core:compileCommonMainKotlinMetadata	Unresolved reference 'java'
 android-import	:shared-core:compileCommonMainKotlinMetadata	Unresolved reference 'android'
+non-exhaustive-when	:shared-core:compileKotlinJvm	must be exhaustive
 compiler-warning	:shared-core:compileKotlinJvm	(warnings found|Variable 'unused' is never used)
 unchecked-cast	:shared-core:compileKotlinJvm	(warnings found|Unchecked cast)
-non-exhaustive-when	:shared-core:compileKotlinJvm	must be exhaustive
 bang-bang	:shared-core:staticAnalysis	UnsafeCallOnNullableType
 magic-number	:shared-core:staticAnalysis	MagicNumber
 global-scope	:shared-core:staticAnalysis	GlobalCoroutineUsage
 else-in-sealed-when	:shared-core:staticAnalysis	ElseCaseInsteadOfExhaustiveWhen
 duplicate-block	cpdCheck	Found a [0-9]+ line \([0-9]+ tokens\) duplication
 unstable-composable	:ui-system:composeStabilityCheck	SeededListScreen has unstable
+layer-inversion	:architecture-test:test	Domain must not import DesignSystem
+agent-identifier	:architecture-test:test	'ClaudeSessionHelper' names an agent
+agent-copy	:architecture-test:test	string literal names an agent
+fsm-not-sealed	:architecture-test:test	implements FsmState but is not sealed
+error-not-sealed	:architecture-test:test	must be sealed \(typed errors\)
+di-framework-import	:architecture-test:test	DI framework import org.koin.core.Koin
+global-mutable-state	:architecture-test:test	holds mutable state 'current'
+repository-wrong-layer	:architecture-test:test	must live in the data layer
+commented-out-code	:architecture-test:test	commented-out code
+suppression-without-reason	:architecture-test:test	suppression without '// reason
+hardcoded-colour	:architecture-test:test	literal colour
+hardcoded-length	:architecture-test:test	literal length
+hardcoded-duration	:architecture-test:test	literal duration
+terracotta	:architecture-test:test	forbidden colour #D97757
+sparkle-glyph	:architecture-test:test	spark or star glyph
+menu-row-without-icon	:architecture-test:test	SeededMenuItem has no non-null 'icon'

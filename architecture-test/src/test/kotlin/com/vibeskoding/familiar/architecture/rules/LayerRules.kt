@@ -1,0 +1,91 @@
+package com.vibeskoding.familiar.architecture.rules
+
+import com.lemonappdev.konsist.api.container.KoScope
+import com.vibeskoding.familiar.architecture.support.ProjectSources
+import com.vibeskoding.familiar.architecture.support.Violation
+
+/** The layers of the engineering standard (CLAUDE.md section 1) and the packages that belong to each. */
+internal enum class Layer(val prefix: String) {
+    Domain("com.vibeskoding.familiar.core"),
+    Ports("com.vibeskoding.familiar.host"),
+    AdapterLibrary("com.vibeskoding.familiar.adapter"),
+    DesignSystem("com.vibeskoding.familiar.ui.system"),
+    Ui("com.vibeskoding.familiar.app.ui"),
+    Presentation("com.vibeskoding.familiar.app.presentation"),
+    Data("com.vibeskoding.familiar.app.data"),
+    AppAdapter("com.vibeskoding.familiar.app.adapter"),
+
+    /** The composition root: `MainActivity`, `Application` and the wiring. It may use every layer. */
+    Root("com.vibeskoding.familiar.app"),
+}
+
+/** Dependency direction: UI -> presentation -> domain; data and adapters implement what the inner layers define. */
+internal object LayerRules {
+    private val allowed: Map<Layer, Set<Layer>> = mapOf(
+        Layer.Domain to setOf(Layer.Domain),
+        Layer.Ports to setOf(Layer.Ports, Layer.Domain),
+        Layer.AdapterLibrary to setOf(Layer.AdapterLibrary, Layer.Ports, Layer.Domain),
+        Layer.DesignSystem to setOf(Layer.DesignSystem, Layer.Domain),
+        Layer.Ui to setOf(Layer.Ui, Layer.DesignSystem, Layer.Presentation, Layer.Domain),
+        Layer.Presentation to setOf(Layer.Presentation, Layer.Ports, Layer.Domain),
+        Layer.Data to setOf(Layer.Data, Layer.Ports, Layer.Domain),
+        Layer.AppAdapter to setOf(Layer.AppAdapter, Layer.Ports, Layer.Domain),
+        Layer.Root to Layer.entries.toSet(),
+    )
+
+    /** The layers a module may contain; `shared-*` and the design system can never hold app layers. */
+    private val moduleLayers: Map<String, Set<Layer>> = mapOf(
+        "shared-core" to setOf(Layer.Domain),
+        "shared-host" to setOf(Layer.Ports),
+        "adapter-claudecode" to setOf(Layer.AdapterLibrary),
+        "ui-system" to setOf(Layer.DesignSystem),
+        "androidApp" to setOf(Layer.Ui, Layer.Presentation, Layer.Data, Layer.AppAdapter, Layer.Root),
+    )
+
+    private const val FAMILIAR = "com.vibeskoding.familiar"
+
+    /** The layer of a package or imported name; the longest matching prefix wins. */
+    fun layerOf(name: String): Layer? = Layer.entries
+        .filter { name == it.prefix || name.startsWith(it.prefix + ".") }
+        .maxByOrNull { it.prefix.length }
+
+    /** O(f * i) for f files with i imports each: one prefix lookup per import. */
+    fun check(scope: KoScope): List<Violation> = scope.files.flatMap { file ->
+        val where = ProjectSources.relative(file.path)
+        val module = ProjectSources.moduleOf(file.path)
+        val own = file.packagee?.name?.let(::layerOf)
+        when {
+            own == null -> listOf(
+                Violation("layers", where, "package '${file.packagee?.name}' is outside the layer map"),
+            )
+
+            own !in moduleLayers.getValue(module) ->
+                listOf(Violation("layers", where, "layer $own does not belong in module $module"))
+
+            else -> file.imports.map { it.name }.filter { it.startsWith("$FAMILIAR.") }.mapNotNull { target ->
+                val layer = layerOf(target)
+                if (layer == null || layer in allowed.getValue(own)) {
+                    null
+                } else {
+                    Violation(
+                        "layers",
+                        where,
+                        "$own must not import $layer ($target)",
+                    )
+                }
+            }
+        }
+    }
+
+    private val platformPrefixes = listOf("java.", "javax.", "android.", "androidx.", "dalvik.", "sun.")
+    private val sharedModules = setOf("shared-core", "shared-host", "adapter-claudecode")
+
+    /** The shared modules are Kotlin Multiplatform code: no JVM or Android import (the compiler enforces it too). */
+    fun platformImports(scope: KoScope): List<Violation> = scope.files
+        .filter { ProjectSources.moduleOf(it.path) in sharedModules }
+        .flatMap { file ->
+            file.imports.filter { import -> platformPrefixes.any { import.name.startsWith(it) } }.map {
+                Violation("layers", ProjectSources.relative(file.path), "platform import ${it.name} in a shared module")
+            }
+        }
+}

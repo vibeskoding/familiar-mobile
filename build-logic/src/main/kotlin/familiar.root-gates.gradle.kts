@@ -1,7 +1,7 @@
 /**
  * Whole-repository gates, applied to the root project only:
  *  - `cpdCheck`: no duplicated code of more than 50 tokens across all production sources (TE-119; PMD CPD);
- *  - the root `check` runs `cpdCheck`, so `./gradlew build` runs every gate once.
+ *  - the root `check` runs `cpdCheck` and the architecture test, so `./gradlew build` runs every gate once.
  */
 plugins {
     base
@@ -51,4 +51,5 @@ val cpdCheck = tasks.register<JavaExec>("cpdCheck") {
 
 tasks.named("check") {
     dependsOn(cpdCheck)
+    dependsOn(":architecture-test:test")
 }
