@@ -4,8 +4,6 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class SessionArgvTest {
     private val id = "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48"
@@ -13,26 +11,6 @@ class SessionArgvTest {
     private fun ok(vararg args: String): Outcome<List<String>, ArgvError> = Outcome.Success(args.toList())
 
     private fun failure(error: ArgvError): Outcome<List<String>, ArgvError> = Outcome.Failure(error)
-
-    @Test
-    fun aSessionUuidIsCanonicalInEitherCase() {
-        assertTrue(isSessionUuid(id))
-        assertTrue(isSessionUuid(id.uppercase()))
-    }
-
-    @Test
-    fun aSessionUuidRejectsEveryOtherShape() {
-        val bad = listOf(
-            null, "", "u", "-p", "../x", "$id --x", id + "0", id.dropLast(1), id.replace('-', '_'), id.replace("-", ""),
-            id.replaceRange(0, 1, "g"), id.replaceRange(35, 36, "\u00e9"), " $id", "$id\n",
-            id.replaceRange(
-                8,
-                9,
-                "\u2010",
-            ),
-        )
-        for (candidate in bad) assertFalse(isSessionUuid(candidate), "should reject <$candidate>")
-    }
 
     @Test
     fun newSessionPutsTheNameBeforeAndThePromptAfterTheSeparator() {

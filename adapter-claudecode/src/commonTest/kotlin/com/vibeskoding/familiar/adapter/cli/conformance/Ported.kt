@@ -44,14 +44,7 @@ internal object Ported {
         "cleanName" to { args -> text(cleanName(args.textOrNull(0))) },
         "encodeProjectDir" to { args -> text(encodeProjectDir(args.text(0))) },
         "cwdForProjectDir" to { args ->
-            val sensitivity = if (args.optional(2) ==
-                Json.Bool(true)
-            ) {
-                CaseSensitivity.Insensitive
-            } else {
-                CaseSensitivity.Sensitive
-            }
-            nullableText(cwdForProjectDir(args.text(0), args.textList(1), sensitivity))
+            nullableText(cwdForProjectDir(args.text(0), args.textList(1), caseSensitivityOf(args.optional(2))))
         },
         "parseAgents" to { args -> agents(parseAgents(args.text(0))) },
         "attachIdFrom" to { args -> nullableText(attachIdFrom(args.textOrNull(0))) },
@@ -59,6 +52,10 @@ internal object Ported {
         "moveToBackgroundArgs" to { args -> argv(moveToBackgroundArgs(args.row(0), args.textOrNull(1))) },
         "renameArgs" to { args -> argv(renameArgs(args.textOrNull(0), args.textOrNull(1))) },
     )
+
+    /** Only JSON `true` folds case; any other value, a wrong type included, does not (FORMAT.md, "Wrong types"). */
+    private fun caseSensitivityOf(fold: Json?): CaseSensitivity =
+        if (fold == Json.Bool(true)) CaseSensitivity.Insensitive else CaseSensitivity.Sensitive
 
     private fun text(value: String): Observation = Observation.Ok(Json.Str(value))
 

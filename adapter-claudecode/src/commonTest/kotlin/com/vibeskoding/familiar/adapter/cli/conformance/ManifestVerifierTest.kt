@@ -83,6 +83,15 @@ class ManifestVerifierTest {
     }
 
     @Test
+    fun aManifestThatListsAPathTwiceIsACorpusError() {
+        val manifest = host.text("MANIFEST.json")
+        val entry = """{"path":"cases/a.json","sha256":"${host.hashOf("cases/a.json")}"}"""
+        val doubled = manifest.replace(entry, "$entry,$entry")
+        assertTrue(doubled != manifest, "the test must have doubled an entry")
+        assertFailsWith<CorpusException> { host.with("MANIFEST.json", doubled).verifyManifest() }
+    }
+
+    @Test
     fun aMissingManifestIsACorpusError() {
         assertFailsWith<CorpusException> { host.with("MANIFEST.json", null).verifyManifest() }
     }

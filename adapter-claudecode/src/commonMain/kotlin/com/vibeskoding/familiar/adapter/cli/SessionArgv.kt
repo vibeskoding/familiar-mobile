@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.adapter.cli
 
+import com.vibeskoding.familiar.core.model.isSessionUuid
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.map
@@ -13,22 +14,8 @@ private const val FLAG_RESUME = "--resume"
 /** Ends the options: everything after it is a prompt, whatever it looks like. */
 private const val END_OF_OPTIONS = "--"
 
-private const val UUID_LENGTH = 36
-private val UUID_DASH_POSITIONS = setOf(8, 13, 18, 23)
-
-private fun Char.isHexDigit(): Boolean = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
-
-/** True for a canonical session UUID in either case (8-4-4-4-12 hex digits). O(1): the length is fixed at 36. */
-public fun isSessionUuid(candidate: String?): Boolean = candidate != null &&
-    candidate.length == UUID_LENGTH &&
-    candidate.indices.all { if (it in UUID_DASH_POSITIONS) candidate[it] == '-' else candidate[it].isHexDigit() }
-
 private fun validSessionId(sessionId: String?): Outcome<String, ArgvError> =
-    if (sessionId != null && isSessionUuid(sessionId)) {
-        Outcome.Success(sessionId)
-    } else {
-        Outcome.Failure(ArgvError.InvalidSessionId)
-    }
+    sessionId?.takeIf { isSessionUuid(it) }?.let { Outcome.Success(it) } ?: Outcome.Failure(ArgvError.InvalidSessionId)
 
 /** The `--name <name>` pair for a name with content, no pair for a blank one, a failure for a dash-led one. */
 private fun nameArguments(name: String?): Outcome<List<String>, ArgvError> {

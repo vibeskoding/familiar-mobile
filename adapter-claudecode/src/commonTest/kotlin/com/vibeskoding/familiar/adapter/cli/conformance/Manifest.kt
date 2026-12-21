@@ -19,6 +19,7 @@ private fun CorpusHost.readManifest(): Pair<List<Listed>, String> {
             obj.fields["sha256"].asText() ?: corpusError("$MANIFEST_PATH: entry without sha256"),
         )
     }
+    if (listed.map { it.path }.toSet().size != listed.size) corpusError("$MANIFEST_PATH: a path is listed twice")
     return listed to digest
 }
 
