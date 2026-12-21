@@ -53,3 +53,44 @@ test('a listed folder that does not exist trusts nothing', () => {
   assert.equal(isTrustedFolder(w.trustFile, w.at('x')), false);
   assert.equal(isTrustedFolder(w.trustFile, w.at('gone')), false);
 });
+
+const { scenarioTrustedCwd, isFolderTrusted } = require('../src/trust');
+
+/** A config whose scenario folder holds a trusting and a plain scenario. */
+function scenarioWorld() {
+  const w = world(['project', 'other'], null);
+  const dir = w.at('scenarios');
+  fs.mkdirSync(dir);
+  const doc = (name, extra) => JSON.stringify({ schema: 1, name, permissionMode: 'default', steps: [{ op: 'say', text: 'x' }], ...extra });
+  fs.writeFileSync(path.join(dir, 'trusting.json'), doc('trusting', { trustsCwd: true }));
+  fs.writeFileSync(path.join(dir, 'plain.json'), doc('plain', {}));
+  const config = (scenario) => ({ scenario, scenarioFile: w.at('none'), scenarioDir: dir, trustFile: w.trustFile });
+  return { ...w, config };
+}
+
+test('scenarioTrustedCwd: the real path of the folder under a trusting scenario; nothing under a plain, unknown or broken one', () => {
+  const w = scenarioWorld();
+  fs.symlinkSync(w.at('project'), w.at('link'));
+  assert.equal(scenarioTrustedCwd(w.config('trusting'), w.at('project')), w.at('project'));
+  assert.equal(scenarioTrustedCwd(w.config('trusting'), w.at('link')), w.at('project'), 'the grant is the real path');
+  assert.equal(scenarioTrustedCwd(w.config('plain'), w.at('project')), undefined);
+  assert.equal(scenarioTrustedCwd(w.config('missing'), w.at('project')), undefined);
+  assert.equal(scenarioTrustedCwd(w.config('trusting'), w.at('gone')), undefined, 'a folder that does not exist cannot be granted');
+  fs.writeFileSync(path.join(w.at('scenarios'), 'broken.json'), '{nope');
+  assert.equal(scenarioTrustedCwd(w.config('broken'), w.at('project')), undefined);
+});
+
+test('isFolderTrusted: a grant covers exactly the folder it names; a subfolder, a parent or another folder is not covered', () => {
+  const w = scenarioWorld();
+  const config = w.config('plain');
+  const granted = { cwd: w.at('project'), fake: { trustedCwd: w.at('project') } };
+  assert.equal(isFolderTrusted(config, granted), true);
+  assert.equal(isFolderTrusted(config, { ...granted, cwd: w.at('other') }), false, 'a job that moved to another folder keeps nothing');
+  fs.mkdirSync(w.at('project/sub'));
+  assert.equal(isFolderTrusted(config, { ...granted, cwd: w.at('project/sub') }), false, 'a subfolder is not the granted folder');
+  assert.equal(isFolderTrusted(config, { cwd: w.at('project'), fake: {} }), false);
+  assert.equal(isFolderTrusted(config, { cwd: w.at('project') }), false, 'a record without private fields');
+  assert.equal(isFolderTrusted(config, { cwd: w.at('project'), fake: { trustedCwd: 5 } }), false);
+  fs.writeFileSync(w.trustFile, w.at('other'));
+  assert.equal(isFolderTrusted(config, { cwd: w.at('other'), fake: {} }), true, 'the trust file still trusts a new folder');
+});

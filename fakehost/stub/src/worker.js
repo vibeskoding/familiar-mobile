@@ -17,7 +17,7 @@ const { chooseScenarioName, loadScenario } = require('./scenario');
 const { spawnWorker } = require('./spawn');
 const { createStore, shortIdOf } = require('./store');
 const { createTranscript, transcriptPath } = require('./transcript');
-const { isTrustedFolder } = require('./trust');
+const { isFolderTrusted } = require('./trust');
 
 const MAX_LOG_BYTES = 256 * 1024;
 const MAX_PROMPT_BYTES = 1024 * 1024;
@@ -60,16 +60,6 @@ function createInbox() {
 
 const appendJsonl = (file, record) => fs.appendFileSync(file, `${JSON.stringify(record)}\n`);
 
-/** A folder is trusted when the trust file lists it (or a parent) or the scenario in force marks it with `trustsCwd`. */
-function folderTrusted(config, cwd) {
-  if (isTrustedFolder(config.trustFile, cwd)) return true;
-  try {
-    return loadScenario(chooseScenarioName(config), config.scenarioDir).trustsCwd === true;
-  } catch {
-    return false;
-  }
-}
-
 /** Runs job `id` until it stops. Resolves when everything it started has ended. */
 async function runWorker(config, id, env = process.env) {
   const store = createStore(config.sessionsDir);
@@ -87,7 +77,7 @@ async function runWorker(config, id, env = process.env) {
   fs.mkdirSync(config.stateDir, { recursive: true });
   fs.mkdirSync(path.dirname(logPathOf(config, id)), { recursive: true });
 
-  const { entries, skipped } = loadHookConfig(config.configDir, session.cwd, { projectTrusted: folderTrusted(config, session.cwd) });
+  const { entries, skipped } = loadHookConfig(config.configDir, session.cwd, { projectTrusted: isFolderTrusted(config, session) });
   if (skipped) appendJsonl(config.hookLog, { at: new Date().toISOString(), job: id, skippedProjectHooks: skipped, reason: 'folder not trusted', cwd: session.cwd });
   const hooks = createHooks({
     entries,
@@ -175,6 +165,7 @@ async function runWorker(config, id, env = process.env) {
     const file = transcript.moveTo(config.configDir, folder);
     transcript = createTranscript({ file, sessionId: session.sessionId, cwd: session.cwd, version: config.version, source });
     const newId = crypto.createHash('sha1').update(`${session.sessionId}:${folder}`).digest('hex').slice(0, shortIdOf(session.sessionId).length);
+    // No `trustedCwd`: a scenario's trust belongs to the folder the session started in and never follows `/cd`.
     store.save({
       kind: 'background', id: newId, sessionId: session.sessionId, cwd: folder, name: session.name, startedAt: source.now(), state: 'done', fake: { resumed: true },
     });

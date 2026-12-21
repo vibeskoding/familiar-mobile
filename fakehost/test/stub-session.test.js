@@ -467,3 +467,36 @@ test('/cd into a folder that is not trusted does not carry the trust along: its 
   const skip = readJsonl(box.hookLog).find((h) => h.job === moved.id && h.skippedProjectHooks);
   assert.equal(skip.cwd, target);
 });
+
+test('trust granted by a scenario belongs to the folder the session started in: after /cd the new folder\'s hooks stay off', async (t) => {
+  const box = createSandbox('cd-scenario-trust');
+  t.after(box.cleanup);
+  const scenarios = path.join(box.root, 'scenarios');
+  fs.mkdirSync(scenarios);
+  fs.writeFileSync(path.join(scenarios, 'trusting.json'), JSON.stringify({ schema: 1, name: 'trusting', permissionMode: 'default', trustsCwd: true, steps: [{ op: 'say', text: 'ok' }] }));
+  const target = path.join(box.root, 'elsewhere');
+  fs.mkdirSync(target);
+  const home = projectHook(box, box.dirs.project, 'home');
+  const away = projectHook(box, target, 'away');
+  const env = { FAKE_CLAUDE_SCENARIO_DIR: scenarios, FAKE_CLAUDE_SCENARIO: 'trusting' };
+  const start = await box.run(['--bg', '--', 'x'], { env });
+  const id = attachIdFrom(start.stdout);
+  await waitState(box, id, 'done');
+  await waitFor(() => fs.existsSync(home), { what: 'the hook of the folder the session started in' });
+  const sessionId = sessionIdOf(box, id);
+  await box.run(['--resume', id, '--bg', '--', `/cd ${target}`], { env });
+  const moved = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.state === 'done'), { what: 'the new job' });
+  assert.ok(moved.pid, 'the successor runs under the same trusting scenario');
+  assert.equal(fs.existsSync(away), false, 'but its folder was never trusted');
+  const skip = readJsonl(box.hookLog).find((h) => h.job === moved.id && h.skippedProjectHooks);
+  assert.deepEqual([skip.cwd, skip.reason], [target, 'folder not trusted']);
+  const record = JSON.parse(fs.readFileSync(path.join(box.dirs.state, 'sessions', `${moved.id}.json`), 'utf8'));
+  assert.equal(record.fake.trustedCwd, undefined);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(box.dirs.state, 'sessions', `${id}.json`), 'utf8')).fake.trustedCwd, fs.realpathSync(box.dirs.project));
+  await box.run(['respawn', moved.id], { env: { ...env, FAKE_CLAUDE_SCENARIO: 'trusting' } });
+  await waitState(box, moved.id, 'done');
+  assert.equal(fs.existsSync(away), false, 'a respawn keeps the grant a job has and never makes one, so it cannot launder an untrusted folder');
+  await box.run(['respawn', id], { env });
+  await waitState(box, id, 'done');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(box.dirs.state, 'sessions', `${id}.json`), 'utf8')).fake.trustedCwd, fs.realpathSync(box.dirs.project), 'the original job keeps its own grant');
+});

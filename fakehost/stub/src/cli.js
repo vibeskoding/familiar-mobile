@@ -11,6 +11,7 @@ const { logPathOf, socketEndpointOf } = require('./paths');
 const { toRow } = require('./rows');
 const { spawnWorker, stopWorker, waitReady } = require('./spawn');
 const { alive, createStore, isJobId, shortIdOf } = require('./store');
+const { scenarioTrustedCwd } = require('./trust');
 const { runWorker } = require('./worker');
 const ipc = require('./ipc');
 
@@ -65,9 +66,14 @@ function requireJob(ctx, key) {
   return record;
 }
 
-/** Starts (or restarts) the worker of `record` with `prompt` as its first turn. */
+/**
+ * Starts (or restarts) the worker of `record` with `prompt` as its first turn. A NEW session started under a scenario that marks
+ * its folder trusted records the real path of that folder as the one folder it is trusted in (see trust.js). A restart keeps
+ * the grant the job already has and never makes a new one, so `respawn` cannot turn an untrusted folder into a trusted one.
+ */
 async function startWorker(ctx, record, prompt, resumed) {
-  const saved = ctx.store.save({ ...record, state: 'working', pid: undefined, fake: { ...record.fake, prompt, resumed } });
+  const trustedCwd = resumed ? record.fake && record.fake.trustedCwd : scenarioTrustedCwd(ctx.config, record.cwd);
+  const saved = ctx.store.save({ ...record, state: 'working', pid: undefined, fake: { ...record.fake, prompt, resumed, trustedCwd } });
   const pid = spawnWorker(saved.id, ctx.env);
   await waitReady(ctx.config, saved.id, pid);
   return ctx.store.get(saved.id);

@@ -1,10 +1,12 @@
 'use strict';
 // Folder trust, as the real CLI asks it before it reads a project's own settings: hooks in `<cwd>/.claude/settings.json` run
 // shell commands, so a folder nobody trusted must not get them to run. The stub's trusted folders are the lines of the
-// `trusted-folders` file in its state folder, or any folder a scenario marks with `"trustsCwd": true`. Hooks from the config
-// folder (the user's own settings) are not subject to this.
+// `trusted-folders` file in its state folder, or the one folder a job was started in under a scenario that marks it with
+// `"trustsCwd": true` (the grant is recorded in the job and never follows `/cd`). Hooks from the config folder (the user's own
+// settings) are not subject to this.
 const fs = require('fs');
 const path = require('path');
+const { chooseScenarioName, loadScenario } = require('./scenario');
 
 const MAX_TRUST_FILE_BYTES = 64 * 1024;
 const MAX_PATH_CHARS = 4096;
@@ -41,4 +43,24 @@ function isTrustedFolder(trustFile, cwd) {
   });
 }
 
-module.exports = { isTrustedFolder, trustedFolders };
+/**
+ * Called once, when a session starts: the real path of `cwd` when the scenario in force marks its folder trusted, else undefined.
+ * The caller stores it in the job record, so the trust belongs to that one folder: a job that `/cd` starts in another folder is
+ * created without it and is trusted only through the trust file.
+ */
+function scenarioTrustedCwd(config, cwd) {
+  try {
+    return loadScenario(chooseScenarioName(config), config.scenarioDir).trustsCwd === true ? real(cwd) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** True when the trust file lists the job's folder (or a parent), or the job was started under a trusting scenario in exactly this folder. */
+function isFolderTrusted(config, record) {
+  if (isTrustedFolder(config.trustFile, record.cwd)) return true;
+  const granted = record.fake && record.fake.trustedCwd;
+  return typeof granted === 'string' && granted === real(record.cwd);
+}
+
+module.exports = { isTrustedFolder, trustedFolders, scenarioTrustedCwd, isFolderTrusted };
