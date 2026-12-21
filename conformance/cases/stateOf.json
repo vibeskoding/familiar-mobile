@@ -262,6 +262,42 @@
       }
     },
     {
+      "id": "raw-failed-with-pid",
+      "description": "raw state `failed` shows as stopped even when the row still names a process id",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "failed",
+          "pid": 7
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "raw-stopped-with-pid",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "stopped",
+          "pid": 7
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      },
+      "description": "raw state `stopped` shows as stopped even when the row still names a process id"
+    },
+    {
       "id": "unknown-state-with-pid",
       "description": "an unknown state with a live process is working",
       "input": [

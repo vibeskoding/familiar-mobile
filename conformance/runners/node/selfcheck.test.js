@@ -31,7 +31,18 @@ test('mutant: ASCII-only whitespace in cleanName is caught by the Unicode whites
 
 test('mutant: a raw failed state mapped to working is caught', () => {
   const mutant = { ...reference, stateOf: (s) => (s && s.state === 'failed' ? 'working' : reference.stateOf(s)) };
-  assert.deepEqual(failedIds(mutant), ['stateOf/raw-failed', 'stateOf/rewound-ignored-for-background']);
+  assert.deepEqual(failedIds(mutant), ['stateOf/raw-failed', 'stateOf/raw-failed-with-pid', 'stateOf/rewound-ignored-for-background']);
+});
+
+test('mutant: a raw failed or stopped state overruled by the process id is caught', () => {
+  const overruled = (s) => s && s.kind === 'background' && (s.state === 'failed' || s.state === 'stopped') && s.pid;
+  const mutant = { ...reference, stateOf: (s) => (overruled(s) ? 'working' : reference.stateOf(s)) };
+  assert.deepEqual(failedIds(mutant), ['stateOf/raw-failed-with-pid', 'stateOf/raw-stopped-with-pid']);
+});
+
+test('mutant: a Unicode-aware word boundary after the attach id is caught', () => {
+  const mutant = { ...reference, attachIdFrom: (text) => (/claude attach ([0-9a-f]{6,64})(?![\p{L}\p{N}_])/u.exec(String(text || '')) || [])[1] };
+  assert.deepEqual(failedIds(mutant), ['attachIdFrom/non-ascii-letter-after-id-ends-it']);
 });
 
 test('mutant: an unbounded attach id is caught at 65 digits', () => {

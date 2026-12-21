@@ -4,7 +4,7 @@
   "files": [
     {
       "path": "cases/attachIdFrom.json",
-      "sha256": "2b619dd0b9ecd6dddc8e5bcfd9fc24270be7b033a7399f3ebe4d40f118b73c09"
+      "sha256": "6705396403ab1ddbd2bb9686169b33afb992aa69e7eb1e627e098828723ada93"
     },
     {
       "path": "cases/cleanName.json",
@@ -36,12 +36,12 @@
     },
     {
       "path": "cases/stateOf.json",
-      "sha256": "c9814f0264d79a5b61efa4bceecd071939cbe0f7ad7385c0561d3134519cae9c"
+      "sha256": "fcac725fc2d561514518489d93869d08916e27a1019bef3c9cbe429e14ca971d"
     },
     {
       "path": "fixtures/agents/rows-8.json",
       "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
     }
   ],
-  "corpusSha256": "8667133db34b1873c7415d69d159749e3f7763b91b5c256fc5974f01ff37c45b"
+  "corpusSha256": "9b9d5b04fc463145d496d71ede6654e4d16b1bc2aa1d2d72f7caf73d3a5e5c60"
 }

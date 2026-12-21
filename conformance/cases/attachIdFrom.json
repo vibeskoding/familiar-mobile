@@ -122,6 +122,16 @@
       "expect": {
         "ok": null
       }
+    },
+    {
+      "id": "non-ascii-letter-after-id-ends-it",
+      "description": "the word boundary is ASCII (JavaScript \\w): an accented letter after the id is not part of it; a Unicode-aware \\b would reject the id",
+      "input": [
+        "claude attach 99ee0aa8é"
+      ],
+      "expect": {
+        "ok": "99ee0aa8"
+      }
     }
   ]
 }
