@@ -3,3 +3,4 @@ java-import	:shared-core:compileCommonMainKotlinMetadata	Unresolved reference 'j
 android-import	:shared-core:compileCommonMainKotlinMetadata	Unresolved reference 'android'
 compiler-warning	:shared-core:compileKotlinJvm	(warnings found|Variable 'unused' is never used)
 unchecked-cast	:shared-core:compileKotlinJvm	(warnings found|Unchecked cast)
+non-exhaustive-when	:shared-core:compileKotlinJvm	must be exhaustive
