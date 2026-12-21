@@ -38,7 +38,7 @@
   function itemOf(hit, query) {
     const slash = hit.relPath.lastIndexOf('/');
     return {
-      label: Fam.text.safe(hit.name), icon: hit.protected ? 'lock' : files().iconFor(hit), hint: slash > 0 ? Fam.text.safe(hit.relPath.slice(0, slash)) : '',
+      label: Fam.text.safe(hit.name), icon: hit.protected ? 'lock' : undefined, fileName: hit.protected ? undefined : hit.name, hint: slash > 0 ? Fam.text.safe(hit.relPath.slice(0, slash)) : '',
       keywords: query, hit,
     };
   }
@@ -73,8 +73,6 @@
         hits.forEach((hit, i) => {
           if (!rows[i]) return;
           rows[i].classList.toggle('is-ignored', Boolean(hit.ignored));
-          const glyph = rows[i].querySelector('.fam-icon');
-          if (glyph && !hit.protected) glyph.replaceWith(Fam.icons.file(hit.name, { size: 16 })); // the Explorer's coloured file icon
         });
       }
 

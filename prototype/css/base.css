@@ -29,6 +29,9 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 @keyframes fam-spin { to { transform: rotate(360deg); } }
 [data-reduced-motion="true"] .fam-spin svg { animation: none; }
 @media (prefers-reduced-motion: reduce) { .fam-spin svg { animation: none; } }
+.fam-fileicon__light { display: none; }
+[data-theme="light"] .fam-fileicon__light { display: block; }
+[data-theme="light"] .fam-fileicon__dark { display: none; }
 .fam-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 0; }
 
 :where(input, select, textarea) { background: var(--fam-bg); color: var(--fam-fg); }

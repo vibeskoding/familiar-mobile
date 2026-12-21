@@ -24,7 +24,7 @@
     return h('li', null, h('button', {
       class: 'sc72-row', type: 'button', disabled: large, on: { click: () => onPick(photo) },
       aria: { label: photo.name + ', ' + detail },
-    }, h('span', { class: 'sc72-thumb', 'aria-hidden': 'true' }, Fam.icon('file-media', { size: 16 })),
+    }, h('span', { class: 'sc72-thumb', 'aria-hidden': 'true' }, Fam.icons.file(photo.name, { size: 16 })),
     h('span', { class: 'sc72-text' }, h('span', { class: 'sc72-name' }, photo.name), h('span', { class: 'sc72-detail' }, detail))));
   }
 

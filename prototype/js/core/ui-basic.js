@@ -79,7 +79,7 @@
     const main = h('button', {
       type: 'button', class: 'fam-chip__main', 'aria-pressed': o.onClick ? String(Boolean(o.selected)) : null,
       on: { click: (e) => { if (o.onClick) o.onClick(e); } },
-    }, o.icon ? Fam.icon(o.icon, { size: 14 }) : null, h('span', null, o.label));
+    }, o.fileName ? Fam.icons.file(o.fileName, { size: 14 }) : (o.icon ? Fam.icon(o.icon, { size: 14 }) : null), h('span', null, o.label));
     el.append(main);
     el.setSelected = (on) => { el.classList.toggle('is-selected', on); main.setAttribute('aria-pressed', String(on)); };
     if (o.removable) el.append(h('button', { type: 'button', class: 'fam-chip__remove', 'aria-label': 'Remove ' + o.label, on: { click: () => o.onRemove && o.onRemove() } }, Fam.icon('close', { size: 12 })));

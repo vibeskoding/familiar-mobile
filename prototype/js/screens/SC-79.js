@@ -10,14 +10,13 @@
   const DEFAULT_FOLDER = 'Downloads';
   const NO_FILES_TEXT = 'No files in this folder.';
 
-  const fileIcon = (name) => (/\.(png|jpe?g|gif|webp|heic)$/i.test(name) ? 'file-media' : /\.pdf$/i.test(name) ? 'file-pdf' : 'file');
   const metaOf = (sizeBytes, ts) => Fam.format.bytes(sizeBytes) + ' · ' + Fam.format.date(ts);
 
   const header = (title) => h('header', { class: 'sc79-bar' }, h('h2', { class: 'sc79-title' }, title));
 
   function row(file, onClick) {
     return Fam.ui.listRow({
-      leading: Fam.icon(fileIcon(file.name), { size: 20 }), title: Fam.text.safe(file.name),
+      leading: Fam.icons.file(file.name, { size: 20 }), title: Fam.text.safe(file.name),
       subtitle: metaOf(file.sizeBytes, file.modifiedTs), onClick,
     });
   }
@@ -34,7 +33,7 @@
     const files = ctx.params.files || [];
     const listHost = h('div', { class: 'sc79-list' });
     const items = files.map((f) => Fam.ui.listRow({
-      leading: Fam.icon(fileIcon(f.name), { size: 20 }), title: Fam.text.safe(f.name), subtitle: metaOf(f.size, f.modified),
+      leading: Fam.icons.file(f.name, { size: 20 }), title: Fam.text.safe(f.name), subtitle: metaOf(f.size, f.modified),
       onClick: () => ctx.close(f),
     }));
     renderList(listHost, items, NO_FILES_TEXT);
