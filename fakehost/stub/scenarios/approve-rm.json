@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "name": "approve-rm",
+  "description": "A tool call that needs approval: Bash rm -rf build is not auto-allowed, so PermissionRequest fires and, without a decision, a dialog opens (waitingFor: permission prompt).",
+  "permissionMode": "default",
+  "steps": [
+    {
+      "op": "say",
+      "text": "I will remove the build folder."
+    },
+    {
+      "op": "tool",
+      "name": "Bash",
+      "input": {
+        "command": "rm -rf build",
+        "description": "Remove the build folder"
+      },
+      "permission": "ask",
+      "result": ""
+    },
+    {
+      "op": "say",
+      "text": "The build folder is gone."
+    }
+  ]
+}
