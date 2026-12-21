@@ -76,7 +76,7 @@ class StoreDowngradeTest {
             assertEquals(rowsBefore, TestStore.scalar(store.driver, "SELECT count(*) FROM computer"))
             assertEquals("99", TestStore.pragma(store.driver, "user_version"))
             assertEquals(
-                StoreOpenResult.StoreDowngradeDetected(99, 1),
+                StoreOpenResult.StoreDowngradeDetected(99, FamiliarDatabase.Schema.version),
                 StoreVersionGuard.check(99, FamiliarDatabase.Schema.version),
             )
         }

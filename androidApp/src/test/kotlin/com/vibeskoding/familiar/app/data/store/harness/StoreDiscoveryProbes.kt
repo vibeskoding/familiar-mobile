@@ -7,3 +7,17 @@ internal fun FamiliarDatabase.probeExtensionWithTwoWrites(computerId: Long) {
     bookmarkQueries.addBookmark(computerId, "s", "first", 0L)
     bookmarkQueries.addBookmark(computerId, "s", "second", 0L)
 }
+
+/** A probe, never called: the database is not the first parameter. */
+internal fun probeDatabaseAsSecondParameter(computerId: Long, database: FamiliarDatabase) {
+    database.bookmarkQueries.addBookmark(computerId, "s", "first", 0L)
+    database.bookmarkQueries.addBookmark(computerId, "s", "second", 0L)
+}
+
+/** A probe, never called: an `object` whose method takes the database. */
+internal object ProbeObjectStore {
+    fun addTwo(database: FamiliarDatabase, computerId: Long) {
+        database.bookmarkQueries.addBookmark(computerId, "s", "first", 0L)
+        database.bookmarkQueries.addBookmark(computerId, "s", "second", 0L)
+    }
+}

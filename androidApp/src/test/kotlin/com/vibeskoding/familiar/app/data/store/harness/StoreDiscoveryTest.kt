@@ -66,10 +66,7 @@ class StoreDiscoveryTest {
     fun anExtensionFunctionOnTheDatabaseIsFoundThroughItsFileFacade() {
         val facade = Class.forName("com.vibeskoding.familiar.app.data.store.harness.StoreDiscoveryProbesKt")
         assertTrue(StoreDiscovery.isStore(facade))
-        assertEquals(
-            listOf("StoreDiscoveryProbesKt.probeExtensionWithTwoWrites"),
-            StoreDiscovery.operations(facade),
-        )
+        assertTrue("StoreDiscoveryProbesKt.probeExtensionWithTwoWrites" in StoreDiscovery.operations(facade))
     }
 
     @Test
@@ -80,6 +77,24 @@ class StoreDiscoveryTest {
     @Test
     fun aClassWithoutTheDatabaseIsNotAStore() {
         assertFalse(StoreDiscovery.isStore(NotAStore::class.java))
+    }
+
+    @Test
+    fun aTopLevelFunctionWithTheDatabaseAsAnyParameterIsFound() {
+        val facade = Class.forName("com.vibeskoding.familiar.app.data.store.harness.StoreDiscoveryProbesKt")
+        assertEquals(
+            listOf(
+                "StoreDiscoveryProbesKt.probeDatabaseAsSecondParameter",
+                "StoreDiscoveryProbesKt.probeExtensionWithTwoWrites",
+            ),
+            StoreDiscovery.operations(facade).sorted(),
+        )
+    }
+
+    @Test
+    fun anObjectMethodThatTakesTheDatabaseIsFound() {
+        assertTrue(StoreDiscovery.isStore(ProbeObjectStore::class.java))
+        assertEquals(listOf("ProbeObjectStore.addTwo"), StoreDiscovery.operations(ProbeObjectStore::class.java))
     }
 
     @Test
