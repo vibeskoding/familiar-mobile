@@ -1,6 +1,6 @@
 package com.vibeskoding.familiar.app.data.store.harness
 
-import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
+import com.vibeskoding.familiar.app.data.store.StoreDatabase
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
 import kotlin.test.AfterTest
@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 class TransactionAuditTest {
     private val store = TestStore.inMemory()
     private val audit = AuditingSqlDriver(store.driver)
-    private val database = FamiliarDatabase(audit)
+    private val database = StoreDatabase.create(audit)
     private val computerId = Fixtures.computer(store.database)
 
     @AfterTest

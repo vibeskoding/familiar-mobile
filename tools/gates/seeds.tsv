@@ -36,3 +36,4 @@ lint-simple-date-format	:androidApp:lintDebug	\[SimpleDateFormat\]
 star-icon-spark	:architecture-test:test	path data draws a spark or star shape
 unindexed-query	:androidApp:testDebugUnitTest	\[full-scan\] SeededUnindexed.sq:seededUnindexedLookup: SCAN bookmark
 lossy-migration	:androidApp:testDebugUnitTest	1 row\(s\) lost or changed in bookmark
+unaudited-store-operation	:androidApp:testDebugUnitTest	not audited.*SeededBookmarkStore\.addTwo

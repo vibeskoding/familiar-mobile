@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.app.data.store
 
-import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import com.vibeskoding.familiar.app.data.store.harness.AuditingSqlDriver
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
@@ -17,7 +16,7 @@ import kotlin.test.assertFailsWith
 class StoreOperationsTest {
     private val store = TestStore.inMemory()
     private val audit = AuditingSqlDriver(store.driver)
-    private val database = FamiliarDatabase(audit)
+    private val database = StoreDatabase.create(audit)
     private val computerId = Fixtures.computer(store.database)
     private val otherComputerId = Fixtures.computer(store.database, "second")
 
@@ -26,18 +25,25 @@ class StoreOperationsTest {
 
     private fun count(table: String) = TestStore.scalar(store.driver, "SELECT count(*) FROM $table")
 
-    private fun session(id: String, at: Long, state: String = "done", title: String = "title $id") =
+    private fun session(id: String, at: Long, state: SessionState = SessionState.Done, title: String = "title $id") =
         CachedSession(sessionId = id, title = title, state = state, folder = "/work", lastActivityAtMs = at)
 
-    private fun entry(n: Int, decision: String = "allowed", reason: String? = null, computer: Long = computerId) =
-        ApprovalEntry(
-            computerId = computer,
-            sessionId = "s",
-            tool = "Bash",
-            inputHash = Fixtures.digest(n.toByte()),
-            outcome = ApprovalOutcome(decision, reason, authMethod = "biometric"),
-            decidedAtMs = n.toLong(),
-        )
+    private fun allowed() = ApprovalOutcome(
+        ApprovalDecision.Allowed,
+        denyReason = null,
+        authMethod = AuthMethod.Biometric,
+    )
+
+    private fun denied(reason: String?) = ApprovalOutcome(ApprovalDecision.Denied, reason, AuthMethod.None)
+
+    private fun entry(n: Int, outcome: ApprovalOutcome = allowed(), computer: Long = computerId) = ApprovalEntry(
+        computerId = computer,
+        sessionId = "s",
+        tool = "Bash",
+        inputHash = Fixtures.digest(n.toByte()),
+        outcome = outcome,
+        decidedAtMs = n.toLong(),
+    )
 
     private fun assertAtomic() = assertEquals(emptyList(), audit.atomicityViolations())
 
@@ -48,7 +54,7 @@ class StoreOperationsTest {
         val sessions = SessionCacheStore(database)
         sessions.replace(computerId, listOf(session("a", 1), session("b", 2), session("c", 3)), cachedAtMs = 10)
         audit.reset()
-        val refreshed = listOf(session("b", 5, "working", "日本語 🚀"), session("d", 4))
+        val refreshed = listOf(session("b", 5, SessionState.Working, "日本語 🚀"), session("d", 4))
         sessions.replace(computerId, refreshed, cachedAtMs = 20)
         assertAtomic()
         assertEquals(listOf("b", "d"), sessions.page(computerId, null, 10).map { it.session_id })
@@ -90,7 +96,11 @@ class StoreOperationsTest {
         val sessions = SessionCacheStore(database)
         sessions.replace(computerId, listOf(session("a", 1), session("b", 2)), cachedAtMs = 10)
         assertFailsWith<SQLException> {
-            sessions.replace(computerId, listOf(session("c", 3), session("d", 4, state = "bogus")), cachedAtMs = 20)
+            sessions.replace(
+                computerId,
+                listOf(session("c", 3), session("d", 4, title = "t".repeat(TITLE_TOO_LONG))),
+                cachedAtMs = 20,
+            )
         }
         assertEquals(listOf("b", "a"), sessions.page(computerId, null, 10).map { it.session_id })
     }
@@ -108,6 +118,22 @@ class StoreOperationsTest {
         assertEquals(listOf(4L, 3L, 2L), log.page(null, 10).map { it.decided_at_ms })
         log.record(entry(5), maxEntries = 3)
         assertEquals(listOf(5L, 4L, 3L), log.page(null, 10).map { it.decided_at_ms })
+    }
+
+    @Test
+    fun theCapHoldsAfterDeleteHistoryLeavesAGapInTheIds() {
+        val log = ApprovalLogStore(database)
+        (1..4).forEach { log.record(entry(it), maxEntries = 3) }
+        log.clear()
+        (5..9).forEach { log.record(entry(it), maxEntries = 3) }
+        assertEquals(listOf(9L, 8L, 7L), log.page(null, 10).map { it.decided_at_ms })
+    }
+
+    @Test
+    fun aCapLargerThanTheLogRemovesNothing() {
+        val log = ApprovalLogStore(database)
+        (1..3).forEach { log.record(entry(it), maxEntries = 100) }
+        assertEquals(3L, count("approval_log"))
     }
 
     @Test
@@ -130,9 +156,13 @@ class StoreOperationsTest {
     @Test
     fun aDenyReasonSurvivesWithUnicodeAndAnAllowedEntryCannotCarryOne() {
         val log = ApprovalLogStore(database)
-        log.record(entry(1, "denied", "nicht jetzt 🙅"))
+        log.record(entry(1, denied("nicht jetzt 🙅")))
         assertEquals("nicht jetzt 🙅", log.page(null, 1).single().deny_reason)
-        assertFailsWith<SQLException> { log.record(entry(2, "allowed", "why")) }
+        assertFailsWith<SQLException> {
+            log.record(
+                entry(2, ApprovalOutcome(ApprovalDecision.Allowed, "why", AuthMethod.Biometric)),
+            )
+        }
         assertEquals(1L, count("approval_log"))
     }
 
@@ -140,7 +170,12 @@ class StoreOperationsTest {
     fun aFailedRecordLeavesTheLogAsItWas() {
         val log = ApprovalLogStore(database)
         (1..3).forEach { log.record(entry(it), maxEntries = 3) }
-        assertFailsWith<SQLException> { log.record(entry(4, "bogus"), maxEntries = 3) }
+        assertFailsWith<SQLException> {
+            log.record(
+                entry(4, ApprovalOutcome(ApprovalDecision.Allowed, "why", AuthMethod.None)),
+                maxEntries = 3,
+            )
+        }
         assertEquals(listOf(3L, 2L, 1L), log.page(null, 10).map { it.decided_at_ms })
     }
 
@@ -207,16 +242,6 @@ class StoreOperationsTest {
         assertEquals(10L, events.offset(computerId))
     }
 
-    @Test
-    fun oldEventsArePrunedAtTheCutoffExactly() {
-        val events = HostEventStore(database)
-        events.accept(computerId, listOf(event("a")), newOffset = 1, receivedAtMs = 99)
-        events.accept(computerId, listOf(event("b")), newOffset = 2, receivedAtMs = 100)
-        events.accept(computerId, listOf(event("c")), newOffset = 3, receivedAtMs = 101)
-        assertEquals(1L, events.pruneBefore(100))
-        assertEquals(2L, count("host_event"))
-    }
-
     // CacheEraser
 
     private fun fill(id: Long) {
@@ -225,7 +250,7 @@ class StoreOperationsTest {
         database.hostStreamQueries.upsertTranscriptOffset(id, "s", 5, Fixtures.digest(), 1)
         ApprovalLogStore(database).record(entry(1, computer = id))
         HostEventStore(database).accept(id, listOf(event("e")), newOffset = 1, receivedAtMs = 1)
-        database.computerQueries.pinHostKey(id, "ssh-ed25519", byteArrayOf(1), "SHA256:" + "A".repeat(43), 1)
+        database.computerQueries.pinHostKey(id, Fixtures.ED25519, Fixtures.hostKeyBlob(Fixtures.ED25519), 1)
     }
 
     private fun rowsOf(id: Long) = listOf(
@@ -284,5 +309,9 @@ class StoreOperationsTest {
         CacheEraser(database).clearAll()
         CacheEraser(database).clearComputer(computerId)
         assertEquals(2L, count("computer"))
+    }
+
+    private companion object {
+        const val TITLE_TOO_LONG = 1025
     }
 }

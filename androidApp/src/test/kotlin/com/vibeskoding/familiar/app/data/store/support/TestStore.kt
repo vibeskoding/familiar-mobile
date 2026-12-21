@@ -3,13 +3,14 @@ package com.vibeskoding.familiar.app.data.store.support
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.vibeskoding.familiar.app.data.store.StoreDatabase
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import java.nio.file.Path
 import java.util.Properties
 
 /** An open test database and the driver behind it. */
 internal class OpenStore(val driver: SqlDriver) : AutoCloseable {
-    val database: FamiliarDatabase = FamiliarDatabase(driver)
+    val database: FamiliarDatabase = StoreDatabase.create(driver)
 
     override fun close() = driver.close()
 }

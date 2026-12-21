@@ -18,8 +18,9 @@ internal data class PlanViolation(val query: String, val rule: String, val detai
  *    has no index. Reads are paged with a range predicate on a key (`id < ?`), which plans as `SEARCH`;
  *  - `temp-sorter`: `USE TEMP B-TREE FOR ORDER BY / GROUP BY / DISTINCT` means no index serves the ordering;
  *  - `automatic-index`: SQLite built a throw-away index for a join, so the real one is missing;
- *  - `unbounded`: a `SELECT` without `LIMIT` needs a `-- bounded: <reason>` comment (a key lookup, an aggregate), and
- *    the reason must not be blank;
+ *  - `unbounded`: a `SELECT` without `LIMIT` needs a `-- bounded: <reason>` comment, and the reason must not be blank;
+ *  - `bounded-not-unique`: the comment is trusted only when the plan shows one row (a constant, an aggregate without
+ *    `GROUP BY`, or a `SEARCH` fixing every column of a primary key or unique index);
  *  - a `DELETE` or `UPDATE` without `WHERE` is a whole-table purge: it scans by nature, so a `-- bounded: <reason>`
  *    comment is what allows it (without the comment it is a `full-scan`).
  * The plan depends on the schema and the SQLite version, not on the rows, so an empty database proves it. Run it
@@ -32,6 +33,12 @@ internal object QueryPlanChecker {
     private val selectStatement = Regex("""^\s*(SELECT|WITH)\b""", RegexOption.IGNORE_CASE)
     private val modifyStatement = Regex("""^\s*(DELETE|UPDATE)\b""", RegexOption.IGNORE_CASE)
     private val where = Regex("""\bWHERE\b""", RegexOption.IGNORE_CASE)
+    private val groupBy = Regex("""\bGROUP\s+BY\b""", RegexOption.IGNORE_CASE)
+    private val aggregate = Regex("""^\s*SELECT\s+(count|min|max|sum|avg|total)\s*\(""", RegexOption.IGNORE_CASE)
+    private val search = Regex(
+        """^SEARCH (\S+)(?: AS \S+)? USING (?:COVERING )?(?:INDEX \S+|(?:INTEGER )?PRIMARY KEY) \((.*)\)$""",
+    )
+    private val equality = Regex("""^(\w+)=\?$""")
 
     /** The plan of [sql] on [driver]; parameters stay unbound, which does not change the plan. */
     fun explain(driver: SqlDriver, sql: String): List<PlanRow> = driver.executeQuery(
@@ -51,36 +58,28 @@ internal object QueryPlanChecker {
         parameters = 0,
     ).value
 
-    /** Judges one query against its [plan]; an empty list means it passes. */
-    fun check(query: SqlQuery, plan: List<PlanRow>): List<PlanViolation> {
+    /** Judges one query against its [plan]; an empty list means it passes. [keys] is read from the schema. */
+    fun check(query: SqlQuery, plan: List<PlanRow>, keys: UniqueKeys = UniqueKeys.NONE): List<PlanViolation> {
         val purge = isDeclaredPurge(query)
         val fromPlan = plan.mapNotNull { row ->
             when {
-                fullScan.containsMatchIn(row.detail) -> if (purge) {
-                    null
-                } else {
-                    PlanViolation(
-                        query.id,
-                        "full-scan",
-                        row.detail,
-                    )
-                }
-
+                fullScan.containsMatchIn(row.detail) -> violationUnless(purge, query, "full-scan", row.detail)
                 tempSorter.containsMatchIn(row.detail) -> PlanViolation(query.id, "temp-sorter", row.detail)
-
                 row.detail.contains("AUTOMATIC") -> PlanViolation(query.id, "automatic-index", row.detail)
-
                 else -> null
             }
         }
-        return fromPlan + unbounded(query)
+        return fromPlan + unbounded(query, plan, keys)
     }
+
+    private fun violationUnless(allowed: Boolean, query: SqlQuery, rule: String, detail: String): PlanViolation? =
+        if (allowed) null else PlanViolation(query.id, rule, detail)
 
     private fun isDeclaredPurge(query: SqlQuery): Boolean =
         modifyStatement.containsMatchIn(query.sql) && !where.containsMatchIn(query.sql) &&
             !query.boundedReason.isNullOrBlank()
 
-    private fun unbounded(query: SqlQuery): List<PlanViolation> = when {
+    private fun unbounded(query: SqlQuery, plan: List<PlanRow>, keys: UniqueKeys): List<PlanViolation> = when {
         !selectStatement.containsMatchIn(query.sql) || limit.containsMatchIn(query.sql) -> emptyList()
 
         query.boundedReason == null -> listOf(
@@ -89,10 +88,49 @@ internal object QueryPlanChecker {
 
         query.boundedReason.isBlank() -> listOf(PlanViolation(query.id, "unbounded", "'-- bounded:' has no reason"))
 
-        else -> emptyList()
+        else -> notOneRow(query, plan, keys)
     }
 
+    /**
+     * A reasoned `-- bounded:` is trusted only when the plan shows it: one row. That is a constant row, an aggregate
+     * without `GROUP BY`, or a `SEARCH` that fixes every column of a primary key or unique index.
+     */
+    private fun notOneRow(query: SqlQuery, plan: List<PlanRow>, keys: UniqueKeys): List<PlanViolation> {
+        val searches = plan.mapNotNull { row -> search.matchEntire(row.detail)?.let { row to it } }
+        val constant = plan.isNotEmpty() && plan.all { it.detail.startsWith("SCAN CONSTANT ROW") }
+        val aggregate = aggregate.containsMatchIn(query.sql) && !groupBy.containsMatchIn(query.sql)
+        val lookups = searches.map { (row, match) ->
+            Triple(
+                row,
+                match.groupValues[1],
+                equalityColumns(match.groupValues[2]),
+            )
+        }
+        val notUnique = lookups.filter { (_, table, columns) -> !keys.identifiesOneRow(table, columns) }
+        return when {
+            constant || aggregate -> emptyList()
+
+            lookups.isEmpty() -> listOf(
+                PlanViolation(query.id, "bounded-not-unique", "the plan has no key lookup: ${plan.map { it.detail }}"),
+            )
+
+            else -> notUnique.map { (row, table, columns) ->
+                PlanViolation(
+                    query.id,
+                    "bounded-not-unique",
+                    "${row.detail}: $columns is no primary or unique key of $table",
+                )
+            }
+        }
+    }
+
+    /** The columns a `SEARCH` step fixes with `=`; a range (`<`, `>`) fixes nothing. */
+    private fun equalityColumns(conditions: String): Set<String> =
+        conditions.split(" AND ").mapNotNull { equality.matchEntire(it.trim())?.groupValues?.get(1) }.toSet()
+
     /** Plans and judges every query on [driver]; O(q) plans for q queries. */
-    fun checkAll(driver: SqlDriver, queries: List<SqlQuery>): List<PlanViolation> =
-        queries.flatMap { check(it, explain(driver, it.sql)) }
+    fun checkAll(driver: SqlDriver, queries: List<SqlQuery>): List<PlanViolation> {
+        val keys = UniqueKeys.read(driver)
+        return queries.flatMap { check(it, explain(driver, it.sql), keys) }
+    }
 }

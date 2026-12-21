@@ -24,6 +24,8 @@ internal interface MigrationSubject {
 internal class MigrationCase(
     val fromVersion: Int,
     val seed: List<String>,
+    /** Seed rows every table of the old schema must hold; one row hides a rebuild that keeps only the first. */
+    val minimumRowsPerTable: Int = 1,
     val droppedTables: Set<String> = emptySet(),
     val droppedColumns: Set<String> = emptySet(),
     val rewrittenColumns: Set<String> = emptySet(),
@@ -33,7 +35,8 @@ internal class MigrationCase(
 /**
  * Gate TE-124: a migration runs on a database built at the previous version, with data, and loses none of it. It
  * returns the violations (empty means the migration passed):
- *  - `empty table`: a table of the old schema has no seed row, so the case would prove nothing about it;
+ *  - `thin table`: a table of the old schema has fewer seed rows than the case demands, so the case would prove too
+ *    little about it;
  *  - `lost table` / `lost column`: something disappeared without being declared;
  *  - `rows lost or changed`: a row of the old database is no longer there (compared over the retained columns);
  *  - `sequence went back`: an AUTOINCREMENT counter is lower than before, so ids would be reused;
@@ -52,14 +55,14 @@ internal class MigrationHarness(private val subject: MigrationSubject, private v
         subject.migrate(file, case.fromVersion, to)
         return connect(file).use { connection ->
             val after = Snapshot.of(connection)
-            emptyTables(before) + compare(before, after, case) + consistency(connection) + case.extraCheck(connection)
+            thinTables(before, case.minimumRowsPerTable) + compare(before, after, case) +
+                consistency(connection) + case.extraCheck(connection)
         }
     }
 
-    private fun emptyTables(before: Snapshot): List<String> =
-        before.tables.filter { (_, table) -> table.rows.isEmpty() }.keys.map {
-            "empty table $it: the seed does not cover it"
-        }
+    private fun thinTables(before: Snapshot, minimum: Int): List<String> =
+        before.tables.filter { (_, table) -> table.rows.size < minimum }
+            .map { (name, table) -> "thin table $name: ${table.rows.size} seed row(s), needs $minimum" }
 
     private fun compare(before: Snapshot, after: Snapshot, case: MigrationCase): List<String> {
         val keptTables = before.tables.filterKeys { it !in case.droppedTables }

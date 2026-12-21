@@ -14,6 +14,8 @@ class QueryPlanCheckerTest {
             "CREATE TABLE t (id INTEGER PRIMARY KEY, a INTEGER NOT NULL, b INTEGER NOT NULL)",
             "CREATE INDEX t_a ON t (a)",
             "CREATE TABLE u (id INTEGER PRIMARY KEY, t_id INTEGER NOT NULL)",
+            "CREATE TABLE k (a INTEGER NOT NULL, b INTEGER NOT NULL, UNIQUE (a, b))",
+            "CREATE TABLE w (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (a, b)) WITHOUT ROWID",
         ).forEach { TestStore.execute(d, it) }
     }
 
@@ -100,6 +102,37 @@ class QueryPlanCheckerTest {
         assertEquals(listOf("full-scan"), rules(purge, null))
         assertEquals(listOf("full-scan"), rules(purge, ""))
         assertEquals(listOf("full-scan"), rules("DELETE FROM t WHERE b = :b", "purge"), "a WHERE is never a purge")
+    }
+
+    @Test
+    fun aBoundedReasonOnAnIndexThatIsNotUniqueIsRejected() {
+        assertEquals(listOf("bounded-not-unique"), rules("SELECT id FROM t WHERE a = :a", bounded = "key lookup"))
+    }
+
+    @Test
+    fun aBoundedReasonOnAPartOfACompositeKeyIsRejected() {
+        assertEquals(listOf("bounded-not-unique"), rules("SELECT 1 FROM k WHERE a = :a", bounded = "key lookup"))
+        assertEquals(listOf("bounded-not-unique"), rules("SELECT 1 FROM w WHERE a = :a", bounded = "key lookup"))
+    }
+
+    @Test
+    fun aBoundedReasonOnARangeIsRejected() {
+        assertEquals(listOf("bounded-not-unique"), rules("SELECT id FROM t WHERE id > :id", bounded = "one row"))
+    }
+
+    @Test
+    fun aBoundedReasonOnAFullUniqueOrPrimaryKeyPasses() {
+        assertEquals(emptyList(), rules("SELECT 1 FROM k WHERE a = :a AND b = :b", bounded = "unique key"))
+        assertEquals(emptyList(), rules("SELECT 1 FROM w WHERE a = :a AND b = :b", bounded = "primary key"))
+        assertEquals(emptyList(), rules("SELECT 1 FROM t WHERE id = :id", bounded = "rowid"))
+    }
+
+    @Test
+    fun aGroupedAggregateIsNotOneRow() {
+        assertEquals(emptyList(), rules("SELECT count(*) FROM t WHERE a = :a", bounded = "one aggregate row"))
+        assertTrue(
+            "bounded-not-unique" in rules("SELECT count(*) FROM t WHERE a = :a GROUP BY b", bounded = "aggregate"),
+        )
     }
 
     @Test

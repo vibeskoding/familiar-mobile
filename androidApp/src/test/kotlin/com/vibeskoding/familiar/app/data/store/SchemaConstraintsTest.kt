@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.data.store
 
+import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
 import java.sql.SQLException
 import kotlin.test.AfterTest
@@ -11,7 +12,6 @@ import kotlin.test.assertFailsWith
 class SchemaConstraintsTest {
     private val store = TestStore.inMemory()
     private val driver = store.driver
-    private val fingerprint = "SHA256:" + "A".repeat(FINGERPRINT_BODY)
     private val hash = "x'" + "ab".repeat(HASH_BYTES) + "'"
 
     @AfterTest
@@ -50,6 +50,13 @@ class SchemaConstraintsTest {
     }
 
     @Test
+    fun theLabelIsUniqueOnlyForAsciiCaseSoOtherCaseFoldingIsTheDomainsJob() {
+        run(computer(1, label = "Ärger"))
+        run(computer(2, label = "ärger"))
+        assertEquals(2L, count("computer"))
+    }
+
+    @Test
     fun portIsBetweenOneAndSixtyFiveThousand() {
         run(computer(1, port = 1))
         run(computer(2, port = 65535))
@@ -67,21 +74,24 @@ class SchemaConstraintsTest {
         rejected("INSERT INTO computer VALUES (1, NULL, 'h', 22, 'u', 0, 0)")
     }
 
+    private fun hostKey(computer: Int, type: String = Fixtures.ED25519, blob: ByteArray = Fixtures.hostKeyBlob(type)) =
+        "INSERT INTO host_key VALUES ($computer, '$type', ${Fixtures.hex(blob)}, 0)"
+
     @Test
-    fun hostKeyHasAFingerprintOfExactlyFiftyCharactersAndOnePerComputer() {
+    fun hostKeyBlobStartsWithItsTypeAndThereIsOnePerComputer() {
         run(computer())
-        run("INSERT INTO host_key VALUES (1, 'ssh-ed25519', x'01', '$fingerprint', 0)")
-        rejected("INSERT INTO host_key VALUES (1, 'ssh-ed25519', x'01', '$fingerprint', 0)")
+        run(hostKey(1))
+        rejected(hostKey(1))
         run(computer(2))
-        rejected(
-            "INSERT INTO host_key VALUES (2, 'ssh-ed25519', x'01', 'SHA256:${"A".repeat(FINGERPRINT_BODY - 1)}', 0)",
-        )
-        rejected(
-            "INSERT INTO host_key VALUES (2, 'ssh-ed25519', x'01', 'SHA256:${"A".repeat(FINGERPRINT_BODY + 1)}', 0)",
-        )
-        rejected("INSERT INTO host_key VALUES (2, 'ssh-ed25519', x'01', 'MD5:${"A".repeat(FINGERPRINT_BODY + 3)}', 0)")
-        rejected("INSERT INTO host_key VALUES (2, 'ssh-ed25519', x'', '$fingerprint', 0)")
-        rejected("INSERT INTO host_key VALUES (2, '', x'01', '$fingerprint', 0)")
+        run(hostKey(2, "ecdsa-sha2-nistp256"))
+        run(computer(3))
+        rejected(hostKey(3, type = Fixtures.ED25519, blob = Fixtures.hostKeyBlob("ssh-rsa")))
+        rejected(hostKey(3, blob = ByteArray(0)))
+        rejected("INSERT INTO host_key VALUES (3, '', x'0000000001', 0)")
+        val largest = Fixtures.hostKeyBlob(Fixtures.ED25519).let { it + ByteArray(PUBLIC_KEY_MAX - it.size) }
+        run(hostKey(3, blob = largest))
+        run(computer(4))
+        rejected(hostKey(4, blob = largest + 0.toByte()))
     }
 
     @Test
@@ -161,7 +171,11 @@ class SchemaConstraintsTest {
     fun aDenyReasonIsOnlyKeptForADenial() {
         run(computer())
         run(approval("denied", reason = "not now 💥"))
-        run(approval("denied", reason = ""))
+        rejected(approval("denied", reason = ""))
+        run(approval("denied", reason = "r".repeat(DENY_REASON_MAX)))
+        rejected(approval("denied", reason = "r".repeat(DENY_REASON_MAX + 1)))
+        run(approval("denied"))
+        run(approval("allowed"))
         rejected(approval("allowed", reason = "why"))
         rejected(approval("answered", reason = "why"))
     }
@@ -188,7 +202,7 @@ class SchemaConstraintsTest {
     @Test
     fun everyChildTableRejectsAMissingComputer() {
         listOf(
-            "INSERT INTO host_key VALUES (9, 'k', x'01', '$fingerprint', 0)",
+            hostKey(9),
             "INSERT INTO session_cache VALUES (9, 's', 't', 'done', 'f', 0, 0)",
             "INSERT INTO host_event VALUES (9, 'e', 's', 'approval', 0, 0)",
             "INSERT INTO event_offset VALUES (9, 0, 0)",
@@ -204,7 +218,7 @@ class SchemaConstraintsTest {
         run(computer(1))
         run(computer(2))
         listOf(1, 2).forEach { id ->
-            run("INSERT INTO host_key VALUES ($id, 'k', x'01', '$fingerprint', 0)")
+            run(hostKey(id))
             run("INSERT INTO session_cache VALUES ($id, 's', 't', 'done', 'f', 0, 0)")
             run("INSERT INTO host_event VALUES ($id, 'e', 's', 'approval', 0, 0)")
             run("INSERT INTO event_offset VALUES ($id, 0, 0)")
@@ -219,7 +233,8 @@ class SchemaConstraintsTest {
     }
 
     private companion object {
-        const val FINGERPRINT_BODY = 43
+        const val PUBLIC_KEY_MAX = 16384
+        const val DENY_REASON_MAX = 1024
         const val HASH_BYTES = 32
         val CHILD_TABLES = listOf(
             "host_key",

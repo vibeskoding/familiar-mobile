@@ -5,6 +5,8 @@ Sources of the stored data: `docs/plan/02-architecture.md` section 8 (profiles, 
 notification log, approval log, bookmarks), DEC-109, DEC-11, SR-44, US-001, US-004, US-018, US-040, US-082, US-146,
 Proposal P-06.
 
+Revised 2026-12-22 after the tech lead's review (M-1, m-1 to m-9, n-1 to n-3): changes are marked "review" below.
+
 ## Placement
 The SQL lives in `androidApp/src/main/sqldelight/com/vibeskoding/familiar/app/data/store/db/` and the stores in
 `com.vibeskoding.familiar.app.data.store` (the data layer of the architecture test; `02-architecture.md` section 3 puts
@@ -19,22 +21,32 @@ Set in one place per platform and asserted in tests.
 | Foreign keys on | `setForeignKeyConstraintsEnabled(true)` | `foreign_keys=true` | `PRAGMA foreign_keys` = 1 (`StoreConnectionTest`); a connection without the policy returns 0 and accepts an orphan row, which is why the assertion matters; `AndroidStoreDriverTest` (instrumented, compiled, **not run here**) asserts it on a device |
 | WAL | `enableWriteAheadLogging()` | `journal_mode=WAL` | `PRAGMA journal_mode` = `wal` on a file database, kept after reopening |
 | Schema version | SQLDelight `user_version` | same | equals `Schema.version` |
+| Downgrade (review m-9) | `onDowngrade` calls `StoreDowngrade.reset`: drops every table and creates the schema again | same function on a file database | `StoreDowngradeTest`: all rows gone, schema equal to a fresh one, ids restart. **Not run on a device** |
 
-## Schema v1 (3NF, SQLite 3.32 dialect; no secrets, no message text)
+## Schema v1 (3NF; build-time dialect `sqlite-3-30` as resolved from minSdk 33, device SQLite 3.32; no secrets, no message text)
 All times are epoch milliseconds (`INTEGER`, `>= 0`). Every child table has `computer_id` with `ON DELETE CASCADE`, so
 removing a computer removes everything of it (US-009.4) in one statement.
 
 | Table | Key | Invariants | Notes |
 |---|---|---|---|
 | `computer` | `id` AUTOINCREMENT | label 1..100 chars, unique ignoring ASCII case (US-001.4); host 1..255; port 1..65535; username 1..255; accent >= 0 | Primary address inside the row, so "at least one address" holds by construction. Further addresses (US-008, M2) are the first expected migration |
-| `host_key` | `computer_id` (1:1) | type 1..64; public key 1..16384 B; fingerprint exactly `SHA256:` + 43 chars (50) | Pinned once: a second insert fails; replacement is a separate flow (US-006.5) |
-| `session_cache` | (`computer_id`, `session_id`) `WITHOUT ROWID` | session id 1..128; state in the 8 Familiar states; title <= 1024; folder <= 4096 | List metadata only (US-018.2) |
+| `host_key` | `computer_id` (1:1) | type 1..64; public key 1..16384 B and it **starts with its own type name** (the SSH blob is a 4-byte length, then the type) | Pinned once: a second insert fails; replacement is a separate flow (US-006.5). Review m-2: the fingerprint column is dropped, because it is a function of the key and a mismatched pair could be stored; `HostKeyFingerprint.of(blob)` computes it and equals `ssh-keygen -lf` for two real keys (tested) |
+| `session_cache` | (`computer_id`, `session_id`) `WITHOUT ROWID` | session id 1..128; state is the enum `SessionState` (8 states); title <= 1024; folder <= 4096 | List metadata only (US-018.2) |
 | `host_event` | (`computer_id`, `event_id`) `WITHOUT ROWID` | ids 1..128; kind 1..32 | Dedupe ledger for notifications; metadata only |
 | `event_offset` | `computer_id` | offset >= 0 | Where the event tail resumes |
 | `transcript_offset` | (`computer_id`, `session_id`) `WITHOUT ROWID` | offset >= 0; head fingerprint exactly 32 B | Resume point and replaced-file check (section 6.3) |
-| `approval_log` | `id` AUTOINCREMENT | decision in allowed/denied/answered; auth in biometric/device_credential/none; input hash exactly 32 B (the input text is never stored); deny reason only when denied | Cap 10,000 (P-06) kept by `ApprovalLogStore.record` in the same transaction |
+| `approval_log` | `id` AUTOINCREMENT | decision (`ApprovalDecision`) and auth (`AuthMethod`) are enums; input hash exactly 32 B (the input text is never stored); deny reason only when denied, 1..1024 characters (review m-1; the cap is proposed) | Cap 10,000 (P-06) kept by `ApprovalLogStore.record` in the same transaction as `id <= newest id - cap` (review n-3: O(log n), no walk over 10,000 rows) |
 | `bookmark` | `id` AUTOINCREMENT, unique (`computer_id`, `session_id`, `message_key`) | key 1..128 | Session id and message key only (DEC-109) |
-| `notification_log` | `id` AUTOINCREMENT | kind in needs_input/approval/completed/failed | Last post per session for the 5 s coalescing |
+| `notification_log` | `id` AUTOINCREMENT | kind is the enum `NotificationKind` (4 kinds) | Last post per session for the 5 s coalescing |
+
+Closed sets (review m-8) are Kotlin enums with SQLDelight column adapters (`CodedAdapter`, wired once in
+`StoreDatabase.create`), so a wrong value is a type error, not an `SQLException` at insert; `StoreEnumsTest` stores and
+reads back every entry, and the `CHECK` lists stay as the second line of defence. The enums are public only because the
+generated query classes are. They belong in the domain once it exists.
+
+Known limits: the unique `label` folds ASCII case only (`NOCASE`), so `Ärger` and `ärger` are both stored (review m-3;
+`SchemaConstraintsTest` pins it). The add-computer flow must fold with NFC and Unicode case folding before it saves,
+and US-001's acceptance tests need a non-ASCII case.
 
 Why these choices: `CHECK` on closed sets (states, decisions, kinds of the rule engine) and on every length that
 untrusted input could inflate; no `CHECK` on open sets (`event.kind`, `key_type`) because changing a `CHECK` in SQLite
@@ -57,35 +69,51 @@ Paging is by key range, never `OFFSET` over rows; the first page passes `Long.MA
 | `sessionsBefore` | `session_cache_recent (computer_id=? AND (last_activity_at_ms,session_id)<(?,?))`, no sorter |
 | `deleteSessionsCachedBefore`, `deleteSessionsOf` | PK prefix `(computer_id=?)` |
 | `transcriptOffset`, `deleteTranscriptOffsetsOf` | PK `(computer_id=? AND session_id=?)` / `(computer_id=?)` |
-| `deleteEventsReceivedBefore` | `host_event_received (received_at_ms<?)` |
-| `approvalsBefore`, `approvalIdAtRank`, `deleteApprovalsUpTo` | `INTEGER PRIMARY KEY (rowid<?)` |
+| `deleteExpiredEvents` (retention batch) | outer `PRIMARY KEY (computer_id=? AND event_id=?)`, inner `host_event_received (received_at_ms<?)` |
+| `approvalsBefore`, `deleteApprovalsUpTo` | `INTEGER PRIMARY KEY (rowid<?)` |
+| `lastApprovalId` | constant row (`last_insert_rowid()`) |
 | `bookmarksBefore` | `INTEGER PRIMARY KEY (rowid<?)` |
 | `removeBookmark`, `isBookmarked` | unique index on all three columns |
 | `deleteBookmarksOf` | unique index prefix `(computer_id=?)` |
 | `lastNotificationForSession` | `notification_log_session (computer_id=? AND session_id=?)`, no sorter |
-| `deleteNotificationsPostedBefore` | `notification_log_posted (posted_at_ms<?)` |
+| `deleteExpiredNotifications` (retention batch) | outer `INTEGER PRIMARY KEY`, inner `notification_log_posted (posted_at_ms<?)` |
 | `deleteAllSessions`, `deleteAllBookmarks`, `deleteAllTranscriptOffsets`, `deleteAllApprovals` | whole-table purge (Clear cache, Delete history); `SCAN` by nature, allowed only with a `-- bounded:` reason |
 | inserts and upserts | no plan rows |
 
 ## Gate TE-124 (tests in `androidApp/src/test/.../data/store`)
 | Part | What it does |
 |---|---|
-| Query plans | `AppQueryPlanTest` reads every labelled statement of every `.sq`, runs `EXPLAIN QUERY PLAN` and fails on `full-scan`, `temp-sorter`, `automatic-index` or an `unbounded` `SELECT` without `LIMIT` or a reasoned `-- bounded:`. An unrecognised statement fails the parse instead of being skipped. Checker covered by 15 true and false positive or negative cases |
-| Migrations | `MigrationHarness` builds the database at the previous version from `schemas/<n>.db`, loads seed rows, migrates, and fails on an empty seeded table, a lost table or column, lost or changed rows, a lower AUTOINCREMENT counter, a foreign key or integrity failure. `StoreMigrations` holds the seed of every released version and `AppMigrationTest` fails if one is missing. Version 1 has no predecessor, so the harness is proved on its own fixture (13 cases) and the v1 seed is checked against its snapshot |
+| Query plans | `AppQueryPlanTest` reads every labelled statement of every `.sq`, runs `EXPLAIN QUERY PLAN` and fails on `full-scan`, `temp-sorter`, `automatic-index` or an `unbounded` `SELECT` without `LIMIT` or a reasoned `-- bounded:`; review m-6: a `-- bounded:` is accepted only when the plan shows one row (constant row, aggregate without `GROUP BY`, or `SEARCH` fixing every column of a primary or unique key), else `bounded-not-unique`. An unrecognised statement fails the parse instead of being skipped. Checker covered by 20 true and false positive or negative cases |
+| Migrations | `MigrationHarness` builds the database at the previous version from `src/main/sqldelight/databases/<n>.db`, loads seed rows, migrates, and fails on a thin seeded table, a lost table or column, lost or changed rows, a lower AUTOINCREMENT counter, a foreign key or integrity failure. `StoreMigrations` holds the seed of every released version (3 rows per table, `deny_reason` both null and filled; review m-7) and `AppMigrationTest` fails if one is missing. Version 1 has no predecessor, so the harness is proved on its own fixture (13 cases) and the v1 seed is checked against its snapshot |
+| Snapshots (review M-1) | One location, `androidApp/src/main/sqldelight/databases/<n>.db`, read by both the SQLDelight verify task and the harness. The verify task does not declare the `.db` files as inputs, so `androidApp/build.gradle.kts` does: removing the snapshot now fails with the build cache on and with `--rerun --no-build-cache`. `generateDebugFamiliarDatabaseSchema` writes it and must run alone |
 | Drift | `verifyDebugFamiliarDatabaseMigration` (in `check`) fails when `.sq` changes without a migration |
-| Transactions | `AuditingSqlDriver` records every statement with its transaction; `StoreOperationsTest` fails a multi-statement store operation whose writes are not in one outermost transaction, and shows each rolls back as a whole |
-| Seeds | `unindexed-query` and `lossy-migration` in `tools/gates/seeds.tsv` each fail exactly one test |
+| Transactions | `AuditingSqlDriver` records every statement with its transaction. `StoreAuditCoverageTest` (review m-5) finds every public method of every store class by reflection, fails when one has no audited entry, and fails an entry whose writes are not in one outermost transaction; `StoreOperationsTest` shows each rolls back as a whole |
+| Seeds | `unindexed-query`, `lossy-migration` and `unaudited-store-operation` in `tools/gates/seeds.tsv` each fail exactly one test |
 
 ## Deliberately not in v1
 Message text, drafts and the offline outbox (US-028 stores the owner's own unsent text, US-136.2 drafts): SR-44 and
 DEC-11 say "no message text on disk", so these need a decision first. Archive, groups and aliases (DEC-32, TE-32, TE-94)
 follow the future host `state.json`, not yet defined. Several addresses, host key replacement history, settings (DataStore).
 
+## Retention (review m-4, provisional)
+`host_event` and `notification_log` keep **30 days** (the host spool keeps 30 days or 50 MB). The plan sets no period, so
+this is provisional until the product owner confirms. `StoreRetention.purgeExpiredBatch(now)` removes up to 500 rows per
+log per call through an indexed range; a periodic job calls it until it returns 0. A row exactly 30 days old stays.
+Nothing calls it yet: the job and its schedule belong to the first consumer (AR-36, US-055), which must not merge without it.
+
+## Open question to the owner: downgrade (review m-9)
+`StoreDowngrade` empties the whole file, as instructed. The file also holds **computers and pinned host keys**, which
+cannot be rebuilt from a host, and the approval history. The SSH key stays in the Keystore. Options: (a) reset everything
+(implemented; the user re-adds computers); (b) reset only the rebuildable tables and fail the open when profile tables
+are newer; (c) block the downgrade with a message. Recommendation: (a) for M0 because it never crashes, and revisit
+before M1 ships profiles to real users.
+
 ## Follow-ups
 1. Run `AppQueryPlanTest` logic on a device against the platform SQLite (3.32 on API 33) in the instrumented job.
 2. Repository ports in `shared-host` and `Outcome` mapping of SQL exceptions arrive with the first consumer story.
-3. Retention of `host_event` (host spool keeps 30 days or 50 MB) and `notification_log` is not set by the plan;
-   `pruneBefore` exists, no schedule.
+3. Schedule the retention job (above) and confirm the 30 days.
+4. Pass `input_hash` to the TE-54 `secure-code-review`: an unsalted SHA-256 of a short command can be confirmed by a
+   dictionary; an HMAC with a Keystore key is the usual fix (tech lead, 2026-12-22).
 
 ## Undo
 Revert the commits of this task; no released database exists yet, so no migration is needed. Schema change after

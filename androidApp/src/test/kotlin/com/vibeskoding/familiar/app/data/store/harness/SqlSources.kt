@@ -27,7 +27,10 @@ internal object SqlSources {
     private const val PREVIEW_LENGTH = 60
     private val label = Regex("""^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.+)$""", RegexOption.DOT_MATCHES_ALL)
     private val bounded = Regex("""^bounded:\s*(.*)$""", RegexOption.IGNORE_CASE)
-    private val definition = Regex("""^CREATE\s+(UNIQUE\s+)?(TABLE|INDEX)\b""", RegexOption.IGNORE_CASE)
+    private val definition = Regex(
+        """^(CREATE\s+(UNIQUE\s+)?(TABLE|INDEX)\b|import\s+[\w.]+$)""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
 
     fun directories(): List<File> = requireNotNull(System.getProperty(DIRECTORIES_PROPERTY)) {
         "$DIRECTORIES_PROPERTY is not set; run the tests through Gradle"
@@ -57,7 +60,7 @@ internal object SqlSources {
             definition.containsMatchIn(statement.text) -> null
 
             else -> error(
-                "$file: not a labelled query nor CREATE TABLE/INDEX (triggers need harness support): " +
+                "$file: not a labelled query, CREATE TABLE/INDEX or import (triggers need harness support): " +
                     statement.text.take(PREVIEW_LENGTH),
             )
         }

@@ -144,8 +144,21 @@ class MigrationHarnessTest {
     fun aSeedThatLeavesATableEmptyProvesNothingAndFails() {
         val thin = MigrationCase(1, listOf("INSERT INTO parent VALUES (1, 'a')"))
         assertEquals(
-            listOf("empty table child: the seed does not cover it", "empty table counter: the seed does not cover it"),
+            listOf("thin table child: 0 seed row(s), needs 1", "thin table counter: 0 seed row(s), needs 1"),
             run(case = thin),
+        )
+    }
+
+    @Test
+    fun aSeedBelowTheRequiredRowsPerTableFails() {
+        val demanding = MigrationCase(1, seed, minimumRowsPerTable = 3)
+        assertEquals(
+            listOf(
+                "thin table child: 2 seed row(s), needs 3",
+                "thin table counter: 2 seed row(s), needs 3",
+                "thin table parent: 2 seed row(s), needs 3",
+            ),
+            run(case = demanding),
         )
     }
 
