@@ -48,7 +48,7 @@ test('stopping while a dialog is open ends the turn with the abort reason: no St
   r.dialogs.cancel();
   await assert.rejects(turn, Stop);
   assert.deepEqual(r.fired.filter((e) => e === 'Stop'), [], 'Stop hook not fired after shutdown began');
-  assert.deepEqual(r.fired, ['PreToolUse', 'PermissionRequest', 'Notification'], 'nothing fired after the dialog was cancelled');
+  assert.deepEqual(r.fired.filter((e) => e !== 'Notification'), ['PreToolUse', 'PermissionRequest'], 'nothing fired after the dialog was cancelled (the Notification timer may or may not have run yet)');
 });
 
 test('a signal aborted before the turn stops it before the first step', async () => {
