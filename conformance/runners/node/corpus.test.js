@@ -57,6 +57,12 @@ test('directives: rejects traversal, absolute paths, missing files, directories,
   assert.throws(() => resolveDirectives(root, { $file: 5 }), CorpusError);
 });
 
+test('directives: a fixture whose name starts with two dots is inside the corpus; a real escape is not', () => {
+  const root = rootWith({ '..odd.txt': 'ok', 'outside.txt': 'x' });
+  assert.equal(resolveDirectives(root, { $file: '..odd.txt' }), 'ok');
+  assert.throws(() => resolveDirectives(root, { $file: '../outside.txt' }), CorpusError);
+});
+
 test('directives: a fixture of the size cap loads, one byte more does not', () => {
   const root = rootWith({ 'fixtures/at.txt': 'a'.repeat(MAX_FILE_BYTES), 'fixtures/over.txt': 'a'.repeat(MAX_FILE_BYTES + 1) });
   assert.doesNotThrow(() => fixturePath(root, 'fixtures/at.txt'));

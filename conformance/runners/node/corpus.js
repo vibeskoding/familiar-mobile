@@ -18,7 +18,7 @@ function fixturePath(root, rel) {
   if (typeof rel !== 'string' || !rel || rel.includes('\0') || path.isAbsolute(rel)) throw new CorpusError(`bad fixture path: ${JSON.stringify(rel)}`);
   const full = path.resolve(root, rel);
   const inside = path.relative(root, full);
-  if (inside === '' || inside.startsWith('..') || path.isAbsolute(inside)) throw new CorpusError(`fixture path leaves the corpus: ${rel}`);
+  if (inside === '' || inside === '..' || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) throw new CorpusError(`fixture path leaves the corpus: ${rel}`);
   const stat = fs.statSync(full, { throwIfNoEntry: false });
   if (!stat || !stat.isFile()) throw new CorpusError(`fixture is not a file: ${rel}`);
   if (stat.size > MAX_FILE_BYTES) throw new CorpusError(`fixture over ${MAX_FILE_BYTES} bytes: ${rel}`);

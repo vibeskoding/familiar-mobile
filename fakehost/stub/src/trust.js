@@ -39,7 +39,7 @@ function isTrustedFolder(trustFile, cwd) {
     const root = real(folder);
     if (!root) return false;
     const rel = path.relative(root, here);
-    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+    return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
   });
 }
 

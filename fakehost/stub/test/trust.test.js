@@ -94,3 +94,10 @@ test('isFolderTrusted: a grant covers exactly the folder it names; a subfolder, 
   fs.writeFileSync(w.trustFile, w.at('other'));
   assert.equal(isFolderTrusted(config, { cwd: w.at('other'), fake: {} }), true, 'the trust file still trusts a new folder');
 });
+
+test('a subfolder whose name starts with two dots is inside its parent, not outside it', () => {
+  const w = world(['trusted/..hidden/deep', 'other'], ['@/trusted']);
+  assert.equal(isTrustedFolder(w.trustFile, w.at('trusted/..hidden')), true);
+  assert.equal(isTrustedFolder(w.trustFile, w.at('trusted/..hidden/deep')), true);
+  assert.equal(isTrustedFolder(w.trustFile, w.at('other')), false, 'a real escape is still refused');
+});
