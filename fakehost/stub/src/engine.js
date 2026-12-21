@@ -17,11 +17,14 @@ const PERMISSION_SOURCE = Object.freeze({ terminal: 'user_temporary', hook: 'hoo
  *   setState(state, waitingFor?)
  *   emit(text)             a line for attached terminals and `claude logs`
  *   sleep(ms)              scaled, rejects when the session stops
+ *   abortSignal            aborted when the session stops; its `reason` is thrown, so no step, hook or `Stop` starts after that
  */
 function createEngine(deps) {
   const { session, source, dialogs } = deps;
   let lastPromptId;
   const transcriptFile = () => deps.transcript().file;
+  /** Throws the abort reason once the session is stopping. */
+  const checkAborted = () => deps.abortSignal.throwIfAborted();
 
   async function fireEvent(turn, event, fields, toolName) {
     return deps.fire(event, buildPayload(event, session, transcriptFile(), turn, fields), { toolName });
@@ -43,12 +46,15 @@ function createEngine(deps) {
 
   /** Hooks first (PreToolUse, then PermissionRequest), then the terminal dialog. Resolves `{behavior, source, ...}`. */
   async function decide(turn, { kind, tool, input, toolUseId, needsPermission }) {
+    checkAborted();
     const pre = await fireEvent(turn, 'PreToolUse', { toolName: tool, toolInput: input, toolUseId }, tool);
     if (usable(kind, pre.decision)) return { ...pre.decision, source: 'hook' };
     if (!needsPermission) return { behavior: 'allow', source: 'auto' };
     const request = await fireEvent(turn, 'PermissionRequest', { toolName: tool, toolInput: input }, tool);
     if (usable(kind, request.decision)) return { ...request.decision, source: 'hook' };
-    return askTerminal(turn, { kind, tool, input });
+    const reply = await askTerminal(turn, { kind, tool, input });
+    checkAborted(); // a dialog cancelled by the stop resolves as a deny: that is not an answer, and nothing may be written for it
+    return reply;
   }
 
   async function askTerminal(turn, spec) {
@@ -142,7 +148,11 @@ function createEngine(deps) {
     deps.transcript().lastPrompt(prompt);
     deps.recordReceived(prompt);
     deps.emit(`> ${prompt}`);
-    for (const step of scenario.steps) await OPS[step.op](turn, step);
+    for (const step of scenario.steps) {
+      checkAborted();
+      await OPS[step.op](turn, step);
+    }
+    checkAborted();
     await fireEvent(turn, 'Stop', { lastAssistantMessage: turn.lastText });
     deps.transcript().system('turn_duration', { durationMs: source.now() - startedAt, isMeta: false });
     deps.setState('done');

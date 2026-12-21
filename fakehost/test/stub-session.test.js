@@ -501,3 +501,23 @@ test('trust granted by a scenario belongs to the folder the session started in: 
   await waitState(box, id, 'done');
   assert.equal(JSON.parse(fs.readFileSync(path.join(box.dirs.state, 'sessions', `${id}.json`), 'utf8')).fake.trustedCwd, fs.realpathSync(box.dirs.project), 'the original job keeps its own grant');
 });
+
+test('stop while a dialog is open ends the job: exit 0, within the stop bound, and no hook, shell or sleep is left behind (Q2)', async (t) => {
+  const box = createSandbox('stop-in-dialog');
+  t.after(box.cleanup);
+  const slow = writeScript(path.join(box.root, 'slow.sh'), 'sleep 20');
+  const hook = (extra = {}) => [{ hooks: [{ type: 'command', command: slow, ...extra }] }];
+  // A Stop hook that would run for 20 s if it were started after shutdown began, and a SessionEnd hook whose own timeout is 10 minutes.
+  fs.writeFileSync(path.join(box.dirs.config, 'settings.json'), JSON.stringify({ hooks: { Stop: hook(), SessionEnd: hook({ timeout: 600 }) } }));
+  const id = await startJob(box, 'approve-rm');
+  await waitState(box, id, 'blocked');
+  const started = Date.now();
+  const stopped = await box.run(['stop', id]);
+  assert.equal(stopped.code, 0, stopped.stderr);
+  assert.ok(Date.now() - started < 4500, `stop took ${Date.now() - started} ms: the SessionEnd cap is 1.5 s`);
+  assert.deepEqual(box.leftovers().map((p) => p.cmdline), [], 'no worker, hook shell or sleep remains');
+  const runs = readJsonl(box.hookLog).filter((h) => h.job === id).map((h) => h.event);
+  assert.equal(runs.includes('Stop'), false, 'the Stop hook never started: the turn was cancelled');
+  assert.equal(runs.at(-1), 'SessionEnd');
+  assert.equal((await rowOf(box, id)).state, 'stopped');
+});

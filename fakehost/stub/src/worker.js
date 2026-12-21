@@ -132,13 +132,14 @@ async function runWorker(config, id, env = process.env) {
     setState,
     emit,
     sleep,
+    abortSignal: abort.signal,
     timeScale: config.timeScale,
     transcript: () => transcript,
     fire: (event, payload, opts) => hooks.fire(event, payload, opts),
     recordReceived: (text) => fs.appendFileSync(config.receivedFile, `${text}\n`),
   });
 
-  const fireLifecycle = (event, fields) => hooks.fire(event, buildPayload(event, session, transcript.file, undefined, fields), { timeoutS: SESSION_END_TIMEOUT_S });
+  const lifecyclePayload = (event, fields) => buildPayload(event, session, transcript.file, undefined, fields);
 
   /** `/rename`, `/cd` and `/compact`: handled by the job itself, never by a model. */
   function localCommand(text) {
@@ -203,7 +204,7 @@ async function runWorker(config, id, env = process.env) {
   function shutdown(reason) {
     if (stopping) return;
     stopping = reason;
-    abort.abort();
+    abort.abort(new Stopped('stopped'));
     dialogs.cancel();
     hooks.abortAll();
     inbox.close();
@@ -215,7 +216,7 @@ async function runWorker(config, id, env = process.env) {
 
   try {
     setRecord(() => ({ pid: process.pid, state: 'working', waitingFor: undefined }));
-    await fireLifecycle('SessionStart', { source: session.fake && session.fake.resumed ? 'resume' : 'startup' });
+    await hooks.fire('SessionStart', lifecyclePayload('SessionStart', { source: session.fake && session.fake.resumed ? 'resume' : 'startup' }), { timeoutS: SESSION_END_TIMEOUT_S });
     const first = session.fake && session.fake.prompt;
     if (first) await handlePrompt(first);
     else setState('done');
@@ -225,7 +226,7 @@ async function runWorker(config, id, env = process.env) {
   } finally {
     clearTimeout(lifetime);
     hooks.abortAll();
-    await fireLifecycle('SessionEnd', { reason: 'other', promptId: engine.lastPromptId() });
+    await hooks.fireFinal('SessionEnd', lifecyclePayload('SessionEnd', { reason: 'other', promptId: engine.lastPromptId() }), { capS: SESSION_END_TIMEOUT_S });
     await hooks.settle();
     setRecord(() => ({ pid: undefined, waitingFor: undefined, state: stopping === 'lifetime' ? 'done' : 'stopped' }));
     await server.close();

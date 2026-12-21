@@ -13,6 +13,7 @@ const { spawn } = require('child_process');
 const { MS_PER_S } = require('../../lib/wait');
 
 const DEFAULT_TIMEOUT_S = 600;
+const MAX_HOOK_TIMEOUT_S = 24 * 60 * 60;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
 const MAX_SETTINGS_BYTES = 1024 * 1024;
 const KILL_GRACE_MS = 200;
@@ -48,6 +49,11 @@ function loadHookConfig(configDir, cwd, { projectTrusted = false } = {}) {
   const user = hooksOfFile(path.join(configDir, 'settings.json'));
   const project = [path.join(cwd, '.claude', 'settings.json'), path.join(cwd, '.claude', 'settings.local.json')].flatMap(hooksOfFile);
   return projectTrusted ? { entries: [...user, ...project], skipped: 0 } : { entries: user, skipped: project.length };
+}
+
+/** A hook's `timeout` in seconds when it is a finite number above 0 and at most one day; anything else is undefined (the default applies). */
+function validTimeout(raw) {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 && raw <= MAX_HOOK_TIMEOUT_S ? raw : undefined;
 }
 
 /** Whether `matcher` selects `toolName`: empty or `*` all; letters, digits and `| ,` an exact list; anything else a regular expression. */
@@ -135,22 +141,29 @@ function combine(decisions) {
 }
 
 /**
- * `fire(event, payload, {toolName, timeoutS})` runs every matching hook (a hook's own `timeout` wins over `timeoutS`) and resolves `{ran, decision, results}`.
- * `entries` come from `loadHookConfig`; `log(line)` receives one JSON-serialisable record per hook run (payload hash, never the payload).
+ * `fire(event, payload, {toolName, timeoutS})` runs every matching hook (a valid own `timeout` wins over `timeoutS`) and resolves
+ * `{ran, decision, results}`. After `abortAll()` it runs nothing and resolves `{ran: 0}`: a session that is stopping starts no hook.
+ * `fireFinal(event, payload, {capS})` is the one exception, for SessionEnd: it still runs, and no hook runs longer than `capS`,
+ * whatever its own `timeout` says. `entries` come from `loadHookConfig`; `log(line)` receives one JSON-serialisable record per
+ * hook run (payload hash, never the payload).
  */
 function createHooks({ entries, cwd, env, log, defaultTimeoutS = DEFAULT_TIMEOUT_S }) {
   const background = new Set();
   const live = new Set();
+  let closed = false;
 
-  async function fire(event, payload, { toolName, timeoutS } = {}) {
+  async function execute(event, payload, { toolName, timeoutS, capS } = {}) {
     const text = JSON.stringify(payload);
     const sha256 = crypto.createHash('sha256').update(text).digest('hex');
     const chosen = entries.filter((e) => e.event === event && matches(e.matcher, toolName));
     const runOne = async (hook) => {
-      const result = await runCommand(hook, text, { cwd, env, timeoutS: hook.timeout || timeoutS || defaultTimeoutS }, live);
+      const own = validTimeout(hook.timeout);
+      const wanted = own ?? timeoutS ?? defaultTimeoutS;
+      const result = await runCommand(hook, text, { cwd, env, timeoutS: capS === undefined ? wanted : Math.min(wanted, capS) }, live);
       const decision = hook.async ? undefined : interpret(event, result);
       log({
         event, tool: toolName, command: hook.command, exitCode: result.exitCode, timedOut: result.timedOut, durationMs: result.durationMs, async: Boolean(hook.async), payloadSha256: sha256, decision: decision && decision.behavior,
+        ...(hook.timeout !== undefined && own === undefined ? { timeoutIgnored: String(hook.timeout) } : {}),
       });
       return { hook, result, decision };
     };
@@ -163,11 +176,15 @@ function createHooks({ entries, cwd, env, log, defaultTimeoutS = DEFAULT_TIMEOUT
     return { ran: chosen.length, decision: combine(results.map((r) => r.decision)), results };
   }
 
+  const fire = (event, payload, options) => (closed ? Promise.resolve({ ran: 0, decision: undefined, results: [] }) : execute(event, payload, options));
+  const fireFinal = (event, payload, { capS }) => execute(event, payload, { capS });
+
   /** Resolves when every async hook started so far has ended (a worker waits for them before it exits). */
   const settle = () => Promise.all([...background]);
 
-  /** Kills every hook still running, with its process group (the session is stopping). */
+  /** Kills every hook still running, with its process group, and refuses new ones (the session is stopping). */
   function abortAll() {
+    closed = true;
     for (const child of live) {
       try {
         process.kill(-child.pid, 'SIGKILL');
@@ -177,7 +194,7 @@ function createHooks({ entries, cwd, env, log, defaultTimeoutS = DEFAULT_TIMEOUT
     }
   }
 
-  return { fire, settle, abortAll };
+  return { fire, fireFinal, settle, abortAll };
 }
 
-module.exports = { loadHookConfig, hooksOfFile, matches, createHooks, interpret, combine, runCommand };
+module.exports = { validTimeout, MAX_HOOK_TIMEOUT_S, loadHookConfig, hooksOfFile, matches, createHooks, interpret, combine, runCommand };

@@ -155,3 +155,51 @@ test('async hooks do not block and never decide; settle waits for them; abortAll
   const result = await running;
   assert.equal(result.results[0].result.exitCode === 0, false, 'the hook did not finish normally');
 });
+
+const { validTimeout, MAX_HOOK_TIMEOUT_S } = require('../src/hooks');
+
+test('validTimeout: a finite number above 0 and at most a day; everything else is ignored (Q8)', () => {
+  for (const good of [0.2, 1, 1.5, 600, MAX_HOOK_TIMEOUT_S]) assert.equal(validTimeout(good), good, String(good));
+  for (const bad of ['abc', '5', -1, 0, NaN, Infinity, -Infinity, 3e6, MAX_HOOK_TIMEOUT_S + 1, null, undefined, {}, [], true]) assert.equal(validTimeout(bad), undefined, String(bad));
+});
+
+test('a hook with an invalid timeout runs under the default and the log says its timeout was ignored (Q8)', async () => {
+  const log = [];
+  const entries = ['abc', -1, 3e6].map((timeout) => ({ event: 'Stop', hook: { command: '/bin/sh', args: ['-c', 'exit 0'], timeout } }));
+  const hooks = createHooks({ entries, cwd: process.cwd(), env: { PATH: process.env.PATH }, log: (l) => log.push(l), defaultTimeoutS: 5 });
+  await hooks.fire('Stop', {}, {});
+  assert.deepEqual(log.map((l) => [l.timedOut, l.exitCode, l.timeoutIgnored]).sort((a, b) => a[2].localeCompare(b[2])), [[false, 0, '-1'], [false, 0, '3000000'], [false, 0, 'abc']], 'none was killed at once, as setTimeout does with an overflowing value');
+});
+
+const slowEntry = (event, extra = {}) => ({ event, hook: { command: '/bin/sh', args: ['-c', 'sleep 30'], ...extra } });
+
+test('after abortAll no hook starts: fire runs nothing and resolves at once (Q2)', async () => {
+  const log = [];
+  const hooks = createHooks({ entries: [slowEntry('Stop')], cwd: process.cwd(), env: { PATH: process.env.PATH }, log: (l) => log.push(l) });
+  hooks.abortAll();
+  const started = Date.now();
+  assert.deepEqual(await hooks.fire('Stop', {}, {}), { ran: 0, decision: undefined, results: [] });
+  assert.ok(Date.now() - started < 500);
+  assert.deepEqual(log, []);
+});
+
+test('fireFinal still runs after abortAll but no hook runs longer than the cap, whatever its own timeout says (Q2)', async () => {
+  const log = [];
+  const entries = [slowEntry('SessionEnd', { timeout: 600 }), slowEntry('SessionEnd')];
+  const hooks = createHooks({ entries, cwd: process.cwd(), env: { PATH: process.env.PATH }, log: (l) => log.push(l) });
+  hooks.abortAll();
+  const started = Date.now();
+  const fired = await hooks.fireFinal('SessionEnd', {}, { capS: 0.3 });
+  assert.equal(fired.ran, 2);
+  assert.ok(Date.now() - started < 3000, 'both were cut at 0.3 s, not at 600 s or the 600 s default');
+  assert.deepEqual(log.map((l) => l.timedOut), [true, true]);
+});
+
+test('a cap never lengthens a shorter hook timeout', async () => {
+  const log = [];
+  const hooks = createHooks({ entries: [slowEntry('SessionEnd', { timeout: 0.2 })], cwd: process.cwd(), env: { PATH: process.env.PATH }, log: (l) => log.push(l) });
+  const started = Date.now();
+  await hooks.fireFinal('SessionEnd', {}, { capS: 30 });
+  assert.ok(Date.now() - started < 2500);
+  assert.equal(log[0].timedOut, true);
+});
