@@ -1,1 +1,14 @@
-/* Lib styles system-15, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-15: code theme picker (SC-99) and its live preview. Tokens only; the preview scopes the --fam-code-* custom properties of the previewed theme to itself. */
+.sc99 { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.sc99__preview { flex: none; margin: var(--fam-space-2) var(--fam-pad) 0; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); overflow: hidden; background: var(--fam-code-bg); color: var(--fam-code-punct); }
+.sc99__head { display: flex; align-items: center; gap: var(--fam-space-2); padding: var(--fam-space-1) var(--fam-space-3); font-size: var(--fam-text-xs); color: var(--fam-code-muted, var(--fam-code-comment)); border-bottom: 1px solid var(--fam-border); }
+.sc99__name { font-weight: 600; color: var(--fam-code-punct); }
+.sc99__mode { margin-inline-start: auto; }
+.sc99__note { padding: var(--fam-space-1) var(--fam-space-3); font-size: var(--fam-text-xs); color: var(--fam-code-muted, var(--fam-code-comment)); }
+.sc99__preview .fam-tx-code { margin: 0; border: 0; border-radius: 0; background: none; }
+.sc99__preview .fam-tx-pre { padding: var(--fam-space-1) var(--fam-space-3); white-space: pre; overflow-x: hidden; }
+.sc99__preview .fam-tx-diff { margin: 0; border: 0; border-radius: 0; }
+.sc99__preview .fam-tx-diff-head { display: none; }
+.sc99__swatch { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--fam-radius-sm); border: 1px solid var(--fam-border); background: var(--sc99-bg); }
+.sc99__swatch i { display: block; width: 6px; height: 12px; border-radius: 1px; }
+.sc99 .fam-picker { flex: 1 1 auto; min-height: 0; }

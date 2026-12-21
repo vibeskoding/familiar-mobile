@@ -10,7 +10,7 @@
 .files-log-warn { color: var(--fam-term-yellow); font-weight: 600; }
 .files-line--diff-add { background: var(--fam-code-diff-add); }
 .files-line--diff-del { background: var(--fam-code-diff-remove); }
-.files-line--diff-hunk { background: var(--fam-surface-2); font-weight: 600; }
+.files-line--diff-hunk { background: var(--fam-code-hover, var(--fam-surface-2)); font-weight: 600; }
 .files-line--diff-add .files-tok-string, .files-line--diff-del .files-tok-keyword, .files-line--diff-hunk .files-tok-heading { color: var(--fam-code-punct); }
 .files-ansi-fg-0 { color: var(--fam-term-black); }
 .files-ansi-bg-0 { background: var(--fam-term-black); }

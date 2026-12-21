@@ -1,4 +1,141 @@
+/*
+ * system-15: code colour themes (owner: frontend, owner feedback 2026-12-22). The data is Fam.codeThemes (system-14, generated from tm-themes).
+ *   Fam.lib.system.codeTheme.families()          -> [{id, name, variants: [variant], modes: ['light','dark']}]
+ *   Fam.lib.system.codeTheme.variant(id)         -> variant {id, family, name, mode, bg, text, keyword, ..., adjusted?}
+ *   Fam.lib.system.codeTheme.state()             -> {family, follow, variant}   (settings.codeTheme, settings.codeThemeFollow, settings.codeThemeVariant)
+ *   Fam.lib.system.codeTheme.resolve(state?, mode?) -> the variant painted now: follow = the family's variant for the app mode (light or dark), else the fixed one
+ *   Fam.lib.system.codeTheme.setFamily(id) / setVariant(id) / setFollow(bool)
+ *   Fam.lib.system.codeTheme.label()             -> "GitHub" / "Dracula (fixed)"  (Settings value, viewer menu hint)
+ *   Fam.lib.system.codeTheme.styleFor(variant)   -> inline style text of the --fam-code-* custom properties (the picker preview scopes them to itself)
+ *   Fam.lib.system.codeTheme.contrast(a, b)      -> WCAG contrast ratio of two #rrggbb colours
+ *   Fam.lib.system.codeTheme.apply()             -> writes <style id="fam-code-theme">; the default look (VS Code Light+/Dark+ for the app mode) writes nothing
+ * Pairing: the first variant of each mode in a family's list is the one "follow app light and dark" uses; a family with one mode keeps it in both app modes.
+ * Complexity: resolve and apply are O(variants of one family); apply runs on a setting or app theme change only.
+ */
 (function (Fam) {
   'use strict';
-  // Unclaimed lib slot system-15. Claim it from proto-shell, then expose Fam.lib.system.<name>.
+  Fam.lib = Fam.lib || {};
+  Fam.lib.system = Fam.lib.system || {};
+
+  const data = Fam.codeThemes;
+  const STYLE_ID = 'fam-code-theme';
+  const DEFAULT_FAMILY = 'vscode';
+  const DEFAULT_VARIANT = 'dark-plus';
+  const DEFAULT_LOOK = Object.freeze({ light: 'light-plus', dark: 'dark-plus' });
+  const PATH = Object.freeze({ family: 'settings.codeTheme', follow: 'settings.codeThemeFollow', variant: 'settings.codeThemeVariant' });
+  const VARS = Object.freeze({
+    bg: '--fam-code-bg', text: '--fam-code-punct', keyword: '--fam-code-keyword', control: '--fam-code-control', string: '--fam-code-string', number: '--fam-code-number',
+    comment: '--fam-code-comment', function: '--fam-code-function', type: '--fam-code-type', variable: '--fam-code-variable', tag: '--fam-code-tag', attribute: '--fam-code-attribute',
+    diffAdd: '--fam-code-diff-add', diffRemove: '--fam-code-diff-remove', diffAddWord: '--fam-code-diff-add-word', diffRemoveWord: '--fam-code-diff-remove-word',
+  });
+  const HOVER_VAR = '--fam-code-hover'; // a row hover, a hunk header: the text colour at 10 % over the code background
+  const MUTED_VAR = '--fam-code-muted'; // line numbers and labels that sit on the code background: the comment colour, already at the 4.5:1 gate
+  const SAMPLE_CODE = 'async function login(user: User) {\n  // retry once when slow\n  return api.post("/login", { id: user.id, tries: 2 });\n}';
+  const SAMPLE_DIFF = '--- a/src/login.ts\n+++ b/src/login.ts\n@@ -1,2 +1,2 @@\n-const wait = 200;\n+const wait = 500;';
+
+  const families = data.families.map((f) => Object.freeze({
+    id: f.id, name: f.name, variants: f.variants.map((id) => data.variants[id]),
+    modes: Array.from(new Set(f.variants.map((id) => data.variants[id].mode))),
+  }));
+  const familyById = new Map(families.map((f) => [f.id, f]));
+
+  const get = (path) => Fam.store.get(path);
+  const appMode = () => {
+    const t = Fam.layout && Fam.layout.get && Fam.layout.get().theme;
+    return t === 'dark' || t === 'light' ? t : (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  };
+
+  function state() {
+    const family = familyById.has(get(PATH.family)) ? get(PATH.family) : DEFAULT_FAMILY;
+    const variant = data.variants[get(PATH.variant)] ? get(PATH.variant) : DEFAULT_VARIANT;
+    return { family, follow: get(PATH.follow) !== false, variant };
+  }
+
+  function resolve(st, mode) {
+    const s = st || state();
+    const m = mode || appMode();
+    if (!s.follow) return data.variants[s.variant];
+    const fam = familyById.get(s.family);
+    return fam.variants.find((v) => v.mode === m) || fam.variants[0];
+  }
+
+  const isDefaultLook = (variant, mode) => variant.id === DEFAULT_LOOK[mode];
+
+  function declarations(variant) {
+    const decl = Object.keys(VARS).map((role) => VARS[role] + ':' + variant[role]);
+    decl.push(MUTED_VAR + ':' + variant.comment, HOVER_VAR + ':color-mix(in srgb,' + variant.text + ' 10%,' + variant.bg + ')');
+    return decl.join(';');
+  }
+
+  let lastKey = null;
+  function apply() {
+    const mode = appMode();
+    const variant = resolve(state(), mode);
+    const key = variant.id + '|' + mode;
+    if (key === lastKey) return;
+    lastKey = key;
+    let el = document.getElementById(STYLE_ID);
+    if (isDefaultLook(variant, mode)) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('style'); el.id = STYLE_ID; document.head.append(el); }
+    // Higher specificity than the [data-theme] blocks of tokens.css, so the picked theme wins in both app modes.
+    el.textContent = ':root[data-theme],.fam-app[data-theme]{' + declarations(variant) + '}';
+  }
+
+  function setFamily(id) {
+    if (!familyById.has(id)) return false;
+    Fam.store.set(PATH.family, id);
+    Fam.store.set(PATH.follow, true);
+    apply();
+    return true;
+  }
+
+  function setVariant(id) {
+    const v = data.variants[id];
+    if (!v) return false;
+    Fam.store.set(PATH.variant, id);
+    Fam.store.set(PATH.family, v.family);
+    Fam.store.set(PATH.follow, false);
+    apply();
+    return true;
+  }
+
+  function setFollow(on) {
+    const cur = resolve();
+    if (on) Fam.store.set(PATH.family, cur.family);
+    else Fam.store.set(PATH.variant, cur.id);
+    Fam.store.set(PATH.follow, Boolean(on));
+    apply();
+  }
+
+  function label() {
+    const s = state();
+    const cur = resolve(s);
+    return s.follow ? familyById.get(s.family).name : cur.name + ' (fixed)';
+  }
+
+  // WCAG 2.x contrast ratio of two opaque #rrggbb colours.
+  function luminance(hex) {
+    const channel = (i) => { const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+  }
+  function contrast(a, b) {
+    const la = luminance(a);
+    const lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  const bootApply = () => {
+    ['family', 'follow', 'variant'].forEach((k) => Fam.store.subscribe(PATH[k], () => { lastKey = null; apply(); }));
+    Fam.layout.subscribe(apply);
+    Fam.bus.on('app:reset', () => { lastKey = null; apply(); });
+    apply();
+  };
+  Fam.onBootHooks = Fam.onBootHooks || [];
+  Fam.onBootHooks.push(bootApply);
+
+  Fam.lib.system.codeTheme = {
+    PATH, SAMPLE_CODE, SAMPLE_DIFF, MIN_CONTRAST: data.source.minContrast,
+    families: () => families, family: (id) => familyById.get(id) || null, variant: (id) => data.variants[id] || null, state, resolve, setFamily, setVariant, setFollow, label, apply,
+    styleFor: declarations, contrast,
+  };
 }(window.Fam = window.Fam || {}));

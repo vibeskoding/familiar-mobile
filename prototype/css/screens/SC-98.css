@@ -54,7 +54,7 @@
 [data-screen="SC-98"] .sc98-agent[data-status="queued"] .sc98-agent__label { color: var(--fam-fg-muted); }
 
 /* result: mono block, wraps, never its own scroller */
-[data-screen="SC-98"] .sc98-result { margin: 0 var(--fam-pad) var(--fam-space-2); padding: var(--fam-space-2) var(--fam-space-3); border-radius: var(--fam-radius-m); background: var(--fam-code-bg); color: var(--fam-fg); font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); line-height: var(--fam-leading); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+[data-screen="SC-98"] .sc98-result { margin: 0 var(--fam-pad) var(--fam-space-2); padding: var(--fam-space-2) var(--fam-space-3); border-radius: var(--fam-radius-m); background: var(--fam-code-bg); color: var(--fam-code-punct, var(--fam-fg)); font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); line-height: var(--fam-leading); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 [data-screen="SC-98"] .sc98-result:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 1px; }
 
 /* actions */
