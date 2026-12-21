@@ -10,6 +10,7 @@ const { validateAgentRow, validateHookPayload, validateTranscriptRow } = require
 const { createSandbox, readJsonl, waitFor, writeScript } = require('./support');
 
 const ANSWER_ALLOW = '1';
+const lines = (text) => text.split('\n').filter(Boolean);
 const ANSWER_DENY = 'n';
 
 /** Settings with one hook per event that records its payload and optionally prints a decision. */
@@ -403,7 +404,7 @@ test('seeded rows (written by hand, interactive and background) are listed as re
 /** A hook that creates `marker` when it runs, written into `<folder>/.claude/settings.json` (a project's own settings). */
 function projectHook(box, folder, name) {
   const marker = path.join(box.root, `${name}-ran`);
-  const script = writeScript(path.join(box.root, 'hooks', `${name}.sh`), `touch "${marker}"`);
+  const script = writeScript(path.join(box.root, 'hooks', `${name}.sh`), `echo ran >> "${marker}"`);
   fs.mkdirSync(path.join(folder, '.claude'), { recursive: true });
   fs.writeFileSync(path.join(folder, '.claude', 'settings.json'), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: script }] }] } }));
   return marker;
@@ -494,12 +495,25 @@ test('trust granted by a scenario belongs to the folder the session started in: 
   const record = JSON.parse(fs.readFileSync(path.join(box.dirs.state, 'sessions', `${moved.id}.json`), 'utf8'));
   assert.equal(record.fake.trustedCwd, undefined);
   assert.equal(JSON.parse(fs.readFileSync(path.join(box.dirs.state, 'sessions', `${id}.json`), 'utf8')).fake.trustedCwd, fs.realpathSync(box.dirs.project));
-  await box.run(['respawn', moved.id], { env: { ...env, FAKE_CLAUDE_SCENARIO: 'trusting' } });
-  await waitState(box, moved.id, 'done');
-  assert.equal(fs.existsSync(away), false, 'a respawn keeps the grant a job has and never makes one, so it cannot launder an untrusted folder');
-  await box.run(['respawn', id], { env });
-  await waitState(box, id, 'done');
+  const runsOf = (marker) => (fs.existsSync(marker) ? lines(fs.readFileSync(marker, 'utf8')).length : 0);
+  const pidOf = async (jobId) => (await rowOf(box, jobId)).pid;
+  const stopThenRespawn = async (jobId) => {
+    const before = await pidOf(jobId);
+    assert.equal((await box.run(['respawn', jobId], { env })).code, 1, 'a running job cannot be respawned: the refusal is what the old test mistook for a respawn');
+    assert.equal((await box.run(['stop', jobId])).code, 0);
+    const respawned = await box.run(['respawn', jobId], { env });
+    assert.equal(respawned.code, 0, respawned.stderr);
+    const row = await waitFor(async () => { const r = await rowOf(box, jobId); return r && r.pid && r.pid !== before && r.state === 'done' ? r : false; }, { what: `job ${jobId} running under a new pid` });
+    assert.notEqual(row.pid, before);
+  };
+  assert.equal(runsOf(home), 1);
+  await stopThenRespawn(moved.id);
+  assert.equal(runsOf(away), 0, 'a respawn keeps the grant a job has and never makes one, so it cannot launder an untrusted folder');
+  assert.equal(readJsonl(box.hookLog).filter((h) => h.job === moved.id && h.skippedProjectHooks).length, 2, 'the respawned job skipped the hook again');
+  await stopThenRespawn(id);
+  await waitFor(() => runsOf(home) === 2, { what: 'the home hook to run a second time for the original job' });
   assert.equal(JSON.parse(fs.readFileSync(path.join(box.dirs.state, 'sessions', `${id}.json`), 'utf8')).fake.trustedCwd, fs.realpathSync(box.dirs.project), 'the original job keeps its own grant');
+  assert.equal(runsOf(away), 0);
 });
 
 test('stop while a dialog is open ends the job: exit 0, within the stop bound, and no hook, shell or sleep is left behind (Q2)', async (t) => {
