@@ -104,3 +104,46 @@ test('closing the server removes the socket file and ends the clients', async ()
   await closed;
   assert.equal(fs.existsSync(path.join(dir, NAME)), false);
 });
+
+test('the directory descriptor of a connection is closed exactly once, even when the socket fails after it connected (Q7)', async (t) => {
+  const dir = path.join(scratchDir('ipc-fd'), 'run');
+  // A server that drops every connection at once: the client connects, writes into the closed peer and its socket emits `error` (EPIPE).
+  const { fd, address } = ipc.openPrivateDir(dir);
+  const raw = require('net').createServer((s) => s.destroy());
+  await new Promise((resolve) => raw.listen(address('reset.sock'), resolve));
+  fs.closeSync(fd);
+  t.after(() => new Promise((resolve) => raw.close(resolve)));
+  const events = [];
+  const { openSync, closeSync } = fs;
+  fs.openSync = (...args) => { const opened = openSync(...args); events.push(['open', opened]); return opened; };
+  fs.closeSync = (descriptor) => { events.push(['close', descriptor]); return closeSync(descriptor); };
+  try {
+    for (let i = 0; i < 20; i += 1) {
+      const client = await ipc.connect({ dir, name: 'reset.sock' }).catch(() => null);
+      if (client) {
+        client.send({ t: 'x' });
+        client.send({ t: 'y' });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  } finally {
+    fs.openSync = openSync;
+    fs.closeSync = closeSync;
+  }
+  assert.ok(events.length >= 40, 'twenty connections opened and closed a descriptor each');
+  const open = new Set();
+  for (const [kind, descriptor] of events) {
+    if (kind === 'open') open.add(descriptor);
+    else {
+      assert.ok(open.has(descriptor), `descriptor ${descriptor} was closed twice (or closed without being opened by this test)`);
+      open.delete(descriptor);
+    }
+  }
+});
+
+test('the stub refuses a platform other than Linux, where the socket cannot be bound without a check-to-use gap (S2)', () => {
+  assert.throws(() => ipc.openPrivateDir(path.join(scratchDir('ipc-platform'), 'run'), undefined, 'darwin'), ipc.UnsupportedPlatform);
+  assert.throws(() => ipc.openPrivateDir(path.join(scratchDir('ipc-platform'), 'run'), undefined, 'win32'), /Linux/);
+  const { fd } = ipc.openPrivateDir(path.join(scratchDir('ipc-platform'), 'run'), undefined, 'linux');
+  fs.closeSync(fd);
+});

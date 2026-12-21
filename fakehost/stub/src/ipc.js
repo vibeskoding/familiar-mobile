@@ -7,9 +7,10 @@
 // directory is opened, also when it already exists; the socket file itself is mode 0600. Any other local user is stopped by
 // the directory before it ever reaches the socket.
 //
-// Path length: a socket path is limited to about 107 bytes, which a deep working tree exceeds. On Linux the directory is opened
-// first (that open is the ownership check, so there is no race between check and use) and the socket is addressed through
-// /proc/self/fd/<fd>/<name>, which is short. Elsewhere the plain path is used.
+// Path length and races: a socket path is limited to about 107 bytes, which a deep working tree exceeds, and checking a directory
+// and then binding by path leaves a gap in which the directory could be replaced. The directory is therefore opened first (that
+// open is the ownership check) and the socket is addressed through /proc/self/fd/<fd>/<name>: short, and bound to the checked
+// directory. This needs Linux; the stub refuses to run on another system rather than bind by path.
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
@@ -22,12 +23,15 @@ const GROUP_AND_OTHER_BITS = 0o077;
 const OPEN_DIRECTORY = fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
 
 class UnsafeSocketDir extends Error {}
+class UnsupportedPlatform extends Error {}
 
 /**
  * Creates `dir` (0700) when missing, opens it without following a symlink and verifies it. Returns `{fd, address(name)}`; the
- * caller closes `fd` once the socket call is done. Throws UnsafeSocketDir when the directory is not private to `uid`.
+ * caller closes `fd` once the socket call is done. Throws UnsafeSocketDir when the directory is not private to `uid`, and
+ * UnsupportedPlatform when `platform` is not Linux.
  */
-function openPrivateDir(dir, uid = process.getuid()) {
+function openPrivateDir(dir, uid = process.getuid(), platform = process.platform) {
+  if (platform !== 'linux') throw new UnsupportedPlatform(`the fake claude needs Linux (it binds sockets through /proc/self/fd), not ${platform}`);
   fs.mkdirSync(dir, { recursive: true, mode: DIR_MODE });
   let fd;
   try {
@@ -44,7 +48,7 @@ function openPrivateDir(dir, uid = process.getuid()) {
     fs.closeSync(fd);
     throw new UnsafeSocketDir(`${dir} has mode ${(stat.mode & 0o777).toString(8)}; it must allow no group or other access`);
   }
-  const address = (name) => (process.platform === 'linux' ? `/proc/self/fd/${fd}/${name}` : path.join(dir, name));
+  const address = (name) => `/proc/self/fd/${fd}/${name}`;
   return { fd, address };
 }
 
@@ -149,13 +153,12 @@ function connect({ dir, name }, uid) {
     }
     const socket = net.connect(opened.address(name));
     const handlers = { message: [], close: [] };
+    let released = false;
     const release = () => {
+      if (released) return; // a socket error after `connect` must not close a descriptor number that has been reused since
+      released = true;
       clearTimeout(timer);
-      try {
-        fs.closeSync(opened.fd);
-      } catch {
-        // Already released.
-      }
+      fs.closeSync(opened.fd);
     };
     const timer = setTimeout(() => {
       socket.destroy();
@@ -176,4 +179,4 @@ function connect({ dir, name }, uid) {
   });
 }
 
-module.exports = { listen, connect, createReader, openPrivateDir, UnsafeSocketDir, MAX_LINE_BYTES };
+module.exports = { listen, connect, createReader, openPrivateDir, UnsafeSocketDir, UnsupportedPlatform, MAX_LINE_BYTES };
