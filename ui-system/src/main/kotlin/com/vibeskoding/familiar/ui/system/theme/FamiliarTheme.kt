@@ -11,12 +11,15 @@ import com.vibeskoding.familiar.core.design.Themes
 private val LocalPalette = staticCompositionLocalOf { Themes.light }
 
 /**
- * Provides the Familiar theme to [content]. The palette is the measured token data from `shared-core`; this function
+ * Provides the Familiar theme to [content]. The [palette] is the measured token data from `shared-core`; this function
  * only binds it to Compose. Screens read colours through [FamiliarTheme.palette] and never define a value of their own.
  */
 @Composable
-fun FamiliarTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalPalette provides if (dark) Themes.dark else Themes.light, content = content)
+fun FamiliarTheme(
+    palette: Palette = if (isSystemInDarkTheme()) Themes.dark else Themes.light,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalPalette provides palette, content = content)
 }
 
 /** Accessors for the current theme, in the style of `MaterialTheme`. */
