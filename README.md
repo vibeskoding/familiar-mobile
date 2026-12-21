@@ -9,6 +9,32 @@
 
 Familiar for Mobile will let you check on your agent sessions from your phone and get told when one needs your input.
 
+## Building
+
+The build is Gradle (wrapper pinned by distribution checksum), Kotlin 2.5.0 and Android Gradle Plugin 9.5.3. Versions live
+in `gradle/libs.versions.toml`; every dependency is checksum-verified (`gradle/verification-metadata.xml`).
+
+| Need | Value |
+|---|---|
+| JDK | 21 (`JAVA_HOME`) |
+| Android SDK | `ANDROID_HOME`, platform 37.1, build-tools 36.0.0 |
+
+```sh
+nice -n 10 ./gradlew --max-workers=4 build   # compile, unit tests, every gate below
+```
+
+| Task | What it checks |
+|---|---|
+| `compileCommonMainKotlinMetadata` (in `build`) | `shared-*` code has no `java.*` or `android.*` import (TE-01) |
+| `staticAnalysis` per module | detekt with type resolution, zero findings (TE-119) |
+| `cpdCheck` | no duplicated Kotlin block of 50 tokens or more (TE-119) |
+| `:ui-system:composeStabilityCheck` | no unstable parameter on a `*Screen` composable (TE-119) |
+| `:architecture-test:test` | layer direction, pattern skeleton, identifier rule, design tokens, brand guard (TE-02, TE-03, TE-05, TE-121, TE-165) |
+| `tools/gates/verify-seeds.sh` | every gate rejects its seeded violation from `gate-seeds/` |
+
+Modules: `shared-core`, `shared-host` and `adapter-claudecode` (Kotlin Multiplatform, no Android or JVM API in
+`commonMain`), `ui-system` (Compose design system), `androidApp`, and `architecture-test`. Decisions: `docs/decisions/`.
+
 ## The Familiar family
 
 | Repository | What it is | Status |
