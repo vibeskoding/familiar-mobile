@@ -295,7 +295,7 @@
       }
       const b = h('button', {
         type: 'button', role: item.checked === undefined ? 'menuitem' : 'menuitemradio', class: ['fam-menu__item', item.danger ? 'is-danger' : ''],
-        disabled: Boolean(item.disabled), 'aria-checked': item.checked === undefined ? null : String(Boolean(item.checked)),
+        dataset: { tone: item.tone || null }, disabled: Boolean(item.disabled), 'aria-checked': item.checked === undefined ? null : String(Boolean(item.checked)),
         on: { click: () => { onPick(item); if (item.onClick) item.onClick(); } },
       }, lead(item), h('span', { class: 'fam-menu__label' }, item.label), inline && item.hint ? h('span', { class: 'fam-menu__hint' }, item.hint) : null,
       item.value !== undefined && item.value !== null ? h('span', { class: 'fam-menu__value' }, item.value) : null,

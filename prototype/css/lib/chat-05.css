@@ -37,3 +37,11 @@
 .chat05-details { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fam-space-2) var(--fam-space-4); margin: 0; }
 .chat05-details dt { color: var(--fam-fg-muted); }
 .chat05-details dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Version drift: no icon in the bar; a small dot on the more button while the "Newer claude version" row is in its menu. */
+.chat05-toggle[data-attention="true"]::before {
+  content: ""; position: absolute; top: 0.375rem; inset-inline-end: 0.375rem; width: 0.4375rem; height: 0.4375rem; border-radius: 50%;
+  background: var(--fam-warning); box-shadow: 0 0 0 1.5px var(--fam-bg);
+}
+.chat05-folders { margin: 0; padding: 0; list-style: none; }
+.chat05-folders__tag { color: var(--fam-fg-muted); }

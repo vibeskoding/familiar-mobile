@@ -10,7 +10,10 @@
  *         toggles with aria-pressed and an accent tint while their view shows; pressing again returns to Chat.
  *         On compact widths (below 600 dp) Files moves into the more menu. At font scale >= 1.5 the title may take two lines and the
  *         subtitle is hidden (it lives in the more menu under Details).
- *       More menu, in order: [Files on compact widths,] Changes, Recent output, Approval history, Details, Session actions...
+ *       More menu, in order: [Newer claude version (warning tone, only on version drift),] [Files on compact widths,] Changes, Recent output,
+ *         Approval history, Bookmarks, Details, Add folder..., [Move to current project,] Move to folder..., Session actions.... A small
+ *         warning dot sits on the more button while the drift item is there (no icon in the bar). Add folder is disabled with its reason when
+ *         the session is not live here; the two Move items are the session menu's own (same names, same rules).
  *       Pane mode (SC-16/17 from 840 dp, in the support pane): a 40 dp header with `paneIcon` + `paneTitle`
  *         (the router already draws the close button). The screen must not touch title, subtitle or actions.
  *       Answers the shell's bus events 'session:toggle-terminal' (Ctrl+`) and 'session:toggle-files' (Ctrl+Shift+E):
@@ -42,8 +45,12 @@
   const LARGE_FONT_SCALE = 1.5;
   const MORE_LABEL = 'More';
   const DETAILS_LABEL = 'Details';
+  const BOOKMARKS_LABEL = 'Bookmarks';
+  const BOOKMARKS_SCREEN = 'SC-86';
   const DRIFT_TITLE = 'Newer claude version';
-  const DRIFT_ICON_PX = 16;
+  const ADD_FOLDER_LABEL = 'Add folder\u2026';
+  const ADD_FOLDER_SCREEN = 'SC-12';
+  const MOVE_ACTIONS = ['moveHere', 'moveToFolder'];
   const TESTED_RANGE = '2.5.x'; // keep in step with TESTED_CLAUDE in system-03
   const TAP_TOP_HINT = 'Tap to go to the previous turn';
   const SESSION_ACTIONS_LABEL = 'Session actions\u2026';
@@ -78,7 +85,8 @@
     const project = byId('projects', session.projectId);
     const computer = byId('computers', session.computerId);
     const place = project ? (project.alias || Fam.path.basename(project.path)) : Fam.path.basename(session.cwd || '');
-    return Fam.text.safe(place) + ' \u00b7 ' + Fam.text.safe(computer ? computer.name : 'Unknown computer') + stampOf(session);
+    const extra = Fam.lib.sessions && Fam.lib.sessions.folders ? Fam.lib.sessions.folders.of(session.id).count : 0;
+    return Fam.text.safe(place) + ' \u00b7 ' + Fam.text.safe(computer ? computer.name : 'Unknown computer') + stampOf(session) + (extra ? ' \u00b7 +' + Fam.format.count(extra, 'folder') : '');
   }
 
   function drawSessionTitle(ctx, titleEl, sessionId) {
@@ -91,25 +99,23 @@
     ctx.setSubtitle(subtitleOf(session));
   }
 
-  // Version drift (addendum O3): a 16 px warning icon right after the title; a tap opens a small popover. No banner.
-  function drawDrift(ctx, titleEl, sessionId) {
-    const textEl = titleEl.parentElement;
-    const old = textEl.querySelector('.chat05-drift');
-    if (old) old.remove();
+  // Version drift (addendum O3, moved by owner feedback 2026-12-22): no icon in the bar. The first row of the more menu, "Newer claude version"
+  // (warning tone), opens the same notice with Open Terminal; the more button carries a small dot while it applies.
+  function driftOf(sessionId) {
     const session = sessionOf(sessionId);
     const computer = session && byId('computers', session.computerId);
     const system = Fam.lib.system;
-    if (!computer || !system || !system.versionDrift || !system.versionDrift(computer.claudeVersion)) return;
-    const button = h('button', { type: 'button', class: 'chat05-drift', title: DRIFT_TITLE, aria: { label: DRIFT_TITLE } }, Fam.icon('warning', { size: DRIFT_ICON_PX }));
-    button.addEventListener('click', (e) => {
-      e.stopPropagation();
-      Fam.ui.sheet({
-        kind: 'popover', anchor: button, title: DRIFT_TITLE,
-        body: h('p', { class: 'chat05-drift__text' }, 'claude ' + Fam.text.safe(computer.claudeVersion) + ' is newer than tested (\u2264 ' + TESTED_RANGE + '). Chat may miss details; Terminal always works.'),
-        actions: [{ label: 'Open Terminal', variant: 'tonal', onClick: () => openTab(sessionId, 'terminal') }],
-      });
+    return computer && system && system.versionDrift && system.versionDrift(computer.claudeVersion) ? computer : null;
+  }
+
+  function openDriftNotice(sessionId, anchor) {
+    const computer = driftOf(sessionId);
+    if (!computer) return;
+    Fam.ui.sheet({
+      kind: 'popover', anchor, title: DRIFT_TITLE,
+      body: h('p', { class: 'chat05-drift__text' }, 'claude ' + Fam.text.safe(computer.claudeVersion) + ' is newer than tested (\u2264 ' + TESTED_RANGE + '). Chat may miss details; Terminal always works.'),
+      actions: [{ label: 'Open Terminal', variant: 'tonal', onClick: () => openTab(sessionId, 'terminal') }],
     });
-    titleEl.after(button);
   }
 
   function drawPaneTitle(ctx, titleEl, opts) {
@@ -135,31 +141,64 @@
     const project = byId('projects', session.projectId);
     const computer = byId('computers', session.computerId);
     const state = Fam.model.iconOf(session, Fam.model.workspaceFolders(session.computerId));
+    const folders = Fam.lib.sessions && Fam.lib.sessions.folders ? Fam.lib.sessions.folders.of(session.id) : null;
+    const claude = computer && computer.claudeVersion ? 'claude ' + computer.claudeVersion + (driftOf(session.id) ? ' \u00b7 newer than tested (\u2264 ' + TESTED_RANGE + ')' : '') : null;
     return [
       ['Project', project ? (project.alias || Fam.path.basename(project.path)) : '\u2014'],
       ['Computer', computer ? computer.name : '\u2014'],
-      ['Folder', session.cwd || '\u2014'],
+      folders && folders.count ? ['Folders', foldersNode(folders)] : ['Folder', session.cwd || '\u2014'],
       ['State', state.label],
+      claude ? ['Version', claude] : null,
       ['Session id', session.sessionId || session.id],
-    ];
+    ].filter(Boolean);
+  }
+
+  // The working folder first, then each added folder marked "added" (read-only: they come from the transcript, SPEC SC-15 more menu).
+  function foldersNode(folders) {
+    return h('ul', { class: 'chat05-folders' }, folders.all.map((path, i) => h('li', null, Fam.text.safe(path), i === 0 ? null : h('span', { class: 'chat05-folders__tag' }, ' added'))));
   }
 
   function openDetails(sessionId) {
     const session = sessionOf(sessionId);
     if (!session) return;
     const list = h('dl', { class: 'chat05-details' }, detailRows(session).map(([term, value]) => [
-      h('dt', null, term), h('dd', null, Fam.text.safe(String(value))),
+      h('dt', null, term), h('dd', null, typeof value === 'string' ? Fam.text.safe(value) : value),
     ]));
     Fam.ui.dialog({ title: DETAILS_LABEL, body: list, actions: [{ label: 'Close', variant: 'filled', autofocus: true }] });
   }
 
-  // Exactly: [Files when the bar is narrow,] Changes, Recent output, Approval history, Details, Session actions...
+  // The session menu's own Move items (same labels, rules and reasons as the list's long-press menu; they hide when they do not apply).
+  function moveItems(sessionId) {
+    const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
+    const model = actions && actions.sessionMenuModel ? actions.sessionMenuModel(sessionId, { section: 'chat' }) : null;
+    if (!model) return [];
+    return model.groups.reduce((all, g) => all.concat(g), []).filter((item) => MOVE_ACTIONS.includes(item.id))
+      .map((item) => ({ label: item.label, icon: item.icon, disabled: !item.enabled, hint: item.reason || undefined, onClick: () => { item.run(); } }));
+  }
+
+  // Add folder... (the CLI's /add-dir, for this session only): opens the folder picker in add mode at the session's folder.
+  function addFolderItem(sessionId) {
+    const folders = Fam.lib.sessions && Fam.lib.sessions.folders;
+    const session = sessionOf(sessionId);
+    if (!folders || !session) return [];
+    const gate = folders.availability(sessionId);
+    return [{
+      label: ADD_FOLDER_LABEL, icon: 'new-folder', disabled: !gate.ok, hint: gate.reason || undefined,
+      onClick: () => Fam.router.push(ADD_FOLDER_SCREEN, { mode: 'add', sessionId, computerId: session.computerId, path: session.cwd }),
+    }];
+  }
+
+  // Exactly: [Newer claude version,] [Files when the bar is narrow,] Changes, Recent output, Approval history, Bookmarks, Details, Add folder...,
+  // [Move to current project,] Move to folder..., Session actions...
   function openMoreMenu(sessionId, anchor, narrow) {
     const sessions = Fam.lib.sessions && Fam.lib.sessions.actions;
     const items = [];
+    if (driftOf(sessionId)) items.push({ label: DRIFT_TITLE, icon: 'warning', tone: 'warning', onClick: () => openDriftNotice(sessionId, anchor) }, { separator: true });
     if (narrow) items.push({ label: VIEWS.files.label, icon: VIEWS.files.icon, shortcut: VIEWS.files.shortcut, onClick: () => toggleView(sessionId, 'files') });
     MORE_SCREENS.forEach((m) => items.push({ label: m.label, icon: m.icon, onClick: () => Fam.router.setSupport(m.screen, { sessionId }) }));
+    items.push({ label: BOOKMARKS_LABEL, icon: 'bookmark', onClick: () => Fam.ui.open(BOOKMARKS_SCREEN, { sessionId }) });
     items.push({ label: DETAILS_LABEL, icon: 'info', onClick: () => openDetails(sessionId) });
+    items.push(...addFolderItem(sessionId), ...moveItems(sessionId));
     if (sessions) items.push({ label: SESSION_ACTIONS_LABEL, icon: 'kebab-vertical', onClick: () => sessions.openSessionMenu(sessionId, { anchor, section: 'chat' }) });
     Fam.ui.menu({ anchor, title: MORE_LABEL, items });
   }
@@ -172,6 +211,7 @@
     const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label: MORE_LABEL, size: BAR_ICON_PX, onClick: () => openMoreMenu(sessionId, more, narrow) });
     more.classList.add('chat05-toggle');
     more.dataset.view = 'more';
+    if (driftOf(sessionId)) more.dataset.attention = 'true';
     Fam.clear(host);
     host.append(toggleButton(sessionId, 'terminal', view === 'terminal'));
     if (!narrow) host.append(toggleButton(sessionId, 'files', view === 'files'));
@@ -208,9 +248,8 @@
       const pane = !primary && isWide();
       ctx.appbar.classList.toggle('chat05-bar--pane', pane);
       ctx.appbar.classList.toggle('chat05-bar--large-font', layout.fontScale >= LARGE_FONT_SCALE);
-      if (pane) { drawPaneTitle(ctx, titleEl, opts); Fam.clear(actionsEl); const stale = titleEl.parentElement.querySelector('.chat05-drift'); if (stale) stale.remove(); return; }
+      if (pane) { drawPaneTitle(ctx, titleEl, opts); Fam.clear(actionsEl); return; }
       drawSessionTitle(ctx, titleEl, sessionId);
-      drawDrift(ctx, titleEl, sessionId);
       drawActions(actionsEl, sessionId);
     }
 
