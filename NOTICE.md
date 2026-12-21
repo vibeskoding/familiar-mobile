@@ -1,0 +1,38 @@
+# Third-party notices: Familiar for Mobile
+
+Familiar for Mobile is MIT-licensed, copyright Vibeskoding. The app contains, or was built with, the third-party
+material below. Licences were checked on 2026-12-21. Not legal advice.
+
+## Shipped in the app
+
+### Material Symbols (UI icons)
+- Source: `@material-symbols/svg-400` 0.51.0, Outlined style, weight 400 (https://github.com/marella/material-symbols;
+  artwork: https://fonts.google.com/icons). Author: Google LLC.
+- Licence: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Changes: 94 icons are vendored as Android vector drawables (`ui-system/src/main/res/drawable/ic_*.xml`); the path data is
+  unchanged, wrapped in one `group` that moves the Material coordinate origin. The icon list is
+  `ui-system/icons/ui-icons.txt`; the converter is `tools/icons/vendor_icons.py`.
+- The licence grants no right to Google names or logos; none are used. Spark and star shapes are not vendored (brand guard).
+
+Attribution text for the About screen:
+
+> Icons: Material Symbols by Google, https://fonts.google.com/icons, licensed under the Apache License 2.0
+> (https://www.apache.org/licenses/LICENSE-2.0). A subset is embedded as vector drawables; no other changes.
+
+### Material Icon Theme (file and folder icons)
+- Source: `material-icon-theme` 5.41.0 (https://github.com/material-extensions/vscode-material-icon-theme).
+  Copyright (c) Material Extensions.
+- Licence: MIT. Permission is granted, free of charge, to use, copy, modify and distribute the software, provided the
+  copyright notice and the permission notice are included in all copies or substantial portions of it. The software is
+  provided "as is", without warranty of any kind.
+- Changes: 15 icons are vendored as Android vector drawables (`ui-system/src/main/res/drawable/ic_file_*.xml`); colours
+  unchanged. The list is `ui-system/icons/file-icons.txt`.
+
+### Colour values from the Visual Studio Code colour registry
+The code palette (`Themes.kt`) uses the default colours of VS Code Light+ and Dark+, and the state colours reuse VS Code
+theme colours (`charts.blue`, `charts.green`, `terminal.ansi*` and others). Source: https://github.com/microsoft/vscode,
+MIT licence, Copyright (c) 2015 - present Microsoft Corporation. Values are facts of a colour table; no code is copied.
+
+## Build tools (not shipped)
+detekt (Apache-2.0), PMD CPD (BSD-style), Konsist (Apache-2.0), kotlin-test and the JUnit Platform (Apache-2.0 / EPL-2.0),
+LeakCanary in the debug variant only (Apache-2.0). Comparisons: `docs/decisions/dep-*.md`.
