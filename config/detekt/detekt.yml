@@ -34,6 +34,11 @@ style:
     active: true
 
 naming:
+  # The seeded violations of gate-seeds/ sit outside their package paths on purpose; they must raise exactly one finding.
+  InvalidPackageDeclaration:
+    excludes: ['**/gate-seeds/**']
+  MatchingDeclarationName:
+    excludes: ['**/gate-seeds/**']
   FunctionNaming:
     # Unit-returning composables are PascalCase by Compose convention.
     ignoreAnnotated: ['Composable']
