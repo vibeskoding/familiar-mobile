@@ -195,12 +195,21 @@ function withCommands(host, stopHost, keyDir) {
   };
 }
 
+/**
+ * Removes the key folders `<runId>-*` below `keyRoot` and returns their names. The run id must be a plain name, so it cannot match
+ * other runs' folders or leave `keyRoot`. Needs no docker.
+ */
+function removeRunKeys(runId, keyRoot = KEY_ROOT) {
+  if (!SAFE_NAME.test(runId)) throw new Error(`bad run id ${JSON.stringify(runId)}`);
+  if (!fs.existsSync(keyRoot)) return [];
+  const removed = fs.readdirSync(keyRoot).filter((entry) => entry.startsWith(`${runId}-`));
+  for (const entry of removed) fs.rmSync(path.join(keyRoot, entry), { recursive: true, force: true });
+  return removed;
+}
+
 /** Removes every container left under the run label `runId`, and the key folders of that run (a safety net for a crashed test). Resolves the container names removed. */
 async function removeRun(runId) {
-  if (!SAFE_NAME.test(runId)) throw new Error(`bad run id ${JSON.stringify(runId)}`);
-  if (fs.existsSync(KEY_ROOT)) {
-    for (const entry of fs.readdirSync(KEY_ROOT)) if (entry.startsWith(`${runId}-`)) fs.rmSync(path.join(KEY_ROOT, entry), { recursive: true, force: true });
-  }
+  removeRunKeys(runId);
   const listed = await docker(['ps', '--all', '--quiet', '--filter', `label=${RUN_LABEL}=${runId}`, '--format', '{{.Names}}']);
   const names = listed.stdout.split('\n').filter((n) => n.startsWith(NAME_PREFIX));
   for (const name of names) await docker(['rm', '--force', '--volumes', name]);
@@ -214,6 +223,6 @@ async function remainingContainers() {
 }
 
 module.exports = {
-  VARIANTS, variantNamed, dockerAvailable, imageExists, buildImage, ensureImage, startHost, removeRun, remainingContainers, claudeCommand, shellQuote, sshArgs, run, docker,
+  VARIANTS, variantNamed, dockerAvailable, imageExists, buildImage, ensureImage, startHost, removeRun, removeRunKeys, remainingContainers, claudeCommand, shellQuote, sshArgs, run, docker,
   TEST_USER, TEST_HOME, CLAUDE_PATH, STATE_DIR, NAME_PREFIX, KEY_ROOT,
 };
