@@ -41,7 +41,6 @@ enum class FamiliarIcon(@DrawableRes val resId: Int) {
     FindReplace(R.drawable.ic_find_replace),
     Folder(R.drawable.ic_folder),
     FolderOpen(R.drawable.ic_folder_open),
-    FolderSpecial(R.drawable.ic_folder_special),
     FormatListBulleted(R.drawable.ic_format_list_bulleted),
     FormatListNumbered(R.drawable.ic_format_list_numbered),
     Forum(R.drawable.ic_forum),

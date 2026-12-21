@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.architecture.rules
 import com.lemonappdev.konsist.api.container.KoScope
 import com.vibeskoding.familiar.architecture.support.KotlinLexer
 import com.vibeskoding.familiar.architecture.support.ProjectSources
+import com.vibeskoding.familiar.architecture.support.StarShapeDetector
 import com.vibeskoding.familiar.architecture.support.Violation
 import java.nio.file.Files
 import java.nio.file.Path
@@ -13,13 +14,16 @@ internal object DesignRules {
     /** Modules that draw UI; their sources must take every colour, size and duration from the tokens. */
     val composeModules: Set<String> = setOf("ui-system", "androidApp")
 
-    private val literalColour = Regex("""\bColor\(\s*(0[xX][0-9A-Fa-f_]+|[0-9])""")
-    private val hexLiteral = Regex("""\b0[xX][0-9A-Fa-f]{6,8}\b""")
-    private val namedColour = Regex(
-        """\bColor\.(Red|Green|Blue|Black|White|Gray|DarkGray|LightGray|Yellow|Cyan|Magenta)\b""",
+    /** The one package that may turn token data into Compose colours, lengths and durations. */
+    const val THEME_PACKAGE = "com.vibeskoding.familiar.ui.system.theme"
+
+    private val colourValue = Regex(
+        """\bColor\(|\b0[xX][0-9A-Fa-f]{6,8}\b|\bColor\.(?!Transparent\b|Unspecified\b)[A-Za-z]+""",
     )
-    private val literalLength = Regex("""\b(?!0\b)\d+(\.\d+)?f?\.(dp|sp)\b""")
-    private val literalDuration = Regex("""\b(durationMillis|delayMillis)\s*=\s*(?!0\b)\d+""")
+    private val lengthValue = Regex("""\.(dp|sp|em)\b|\b(Dp|Sp)\(""")
+    private val durationValue = Regex(
+        """\b(tween|spring|keyframes|snap)\(|\.(milliseconds|seconds)\b|\b(durationMillis|delayMillis|delay)\s*[=(]\s*[1-9]""",
+    )
     private val menuLike = Regex(".*(MenuItem|SettingsRow|OptionRow|SheetAction)$")
     private const val FORBIDDEN_BRAND_HEX = "d97757"
 
@@ -32,10 +36,20 @@ internal object DesignRules {
         0x1F31F..0x1F320,
         0x2042..0x2042,
     )
-    private val sparkleIconNames = Regex("(?i)(auto_awesome|spark|asterisk|flare|stars?_|_stars?|^star|new_releases)")
+
+    /**
+     * Material Symbols whose artwork is a star, a spark or a starred badge, by name. This list is explicit because a name
+     * check alone is not enough (`folder_special` is a folder with a five-point star); the path check below catches the rest.
+     */
+    private val starIconNames = Regex(
+        "(?<![a-z])(folder_special|grade|kid_star|award_star|hotel_class|editor_choice|stars?|auto_awesome" +
+            "(_[a-z]+)?|spark|sparkles?|asterisk|flare|new_releases|star_[a-z]+)(?![a-z])",
+    )
+    private val pathData = Regex("""android:pathData="([^"]*)"""")
 
     private fun scan(scope: KoScope, pattern: Regex, message: String): List<Violation> = scope.files
         .filter { ProjectSources.moduleOf(it.path) in composeModules }
+        .filter { it.packagee?.name?.startsWith(THEME_PACKAGE) != true }
         .flatMap { file ->
             val code = KotlinLexer.lex(file.text).code
             pattern.findAll(code).map { match ->
@@ -44,11 +58,14 @@ internal object DesignRules {
             }.toList()
         }
 
-    /** A Compose source never writes a colour, a dp/sp length or a duration as a literal. */
-    fun noLiteralVisualValues(scope: KoScope): List<Violation> =
-        scan(scope, literalColour, "literal colour") + scan(scope, hexLiteral, "hex colour literal") +
-            scan(scope, namedColour, "named colour constant") + scan(scope, literalLength, "literal length") +
-            scan(scope, literalDuration, "literal duration")
+    /**
+     * Allowlist: colours, lengths, text sizes and durations are produced only in the theme package, from the token data.
+     * Everywhere else in a Compose module, writing one is a violation, with a literal or with a variable.
+     */
+    fun noVisualValuesOutsideTheme(scope: KoScope): List<Violation> =
+        scan(scope, colourValue, "colour value outside the theme package") +
+            scan(scope, lengthValue, "length or text size outside the theme package") +
+            scan(scope, durationValue, "duration or animation outside the theme package")
 
     /** A menu item, settings row, option row or sheet action takes a non-null `icon` (or an action that has one). */
     fun menuRowsHaveIcons(scope: KoScope): List<Violation> =
@@ -66,30 +83,38 @@ internal object DesignRules {
             }
         }
 
-    /** The brand guard: no terracotta `#D97757`, no spark or star glyph or icon, in sources and resources. */
-    fun brandGuard(scope: KoScope, resources: List<Path>): List<Violation> {
-        val inSources = scope.files.flatMap { file ->
-            val where = ProjectSources.relative(file.path)
-            brandHits(file.text, where)
-        }
+    /**
+     * The brand guard: no terracotta `#D97757`, no spark or star glyph, and no star icon, in sources, resources and the
+     * icon lists. Icons are checked by name and by the geometry of their path data.
+     */
+    fun brandGuard(scope: KoScope, resources: List<Path>, iconLists: List<Path> = emptyList()): List<Violation> {
+        val inSources = scope.files.flatMap { brandHits(it.text, ProjectSources.relative(it.path)) }
         val inResources = resources.flatMap { file ->
             val where = ProjectSources.relative(file.toString())
-            val iconName = sparkleIconNames.find(file.name)?.let {
-                listOf(
-                    Violation("brand", where, "icon name '${file.name}' is a spark or star shape"),
-                )
-            }.orEmpty()
-            iconName +
-                if (file.name.endsWith(".xml") &&
-                    Files.exists(file)
-                ) {
-                    brandHits(Files.readString(file), where)
-                } else {
-                    emptyList()
-                }
+            val xml = if (file.name.endsWith(".xml") && Files.exists(file)) Files.readString(file) else ""
+            nameHits(file.name.removeSuffix(".xml"), where, "icon file") + brandHits(xml, where) + starPaths(xml, where)
         }
-        return inSources + inResources
+        val inLists = iconLists.filter(Files::exists).flatMap { list ->
+            val where = ProjectSources.relative(list.toString())
+            Files.readAllLines(list).map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+                .flatMap { nameHits(it, where, "icon name") }
+        }
+        return inSources + inResources + inLists
     }
+
+    private fun nameHits(name: String, where: String, what: String): List<Violation> =
+        if (starIconNames.containsMatchIn(name)) {
+            listOf(Violation("brand", where, "$what '$name' is a spark or star shape"))
+        } else {
+            emptyList()
+        }
+
+    private fun starPaths(xml: String, where: String): List<Violation> =
+        if (pathData.findAll(xml).any { StarShapeDetector.containsStar(it.groupValues[1]) }) {
+            listOf(Violation("brand", where, "path data draws a spark or star shape"))
+        } else {
+            emptyList()
+        }
 
     private fun brandHits(text: String, where: String): List<Violation> {
         val hex = if (text.contains(FORBIDDEN_BRAND_HEX, ignoreCase = true)) {

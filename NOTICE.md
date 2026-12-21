@@ -9,7 +9,7 @@ material below. Licences were checked on 2026-12-21. Not legal advice.
 - Source: `@material-symbols/svg-400` 0.51.0, Outlined style, weight 400 (https://github.com/marella/material-symbols;
   artwork: https://fonts.google.com/icons). Author: Google LLC.
 - Licence: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
-- Changes: 94 icons are vendored as Android vector drawables (`ui-system/src/main/res/drawable/ic_*.xml`); the path data is
+- Changes: 93 icons are vendored as Android vector drawables (`ui-system/src/main/res/drawable/ic_*.xml`); the path data is
   unchanged, wrapped in one `group` that moves the Material coordinate origin. The icon list is
   `ui-system/icons/ui-icons.txt`; the converter is `tools/icons/vendor_icons.py`.
 - The licence grants no right to Google names or logos; none are used. Spark and star shapes are not vendored (brand guard).

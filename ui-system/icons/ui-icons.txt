@@ -36,7 +36,6 @@ filter_list
 find_replace
 folder
 folder_open
-folder_special
 format_list_bulleted
 format_list_numbered
 forum

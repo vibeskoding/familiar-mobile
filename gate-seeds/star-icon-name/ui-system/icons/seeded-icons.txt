@@ -1,0 +1,3 @@
+# Seeded violation: a star icon named in an icon list (brand guard, TE-165).
+folder
+folder_special

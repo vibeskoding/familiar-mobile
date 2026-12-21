@@ -57,12 +57,12 @@ class ArchitectureTest {
     fun everySuppressionStatesItsReason() = assertNone(HygieneRules.suppressionsHaveReasons(scope))
 
     @Test
-    fun composeCodeUsesTokensOnly() = assertNone(DesignRules.noLiteralVisualValues(scope))
+    fun visualValuesComeOnlyFromTheThemePackage() = assertNone(DesignRules.noVisualValuesOutsideTheme(scope))
 
     @Test
     fun everyMenuRowHasAnIcon() = assertNone(DesignRules.menuRowsHaveIcons(scope))
 
     @Test
     fun brandGuardRejectsTerracottaAndSparkles() =
-        assertNone(DesignRules.brandGuard(scope, ProjectSources.resourceFiles()))
+        assertNone(DesignRules.brandGuard(scope, ProjectSources.resourceFiles(), ProjectSources.iconLists()))
 }

@@ -20,9 +20,11 @@ global-mutable-state	:architecture-test:test	holds mutable state 'current'
 repository-wrong-layer	:architecture-test:test	must live in the data layer
 commented-out-code	:architecture-test:test	commented-out code
 suppression-without-reason	:architecture-test:test	suppression without '// reason
-hardcoded-colour	:architecture-test:test	literal colour
-hardcoded-length	:architecture-test:test	literal length
-hardcoded-duration	:architecture-test:test	literal duration
+hardcoded-colour	:architecture-test:test	colour value outside the theme package
+hardcoded-length	:architecture-test:test	length or text size outside the theme package
+hardcoded-duration	:architecture-test:test	duration or animation outside the theme package
 terracotta	:architecture-test:test	forbidden colour #D97757
 sparkle-glyph	:architecture-test:test	spark or star glyph
 menu-row-without-icon	:architecture-test:test	SeededMenuItem has no non-null 'icon'
+star-icon-path	:architecture-test:test	path data draws a spark or star shape
+star-icon-name	:architecture-test:test	icon name 'folder_special' is a spark or star shape

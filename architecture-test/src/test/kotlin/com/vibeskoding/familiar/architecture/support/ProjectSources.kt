@@ -16,8 +16,6 @@ internal data class Violation(val rule: String, val location: String, val detail
 internal object ProjectSources {
     const val SEED_DIRECTORY = "gate-seeds"
     private const val SELF_MODULE = "architecture-test"
-    private const val SEED_MODULE_INDEX = 2 // gate-seeds/<seed>/<module>
-    private const val FIXTURE_MODULE_INDEX = 5 // architecture-test/src/test/fixtures/clean/<module>
     val root: Path = Path.of(
         requireNotNull(System.getProperty("familiar.projectRoot")) { "familiar.projectRoot is not set" },
     )
@@ -42,14 +40,14 @@ internal object ProjectSources {
         return modules.map(seedRoot::resolve).filter { it.isDirectory() }
     }
 
-    /** The module a path belongs to; a seeded or fixture file belongs to the module named in its path. */
+    /** The module a path belongs to; a seed, fixture or snippet path names its module as one of its segments. */
     fun moduleOf(path: String): String {
         val relative = root.relativize(Path.of(path)).toString().replace('\\', '/')
         val parts = relative.split('/')
-        return when (parts.first()) {
-            SEED_DIRECTORY -> parts[SEED_MODULE_INDEX]
-            SELF_MODULE -> parts[FIXTURE_MODULE_INDEX]
-            else -> parts.first()
+        return if (parts.first() == SEED_DIRECTORY || parts.first() == SELF_MODULE) {
+            parts.drop(1).first { it in modules }
+        } else {
+            parts.first()
         }
     }
 
@@ -62,13 +60,29 @@ internal object ProjectSources {
     fun scopeOf(directories: List<Path>): KoScope =
         Konsist.scopeFromExternalDirectories(directories.filter { it.isDirectory() }.map { it.toString() })
 
-    /** Every file under the `res` directory of each module that has one. */
-    fun resourceFiles(): List<Path> = modules.flatMap { module ->
-        val res = root.resolve(module).resolve("src").resolve("main").resolve("res")
-        if (res.isDirectory()) {
-            Files.walk(res).use { walk -> walk.filter { !it.isDirectory() }.toList() }
-        } else {
-            emptyList()
-        }
+    /** Every file under a `res` directory of any source set of the modules. */
+    fun resourceFiles(): List<Path> = (modules.flatMap(::resourceDirectories) + seedDirectories().map { it.resolve("res") })
+        .filter { it.isDirectory() }
+        .flatMap { res -> Files.walk(res).use { walk -> walk.filter { !it.isDirectory() }.toList() } }
+
+    private fun resourceDirectories(module: String): List<Path> {
+        val src = root.resolve(module).resolve("src")
+        if (!src.isDirectory()) return emptyList()
+        return Files.list(src).use { sets -> sets.toList() }.map { it.resolve("res") }
     }
+
+    /** The icon list files in each module's `icons` directory, which name every vendored icon. */
+    fun iconLists(): List<Path> = (modules.map { root.resolve(it).resolve("icons") } + seedDirectories().map { it.resolve("icons") })
+        .filter { it.isDirectory() }
+        .flatMap { dir -> Files.list(dir).use { files -> files.filter { it.name.endsWith(".txt") }.toList() } }
+
+    /** Resource files of the seed [seed] only, for the rule self-tests. */
+    fun resourceFilesOf(seed: String): List<Path> = modules.map { root.resolve(SEED_DIRECTORY).resolve(seed).resolve(it).resolve("res") }
+        .filter { it.isDirectory() }
+        .flatMap { res -> Files.walk(res).use { walk -> walk.filter { !it.isDirectory() }.toList() } }
+
+    /** Icon list files of the seed [seed] only, for the rule self-tests. */
+    fun iconListsOf(seed: String): List<Path> = modules.map { root.resolve(SEED_DIRECTORY).resolve(seed).resolve(it).resolve("icons") }
+        .filter { it.isDirectory() }
+        .flatMap { dir -> Files.list(dir).use { files -> files.filter { it.name.endsWith(".txt") }.toList() } }
 }

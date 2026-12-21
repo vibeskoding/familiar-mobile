@@ -34,10 +34,10 @@ and 4.59:1 with every Light+ colour unchanged. Undo: restore `#f8f8f8` and darke
 - **Material Symbols, Outlined, weight 400** (`@material-symbols/svg-400` 0.51.0, Apache-2.0) and **Material Icon Theme**
   (`material-icon-theme` 5.41.0, MIT), vendored as Android vector drawables by `tools/icons/vendor_icons.py`. No icon library
   at runtime.
-- M1 subset: **94 UI icons and 15 file icons.** The UI list is every icon named in a screen tagged M1 in `prototype/SPEC.md`
+- M1 subset: **93 UI icons and 15 file icons.** The UI list is every icon named in a screen tagged M1 in `prototype/SPEC.md`
   (55 screens), in the shared UI code and in the action-to-icon table, minus the state shapes drawn natively (dot, ring,
-  spinner). File icons are the families the prototype distinguishes plus defaults.
-- Size: 72 KB of XML on disk (58 KB zipped) for 109 vectors, 0.5 % of the 12 MB per-ABI target (NFR-R7); the M0 release
+  spinner). `folder_special` was dropped on review: its artwork is a folder with a five-point star, which the trademark rule forbids; the brand guard now checks icon names against an explicit denylist **and** the geometry of every path (a star-shaped sub-path), in resources and in the icon lists. File icons are the families the prototype distinguishes plus defaults.
+- Size: 71 KB of XML on disk (57 KB zipped) for 108 vectors, 0.5 % of the 12 MB per-ABI target (NFR-R7); the M0 release
   APK is 1,084,122 B because R8 removes icons that no code uses yet.
 - One action-to-icon map (`ActionIcons.of`, an exhaustive `when` over `UiAction`, so an action without an icon does not
   compile) and one file-icon helper (`FileIcons.forFile`). The architecture test requires every function named `*MenuItem`,
