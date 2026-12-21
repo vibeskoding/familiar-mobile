@@ -29,8 +29,9 @@ module.exports = [
       const text = document.createElement('p'); text.className = 'fam-tx-p'; text.id = 'ct-ref'; text.innerHTML = 'Run <code class="fam-tx-ic">npm test</code> first.';
       const detail = document.createElement('div'); detail.className = 'fam-tx-tdetail'; detail.append(Fam.lib.chat.renderCode('{"path": "src/app.ts"}', { lang: 'json', bare: true }), Fam.lib.chat.renderCode('npm run build', { lang: 'sh', bare: true }));
       const preview = document.createElement('span'); preview.className = 'fam-tx-preview'; preview.textContent = 'rm -rf ./build'; detail.append(preview);
+      const field = document.createElement('div'); field.className = 'fam-tx-field'; field.innerHTML = '<button class="fam-tx-path" type="button"><span class="fam-tx-path__text">src/app.ts</span></button>'; detail.append(field);
       const cmd = document.createElement('pre'); cmd.className = 'fam-card__code'; cmd.textContent = 'git push origin main';
-      li.append(text, Fam.lib.chat.renderMarkdown('```js\nconst a = 1;\n```'), detail, cmd, Fam.lib.chat.renderDiff('--- a/x\n+++ b/x\n@@ -1 +1 @@\n-const a = 1;\n+const a = 2;', { path: 'src/x.ts' }));
+      li.append(text, Fam.lib.chat.renderMarkdown('```js\nconst a = 1;\n```'), Fam.lib.chat.renderMarkdown('| name | cmd |\n|---|---|\n| test | `npm test` |'), detail, cmd, Fam.lib.chat.renderDiff('--- a/x\n+++ b/x\n@@ -1 +1 @@\n-const a = 1;\n+const a = 2;', { path: 'src/x.ts' }));
       list.append(li);
     }],
     ['assert', 'the reference is the transcript text (15 px chat text), and every code surface is inside both bands against it', () => {
@@ -38,8 +39,10 @@ module.exports = [
       const refEl = document.getElementById('ct-ref'); if (!refEl.closest('.fam-tx-list')) return 'the reference is not in the transcript';
       const ref = window.__ct.inline(refEl.firstElementChild);
       const list = [['code block', q('.fam-tx-code .fam-tx-pre')], ['tool input', q('.fam-tx-tdetail .fam-tx-pre')], ['command block', q('.fam-tx-tdetail .fam-tx-pre:last-of-type')], ['tool preview', q('.fam-tx-preview')],
-        ['card command', q('.fam-card__code')], ['diff', q('.fam-tx-diff')], ['diff line', q('.fam-tx-dtext')], ['path chip', q('.fam-tx-path')], ['inline chip', q('.fam-tx-ic')]].map(([n, el]) => [n, el, ref]);
-      return window.__ct.check(list);
+        ['card command', q('.fam-card__code')], ['diff', q('.fam-tx-diff')], ['diff line', q('.fam-tx-dtext')], ['inline chip', q('.fam-tx-p .fam-tx-ic')]].map(([n, el]) => [n, el, ref]);
+      // Chips are sized from the text they sit in: a path chip in a tool field and in a diff head, and code inside a table cell, against their own parent.
+      const beside = [['tool path chip', q('.fam-tx-field .fam-tx-path')], ['diff path chip', q('.fam-tx-diff-head .fam-tx-path')], ['table cell code', q('.fam-tx-table td .fam-tx-ic')]].map(([n, el]) => [n, el, el && window.__ct.inline(el)]);
+      return window.__ct.check(list.concat(beside));
     }]]),
   C('F-CODE-T2', 'files', 'Code type: the code viewer, a JSON tree, a Markdown viewer code block and inline code chip, and the editor follow the same bands', ['US-060', 'US-062'], ['SC-31', 'SC-32'], PRESETS, [
     DEFINE, FILE('src/app.ts'), ['see', 'export function main'],
