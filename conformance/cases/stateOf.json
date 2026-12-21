@@ -422,6 +422,104 @@
       }
     },
     {
+      "id": "end-state-inherited-or-unknown-constructor",
+      "description": "an end state that is not one of done, failed, waiting, interrupted maps to saved: an inherited object key such as constructor must not leak a non-string (familiar-vscode fixed this in its own END_STATE lookup)",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "constructor"
+        }
+      ],
+      "expect": {
+        "ok": "saved"
+      }
+    },
+    {
+      "id": "end-state-inherited-or-unknown-to-string",
+      "description": "endState \"toString\" maps to saved",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "toString"
+        }
+      ],
+      "expect": {
+        "ok": "saved"
+      }
+    },
+    {
+      "id": "end-state-inherited-or-unknown-proto",
+      "description": "endState \"__proto__\" maps to saved",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "__proto__"
+        }
+      ],
+      "expect": {
+        "ok": "saved"
+      }
+    },
+    {
+      "id": "end-state-inherited-or-unknown-has-own-property",
+      "description": "endState \"hasOwnProperty\" maps to saved",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "hasOwnProperty"
+        }
+      ],
+      "expect": {
+        "ok": "saved"
+      }
+    },
+    {
+      "id": "end-state-inherited-or-unknown-empty",
+      "description": "endState \"\" maps to saved",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": ""
+        }
+      ],
+      "expect": {
+        "ok": "saved"
+      }
+    },
+    {
+      "id": "end-state-inherited-or-unknown-wrong-case",
+      "description": "endState \"DONE\" maps to saved",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "DONE"
+        }
+      ],
+      "expect": {
+        "ok": "saved"
+      }
+    },
+    {
+      "id": "end-state-inherited-or-unknown-null",
+      "description": "endState null maps to saved",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": null
+        }
+      ],
+      "expect": {
+        "ok": "saved"
+      }
+    },
+    {
       "id": "end-state-ignored-for-background",
       "input": [
         {

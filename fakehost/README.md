@@ -22,7 +22,7 @@ Needs Node 22 or newer, `docker`, and an `ssh` client. No package install: nothi
 ```
 node fakehost/harness/cli.js build              # the three images, once (about 3 minutes on a slow network)
 node fakehost/harness/cli.js list
-node --test "fakehost/stub/test/*.test.js" "fakehost/oracle/test/*.test.js" "fakehost/lib/test/*.test.js" "fakehost/contract/test/*.test.js" fakehost/test/images.static.test.js
+node --test "fakehost/stub/test/*.test.js" "fakehost/oracle/test/*.test.js" "fakehost/lib/test/*.test.js" "fakehost/contract/test/*.test.js" fakehost/test/images.static.test.js fakehost/test/support.test.js fakehost/test/harness.test.js
 node --test --test-concurrency=3 fakehost/test/stub-session.test.js    # real stub processes on this machine, no container
 node --test fakehost/test/fakehost.docker.test.js                      # every scenario over ssh to 127.0.0.1 on the three images, and TE-132
 ```
@@ -73,7 +73,7 @@ Anything else is a usage error (exit 2). Slash commands sent as a prompt: `/rena
 
 A dialog is answered on the fake `attach` terminal: `1` or `y` or Enter allows, `n` or Esc denies, a digit picks a question option. The terminal honours
 bracketed paste; every event (`paste-begin`, `paste-end`, `submit`, `dialog-input`, `paste-incomplete`, `eof`) is a line of `tui-events.jsonl`.
-Project hooks (`<cwd>/.claude/settings.json`) run only in a trusted folder (`trusted-folders`, or a scenario with `trustsCwd` for the folder a session starts in).
+The stub needs Linux and refuses to run elsewhere. The state folder is 0700 and its logs 0600. Project hooks (`<cwd>/.claude/settings.json`) run only in a trusted folder (`trusted-folders`, or a scenario with `trustsCwd` for the folder a session starts in).
 A job is a detached worker that outlives the ssh session; `claude stop`, a lifetime cap, or the end of the container ends it.
 
 ## The zero-leftover assertion

@@ -27,7 +27,7 @@ and the Kotlin side is written by another agent in a Gradle module that does not
   node target, so the corpus is green with no sibling checkout. The adapter `vsc` runs the same cases against the real
   familiar-vscode functions (needs `FAMILIAR_VSC_MODEL`); both are green, which shows the corpus describes the extension.
 - Mutation self-checks prove the corpus fails on seeded defects (code-point regex, ASCII-only whitespace, raw `failed`
-  mapped wrong, unbounded attach id, dash name accepted, non-object entries kept).
+  mapped wrong, unbounded attach id, dash name accepted, non-object entries kept) and that an error the corpus does not know is raised.
 - Strings are UTF-16 code units. Two traps are encoded as cases because the Kotlin port would fall into them silently:
   `encodeProjectDir` on an astral character (two dashes) and `cleanName` with Unicode whitespace (JavaScript `\s`).
 
@@ -35,9 +35,10 @@ and the Kotlin side is written by another agent in a Gradle module that does not
 - Adding a function is: write the case file, add it to the reference, rebuild the manifest.
 - Not in the corpus yet: `lastTurn`, `endStateOf`, `messageOf` (familiar-vscode uses them, `02-architecture.md` §3) and
   the transcript parser; they need the E-07 parser specification first.
-- A real behaviour of familiar-vscode that looks like a defect is not enshrined: `stateOf({kind:'interactive', endState:'constructor'})`
-  returns a function because `END_STATE` is a plain object (`src/core/model.js:42-49`); the reference uses a `Map`.
-  Reported to the orchestrator for familiar-vscode.
+- A defect of familiar-vscode 1.0.0 was not enshrined: `stateOf({kind:'interactive', endState:'constructor'})` returned a function because
+  `END_STATE` is a plain object (`src/core/model.js:42-49`). familiar-vscode fixed it in its own repository (own keys only); the corpus now has
+  seven cases (`constructor`, `toString`, `__proto__`, `hasOwnProperty`, empty, wrong case, null) that must map to `saved`, and the reference uses a
+  `Map`. The adapter `vsc` passes all 161 cases on the fixed checkout and fails these 5 on the 7e25a67 release.
 
 ## Remaining
 Kotlin runner and adapter (Gradle `shared-core` `commonTest`): load `cases/*.json`, implement the two directives and the

@@ -22,7 +22,9 @@ and parallel tests stay possible. B is available as a cross-check in a single-te
 1. its environment carries `FAMILIAR_RUN=<id>` (an orphan started with `setsid` in its own session is found; a different id is not counted);
 2. it is a descendant of an sshd session of the test: the topmost non-listener `sshd`/`sshd-session` ancestor of a marked process, or one named by `--session-pid`;
    the session process itself counts (a session still open after the test is a leak);
-3. it is a zombie whose parent is a leftover (scope `marked`), or any zombie of the test user whose parent is not PID 1 (scope `all`, used inside the container).
+3. it is a zombie whose parent is a leftover (scope `marked`, the default of the CLI and of `findLeftovers`), or any zombie of the test user whose parent is not PID 1 (scope `all`, which the harness passes inside the container).
+
+The scan is linear in the number of processes (the review found a quadratic list copy; 30,000 children of init take 42 ms), and an environment block that filled the read cap loses its last, possibly cut, entry so that a cut `FAMILIAR_RUN=r1` is never taken for run `r1`.
 
 `--wait <s>` polls every 100 ms for at most `s` seconds (at most 120), because a cut connection ends its sshd session only after the keepalive interval
 (15 s with `ClientAliveInterval 5` x 2); the exit code is 0 (none), 1 (leftovers, listed), 2 (usage).
