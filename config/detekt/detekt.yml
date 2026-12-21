@@ -1,0 +1,45 @@
+# detekt configuration, layered over the detekt defaults (buildUponDefaultConfig). Gate TE-119: zero findings.
+# A rule is relaxed here only with a written reason; a single occurrence is suppressed in code with `@Suppress` and a
+# `// reason:` comment, which the architecture test enforces.
+config:
+  validation: true
+  warningsAsErrors: true
+
+complexity:
+  CyclomaticComplexMethod:
+    # An exhaustive `when` over an enum or sealed type is a lookup table (for example ActionIcons.of), and its branches
+    # are checked by the compiler; it counts as one decision.
+    ignoreSimpleWhenEntries: true
+  LongMethod:
+    # ActionIcons.of is one exhaustive lookup `when` with a branch per UI action; splitting it would only hide that.
+    excludes: ['**/ActionIcons.kt']
+  CognitiveComplexMethod:
+    active: true
+    allowedComplexity: 15
+  LongParameterList:
+    # Composables take their state and events as parameters (state hoisting), mostly with defaults.
+    ignoreDefaultParameters: true
+    ignoreAnnotatedParameter: []
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+
+potential-bugs:
+  ElseCaseInsteadOfExhaustiveWhen:
+    active: true
+
+style:
+  DataClassShouldBeImmutable:
+    active: true
+
+naming:
+  FunctionNaming:
+    # Unit-returning composables are PascalCase by Compose convention.
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][A-Za-z0-9_]*'
+
+ktlint:
+  NoUnusedImports:
+    active: true

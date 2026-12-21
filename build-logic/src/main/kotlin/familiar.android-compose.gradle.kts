@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.compose.compiler.gradle.ComposeCompilerGradlePluginE
 plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("familiar.android-base")
+    id("familiar.compose-stability")
 }
 
 val libs = the<VersionCatalogsExtension>().named("libs")

@@ -4,3 +4,9 @@ android-import	:shared-core:compileCommonMainKotlinMetadata	Unresolved reference
 compiler-warning	:shared-core:compileKotlinJvm	(warnings found|Variable 'unused' is never used)
 unchecked-cast	:shared-core:compileKotlinJvm	(warnings found|Unchecked cast)
 non-exhaustive-when	:shared-core:compileKotlinJvm	must be exhaustive
+bang-bang	:shared-core:staticAnalysis	UnsafeCallOnNullableType
+magic-number	:shared-core:staticAnalysis	MagicNumber
+global-scope	:shared-core:staticAnalysis	GlobalCoroutineUsage
+else-in-sealed-when	:shared-core:staticAnalysis	ElseCaseInsteadOfExhaustiveWhen
+duplicate-block	cpdCheck	Found a [0-9]+ line \([0-9]+ tokens\) duplication
+unstable-composable	:ui-system:composeStabilityCheck	SeededListScreen has unstable
