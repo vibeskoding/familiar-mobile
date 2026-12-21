@@ -675,3 +675,22 @@ test('a stale record that names a process of another user (init) is stopped with
   assert.equal(respawn.code, 0, `respawn is allowed: pid 1 is not the job's worker (${respawn.stderr})`);
   await box.run(['stop', 'bb000003']);
 });
+
+for (const event of ['PreToolUse', 'PermissionRequest']) {
+  test(`stop while a blocking ${event} hook runs ends the job: no new dialog, exit 0 within the bound, nothing left (D1)`, async (t) => {
+    const box = createSandbox(`stop-in-${event.toLowerCase()}`);
+    t.after(box.cleanup);
+    const slow = writeScript(path.join(box.root, 'slow.sh'), 'sleep 30');
+    fs.writeFileSync(path.join(box.dirs.config, 'settings.json'), JSON.stringify({ hooks: { [event]: [{ hooks: [{ type: 'command', command: slow }] }] } }));
+    const id = await startJob(box, 'approve-rm');
+    await waitFor(() => box.leftovers().some((p) => p.cmdline.includes('sleep 30')), { what: `the ${event} hook to be running` });
+    const started = Date.now();
+    const stopped = await box.run(['stop', id]);
+    assert.equal(stopped.code, 0, stopped.stderr);
+    assert.ok(Date.now() - started < 4500, `stop took ${Date.now() - started} ms`);
+    assert.deepEqual(box.leftovers().map((p) => p.cmdline), [], 'no worker, hook shell or sleep remains');
+    const row = await rowOf(box, id);
+    assert.deepEqual([row.state, 'waitingFor' in row], ['stopped', false], 'no dialog was opened after the stop');
+    assert.equal(readJsonl(box.hookLog).some((h) => h.job === id && h.event === 'Notification'), false);
+  });
+}

@@ -107,7 +107,7 @@ async function runWorker(config, id, env = process.env) {
     if (stopping) return;
     stopping = reason;
     abort.abort(new Stopped('stopped'));
-    dialogs.cancel();
+    dialogs.close(abort.signal.reason);
     hooks.abortAll();
     inbox.close();
   }

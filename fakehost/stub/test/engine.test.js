@@ -56,3 +56,24 @@ test('a signal aborted before the turn stops it before the first step', async ()
   assert.deepEqual(r.fired, []);
   assert.equal(path.basename(r.transcript.file).endsWith('.jsonl'), true);
 });
+
+test('stopping while PreToolUse or PermissionRequest runs ends the turn before any dialog opens (D1)', async () => {
+  for (const blocking of ['PreToolUse', 'PermissionRequest']) {
+    const r = rig(approveRm);
+    // The hook runner is "killed" by the stop: the blocked fire returns with no decision, as after abortAll.
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const rigged = createEngine({
+      session: { sessionId: '0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48', cwd: '/w' }, source: createSource('d1'), dialogs: r.dialogs, abortSignal: r.abort.signal, timeScale: 0,
+      transcript: () => r.transcript, emit: () => {}, recordReceived: () => {}, setState: (s) => r.states.push(s), sleep: async () => {},
+      fire: async (event) => { r.fired.push(event); if (event === blocking) await gate; return { ran: 0, decision: undefined, results: [] }; },
+    });
+    const turn = rigged.runTurn(r.scenario, 'go');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    r.abort.abort(new Stop('stopping'));
+    release();
+    await assert.rejects(turn, Stop);
+    assert.equal(r.dialogs.pending(), null, `no dialog after a stop during ${blocking}`);
+    assert.equal(r.states.includes('blocked'), false);
+  }
+});

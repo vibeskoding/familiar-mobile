@@ -260,3 +260,14 @@ test('isWorkerOf: only a process whose command line ends with `__worker <id>` is
   assert.equal(isWorkerAlive({ pid: process.pid, id: 'abc12345' }), false, 'a live process that is not the worker');
   assert.equal(isWorkerAlive({ id: 'abc12345' }), false);
 });
+
+test('dialogs.close() cancels the open dialog and makes every later open() reject with the reason (D1)', async () => {
+  const { createDialogs } = require('../src/dialogs');
+  const dialogs = createDialogs({ timeoutMs: 60000, newId: () => 'd1', onChange: () => {} });
+  const open = dialogs.open({ kind: 'permission', tool: 'Bash', input: {} });
+  dialogs.close(new Error('stopping'));
+  assert.deepEqual(await open, { behavior: 'deny', source: 'cancelled' });
+  assert.equal(dialogs.pending(), null);
+  await assert.rejects(async () => dialogs.open({ kind: 'permission', tool: 'Bash', input: {} }), /stopping/);
+  assert.equal(dialogs.answer('d1', { behavior: 'allow' }), false);
+});

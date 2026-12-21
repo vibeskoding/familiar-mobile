@@ -48,9 +48,11 @@ function createEngine(deps) {
   async function decide(turn, { kind, tool, input, toolUseId, needsPermission }) {
     checkAborted();
     const pre = await fireEvent(turn, 'PreToolUse', { toolName: tool, toolInput: input, toolUseId }, tool);
+    checkAborted(); // a stop kills the running hook and `fire` returns with no decision: that is not a reason to go on to a dialog
     if (usable(kind, pre.decision)) return { ...pre.decision, source: 'hook' };
     if (!needsPermission) return { behavior: 'allow', source: 'auto' };
     const request = await fireEvent(turn, 'PermissionRequest', { toolName: tool, toolInput: input }, tool);
+    checkAborted();
     if (usable(kind, request.decision)) return { ...request.decision, source: 'hook' };
     const reply = await askTerminal(turn, { kind, tool, input });
     checkAborted(); // a dialog cancelled by the stop resolves as a deny: that is not an answer, and nothing may be written for it
