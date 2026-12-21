@@ -14,6 +14,37 @@ wanted=("$@")
 failed=0
 printf '%-34s %-6s %s\n' "seed" "result" "evidence"
 
+# TE-01: dependency verification is enforced. In a scratch copy of the tracked files, one checksum is replaced and the
+# build must refuse the artifact. The scratch copy is moved to trash/ afterwards (never deleted).
+verify_dependency_verification() {
+  local name="dependency-verification"
+  if ((${#wanted[@]})) && [[ ! " ${wanted[*]} " =~ " ${name} " ]]; then return; fi
+  local scratch=".cache/gate-dependency-verification"
+  mkdir -p "$scratch"
+  git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$scratch"
+  python3 -I - "$scratch/gradle/verification-metadata.xml" <<'PY'
+import re, sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+text, changed = re.subn(r'(<artifact name="kotlin-stdlib-2\.5\.0\.jar">\s*<sha256 value=")[0-9a-f]{64}"', r'\g<1>' + "0" * 64 + '"', text, count=1)
+assert changed == 1, "kotlin-stdlib checksum not found"
+open(path, "w", encoding="utf-8").write(text)
+PY
+  (cd "$scratch" && ./gradlew --max-workers=4 --console=plain --offline --no-build-cache :shared-core:compileKotlinJvm) >"$log_dir/$name.log" 2>&1
+  local status=$?
+  if ((status != 0)) && grep -Eq "Dependency verification failed" "$log_dir/$name.log"; then
+    printf '%-34s %-6s %s\n' "$name" "PASS" "a tampered checksum is refused"
+  else
+    printf '%-34s %-6s %s\n' "$name" "FAIL" "the tampered checksum was not refused (see $log_dir/$name.log)"
+    failed=1
+  fi
+  (cd "$scratch" && ./gradlew --stop >/dev/null 2>&1)
+  local trash="trash/$(date +%Y%m%d-%H%M%S%z)"
+  mkdir -p "$trash" && mv "$scratch" "$trash/"
+}
+
+verify_dependency_verification
+
 while IFS=$'\t' read -r seed tasks pattern; do
   [[ -z "$seed" || "$seed" == \#* ]] && continue
   if ((${#wanted[@]})) && [[ ! " ${wanted[*]} " =~ " ${seed} " ]]; then continue; fi
