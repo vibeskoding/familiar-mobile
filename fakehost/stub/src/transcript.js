@@ -14,6 +14,9 @@ const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
 const TAIL_BYTES = 64 * 1024;
 const MODEL = 'claude-haiku-5-5';
+const CHUNK_BYTES = 64 * 1024;
+const MAX_ROW_BYTES = 16 * 1024 * 1024;
+const NEWLINE = 0x0a;
 const COMPACT_SUMMARY_PREFIX = 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\nSummary:\n';
 
 /** `<configDir>/projects/<encoded cwd>/<sessionId>.jsonl`. */
@@ -41,6 +44,69 @@ function lastUuidOf(file) {
   } finally {
     fs.closeSync(fd);
   }
+}
+
+/**
+ * Copies `from` to `to` row by row with `cwd` replaced, then removes `from`. Streams `chunkBytes` at a time and keeps one partial
+ * line, so memory is O(chunk + longest row), never the whole file; a row over MAX_ROW_BYTES is refused. The copy goes to a
+ * temporary file and is renamed into place, so a failure leaves the source whole. Moving a file onto itself is a no-op.
+ */
+function moveTranscript(from, to, cwd, { chunkBytes = CHUNK_BYTES, maxRowBytes = MAX_ROW_BYTES } = {}) {
+  if (path.resolve(from) === path.resolve(to)) return to;
+  fs.mkdirSync(path.dirname(to), { recursive: true, mode: DIR_MODE });
+  const temporary = `${to}.${process.pid}.tmp`;
+  const input = fs.openSync(from, 'r');
+  const output = fs.openSync(temporary, 'w', FILE_MODE);
+  const rewrite = (line) => {
+    if (line.length === 0) return;
+    const row = JSON.parse(line.toString('utf8'));
+    fs.writeSync(output, `${JSON.stringify(row.cwd ? { ...row, cwd } : row)}\n`);
+  };
+  try {
+    const buffer = Buffer.alloc(chunkBytes);
+    let pending = []; // the pieces of the row that continues into the next chunk
+    let pendingBytes = 0;
+    for (let n = fs.readSync(input, buffer, 0, chunkBytes, null); n > 0; n = fs.readSync(input, buffer, 0, chunkBytes, null)) {
+      const chunk = buffer.subarray(0, n);
+      let start = 0;
+      for (let end = chunk.indexOf(NEWLINE); end >= 0; end = chunk.indexOf(NEWLINE, start)) {
+        rewrite(Buffer.concat([...pending, chunk.subarray(start, end)]));
+        pending = [];
+        pendingBytes = 0;
+        start = end + 1;
+      }
+      if (start < n) {
+        pending.push(Buffer.from(chunk.subarray(start)));
+        pendingBytes += n - start;
+        if (pendingBytes > maxRowBytes) throw new Error(`a transcript row is over ${maxRowBytes} bytes`);
+      }
+    }
+    rewrite(Buffer.concat(pending));
+  } catch (err) {
+    fs.closeSync(input);
+    fs.closeSync(output);
+    fs.unlinkSync(temporary);
+    throw err;
+  }
+  fs.closeSync(input);
+  fs.closeSync(output);
+  fs.renameSync(temporary, to);
+  fs.unlinkSync(from);
+  return to;
+}
+
+/**
+ * A transcript that is no longer this job's: it keeps the file name but writes nothing. After `/cd` the session's transcript lives
+ * in the new folder's project storage and belongs to the job started there. Assumption (FH-002): the public documentation says
+ * `/cd` relocates the session to the new directory's project storage; it does not say what the job in the old folder does, and
+ * the stub does not let it write into a file it no longer owns.
+ */
+function createDetachedTranscript(file, source) {
+  const none = () => undefined;
+  return {
+    file, detached: true, user: none, assistant: () => [], toolUse: () => ({ id: source.token('toolu_'), rowUuid: null }), toolResult: none, system: none, compact: none, title: none, lastPrompt: none,
+    moveTo: () => file,
+  };
 }
 
 function createTranscript({ file, sessionId, cwd, version, source }) {
@@ -110,19 +176,9 @@ function createTranscript({ file, sessionId, cwd, version, source }) {
     },
     title: (name) => appendMeta({ type: 'custom-title', customTitle: name }),
     lastPrompt: (text) => appendMeta({ type: 'last-prompt', lastPrompt: text, leafUuid: parentUuid }),
-    /** Moves the file to another cwd: rows are rewritten with the new cwd (the `/cd` local command). Returns the new file. */
-    moveTo(configDir, newCwd) {
-      const target = transcriptPath(configDir, newCwd, sessionId);
-      fs.mkdirSync(path.dirname(target), { recursive: true, mode: DIR_MODE });
-      const rewritten = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => {
-        const row = JSON.parse(line);
-        return JSON.stringify(row.cwd ? { ...row, cwd: newCwd } : row);
-      });
-      fs.writeFileSync(target, `${rewritten.join('\n')}\n`, { mode: FILE_MODE });
-      fs.unlinkSync(file);
-      return target;
-    },
+    /** Moves the file to another cwd (the `/cd` local command), rewriting the `cwd` of every row. Returns the new file. */
+    moveTo: (configDir, newCwd, options) => moveTranscript(file, transcriptPath(configDir, newCwd, sessionId), newCwd, options),
   };
 }
 
-module.exports = { createTranscript, transcriptPath, lastUuidOf, MODEL };
+module.exports = { createTranscript, createDetachedTranscript, moveTranscript, transcriptPath, lastUuidOf, MODEL, MAX_ROW_BYTES };
