@@ -10,6 +10,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.0.0-m0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -31,4 +32,11 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     // Installs the baseline profile (src/main/baseline-prof.txt) at first run on devices that need it.
     implementation(libs.androidx.profileinstaller)
+
+    debugImplementation(libs.leakcanary.android)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.leakcanary.android.instrumentation)
 }
