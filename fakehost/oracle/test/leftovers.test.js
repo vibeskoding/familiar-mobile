@@ -189,15 +189,41 @@ test('on this machine: a marked process started with setsid is found, a process 
   assert.deepEqual(result.leftovers, []);
 });
 
-test('findLeftovers is linear: 30,000 children of init, all marked, are classified in well under a second', () => {
-  const COUNT = 30000;
-  const table = [P(1, 0)];
-  for (let pid = 1000; pid < 1000 + COUNT; pid += 1) table.push(P(pid, 1, { environ: marked() }));
-  const started = Date.now();
-  const found = find(table);
-  const took = Date.now() - started;
-  assert.equal(found.length, COUNT);
-  assert.ok(took < 1500, `took ${took} ms (a quadratic copy of the child list takes tens of seconds)`);
+/** Runs `fn` counting every element an array iterator (spread, for-of) yields; throws when the count passes `limit`. Deterministic: no clock. */
+function countIterations(fn, limit) {
+  const original = Array.prototype[Symbol.iterator];
+  let count = 0;
+  Array.prototype[Symbol.iterator] = function counted() {
+    const iterator = original.call(this);
+    return {
+      next() {
+        const step = iterator.next();
+        if (!step.done && (count += 1) > limit) throw new Error(`more than ${limit} iterations`);
+        return step;
+      },
+      [Symbol.iterator]() { return this; },
+    };
+  };
+  try {
+    fn();
+  } finally {
+    Array.prototype[Symbol.iterator] = original;
+  }
+  return count;
+}
+
+test('findLeftovers is linear: the work grows with the number of processes, not with its square (D5)', () => {
+  const tableOf = (count) => [P(1, 0), ...Array.from({ length: count }, (_, i) => P(1000 + i, 1, { environ: marked() }))];
+  const SMALL = 5000;
+  const LARGE = 30000;
+  const PER_PROCESS_BUDGET = 20;
+  const small = tableOf(SMALL);
+  const large = tableOf(LARGE);
+  let found;
+  const smallWork = countIterations(() => find(small), PER_PROCESS_BUDGET * SMALL);
+  const largeWork = countIterations(() => { found = find(large); }, PER_PROCESS_BUDGET * LARGE);
+  assert.equal(found.length, LARGE);
+  assert.ok(largeWork / smallWork < (LARGE / SMALL) * 1.5, `work grew ${largeWork / smallWork}x for ${LARGE / SMALL}x the processes`);
 });
 
 test('the zombie scope has one default, marked, in the CLI and in findLeftovers', () => {
