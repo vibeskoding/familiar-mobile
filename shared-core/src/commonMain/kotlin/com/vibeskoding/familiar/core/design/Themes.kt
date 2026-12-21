@@ -44,6 +44,7 @@ public object Themes {
         ),
         code = CodeColours(
             background = Argb.rgb(0xFFFFFF),
+            border = Argb.rgb(0xD4D4D4),
             keyword = Argb.rgb(0x0000FF),
             control = Argb.rgb(0xAF00DB),
             string = Argb.rgb(0xA31515),
@@ -95,6 +96,7 @@ public object Themes {
         ),
         code = CodeColours(
             background = Argb.rgb(0x1E1E1E),
+            border = Argb.rgb(0x454545),
             keyword = Argb.rgb(0x569CD6),
             control = Argb.rgb(0xC586C0),
             string = Argb.rgb(0xCE9178),

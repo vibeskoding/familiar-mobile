@@ -40,6 +40,7 @@ internal fun Palette.namedColours(): Map<String, Argb> = buildMap {
     }
     with(code) {
         put("code.background", background)
+        put("code.border", border)
         put("code.keyword", keyword)
         put("code.control", control)
         put("code.string", string)

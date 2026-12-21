@@ -43,6 +43,13 @@ and 4.59:1 with every Light+ colour unchanged. Undo: restore `#f8f8f8` and darke
   compile) and one file-icon helper (`FileIcons.forFile`). The architecture test requires every function named `*MenuItem`,
   `*SettingsRow`, `*OptionRow` or `*SheetAction` to take a non-null `icon` or `action`.
 
+## Spacing, type and the code-block edge (review m9, m13)
+`SpacingTokens` (the 4 dp grid 4 to 48, padding 12, gaps 8 and 12), `TypeTokens` (the prototype's text sizes, the 1.35 and 1.5
+line heights and the 1.5 large-text cap) and `PaneTokens.DRAWER_SHARE` (0.85) are added, so the first screen can pad and size
+text without writing a literal. `CodeColours.border` (the border token) gives a code block an edge in the light theme, where
+its `#ffffff` background equals the page background (1.00:1). Still deferred to TE-166: elevation, and the git, file-type and
+terminal colours.
+
 ## Not in this task
 Type roles (fonts), the layout policy, the full table value test against section 3.4 and the Compose primitives are TE-166 and
 later tasks of E-43.

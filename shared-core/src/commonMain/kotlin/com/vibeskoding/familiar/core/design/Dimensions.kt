@@ -77,6 +77,48 @@ public object PaneTokens {
     public val supportMinTerminal: Dp = Dp.of(560)
     public val supportMinFiles: Dp = Dp.of(320)
     public val chatMinBesidePane: Dp = Dp.of(400)
+
+    /** The modal drawer takes this share of the window width, up to [drawerMax]. */
+    public const val DRAWER_SHARE: Float = 0.85f
+}
+
+/** The 4 dp spacing grid and the paddings and gaps built on it (`--fam-space-*`, `--fam-pad`, `--fam-gap-*`). */
+public object SpacingTokens {
+    public val s1: Dp = Dp.of(4)
+    public val s2: Dp = Dp.of(8)
+    public val s3: Dp = Dp.of(12)
+    public val s4: Dp = Dp.of(16)
+    public val s5: Dp = Dp.of(20)
+    public val s6: Dp = Dp.of(24)
+    public val s7: Dp = Dp.of(32)
+    public val s8: Dp = Dp.of(48)
+    public val padding: Dp = Dp.of(12)
+    public val gapBlock: Dp = Dp.of(8)
+    public val gapSection: Dp = Dp.of(12)
+}
+
+/**
+ * Text sizes of the prototype (`--fam-text-*`, `--fam-fs-*`). The roles are fixed by one visual pass before the first
+ * screen merges (TE-166); until then these are the measured sizes. [LARGE_TEXT_SCALE_CAP] is the largest font scale
+ * applied to the two biggest sizes.
+ */
+public object TypeTokens {
+    public val extraSmall: Sp = Sp(11f)
+    public val small: Sp = Sp(12.5f)
+    public val medium: Sp = Sp(14f)
+    public val large: Sp = Sp(16f)
+    public val extraLarge: Sp = Sp(20f)
+    public val doubleExtraLarge: Sp = Sp(24f)
+    public val title: Sp = Sp(20f)
+    public val section: Sp = Sp(11f)
+    public val row: Sp = Sp(14.5f)
+    public val meta: Sp = Sp(12.5f)
+    public val chat: Sp = Sp(15f)
+
+    /** Line height as a multiple of the text size; assistant text uses [ASSISTANT_LEADING]. */
+    public const val LEADING: Float = 1.35f
+    public const val ASSISTANT_LEADING: Float = 1.5f
+    public const val LARGE_TEXT_SCALE_CAP: Float = 1.5f
 }
 
 /** Motion durations (DEC-70, DEC-95); every one is [Millis.ZERO] under reduced motion. */

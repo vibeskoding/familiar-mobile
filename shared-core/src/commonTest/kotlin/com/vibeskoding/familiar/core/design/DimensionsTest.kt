@@ -80,6 +80,38 @@ class DimensionsTest {
     }
 
     @Test
+    fun spacingFollowsTheFourDpGridOfThePrototype() {
+        val grid = listOf(
+            SpacingTokens.s1,
+            SpacingTokens.s2,
+            SpacingTokens.s3,
+            SpacingTokens.s4,
+            SpacingTokens.s5,
+            SpacingTokens.s6,
+            SpacingTokens.s7,
+            SpacingTokens.s8,
+        )
+        assertEquals(listOf(4, 8, 12, 16, 20, 24, 32, 48), grid.map { it.value.toInt() })
+        assertDp(12, SpacingTokens.padding, "padding")
+        assertDp(8, SpacingTokens.gapBlock, "block gap")
+        assertDp(12, SpacingTokens.gapSection, "section gap")
+        assertEquals(0.85f, PaneTokens.DRAWER_SHARE)
+    }
+
+    @Test
+    fun textSizesMatchThePrototype() {
+        val sizes = listOf(
+            TypeTokens.extraSmall, TypeTokens.small, TypeTokens.medium, TypeTokens.large, TypeTokens.extraLarge,
+            TypeTokens.doubleExtraLarge, TypeTokens.title, TypeTokens.section, TypeTokens.row, TypeTokens.meta,
+            TypeTokens.chat,
+        )
+        assertEquals(listOf(11f, 12.5f, 14f, 16f, 20f, 24f, 20f, 11f, 14.5f, 12.5f, 15f), sizes.map { it.value })
+        assertEquals(1.35f, TypeTokens.LEADING)
+        assertEquals(1.5f, TypeTokens.ASSISTANT_LEADING)
+        assertEquals(1.5f, TypeTokens.LARGE_TEXT_SCALE_CAP)
+    }
+
+    @Test
     fun motionDurationsAreZeroUnderReducedMotion() {
         assertEquals(100L, MotionTokens.fast.value)
         assertEquals(200L, MotionTokens.medium.value)

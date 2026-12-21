@@ -39,6 +39,8 @@ public data class StateColours(
 /** Syntax and diff colours: VS Code Light+ in the light theme and Dark+ in the dark theme. */
 public data class CodeColours(
     val background: Argb,
+    /** Outline of a code block: in the light theme the code background equals the page background. */
+    val border: Argb,
     val keyword: Argb,
     val control: Argb,
     val string: Argb,

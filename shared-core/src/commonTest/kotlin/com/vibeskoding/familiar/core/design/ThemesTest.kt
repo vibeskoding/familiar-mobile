@@ -97,6 +97,18 @@ class ThemesTest {
     }
 
     @Test
+    fun aCodeBlockHasAnEdgeEvenWhereItsBackgroundEqualsThePageBackground() {
+        for ((theme, palette) in themesUnderTest) {
+            assertTrue(palette.code.border != palette.code.background, "$theme code border")
+            assertTrue(
+                palette.code.border.value == palette.surface.border.value,
+                "$theme code border is the border token",
+            )
+        }
+        assertEquals(Themes.light.surface.background.value, Themes.light.code.background.value)
+    }
+
+    @Test
     fun lightCodeBackgroundIsTheVsCodeLightPlusEditorWhite() {
         assertEquals("#ffffff", Themes.light.code.background.toHex())
         assertEquals("#1e1e1e", Themes.dark.code.background.toHex())
