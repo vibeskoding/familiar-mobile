@@ -286,7 +286,7 @@
         menu.push({ label: 'Copy path', icon: 'copy', onClick: copyPath }, { label: 'Mention in chat', icon: 'mention', onClick: mention });
         if (!r.protected && STRUCTURED.indexOf(primary().detection.family) >= 0) menu.push({ label: prefs().original ? 'Show formatted' : 'Show original', icon: 'file-code', onClick: () => toggleOriginal() });
         menu.push({ label: 'Find in file', icon: 'search', onClick: () => openFind() });
-        if (!r.protected && CODE_COLOURED.indexOf(primary().detection.family) >= 0) menu.push({ label: 'Code theme', icon: 'code', value: Fam.lib.system.codeTheme.label(), onClick: () => Fam.ui.open('SC-99') });
+        if (!r.protected && CODE_COLOURED.indexOf(primary().detection.family) >= 0) menu.push({ label: 'Code theme', icon: 'code', value: Fam.lib.system.codeTheme.label(), onClick: () => Fam.ui.open('SC-101') });
         menu.push({ label: 'Details', icon: 'info', onClick: showDetails });
         const list = [];
         if (caps.editable) list.push({ icon: 'edit', label: 'Edit', onClick: () => ops().openEditor(ctx.entry, params.ownerId, r, caps.target) });

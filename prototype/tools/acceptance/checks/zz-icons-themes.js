@@ -166,13 +166,13 @@ module.exports = [
     }]]),
 
   // ---- 3. code colour themes -------------------------------------------------------------------------------------------
-  C('Y-078-C1', 'system', 'Code theme: Settings > Appearance > Code theme opens a picker with at least 15 theme families, a live preview and the follow-app switch; a tap applies at once', ['US-078'], ['SC-39', 'SC-99'], 'N', [
+  C('Y-078-C1', 'system', 'Code theme: Settings > Appearance > Code theme opens a picker with at least 15 theme families, a live preview and the follow-app switch; a tap applies at once', ['US-078'], ['SC-39', 'SC-101'], 'N', [
     ['go', '#/settings/appearance'], ['see', 'Code theme'], ['tap', 'Code theme'], ['adv', 400],
     ['see', 'Follow app light and dark'], ['see', 'Dracula'], ['see', 'Catppuccin'], ['see', 'Tokyo Night'], ['see', 'Gruvbox'], ['see', 'Solarized'],
     ['assert', 'at least 15 families are listed, each with a swatch, and the preview holds highlighted code and a diff', () => {
       const m = window.__acc.modalRoot();
-      const families = m.querySelectorAll('[data-option-id^="f:"]').length; const swatches = m.querySelectorAll('[data-option-id^="f:"] .sc99__swatch').length;
-      const tokens = m.querySelectorAll('.sc99__preview .fam-tx-tok-kw').length; const diff = m.querySelectorAll('.sc99__preview [data-kind="add"]').length;
+      const families = m.querySelectorAll('[data-option-id^="f:"]').length; const swatches = m.querySelectorAll('[data-option-id^="f:"] .sc101__swatch').length;
+      const tokens = m.querySelectorAll('.sc101__preview .fam-tx-tok-kw').length; const diff = m.querySelectorAll('.sc101__preview [data-kind="add"]').length;
       return (families >= 15 && swatches === families && tokens >= 1 && diff >= 1) || JSON.stringify({ families, swatches, tokens, diff });
     }],
     ['tap', 'Dracula'], ['assert', 'the family is stored and follow stays on', (Fam) => (Fam.store.get('settings.codeTheme') === 'dracula' && Fam.store.get('settings.codeThemeFollow') !== false) || 'not stored'],
@@ -182,11 +182,11 @@ module.exports = [
       const probe = document.createElement('i'); probe.style.cssText = 'color:var(--fam-code-keyword);background:var(--fam-code-bg)'; el.append(probe);
       const got = getComputedStyle(probe).color + '|' + getComputedStyle(probe).backgroundColor; probe.remove();
       const v = Fam.codeThemes.variants.dracula;
-      return (got === rgb(v.keyword) + '|' + rgb(v.bg) && window.__acc.modalRoot().querySelector('.sc99__name').textContent === 'Dracula') || got + ' ' + cs.getPropertyValue('--fam-code-bg');
+      return (got === rgb(v.keyword) + '|' + rgb(v.bg) && window.__acc.modalRoot().querySelector('.sc101__name').textContent === 'Dracula') || got + ' ' + cs.getPropertyValue('--fam-code-bg');
     }],
     ['tap', 'Follow app light and dark'], ['see', 'Light themes'], ['see', 'Dark themes'],
     ['assert', 'off: every variant is listed once (40), light ones first', () => { const m = window.__acc.modalRoot(); const n = m.querySelectorAll('[data-option-id^="v:"]').length; return n === 40 || 'variants listed: ' + n; }]]),
-  C('Y-078-C2', 'system', 'Code theme pairing: a family paints its light variant in a light app and its dark variant in a dark app; a one-mode family and a fixed variant keep their look in both', ['US-078'], ['SC-99'], 'P', [
+  C('Y-078-C2', 'system', 'Code theme pairing: a family paints its light variant in a light app and its dark variant in a dark app; a one-mode family and a fixed variant keep their look in both', ['US-078'], ['SC-101'], 'P', [
     ['assert', 'follow: GitHub light/dark, Catppuccin latte/mocha; Dracula (dark only) stays dark in a light app (true positives and negatives)', (Fam) => {
       const ct = Fam.lib.system.codeTheme; const out = [];
       const probe = (family, mode) => ct.resolve({ family, follow: true, variant: 'dark-plus' }, mode).id;
@@ -206,7 +206,7 @@ module.exports = [
       ct.setFollow(true); if (ct.state().follow !== true || ct.resolve().mode !== 'dark') out.push('follow back on');
       return out.length === 0 || out.join('; ');
     }]]),
-  C('Y-078-C3', 'system', 'Every listed code theme loads: 40 variants of 16 families apply their 11 syntax colours, background and diff tints in the light and the dark app', ['US-078'], ['SC-99'], 'P', [
+  C('Y-078-C3', 'system', 'Every listed code theme loads: 40 variants of 16 families apply their 11 syntax colours, background and diff tints in the light and the dark app', ['US-078'], ['SC-101'], 'P', [
     ['assert', 'each variant is complete and applies all its colours', (Fam) => {
       const ct = Fam.lib.system.codeTheme; const d = Fam.codeThemes; const app = document.querySelector('.fam-app'); const bad = [];
       const roles = { bg: '--fam-code-bg', text: '--fam-code-punct', keyword: '--fam-code-keyword', control: '--fam-code-control', string: '--fam-code-string', number: '--fam-code-number', comment: '--fam-code-comment', function: '--fam-code-function', type: '--fam-code-type', variable: '--fam-code-variable', tag: '--fam-code-tag', attribute: '--fam-code-attribute' };
@@ -227,7 +227,7 @@ module.exports = [
       return bad.length === 0 || bad.length + ' problems: ' + bad.slice(0, 6).join('; ');
     }],
     ['assert', 'a name that is not a variant changes nothing (negative)', (Fam) => { const ct = Fam.lib.system.codeTheme; const before = JSON.stringify(ct.state()); return (ct.setVariant('no-such-theme') === false && ct.setFamily('no-such-family') === false && JSON.stringify(ct.state()) === before) || 'state changed'; }]]),
-  C('Y-078-C4', 'system', 'Code theme contrast: every colour of every variant reaches 4.5:1 on its background; the colours that were moved are recorded with their original value; the check itself fails a 4.48:1 colour', ['US-078'], ['SC-99'], 'P', [
+  C('Y-078-C4', 'system', 'Code theme contrast: every colour of every variant reaches 4.5:1 on its background; the colours that were moved are recorded with their original value; the check itself fails a 4.48:1 colour', ['US-078'], ['SC-101'], 'P', [
     ['assert', 'all 40 variants: text and the ten syntax roles at least 4.5:1 on the background, and text at least 4.5:1 on the diff tints', (Fam) => {
       const ct = Fam.lib.system.codeTheme; const bad = []; const roles = ['text', 'keyword', 'control', 'string', 'number', 'comment', 'function', 'type', 'variable', 'tag', 'attribute'];
       const over = (tint, bg) => { const a = parseInt(tint.slice(7, 9), 16) / 255; const ch = (i) => Math.round(parseInt(tint.slice(1 + i * 2, 3 + i * 2), 16) * a + parseInt(bg.slice(1 + i * 2, 3 + i * 2), 16) * (1 - a)); return '#' + [0, 1, 2].map((i) => ch(i).toString(16).padStart(2, '0')).join(''); };
@@ -254,7 +254,7 @@ module.exports = [
       const near = (a, b) => Math.abs(a - b) < 0.01;
       return (c('#777777', '#ffffff') < 4.5 && near(c('#777777', '#ffffff'), 4.48) && c('#767676', '#ffffff') >= 4.5 && c('#ffffff', '#767676') === c('#767676', '#ffffff') && near(c('#000000', '#ffffff'), 21)) || [c('#777777', '#ffffff'), c('#767676', '#ffffff'), c('#000000', '#ffffff')].join(' ');
     }]]),
-  C('Y-078-C5', 'system', 'Code theme in the code viewer: it paints the viewer, diffs and chat code blocks; the viewer menu has a quick switch for coloured files and none for a spreadsheet', ['US-078', 'US-060'], ['SC-31', 'SC-99'], 'P', [
+  C('Y-078-C5', 'system', 'Code theme in the code viewer: it paints the viewer, diffs and chat code blocks; the viewer menu has a quick switch for coloured files and none for a spreadsheet', ['US-078', 'US-060'], ['SC-31', 'SC-101'], 'P', [
     ['assert', 'a rendered chat code block and diff take the Nord colours (keyword, background, added line)', (Fam) => {
       Fam.store.set('settings.theme', 'dark'); Fam.lib.system.codeTheme.setFamily('nord');
       const v = Fam.codeThemes.variants.nord; const rgb = (hex) => { const n = parseInt(hex.slice(1, 7), 16); return 'rgb(' + (n >> 16) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ')'; };

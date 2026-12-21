@@ -38,8 +38,10 @@ module.exports = [
   C('F-061-1', A, 'Text and code: line numbers, wrap toggle in the menu, Ctrl+F opens find', ['US-061'], ['SC-31'], 'N', [
     FILE('src/app.ts'), ['see', '/^1\\s/m'], ['press', 'Control+f'], F('Find'), ['press', 'Escape'], ['tap', 'More actions'], ['tap', 'Wrap lines'],
     ['assert', 'the viewer wraps lines', () => !!document.querySelector('#fam-app .files-lines--wrap') || 'no files-lines--wrap']]),
-  C('F-062-1', A, 'Markdown: Preview | Source (icon toggle below 400 dp); Mermaid shown as code', ['US-062'], ['SC-31'], 'N', [
-    FILE('README.md'), ['tap', 'Source'], ['see', 'mermaid'], ['tap', 'Preview'], ['see', 'mermaid']]),
+  C('F-062-1', A, 'Markdown: Preview | Source (icon toggle below 400 dp); Source shows the fence, Preview draws the Mermaid block with its own Preview | Source switch', ['US-062'], ['SC-31'], 'N', [
+    FILE('README.md'), ['tap', '=Show Source', null, { when: 'compact' }], ['tap', '=Source', null, { when: '!compact' }], ['see', 'mermaid'],
+    ['tap', '=Show Preview', null, { when: 'compact' }], ['tap', '=Preview', null, { when: '!compact' }],
+    ['assert', 'the Mermaid block is back, drawn or drawing, with its own switch (Diagram preview, Diagram source)', () => !!window.__acc.find('Diagram preview') && !!window.__acc.find('Diagram source') || 'no diagram block']]),
   C('F-063-1', A, 'Image viewer: fit to screen, dimensions and format', ['US-063'], ['SC-69'], 'N', [
     FILE('assets/logo.png'), ['see', '512'], ['see', 'PNG']]),
   C('F-064-1', A, 'Unknown binary: magic bytes, hex rows, Save to phone, detected type in Details', ['US-064'], ['SC-36'], 'N', [

@@ -115,13 +115,13 @@
   }
 
   // ---- sections ----
-  // The code theme row: its value is the current theme; a tap opens the picker (SC-99). Settings > Appearance > Code theme.
+  // The code theme row: its value is the current theme; a tap opens the picker (SC-101). Settings > Appearance > Code theme.
   function codeThemeRow(ctx) {
     const theme = () => sys().codeTheme;
     const value = h('span', { class: 'sc39__value' }, theme().label());
     const row = Fam.ui.listRow({
       leading: sys().rowIcon('codeTheme'), title: 'Code theme', meta: value,
-      trailing: Fam.icon('chevron-right', { size: 16 }), onClick: () => Fam.ui.open('SC-99'),
+      trailing: Fam.icon('chevron-right', { size: 16 }), onClick: () => Fam.ui.open('SC-101'),
     });
     const sync = () => { value.textContent = theme().label(); };
     ['family', 'follow', 'variant'].forEach((k) => ctx.subscribe(theme().PATH[k], sync));
