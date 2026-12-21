@@ -1210,7 +1210,7 @@ Out of scope: identifying the device when the transcript cannot tell.
 - US-053.1 Given a message typed at the computer, then it appears in the chat. The "from computer" label (and the
   "from phone" form on the other side), and the muted row "Attached from <client>" that the prototype shows, are
   **inactive until SPK-53** (shared with familiar-vscode, its "SPK-client") reports who typed a message and which client
-  holds a session, an SSH attach from a second machine included; until then no origin label and no such row show (TN).
+  holds a session, an SSH attach from a second machine included; until then no origin label and no such row show (TN). The labels are M2 work (SPK-53 runs before M2); the rest of US-053 is not blocked.
   When SPK-53 passes, a message whose origin is known is labelled "from computer".
 - US-053.2 Given a card answered at the computer, then the card shows "Answered on computer" (US-038.2).
 - CAC: A11Y.
