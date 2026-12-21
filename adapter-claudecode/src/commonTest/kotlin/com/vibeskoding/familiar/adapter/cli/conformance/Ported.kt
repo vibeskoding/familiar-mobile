@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.adapter.cli.conformance
 
+import com.vibeskoding.familiar.adapter.cli.AgentsError
 import com.vibeskoding.familiar.adapter.cli.ArgvError
 import com.vibeskoding.familiar.adapter.cli.CaseSensitivity
 import com.vibeskoding.familiar.adapter.cli.attachIdFrom
@@ -7,11 +8,18 @@ import com.vibeskoding.familiar.adapter.cli.cwdForProjectDir
 import com.vibeskoding.familiar.adapter.cli.encodeProjectDir
 import com.vibeskoding.familiar.adapter.cli.moveToBackgroundArgs
 import com.vibeskoding.familiar.adapter.cli.newSessionArgs
+import com.vibeskoding.familiar.adapter.cli.parseAgents
 import com.vibeskoding.familiar.adapter.cli.renameArgs
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.stateOf
 import com.vibeskoding.familiar.core.text.cleanName
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /** What a call did: returned a value, or failed with a language-neutral error code of the corpus. */
 internal sealed interface Observation {
@@ -29,9 +37,7 @@ internal class InputShapeException(message: String) : Exception(message)
 /** Corpus functions with a Kotlin port, by name. A corpus function that is not here must be in [NOT_PORTED]. */
 internal object Ported {
     /** Corpus functions without a port yet, each with the reason; the runner reports their cases as skipped. */
-    val NOT_PORTED: Map<String, String> = mapOf(
-        "parseAgents" to "needs a JSON parser in production code; waits for the dependency decision",
-    )
+    val NOT_PORTED: Map<String, String> = emptyMap()
 
     val functions: Map<String, CorpusFunction> = mapOf(
         "stateOf" to { args -> text(stateOf(args.optional(0)?.toRow()).key) },
@@ -47,6 +53,7 @@ internal object Ported {
             }
             nullableText(cwdForProjectDir(args.text(0), args.textList(1), sensitivity))
         },
+        "parseAgents" to { args -> agents(parseAgents(args.text(0))) },
         "attachIdFrom" to { args -> nullableText(attachIdFrom(args.textOrNull(0))) },
         "newSessionArgs" to { args -> argv(newSessionArgs(args.text(0), args.textOrNull(1))) },
         "moveToBackgroundArgs" to { args -> argv(moveToBackgroundArgs(args.row(0), args.textOrNull(1))) },
@@ -56,6 +63,33 @@ internal object Ported {
     private fun text(value: String): Observation = Observation.Ok(Json.Str(value))
 
     private fun nullableText(value: String?): Observation = Observation.Ok(value?.let(Json::Str) ?: Json.Null)
+
+    private fun agents(outcome: Outcome<List<JsonObject>, AgentsError>): Observation = when (outcome) {
+        is Outcome.Success -> Observation.Ok(Json.Arr(outcome.value.map { it.toJson() }))
+
+        is Outcome.Failure -> Observation.Error(
+            when (outcome.error) {
+                AgentsError.NotJson -> "invalid-json"
+                AgentsError.NotArray -> "not-array"
+                is AgentsError.TooLarge -> "too-large"
+            },
+        )
+    }
+
+    /** The library's tree as the corpus tree, so the comparison with the expectation needs no library type. */
+    private fun JsonElement.toJson(): Json = when (this) {
+        is JsonObject -> Json.Obj(mapValues { it.value.toJson() })
+
+        is JsonArray -> Json.Arr(map { it.toJson() })
+
+        is JsonNull -> Json.Null
+
+        is JsonPrimitive -> when {
+            isString -> Json.Str(content)
+            booleanOrNull != null -> Json.Bool(content == "true")
+            else -> Json.Num(content.toDouble())
+        }
+    }
 
     private fun argv(outcome: Outcome<List<String>, ArgvError>): Observation = when (outcome) {
         is Outcome.Success -> Observation.Ok(Json.Arr(outcome.value.map(Json::Str)))

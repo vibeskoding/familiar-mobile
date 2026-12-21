@@ -7,6 +7,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.sharedCore)
             api(projects.sharedHost)
+            implementation(libs.kotlinx.serialization.json)
         }
     }
 }

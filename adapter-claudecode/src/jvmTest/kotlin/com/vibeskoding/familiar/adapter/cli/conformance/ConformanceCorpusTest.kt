@@ -41,9 +41,9 @@ class ConformanceCorpusTest {
     }
 
     @Test
-    fun skippedCasesAreCountedByFunctionName() {
+    fun noCaseIsSkippedNow() {
         val skipped = suites.flatMap { runSuite(it, Ported.functions, Ported.NOT_PORTED) }.skippedByFunction()
-        assertEquals(mapOf("parseAgents" to 11), skipped)
+        assertEquals(emptyMap(), skipped)
     }
 
     @TestFactory

@@ -20,6 +20,7 @@ Every record carries an absolute date and who decided. Records written by the bu
 | [dep-konsist](dep-konsist.md) | Architecture test tool |
 | [dep-leakcanary](dep-leakcanary.md) | Leak detection in debug builds |
 | [dep-kotlin-test](dep-kotlin-test.md) | Test framework for shared and Android code |
+| [dep-kotlinx-serialization-json](dep-kotlinx-serialization-json.md) | JSON tree reader for host output (`parseAgents`) |
 
 ## Test infrastructure (E-02)
 

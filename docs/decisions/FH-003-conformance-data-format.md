@@ -48,7 +48,8 @@ Written by the backend-engineer; to be ratified by the tech lead.
   property `familiar.conformance.dir`, set by Gradle from the project, and its files are task inputs.
 - JSON: a strict test-only reader (`Json.kt`, covered by `JsonReaderTest`), because the plan has no JSON library yet.
 - A corpus function without a port must be listed in `Ported.NOT_PORTED`; otherwise every case fails. Skipped cases show as
-  skipped in the test report (`parseAgents`: 11).
+  skipped in the test report.
 - Ported: `stateOf` and the row model (`shared-core`, `core.session`), `cleanName` (`shared-core`, `core.text`),
   `encodeProjectDir`, `cwdForProjectDir`, `attachIdFrom` and the three argv builders (`adapter-claudecode`, `adapter.cli`).
-- Not ported: `parseAgents`; it needs JSON parsing in production code, which waits for the dependency decision.
+- `parseAgents` (`adapter-claudecode`, `internal`, typed `AgentsError`) uses kotlinx-serialization-json: see
+  `dep-kotlinx-serialization-json.md`. The corpus runs with 0 skipped cases; `Ported.NOT_PORTED` stays as the mechanism.
