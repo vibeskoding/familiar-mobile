@@ -218,13 +218,11 @@
   }
 
   function modelItems(env) {
-    const prefs = prefsOf(env.sessionId);
     const pref = (key) => () => Boolean(prefsOf(env.sessionId)[key]);
     return [
       { section: 'Model', icon: MODEL_ICON },
       { label: 'Model', icon: MODEL_ICON, value: lib().composer.modelOf(env.sessionId), onClick: () => env.openOver('SC-23', {}) },
     ].concat(effortRow(env), [
-      switchRow(env, { icon: 'merge', label: 'Workflows', hint: 'Run multi-agent workflows', get: () => Boolean(prefs.workflows), set: (v) => env.setPref('workflows', v) }),
       switchRow(env, { icon: 'flame', label: 'Fast mode', hint: 'Faster replies, higher usage', get: pref('fast'), set: (v) => env.setPref('fast', v) }),
       switchRow(env, { icon: 'arrow-swap', label: 'Fall back when flagged', hint: 'Retry on another model if a message is flagged', get: pref('fallback'), set: (v) => env.setPref('fallback', v) }),
     ]);
@@ -273,7 +271,7 @@
       { label: 'App settings', icon: 'settings-gear', next: true, onClick: env.settings },
       switchRow(env, { icon: 'eye', label: 'Focus view', hint: 'Hide tool calls', get: () => Fam.store.get('ui.focusView') === true, set: env.setFocusView }),
       { section: 'Account', icon: 'account' },
-      { label: 'Usage', icon: 'graph', hint: summary.usage || 'Plan usage on this computer', next: true, onClick: () => env.openOver('SC-96', {}) },
+      { label: 'Usage', icon: 'graph', hint: summary.usage || 'Tokens used on this computer', next: true, onClick: () => env.openOver('SC-96', {}) },
       accountNote(env),
       { section: 'Support', icon: 'question' },
       { label: 'Status', icon: 'pulse', hint: 'Versions and model', next: true, onClick: () => env.openOver('SC-97', {}) },

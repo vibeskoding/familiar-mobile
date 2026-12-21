@@ -20,6 +20,13 @@ module.exports = [
   C('F-059-1', A, 'Explorer (brief N): one tree, everything shown, ignored dimmed, git line; no sort or hidden toggles', ['US-059'], ['SC-29'], 'CORE', [
     FILES(), ['see', 'src'], ['see', 'README.md'], ['see', 'package.json'], ['see', '.gitignore'], ['see', '.claude'], V('node_modules, folder, ignored by git'), V('notes.txt, file, untracked'), V('package.json, file, modified'),
     ['see', 'plan/v1*'], ['see', '12 changes'], ['notsee', 'Hidden files'], ['notsee', 'Hide ignored'], ['notsee', 'Sort'], ['notsee', 'Modified']]),
+  C('F-141-1', A, 'Explorer git status: names carry the status in the accessible name, folders with changes say so, the git line shows branch, sync and the change count', ['US-141'], ['SC-29', 'SC-62'], 'N', [
+    FILES(), V('Branch plan/v1, uncommitted changes'), ['see', 'plan/v1*'], ['see', '↑1 ↓0'], ['see', '12 changes'],
+    V('package.json, file, modified'), V('notes.txt, file, untracked'), V('assets, folder, contains changes'), V('node_modules, folder, ignored by git'),
+    ['assert', 'an unchanged folder carries no change marker (TN)', (Fam, a, X) => { const e = X.find(a); return (!!e && !/contains changes/.test(e.getAttribute('aria-label') || '')) || (e ? 'marked: ' + e.getAttribute('aria-label') : 'no row'); }, '.claude, folder'],
+    ['tap', '/^Branch plan\\/v1/'], ['see', 'Upstream'], ['see', 'Last commit'], ['press', 'Escape'], ['tap', '12 changes'], ['adv', 400], ['see', 'login.test.ts']]),
+  C('F-141-2', A, 'Explorer git status: a folder that is not a repository shows no git line (TN)', ['US-141'], ['SC-29'], 'N', [
+    FILES('', 'p-work'), ['see', 'README.md'], ['notsee', 'changes'], ['notsee', 'No changes'], ['assert', 'no branch control', (Fam, a, X) => !X.find('/^Branch /') || 'a branch control is shown']]),
   C('F-059-2', A, 'Explorer: folders expand and collapse inline (no drill-down pages)', ['US-059'], ['SC-29'], 'P', [
     FILES(), ['tap', 'src'], ['see', 'auth'], ['tap', 'auth'], ['see', 'session.ts'], ['tap', 'src'], ['notsee', 'session.ts'], ['tap', 'src'], ['see', 'app.ts']]),
   C('F-059-3', A, 'Session Files tab follows the session folder', ['US-059'], ['SC-17'], 'N', [
@@ -57,7 +64,8 @@ module.exports = [
     FILES(), ['press', 'Control+p'], V('Search files'), ['type', 'Search files', 'lgtst'], ['see', 'login.test.ts'], ['press', 'Enter'], ['notsee', 'Search files'],
     ['assert', 'login.test.ts opened in the preview', () => /\/file\//.test(location.hash) || 'route was ' + location.hash]]),
   C('F-070-1', A, 'Archive contents: entries, encrypted marker, no extraction', ['US-070'], ['SC-70'], 'N', [
-    FILE('dist/bundle.zip'), ['see', 'Encrypted entry'], ['notsee', '=Extract'], FILE('dist/release.tar.gz'), ['see', '14']]),
+    FILE('dist/bundle.zip'), ['see', 'Encrypted entry', { when: '!compact' }],
+    ['assert', 'compact: the encrypted marker is an icon named "Encrypted entry" (files-05, no Notes column below 600 dp)', () => !!document.querySelector('#fam-app [role=img][aria-label="Encrypted entry"]') || 'no marker icon', { when: 'compact' }], ['notsee', '=Extract'], FILE('dist/release.tar.gz'), ['see', '14']]),
   C('F-083-1', A, 'Text editor: dirty marker, explicit Save, EOL badge in Details, no autosave', ['US-083'], ['SC-32'], 'N', [
     FILE('src/app.ts', 'edit')].concat(DETAILS, [['see', 'LF · UTF-8'], CLOSE, ['tap', 'Text of app.ts'], ['press', 'End'], ['press', 'x'], ['see', '•'], ['adv', 60000], ['see', '•'], ['tap', '=Save'], ['adv', 800], ['see', 'Saved'], ['notsee', '•']])),
   C('F-083-2', A, 'Editing warns when a session is working in the project', ['US-083'], ['SC-31', 'SC-32'], 'P', [

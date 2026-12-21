@@ -313,18 +313,10 @@
 
   // ---- Keyboard --------------------------------------------------------------------------------------------------
 
-  // The working line promises "Esc to stop" (hardware keyboard, from 840 dp): honoured only from the composer and never
-  // while an overlay is open, so Esc still closes sheets first.
-  function stopOnEscape(e) {
-    return Boolean(Fam.store.get('ui.hardwareKeyboard')) && Fam.layout.get().width >= Fam.config.breakpoints.expanded
-      && !Fam.ui.topOverlay() && TEXT_FIELD.test(e.target.tagName) && Boolean(e.target.closest('.fam-dock'));
-  }
-
   function bindKeys(ctx, sessionId, scroll) {
     ctx.listen(document, 'keydown', (e) => {
       if (!ctx.isVisible() || e.defaultPrevented) return;
       if (e.ctrlKey && e.key === '.') { e.preventDefault(); chat().turns.interrupt(sessionId); return; }
-      if (e.key === 'Escape' && stopOnEscape(e)) { e.preventDefault(); chat().turns.interrupt(sessionId); return; }
       const paging = e.key === 'PageUp' || e.key === 'PageDown';
       if (paging && !TEXT_FIELD.test(e.target.tagName)) { e.preventDefault(); scroll.scrollBy(e.key === 'PageUp' ? -1 : 1); }
     });

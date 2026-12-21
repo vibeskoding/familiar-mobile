@@ -1,7 +1,7 @@
 /*
  * SC-91 Hooks (owner b21-agentcfg). Hooks of the computer's claude configuration grouped by event, each with its matcher and command.
- * Familiar's own hook is marked "Familiar" and cannot be switched off or removed (it carries the approvals); other hooks have an
- * enabled switch. Params: sessionId.
+ * Read-only: claude has no documented switch for one hook (SPK-46), so no row has one. Familiar's own hook is marked "Familiar" and
+ * shows a lock row: it carries the approvals and cannot be removed. Params: sessionId.
  */
 (function (Fam) {
   'use strict';
@@ -16,8 +16,8 @@
     const hint = (x.matcher === '*' ? 'any tool' : x.matcher) + (own ? '' : ' \u00b7 ' + SOURCE_WORD[x.source]);
     const trailing = own
       ? [x.note ? view.chipOf(x.note, 'warn') : null, view.chipOf('Familiar', 'brand'), h('span', { class: 'chat14-lock', title: 'Required for approvals; cannot be removed', role: 'img', 'aria-label': 'Required for approvals; cannot be removed' }, view.icon('lock'))]
-      : view.switchButton({ key: 'hk-sw-' + x.id, label: (x.enabled ? 'Turn off ' : 'Turn on ') + x.command, checked: x.enabled, disabled: !env.write, onChange: (on) => ac.actions.setHookEnabled(env.computerId, x.id, on) });
-    return h('div', { class: ['chat14-item', x.enabled ? '' : 'is-off'] },
+      : null;
+    return h('div', { class: 'chat14-item' },
       view.listRow({ icon: own ? 'plug' : 'terminal', title: h('code', { class: 'chat14-cmd' }, x.command), hint, trailing }));
   }
 
@@ -27,7 +27,7 @@
       const hooks = env.cfg.hooks;
       const groups = EVENTS.map(([event, iconName]) => [event, iconName, hooks.filter((x) => x.event === event)]).filter((g) => g[2].length);
       return h('div', null,
-        view.noteLine('vm', env.computer.name + ' \u00b7 ' + hooks.filter((x) => x.enabled).length + ' of ' + hooks.length + ' on'),
+        view.noteLine('vm', env.computer.name + ' \u00b7 ' + Fam.format.count(hooks.length, 'hook') + ' \u00b7 read only'),
         groups.length ? groups.map(([event, iconName, list]) => view.sectionOf(iconName, event, list.map((x) => hookRow(env, x)), list.length)) : view.emptyLine('plug', 'No hooks are configured on this computer.'));
     },
   });

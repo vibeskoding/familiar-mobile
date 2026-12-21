@@ -34,7 +34,7 @@ wherever they differ**: corners are **8 px** (not 4 px) with **square list rows 
 every picker is a **centred popup modal** (`Fam.ui.picker`, §27); `/` is the **Command menu** (SC-22, §25 T1); SC-85 is the
 **Agents panel** (§30); the composer has a **context ring**, **compaction**, a **vertical ⋮ inside its toolbar**, a taller
 text area, **response actions** and **quote** (§25, §32); thirteen new screens **SC-86..SC-98** (§25, §30, §31); the sidebar
-is either the **56-64 dp rail or the full 320 dp sidebar, never one inside the other** (§28 W1); **labels only from 840 dp**
+is either the **64 dp rail or the full 320 dp sidebar, never one inside the other** (§28 W1); **labels only from 840 dp**
 (§33, #59); token and duration formats come from `Fam.format` (§35, #63); the "B" badge is the `layers` icon (§34, #61).
 
 ---
@@ -55,7 +55,7 @@ is either the **56-64 dp rail or the full 320 dp sidebar, never one inside the o
     page opened from the sidebar.
   - **Support pane** (slot `support`) = Terminal, Files or Session activity beside the chat, 70 / 30.
 - Sidebar by width class (brief §2, §12, §21):
-  - **≥ 840 dp**: permanent, 320 dp (at 1280 dp it stays 320 dp), collapsible to a 56-64 dp **icon rail** (Ctrl+B). In book
+  - **≥ 840 dp**: permanent, 320 dp (at 1280 dp it stays 320 dp), collapsible to a 64 dp **icon rail** (Ctrl+B). In book
     posture the sidebar width equals the hinge x: it fills the left screen and main fills the right (brief §5.5). **Rail
     versus sidebar (brief §28 W1)**: collapsed = the clean icon rail and nothing else (expand ≡, search, New session, Sessions
     with a needs-you badge, Computers, Settings); expanded = the full 320 dp sidebar; the rail is never rendered inside the
@@ -72,11 +72,13 @@ is either the **56-64 dp rail or the full 320 dp sidebar, never one inside the o
   (the 48 / 52 / 56 scale is dropped; wizard and sheet-like full-screen heads use 48 dp too), **40 dp at compact height**
   (phone landscape, ≤ 480 dp tall; #70). Sidebar header row 1, session app bar and support-pane header share it and their
   bottom dividers sit on the same y. Toolbars are 36 dp; popup and sheet heads are 44 dp.
-- Chrome budget (brief §12, §34 #60): fixed chrome above the list at most **48 dp on compact** and at most **80 dp in the
+- Chrome budget (brief §12, §34 #60): fixed chrome above the list at most **48 dp on compact** and at most **84 dp in the
   sidebar**; one quiet banner line ≤ 40 dp directly under a bar is allowed. Session view: app bar 48 dp plus the composer,
   no other fixed bars.
 - Sticky versus floating (brief §33): **sticky** = app bar, section headers, toolbars, composer; **floating or absolute** =
   only the scroll ↓ / ↑ buttons and snackbars; nothing else floats.
+- Tabletop overlays: a dialog, picker or sheet sits in the lower half and starts at least 24 dp below the fold, like every control
+  (`ui-overlay.js` `FOLD_CLEARANCE`; found by the fold-tabletop acceptance runs of the Command menu sheets, 2026-12-21).
 - Support pane beside the chat only when both fit (brief §7.4): chat keeps ≥ 400 dp and the pane gets its minimum
   (Terminal 560 dp, Files 320 dp, Activity 320 dp), in practice Files from about 720 dp of main width and Terminal from
   about 960 dp. Otherwise the pane **replaces** the chat in main; it always does in book and tabletop postures.
@@ -578,7 +580,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 - Snackbar placement: bottom, above the composer (no FAB exists, brief §29), 8 dp margin, ≤ 560 dp wide; it stays across
   navigation and layout switches; `role="status"`.
 
-**SC-56 · Delete permanently (plan and confirm) · Sh · Later (parity) · proto-sessions**
+**SC-56 · Delete permanently (plan and confirm) · Sh · M2 · proto-sessions**
 - Refusal state first: when a process runs anywhere — "Stop it first. "…" is running in the background." (or "is open
   in Visual Studio Code" / "is attached in a terminal") with **Stop** where possible.
 - Plan state: title "Delete "Scratch: regex tester" permanently?"; the plan as a checklist of what moves to the trash
@@ -590,7 +592,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 - Progress "Moving 5 items to the trash…" → Snackbar "Deleted. Restore from ⋮ › Restore deleted session…" (brief §13 I2).
 - Layout: C bottom sheet full height; M+ dialog ≤ 560 with scrollable plan.
 
-**SC-57 · Restore deleted session (trash) · S · Later (parity) · proto-sessions**
+**SC-57 · Restore deleted session (trash) · S · M2 · proto-sessions**
 - Entry: SC-09 View menu (⋮) › "Restore deleted session…" (parity view/title 9_trash; brief §13 I2).
 - Content: list of trash entries per computer: title, folder, "Deleted 2026-12-18 09:12 +07:00", item count; tap →
   confirm sheet listing the items it puts back; **Restore**. After restore the session appears in its list (saved or
@@ -723,7 +725,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - **Context and compaction** (§25 T2-T3): a 16 px ring in the composer footer after `/`; tapping it opens SC-88; "Compact now"
     runs a compaction turn (it cannot be queued behind); the transcript then gets a divider "Conversation compacted · 168k →
     21k tokens" (+ "auto" when automatic) whose tap expands a 3-5 line summary; below 840 dp the divider reads "Compacted · 168k →
-    21k · auto" on one line (#69). Sending at ≥ 95 % first compacts, then sends, with one line saying so.
+    21k · auto" on one line (#69). The phone never compacts before a send: the CLI compacts at the start of a turn (SPK-43), and the
+    transcript shows that as the same divider with "auto".
   - **Composer** (§25 T4, §32): see the composer bullet; the footer order and the overflow ⋮ are in the composer toolbar.
   - **Agents** (§30): the agents chip is the live count and the last item to overflow; SC-85 is the Agents panel.
 - **App bar** (one row; 48 dp, 40 dp at compact height, per R2 above; earlier text had 44 dp for compact):
@@ -827,7 +830,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   |---|---|
   | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21) |
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
-  | context ring | 16 px ring filled with the share of the context window used: neutral below 70 %, `--fam-state-waiting` (orange) from 80 %, error red from 95 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
+  | context ring | 16 px ring filled with the share of the context window used: neutral below 80 %, `--fam-state-waiting` (orange) from 80 %, error red from 95 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
   | agents chip | agent glyph + number ("5" on phone; the word "agents" from 840 dp per #59); brand colour while any agent runs, muted when all finished, hidden when the session never ran one; opens SC-85; the **last item to overflow** (§30 #53) |
   | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
   | clock | elapsed time of the run, e.g. "4m", only while working; tooltip "Working for 4 min" |
@@ -947,7 +950,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   |---|---|
   | Context | Attach file (phone storage, existing flow) · Mention a file from this project (SC-21) |
   | Session | Rewind (code and conversation) · Bookmarks (SC-86) · Export session (SC-87) · Compact conversation (hint "62 % of context used", SC-88) · Clear and start fresh (`/clear`, one confirmation) · Agents (hint "N running", SC-85) · Workflow runs (hint "1 running", SC-85 scrolled to Workflows) |
-  | Model | Model (value on the right, SC-23) · Effort (inline 5-step slider, value in the label) · Workflows (switch, hint "Run multi-agent workflows") · Fast mode (switch) · Fall back when a message is flagged (switch) |
+  | Model | Model (value on the right, SC-23) · Effort (inline 5-step slider, value in the label) · Fast mode (switch) · Fall back when a message is flagged (switch) |
   | Customize | MCP servers (SC-89) · Plugins (SC-90) · Slash commands (the session's commands list) · Hooks (SC-91) · Instructions (SC-92, CLAUDE.md files) · Memory (SC-92) · Output style (SC-93) · Permission rules (SC-94) · Sandbox (SC-95) · Open in Terminal (switches the view) |
   | Settings | App settings · Focus view (switch, hint "Hide tool calls", default off) |
   | Account | Usage (SC-96). No sign-in, switch-account or sign-out rows: Familiar never offers a login (project rule); a muted line reads "Sign-in is managed by claude on the computer · Open Terminal" |
@@ -1087,46 +1090,52 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 
 **SC-88 · Context window usage · Popover · M2 · proto-chat (b07b)**
 - Brief §25 T2-T3. A small anchored popover opened from the composer's context ring, the composer ⋮ menu and the Command menu row.
-  Content: "62 % of context used · 124k of 200k tokens", one thin 4 px bar, "Auto-compacts at 95 %", and one action **Compact now**
+  Content: "62 % of context used · 620k of 1M tokens", one thin 4 px bar, "Context window: 1M tokens" (the session's own window, 1M on the seeded models; real CLI 2.1.348, SPK-43: the window is per model and the CLI compacts by itself at the start of a turn, so there is no "auto-compacts at" figure), and one action **Compact now**
   (disabled with a reason while the session works or is read-only). It redraws when `context.<id>` changes. **Compact now** runs
-  the compaction turn of SC-15; the ring then drops to the new share and the transcript gets the "Conversation compacted · 168k →
-  21k tokens" divider.
+  the compaction turn of SC-15; the ring then drops to the new share and the transcript gets the "Conversation compacted · 880k →
+  110k tokens" divider.
 
 **SC-89 · MCP servers · Sh · M2 · proto-chat (b21)**
-- Brief §25 T1 (Customize). One row per server of the computer's `claude` configuration: transport, status dot, tool count; tap
-  expands the tools; a switch enables or disables the server; a failed server offers **Reconnect** (it connects on the second try).
+- Brief §25 T1 (Customize). One row per server of the computer's `claude` configuration: transport and status dot. There is no tool
+  count and no expandable tool list: only the `/mcp` modal has them (SPK-42, 2026-12-21). A switch enables or disables the server
+  (`/mcp enable|disable`); a failed server offers **Reconnect** (`/mcp reconnect`; it connects on the second try).
 
 **SC-90 · Plugins · Sh · M2 · proto-chat (b21)**
 - Brief §25 T1. Installed plugins: name, version, source and an enabled switch; tap expands the description. Installing is done in
   the computer's terminal (a muted line says so).
 
 **SC-91 · Hooks · Sh · M2 · proto-chat (b21)**
-- Brief §25 T1. Hooks of the computer's configuration grouped by event, each with its matcher and command. Familiar's own hook is
-  marked "Familiar" and cannot be switched off or removed (a `lock` icon, "Required for approvals; cannot be removed"); other hooks
-  have an enabled switch.
+- Brief §25 T1. Hooks of the computer's configuration grouped by event, each with its matcher and command, **read-only**: claude has
+  no documented way to switch off one hook (`disableAllHooks` is all-or-nothing and would kill Familiar's hook; SPK-46), so no row has
+  a switch. Familiar's own hook stays as an information row, marked "Familiar" with a `lock` icon ("Required for approvals; cannot
+  be removed"). User-scope hooks are listed the same way, read-only.
 
 **SC-92 · Instructions and memory · Sh · M2 · proto-chat (b21)**
 - Brief §25 T1. Two groups from the computer: the instruction files (CLAUDE.md of the user, the project and local) and the
-  project's memory files, with path and size. Param `group?` (`instructions` or `memory`) scrolls to one. A tap closes the sheet
-  and opens the file in SC-31 (where Edit is offered).
+  project's memory files, with path and size. Param `group?` (`instructions` or `memory`) scrolls to one. A tap on a project or local
+  file closes the sheet and opens it in SC-31 (where Edit is offered). The user's CLAUDE.md lives in the config folder (SR-19): it
+  shows path and size only, read-only, with no tap and no chevron.
 
 **SC-93 · Output style · Picker · M2 · proto-chat (b21)**
 - Brief §25 T1, §27. A compact centred popup: one line per style (icon, label, muted one-line description, a check on the current
-  style). Choosing applies it to this session only and closes. Styles: Default, Explanatory, Learning and one custom.
+  style). The title reads "Output style, this project (local)": claude's `/output-style` persists to `.claude/settings.local.json`, so
+  a choice applies to every session of this project, not to this session only (SPK-46). It closes on a choice. Styles: Default,
+  Explanatory, Learning and one custom.
 
 **SC-94 · Permission rules · Sh · M2 · proto-chat (b21)**
 - Brief §25 T1. View only: the allow, ask and deny rules of the computer's `claude` settings with their scope (user, project,
-  local), filterable by scope. **Edit in settings file** opens `.claude/settings.json` in the editor (SC-32). Familiar never adds a
-  rule on its own (project rule).
+  local), filterable by scope. User-scope rows are read-only like every row: **Edit in settings file** opens the project's
+  `.claude/settings.json` in the editor (SC-32), never the user's config folder. Familiar never adds a rule on its own (project rule).
 
 **SC-95 · Sandbox · Sh · M2 · proto-chat (b21)**
 - Brief §25 T1. Whether the sandbox is on for this computer, its allowed write paths and its network allow-list. The switch asks for
   one confirmation ("Turn the sandbox on?" / "Turn the sandbox off?", danger tone for off), then applies to the computer.
 
 **SC-96 · Usage · Sh · M2 · proto-chat (b21)**
-- Brief §25 T1 (Account). Plan usage on this computer, read from `claude` there: a session bar and a weekly bar with their reset
-  times (local time with the UTC offset) and the tokens used today (`Fam.format.tokens`). **Refresh** re-reads it. No sign-in or
-  account controls: a muted line says sign-in is managed by `claude` on the computer, with **Open Terminal**.
+- Brief §25 T1 (Account). The tokens used today on this computer (`Fam.format.tokens`, summed from the transcripts there).
+  The plan session and weekly bars with their reset times are **hidden until proven** on a subscription machine (SPK-42: `/usage`
+  on the tested install shows session cost only). **Refresh** re-reads it. No sign-in or account controls: a muted line says
+  sign-in is managed by `claude` on the computer, with **Open Terminal**. The Command menu row's hint reads "1.3M tokens today".
 
 **SC-97 · Status · Sh · M2 · proto-chat (b21)**
 - Brief §25 T1 (Support). Read-only facts: Familiar version, `claude` version, model, computer name and host, connection state, MCP
@@ -1146,7 +1155,7 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 
 **SC-72 · Attach a photo or screenshot · Sh · M3 · proto-chat**
 - Brief §16 L: opened from the composer's `+` menu (Attach photo). Stories: US-103. Choose from the simulated photo picker (3 fake images), preview, size (cap 20 MiB, P-14), "It is
-  uploaded to the project's `.familiar/uploads/` folder and its path is added to your message." **Attach**.
+  uploaded to Familiar's cache folder on your computer, never into the project folder, and its path is added to your message." **Attach**.
 
 ### A.4 Files: explorer, previews and editors
 
@@ -1230,7 +1239,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 **SC-32 · Text editor · S · M2 · proto-files**
 - Stories: US-083, US-084, US-086. Line numbers, light highlight, find and replace (Ctrl+F / Ctrl+H), undo/redo,
   soft-wrap toggle, dirty marker "•" in the title, **Save** (explicit; no autosave), EOL and encoding badge
-  ("LF · UTF-8"). Read-only states (US-086): file over the edit cap ("Too large to edit here: 6.2 MiB; limit 5 MiB"),
+  ("LF · UTF-8"). Read-only states (US-086): file over the edit cap ("Too large to edit here: 6.2 MiB; limit 256 KiB"),
   lossy decode ("Saving would change bytes this editor cannot show"), symlink outside project. Draft recovery banner
   after a simulated app kill: "Restore unsaved changes from 14:02?" **Restore** / **Discard**.
 - Layout: C full screen; the same view switch as SC-31 applies to Markdown (`Preview | Source`, one view at a time, no
@@ -1257,7 +1266,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 
 **SC-36 · Binary info and hex · S · M1 · proto-files**
 - Stories: US-064. Metadata (size, magic bytes "7F 45 4C 46 = ELF executable", modified), hex view (offset · hex ·
-  text columns; 8 bytes per row at C, 16 at M+, 32 at L), **Save to phone**. Ctrl+F finds bytes or text. `wide: true`.
+  text columns; 8 bytes per row when narrow, 16 otherwise; never more than 16), **Save to phone**. Ctrl+F finds bytes or text. `wide: true`.
 
 **SC-62 · Changes (git) · S · M2 · proto-files**
 - Brief §18 N1. Entry: the Explorer git line (tap the count), session ⋮ › Changes. Stories: US-092. List of changed files with
@@ -1413,7 +1422,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 
 **SC-47 · Background connection (notification, N-04) · N · M1 · proto-system**
 - Stories: US-057, US-101. Persistent, minimum importance: "Connected to 2 computers · 1 working · 1 needs you";
-  **Disconnect**. Disappears 10 min after nothing works or waits (policy B); the panel's clock fast-forward shows it.
+  **Disconnect** and **Lock now** (the next open asks for the app lock). Disappears 10 min after nothing works or waits (policy B); the panel's clock fast-forward shows it.
 
 **SC-48 · Update ready (notification, N-05) · N · M1 · proto-system**
 - Stories: US-075. "Familiar 0.4.1 is ready. Tap to finish the update." Channel Updates (low).
@@ -1567,8 +1576,8 @@ item. All menus use `Fam.ui.menu` with icons (§0.6).
 | familiar.kill (Kill) | Kill… with confirm | SC-58 | menu | M2 |
 | familiar.respawn (Restart on Current Version) | Restart on current version | SC-19 | menu | M2 |
 | familiar.remove (Remove from Background) | Remove with 60 s Restore | SC-55 | menu | M2 |
-| familiar.deletePermanently (Delete Permanently…) | Delete permanently with plan | SC-56 | menu | Later |
-| familiar.restoreDeleted (Restore Deleted Session…) | Restore deleted session | SC-57 | SC-09 View menu (⋮) | Later |
+| familiar.deletePermanently (Delete Permanently…) | Delete permanently with plan | SC-56 | menu | M2 |
+| familiar.restoreDeleted (Restore Deleted Session…) | Restore deleted session | SC-57 | SC-09 View menu (⋮) | M2 |
 | familiar.archive (Archive) | Archive | SC-19 | menu | M2 |
 | familiar.unarchive (Unarchive) | Unarchive | SC-50 inline `inbox`; SC-19 | inline; menu | M2 |
 | familiar.logs (Show Recent Output) | Show recent output | SC-60 | menu (background) | M2 |
@@ -1590,7 +1599,7 @@ item. All menus use `Fam.ui.menu` with icons (§0.6).
 | familiar.group.unarchive (Unarchive All Sessions) | Unarchive all | SC-59 (Archived) | group header menu | M2 |
 | familiar.group.remove (Remove All from Background) | Remove all, one 60 s Restore | SC-59 → SC-55 | group header menu | M2 |
 | familiar.group.removeArchived (Remove All from Archived) | Remove all from Archived | SC-59 → SC-55 | group header menu | M2 |
-| familiar.group.delete (Delete All Sessions…) | Delete all with plan | SC-59 → SC-56 | group header menu | Later |
+| familiar.group.delete (Delete All Sessions…) | Delete all with plan | SC-59 → SC-56 | group header menu | M2 |
 | familiar.group.moveHere (Move All to This Project) | Move all to current project | SC-59 → SC-20 | group header menu | M2 |
 | familiar.group.moveToFolder (Move All to Folder…) | Move all to folder (≤ 4 at a time) | SC-59 → SC-12 → SC-20 | group header menu | M2 |
 
@@ -2232,8 +2241,8 @@ Other projects get 3–6 files each (README.md, a source file, a CSV for ledger-
   path of the current project of the session's own computer, so `relationOf` is evaluated per computer.
 
 ### F.10 R2 seed additions (brief §24 S6, §25, §30, §31)
-- **Context** (`context {used, limit}` per session, limit 200k tokens): s01 62 %, s14 88 %, s05 31 %, s02 96 %; every other
-  session has a value. The ring thresholds are neutral < 70 %, orange from 80 %, red from 95 %; auto-compaction at 95 %.
+- **Context** (`context {used, limit}` per session, limit 1M tokens, the seeded models' window): s01 62 % (620k), s14 88 %, s05 31 %, s02 96 %; every other
+  session has a value. The ring thresholds are neutral < 80 %, orange from 80 %, red from 95 %; there is no 95 % phone-side rule.
 - **Compaction**: one seeded divider "Conversation compacted · 168k → 21k tokens" with a 3-5 line summary; "Compact now" in SC-88
   produces another.
 - **Activity** (`activity: {phase, verbSeed, tokens}`): s01 and s14 carry it; IS-01 streams the phase changes thinking → running a
@@ -2246,7 +2255,7 @@ Other projects get 3–6 files each (README.md, a source file, a CSV for ledger-
 - **Bookmarks (SC-86)**: at least two seeded bookmarks so the list is not empty on first open.
 - **Agent configuration (SC-89..SC-97)**: per computer, MCP servers (one failed, which reconnects on the second try), installed
   plugins, hooks by event including Familiar's own non-removable hook, instruction and memory files, permission rules by scope,
-  sandbox paths and hosts, usage (session and weekly bars, tokens today), status facts (Familiar 0.1.0, `claude` 2.5.3).
+  sandbox paths and hosts, usage (tokens today; no plan bars), status facts (Familiar 0.1.0, `claude` 2.5.3).
 
 ---
 
@@ -2292,7 +2301,7 @@ Every M1, M2 and M3 story of `docs/plan/05-stories.md` (78 + 36 + 15 = 129) maps
 means the prototype shows the UI but cannot show the measured part of the story (device timing, battery, host-side
 behaviour); those parts are listed in H.4.
 
-### H.1 M1 (78)
+### H.1 M1 (80)
 | Story | SC | Story | SC | Story | SC |
 |---|---|---|---|---|---|
 | US-001 | SC-02 | US-003 | SC-04 | US-004 | SC-05 |
@@ -2321,8 +2330,9 @@ behaviour); those parts are listed in H.4.
 | US-074 | SC-41 | US-075 | SC-40, SC-48 | US-076 | SC-40 |
 | US-077 | SC-68, SC-40 | US-078 | SC-39 | US-079 | SC-65 |
 | US-080 | SC-65 | US-081 | SC-65, SC-79 | US-082 | SC-39, SC-80 |
+| US-140 | SC-15 | US-141 | SC-29, SC-62 | | |
 
-### H.2 M2 (36)
+### H.2 M2 (46)
 | Story | SC | Story | SC | Story | SC |
 |---|---|---|---|---|---|
 | US-083 | SC-32 | US-084 | SC-34, SC-32 | US-085 | SC-35 |
@@ -2337,6 +2347,10 @@ behaviour); those parts are listed in H.4.
 | US-137 | SC-16 | US-138 | SC-15, SC-29 | US-102 | SC-64 (bypass offered per session, brief §9) |
 | US-025 | SC-15, SC-69 | US-032 | SC-22 | US-033 | SC-23 |
 | US-048 | SC-10, SC-54 | US-069 | SC-30 | US-070 | SC-70 |
+| US-139 | SC-15, SC-19 | US-142 | SC-56, SC-19, SC-59 | US-149 | SC-57, SC-09 |
+| US-143 | SC-22, SC-89..SC-95 | US-144 | SC-22, SC-96, SC-97 | US-145 | SC-15, SC-88 |
+| US-146 | SC-15, SC-86, SC-87 | US-147 | SC-85, SC-15 | US-148 | SC-98 |
+| US-150 | SC-22, SC-89..SC-95 | | | | |
 
 ### H.3 M3 (15)
 | Story | SC | Story | SC | Story | SC |
@@ -2348,10 +2362,10 @@ behaviour); those parts are listed in H.4.
 | US-115 | SC-31 | US-116 | SC-31 | US-117 | SC-69 |
 
 R2 screens SC-86..SC-98 come from owner addenda T, Y and Z (brief §25, §30, §31); the plan covers them with **US-143..US-148**
-(plan-tl) [UNVERIFIED which story maps to which SC; take the mapping from `docs/plan/05-stories.md`]. US-024 (drill-down) is covered by SC-15 and SC-85.
+and **US-150**, mapped above from the SC references in `docs/plan/05-stories.md`. US-024 (drill-down) is covered by SC-15 and SC-85.
 
-Count: **129 of 129** M1–M3 stories mapped (78 M1, 36 M2, 15 M3). Later/M4 surfaces also shown for parity: US-119
-(SC-25), delete to trash and restore (SC-56, SC-57, parity), auto-archive (SC-50).
+Count: **141 of 141** M1–M3 stories mapped (80 M1, 46 M2, 15 M3), recounted against `docs/plan/05-stories.md` on 2026-12-21. Later/M4 surfaces also shown for parity: US-119
+(SC-25), auto-archive (SC-50). Delete to trash and restore (SC-56, SC-57) are M2 (US-142, US-149, DEC-88).
 
 ### H.4 What the prototype cannot show (and why)
 | Story or part | Why not shown | What it shows instead |

@@ -6,7 +6,8 @@ const A = 'sessions';
 const orderOf = (titles) => ['assert', 'rows appear in this order: ' + titles.join(' > '),
   (Fam, a, X) => { const t = X.text(); let last = -1; for (const x of a) { const i = t.indexOf(x); if (i < 0) return 'missing ' + x; if (i < last) return x + ' is out of order'; last = i; } return true; }, titles];
 // The View menu: the (more) icon below 840 dp, the View button in the sidebar from 840 dp (brief 12 H, 13 I2).
-const VIEW = [['tap', '=More actions', { when: 'narrow' }], ['tap', 'View: group and filter', { when: 'wide' }]];
+// The tabletop home is the compact list (header + search ⋮) in the lower half, so it uses More actions like narrow windows.
+const VIEW = [['tap', '=More actions', { when: 'narrow' }], ['tap', '=More actions', { when: 'tabletop' }], ['tap', 'View: group and filter', { when: 'wide,!tabletop' }]];
 // Asserts run inside the page: they cannot use Node-side helpers, so the section-header reader is repeated inline where needed.
 const isDisabled = (label) => ['assert', label + ' is disabled', (Fam, a, X) => { const e = X.find(a); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true') || 'enabled or missing'; }, label];
 
@@ -65,10 +66,10 @@ module.exports = [
     ['go', '#/projects'], ['see', 'Atlas web'],
     ['go', '#/search'], ['focus', 'Search']]),
   C('R1-008', A, 'Sidebar: permanent at 840 dp and up (320 dp), collapses to a 64 dp rail with Ctrl+B', ['US-134', 'US-125'], ['SC-09'], 'CORE', [
-    INBOX, V('New session', { when: 'wide' }), F('Search sessions', { when: 'wide' }),
-    ['assert', 'sidebar is about 320 dp wide at expanded and large', (Fam) => { const sb = document.querySelector('.fam-sb'); if (!sb) return 'no sidebar element'; const w = sb.getBoundingClientRect().width / (Fam.device.scale() || 1); return Math.abs(w - 320) <= 24 || 'width ' + Math.round(w); }, { when: 'wide' }],
-    ['press', 'Control+b', { when: 'wide' }],
-    ['assert', 'rail is about 64 dp wide after Ctrl+B', (Fam) => { const sb = document.querySelector('.fam-sb'); const w = sb.getBoundingClientRect().width / (Fam.device.scale() || 1); return Math.abs(w - 64) <= 8 || 'width ' + Math.round(w); }, { when: 'wide' }]]),
+    INBOX, V('New session', { when: 'wide' }), F('Search sessions', { when: 'wide,!tabletop' }),
+    ['assert', 'sidebar is about 320 dp wide at expanded and large (in book it is the left screen, SPEC 0.2; in tabletop the list is the lower half)', (Fam) => { const sb = document.querySelector('.fam-sb'); if (!sb) return 'no sidebar element'; const w = sb.getBoundingClientRect().width / (Fam.device.scale() || 1); return Math.abs(w - 320) <= 24 || 'width ' + Math.round(w); }, { when: 'wide,!book,!tabletop' }],
+    ['press', 'Control+b', { when: 'wide,!tabletop' }],
+    ['assert', 'rail is about 64 dp wide after Ctrl+B', (Fam) => { const sb = document.querySelector('.fam-sb'); const w = sb.getBoundingClientRect().width / (Fam.device.scale() || 1); return Math.abs(w - 64) <= 8 || 'width ' + Math.round(w); }, { when: 'wide,!tabletop' }]]),
   C('R1-009', A, 'Below 840 dp the home is the list; inside a session an edge swipe opens the sidebar as a modal drawer that Esc closes (no hamburger, 11 G3)', ['US-134', 'US-136'], ['SC-09', 'SC-15'], 'P', [
     INBOX, ['tap', 'row:Fix flaky login test'], F('Message'),
     ['do', 'swipe from the left edge by 60 dp', (Fam, a, X) => { const app = document.getElementById('fam-app'); const r = app.getBoundingClientRect(); const sc = Fam.device.scale() || 1; const y = r.top + r.height / 2; const x0 = r.left + 4 * sc; const ev = (t, x, tgt) => tgt.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true })); ev('pointerdown', x0, app.querySelector('.fam-pane') || app); ev('pointermove', x0 + 30 * sc, window); ev('pointermove', x0 + 70 * sc, window); ev('pointerup', x0 + 70 * sc, window); }],
@@ -88,7 +89,7 @@ module.exports = [
   C('S-135-1', A, 'Needs-you count badge is shown on the collapsed rail and in the section header', ['US-135'], ['SC-09'], 'N', [
     INBOX, ['see', '4']]),
   C('S-134-1', A, 'Wide screens: list and session side by side; compact: one at a time', ['US-134'], ['SC-09', 'SC-15'], 'CORE', [
-    INBOX, ['tap', 'row:Fix flaky login test'], F('Message'), ['see', 'Needs you', { when: 'wide' }], ['notsee', 'Migrate invoices table', { when: 'narrow' }]]),
+    INBOX, ['tap', 'row:Fix flaky login test'], F('Message'), ['see', 'Needs you', { when: 'wide,!tabletop' }], ['notsee', 'Migrate invoices table', { when: 'narrow' }]]),
   C('S-100-1', A, 'Group by Project lists a header per computer when several computers exist', ['US-100'], ['SC-09'], 'N', [
     INBOX, ...VIEW, ['tap', '=Project'], ['see', 'Ledger ETL'], ['see', 'Harbor config'], ['see', 'Tide UI']]),
   C('S-cmd-isDisabled', A, 'Remove from Background is disabled for a working session', ['US-097'], ['SC-19'], 'P', [

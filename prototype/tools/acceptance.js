@@ -7,11 +7,16 @@
  * Fam.scripts through the panel) and asserted on visible text, Fam.layout and the store.
  *
  *   nice -n 10 node prototype/tools/acceptance.js [--filter <regex>] [--presets P|N|CORE|ALL|<id,id>] [--bail]
- *   node prototype/tools/acceptance.js --emit-md      rewrite prototype/ACCEPTANCE.md from the check tables
+ *   node prototype/tools/acceptance.js --emit-md      rewrite prototype/ACCEPTANCE.md from the check tables (checklist only)
+ *   node prototype/tools/acceptance.js --final        --emit-md, then merge every report in the output folder and append the results
+ *   node prototype/tools/acceptance.js --stories      rewrite tools/acceptance/stories.json from docs/plan/05-stories.md (or --plan <file>)
  *   node prototype/tools/acceptance.js --list         print check ids and presets
  *   node prototype/tools/acceptance.js --coverage     verify every US-nnn M1..M3 story and parity row has a check
  *
- * Output: <repo>/.cache/20261221_prototype/acceptance/{report.json,report.md,shots/}
+ * Output: <repo>/.cache/20261221_prototype/acceptance/{report.json,report.md,shots/}; `--out <dir>` or FAM_ACCEPT_OUT moves it
+ * (use it in a git worktree, so no run output lands inside the worktree). `--shard i/n` splits a long run.
+ * Stories (M1..M3) come from docs/plan/05-stories.md when that file exists, else from the committed snapshot
+ * tools/acceptance/stories.json, so --emit-md and --coverage need no manual setup.
  * Check tables: tools/acceptance/checks/*.js (declarative steps; also the source of ACCEPTANCE.md).
  */
 const fs = require('fs');
@@ -22,8 +27,10 @@ const { OWNERS, ownerOf } = require('./acceptance/owners.js');
 
 const PROTO = path.resolve(__dirname, '..');
 const ROOT = path.resolve(PROTO, '..');
-const OUT = path.join(ROOT, '.cache', '20261221_prototype', 'acceptance');
-const STORIES = path.join(OUT, 'stories.json');
+const OUT = path.resolve(arg('out', null) || process.env.FAM_ACCEPT_OUT || path.join(ROOT, '.cache', '20261221_prototype', 'acceptance'));
+const PLAN_STORIES = path.resolve(arg('plan', null) || path.join(ROOT, 'docs', 'plan', '05-stories.md'));
+const STORIES_SNAPSHOT = path.join(__dirname, 'acceptance', 'stories.json');
+const STORY_MILESTONES = ['M1', 'M2', 'M3'];
 const STEP_TIMEOUT_MS = 4000;
 const POLL_MS = 60;
 const RELOAD_EVERY = 1; // a fresh page per check: panel controls, focus and device state never bleed between checks
@@ -45,6 +52,32 @@ function arg(name, def) {
   return v && !v.startsWith('--') ? v : true;
 }
 
+// Stories of milestones M1..M3 as {id: {title, ms}}: a `### US-nnn Title` heading whose next line starts with the milestone.
+// Time O(lines).
+function parseStories(markdown) {
+  const lines = markdown.split('\n');
+  const stories = {};
+  lines.forEach((line, i) => {
+    const head = /^### (US-\d{3}) (.+)$/.exec(line);
+    const ms = head && /^(M\d|Later)\b/.exec(lines[i + 1] || '');
+    if (head && ms && STORY_MILESTONES.includes(ms[1])) stories[head[1]] = { title: head[2].trim(), ms: ms[1] };
+  });
+  return stories;
+}
+
+function loadStories() {
+  if (fs.existsSync(PLAN_STORIES)) return parseStories(fs.readFileSync(PLAN_STORIES, 'utf8'));
+  return JSON.parse(fs.readFileSync(STORIES_SNAPSHOT, 'utf8'));
+}
+
+function writeStoriesSnapshot() {
+  if (!fs.existsSync(PLAN_STORIES)) throw new Error('docs/plan/05-stories.md not found next to prototype/');
+  const stories = parseStories(fs.readFileSync(PLAN_STORIES, 'utf8'));
+  const body = Object.keys(stories).sort().map((id) => '  ' + JSON.stringify(id) + ': ' + JSON.stringify(stories[id])).join(',\n');
+  fs.writeFileSync(STORIES_SNAPSHOT, '{\n' + body + '\n}\n');
+  console.log('stories.json:', Object.keys(stories).length, 'stories');
+}
+
 function loadPlaywright() {
   const cands = [path.resolve(ROOT, '..', 'vibeskoding', 'node_modules', 'playwright'), path.resolve(ROOT, '..', 'node_modules', 'playwright'), path.resolve(ROOT, 'node_modules', 'playwright'), 'playwright', 'playwright-core'];
   for (const c of cands) { try { return require(c); } catch (e) { /* next */ } }
@@ -56,11 +89,11 @@ function emitMd(checks) {
   const byArea = {};
   checks.forEach((c) => { (byArea[c.area] = byArea[c.area] || []).push(c); });
   const lines = [];
-  const stories = fs.existsSync(STORIES) ? JSON.parse(fs.readFileSync(STORIES, 'utf8')) : {};
+  const stories = loadStories();
   const presetRuns = checks.reduce((n, c) => n + expandPresets(c.presets).length, 0);
   lines.push('# Familiar for Mobile prototype: acceptance checklist', '',
     '- Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.',
-    '- Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (129 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).',
+    '- Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (' + Object.keys(stories).length + ' M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).',
     '- Size: **' + checks.length + ' checks**, **' + presetRuns + ' check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).', '',
     '## How to read a check', '',
     '- `Steps` are real interactions: tap, long-press (= right-click), type, key press, panel controls, and the Interaction scripts from the panel. "Open route" is a deep link and is used only to reach the state under test.',
@@ -265,6 +298,12 @@ async function invariants(page, ctxInfo) {
     const hinge = l.hinge;
     const hits = [];
     const small = [];
+    const touchableIn = (el, r, ar, sc, [zx, zy, zw, zh]) => {
+      const x0 = Math.max(r.left, ar.left + zx * sc); const x1 = Math.min(r.right, ar.left + (zx + zw) * sc);
+      const y0 = Math.max(r.top, ar.top + zy * sc); const y1 = Math.min(r.bottom, ar.top + (zy + zh) * sc);
+      const points = [[(x0 + x1) / 2, (y0 + y1) / 2], [x0 + 1, y0 + 1], [x1 - 1, y1 - 1], [x0 + 1, y1 - 1], [x1 - 1, y0 + 1]];
+      return points.some(([px, py]) => { const t = document.elementFromPoint(px, py); return Boolean(t) && (t === el || el.contains(t)); });
+    };
     if (app) {
       Array.from(app.querySelectorAll('button,a[href],input,select,textarea,[role=button],[role=tab],[role=menuitem],[role=option],[role=switch],[role=checkbox],[role=radio]')).forEach((el) => {
         if (!A.isVisible(el)) return;
@@ -273,7 +312,9 @@ async function invariants(page, ctxInfo) {
         if (hinge) {
           const pad = hinge.orientation === 'horizontal' ? 24 : 0;
           const hx = hinge.x; const hy = hinge.y - pad; const hw = hinge.w; const hh = hinge.h + 2 * pad;
-          if (x < hx + hw && x + w > hx && y < hy + hh && y + h > hy) hits.push(A.describe(el));
+          // An element scrolled out of its viewport still has a rect in the zone but cannot be touched: count it only
+          // when a point of its overlap with the zone hits the element itself.
+          if (x < hx + hw && x + w > hx && y < hy + hh && y + h > hy && touchableIn(el, r, ar, scale, [hx, hy, hw, hh])) hits.push(A.describe(el));
         }
         if (Math.min(w, h) < minTouch) small.push(A.describe(el));
       });
@@ -304,6 +345,7 @@ async function main() {
   const ids = new Set();
   checks.forEach((c) => { if (ids.has(c.id)) throw new Error('duplicate check id ' + c.id); ids.add(c.id); });
   if (process.argv.includes('--emit-md')) { console.log('ACCEPTANCE.md lines:', emitMd(checks)); return; }
+  if (process.argv.includes('--stories')) { writeStoriesSnapshot(); return; }
   if (process.argv.includes('--final')) { finalMerge(checks); return; }
   const presetOverride = arg('presets', null);
   const filter = arg('filter', null) ? new RegExp(arg('filter'), 'i') : null;
@@ -313,7 +355,7 @@ async function main() {
   const plan = selected.filter((c, i) => inShard(c, i)).flatMap((c) => (presetOverride ? expandPresets(presetOverride.includes(',') ? presetOverride.split(',') : presetOverride) : expandPresets(c.presets)).map((p) => ({ c, p })));
   if (process.argv.includes('--list')) { plan.forEach(({ c, p }) => console.log(c.id, p, c.title)); console.log(selected.length, 'checks,', plan.length, 'runs'); return; }
   if (process.argv.includes('--coverage')) {
-    const stories = JSON.parse(fs.readFileSync(STORIES, 'utf8'));
+    const stories = loadStories();
     const covered = new Set(checks.flatMap((c) => c.us || []));
     const missing = Object.keys(stories).filter((u) => !covered.has(u));
     console.log('stories', Object.keys(stories).length, 'missing', missing.length, missing.join(' '));
@@ -433,7 +475,8 @@ function mergeReports() {
   // runs that are invalid by construction (a phone-only check run on a wide preset) are listed in residual-notes.json under ignorePresets
   const nf = path.join(OUT, 'residual-notes.json');
   const ign = fs.existsSync(nf) ? JSON.parse(fs.readFileSync(nf, 'utf8')) : {};
-  const results = Array.from(latest.values()).filter((r) => !((ign[r.id] || {}).ignorePresets || []).includes(r.preset));
+  const known = new Set(loadChecks().map((c) => c.id));
+  const results = Array.from(latest.values()).filter((r) => known.has(r.id) && !((ign[r.id] || {}).ignorePresets || []).includes(r.preset));
   const mods = {};
   results.forEach((r) => { const m = (mods[r.area] = mods[r.area] || { pass: 0, fail: 0 }); m[r.status] += 1; });
   const pass = results.filter((r) => r.status === 'pass').length;

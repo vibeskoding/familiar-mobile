@@ -78,12 +78,12 @@ module.exports = [
   C('IS-14', A, 'IS-14 Remove from Background: countdown, Restore, 60 s expiry, use cancels', ['US-097'], ['IS-14', 'SC-19', 'SC-55', 'SC-49'], 'CORE', [
     INBOX, ['longpress', 'row:Bump dependencies'], ['tap', 'Remove from Background'], ['see', 'Removed "Bump dependencies"'], ['see', '60 s'], ['adv', 1000], ['see', '59 s'], ['adv', 29000], ['see', '30 s'],
     ['tap', 'Restore'], ['see', 'Bump dependencies'], ['longpress', 'row:Bump dependencies'], ['tap', 'Remove from Background'], ['adv', 60500], ['see', 'Removed'], ['adv', 4100], ['notsee', 'Bump dependencies']]),
-  C('IS-15', A, 'IS-15 Delete permanently with its plan and the refusal variant', ['US-098'], ['IS-15', 'SC-56'], 'N', [
+  C('IS-15', A, 'IS-15 Delete permanently with its plan and the refusal variant', ['US-098', 'US-142'], ['IS-15', 'SC-56'], 'N', [
     INBOX, ['longpress', 'row:Sketch onboarding copy'], ['tap', 'Delete permanently'], ['see', 'transcript'], ['see', 'file-history'], ['see', 'tasks'], ['see', 'Your shared prompt history is not edited.'], ['focus', 'Cancel'], ['tap', '=Delete'],
     ['see', 'Moving 3 items to the trash'], ['adv', 1100], ['see', 'Deleted. Restore from Inbox'], ['notsee', 'Sketch onboarding copy']]),
-  C('IS-16', A, 'IS-16 Restore from trash: confirm lists items, row appears, corrupt entry disabled', ['US-098'], ['IS-16', 'SC-57'], 'N', [
+  C('IS-16', A, 'IS-16 Restore from trash: confirm lists items, row appears, corrupt entry disabled', ['US-098', 'US-149'], ['IS-16', 'SC-57'], 'N', [
     INBOX, ['tap', '=More actions', { when: 'narrow' }], ['tap', 'View: group and filter', { when: 'wide' }], ['tap', 'Restore deleted session'], ['tap', 'Scratch: regex tester'], ['see', '5 items'], ['tap', '=Restore'], ['adv', 1300], ['go', '#/project/p-atlas-web'], ['see', 'Scratch: regex tester']]),
-  C('IS-16b', A, 'IS-16 corrupt manifest entry is disabled with its reason', ['US-098'], ['SC-57'], 'P', [
+  C('IS-16b', A, 'IS-16 corrupt manifest entry is disabled with its reason', ['US-098', 'US-149'], ['SC-57'], 'P', [
     INBOX, ['tap', '=More actions', { when: 'narrow' }], ['tap', 'View: group and filter', { when: 'wide' }], ['tap', 'Restore deleted session'], ['see', 'Manifest unreadable'], ['assert', 'the corrupt entry cannot be restored', (Fam, a, X) => { const e = X.find('Manifest unreadable'); const r = e && (e.closest('[aria-disabled="true"],button,li')); return !!r && (r.disabled || r.getAttribute('aria-disabled') === 'true') || 'not disabled'; }]]),
   // ---- stories whose path is not one of the scripts
   C('Y-046-1', A, 'Switch the current project: scopes New session, never filters the Inbox', ['US-046'], ['SC-76', 'SC-10'], 'N', [

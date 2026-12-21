@@ -42,7 +42,7 @@ module.exports = [
     ['assert', 'no Trust or Connect shortcut exists on the block', (Fam, a, X) => !X.find('Trust and connect') || 'Trust offered']]),
   C('Y-007-1', A, 'Connection chips and the banner: reconnecting with attempts and a VPN hint', ['US-007'], ['SC-66'], 'N', [
     ['script', 'IS-04'], ['adv', 100], ['see', 'Reconnecting to Studio desktop · attempt 1'], ['adv', 3000], ['see', 'attempt 2'], ['adv', 4000], ['see', 'Is your VPN on?'], ['adv', 5100], ['see', 'Connected again'], ['adv', 3100], ['notsee', 'Connected again']]),
-  C('Y-007-2', A, 'Computers list: status chips with words, counts, FAB Add computer', ['US-007', 'US-009'], ['SC-37'], 'CORE', [
+  C('Y-007-2', A, 'Computers list: status chips with words, counts, header + Add computer', ['US-007', 'US-009'], ['SC-37'], 'CORE', [
     ['go', '#/computers'], ['see', 'Studio desktop'], ['see', 'Build box'], ['see', 'Travel laptop'], ['see', 'LAN'], ['see', 'Tailscale'], ['see', 'Unreachable'], V('Add computer')]),
   C('Y-009-1', A, 'Computer detail: sections; remove asks, optional key removal', ['US-009'], ['SC-38', 'SC-74'], 'N', [
     ['go', '#/computer/c-studio'], ['see', 'Connected since'], ['see', 'Addresses'], ['see', 'Identity'], ["see", "This phone's key"], ['see', 'Cards and alerts'], V('Run check'),
@@ -72,6 +72,9 @@ module.exports = [
     ['go', '#/settings/notifications'], ['see', 'Needs you'], ['see', 'Finished'], ['see', 'Failed or stopped'], ['see', 'Connection'], ['see', 'Background connection'], ['see', 'Updates'], ['see', 'Show details on the lock screen']]),
   C('Y-057-1', A, 'Background connection policy options with battery notes', ['US-057'], ['SC-39', 'SC-47'], 'P', [
     ['go', '#/settings/background'], ['see', 'While sessions run, plus 10 minutes'], ['see', 'Always'], ['see', 'Only while the app is open'], ['see', 'battery']]),
+  C('Y-057-2', A, 'Background connection notification offers Disconnect and Lock now; Lock now locks the app', ['US-057', 'US-101'], ['SC-47', 'SC-43'], 'P', [
+    INBOX, ['adv', 300], ['do', 'open the notification shade', () => { Fam.notify.openShade(); }], ['see', 'Connected to'], V('Disconnect'), V('Lock now'), ['tap', 'Lock now'], ['adv', 300],
+    ['assert', 'the app is locked', (Fam) => Fam.lock.isLocked() || 'not locked']]),
   C('Y-058-1', A, 'Catch-up after a gap: one banner, one notification', ['US-058'], ['SC-77'], 'N', [
     ['script', 'IS-04'], ['adv', 12500], ['see', 'While you were away'], V('Show')]),
   // ---- settings, security, updates

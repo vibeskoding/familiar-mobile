@@ -2,7 +2,7 @@
   'use strict';
   // SC-88 Context window usage (owner b07b-composer, addendum T2): a small anchored popover opened from the ring in the
   // composer footer, the composer's ⋮ menu and the Command menu. Params: sessionId, anchor.
-  // It shows the share, the tokens, one 4 px bar, the auto-compaction threshold and one action, "Compact now", which is
+  // It shows the share, the tokens, one 4 px bar, the session's context window and one action, "Compact now", which is
   // disabled with a reason while the session works or is read-only. It redraws when the store's `context.<id>` changes.
   const h = Fam.h;
   const BAR_LABEL = 'Context window used';
@@ -26,7 +26,7 @@
     const detail = h('p', { class: 'sc88-detail' });
     const bar = Fam.ui.progress({ label: BAR_LABEL });
     bar.classList.add('sc88-bar');
-    const note = h('p', { class: 'sc88-note' }, 'Auto-compacts at ' + usage.percent(usage.thresholds.AUTO_COMPACT) + ' %');
+    const note = h('p', { class: 'sc88-note' });
     const reason = h('p', { class: 'sc88-reason', id: Fam.id('sc88-reason') });
     const action = Fam.ui.button({ label: 'Compact now', icon: 'fold', variant: 'tonal', onClick: compactNow });
     action.classList.add('sc88-action');
@@ -38,6 +38,7 @@
       bar.set(info.share);
       headline.textContent = usage.percent(info.share) + ' % of context used';
       detail.textContent = usage.format(info.used) + ' of ' + usage.format(info.limit) + ' tokens';
+      note.textContent = 'Context window: ' + usage.format(info.limit) + ' tokens';
       const blocked = blockedReason(sessionId);
       action.disabled = Boolean(blocked);
       reason.textContent = blocked || '';

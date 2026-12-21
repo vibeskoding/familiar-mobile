@@ -1,6 +1,6 @@
 /*
  * SC-93 Output style (owner b21-agentcfg). Addendum V picker: a compact centred popup (Fam.ui.pickerBody), one line per style
- * (icon, label, muted one-line description, a check on the current style). Choosing applies it to this session only and closes.
+ * (icon, label, muted one-line description, a check on the current style). Choosing writes claude's project-local setting, so it applies to this project's sessions, and closes.
  * Styles come from chat-14 (Default, Explanatory, Learning and one custom). Params: sessionId.
  */
 (function (Fam) {
@@ -22,7 +22,7 @@
       const { sessionId } = ctx.params;
       const items = () => ac.OUTPUT_STYLES.map((s) => ({ id: s.id, label: s.label, icon: s.icon, hint: s.text, checked: s.id === ac.outputStyleOf(sessionId) }));
       const body = Fam.ui.pickerBody({
-        title: 'Output style, this session', icon: TITLE_ICON, items: items(),
+        title: 'Output style, this project (local)', icon: TITLE_ICON, items: items(),
         onPick: (item) => {
           if (item.id !== ac.outputStyleOf(sessionId)) {
             ac.actions.setOutputStyle(sessionId, item.id);

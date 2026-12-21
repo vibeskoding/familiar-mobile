@@ -1,13 +1,14 @@
 (function (Fam) {
   'use strict';
   // SC-72 Attach a photo or screenshot: a simulated photo picker with 3 fake images. Tapping a photo attaches it and closes
-  // the sheet; a photo over the 20 MiB cap (P-14) is shown disabled and muted. Resolves {path} (inside the project's
-  // .familiar/uploads/ folder) to the composer, which adds it as an attachment chip.
+  // the sheet; a photo over the 20 MiB cap (P-14) is shown disabled and muted. Resolves {path} (inside Familiar's cache
+  // folder on the computer, never the project folder, US-103) to the composer, which adds it as an attachment chip.
   const h = Fam.h;
   const KIB = 1024;
   const MIB = KIB * KIB;
   const UPLOAD_CAP_BYTES = 20 * MIB;
-  const UPLOAD_DIR = '.familiar/uploads/';
+  const UPLOAD_DIR = '/home/dev/.cache/familiar/uploads/';
+  const UPLOAD_NOTE = 'Uploaded to Familiar\u2019s cache folder on your computer, never into the project folder.';
   const PHOTOS = [
     { id: 'ph1', name: 'Screenshot_2026-12-21-09-12.png', bytes: 412 * KIB, width: 1080, height: 2400 },
     { id: 'ph2', name: 'IMG_0042.jpg', bytes: 3.1 * MIB, width: 4032, height: 3024 },
@@ -35,7 +36,7 @@
     size: 'md',
     render(ctx) {
       const host = h('div', { class: 'sc72-picker' });
-      const note = h('p', { class: 'sc72-note' }, 'Uploads to ', h('code', null, UPLOAD_DIR));
+      const note = h('p', { class: 'sc72-note' }, UPLOAD_NOTE);
       ctx.body.append(host, note);
 
       function showPhotos() {

@@ -71,14 +71,14 @@ module.exports = [
     ['notsee', 'Sign out'], ['notsee', 'Switch account'], ['notsee', 'Log in'],
     ['assert', 'the menu is a modal popup, at most 520 dp wide, one scroller, rows one line', (Fam, a, X) => { const m = X.modalRoot(); if (!m) return 'no modal'; const w = m.getBoundingClientRect().width / (Fam.device.scale() || 1); return w <= 540 || 'width ' + Math.round(w); }],
     ['type', 'field:Filter commands', 'compact'], ['see', 'Compact conversation'], ['notsee', 'Bookmarks'], ['press', 'Escape'], ['assert', 'Escape closed it', (Fam, a, X) => !X.modalRoot() || 'still open']]),
-  C('X-T2', A, 'T2 Context ring: name "Context n % used", popover with tokens, auto-compact and Compact now; colours by threshold', ['US-023'], ['SC-88', 'SC-15'], 'N', [
+  C('X-T2', A, 'T2 Context ring: name "Context n % used", popover with tokens, the context window and Compact now; colours by threshold', ['US-023', 'US-145'], ['SC-88', 'SC-15'], 'N', [
     ['go', '#/session/{Fix flaky login test}/chat'],
     ['assert', 'a ring named Context 62 % used exists', (Fam, a, X) => { const e = Array.from(document.querySelectorAll('#fam-app [aria-label]')).find((x) => /context\s*62\s*% used/i.test(x.getAttribute('aria-label')) && X.isVisible(x)); return !!e || 'no ring named Context 62 % used'; }],
-    ['tap', 'Context 62'], ['see', '62 % of context used'], ['see', '124k of 200k tokens'], ['see', 'Auto-compacts at 95 %'], ['see', 'Compact now']]),
-  C('X-T2b', A, 'T2 Context ring thresholds: 88 % is warning-coloured, 96 % is error-coloured', ['US-023'], ['SC-88'], 'P', [
+    ['tap', 'Context 62'], ['see', '62 % of context used'], ['see', '620k of 1M tokens'], ['see', 'Context window: 1M tokens'], ['notsee', 'Auto-compacts'], ['see', 'Compact now']]),
+  C('X-T2b', A, 'T2 Context ring thresholds: 88 % is warning-coloured, 96 % is error-coloured', ['US-023', 'US-145'], ['SC-88'], 'P', [
     ['go', '#/session/{Workspace-wide lint}/chat'], ['assert', 'ring for 88 % exists', (Fam) => !!Array.from(document.querySelectorAll('#fam-app [aria-label]')).find((x) => /context\s*88/i.test(x.getAttribute('aria-label'))) || 'missing'],
     ['go', '#/session/{Add rate limiter}/chat'], ['assert', 'ring for 96 % exists', (Fam) => !!Array.from(document.querySelectorAll('#fam-app [aria-label]')).find((x) => /context\s*96/i.test(x.getAttribute('aria-label'))) || 'missing']]),
-  C('X-T3', A, 'T3 Compacting (idle session; disabled while working): working line verb, then a divider "Conversation compacted · a → b tokens", ring drops', ['US-024', 'US-023'], ['SC-88', 'SC-15'], 'N', [
+  C('X-T3', A, 'T3 Compacting (idle session; disabled while working): working line verb, then a divider "Conversation compacted · a → b tokens", ring drops', ['US-024', 'US-023', 'US-145'], ['SC-88', 'SC-15'], 'N', [
     ['go', '#/session/{Update README badges}/chat'], ['tap', 'Context 31'], ['tap', 'Compact now'], ['see', 'Compacting conversation'], ['adv', 8000], ['scrollto', 'Conversation compacted', 'down'], ['see', '→'],
     ['assert', 'the ring now reads a lower share', (Fam) => { const e = Array.from(document.querySelectorAll('#fam-app [aria-label]')).find((x) => /context\s*\d+\s*% used/i.test(x.getAttribute('aria-label'))); const n = e && Number(/(\d+)\s*%/.exec(e.getAttribute('aria-label'))[1]); return (n !== null && n < 31) || 'ring ' + (e && e.getAttribute('aria-label')); }]]),
   C('X-T4', A, 'T4 Composer footer: all items visible from 600 dp; below that a vertical menu inside the toolbar lists the overflow', ['US-027'], ['SC-15'], 'CORE', [
@@ -87,7 +87,7 @@ module.exports = [
       const f = X.find('field:Message'); if (!f) return 'no composer'; let box = f; while (box && !box.querySelector('button[aria-label*="Send"],button[aria-label*="Stop"]')) box = box.parentElement;
       const more = Array.from(box.querySelectorAll('button')).find((b) => /^(more|options|overflow)/i.test(b.getAttribute('aria-label') || '') && X.isVisible(b));
       const wide = box.getBoundingClientRect().width / (Fam.device.scale() || 1) >= 600; return wide ? !more || 'overflow button shown while it fits' : !!more || 'no overflow button in the narrow composer'; }]]),
-  C('X-T5', A, 'T5 Response actions: copy, bookmark toggle and the time under a finished response; bookmarks list; quote inserts "> " in the box', ['US-021', 'US-027'], ['SC-15', 'SC-86'], 'N', [
+  C('X-T5', A, 'T5 Response actions: copy, bookmark toggle and the time under a finished response; bookmarks list; quote inserts "> " in the box', ['US-021', 'US-027', 'US-146'], ['SC-15', 'SC-86'], 'N', [
     ['go', '#/session/{Update README badges}/chat'], ['adv', 600],
     ['assert', 'copy and bookmark controls and a time exist under the last response', (Fam, a, X) => !!X.find('button:Copy') && !!X.find('button:Bookmark') || 'copy ' + !!X.find('button:Copy') + ' bookmark ' + !!X.find('button:Bookmark')],
     ['tap', 'button:Copy'], ['see', 'Copied'], ['tap', 'button:Bookmark'], ['assert', 'bookmark is now on', (Fam, a, X) => { const b = X.find('button:Bookmark'); return !!b && (b.getAttribute('aria-pressed') === 'true' || /remove|saved/i.test(b.getAttribute('aria-label'))) || 'not toggled: ' + (b && b.getAttribute('aria-label')); }],

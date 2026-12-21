@@ -4,22 +4,24 @@
   //
   // Public API (Fam.lib.chat.context), all pure and O(1):
   //   get(sessionId) -> {used, limit, share}   tokens used, window size, share 0..1; stored under `context.<sessionId>`,
-  //                                            seeded for s01, s02, s05, s14, a stable 20-60 % derived from the id otherwise
+  //                                            seeded for s01, s02, s05, s14, a stable 20-60 % derived from the id otherwise; `limit` is the
+  //                                            session's model window (1M tokens on the seeded models, SPK-43), never a fixed 95 % rule
   //   set(sessionId, used)                     writes the store (subscribers of `context.<sessionId>` redraw)
-  //   thresholds                               {WARN: .80, DANGER: .95, AUTO_COMPACT: .95}
+  //   thresholds                               {WARN: .80, DANGER: .95} (ring tones only: the CLI compacts at turn start, the phone never does)
   //   toneOf(share) -> 'ok' | 'warn' | 'danger'
-  //   percent(share) -> whole percent; format(tokens) -> "124k"; describe(info) -> "Context 62 % used"
+  //   percent(share) -> whole percent; format(tokens) -> "124k" or "1M"; describe(info) -> "Context 62 % used"
   //   ring(info) -> {el, update(info)}         the 16 px SVG ring (stroke = share, colour = tone); styled in chat-13.css
   //   compact(sessionId, {auto}) -> Promise    runs chat-09's compaction turn (turns.compact)
   const SVG_NS = 'http://www.w3.org/2000/svg';
   Fam.lib.chat = Fam.lib.chat || {};
 
-  const CONTEXT_LIMIT = 200000;
-  const THRESHOLDS = Object.freeze({ WARN: 0.8, DANGER: 0.95, AUTO_COMPACT: 0.95 });
-  const SEED_USED = Object.freeze({ s01: 124000, s14: 176000, s05: 62000, s02: 192000 });
+  const CONTEXT_LIMIT = 1000000; // window of the seeded models
+  const THRESHOLDS = Object.freeze({ WARN: 0.8, DANGER: 0.95 });
+  const SEED_USED = Object.freeze({ s01: 620000, s14: 880000, s05: 310000, s02: 960000 });
   const DERIVED_MIN_SHARE = 0.2;
   const DERIVED_SPAN = 0.4;
   const TOKEN_STEP = 1000;
+  const MILLION = 1000000;
   const HASH_PRIME = 16777619;
   const HASH_OFFSET = 2166136261;
   const HASH_RANGE = 4294967296;
@@ -65,8 +67,9 @@
 
   const percent = (share) => Math.round(share * PERCENT);
 
-  /** 124000 -> "124k", 1500 -> "1.5k", 900 -> "900". */
+  /** 124000 -> "124k", 1500 -> "1.5k", 900 -> "900", 1000000 -> "1M". */
   function format(tokens) {
+    if (tokens >= MILLION) return String(Math.round(tokens / (MILLION / 10)) / 10) + 'M';
     if (tokens < TOKEN_STEP) return String(tokens);
     const k = tokens / TOKEN_STEP;
     return (k >= 10 ? String(Math.round(k)) : String(Math.round(k * 10) / 10)) + 'k';

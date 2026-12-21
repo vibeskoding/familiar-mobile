@@ -14,7 +14,7 @@ const COMPOSER_HAS = (title, re) => ['assert', title, (Fam, a, X) => { const e =
 // Open the user-message menu on the first user bubble (chat-11: Copy, Edit and resend, Fork from here, Rewind to here).
 const PICK = (label) => ['do', 'choose "' + label + '" in the mode list', (Fam, a, X) => { const e = X.find(a); if (e) e.click(); }, label];
 const msgMenu = (item) => [['tap', 'Message actions'], ['tap', item]];
-const stateOf = (title, want) => ['assert', title + ' state is ' + want, (Fam, a, X) => { const s = X.sess(a.t); return (s && s.state === a.w) || 'state=' + (s && s.state); }, { t: title, w: want }];
+const stateOf = (title, want, opts) => ['assert', title + ' state is ' + want, (Fam, a, X) => { const s = X.sess(a.t); return (s && s.state === a.w) || 'state=' + (s && s.state); }, { t: title, w: want }].concat(opts ? [opts] : []);
 
 module.exports = [
   C('C-020-1', A, 'Open a session: transcript visible, no attach side effect', ['US-020'], ['SC-15'], 'CORE', [
@@ -31,7 +31,7 @@ module.exports = [
     ['assert', 'the group lists 6 call rows', (Fam, a, X) => { const n = document.querySelectorAll('#fam-app .fam-tx-tlist > li').length; return n === 6 || 'rows=' + n; }],
     ['tap', 'Collapse'], ['assert', 'the rows are hidden again', (Fam, a, X) => Array.from(document.querySelectorAll('#fam-app .fam-tx-tlist > li')).every((e) => !X.isVisible(e)) || 'rows still visible']]),
   C('C-022-2', A, 'Diff block: word highlight, wrap toggle, file name opens the file', ['US-022', 'US-026'], ['SC-15', 'SC-31'], 'N', [
-    chat('Update README badges'), ['scrollto', 'README.md'], ['see', 'v0.4.0'], ['tap', 'Wrap'], ['tap', 'README.md'], ['assert', 'README.md opened in the viewer with the Preview | Source modes (R1; below 400 dp it is one icon toggle named Show Source or Show Preview)', (Fam, a, X) => (!!X.find('Preview') && !!X.find('Source')) || !!X.find('/^Show (Source|Preview)$/') || X.text().slice(0, 120)]]),
+    chat('Update README badges'), ['scrollto', 'README.md'], ['see', 'v0.4.0'], ['tap', 'Wrap'], ['tap', 'button:Open README.md'], ['assert', 'README.md opened in the viewer with the Preview | Source modes (R1; below 400 dp it is one icon toggle named Show Source or Show Preview)', (Fam, a, X) => (!!X.find('Preview') && !!X.find('Source')) || !!X.find('/^Show (Source|Preview)$/') || X.text().slice(0, 120)]]),
   C('C-023-1', A, 'S6/W2: working line = three brand dots, a verb from the S6 list, then elapsed, phase and tokens; ticks; no stub rule', ['US-023'], ['SC-15'], 'N', [
     chat('Fix flaky login test'),
     ['assert', 'the working line has 3 dots, one S6 verb, an elapsed time and the activity, with single spaces around the middle dots', (Fam, a, X) => {
@@ -64,6 +64,10 @@ module.exports = [
     chat('Fix flaky login test'), V('Stop this turn'), ['tap', 'Stop this turn'], ['see', 'You stopped this turn']]),
   C('C-029-2', A, 'End session asks a confirm; Esc never interrupts', ['US-029'], ['SC-58', 'SC-15'], 'P', [
     chat('Fix flaky login test'), ...sessionActions, ['tap', 'End session'], ['see', 'Interrupt only stops the current turn'], ['focus', 'Cancel'], ['press', 'Escape'], ['notsee', 'Interrupt only stops the current turn'], stateOf('Fix flaky login test', 'working'), ['assert', 'the working line is still shown', () => !!document.querySelector('#fam-app .fam-tx-working') || 'no working line']]),
+  C('C-126-2', A, 'Esc in the composer stops a running turn from 840 dp with a hardware keyboard, and never below 840 dp (US-126.2)', ['US-126'], ['SC-15'], 'N', [
+    ['toggle', 'Hardware keyboard attached', true], chat('Fix flaky login test'), ['see', 'Esc to stop', { when: 'wide' }], ['tap', 'field:Message'], ['press', 'Escape'], ['adv', 900],
+    ['assert', 'the turn stopped', (Fam, a, X) => { const s = X.sess(a); return (s && s.state !== 'working') || 'state=' + (s && s.state); }, 'Fix flaky login test', { when: 'wide' }],
+    stateOf('Fix flaky login test', 'working', { when: 'narrow' })]),
   C('C-030-1', A, 'New session: prompt, Start, Sending then Working within 5 s', ['US-030'], ['SC-14', 'SC-15'], 'N', [
     ['go', '#/project/p-atlas-web/new'], ['type', 'field:What should it work on?', 'List the failing tests'], ['tap', '=Start session'], ['see', 'List the failing tests'], ['see', 'Sending'], ['adv', 5000], ['see', 'Working']]),
   C('C-030-2', A, 'New session offline: Will start when connected', ['US-030'], ['SC-14'], 'P', [
@@ -94,7 +98,7 @@ module.exports = [
   C('C-035-3', A, 'Biometric failures: Not recognised, then Too many attempts, Use PIN works', ['US-035', 'US-071'], ['SC-73'], 'P', [
     chat('Add rate limiter'), ['scrollto', 'Allow once'], ['tap', 'Allow once'], ['hold', 'Fingerprint sensor'], ['see', 'Not recognised. Try again.'], ['hold', 'Fingerprint sensor'], ['hold', 'Fingerprint sensor'], ['see', 'Too many attempts. Use PIN.'], ['tap', 'Use PIN']]),
   C('C-035-4', A, 'Deny with optional reason', ['US-035'], ['SC-24'], 'N', [
-    chat('Add rate limiter'), ['scrollto', 'Deny'], ['tap', 'More actions'], ['tap', 'Deny with reason'], V('field:Tell it why'), ['type', 'field:Tell it why', 'Do not touch production'], ['tap', '=Deny'], ['adv', 800], ['see', 'Denied by you'], ['see', 'Reason: Do not touch production']]),
+    chat('Add rate limiter'), ['scrollto', 'Deny'], ['tap', 'button:More actions: Run'], ['tap', 'Deny with reason'], V('field:Tell it why'), ['type', 'field:Tell it why', 'Do not touch production'], ['tap', '=Deny'], ['adv', 800], ['see', 'Denied by you'], ['see', 'Reason: Do not touch production']]),
   C('C-035-5', A, 'No keyboard shortcut approves: Enter on the page never answers', ['US-035', 'US-126'], ['SC-24'], 'P', [
     chat('Add rate limiter'), ['scrollto', 'Allow once'], ['press', 'Control+Enter'], ['press', 'Enter'], ['notsee', 'Allowed by you'], stateOf('Add rate limiter', 'waiting')]),
   C('C-036-1', A, 'Question card: choose an option, Submit with biometric', ['US-036'], ['SC-26', 'SC-73'], 'N', [
@@ -160,9 +164,9 @@ module.exports = [
   C('C-025-1', A, 'Chat image thumbnail opens the image viewer', ['US-025', 'US-063'], ['SC-15', 'SC-69'], 'N', [
     chat('Update README badges'), ['scrollto', 'badges-preview.png'], ['tap', 'badges-preview.png'], ['see', 'PNG']]),
   C('C-103-1', A, 'Attach a photo: picker, preview, size cap, path added to the message', ['US-103'], ['SC-72'], 'P', [
-    chat('Fix flaky login test'), ['tap', 'Add to message'], ['tap', 'Attach photo'], ['see', 'too large, limit 20 MiB'], ['tap', 'IMG_0042.jpg'], COMPOSER_HAS('the upload path is added to the message', '\\.familiar/uploads/')]),
-  C('C-137-1', A, 'Terminal beside chat on large screens; tab on compact', ['US-137'], ['SC-16', 'SC-15'], 'CORE', [
-    chat('Fix flaky login test'), ['tap', 'Terminal (Ctrl+'], ['adv', 1500], ['see', 'esc to interrupt'], F('Message', { when: 'wide' })]),
+    chat('Fix flaky login test'), ['tap', 'Add to message'], ['tap', 'Attach photo'], ['see', 'too large, limit 20 MiB'], ['tap', 'IMG_0042.jpg'], COMPOSER_HAS('the upload path is added to the message', '/\\.cache/familiar/uploads/')]),
+  C('C-137-1', A, 'Terminal beside the chat from 1200 dp; it replaces the chat below that, and always in book and tabletop (US-133.1)', ['US-137'], ['SC-16', 'SC-15'], 'CORE', [
+    chat('Fix flaky login test'), ['tap', 'Terminal (Ctrl+'], ['adv', 1500], ['see', 'esc to interrupt'], F('Message', { when: 'large' })]),
   C('C-138-1', A, 'Drag a file from the Files pane into the prompt inserts @path', ['US-138'], ['SC-29', 'SC-15'], 'P', [
     ['preset', 'tablet-landscape'], chat('Fix flaky login test'), ['press', 'Control+b'], ['tap', 'Files (Ctrl+Shift+E)'], ['tap', 'treeitem:src'], ['drag', 'treeitem:login.test.ts', 'field:Message'],
     ['assert', 'composer holds @src/login.test.ts', (Fam, a, X) => { const e = X.find('field:Message'); return /login\.test\.ts/.test(e.value || e.innerText) || e.value; }]]),
@@ -171,42 +175,42 @@ module.exports = [
     ['assert', 'composer sits in the lower half', (Fam, a, X) => { const l = Fam.layout.get(); const e = X.find('field:Message'); const ar = document.getElementById('fam-app').getBoundingClientRect(); const r = e.getBoundingClientRect(); const sc = Fam.device.scale() || 1; return ((r.top - ar.top) / sc >= l.hinge.y + l.hinge.h) || 'composer y=' + Math.round((r.top - ar.top) / sc) + ' hinge=' + l.hinge.y; }]]),
   C('C-130-2', A, 'Book posture: Inbox left, chat right, divider on the hinge', ['US-130'], ['SC-09', 'SC-15'], 'P', [
     ['preset', 'fold-book'], INBOX, ['tap', 'row:Fix flaky login test'], ['see', '/needs you\\s*\\(?4/'], F('Message')]),
-  C('C-133-1', A, 'A file opened from the chat shows in the supporting pane beside it on wide screens', ['US-133', 'US-026'], ['SC-15', 'SC-31'], 'CORE', [
+  C('C-133-1', A, 'A file opened from the chat shows in the supporting pane beside it from 1200 dp; it replaces the chat below that, and always in book and tabletop (US-133.1)', ['US-133', 'US-026'], ['SC-15', 'SC-31'], 'CORE', [
     chat('Fix flaky login test'), ['tap', 'Edit, src/login.test.ts'], ['tap', 'Open src/login.test.ts'],
-    ['assert', 'the file is shown in a viewer screen (beside the chat on wide screens, replacing it below 840 dp)', (Fam, a, X) => Array.from(document.querySelectorAll('[data-screen]')).some((e) => X.isVisible(e) && !/^SC-(15|09|83|84)$/.test(e.dataset.screen) && /login\.test\.ts/.test(e.innerText)) || 'no viewer: ' + Array.from(document.querySelectorAll('[data-screen]')).filter((e) => X.isVisible(e)).map((e) => e.dataset.screen).join(',')],
-    F('Message', { when: 'wide' })]),
+    ['assert', 'the file is shown in a viewer screen (beside the chat from 1200 dp, replacing it below that)', (Fam, a, X) => Array.from(document.querySelectorAll('[data-screen]')).some((e) => X.isVisible(e) && !/^SC-(15|09|83|84)$/.test(e.dataset.screen) && /login\.test\.ts/.test(e.innerText)) || 'no viewer: ' + Array.from(document.querySelectorAll('[data-screen]')).filter((e) => X.isVisible(e)).map((e) => e.dataset.screen).join(',')],
+    F('Message', { when: 'large' })]),
   // ---- Addendum S (brief section 24, owner 04:11): quote, fork, rewind, scroll buttons ----
-  C('C-141-1', A, 'S2: selecting text in an assistant block shows a Quote chip; tapping it inserts a Markdown quote into the composer and focuses it', ['US-020', 'US-027'], ['SC-15'], 'N', [
+  C('C-141-1', A, 'S2: selecting text in an assistant block shows a Quote chip; tapping it inserts a Markdown quote into the composer and focuses it', ['US-020', 'US-027', 'US-139'], ['SC-15'], 'N', [
     chat('Fix flaky login test'),
     ['do', 'select the sentence "The click returns before navigation ends." in the transcript', (Fam, a, X) => { const w = document.createTreeWalker(document.getElementById('fam-app'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf('The click returns before navigation ends'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 'The click returns before navigation ends'.length); const s = document.getSelection(); s.removeAllRanges(); s.addRange(r); return; } } }],
     ['see', 'Quote'], ['tap', 'Quote selection'],
     COMPOSER_HAS('the composer text itself holds the quote: "> selection" then a blank line', '^> The click returns before navigation ends\\n\\n'),
     ['assert', 'the composer has focus', (Fam, a, X) => /message/i.test(X.focusName()) || X.focusName()], ['notsee', 'Quote selection']]),
-  C('C-141-2', A, 'S2 negative: with no selection there is no Quote chip, and an empty tap changes nothing', ['US-020'], ['SC-15'], 'P', [
+  C('C-141-2', A, 'S2 negative: with no selection there is no Quote chip, and an empty tap changes nothing', ['US-020', 'US-139'], ['SC-15'], 'P', [
     chat('Fix flaky login test'), ['notsee', 'Quote selection'],
     ['do', 'select text inside the composer area only (outside the transcript)', (Fam, a, X) => { const e = X.find('field:Message'); if (e && e.focus) e.focus(); document.getSelection().removeAllRanges(); }],
     ['notsee', 'Quote selection'], COMPOSER_HAS('the composer is still empty', '^$')]),
-  C('C-142-1', A, 'S3: Fork from here creates "Fork of <title>", opens it with the message text in the composer, and leaves the original untouched', ['US-020', 'US-052'], ['SC-15', 'SC-19'], 'N', [
+  C('C-142-1', A, 'S3: Fork from here creates "Fork of <title>", opens it with the message text in the composer, and leaves the original untouched', ['US-020', 'US-052', 'US-139'], ['SC-15', 'SC-19'], 'N', [
     chat('Fix flaky login test'), ...msgMenu('Fork from here'),
     ['assert', 'a new session "Fork of Fix flaky login test" exists and is open', (Fam, a, X) => { const f = (Fam.store.get('sessions') || []).find((s) => s.title === 'Fork of Fix flaky login test' || s.name === 'Fork of Fix flaky login test'); return (!!f && location.hash.indexOf(f.id || f.sessionId) >= 0) || (f ? 'exists but not open: ' + location.hash : 'no fork session'); }],
     COMPOSER_HAS('the composer holds the forked message text', 'The login test fails 1 in 5 runs'),
     ['assert', 'the original session is still there under its own title', (Fam, a, X) => !!X.sess('Fix flaky login test') || 'original missing'],
     ['see', 'Fork of Fix flaky login test']]),
-  C('C-142-2', A, 'S3: Rewind to here confirms first (Cancel has focus); Cancel changes nothing; Rewind marks later entries rewound and pre-fills the composer', ['US-020'], ['SC-15'], 'N', [
+  C('C-142-2', A, 'S3: Rewind to here confirms first (Cancel has focus); Cancel changes nothing; Rewind marks later entries rewound and pre-fills the composer', ['US-020', 'US-139'], ['SC-15'], 'N', [
     chat('Fix flaky login test'), ...msgMenu('Rewind to here'), ['see', 'The conversation goes back to this message. Later messages stay in the history as rewound.'], ['focus', 'Cancel'],
     ['tap', '=Cancel'], ['notsee', 'The conversation goes back to this message'], COMPOSER_HAS('Cancel left the composer empty', '^$'),
     ['assert', 'Cancel marked nothing rewound', () => !document.querySelector('#fam-app .fam-tx-list [class*="rewound"],#fam-app .fam-tx-list [data-rewound],#fam-app .fam-tx-list [data-state="rewound"]') || 'rewound marker present after Cancel'],
     ...msgMenu('Rewind to here'), ['tap', '=Rewind'],
     COMPOSER_HAS('the composer is pre-filled with the rewound message', 'The login test fails 1 in 5 runs'),
     ['assert', 'later entries are marked rewound', () => !!document.querySelector('#fam-app .fam-tx-list [class*="rewound"],#fam-app .fam-tx-list [data-rewound],#fam-app .fam-tx-list [data-state="rewound"]') || 'no rewound marker in the transcript']]),
-  C('C-142-3', A, 'S3: the message menu lists Copy, Edit and resend, Fork from here, Rewind to here, each with an icon', ['US-020'], ['SC-15'], 'P', [
+  C('C-142-3', A, 'S3: the message menu lists Copy, Edit and resend, Fork from here, Rewind to here, each with an icon', ['US-020', 'US-139'], ['SC-15'], 'P', [
     chat('Fix flaky login test'), ['tap', 'Message actions'], V('Copy'), V('Edit and resend'), V('Fork from here'), V('Rewind to here'),
     ['assert', 'every menu item has an icon', (Fam, a, X) => { const m = X.modalRoot() || document.querySelector('[role=menu]'); const items = Array.from((m || document).querySelectorAll('[role=menuitem],button')).filter((e) => X.isVisible(e) && /^(Copy|Edit and resend|Fork from here|Rewind to here)/.test(X.norm(e.innerText))); return (items.length === 4 && items.every((e) => e.querySelector('svg,.fam-icon'))) || 'items=' + items.length; }]]),
-  C('C-143-1', A, 'S4: Jump to latest shows only when more than one screen from the bottom, and scrolls to the bottom', ['US-020'], ['SC-15'], 'N', [
+  C('C-143-1', A, 'S4: Jump to latest shows only when more than one screen from the bottom, and scrolls to the bottom', ['US-020', 'US-140'], ['SC-15'], 'N', [
     chat('Long investigation'), ['assert', 'Jump to latest is hidden at the bottom', (Fam, a, X) => !X.find('Jump to latest') || 'shown at the bottom'],
     ['do', 'scroll the transcript to its top', (Fam, a, X) => { const s = X.scroller(); if (s) s.scrollTop = 0; }], V('Jump to latest'), ['tap', 'Jump to latest'],
     ['assert', 'the transcript is at the bottom again', (Fam, a, X) => { const s = X.scroller(); return (!!s && s.scrollHeight - s.scrollTop - s.clientHeight < 60) || 'scrollTop=' + (s && s.scrollTop); }], ['assert', 'Jump to latest is hidden again', (Fam, a, X) => !X.find('Jump to latest') || 'still shown']]),
-  C('C-143-2', A, 'S4: Previous message scrolls to the start of the previous turn, loads nothing extra, and is absent when no turn is above', ['US-020'], ['SC-15'], 'N', [
+  C('C-143-2', A, 'S4: Previous message scrolls to the start of the previous turn, loads nothing extra, and is absent when no turn is above', ['US-020', 'US-140'], ['SC-15'], 'N', [
     chat('Long investigation'), V('Previous message'),
     ['do', 'remember the position and the rendered item count', (Fam, a, X) => { const s = X.scroller(); window.__p = { top: s.scrollTop, n: document.querySelectorAll('#fam-app .fam-tx-item').length }; }],
     ['tap', 'Previous message'],
@@ -232,14 +236,14 @@ module.exports = [
   C('C-144-3', A, 'T1: typing / at the start of the box opens the Command menu', ['US-032'], ['SC-22'], 'P', [
     chat('Fix flaky login test'), ['type', 'field:Message', '/', { append: true }],
     ['assert', 'the Command menu is open', (Fam, a, X) => { const m = X.modalRoot(); return (!!m && /Command menu/i.test(m.getAttribute('aria-label') || '')) || 'not open'; }]]),
-  C('C-145-1', A, 'T2: the context ring names its share per session and opens a popover with Compact now', ['US-024'], ['SC-15', 'SC-88'], 'N', [
-    chat('Fix flaky login test'), V('Context 62 % used'), ['tap', 'Context 62 % used'], ['see', '62 % of context used'], ['see', '124k of 200k tokens'], ['see', 'Auto-compacts at 95 %'], V('Compact now'),
+  C('C-145-1', A, 'T2: the context ring names its share per session and opens a popover with Compact now', ['US-024', 'US-145'], ['SC-15', 'SC-88'], 'N', [
+    chat('Fix flaky login test'), V('Context 62 % used'), ['tap', 'Context 62 % used'], ['see', '62 % of context used'], ['see', '620k of 1M tokens'], ['see', 'Context window: 1M tokens'], ['notsee', 'Auto-compacts'], V('Compact now'),
     ['assert', 'Compact now is disabled while the agent is working', (Fam, a, X) => { const b = X.find('=Compact now'); return (!!b && (b.disabled || b.getAttribute('aria-disabled') === 'true')) || 'enabled while working'; }],
     ['go', '#/session/{Workspace-wide lint}/chat'], V('Context 88 % used'), ['go', '#/session/{Update README badges}/chat'], V('Context 31 % used')]),
-  C('C-145-2', A, 'T3: Compact now on an idle session shows the working line with the verb "Compacting conversation" (cannot be queued behind)', ['US-024'], ['SC-15', 'SC-88'], 'N', [
+  C('C-145-2', A, 'T3: Compact now on an idle session shows the working line with the verb "Compacting conversation" (cannot be queued behind)', ['US-024', 'US-145'], ['SC-15', 'SC-88'], 'N', [
     chat('Update README badges'), ['tap', 'Commands'], ['tap', 'Compact conversation'],
     ['assert', 'the working line verb is "Compacting conversation…" with elapsed time', (Fam, a, X) => { const w = document.querySelector('#fam-app .fam-tx-working'); return (!!w && /^Compacting conversation…/.test(X.norm(w.innerText))) || (w ? X.norm(w.innerText) : 'no working line'); }]]),
-  C('C-145-3', A, 'T3: when compaction ends the transcript gets "Conversation compacted · Nk → Nk tokens" and the ring falls', ['US-024'], ['SC-15', 'SC-88'], 'N', [
+  C('C-145-3', A, 'T3: when compaction ends the transcript gets "Conversation compacted · Nk → Nk tokens" and the ring falls', ['US-024', 'US-145'], ['SC-15', 'SC-88'], 'N', [
     chat('Update README badges'), ['tap', 'Commands'], ['tap', 'Compact conversation'], ['adv', 8000],
     ['see', '/Conversation compacted . \\d+k . \\d+k tokens/'],
     ['assert', 'the ring dropped below its old 31 %', (Fam, a, X) => { const r = X.find('/^Context \\d+ % used$/'); const m = r && /(\d+) %/.exec(r.getAttribute('aria-label')); return (!!m && Number(m[1]) < 31) || (r ? r.getAttribute('aria-label') : 'no ring'); }]]),
@@ -248,7 +252,7 @@ module.exports = [
     ['assert', 'wide: no overflow button and the model, clock and mode words are inline', (Fam, a, X) => { if (!X.when('wide')) return true; const o = !X.find('More composer options'); const m = X.sees('/(Opus|Sonnet|Haiku) 5\\.5[\\s·]+(Low|Medium|High|Extra high)/'); const w = X.sees('Ask before edits'); return (o && m && w) || 'noOverflow=' + o + ' model=' + m + ' modeWords=' + w; }],
     ['assert', 'phone: the overflow exists and lists Model and the clock', (Fam, a, X) => { if (!X.when('narrow')) return true; const m = X.find('More composer options'); if (!m) return 'no overflow button'; m.click(); return true; }],
     ['assert', 'phone: overflow rows carry live values', (Fam, a, X) => { if (!X.when('narrow')) return true; return (!!X.find('Model:') && !!X.find('Working for')) || 'rows missing'; }]]),
-  C('C-147-1', A, 'T5: a finished response has Copy and Bookmark icon buttons; Bookmark toggles and Copy shows Copied', ['US-020'], ['SC-15', 'SC-86'], 'N', [
+  C('C-147-1', A, 'T5: a finished response has Copy and Bookmark icon buttons; Bookmark toggles and Copy shows Copied', ['US-020', 'US-146'], ['SC-15', 'SC-86'], 'N', [
     chat('Update README badges'), V('Copy response'), V('Bookmark response'),
     ['tap', 'Bookmark response'], ['assert', 'the bookmark is pressed and relabelled', (Fam, a, X) => { const b = X.find('Remove bookmark'); return (!!b && b.getAttribute('aria-pressed') === 'true') || 'not pressed'; }],
     ['tap', 'Remove bookmark'], V('Bookmark response'), ['tap', 'Copy response'], ['see', 'Copied']]),

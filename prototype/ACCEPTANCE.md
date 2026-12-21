@@ -1,8 +1,8 @@
 # Familiar for Mobile prototype: acceptance checklist
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
-- Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (129 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **327 checks** (560 check × layout combinations declared; the latest merge below ran 657). Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (141 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
+- Size: **348 checks**, **601 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -15,8 +15,8 @@
 
 | Scope | Items | Covered by a check |
 |---|---|---|
-| M1 stories | 78 | 78 |
-| M2 stories | 36 | 36 |
+| M1 stories | 80 | 80 |
+| M2 stories | 46 | 46 |
 | M3 stories | 15 | 15 |
 | familiar-vscode parity checks (commands, views, settings, colours, behaviours) | 79 | 79 |
 | Interaction scripts IS-01..IS-16 | 16 | 16 |
@@ -72,7 +72,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Scroll the transcript or list until visible: "README.md"
 3. Expect visible: "v0.4.0"
 4. Tap "Wrap"
-5. Tap "README.md"
+5. Tap "button:Open README.md"
 6. Assert: README.md opened in the viewer with the Preview | Source modes (R1; below 400 dp it is one icon toggle named Show Source or Show Preview)
 
 ### C-023-1 S6/W2: working line = three brand dots, a verb from the S6 list, then elapsed, phase and tokens; ticks; no stub rule
@@ -166,6 +166,18 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 8. Expect NOT visible: "Interrupt only stops the current turn"
 9. Assert: Fix flaky login test state is working
 10. Assert: the working line is still shown
+
+### C-126-2 Esc in the composer stops a running turn from 840 dp with a hardware keyboard, and never below 840 dp (US-126.2)
+
+- Stories: US-126 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Panel toggle "Hardware keyboard attached" = true
+2. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+3. Expect visible: "Esc to stop" [only: wide]
+4. Tap "field:Message"
+5. Press key Escape
+6. Advance the simulated clock 900 ms
+7. Assert: the turn stopped [only: wide]
+8. Assert: Fix flaky login test state is working [only: narrow]
 
 ### C-030-1 New session: prompt, Start, Sending then Working within 5 s
 
@@ -293,7 +305,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-035 | Screens: SC-24 | Owner: b08-cards | Presets: phone, tablet-landscape
 1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
 2. Scroll the transcript or list until visible: "Deny"
-3. Tap "More actions"
+3. Tap "button:More actions: Run"
 4. Tap "Deny with reason"
 5. Assert: a control named "field:Tell it why" is visible
 6. Type "Do not touch production" into field "field:Tell it why"
@@ -612,14 +624,14 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 5. Tap "IMG_0042.jpg"
 6. Assert: the upload path is added to the message
 
-### C-137-1 Terminal beside chat on large screens; tab on compact
+### C-137-1 Terminal beside the chat from 1200 dp; it replaces the chat below that, and always in book and tabletop (US-133.1)
 
 - Stories: US-137 | Screens: SC-16, SC-15 | Owner: b10-terminal | Presets: phone, fold-book, tablet-landscape, fold-tabletop
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "Terminal (Ctrl+"
 3. Advance the simulated clock 1500 ms
 4. Expect visible: "esc to interrupt"
-5. Assert: a field named "Message" is visible and editable [only: wide]
+5. Assert: a field named "Message" is visible and editable [only: large]
 
 ### C-138-1 Drag a file from the Files pane into the prompt inserts @path
 
@@ -648,18 +660,18 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 4. Expect visible: "/needs you\s*\(?4/"
 5. Assert: a field named "Message" is visible and editable
 
-### C-133-1 A file opened from the chat shows in the supporting pane beside it on wide screens
+### C-133-1 A file opened from the chat shows in the supporting pane beside it from 1200 dp; it replaces the chat below that, and always in book and tabletop (US-133.1)
 
 - Stories: US-133, US-026 | Screens: SC-15, SC-31 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "Edit, src/login.test.ts"
 3. Tap "Open src/login.test.ts"
-4. Assert: the file is shown in a viewer screen (beside the chat on wide screens, replacing it below 840 dp)
-5. Assert: a field named "Message" is visible and editable [only: wide]
+4. Assert: the file is shown in a viewer screen (beside the chat from 1200 dp, replacing it below that)
+5. Assert: a field named "Message" is visible and editable [only: large]
 
 ### C-141-1 S2: selecting text in an assistant block shows a Quote chip; tapping it inserts a Markdown quote into the composer and focuses it
 
-- Stories: US-020, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-020, US-027, US-139 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Do: select the sentence "The click returns before navigation ends." in the transcript
 3. Expect visible: "Quote"
@@ -670,7 +682,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-141-2 S2 negative: with no selection there is no Quote chip, and an empty tap changes nothing
 
-- Stories: US-020 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+- Stories: US-020, US-139 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Expect NOT visible: "Quote selection"
 3. Do: select text inside the composer area only (outside the transcript)
@@ -679,7 +691,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-142-1 S3: Fork from here creates "Fork of <title>", opens it with the message text in the composer, and leaves the original untouched
 
-- Stories: US-020, US-052 | Screens: SC-15, SC-19 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-020, US-052, US-139 | Screens: SC-15, SC-19 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "Message actions"
 3. Tap "Fork from here"
@@ -690,7 +702,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-142-2 S3: Rewind to here confirms first (Cancel has focus); Cancel changes nothing; Rewind marks later entries rewound and pre-fills the composer
 
-- Stories: US-020 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-020, US-139 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "Message actions"
 3. Tap "Rewind to here"
@@ -708,7 +720,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-142-3 S3: the message menu lists Copy, Edit and resend, Fork from here, Rewind to here, each with an icon
 
-- Stories: US-020 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+- Stories: US-020, US-139 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "Message actions"
 3. Assert: a control named "Copy" is visible
@@ -719,7 +731,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-143-1 S4: Jump to latest shows only when more than one screen from the bottom, and scrolls to the bottom
 
-- Stories: US-020 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-020, US-140 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
 2. Assert: Jump to latest is hidden at the bottom
 3. Do: scroll the transcript to its top
@@ -730,7 +742,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-143-2 S4: Previous message scrolls to the start of the previous turn, loads nothing extra, and is absent when no turn is above
 
-- Stories: US-020 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-020, US-140 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
 2. Assert: a control named "Previous message" is visible
 3. Do: remember the position and the rendered item count
@@ -804,23 +816,24 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-145-1 T2: the context ring names its share per session and opens a popover with Compact now
 
-- Stories: US-024 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-024, US-145 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Assert: a control named "Context 62 % used" is visible
 3. Tap "Context 62 % used"
 4. Expect visible: "62 % of context used"
-5. Expect visible: "124k of 200k tokens"
-6. Expect visible: "Auto-compacts at 95 %"
-7. Assert: a control named "Compact now" is visible
-8. Assert: Compact now is disabled while the agent is working
-9. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
-10. Assert: a control named "Context 88 % used" is visible
-11. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
-12. Assert: a control named "Context 31 % used" is visible
+5. Expect visible: "620k of 1M tokens"
+6. Expect visible: "Context window: 1M tokens"
+7. Expect NOT visible: "Auto-compacts"
+8. Assert: a control named "Compact now" is visible
+9. Assert: Compact now is disabled while the agent is working
+10. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
+11. Assert: a control named "Context 88 % used" is visible
+12. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+13. Assert: a control named "Context 31 % used" is visible
 
 ### C-145-2 T3: Compact now on an idle session shows the working line with the verb "Compacting conversation" (cannot be queued behind)
 
-- Stories: US-024 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-024, US-145 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Tap "Commands"
 3. Tap "Compact conversation"
@@ -828,7 +841,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-145-3 T3: when compaction ends the transcript gets "Conversation compacted · Nk → Nk tokens" and the ring falls
 
-- Stories: US-024 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-024, US-145 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Tap "Commands"
 3. Tap "Compact conversation"
@@ -850,7 +863,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### C-147-1 T5: a finished response has Copy and Bookmark icon buttons; Bookmark toggles and Copy shows Copied
 
-- Stories: US-020 | Screens: SC-15, SC-86 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-020, US-146 | Screens: SC-15, SC-86 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Assert: a control named "Copy response" is visible
 3. Assert: a control named "Bookmark response" is visible
@@ -1193,20 +1206,21 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 23. Press key Escape
 24. Assert: Escape closed it
 
-### X-T2 T2 Context ring: name "Context n % used", popover with tokens, auto-compact and Compact now; colours by threshold
+### X-T2 T2 Context ring: name "Context n % used", popover with tokens, the context window and Compact now; colours by threshold
 
-- Stories: US-023 | Screens: SC-88, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-023, US-145 | Screens: SC-88, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Assert: a ring named Context 62 % used exists
 3. Tap "Context 62"
 4. Expect visible: "62 % of context used"
-5. Expect visible: "124k of 200k tokens"
-6. Expect visible: "Auto-compacts at 95 %"
-7. Expect visible: "Compact now"
+5. Expect visible: "620k of 1M tokens"
+6. Expect visible: "Context window: 1M tokens"
+7. Expect NOT visible: "Auto-compacts"
+8. Expect visible: "Compact now"
 
 ### X-T2b T2 Context ring thresholds: 88 % is warning-coloured, 96 % is error-coloured
 
-- Stories: US-023 | Screens: SC-88 | Owner: proto-shell (no builder assigned) | Presets: phone
+- Stories: US-023, US-145 | Screens: SC-88 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
 2. Assert: ring for 88 % exists
 3. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
@@ -1214,7 +1228,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### X-T3 T3 Compacting (idle session; disabled while working): working line verb, then a divider "Conversation compacted · a → b tokens", ring drops
 
-- Stories: US-024, US-023 | Screens: SC-88, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-024, US-023, US-145 | Screens: SC-88, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Tap "Context 31"
 3. Tap "Compact now"
@@ -1232,7 +1246,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### X-T5 T5 Response actions: copy, bookmark toggle and the time under a finished response; bookmarks list; quote inserts "> " in the box
 
-- Stories: US-021, US-027 | Screens: SC-15, SC-86 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-021, US-027, US-146 | Screens: SC-15, SC-86 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Advance the simulated clock 600 ms
 3. Assert: copy and bookmark controls and a time exist under the last response
@@ -1316,6 +1330,36 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 13. Expect NOT visible: "Hide ignored"
 14. Expect NOT visible: "Sort"
 15. Expect NOT visible: "Modified"
+
+### F-141-1 Explorer git status: names carry the status in the accessible name, folders with changes say so, the git line shows branch, sync and the change count
+
+- Stories: US-141 | Screens: SC-29, SC-62 | Owner: b13-browser | Presets: phone, tablet-landscape
+1. Open route #/files/p-atlas-web (deep link, same as a notification or shortcut)
+2. Assert: a control named "Branch plan/v1, uncommitted changes" is visible
+3. Expect visible: "plan/v1*"
+4. Expect visible: "↑1 ↓0"
+5. Expect visible: "12 changes"
+6. Assert: a control named "package.json, file, modified" is visible
+7. Assert: a control named "notes.txt, file, untracked" is visible
+8. Assert: a control named "assets, folder, contains changes" is visible
+9. Assert: a control named "node_modules, folder, ignored by git" is visible
+10. Assert: an unchanged folder carries no change marker (TN)
+11. Tap "/^Branch plan\/v1/"
+12. Expect visible: "Upstream"
+13. Expect visible: "Last commit"
+14. Press key Escape
+15. Tap "12 changes"
+16. Advance the simulated clock 400 ms
+17. Expect visible: "login.test.ts"
+
+### F-141-2 Explorer git status: a folder that is not a repository shows no git line (TN)
+
+- Stories: US-141 | Screens: SC-29 | Owner: b13-browser | Presets: phone, tablet-landscape
+1. Open route #/files/p-work (deep link, same as a notification or shortcut)
+2. Expect visible: "README.md"
+3. Expect NOT visible: "changes"
+4. Expect NOT visible: "No changes"
+5. Assert: no branch control
 
 ### F-059-2 Explorer: folders expand and collapse inline (no drill-down pages)
 
@@ -1608,10 +1652,11 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 - Stories: US-070 | Screens: SC-70 | Owner: b12-viewers-b | Presets: phone, tablet-landscape
 1. Open route #/file/p-atlas-web/ZGlzdC9idW5kbGUuemlw (deep link, same as a notification or shortcut)
-2. Expect visible: "Encrypted entry"
-3. Expect NOT visible: "Extract"
-4. Open route #/file/p-atlas-web/ZGlzdC9yZWxlYXNlLnRhci5neg (deep link, same as a notification or shortcut)
-5. Expect visible: "14"
+2. Expect visible: "Encrypted entry" [only: !compact]
+3. Assert: compact: the encrypted marker is an icon named "Encrypted entry" (files-05, no Notes column below 600 dp) [only: compact]
+4. Expect NOT visible: "Extract"
+5. Open route #/file/p-atlas-web/ZGlzdC9yZWxlYXNlLnRhci5neg (deep link, same as a notification or shortcut)
+6. Expect visible: "14"
 
 ### F-083-1 Text editor: dirty marker, explicit Save, EOL badge in Details, no autosave
 
@@ -2991,7 +3036,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### IS-15 IS-15 Delete permanently with its plan and the refusal variant
 
-- Stories: US-098 | Screens: IS-15, SC-56 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+- Stories: US-098, US-142 | Screens: IS-15, SC-56 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Sketch onboarding copy"
 3. Tap "Delete permanently"
@@ -3008,7 +3053,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### IS-16 IS-16 Restore from trash: confirm lists items, row appears, corrupt entry disabled
 
-- Stories: US-098 | Screens: IS-16, SC-57 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+- Stories: US-098, US-149 | Screens: IS-16, SC-57 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions" [only: narrow]
 3. Tap "View: group and filter" [only: wide]
@@ -3022,7 +3067,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ### IS-16b IS-16 corrupt manifest entry is disabled with its reason
 
-- Stories: US-098 | Screens: SC-57 | Owner: proto-shell (no builder assigned) | Presets: phone
+- Stories: US-098, US-149 | Screens: SC-57 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions" [only: narrow]
 3. Tap "View: group and filter" [only: wide]
@@ -3194,52 +3239,57 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-096, US-044 | Screens: SC-09, SC-10 | Owner: b03-inbox | Presets: phone, fold-book, tablet-landscape, fold-tabletop
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions" [only: narrow]
-3. Tap "View: group and filter" [only: wide]
-4. Tap "Project"
-5. Press key Escape
-6. Expect visible: "Atlas web"
-7. Expect visible: "Atlas API"
-8. Expect visible: "Ledger ETL"
-9. Assert: the Atlas web group (current project) comes first
-10. Tap "More actions" [only: narrow]
-11. Tap "View: group and filter" [only: wide]
-12. Tap "Status"
-13. Press key Escape
-14. Expect visible: "Needs you"
+3. Tap "More actions" [only: tabletop]
+4. Tap "View: group and filter" [only: wide,!tabletop]
+5. Tap "Project"
+6. Press key Escape
+7. Expect visible: "Atlas web"
+8. Expect visible: "Atlas API"
+9. Expect visible: "Ledger ETL"
+10. Assert: the Atlas web group (current project) comes first
+11. Tap "More actions" [only: narrow]
+12. Tap "More actions" [only: tabletop]
+13. Tap "View: group and filter" [only: wide,!tabletop]
+14. Tap "Status"
+15. Press key Escape
+16. Expect visible: "Needs you"
 
 ### R1-003 View menu (13 I2): Group Status|Project, Background only, Sort, Groups, Restore deleted, Refresh, Computers, Settings; no Needs-you/Working/computer filters
 
 - Stories: US-095, US-097 | Screens: SC-09 | Owner: b03-inbox | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions" [only: narrow]
-3. Tap "View: group and filter" [only: wide]
-4. Assert: a control named "=Status" is visible
-5. Assert: a control named "=Project" is visible
-6. Assert: a control named "Background only" is visible
-7. Assert: a control named "Sort" is visible
-8. Assert: a control named "Groups" is visible
-9. Assert: a control named "Restore deleted session" is visible
-10. Assert: a control named "=Refresh" is visible
-11. Assert: a control named "=Computers" is visible
-12. Assert: a control named "=Settings" is visible
-13. Assert: Status is the checked group
-14. Assert: no Needs you / Working / per-computer filter entries (dropped by owner, brief 13 I2)
+3. Tap "More actions" [only: tabletop]
+4. Tap "View: group and filter" [only: wide,!tabletop]
+5. Assert: a control named "=Status" is visible
+6. Assert: a control named "=Project" is visible
+7. Assert: a control named "Background only" is visible
+8. Assert: a control named "Sort" is visible
+9. Assert: a control named "Groups" is visible
+10. Assert: a control named "Restore deleted session" is visible
+11. Assert: a control named "=Refresh" is visible
+12. Assert: a control named "=Computers" is visible
+13. Assert: a control named "=Settings" is visible
+14. Assert: Status is the checked group
+15. Assert: no Needs you / Working / per-computer filter entries (dropped by owner, brief 13 I2)
 
 ### R1-004 Background only switch keeps background sessions inline and hides saved ones; the switch can be turned off
 
 - Stories: US-097, US-098 | Screens: SC-09, SC-49 | Owner: b03-inbox | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions" [only: narrow]
-3. Tap "View: group and filter" [only: wide]
-4. Tap "Background only"
-5. Press key Escape
-6. Expect visible: "Fix flaky login test"
-7. Expect NOT visible: "Sketch onboarding copy"
-8. Tap "More actions" [only: narrow]
-9. Tap "View: group and filter" [only: wide]
-10. Tap "Background only"
-11. Press key Escape
-12. Expect visible: "Sketch onboarding copy"
+3. Tap "More actions" [only: tabletop]
+4. Tap "View: group and filter" [only: wide,!tabletop]
+5. Tap "Background only"
+6. Press key Escape
+7. Expect visible: "Fix flaky login test"
+8. Expect NOT visible: "Sketch onboarding copy"
+9. Tap "More actions" [only: narrow]
+10. Tap "More actions" [only: tabletop]
+11. Tap "View: group and filter" [only: wide,!tabletop]
+12. Tap "Background only"
+13. Press key Escape
+14. Expect visible: "Sketch onboarding copy"
 
 ### R1-005 Inline search filters in place and highlights; Ctrl+K focuses it
 
@@ -3285,10 +3335,10 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-134, US-125 | Screens: SC-09 | Owner: b03-inbox | Presets: phone, fold-book, tablet-landscape, fold-tabletop
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Assert: a control named "New session" is visible [only: wide]
-3. Assert: a field named "Search sessions" is visible and editable [only: wide]
-4. Assert: sidebar is about 320 dp wide at expanded and large [only: wide]
-5. Press key Control+b [only: wide]
-6. Assert: rail is about 64 dp wide after Ctrl+B [only: wide]
+3. Assert: a field named "Search sessions" is visible and editable [only: wide,!tabletop]
+4. Assert: sidebar is about 320 dp wide at expanded and large (in book it is the left screen, SPEC 0.2; in tabletop the list is the lower half) [only: wide,!book,!tabletop]
+5. Press key Control+b [only: wide,!tabletop]
+6. Assert: rail is about 64 dp wide after Ctrl+B [only: wide,!tabletop]
 
 ### R1-009 Below 840 dp the home is the list; inside a session an edge swipe opens the sidebar as a modal drawer that Esc closes (no hamburger, 11 G3)
 
@@ -3326,19 +3376,20 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-136, US-131 | Screens: SC-09 | Owner: b03-inbox | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions" [only: narrow]
-3. Tap "View: group and filter" [only: wide]
-4. Tap "Background only"
-5. Press key Escape
-6. Expect visible: "Fix flaky login test"
-7. Expect NOT visible: "Sketch onboarding copy"
-8. Switch layout preset to Tablet landscape 1280x800
-9. Expect visible: "Fix flaky login test"
-10. Expect NOT visible: "Sketch onboarding copy"
-11. Switch layout preset to Foldable book 840x900
-12. Expect NOT visible: "Sketch onboarding copy"
-13. Switch layout preset to Phone compact 360x800
-14. Expect NOT visible: "Sketch onboarding copy"
-15. Expect visible: "Fix flaky login test"
+3. Tap "More actions" [only: tabletop]
+4. Tap "View: group and filter" [only: wide,!tabletop]
+5. Tap "Background only"
+6. Press key Escape
+7. Expect visible: "Fix flaky login test"
+8. Expect NOT visible: "Sketch onboarding copy"
+9. Switch layout preset to Tablet landscape 1280x800
+10. Expect visible: "Fix flaky login test"
+11. Expect NOT visible: "Sketch onboarding copy"
+12. Switch layout preset to Foldable book 840x900
+13. Expect NOT visible: "Sketch onboarding copy"
+14. Switch layout preset to Phone compact 360x800
+15. Expect NOT visible: "Sketch onboarding copy"
+16. Expect visible: "Fix flaky login test"
 
 ### R1-013 No stale Inbox or Background-tab copy in the live region or visible text
 
@@ -3358,7 +3409,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "row:Fix flaky login test"
 3. Assert: a field named "Message" is visible and editable
-4. Expect visible: "Needs you" [only: wide]
+4. Expect visible: "Needs you" [only: wide,!tabletop]
 5. Expect NOT visible: "Migrate invoices table" [only: narrow]
 
 ### S-100-1 Group by Project lists a header per computer when several computers exist
@@ -3366,11 +3417,12 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-100 | Screens: SC-09 | Owner: b03-inbox | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions" [only: narrow]
-3. Tap "View: group and filter" [only: wide]
-4. Tap "Project"
-5. Expect visible: "Ledger ETL"
-6. Expect visible: "Harbor config"
-7. Expect visible: "Tide UI"
+3. Tap "More actions" [only: tabletop]
+4. Tap "View: group and filter" [only: wide,!tabletop]
+5. Tap "Project"
+6. Expect visible: "Ledger ETL"
+7. Expect visible: "Harbor config"
+8. Expect visible: "Tide UI"
 
 ### S-cmd-isDisabled Remove from Background is disabled for a working session
 
@@ -3379,6 +3431,287 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Long-press (right-click) "row:Fix flaky login test"
 3. Assert: Remove from Background is disabled
 4. Expect visible: "Stop it first"
+
+## setup
+
+### CFG-143-1 MCP servers: one row per server with transport and a status word; no tool count and no tool list (only the /mcp modal has them)
+
+- Stories: US-143 | Screens: SC-89, SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "MCP servers"
+4. Expect visible: "filesystem"
+5. Expect visible: "github"
+6. Expect visible: "postgres-readonly"
+7. Expect visible: "browser"
+8. Expect visible: "stdio"
+9. Expect visible: "Connected"
+10. Expect visible: "Failed"
+11. Expect visible: "Disabled"
+12. Assert: no tool count in the sheet
+13. Assert: no row expands to a tool list
+14. Tap "Back to commands"
+15. Expect visible: "Customize"
+
+### CFG-143-2 Plugins and Hooks: read-only lists; hooks grouped by event with matcher and command, Familiar's own hook marked
+
+- Stories: US-143 | Screens: SC-90, SC-91, SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Plugins"
+4. Expect visible: "commit-helper"
+5. Expect visible: "v0.8.2"
+6. Expect visible: "team-marketplace"
+7. Expect visible: "release-notes"
+8. Tap "Back to commands"
+9. Tap "Hooks"
+10. Expect visible: "PreToolUse"
+11. Expect visible: "PermissionRequest"
+12. Expect visible: "guard-bash.sh"
+13. Expect visible: "Edit|Write"
+14. Expect visible: "Familiar"
+15. Assert: Familiar's hook shows the lock with its reason
+
+### CFG-143-3 Instructions and Memory list files with path and size; the user CLAUDE.md is path and size only, project files open
+
+- Stories: US-143 | Screens: SC-92, SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Instructions"
+4. Expect visible: "CLAUDE.md"
+5. Expect visible: "user"
+6. Expect visible: "project"
+7. Expect visible: "KiB"
+8. Assert: the user CLAUDE.md row has no button (read-only, SR-19)
+9. Assert: the project CLAUDE.md row is a button
+10. Tap "Back to commands"
+11. Tap "Memory"
+12. Expect visible: "MEMORY.md"
+13. Expect visible: "login-flake.md"
+
+### CFG-143-4 Permission rules with their scope, filterable by scope; Sandbox state with write paths and network allow-list
+
+- Stories: US-143 | Screens: SC-94, SC-95, SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Permission rules"
+4. Expect visible: "Bash(npm test:*)"
+5. Expect visible: "Bash(git push:*)"
+6. Expect visible: "View only"
+7. Tap "User"
+8. Expect visible: "Bash(git status)"
+9. Expect NOT visible: "Bash(npm test:*)"
+10. Tap "Project"
+11. Expect visible: "Bash(npm test:*)"
+12. Expect NOT visible: "Bash(git status)"
+13. Tap "Back to commands"
+14. Tap "Sandbox"
+15. Expect visible: "Allowed write paths"
+16. Expect visible: "Network allow-list"
+17. Expect visible: "registry.npmjs.org"
+18. Expect visible: "/tmp"
+
+### CFG-144-1 Usage shows the tokens used today and Refresh, no plan session or weekly bars; sign-in is managed on the computer
+
+- Stories: US-144 | Screens: SC-96, SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Usage"
+4. Expect visible: "Tokens used today"
+5. Expect visible: "1.3M"
+6. Assert: a control named "Refresh usage" is visible
+7. Expect visible: "Sign-in is managed by claude on the computer"
+8. Assert: a control named "Open Terminal" is visible
+9. Assert: no plan usage, weekly or reset time
+10. Assert: no progress bar
+
+### CFG-144-2 Status lists the Familiar and claude versions, model, computer and connection read-only with Copy details; the menu footer repeats the versions
+
+- Stories: US-144 | Screens: SC-97, SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Expect visible: "/Familiar 0\.1\.0 . claude \d/"
+4. Tap "Status"
+5. Expect visible: "Familiar"
+6. Expect visible: "claude CLI"
+7. Expect visible: "Model"
+8. Expect visible: "Computer"
+9. Expect visible: "Studio desktop"
+10. Expect visible: "Connection"
+11. Expect visible: "Connected"
+12. Assert: a control named "Copy details" is visible
+13. Assert: no switch on a read-only status
+
+### CFG-147-2 Agents panel: the tree and background tasks are listed; an agent drill-down offers Open transcript and Stop agent, which asks once and stops only that agent
+
+- Stories: US-147 | Screens: SC-85 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "/agents? running/"
+3. Expect visible: "Agents"
+4. Expect visible: "Background tasks"
+5. Expect visible: "Write the fix"
+6. Tap "Write the fix"
+7. Assert: a control named "Open transcript" is visible
+8. Assert: a control named "Stop agent" is visible
+9. Tap "Stop agent"
+10. Expect visible: "Stop this agent?"
+11. Tap "Cancel"
+12. Expect NOT visible: "Stop this agent?"
+13. Tap "Stop agent"
+14. Tap "Stop agent"
+15. Advance the simulated clock 600 ms
+16. Expect visible: "Stopped"
+17. Assert: the main session keeps running
+
+### CFG-147-3 An agent's own transcript opens read-only
+
+- Stories: US-147 | Screens: SC-85, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "/agents? running/"
+3. Tap "Write the fix"
+4. Tap "Open transcript"
+5. Advance the simulated clock 400 ms
+6. Expect visible: "Write the fix"
+7. Assert: the opened transcript is read-only: no field to type into
+
+### CFG-148-1 A workflow call is one timeline group that opens the run view: name, status, phases, agents, Stop workflow, Open transcript, Copy result
+
+- Stories: US-148 | Screens: SC-98, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Expect visible: "Running workflow review-changes"
+3. Tap "Running workflow review-changes"
+4. Expect visible: "review-changes"
+5. Expect visible: "Running"
+6. Expect visible: "Review"
+7. Expect visible: "Verify"
+8. Expect visible: "/\d of \d agents done/"
+9. Assert: a control named "Stop workflow" is visible
+10. Assert: a control named "Open transcript" is visible
+11. Tap "Stop workflow"
+12. Expect visible: "Stop workflow review-changes?"
+13. Tap "Cancel"
+14. Expect NOT visible: "Stop workflow review-changes?"
+
+### CFG-148-2 The agents panel lists each workflow run once in a Workflows section above the tree; the Command menu has Workflow runs and no Workflows switch
+
+- Stories: US-148 | Screens: SC-85, SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "/agents? running/"
+3. Expect visible: "Workflows"
+4. Expect visible: "review-changes"
+5. Assert: the run is listed once in the Workflows section
+6. Press key Escape
+7. Tap "Commands"
+8. Expect visible: "Workflow runs"
+9. Assert: no Workflows switch in the Command menu
+
+### CFG-150-1 MCP: each server has an enabled switch that applies at once; a failed server offers Reconnect, which connects on the second try
+
+- Stories: US-150 | Screens: SC-89 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "MCP servers"
+4. Assert: a control named "Disable filesystem" is visible
+5. Tap "Disable filesystem"
+6. Assert: a control named "Enable filesystem" is visible
+7. Tap "Enable filesystem"
+8. Assert: a control named "Disable filesystem" is visible
+9. Assert: a control named "Reconnect postgres-readonly" is visible
+10. Tap "Reconnect postgres-readonly"
+11. Expect visible: "Connecting"
+12. Advance the simulated clock 1500 ms
+13. Assert: the first reconnect fails again
+14. Tap "Reconnect postgres-readonly"
+15. Advance the simulated clock 1500 ms
+16. Assert: the second reconnect connects
+
+### CFG-150-2 Plugins: each plugin has an enabled switch; installing is not offered
+
+- Stories: US-150 | Screens: SC-90 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Plugins"
+4. Assert: a control named "Disable commit-helper" is visible
+5. Tap "Disable commit-helper"
+6. Assert: a control named "Enable commit-helper" is visible
+7. Tap "Enable commit-helper"
+8. Assert: a control named "Disable commit-helper" is visible
+9. Assert: a control named "Enable release-notes" is visible
+10. Expect NOT visible: "Install"
+
+### CFG-150-3 Hooks: no row has a switch (claude has no per-hook switch); Familiar's own hook keeps its lock row
+
+- Stories: US-150 | Screens: SC-91 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Hooks"
+4. Expect visible: "Familiar"
+5. Assert: no enabled switch on any hook
+6. Expect NOT visible: "Turn off"
+7. Expect NOT visible: "Turn on"
+8. Assert: the lock row for Familiar's hook is there
+
+### CFG-150-4 Output style: a centred picker titled "this project (local)"; a choice applies to every session of the project and closes
+
+- Stories: US-150 | Screens: SC-93 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Output style"
+4. Expect visible: "Output style, this project (local)"
+5. Expect NOT visible: "this session"
+6. Expect visible: "Default"
+7. Expect visible: "Explanatory"
+8. Expect visible: "Learning"
+9. Expect visible: "Terse review"
+10. Tap "Explanatory"
+11. Advance the simulated clock 400 ms
+12. Expect NOT visible: "Output style, this project (local)"
+13. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+14. Tap "Commands"
+15. Expect visible: "Explanatory"
+
+### CFG-150-5 Sandbox: the switch asks one confirmation; Cancel changes nothing, Turn off applies it
+
+- Stories: US-150 | Screens: SC-95 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Sandbox"
+4. Expect visible: "On"
+5. Tap "Turn the sandbox off"
+6. Expect visible: "Turn the sandbox off?"
+7. Tap "Cancel"
+8. Expect NOT visible: "Turn the sandbox off?"
+9. Assert: a control named "Turn the sandbox off" is visible
+10. Tap "Turn the sandbox off"
+11. Tap "Turn off"
+12. Advance the simulated clock 400 ms
+13. Assert: a control named "Turn the sandbox on" is visible
+14. Expect visible: "The sandbox is off"
+
+### CFG-150-6 Permission rules: Edit in settings file opens the project settings.json, never the user config folder
+
+- Stories: US-150 | Screens: SC-94, SC-32 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Permission rules"
+4. Tap "Edit in settings file"
+5. Advance the simulated clock 600 ms
+6. Expect visible: "settings.json"
+7. Expect visible: "permissions"
+
+### CFG-145-4 Sending at 97 % of the window never compacts first: the CLI compacts by itself at the start of a turn, so the phone just sends
+
+- Stories: US-145 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Do: fill the context of an idle session to 97 %
+2. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+3. Assert: a control named "Context 97 % used" is visible
+4. Tap "field:Message"
+5. Type "one more thing" into field "field:Message"
+6. Tap "Send"
+7. Advance the simulated clock 700 ms
+8. Expect visible: "one more thing"
+9. Expect NOT visible: "Compacting"
+10. Expect NOT visible: "Compacted"
 
 ## system
 
@@ -3542,7 +3875,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 10. Advance the simulated clock 3100 ms
 11. Expect NOT visible: "Connected again"
 
-### Y-007-2 Computers list: status chips with words, counts, FAB Add computer
+### Y-007-2 Computers list: status chips with words, counts, header + Add computer
 
 - Stories: US-007, US-009 | Screens: SC-37 | Owner: b17-connection | Presets: phone, fold-book, tablet-landscape, fold-tabletop
 1. Open route #/computers (deep link, same as a notification or shortcut)
@@ -3694,6 +4027,19 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Expect visible: "Always"
 4. Expect visible: "Only while the app is open"
 5. Expect visible: "battery"
+
+### Y-057-2 Background connection notification offers Disconnect and Lock now; Lock now locks the app
+
+- Stories: US-057, US-101 | Screens: SC-47, SC-43 | Owner: b18-shade | Presets: phone
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Advance the simulated clock 300 ms
+3. Do: open the notification shade
+4. Expect visible: "Connected to"
+5. Assert: a control named "Disconnect" is visible
+6. Assert: a control named "Lock now" is visible
+7. Tap "Lock now"
+8. Advance the simulated clock 300 ms
+9. Assert: the app is locked
 
 ### Y-058-1 Catch-up after a gap: one banner, one notification
 
@@ -3969,33 +4315,34 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 5. Assert: the lock screen shows no command text
 
 
-## Latest results (merged 2026-12-20T22:51:23.392Z)
+## Latest results (merged 2026-12-21T14:47:28.480Z)
 
-- Runs: 657, pass 657, fail 0. Stories all green: 129 of 129 with a run.
-- Checks with no run in any report: 0 (listed as not run below).
+- Runs: 789, pass 789, fail 0. Stories all green: 141 of 141 with a run.
+- Checks with no run in any report: 4 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
 |---|---|---|---|
-| C-020-1 | pass | phone, tablet-landscape |  |
+| C-020-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | C-020-2 | pass | phone, tablet-landscape |  |
 | C-021-1 | pass | phone, tablet-landscape |  |
 | C-022-1 | pass | phone, tablet-landscape |  |
 | C-022-2 | pass | phone, tablet-landscape |  |
 | C-023-1 | pass | phone, tablet-landscape |  |
 | C-024-1 | pass | phone, tablet-landscape |  |
-| C-027-1 | pass | phone, tablet-landscape |  |
+| C-027-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | C-027-2 | pass | phone, tablet-landscape |  |
 | C-027-3 | pass | phone, tablet-landscape |  |
 | C-028-1 | pass | phone, tablet-landscape |  |
 | C-029-1 | pass | phone, tablet-landscape |  |
 | C-029-2 | pass | phone, tablet-landscape |  |
+| C-126-2 | pass | phone, tablet-landscape |  |
 | C-030-1 | pass | phone, tablet-landscape |  |
 | C-030-2 | pass | phone, tablet-landscape |  |
 | C-031-1 | pass | phone, tablet-landscape |  |
 | C-031-2 | pass | phone, tablet-landscape |  |
 | C-032-1 | pass | phone, tablet-landscape |  |
 | C-033-1 | pass | phone, tablet-landscape |  |
-| C-034-1 | pass | phone, tablet-landscape |  |
+| C-034-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | C-035-1 | pass | phone, tablet-landscape |  |
 | C-035-2 | pass | phone, tablet-landscape |  |
 | C-035-3 | pass | phone, tablet-landscape |  |
@@ -4009,7 +4356,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | C-038-2 | pass | phone, tablet-landscape |  |
 | C-039-1 | pass | phone, tablet-landscape |  |
 | C-040-1 | pass | phone, tablet-landscape |  |
-| C-129-1 | pass | phone, tablet-landscape |  |
+| C-129-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | C-129-2 | pass | phone, tablet-landscape |  |
 | C-129-3 | pass | phone, tablet-landscape |  |
 | C-129-4 | pass | phone, tablet-landscape |  |
@@ -4018,18 +4365,18 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | C-041-2 | pass | phone, tablet-landscape |  |
 | C-042-1 | pass | phone, tablet-landscape |  |
 | C-043-1 | pass | phone, tablet-landscape |  |
-| C-049-1 | pass | phone, tablet-landscape |  |
+| C-049-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | C-050-1 | pass | phone, tablet-landscape |  |
 | C-051-1 | pass | phone, tablet-landscape |  |
 | C-052-1 | pass | phone, tablet-landscape |  |
 | C-053-1 | pass | phone, tablet-landscape |  |
 | C-025-1 | pass | phone, tablet-landscape |  |
 | C-103-1 | pass | phone, tablet-landscape |  |
-| C-137-1 | pass | phone, tablet-landscape |  |
+| C-137-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | C-138-1 | pass | phone, tablet-landscape |  |
 | C-130-1 | pass | phone, tablet-landscape |  |
 | C-130-2 | pass | phone, tablet-landscape |  |
-| C-133-1 | pass | phone, tablet-landscape |  |
+| C-133-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | C-141-1 | pass | phone, tablet-landscape |  |
 | C-141-2 | pass | phone, tablet-landscape |  |
 | C-142-1 | pass | phone, tablet-landscape |  |
@@ -4054,7 +4401,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | X-003 | pass | phone, tablet-landscape |  |
 | X-004 | pass | phone, tablet-landscape |  |
 | X-005 | pass | phone, tablet-landscape |  |
-| X-006 | pass | phone, tablet-landscape |  |
+| X-006 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | X-007 | pass | phone, tablet-landscape |  |
 | X-008 | pass | phone, tablet-landscape |  |
 | X-009 | pass | phone, tablet-landscape |  |
@@ -4067,15 +4414,17 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | X-T2 | pass | phone, tablet-landscape |  |
 | X-T2b | pass | phone, tablet-landscape |  |
 | X-T3 | pass | phone, tablet-landscape |  |
-| X-T4 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| X-T4 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | X-T5 | pass | phone, tablet-landscape |  |
 | X-V | pass | phone, tablet-landscape |  |
 | X-W1 | pass | phone, tablet-landscape |  |
 | X-W2 | pass | phone, tablet-landscape |  |
 | X-W3 | pass | phone, tablet-landscape |  |
-| X-X | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| X-X | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | X-SC86 | pass | phone, tablet-landscape |  |
-| F-059-1 | pass | phone, tablet-landscape |  |
+| F-059-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| F-141-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| F-141-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | F-059-2 | pass | phone, tablet-landscape |  |
 | F-059-3 | pass | phone, tablet-landscape |  |
 | F-059-4 | pass | phone, tablet-landscape |  |
@@ -4084,7 +4433,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | F-062-1 | pass | phone, tablet-landscape |  |
 | F-063-1 | pass | phone, tablet-landscape |  |
 | F-064-1 | pass | phone, tablet-landscape |  |
-| F-064-2 | pass | phone, tablet-landscape |  |
+| F-064-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | F-065-1 | pass | phone, tablet-landscape |  |
 | F-066-1 | pass | phone, tablet-landscape |  |
 | F-067-1 | pass | phone, tablet-landscape |  |
@@ -4113,7 +4462,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | P-cmd-refresh | pass | phone, tablet-landscape |  |
 | P-cmd-newSession | pass | phone, tablet-landscape |  |
 | P-cmd-newSessionIn | pass | phone, tablet-landscape |  |
-| P-cmd-open | pass | phone, tablet-landscape |  |
+| P-cmd-open | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | P-cmd-moveHere | pass | phone, tablet-landscape |  |
 | P-cmd-moveHere-hidden | pass | phone, tablet-landscape |  |
 | P-cmd-moveToFolder | pass | phone, tablet-landscape |  |
@@ -4189,18 +4538,18 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | P-132-icons | pass | phone, tablet-landscape |  |
 | P-134-deleteAll | pass | phone, tablet-landscape |  |
 | P-137-brand | pass | phone, tablet-landscape |  |
-| IS-01 | pass | phone, tablet-landscape |  |
+| IS-01 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | IS-01b | pass | phone, tablet-landscape |  |
-| IS-02 | pass | phone, tablet-landscape |  |
+| IS-02 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | IS-02b | pass | phone, tablet-landscape |  |
 | IS-02c | pass | phone, tablet-landscape |  |
 | IS-02d | pass | phone, tablet-landscape |  |
 | IS-03 | pass | phone, tablet-landscape |  |
-| IS-04 | pass | phone, tablet-landscape |  |
+| IS-04 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | IS-04b | pass | phone, tablet-landscape |  |
 | IS-05 | pass | phone, tablet-landscape |  |
 | IS-06 | pass | phone, tablet-landscape |  |
-| IS-07 | pass | phone, tablet-landscape |  |
+| IS-07 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | IS-08 | pass | phone, tablet-landscape |  |
 | IS-08b | pass | phone, tablet-landscape |  |
 | IS-09a | pass | phone, tablet-landscape |  |
@@ -4208,26 +4557,26 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | IS-10 | pass | phone, tablet-landscape |  |
 | IS-10b | pass | phone, tablet-landscape |  |
 | IS-10c | pass | phone, tablet-landscape |  |
-| IS-11 | pass | phone, tablet-landscape |  |
+| IS-11 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | IS-11b | pass | phone, tablet-landscape |  |
 | IS-12 | pass | phone, tablet-landscape |  |
 | IS-12b | pass | phone, tablet-landscape |  |
 | IS-13 | pass | phone, tablet-landscape |  |
 | IS-13b | pass | phone, tablet-landscape |  |
 | IS-13c | pass | phone, tablet-landscape |  |
-| IS-14 | pass | phone, tablet-landscape |  |
+| IS-14 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | IS-15 | pass | phone, tablet-landscape |  |
 | IS-16 | pass | phone, tablet-landscape |  |
 | IS-16b | pass | phone, tablet-landscape |  |
 | Y-046-1 | pass | phone, tablet-landscape |  |
 | Y-047-1 | pass | phone, tablet-landscape |  |
-| Y-044-1 | pass | phone, tablet-landscape |  |
+| Y-044-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | Y-048-1 | pass | phone, tablet-landscape |  |
 | Y-096-1 | pass | phone, tablet-landscape |  |
 | Y-094-1 | pass | phone, tablet-landscape |  |
 | Y-016-1 | pass | phone, tablet-landscape |  |
-| Y-106-1 | pass | phone, tablet-landscape |  |
-| S-017-1 | pass | phone, tablet-landscape |  |
+| Y-106-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| S-017-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | S-017-2 | pass | phone, tablet-landscape |  |
 | S-017-3 | pass | phone, tablet-landscape |  |
 | S-017-4 | pass | phone, tablet-landscape |  |
@@ -4236,24 +4585,41 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | S-018-1 | pass | phone, tablet-landscape |  |
 | S-018-2 | pass | phone, tablet-landscape |  |
 | S-019-1 | pass | phone, tablet-landscape |  |
-| R1-001 | pass | phone, tablet-landscape |  |
-| R1-002 | pass | phone, tablet-landscape |  |
+| R1-001 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| R1-002 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | R1-003 | pass | phone, tablet-landscape |  |
 | R1-004 | pass | phone, tablet-landscape |  |
-| R1-005 | pass | phone, tablet-landscape |  |
+| R1-005 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | R1-006 | pass | phone, tablet-landscape |  |
 | R1-007 | pass | phone, tablet-landscape |  |
-| R1-008 | pass | phone, tablet-landscape |  |
+| R1-008 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | R1-009 | pass | phone |  |
 | R1-010 | pass | phone, tablet-landscape |  |
-| R1-011 | pass | phone, tablet-landscape |  |
+| R1-011 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | R1-012 | pass | phone, tablet-landscape |  |
 | R1-013 | pass | phone, tablet-landscape |  |
 | S-135-1 | pass | phone, tablet-landscape |  |
-| S-134-1 | pass | phone, tablet-landscape |  |
+| S-134-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | S-100-1 | pass | phone, tablet-landscape |  |
 | S-cmd-isDisabled | pass | phone, tablet-landscape |  |
-| Y-010-1 | pass | phone, tablet-landscape |  |
+| CFG-143-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-143-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-143-3 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-143-4 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-144-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-144-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-147-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-147-3 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-148-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-148-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-150-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-150-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-150-3 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-150-4 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-150-5 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-150-6 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| CFG-145-4 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| Y-010-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | Y-001-1 | pass | phone, tablet-landscape |  |
 | Y-001-2 | pass | phone, tablet-landscape |  |
 | Y-001-3 | pass | phone, tablet-landscape |  |
@@ -4265,7 +4631,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | Y-004-1 | pass | phone, tablet-landscape |  |
 | Y-006-1 | pass | phone, tablet-landscape |  |
 | Y-007-1 | pass | phone, tablet-landscape |  |
-| Y-007-2 | pass | phone, tablet-landscape |  |
+| Y-007-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | Y-009-1 | pass | phone, tablet-landscape |  |
 | Y-009-2 | pass | phone, tablet-landscape |  |
 | Y-011-1 | pass | phone, tablet-landscape |  |
@@ -4278,14 +4644,15 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | Y-042-2 | pass | phone, tablet-landscape |  |
 | Y-055-1 | pass | phone, tablet-landscape |  |
 | Y-057-1 | pass | phone, tablet-landscape |  |
+| Y-057-2 | not run |  |  |
 | Y-058-1 | pass | phone, tablet-landscape |  |
-| Y-078-1 | pass | phone, tablet-landscape |  |
+| Y-078-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | Y-078-2 | pass | phone, tablet-landscape |  |
 | Y-071-1 | pass | phone, tablet-landscape |  |
 | Y-072-1 | pass | phone, tablet-landscape |  |
 | Y-073-1 | pass | phone, tablet-landscape |  |
 | Y-074-1 | pass | phone, tablet-landscape |  |
-| Y-079-1 | pass | phone, tablet-landscape |  |
+| Y-079-1 | not run |  |  |
 | Y-080-1 | pass | phone, tablet-landscape |  |
 | Y-081-1 | pass | phone, tablet-landscape |  |
 | Y-082-1 | pass | phone, tablet-landscape |  |
@@ -4293,15 +4660,15 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | Y-109-1 | pass | phone, tablet-landscape |  |
 | Y-113-1 | pass | phone, tablet-landscape |  |
 | Y-104-1 | pass | phone, tablet-landscape |  |
-| Y-126-1 | pass | phone, tablet-landscape |  |
+| Y-126-1 | not run |  |  |
 | Y-126-2 | pass | phone, tablet-landscape |  |
 | Y-132-1 | pass | phone, tablet-landscape |  |
 | Y-131-1 | pass | phone, tablet-landscape |  |
-| Y-043-1 | pass | phone, tablet-landscape |  |
+| Y-043-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
 | Y-043-2 | pass | phone, tablet-landscape |  |
 | Y-043-3 | pass | phone, tablet-landscape |  |
 | Y-040-1 | pass | phone, tablet-landscape |  |
-| Y-077-1 | pass | phone, tablet-landscape |  |
+| Y-077-1 | not run |  |  |
 | Y-083-1 | pass | phone, tablet-landscape |  |
 
 ## Residual failures (0 checks)

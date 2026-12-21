@@ -14,6 +14,7 @@
   const HINGE_AWARE = '[data-hinge-aware]';
   const POPOVER_MIN_ROOM = 120;
   const SPLIT_MARGIN = 16;
+  const FOLD_CLEARANCE = 24; // dp kept free below a tabletop fold: no control within 24 dp of it (layout.css --fam-hinge-clear)
   const SIDE_SHEET_MAX = 420;
   const SIZE_CAP = { sm: 400, md: 560, lg: 640, pmd: 520 };
   const stack = [];
@@ -24,7 +25,7 @@
   function hingeRegion(lay) {
     const hg = lay.hinge;
     if (hg && hg.orientation === 'vertical') return { x0: hg.x + hg.w, y0: 0, split: true };
-    if (hg && hg.orientation === 'horizontal') return { x0: 0, y0: hg.y + hg.h, split: true };
+    if (hg && hg.orientation === 'horizontal') return { x0: 0, y0: hg.y + hg.h + FOLD_CLEARANCE, split: true };
     return { x0: 0, y0: 0, split: false };
   }
 

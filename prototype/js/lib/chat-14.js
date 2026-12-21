@@ -3,12 +3,12 @@
  * sheets SC-89 MCP servers, SC-90 Plugins, SC-91 Hooks, SC-92 Instructions and memory, SC-93 Output style, SC-94 Permission
  * rules, SC-95 Sandbox, SC-96 Usage and SC-97 Status. In the real app this is read from, and written to, the `claude`
  * configuration of the computer; here it is seeded per computer and kept in the store at `ui.agentConfig.<computerId>`
- * (output style per session at `ui.outputStyle.<sessionId>`). The seed is created lazily, so a store reset restores it.
+ * (output style per project, the claude local setting, at `ui.outputStyle.<projectId>`). The seed is created lazily, so a store reset restores it.
  * Instruction and memory files come from the fake file system (files-12), their content from the `files.<projectId>` seed
  * extended below. Complexity: every read or write is O(n) for the n entries of one list (n <= 30); no unbounded input.
  * Exposes: cliVersion(sessionId) (the session's computer's own claude version), CLAUDE_CLI_VERSION (fallback), FAMILIAR_VERSION, contextOf, read, canWrite, summary, actions (setMcpEnabled, reconnectMcp,
- * setPluginEnabled, setHookEnabled, setOutputStyle, setSandbox, refreshUsage), instructionFiles, memoryFiles, openFile,
- * openSettingsFile, usageLevel, resetLabel, and registerSheet / view (the shared sheet scaffold and row builders).
+ * setPluginEnabled, setOutputStyle, setSandbox, refreshUsage), instructionFiles, memoryFiles, openFile,
+ * openSettingsFile, and registerSheet / view (the shared sheet scaffold and row builders).
  */
 (function (Fam) {
   'use strict';
@@ -21,17 +21,9 @@
   const STYLE_PATH = 'ui.outputStyle';
   const DEFAULT_STYLE = 'default';
   const RECONNECT_MS = 1200;
-  const MAX_TOOLS_SHOWN = 8;
   const WORDS_FROM = 'expanded'; // 840 dp: labels next to icons only from here (Addendum AB)
   const OFFLINE_STATUSES = new Set(['unreachable', 'offline', 'disconnected', 'reconnecting']);
   const KIB = 1024;
-  const MINUTES_PER_HOUR = 60;
-  const WARN_FROM = 0.8;
-  const ERROR_FROM = 0.95;
-  const PERCENT = 100;
-  const HOUR = Fam.MS.hour;
-  const DAY = Fam.MS.day;
-  const MINUTE = Fam.MS.minute;
   const SCOPES = Object.freeze({ user: 'User', project: 'Project', local: 'Local' });
   const SCOPE_ICON = Object.freeze({ user: 'account', project: 'folder', local: 'file' });
 
@@ -86,7 +78,7 @@
         rule('r7', 'deny', 'Read(./.env)', 'project'), rule('r8', 'deny', 'Bash(rm -rf:*)', 'user'), rule('r9', 'deny', 'Edit(./.github/**)', 'project'),
       ],
       sandbox: { enabled: true, writePaths: ['{project}', '/tmp', '~/.cache'], network: ['registry.npmjs.org', 'github.com', '*.atlas.internal'] },
-      usage: { session: { used: 0.42, resetsIn: 2 * HOUR + 10 * MINUTE }, weekly: { used: 0.63, resetsIn: 3 * DAY + 4 * HOUR }, tokensToday: 1284000 },
+      usage: { tokensToday: 1284000 },
     }),
     'c-build': () => ({
       mcp: [mcp('m-fs', 'filesystem', 'stdio', 'connected', FS_TOOLS, { command: 'npx @modelcontextprotocol/server-filesystem /srv' }),
@@ -96,7 +88,7 @@
         hook('h-stop', 'Stop', '*', '~/.familiar/hook stop', 'familiar', { note: 'Update available' }), hook('h-etl', 'PostToolUse', 'Bash', './ci/log-command.sh', 'project')],
       rules: [rule('r1', 'allow', 'Bash(make test)', 'project'), rule('r2', 'ask', 'Bash(psql:*)', 'user'), rule('r3', 'deny', 'Read(./secrets/**)', 'project')],
       sandbox: { enabled: false, writePaths: ['{project}', '/tmp'], network: ['pypi.org', 'files.pythonhosted.org'] },
-      usage: { session: { used: 0.88, resetsIn: 55 * MINUTE }, weekly: { used: 0.31, resetsIn: 5 * DAY + HOUR }, tokensToday: 412000 },
+      usage: { tokensToday: 412000 },
     }),
     'c-travel': () => ({
       mcp: [mcp('m-fs', 'filesystem', 'stdio', 'connected', FS_TOOLS, { command: 'npx @modelcontextprotocol/server-filesystem ~/sketches' })],
@@ -104,7 +96,7 @@
       hooks: [hook('h-fmt', 'PreToolUse', 'Edit|Write', 'npx prettier --check "$FILE"', 'project')],
       rules: [rule('r1', 'allow', 'Bash(npm run dev)', 'project'), rule('r2', 'deny', 'Bash(rm -rf:*)', 'user')],
       sandbox: { enabled: true, writePaths: ['{project}', '/tmp'], network: ['registry.npmjs.org'] },
-      usage: { session: { used: 0.12, resetsIn: 4 * HOUR }, weekly: { used: 0.2, resetsIn: 2 * DAY }, tokensToday: 96000 },
+      usage: { tokensToday: 96000 },
     }),
   };
   const FALLBACK_SEED = 'c-studio';
@@ -154,8 +146,6 @@
   function seedFor(computerId) {
     const seed = (SEEDS[computerId] || SEEDS[FALLBACK_SEED])();
     const now = Fam.clock.now();
-    seed.usage.session.resetsAt = now + seed.usage.session.resetsIn;
-    seed.usage.weekly.resetsAt = now + seed.usage.weekly.resetsIn;
     seed.usage.refreshedAt = now;
     return seed;
   }
@@ -188,18 +178,19 @@
       });
     },
     setPluginEnabled(computerId, id, enabled) { mutate(computerId, (c) => Object.assign({}, c, { plugins: mapById(c.plugins, id, (p) => Object.assign({}, p, { enabled })) })); },
-    setHookEnabled(computerId, id, enabled) { mutate(computerId, (c) => Object.assign({}, c, { hooks: mapById(c.hooks, id, (x) => (x.source === 'familiar' ? x : Object.assign({}, x, { enabled }))) })); },
     setSandbox(computerId, enabled) { mutate(computerId, (c) => Object.assign({}, c, { sandbox: Object.assign({}, c.sandbox, { enabled }) })); },
     refreshUsage(computerId) { mutate(computerId, (c) => Object.assign({}, c, { usage: Object.assign({}, c.usage, { refreshedAt: Fam.clock.now() }) })); },
     setOutputStyle(sessionId, styleId) {
-      Fam.store.set(STYLE_PATH + '.' + sessionId, styleId);
+      Fam.store.set(STYLE_PATH + '.' + styleKeyOf(sessionId), styleId);
       const composer = chat.composer;
       const style = OUTPUT_STYLES.find((s) => s.id === styleId);
       if (composer && composer.postSystemRow && style) composer.postSystemRow(sessionId, 'Output style set to ' + style.label);
     },
   };
 
-  const outputStyleOf = (sessionId) => Fam.store.get(STYLE_PATH + '.' + sessionId) || DEFAULT_STYLE;
+  // claude's /output-style writes .claude/settings.local.json: one style per project, shared by its sessions.
+  const styleKeyOf = (sessionId) => { const project = contextOf(sessionId).project; return project ? project.id : sessionId; };
+  const outputStyleOf = (sessionId) => Fam.store.get(STYLE_PATH + '.' + styleKeyOf(sessionId)) || DEFAULT_STYLE;
   const styleById = (id) => OUTPUT_STYLES.find((s) => s.id === id) || OUTPUT_STYLES[0];
 
   // ---- files: instructions, memory, settings --------------------------------------------------------------------------
@@ -257,26 +248,6 @@
     return true;
   }
 
-  // ---- usage helpers -------------------------------------------------------------------------------------------------
-  // 'ok' (neutral) below 80 %, 'warn' (orange) from 80 %, 'error' (red) from 95 %: the context ring's thresholds.
-  function usageLevel(share) {
-    if (share >= ERROR_FROM) return 'error';
-    return share >= WARN_FROM ? 'warn' : 'ok';
-  }
-  const percentOf = (share) => Math.round(share * PERCENT) + ' %';
-  const pad2 = (n) => String(n).padStart(2, '0');
-  function offsetLabel() {
-    const m = Fam.config.tzOffsetMin;
-    const abs = Math.abs(m);
-    return (m < 0 ? '-' : '+') + pad2(Math.floor(abs / MINUTES_PER_HOUR)) + ':' + pad2(abs % MINUTES_PER_HOUR);
-  }
-  // "16:10 +07:00 (in 2h 10m)" within a day, else "2026-12-25 02:00 +07:00 (in 76h 0m)"; durations come from Fam.format.duration.
-  function resetLabel(ts) {
-    const diff = Math.max(0, ts - Fam.clock.now());
-    const when = diff >= DAY ? Fam.format.dateTime(ts) : Fam.format.time(ts);
-    return when + ' ' + offsetLabel() + ' (in ' + Fam.format.duration(diff) + ')';
-  }
-
   // The claude CLI version recorded for the session's computer in the seed (2.4.1, 2.6.0, 2.4.0); the fallback when it has none.
   function cliVersion(sessionId) {
     const computer = contextOf(sessionId).computer;
@@ -291,10 +262,10 @@
     return {
       mcp: connected + ' of ' + cfg.mcp.length + ' connected',
       plugins: cfg.plugins.filter((p) => p.enabled).length + ' enabled',
-      hooks: String(cfg.hooks.filter((x) => x.enabled).length),
+      hooks: String(cfg.hooks.length),
       outputStyle: styleById(outputStyleOf(sessionId)).label,
       sandbox: cfg.sandbox.enabled ? 'On' : 'Off',
-      usage: percentOf(cfg.usage.session.used) + ' of session',
+      usage: Fam.format.tokens(cfg.usage.tokensToday) + ' tokens today',
       status: 'claude ' + cliVersion(sessionId),
     };
   }
@@ -408,9 +379,9 @@
   }
 
   chat.agentConfig = Object.freeze({
-    CLAUDE_CLI_VERSION, FAMILIAR_VERSION, cliVersion, OUTPUT_STYLES, SCOPES, SCOPE_ICON, MAX_TOOLS_SHOWN, KIB,
+    CLAUDE_CLI_VERSION, FAMILIAR_VERSION, cliVersion, OUTPUT_STYLES, SCOPES, SCOPE_ICON, KIB,
     contextOf, read, canWrite, summary, actions, outputStyleOf, styleById, instructionFiles, memoryFiles, openFile, openSettingsFile, settingsPathOf,
-    usageLevel, percentOf, resetLabel, offsetLabel, registerSheet, backButton, skipInitialFocusOnTouch, STYLE_PATH,
+    registerSheet, backButton, skipInitialFocusOnTouch, STYLE_PATH,
     view: Object.freeze({ actionButton, statusDot, switchButton, listRow, sectionOf, noteLine, emptyLine, chipOf, icon }),
   });
 }(window.Fam = window.Fam || {}));

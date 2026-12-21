@@ -1,7 +1,8 @@
 /*
  * SC-92 Instructions and memory (owner b21-agentcfg). Two groups from the computer: instruction files (CLAUDE.md of the user, the
  * project and local) and the project's memory files, with path and size. A tap closes the sheet and opens the file in the file
- * preview (SC-31, where Edit is offered). Params: sessionId, group? ('instructions' | 'memory': scrolls to it).
+ * preview (SC-31, where Edit is offered). The user's CLAUDE.md lives in the config folder (SR-19): it shows path and size only,
+ * with no tap. Params: sessionId, group? ('instructions' | 'memory': scrolls to it).
  */
 (function (Fam) {
   'use strict';
@@ -10,10 +11,13 @@
   const { view } = ac;
   const scopeOf = (scope) => ac.SCOPES[scope].toLowerCase();
 
+  const CONFIG_SCOPE = 'user';
+
   function fileRow(env, f, iconName, hint) {
+    const readOnly = f.scope === CONFIG_SCOPE;
     return view.listRow({
-      key: 'f-' + f.path, icon: iconName, title: f.name, hint: hint + ' \u00b7 ' + Fam.format.bytes(f.size), onPress: () => ac.openFile(env.sessionId, f.path),
-      trailing: view.icon('chevron-right'),
+      key: 'f-' + f.path, icon: iconName, title: f.name, hint: hint + ' \u00b7 ' + Fam.format.bytes(f.size),
+      onPress: readOnly ? null : () => ac.openFile(env.sessionId, f.path), trailing: readOnly ? null : view.icon('chevron-right'),
     });
   }
 

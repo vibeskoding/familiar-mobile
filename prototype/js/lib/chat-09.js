@@ -35,7 +35,7 @@
   const COMPACT_MS = 4000;
   const COMPACT_STEP_MS = 500;
   const COMPACT_TARGET_SHARE = 0.11;
-  const DEFAULT_CONTEXT = Object.freeze({ used: 124000, limit: 200000 });
+  const DEFAULT_CONTEXT = Object.freeze({ used: 620000, limit: 1000000 });
   const COMPACT_COMMAND = /^\/compact(\s|$)/;
   const SUMMARY_LINE_MAX = 90;
   const SUMMARY_FILES = 3;

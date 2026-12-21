@@ -11,7 +11,7 @@
   //     (mention, command, attach file, attach photo). The ring (chat-13, SC-88) shows the context window share. The mode
   //     button shows its full label from 840 dp of window width (icon and chevron below) and opens SC-64; Shift+Tab cycles
   //     modes with a hardware keyboard. When the footer does not fit, items move into a vertical ⋮ menu in the order
-  //     clock, model, ring, then the mode word shortens, then "/"; the agents chip never moves. Sending at 95 % of the context first compacts.
+  //     clock, model, ring, then the mode word shortens, then "/"; the agents chip never moves.
   //     mode: 'normal' | 'working' | 'readonly' | 'offline'. "Working" is also derived from sessions[id] in the store.
   //     Store: draft `ui.drafts.<sessionId>` (string), queue `ui.queue.<sessionId>` ([{id, text}]),
   //            `ui.composer.<sessionId>` {model, mode, modeId} (SC-23, requestMode), attachments `ui.context.<sessionId>`.
@@ -386,16 +386,16 @@
     const scope = Fam.createScope();
     const view = buildView(opts);
     const { root, field } = view;
-    const state = { mode: 'normal', picking: false, wasWorking: false, limit: 'ok', compacting: false, clockKey: null, layoutQueued: false };
+    const state = { mode: 'normal', picking: false, wasWorking: false, limit: 'ok', clockKey: null, layoutQueued: false };
     const paths = { draft: 'ui.drafts.' + sessionId, queue: 'ui.queue.' + sessionId, meta: 'ui.composer.' + sessionId, context: 'ui.context.' + sessionId };
 
     const storeWorking = () => {
       const session = (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
       return Boolean(session) && Fam.model.stateOf(session) === 'working';
     };
-    const isWorking = () => state.mode === 'working' || state.compacting || storeWorking();
+    const isWorking = () => state.mode === 'working' || storeWorking();
     /** A compaction turn runs (started here or elsewhere): Send is off and nothing is queued behind it (T3). */
-    const isCompacting = () => state.compacting || Fam.lib.chat.turns.isCompacting(sessionId);
+    const isCompacting = () => Fam.lib.chat.turns.isCompacting(sessionId);
     const messageText = () => sanitize(field.value).trim();
     const attachments = () => Fam.store.get(paths.context) || [];
     const hardwareKeyboard = () => Fam.store.get('ui.hardwareKeyboard') === true;
@@ -679,33 +679,12 @@
       deliver: (text) => deliver(text, true),
     });
 
-    /** Sends through onSend. At the auto-compaction threshold the conversation is compacted first (addendum T3), then sent. */
-    async function deliver(text, fromQueue) {
+    /** Sends through onSend. Nothing compacts first: the CLI compacts at the start of a turn by itself (SPK-43). */
+    function deliver(text, fromQueue) {
       const meta = { offline: state.mode === 'offline', fromQueue };
-      const info = contextInfo();
-      if (info.share >= Fam.lib.chat.context.thresholds.AUTO_COMPACT && !Fam.lib.chat.turns.isBusy(sessionId)) {
-        postSystemRow(sessionId, 'Compacting first: context is ' + Fam.lib.chat.context.percent(info.share) + ' % full');
-        setCompacting(true);
-        const result = await Fam.lib.chat.context.compact(sessionId, { auto: true }).finally(() => setCompacting(false));
-        if (!result.ok) { restoreUnsent(text); return; }
-      }
       const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
       if (actions && typeof actions.touch === 'function') actions.touch(sessionId); // a send cancels a pending removal
       opts.onSend(text, meta);
-    }
-
-    /** A message whose auto-compaction did not finish goes back into the box, before any new draft. */
-    function restoreUnsent(text) {
-      field.value = field.value ? text + '\n' + field.value : text;
-      commitField();
-      ctx.announce('Not sent: the conversation was not compacted. Your message is back in the box.', 'polite');
-    }
-
-    /** While a compaction runs the box queues new messages like it does for a working agent. */
-    function setCompacting(value) {
-      state.compacting = value;
-      syncControls();
-      onWorkingChange();
     }
 
     function onWorkingChange() {
@@ -749,6 +728,10 @@
       return event.key === 'Tab' && event.shiftKey && hardwareKeyboard() && !event.isComposing && (!field.value || atStart);
     }
 
+    /** US-126.2: Esc stops a running turn from 840 dp with a hardware keyboard, when no overlay or support pane is open. */
+    const escStopsTurn = () => hardwareKeyboard() && Fam.layout.get().width >= Fam.config.breakpoints.expanded
+      && isWorking() && !Fam.ui.topOverlay() && !Fam.router.activeSupport();
+
     const isCommandShortcut = (event) => hardwareKeyboard() && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
 
     function onKeydown(event) {
@@ -766,7 +749,12 @@
         cycleMode(sessionId);
       } else if (event.key === 'Escape') {
         event.stopPropagation();
-        view.modeBtn.focus();
+        if (escStopsTurn()) {
+          event.preventDefault();
+          interrupt();
+        } else {
+          view.modeBtn.focus();
+        }
       }
     }
 

@@ -8,7 +8,7 @@
     capContent: 720,
     capSheet: 640,
     capDialog: 560,
-    railWidth: 80,
+    railWidth: 64,
     barHeight: 64,
     barHeightCompact: 48,
     appbarHeight: 56,
