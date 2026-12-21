@@ -243,7 +243,7 @@ module.exports = [
       const md = window.__clips[0].split('\n'); return (md[0] === '| Option | Bundle | Nested routes | Data loading | Notes |' && md[1] === '| :--- | ---: | :---: | :---: | :--- |' && md.filter((l) => l.startsWith('|')).length === 6 && /#\/a \\\| b/.test(window.__clips[0])) || md.slice(0, 3).join(' / ');
     }],
     ['assert', 'the TSV copy has 5 tab-separated columns on every line, no markup, and the link label as text', (Fam) => {
-      const lines = window.__clips[1].trim().split('\n'); return (lines.length === 6 && lines.every((l) => l.split('\t').length === 5) && !/`|\]\(/.test(window.__clips[1]) && /the design note/.test(window.__clips[1])) || lines.map((l) => l.split('\t').length).join();
+      const lines = window.__clips[1].trim().split('\n'); return (lines.length === 5 && lines.every((l) => l.split('\t').length === 5) && !/`|\]\(/.test(window.__clips[1]) && /the design note/.test(window.__clips[1])) || lines.map((l) => l.split('\t').length).join();
     }]]),
   C('OF4-4', A, 'Owner feedback 2026-12-22 #4: a table of more than 50 rows shows 50 and "Show all N rows"; small tables have no button; Show all reveals every row; Copy still holds all rows', [], ['SC-15'], OF, [
     chat(ROUTER), SCROLL_TO('e-tbl-a2', 0),
@@ -368,7 +368,7 @@ module.exports = [
       return (b.length === 2 && /Keep planning/.test(b[0].innerText) && /^Approve$/.test(b[1].innerText.trim()) && cs[0].fontSize === cs[1].fontSize && cs[0].fontWeight === cs[1].fontWeight && Math.abs(b[0].getBoundingClientRect().height - b[1].getBoundingClientRect().height) < 0.5 && b.every((x) => !x.querySelector('svg, .fam-icon'))) || 'pair differs';
     }]]),
   C('OF7-4', A, 'Owner feedback 2026-12-22 #7: the terminal prompt lists "Allow once" and "Deny" as plain numbered text; the echoed answer carries no check or cross glyph', [], ['SC-16'], 'N', [
-    ['go', '#/session/{Add rate limiter}/terminal'], ['adv', 4000],
+    ['do', 'open the terminal on the permission card', (Fam) => { Fam.router.setSupport('SC-16', { sessionId: 's02', scenario: 'dialog', cardId: 'k-perm-1' }); }], ['adv', 4000],
     ['assert', 'the dialog and its answer have no glyphs', (Fam, a, X) => { const t = document.querySelector('#fam-app').innerText; return (/Allow this action\?/.test(t) && /1\. Allow once/.test(t) && /2\. Deny/.test(t) && !/[\u2714\u2716\u2713\u2717]/.test(t)) || t.slice(0, 200); }],
     ['press', 'Enter'], ['adv', 500],
     ['assert', 'after the answer no glyph is printed', (Fam) => !/[\u2714\u2716\u2713\u2717]/.test(document.querySelector('#fam-app').innerText) || 'glyph found']]),
@@ -401,7 +401,7 @@ module.exports = [
       const rec = Fam.store.get('transcripts.s05').filter((e) => e.kind === 'folder-added');
       return (rec.length === 1 && rec[0].path === '/home/dev/work/atlas-web/assets' && window.__before === JSON.stringify([Fam.store.get('settings'), Fam.store.get('sessions').find((s) => s.id === 's05')])) || JSON.stringify(rec);
     }],
-    ['see', 'Added /home/dev/work/atlas-web/assets for this session'], ['tap', '=More actions'], ['tap', 'Details'], ['see', '/home/dev/work/atlas-web/assets'], ['see', 'added'],
+    ['see', 'Added /home/dev/work/atlas-web/assets for this session'], ['tap', '=More actions'], ['tap', 'Details'], ['see', '/\\/home\\/dev\\/work\\/atlas-web\\/assets/'], ['see', 'added'],
     ['assert', 'Details lists the folders, cwd first', (Fam) => { const li = Array.from(document.querySelectorAll('.chat05-folders li')).map((e) => e.innerText.trim()); return (li.length === 2 && li[0] === '/home/dev/work/atlas-web' && /assets/.test(li[1])) || JSON.stringify(li); }],
     ['assert', 'the same folder cannot be added twice', (Fam) => Fam.lib.sessions.folders.check('s05', '/home/dev/work/atlas-web/assets') === Fam.lib.sessions.folders.REASON.already || 'allowed twice']]),
   C('OF8-4', A, 'Owner feedback 2026-12-22 #8: a folder outside the session folder triggers the CLI prompt, answered "Yes, for this session" only; a refusal shows its reason and adds nothing; the root and an added folder are refused', [], ['SC-12'], 'N', [
@@ -414,6 +414,6 @@ module.exports = [
     ['assert', 'only the first folder was recorded', (Fam) => Fam.store.get('transcripts.s05').filter((e) => e.kind === 'folder-added').length === 1 || 'a refused folder was recorded'],
     ['assert', 'the root and an added folder are refused by the check, another folder is allowed', (Fam) => { const f = Fam.lib.sessions.folders; return (f.check('s05', '/') === f.REASON.root && f.check('s05', '/home/dev/work/atlas-web') === f.REASON.already && f.check('s05', '/home/dev/other') === '') || 'check mismatch'; }]]),
   C('OF8-5', A, 'Owner feedback 2026-12-22 #8: Move to folder... in the more menu opens the same flow as the list (the folder picker in move mode); Move to current project is offered only outside the current project', [], ['SC-12', 'SC-20'], 'N', [
-    chat('Update README badges'), ['tap', '=More actions'], ['tap', 'Move to folder…'], ['see', 'Move to folder'], ['see', 'Already in this folder'], ['press', 'Escape'],
-    chat('Add rate limiter'), ['tap', '=More actions'], ['tap', 'Move to current project'], ['see', 'Studio desktop']]),
+    chat('Update README badges'), ['tap', '=More actions'], ['tap', 'Move to folder…'], ['see', 'Move to folder'], V('=Move here'), ['press', 'Escape'],
+    chat('Add rate limiter'), ['tap', '=More actions'], ['tap', 'Move to current project'], ['see', 'From ~/work/atlas-api to ~/work/atlas-web.'], ['press', 'Escape']]),
 ];
