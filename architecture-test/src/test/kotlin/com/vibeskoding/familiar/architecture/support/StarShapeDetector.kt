@@ -4,115 +4,103 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * Finds star and spark shapes in vector path data (trademark rule: no spark or asterisk shapes). It reads the
- * straight-line sub-paths (`M m L l H h V v Z z`), which is how Material icons draw stars, and reports a sub-path as
- * a star when it has 8, 10, 12 or 16 vertices whose distances from the centre alternate between an outer and an inner
- * radius. O(n) time and space for n path characters.
+ * Finds star, spark and asterisk shapes in vector path data (trademark rule: no spark or asterisk shapes).
+ *
+ * Each sub-path becomes a ring of points (straight corners as they are, curves sampled, see [PathGeometry]). The
+ * ring's distance from its area centre is read as a radial profile: a star is a profile whose peaks and valleys
+ * alternate, with 4 to 32 peaks (8 to 64 corners), nearly equal peak heights, similar valley depths, and a
+ * valley-to-peak ratio from 0.05 (a thin spark) to 0.65. A circle has no peaks, a rounded square has a ratio of
+ * about 0.7, a rectangle has unequal valleys, and a plus or a cross has flat-ended arms (more than two vertices per
+ * peak), so none of them match. O(n) time and space for n points of the sub-path.
  */
 internal object StarShapeDetector {
-    private val tokens = Regex("""([A-Za-z])|(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)""")
-    private val vertexCounts = setOf(8, 10, 12, 16)
-    private const val RADIUS_SPREAD = 0.2
-    private const val MIN_RATIO = 0.25
+    private const val MIN_PEAKS = 4
+    private const val MAX_PEAKS = 32
+    private const val MIN_RATIO = 0.05
     private const val MAX_RATIO = 0.65
+
+    /** A curved four-lobed outline (a rounded rectangle, a folder) is a star only when it is as thin as a spark. */
+    private const val MAX_CURVED_FOUR_RATIO = 0.4
+    private const val PEAK_SPREAD = 0.25
+    private const val VALLEY_SPREAD = 0.5
+    private const val PROMINENCE = 0.1
+    private const val MIN_POINTS = 8
     private const val EPSILON = 1e-6
 
-    private data class Point(val x: Double, val y: Double)
-
     /** True when any sub-path of [pathData] is a star. */
-    fun containsStar(pathData: String): Boolean = SubPathReader().read(pathData).any(::isStar)
+    fun containsStar(pathData: String): Boolean = PathGeometry.rings(pathData).any(::isStar)
 
-    /** Reads the straight-line sub-paths of path data; a sub-path with a curve or arc is dropped. */
-    private class SubPathReader {
-        private val result = mutableListOf<List<Point>>()
-        private val current = mutableListOf<Point>()
-        private val numbers = ArrayDeque<Double>()
-        private var curved = false
-        private var x = 0.0
-        private var y = 0.0
-        private var command = ' '
+    private fun isStar(ring: Ring): Boolean {
+        val points = distinct(ring.points)
+        if (points.size < MIN_POINTS) return false
+        val centre = centroid(points)
+        val (peaks, valleys) = extremes(points.map { hypot(it.x - centre.x, it.y - centre.y) })
+        return peaks.size == valleys.size && hasStarProfile(ring, points.size, peaks, valleys)
+    }
 
-        fun read(pathData: String): List<List<Point>> {
-            for (match in tokens.findAll(pathData)) {
-                val letter = match.groupValues[1]
-                if (letter.isEmpty()) numbers.addLast(match.groupValues[2].toDouble()) else begin(letter[0])
-            }
-            applyNumbers()
-            endSubPath()
-            return result
+    private fun hasStarProfile(ring: Ring, vertexCount: Int, peaks: List<Double>, valleys: List<Double>): Boolean {
+        val count = valleys.size
+        // Every corner of a straight star is one vertex, so there are exactly two per peak; a plus or a cross has
+        // flat-ended arms with more.
+        val cornersFit = ring.curved || vertexCount == 2 * count
+        val maxRatio = if (ring.curved && count == MIN_PEAKS) MAX_CURVED_FOUR_RATIO else MAX_RATIO
+        val ratio = valleys.average() / peaks.average()
+        return count in MIN_PEAKS..MAX_PEAKS && cornersFit && spread(peaks) <= PEAK_SPREAD &&
+            spread(valleys) <= VALLEY_SPREAD && ratio in MIN_RATIO..maxRatio
+    }
+
+    /** Drops repeated neighbours, including a closing point that equals the first. */
+    private fun distinct(ring: List<Point>): List<Point> {
+        val kept = ring.filterIndexed { index, p -> index == 0 || distance(p, ring[index - 1]) > EPSILON }
+        return if (kept.size > 1 && distance(kept.first(), kept.last()) <= EPSILON) kept.dropLast(1) else kept
+    }
+
+    private fun distance(a: Point, b: Point): Double = abs(a.x - b.x) + abs(a.y - b.y)
+
+    /** Area centroid (shoelace); the mean of the points for a degenerate ring. */
+    private fun centroid(points: List<Point>): Point {
+        var area = 0.0
+        var cx = 0.0
+        var cy = 0.0
+        for (index in points.indices) {
+            val a = points[index]
+            val b = points[(index + 1) % points.size]
+            val cross = a.x * b.y - b.x * a.y
+            area += cross
+            cx += (a.x + b.x) * cross
+            cy += (a.y + b.y) * cross
         }
+        if (abs(area) < EPSILON) return Point(points.sumOf { it.x } / points.size, points.sumOf { it.y } / points.size)
+        return Point(cx / (3 * area), cy / (3 * area))
+    }
 
-        private fun begin(next: Char) {
-            applyNumbers()
-            command = next
-            if (next == 'M' || next == 'm') endSubPath()
-            if (next == 'Z' || next == 'z') current.firstOrNull()?.let { moveTo(it.x, it.y, record = false) }
-        }
+    /**
+     * Zig-zag extremes of a cyclic radial profile, starting at the global maximum: a peak and a valley count only
+     * when the profile moves by more than [PROMINENCE] of the largest radius, which ignores the ripple of a curve.
+     */
+    private fun extremes(radii: List<Double>): Pair<List<Double>, List<Double>> {
+        val threshold = PROMINENCE * radii.max()
+        val from = radii.indexOf(radii.max())
+        val walk = radii.indices.map { radii[(from + it) % radii.size] } + radii[from]
+        val peaks = mutableListOf(walk.first())
+        val valleys = mutableListOf<Double>()
+        var seekingValley = true
+        var candidate = walk.first()
+        for (value in walk.drop(1)) {
+            val beyond = if (seekingValley) value < candidate else value > candidate
+            val reversed = if (seekingValley) value - candidate > threshold else candidate - value > threshold
+            when {
+                beyond -> candidate = value
 
-        private fun endSubPath() {
-            if (current.isNotEmpty() && !curved) result += current.toList()
-            current.clear()
-            curved = false
-        }
-
-        private fun moveTo(px: Double, py: Double, record: Boolean = true) {
-            x = px
-            y = py
-            if (record) current += Point(x, y)
-        }
-
-        private fun applyNumbers() {
-            when (command) {
-                'M', 'L' -> pairs { dx, dy -> moveTo(dx, dy) }
-
-                'm', 'l' -> pairs { dx, dy -> moveTo(x + dx, y + dy) }
-
-                'H' -> singles { moveTo(it, y) }
-
-                'h' -> singles { moveTo(x + it, y) }
-
-                'V' -> singles { moveTo(x, it) }
-
-                'v' -> singles { moveTo(x, y + it) }
-
-                'Z', 'z', ' ' -> numbers.clear()
-
-                else -> {
-                    curved = true
-                    numbers.clear()
+                reversed -> {
+                    (if (seekingValley) valleys else peaks) += candidate
+                    seekingValley = !seekingValley
+                    candidate = value
                 }
             }
         }
-
-        private fun pairs(action: (Double, Double) -> Unit) {
-            while (numbers.size >= 2) action(numbers.removeFirst(), numbers.removeFirst())
-        }
-
-        private fun singles(action: (Double) -> Unit) {
-            while (numbers.isNotEmpty()) action(numbers.removeFirst())
-        }
-    }
-
-    private fun isStar(points: List<Point>): Boolean {
-        val vertices = if (points.size > 1 &&
-            distance(points.first(), points.last()) < EPSILON
-        ) {
-            points.dropLast(1)
-        } else {
-            points
-        }
-        if (vertices.size !in vertexCounts) return false
-        val cx = vertices.sumOf { it.x } / vertices.size
-        val cy = vertices.sumOf { it.y } / vertices.size
-        val radii = vertices.map { hypot(it.x - cx, it.y - cy) }
-        val even = radii.filterIndexed { index, _ -> index % 2 == 0 }
-        val odd = radii.filterIndexed { index, _ -> index % 2 == 1 }
-        val (outer, inner) = if (even.average() >= odd.average()) even to odd else odd to even
-        val tight = spread(outer) <= RADIUS_SPREAD && spread(inner) <= RADIUS_SPREAD
-        return tight && inner.average() / outer.average() in MIN_RATIO..MAX_RATIO
+        return peaks to valleys
     }
 
     private fun spread(values: List<Double>): Double = (values.max() - values.min()) / values.average()
-
-    private fun distance(a: Point, b: Point): Double = abs(a.x - b.x) + abs(a.y - b.y)
 }

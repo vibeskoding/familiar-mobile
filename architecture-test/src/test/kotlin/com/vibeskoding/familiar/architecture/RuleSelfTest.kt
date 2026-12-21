@@ -12,6 +12,7 @@ import com.vibeskoding.familiar.architecture.support.StarShapeDetector
 import com.vibeskoding.familiar.architecture.support.Violation
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.name
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -172,11 +173,11 @@ class RuleSelfTest {
         assertFound(byName, "path data draws a spark or star shape")
         assertEquals(emptyList(), DesignRules.brandGuard(clean, listOf(plain)))
         assertFound(
-            DesignRules.brandGuard(seed("star-icon-path"), ProjectSources.resourceFilesOf(seed = "star-icon-path")),
+            DesignRules.brandGuard(seed("star-icon-path"), ProjectSources.resourceFilesOf("star-icon-path")),
             "path data draws",
         )
         assertFound(
-            DesignRules.brandGuard(clean, emptyList(), ProjectSources.iconListsOf(seed = "star-icon-name")),
+            DesignRules.brandGuard(clean, emptyList(), ProjectSources.iconListsOf("star-icon-name")),
             "icon name 'folder_special'",
         )
         val deniedNames = listOf(
@@ -209,14 +210,25 @@ class RuleSelfTest {
         val square = "M0 0 H10 V10 H0 Z"
         val decagon = "M10 0 L8.09 5.88 L3.09 9.51 L-3.09 9.51 L-8.09 5.88 L-10 0 " +
             "L-8.09 -5.88 L-3.09 -9.51 L3.09 -9.51 L8.09 -5.88 Z"
-        val curved = "M0 0 C5 5 10 5 10 0 Z"
         assertEquals(true, StarShapeDetector.containsStar(fivePointStar))
         assertEquals(true, StarShapeDetector.containsStar(fourPointSpark))
         assertEquals(true, StarShapeDetector.containsStar("M0 0 H10 V10 H0 Z $fivePointStar"))
         assertEquals(false, StarShapeDetector.containsStar(square))
         assertEquals(false, StarShapeDetector.containsStar(decagon))
-        assertEquals(false, StarShapeDetector.containsStar(curved))
+        assertEquals(false, StarShapeDetector.containsStar("M0 0 C5 5 10 5 10 0 Z"))
         assertEquals(false, StarShapeDetector.containsStar(""))
+    }
+
+    @Test
+    fun everyStarFixtureIsClassifiedAsItsNameSays() {
+        val fixtures = ProjectSources.root.resolve("architecture-test/src/test/fixtures/stars")
+        val files = Files.list(fixtures).use { it.toList() }.sortedBy { it.name }
+        assertTrue(files.size >= 12, "fixtures found: ${files.map { it.name }}")
+        for (file in files) {
+            val findings = DesignRules.brandGuard(clean, listOf(file))
+            val isStar = findings.any { "path data draws" in it.detail }
+            assertEquals(file.name.startsWith("positive-"), isStar, "${file.name}: $findings")
+        }
     }
 
     @Test
