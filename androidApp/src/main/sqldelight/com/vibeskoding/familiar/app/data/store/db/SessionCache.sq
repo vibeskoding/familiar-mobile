@@ -1,3 +1,5 @@
+import com.vibeskoding.familiar.app.data.store.SessionState;
+
 -- Cache-first Sessions list (US-018): list metadata only, never message text (SR-44, DEC-11). Everything here is
 -- rebuilt from the host, so Clear cache (US-082) may drop it at any time.
 
@@ -5,7 +7,7 @@ CREATE TABLE session_cache (
     computer_id INTEGER NOT NULL REFERENCES computer (id) ON DELETE CASCADE,
     session_id TEXT NOT NULL CHECK (length(session_id) BETWEEN 1 AND 128),
     title TEXT NOT NULL CHECK (length(title) <= 1024),
-    state TEXT NOT NULL CHECK (state IN ('panel', 'waiting', 'working', 'done', 'stopped', 'saved', 'interrupted', 'rewound')),
+    state TEXT AS SessionState NOT NULL CHECK (state IN ('panel', 'waiting', 'working', 'done', 'stopped', 'saved', 'interrupted', 'rewound')),
     folder TEXT NOT NULL CHECK (length(folder) <= 4096),
     last_activity_at_ms INTEGER NOT NULL CHECK (last_activity_at_ms >= 0),
     cached_at_ms INTEGER NOT NULL CHECK (cached_at_ms >= 0),

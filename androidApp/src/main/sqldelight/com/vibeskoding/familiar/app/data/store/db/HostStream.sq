@@ -37,8 +37,12 @@ INSERT INTO host_event (computer_id, event_id, session_id, kind, event_at_ms, re
 VALUES (:computerId, :eventId, :sessionId, :kind, :eventAtMs, :receivedAtMs)
 ON CONFLICT (computer_id, event_id) DO NOTHING;
 
-deleteEventsReceivedBefore:
-DELETE FROM host_event WHERE received_at_ms < :cutoffMs;
+-- Retention (provisional, dec-0003): removes at most :batchSize events received before the cutoff, so a purge never
+-- holds the write lock for long. The table has no rowid, so the batch is named by the primary key.
+deleteExpiredEvents:
+DELETE FROM host_event WHERE (computer_id, event_id) IN (
+    SELECT computer_id, event_id FROM host_event WHERE received_at_ms < :cutoffMs LIMIT :batchSize
+);
 
 upsertEventOffset:
 INSERT INTO event_offset (computer_id, byte_offset, updated_at_ms) VALUES (:computerId, :byteOffset, :updatedAtMs)

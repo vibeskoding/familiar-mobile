@@ -32,7 +32,4 @@ internal class HostEventStore(private val database: FamiliarDatabase) {
 
     /** The byte offset to resume the event tail from; 0 when nothing was read yet. */
     fun offset(computerId: Long): Long = queries.eventOffset(computerId).executeAsOneOrNull() ?: 0L
-
-    /** Forgets events received before [cutoffMs]; returns how many were removed. */
-    fun pruneBefore(cutoffMs: Long): Long = queries.deleteEventsReceivedBefore(cutoffMs).value
 }

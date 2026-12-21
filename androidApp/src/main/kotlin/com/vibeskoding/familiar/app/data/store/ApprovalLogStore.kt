@@ -4,7 +4,7 @@ import com.vibeskoding.familiar.app.data.store.db.Approval_log
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 
 /** What the owner decided and how they proved it; [denyReason] is the owner's own text and only for a denial. */
-internal data class ApprovalOutcome(val decision: String, val denyReason: String?, val authMethod: String)
+internal data class ApprovalOutcome(val decision: ApprovalDecision, val denyReason: String?, val authMethod: AuthMethod)
 
 /**
  * One decision of the owner. [inputHash] is the SHA-256 of the tool input; the input text itself is never stored. A
@@ -24,8 +24,9 @@ internal class ApprovalLogStore(private val database: FamiliarDatabase) {
     private val queries = database.approvalQueries
 
     /**
-     * Appends [entry] and, in the same transaction, drops the oldest entries beyond the cap (Proposal P-06: entry
-     * 10,001 drops the oldest). O(cap) in the worst case: one index walk over the entries to skip.
+     * Appends [entry] and, in the same transaction, drops the entries older than the newest [maxEntries] (Proposal
+     * P-06: entry 10,001 drops the oldest). Ids only grow and Delete history empties the table, so "older than the
+     * cap" is "id <= newest id - cap": O(log n) plus the rows removed, with no walk over the cap's worth of rows.
      */
     fun record(entry: ApprovalEntry, maxEntries: Long = MAX_ENTRIES) {
         database.transaction {
@@ -39,10 +40,7 @@ internal class ApprovalLogStore(private val database: FamiliarDatabase) {
                 authMethod = entry.outcome.authMethod,
                 decidedAtMs = entry.decidedAtMs,
             )
-            val newestOutsideCap = queries.approvalIdAtRank(Long.MAX_VALUE, maxEntries).executeAsOneOrNull()
-            if (newestOutsideCap != null) {
-                queries.deleteApprovalsUpTo(newestOutsideCap)
-            }
+            queries.deleteApprovalsUpTo(queries.lastApprovalId().executeAsOne() - maxEntries)
         }
     }
 

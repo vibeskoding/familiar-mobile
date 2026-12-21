@@ -9,7 +9,8 @@ import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 /**
  * Opens the app database on Android (adapter for the platform SQLite). Every connection is configured here and nowhere
  * else: write-ahead logging, so readers never wait for the writer, and enforced foreign keys, which SQLite leaves off
- * by default (CLAUDE.md section 5, TE-06). The same policy is asserted on the JVM by `StoreConnectionTest` and on a
+ * by default (CLAUDE.md section 5, TE-06). A downgrade resets the file ([StoreDowngrade]) instead of failing to open.
+ * The same policy is asserted on the JVM by `StoreConnectionTest` and on a
  * device by `AndroidStoreDriverTest`.
  */
 internal object AndroidStoreDriver {
@@ -25,6 +26,10 @@ internal object AndroidStoreDriver {
             override fun onConfigure(db: SupportSQLiteDatabase) {
                 db.enableWriteAheadLogging()
                 db.setForeignKeyConstraintsEnabled(true)
+            }
+
+            override fun onDowngrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                StoreDowngrade.reset(AndroidSqliteDriver(database = db, cacheSize = 1))
             }
         },
     )

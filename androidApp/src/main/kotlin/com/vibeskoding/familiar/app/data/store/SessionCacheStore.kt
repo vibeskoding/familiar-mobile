@@ -7,7 +7,7 @@ import com.vibeskoding.familiar.app.data.store.db.Session_cache
 internal data class CachedSession(
     val sessionId: String,
     val title: String,
-    val state: String,
+    val state: SessionState,
     val folder: String,
     val lastActivityAtMs: Long,
 )
