@@ -24,7 +24,8 @@ function common(session, transcriptFile, event, turn) {
 /** Builders by event name; each takes `(session, transcriptFile, turn, fields)`. */
 const BUILDERS = {
   SessionStart: (s, f, t, { source }) => ({ ...common(s, f, 'SessionStart'), source, model: MODEL }),
-  SessionEnd: (s, f, t, { reason }) => ({ ...common(s, f, 'SessionEnd'), reason }),
+  // The real SessionEnd and Notification payloads carry the prompt id and nothing else of the turn context (SPK-12 fixtures).
+  SessionEnd: (s, f, t, { reason, promptId }) => ({ ...common(s, f, 'SessionEnd'), ...(promptId ? { prompt_id: promptId } : {}), reason }),
   PreToolUse: (s, f, t, { toolName, toolInput, toolUseId }) => ({ ...common(s, f, 'PreToolUse', t), tool_name: toolName, tool_input: toolInput, tool_use_id: toolUseId }),
   PermissionRequest: (s, f, t, { toolName, toolInput }) => ({
     ...common(s, f, 'PermissionRequest', t),
@@ -40,7 +41,7 @@ const BUILDERS = {
   Stop: (s, f, t, { lastAssistantMessage }) => ({
     ...common(s, f, 'Stop', t), stop_hook_active: false, last_assistant_message: lastAssistantMessage, background_tasks: [], session_crons: [],
   }),
-  Notification: (s, f, t) => ({ ...common(s, f, 'Notification', t), message: NOTIFICATION_TEXT, notification_type: 'permission_prompt' }),
+  Notification: (s, f, t) => ({ ...common(s, f, 'Notification'), prompt_id: t.promptId, message: NOTIFICATION_TEXT, notification_type: 'permission_prompt' }),
 };
 
 /** The payload of `event`; an event without a builder is a programming error. */

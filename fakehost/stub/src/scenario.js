@@ -13,7 +13,7 @@
 //   tool       { name, input, permission, result, isError? }   permission "auto" (no dialog) or "ask" (PermissionRequest, then a dialog)
 //   ask        { questions }                             AskUserQuestion: answered by a hook (updatedInput.answers) or the terminal
 //   plan       { plan }                                  ExitPlanMode: approved or kept in planning by a hook or the terminal
-//   compact    { trigger, preTokens, summary }           a compaction boundary and summary in the transcript [shape UNVERIFIED]
+//   compact    { trigger, preTokens, postTokens, durationMs?, summary }   a compaction boundary and summary row (shape: SPK-43)
 //   sleep      { ms }                                    scripted work time, multiplied by FAKE_CLAUDE_TIME_SCALE
 //   numbered   { count, everyMs, text }                  `count` assistant messages, `everyMs` apart
 const fs = require('fs');
@@ -36,7 +36,8 @@ const STEP_CHECKS = {
   tool: (s) => isString(s.name) && isObject(s.input) && ['auto', 'ask'].includes(s.permission) && isString(s.result),
   ask: (s) => Array.isArray(s.questions) && s.questions.length > 0 && s.questions.every((q) => isString(q.question) && Array.isArray(q.options) && q.options.length > 0),
   plan: (s) => isString(s.plan),
-  compact: (s) => ['manual', 'auto'].includes(s.trigger) && isCount(s.preTokens, Number.MAX_SAFE_INTEGER) && isString(s.summary),
+  compact: (s) => ['manual', 'auto'].includes(s.trigger) && isCount(s.preTokens, Number.MAX_SAFE_INTEGER) && isCount(s.postTokens, s.preTokens)
+    && (s.durationMs === undefined || isCount(s.durationMs, MAX_DELAY_MS)) && isString(s.summary),
   sleep: (s) => isCount(s.ms, MAX_DELAY_MS),
   numbered: (s) => isCount(s.count, MAX_NUMBERED) && isCount(s.everyMs, MAX_DELAY_MS) && isString(s.text),
 };

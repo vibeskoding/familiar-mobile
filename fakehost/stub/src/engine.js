@@ -6,6 +6,7 @@ const { buildPayload } = require('./payloads');
 const DENIED_TEXT = "The user doesn't want to proceed with this tool use. The tool use was rejected.";
 const PLAN_APPROVED_TEXT = 'User has approved your plan. You can now start coding.';
 const NOTIFICATION_DELAY_MS = 6000;
+const COMPACT_DURATION_MS = 1000;
 const WAITING_FOR = Object.freeze({ permission: 'permission prompt', question: 'input needed', plan: 'permission prompt' });
 const PERMISSION_SOURCE = Object.freeze({ terminal: 'user_temporary', hook: 'hook', auto: 'config' });
 
@@ -19,6 +20,7 @@ const PERMISSION_SOURCE = Object.freeze({ terminal: 'user_temporary', hook: 'hoo
  */
 function createEngine(deps) {
   const { session, source, dialogs } = deps;
+  let lastPromptId;
   const transcriptFile = () => deps.transcript().file;
 
   async function fireEvent(turn, event, fields, toolName) {
@@ -123,7 +125,9 @@ function createEngine(deps) {
       success: (input) => ({ content: PLAN_APPROVED_TEXT, toolUseResult: { plan: input.plan, isAgent: false } }),
     }),
     async compact(turn, step) {
-      deps.transcript().compact({ trigger: step.trigger, preTokens: step.preTokens, summary: step.summary });
+      deps.transcript().compact({
+        trigger: step.trigger, preTokens: step.preTokens, postTokens: step.postTokens, durationMs: step.durationMs ?? COMPACT_DURATION_MS, summary: step.summary,
+      });
       deps.emit('Conversation compacted');
     },
   };
@@ -131,6 +135,7 @@ function createEngine(deps) {
   /** Plays `scenario` for `prompt`. Rejects if the session stops meanwhile. */
   async function runTurn(scenario, prompt) {
     const turn = { prompt, promptId: source.uuid(), permissionMode: scenario.permissionMode, lastText: '' };
+    lastPromptId = turn.promptId;
     const startedAt = source.now();
     deps.setState('working');
     deps.transcript().user(prompt, turn.promptId);
@@ -143,7 +148,7 @@ function createEngine(deps) {
     deps.setState('done');
   }
 
-  return { runTurn };
+  return { runTurn, lastPromptId: () => lastPromptId };
 }
 
 module.exports = { createEngine, DENIED_TEXT, WAITING_FOR };

@@ -119,7 +119,11 @@ test('scenarios: each invalid shape is refused with the step named', () => {
   assert.doesNotThrow(() => validateScenario(doc([{ op: 'numbered', count: 1000, everyMs: 0, text: 't' }]), 'x'));
   assert.throws(() => validateScenario(doc([{ op: 'sleep', ms: -1 }]), 'x'), /step 0/);
   assert.throws(() => validateScenario(doc([{ op: 'ask', questions: [] }]), 'x'), /step 0/);
-  assert.throws(() => validateScenario(doc([{ op: 'compact', trigger: 'sometimes', preTokens: 1, summary: 's' }]), 'x'), /step 0/);
+  assert.throws(() => validateScenario(doc([{ op: 'compact', trigger: 'sometimes', preTokens: 1, postTokens: 0, summary: 's' }]), 'x'), /step 0/);
+  assert.doesNotThrow(() => validateScenario(doc([{ op: 'compact', trigger: 'auto', preTokens: 10, postTokens: 10, summary: 's' }]), 'x'), 'no tokens freed is allowed');
+  assert.throws(() => validateScenario(doc([{ op: 'compact', trigger: 'auto', preTokens: 10, postTokens: 11, summary: 's' }]), 'x'), /step 0/, 'a compaction cannot grow the context');
+  assert.throws(() => validateScenario(doc([{ op: 'compact', trigger: 'auto', preTokens: 10, summary: 's' }]), 'x'), /step 0/, 'postTokens is required');
+  assert.throws(() => validateScenario(doc([{ op: 'compact', trigger: 'auto', preTokens: 10, postTokens: 1, durationMs: -1, summary: 's' }]), 'x'), /step 0/);
   assert.throws(() => validateScenario(null, 'x'), /schema/);
   assert.doesNotThrow(() => validateScenario(doc([{ op: 'say', text: 'a' }], { trustsCwd: true }), 'x'));
   assert.doesNotThrow(() => validateScenario(doc([{ op: 'say', text: 'a' }], { trustsCwd: false }), 'x'));
@@ -183,12 +187,15 @@ test('transcript: compaction writes a boundary and a summary; moveTo rewrites th
   const file = transcriptPath(dir, '/old', 's2');
   const t = createTranscript({ file, sessionId: 's2', cwd: '/old', version: '2', source: createSource('m') });
   t.user('hi');
-  t.compact({ trigger: 'manual', preTokens: 5, summary: 'sum' });
+  t.compact({ trigger: 'manual', preTokens: 50, postTokens: 20, durationMs: 7, summary: 'sum' });
   const moved = t.moveTo(dir, '/new/dir');
   assert.equal(fs.existsSync(file), false);
   const rows = fs.readFileSync(moved, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   assert.deepEqual(rows.map((r) => r.cwd), ['/new/dir', '/new/dir', '/new/dir']);
-  assert.deepEqual([rows[1].subtype, rows[1].compactMetadata, rows[2].isCompactSummary], ['compact_boundary', { trigger: 'manual', preTokens: 5 }, true]);
+  assert.deepEqual([rows[1].subtype, rows[1].compactMetadata, rows[2].isCompactSummary], ['compact_boundary', { trigger: 'manual', preTokens: 50, postTokens: 20, cumulativeDroppedTokens: 30, durationMs: 7 }, true]);
+  assert.deepEqual([rows[1].parentUuid, rows[1].logicalParentUuid, rows[1].level, rows[1].content], [null, rows[0].uuid, 'info', 'Conversation compacted'], 'as the real CLI wrote it (SPK-43)');
+  assert.deepEqual([rows[2].parentUuid, rows[2].isVisibleInTranscriptOnly], [rows[1].uuid, true]);
+  assert.match(rows[2].message.content, /^This session is being continued from a previous conversation that ran out of context\..*Summary:\nsum$/s);
 });
 
 test('payloads: every builder produces a schema-valid payload; an unknown event is a programming error', () => {
@@ -202,6 +209,10 @@ test('payloads: every builder produces a schema-valid payload; an unknown event 
   }
   assert.throws(() => buildPayload('Nope', session, '/t', turn), /no payload builder/);
   assert.equal('prompt_id' in buildPayload('SessionStart', session, '/t', undefined, fields), false, 'SessionStart is outside any prompt turn');
+  const notification = buildPayload('Notification', session, '/t', turn, fields);
+  assert.deepEqual(Object.keys(notification).sort(), ['cwd', 'hook_event_name', 'message', 'notification_type', 'prompt_id', 'session_id', 'transcript_path'], 'the real Notification carries the prompt id and no turn context');
+  assert.equal(buildPayload('SessionEnd', session, '/t', undefined, { ...fields, promptId: 'p9' }).prompt_id, 'p9');
+  assert.equal('prompt_id' in buildPayload('SessionEnd', session, '/t', undefined, { ...fields, promptId: undefined }), false, 'no prompt ran, so no prompt id');
 });
 
 test('ipc framing: messages are split on newlines across chunks; a bad line or an overlong one stops the reader', () => {

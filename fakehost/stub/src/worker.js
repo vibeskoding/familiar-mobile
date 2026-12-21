@@ -24,6 +24,8 @@ const MAX_PROMPT_BYTES = 1024 * 1024;
 const RECENT_LINES = 200;
 const SESSION_END_TIMEOUT_S = 1.5;
 const COMPACT_PRE_TOKENS = 120_000;
+const COMPACT_POST_TOKENS = 8_000;
+const COMPACT_DURATION_MS = 1000;
 const MAX_PATH_CHARS = 4096;
 const ANSI_LINE_START = '\x1b[1G\x1b[2K';
 
@@ -151,7 +153,9 @@ async function runWorker(config, id, env = process.env) {
     } else if (command === '/cd') {
       changeFolder(argument);
     } else if (command === '/compact') {
-      transcript.compact({ trigger: 'manual', preTokens: COMPACT_PRE_TOKENS, summary: 'Summary of the earlier conversation.' });
+      transcript.compact({
+        trigger: 'manual', preTokens: COMPACT_PRE_TOKENS, postTokens: COMPACT_POST_TOKENS, durationMs: COMPACT_DURATION_MS, summary: 'Summary of the earlier conversation.',
+      });
       emit('Conversation compacted');
     } else {
       emit(`Unknown command: ${command}`);
@@ -221,7 +225,7 @@ async function runWorker(config, id, env = process.env) {
   } finally {
     clearTimeout(lifetime);
     hooks.abortAll();
-    await fireLifecycle('SessionEnd', { reason: 'other' });
+    await fireLifecycle('SessionEnd', { reason: 'other', promptId: engine.lastPromptId() });
     await hooks.settle();
     setRecord(() => ({ pid: undefined, waitingFor: undefined, state: stopping === 'lifetime' ? 'done' : 'stopped' }));
     await server.close();

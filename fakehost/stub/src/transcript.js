@@ -4,7 +4,8 @@
 //  - one assistant message may span several rows that share `message.id` (a thinking row, then a tool_use row);
 //  - a tool result is a `user` row with `toolUseResult` and, once a permission was decided, `permissionDecision`;
 //  - non-chat rows (`custom-title`, `last-prompt`) sit between them.
-// Shapes marked [UNVERIFIED] are not observed yet (SPK-43 covers compaction); the SPK-12 contract schema does not constrain them.
+// Compaction rows follow SPK-43 (CLI 2.1.348). Fields the stub does not write (api-request rows, thinking text, usage details) are
+// additive in the real CLI and not part of the contract schema.
 const fs = require('fs');
 const path = require('path');
 const { encodeProjectDir } = require('../../../conformance/reference/model');
@@ -13,6 +14,7 @@ const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
 const TAIL_BYTES = 64 * 1024;
 const MODEL = 'claude-haiku-5-5';
+const COMPACT_SUMMARY_PREFIX = 'This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation.\n\nSummary:\n';
 
 /** `<configDir>/projects/<encoded cwd>/<sessionId>.jsonl`. */
 const transcriptPath = (configDir, cwd, sessionId) => path.join(configDir, 'projects', encodeProjectDir(cwd), `${sessionId}.jsonl`);
@@ -87,10 +89,24 @@ function createTranscript({ file, sessionId, cwd, version, source }) {
       });
     },
     system: (subtype, fields = {}) => append({ type: 'system', subtype, ...fields }),
-    /** The row pair of a compaction: a boundary marker and the summary the model continues from. [UNVERIFIED shape, SPK-43] */
-    compact({ trigger, preTokens, summary }) {
-      append({ type: 'system', subtype: 'compact_boundary', content: 'Conversation compacted', compactMetadata: { trigger, preTokens } });
-      return append({ type: 'user', isCompactSummary: true, message: { role: 'user', content: summary } });
+    /**
+     * The row pair of a compaction, as the real CLI 2.1.348 wrote it (SPK-43): a boundary row with no parent that names the row it
+     * follows in `logicalParentUuid`, then the summary the model continues from, visible in the transcript only.
+     */
+    compact({ trigger, preTokens, postTokens, durationMs, summary }) {
+      const logicalParentUuid = parentUuid;
+      const boundary = append({
+        type: 'system',
+        subtype: 'compact_boundary',
+        content: 'Conversation compacted',
+        level: 'info',
+        parentUuid: null,
+        logicalParentUuid,
+        compactMetadata: { trigger, preTokens, postTokens, cumulativeDroppedTokens: preTokens - postTokens, durationMs },
+      });
+      return append({
+        type: 'user', isVisibleInTranscriptOnly: true, isCompactSummary: true, parentUuid: boundary.uuid, message: { role: 'user', content: `${COMPACT_SUMMARY_PREFIX}${summary}` },
+      });
     },
     title: (name) => appendMeta({ type: 'custom-title', customTitle: name }),
     lastPrompt: (text) => appendMeta({ type: 'last-prompt', lastPrompt: text, leafUuid: parentUuid }),

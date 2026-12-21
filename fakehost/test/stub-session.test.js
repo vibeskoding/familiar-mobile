@@ -253,7 +253,8 @@ test('compaction: the transcript gets a boundary row and a summary row', async (
   await waitState(box, id, 'done');
   const rows = allRows(box, id);
   const boundary = rows.find((r) => r.subtype === 'compact_boundary');
-  assert.deepEqual([boundary.compactMetadata.trigger, boundary.compactMetadata.preTokens], ['auto', 180000]);
+  assert.deepEqual([boundary.compactMetadata.trigger, boundary.compactMetadata.preTokens, boundary.compactMetadata.postTokens, boundary.compactMetadata.durationMs], ['auto', 180000, 12000, 7000]);
+  assert.equal(boundary.logicalParentUuid, rows.find((r) => r.type === 'assistant').uuid, 'the boundary names the row it follows');
   assert.equal(rows.find((r) => r.isCompactSummary).type, 'user');
   assert.deepEqual(rows.flatMap((r) => validateTranscriptRow(r)), []);
 });
