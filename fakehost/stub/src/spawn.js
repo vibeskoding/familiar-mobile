@@ -5,7 +5,7 @@
 const path = require('path');
 const { spawn } = require('child_process');
 const ipc = require('./ipc');
-const { alive, createStore } = require('./store');
+const { alive, createStore, isWorkerAlive } = require('./store');
 const { socketEndpointOf } = require('./paths');
 const { poll } = require('../../lib/wait');
 
@@ -41,11 +41,20 @@ async function waitReady(config, id, pid) {
   if (timedOut) throw new Error(`the worker of ${id} was not ready in ${READY_TIMEOUT_MS} ms`);
 }
 
-/** Asks the worker with `pid` to stop (SIGTERM) and waits until it is gone; false when it ignored the request for STOP_TIMEOUT_MS. */
-async function stopWorker(pid) {
-  if (!alive(pid)) return true;
-  process.kill(pid, 'SIGTERM');
-  const { timedOut } = await poll(() => !alive(pid), { timeoutMs: STOP_TIMEOUT_MS, intervalMs: POLL_MS });
+/**
+ * Asks the worker of the job `record` to stop (SIGTERM) and waits until it is gone; false when it ignored the request for
+ * STOP_TIMEOUT_MS. Only the job's own worker is ever signalled: a record whose pid belongs to another process (a stale record,
+ * a reused pid) counts as stopped.
+ */
+async function stopWorker(record) {
+  if (!isWorkerAlive(record)) return true;
+  try {
+    process.kill(record.pid, 'SIGTERM');
+  } catch (err) {
+    if (err.code === 'ESRCH') return true;
+    throw err;
+  }
+  const { timedOut } = await poll(() => !isWorkerAlive(record), { timeoutMs: STOP_TIMEOUT_MS, intervalMs: POLL_MS });
   return !timedOut;
 }
 

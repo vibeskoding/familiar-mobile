@@ -635,3 +635,43 @@ test('a job that gave its session to another folder refuses a /cd elsewhere, wit
   await waitFor(async () => (await box.run(['logs', id])).stdout.includes('Cannot change folder'), { what: 'the refusal' });
   assert.equal((await box.rows()).some((r) => r.cwd === two), false, 'no job was started in the second folder');
 });
+
+/** Writes a job record by hand, as a stale one: it names `pid`, which may belong to any process now. */
+function seedRecord(box, id, pid, state = 'working') {
+  const dir = path.join(box.dirs.state, 'sessions');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({
+    kind: 'background', id, sessionId: `${id}-0000-4000-8000-000000000001`, cwd: box.dirs.project, name: 'stale', startedAt: 1, state, pid,
+  }));
+}
+
+test('stop and rm never signal a process that is not the job\'s worker, even when a stale record names its pid (S3)', async (t) => {
+  const box = createSandbox('stale-pid');
+  t.after(box.cleanup);
+  const { spawn } = require('child_process');
+  const bystander = spawn('sleep', ['60'], { stdio: 'ignore', env: { PATH: process.env.PATH } });
+  t.after(() => bystander.kill('SIGKILL'));
+  seedRecord(box, 'bb000001', bystander.pid);
+  seedRecord(box, 'bb000002', bystander.pid);
+  const row = (await box.rows()).find((r) => r.id === 'bb000001');
+  assert.deepEqual([row.state, 'pid' in row], ['stopped', false], 'a record whose pid belongs to another process is not a running job');
+  const stopped = await box.run(['stop', 'bb000001']);
+  assert.equal(stopped.code, 0, stopped.stderr);
+  const removed = await box.run(['rm', 'bb000002']);
+  assert.equal(removed.code, 0, removed.stderr);
+  assert.equal(bystander.exitCode, null, 'the bystander was never signalled');
+  assert.doesNotThrow(() => process.kill(bystander.pid, 0));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(box.dirs.state, 'sessions', 'bb000001.json'), 'utf8')).state, 'stopped');
+  assert.equal(fs.existsSync(path.join(box.dirs.state, 'sessions', 'bb000002.json')), false);
+});
+
+test('a stale record that names a process of another user (init) is stopped without an error and without a signal (S3)', async (t) => {
+  const box = createSandbox('stale-init');
+  t.after(box.cleanup);
+  seedRecord(box, 'bb000003', 1);
+  const stopped = await box.run(['stop', 'bb000003']);
+  assert.equal(stopped.code, 0, `${stopped.code} ${stopped.stderr}`);
+  const respawn = await box.run(['respawn', 'bb000003']);
+  assert.equal(respawn.code, 0, `respawn is allowed: pid 1 is not the job's worker (${respawn.stderr})`);
+  await box.run(['stop', 'bb000003']);
+});

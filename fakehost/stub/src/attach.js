@@ -6,7 +6,7 @@ const { appendJsonl } = require('./files');
 const { createInput } = require('./tui');
 const ipc = require('./ipc');
 const { socketEndpointOf } = require('./paths');
-const { alive, createStore } = require('./store');
+const { createStore, isWorkerAlive } = require('./store');
 
 const ESC_TIMEOUT_MS = 50;
 const BRACKETED_PASTE_ON = '\x1b[?2004h';
@@ -32,7 +32,7 @@ function describeDialog(dialog) {
 async function attach(config, key, io) {
   const record = createStore(config.sessionsDir).get(key);
   if (!record) throw new AttachError(`no such session: ${key}`);
-  if (!alive(record.pid)) throw new AttachError(`session ${record.id} is not running; run: claude respawn ${record.id}`);
+  if (!isWorkerAlive(record)) throw new AttachError(`session ${record.id} is not running; run: claude respawn ${record.id}`);
   const connection = await ipc.connect(socketEndpointOf(config, record.id));
   let dialog = null;
   let finished = false;

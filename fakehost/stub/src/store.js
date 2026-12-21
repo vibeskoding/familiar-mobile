@@ -27,6 +27,25 @@ function alive(pid) {
   }
 }
 
+/**
+ * True when process `pid` is the worker of job `id`: its command line ends with `__worker <id>`. A record can outlive its worker
+ * (a SIGKILL leaves it behind) and the pid can then belong to any process, so a pid alone is never enough to treat a job as
+ * running or to signal it.
+ */
+function isWorkerOf(pid, id, procRoot = '/proc') {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  let args;
+  try {
+    args = fs.readFileSync(`${procRoot}/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean);
+  } catch {
+    return false;
+  }
+  return args.length >= 2 && args.at(-2) === '__worker' && args.at(-1) === id;
+}
+
+/** True while the process the record names exists and is that job's worker. */
+const isWorkerAlive = (record, procRoot = '/proc') => alive(record.pid) && isWorkerOf(record.pid, record.id, procRoot);
+
 function createStore(sessionsDir) {
   const fileOf = (id) => path.join(sessionsDir, `${id}${RECORD_SUFFIX}`);
 
@@ -80,4 +99,4 @@ function createStore(sessionsDir) {
   return { list, get, save, update, remove };
 }
 
-module.exports = { createStore, alive, isJobId, shortIdOf };
+module.exports = { createStore, alive, isWorkerOf, isWorkerAlive, isJobId, shortIdOf };

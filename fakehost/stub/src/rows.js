@@ -9,11 +9,11 @@ const LIVE_STATES = new Set(['working', 'blocked']);
 
 const pick = (record) => Object.fromEntries(ROW_FIELDS.filter((k) => record[k] !== undefined).map((k) => [k, record[k]]));
 
-/** The row of `record`; `isAlive(pid)` says whether its process exists. Interactive rows are returned as recorded. */
+/** The row of `record`; `isAlive(record)` says whether its worker runs. Interactive rows are returned as recorded. */
 function toRow(record, isAlive) {
   if (record.kind !== 'background') return pick(record);
   const base = pick({ ...record, pid: undefined, status: undefined, waitingFor: undefined });
-  if (!isAlive(record.pid)) return { ...base, state: LIVE_STATES.has(record.state) ? 'stopped' : record.state };
+  if (!isAlive(record)) return { ...base, state: LIVE_STATES.has(record.state) ? 'stopped' : record.state };
   const live = { ...base, pid: record.pid, status: STATUS_OF_STATE[record.state] };
   if (record.state === 'blocked' && record.waitingFor) live.waitingFor = record.waitingFor;
   return pick(live);

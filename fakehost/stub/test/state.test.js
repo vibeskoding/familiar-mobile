@@ -238,3 +238,25 @@ test('ipc framing: messages are split on newlines across chunks; a bad line or a
   createReader(() => {}, (err) => exact.push(err.message))(Buffer.alloc(MAX_LINE_BYTES, 0x61));
   assert.deepEqual(exact, [], 'a partial line at exactly the cap is still waiting for its newline');
 });
+
+test('isWorkerOf: only a process whose command line ends with `__worker <id>` is that job\'s worker (S3)', () => {
+  const { isWorkerOf, isWorkerAlive } = require('../src/store');
+  const root = scratchDir('worker-identity');
+  const proc = (pid, argv) => {
+    fs.mkdirSync(path.join(root, String(pid)));
+    fs.writeFileSync(path.join(root, String(pid), 'cmdline'), `${argv.join('\u0000')}\u0000`);
+  };
+  proc(10, ['/usr/bin/node', '/opt/claude', '__worker', 'abc12345']);
+  proc(11, ['/usr/bin/node', '/opt/claude', '__worker', 'abc12345', 'extra']);
+  proc(12, ['sleep', '60']);
+  proc(13, ['/usr/bin/node', '/opt/claude', '__worker', 'abc123456']);
+  proc(14, ['__worker']);
+  proc(15, ['/usr/bin/node', '/opt/claude', 'attach', 'abc12345']);
+  assert.equal(isWorkerOf(10, 'abc12345', root), true);
+  for (const pid of [11, 12, 13, 14, 15]) assert.equal(isWorkerOf(pid, 'abc12345', root), false, String(pid));
+  for (const bad of [0, -1, 1.5, NaN, undefined, null, '10']) assert.equal(isWorkerOf(bad, 'abc12345', root), false, String(bad));
+  assert.equal(isWorkerOf(999, 'abc12345', root), false, 'no such process');
+  assert.equal(isWorkerOf(10, 'other', root), false);
+  assert.equal(isWorkerAlive({ pid: process.pid, id: 'abc12345' }), false, 'a live process that is not the worker');
+  assert.equal(isWorkerAlive({ id: 'abc12345' }), false);
+});

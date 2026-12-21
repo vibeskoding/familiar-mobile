@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const { cleanName } = require('../../../conformance/reference/model');
-const { alive, shortIdOf } = require('./store');
+const { isWorkerAlive, shortIdOf } = require('./store');
 const { spawnWorker } = require('./spawn');
 const { createDetachedTranscript, transcriptPath } = require('./transcript');
 
@@ -36,7 +36,7 @@ function createLocalCommands({ config, env, store, source, io, transcript }) {
   function changeFolder(folder) {
     const { sessionId, name } = io.session();
     if (!isFolder(folder)) return io.emit(`Cannot change to ${folder}`);
-    const open = store.list().find((r) => r.sessionId === sessionId && r.cwd === folder && alive(r.pid));
+    const open = store.list().find((r) => r.sessionId === sessionId && r.cwd === folder && isWorkerAlive(r));
     if (open) return io.emit(`Already open in ${folder} as ${open.id}`);
     const current = transcript.get();
     if (current.detached && current.file !== transcriptPath(config.configDir, folder, sessionId)) return io.emit('Cannot change folder: this job gave the session to the job in the folder it moved to');

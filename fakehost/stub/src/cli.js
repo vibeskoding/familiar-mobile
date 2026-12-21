@@ -11,7 +11,7 @@ const { appendJsonl, appendPrivate, ensureStateDir } = require('./files');
 const { logPathOf, socketEndpointOf } = require('./paths');
 const { toRow } = require('./rows');
 const { spawnWorker, stopWorker, waitReady } = require('./spawn');
-const { alive, createStore, isJobId, shortIdOf } = require('./store');
+const { createStore, isJobId, isWorkerAlive, shortIdOf } = require('./store');
 const { scenarioTrustedCwd } = require('./trust');
 const { runWorker } = require('./worker');
 const ipc = require('./ipc');
@@ -100,7 +100,7 @@ async function resume(ctx, args) {
   const { resume: key, name, prompt } = parseStart(args);
   const record = requireJob(ctx, key);
   const target = name ? { ...record, name } : record;
-  if (alive(record.pid)) {
+  if (isWorkerAlive(record)) {
     if (prompt) await sendPrompt(ctx, target, prompt);
     ctx.out.write(`${backgrounded(target)}\n`);
     return;
@@ -109,7 +109,7 @@ async function resume(ctx, args) {
 }
 
 function agents(ctx, args) {
-  const rows = ctx.store.list().map((r) => toRow(r, alive));
+  const rows = ctx.store.list().map((r) => toRow(r, isWorkerAlive));
   const shown = args.includes('--all') ? rows : rows.filter((r) => r.pid !== undefined);
   if (args.includes('--json')) ctx.out.write(`${JSON.stringify(shown)}\n`);
   else shown.forEach((r) => ctx.out.write(`${r.id || r.kind}  ${r.state || r.status || ''}  ${r.name || ''}  ${r.cwd}\n`));
@@ -117,20 +117,20 @@ function agents(ctx, args) {
 
 async function stop(ctx, key) {
   const record = requireJob(ctx, key);
-  if (!(await stopWorker(record.pid))) throw new Refused(`session ${record.id} did not stop`);
+  if (!(await stopWorker(record))) throw new Refused(`session ${record.id} did not stop`);
   ctx.store.update(record.id, (r) => ({ ...r, pid: undefined, waitingFor: undefined, state: 'stopped' }));
   ctx.out.write(`stopped · ${record.id}\n`);
 }
 
 async function respawn(ctx, key) {
   const record = requireJob(ctx, key);
-  if (alive(record.pid)) throw new Refused(`session ${record.id} is already running`);
+  if (isWorkerAlive(record)) throw new Refused(`session ${record.id} is already running`);
   ctx.out.write(`${backgrounded(await startWorker(ctx, record, undefined, true))}\n`);
 }
 
 async function remove(ctx, key) {
   const record = requireJob(ctx, key);
-  if (!(await stopWorker(record.pid))) throw new Refused(`session ${record.id} did not stop`);
+  if (!(await stopWorker(record))) throw new Refused(`session ${record.id} did not stop`);
   ctx.store.remove(record.id);
   fs.rmSync(logPathOf(ctx.config, record.id), { force: true });
   ctx.out.write(`removed · ${record.id}\n`);
