@@ -34,11 +34,14 @@ internal class UniqueKeys(private val byTable: Map<String, List<Set<String>>>) {
                 .map { requireNotNull(it[1]) }
             val unique = TestStore.rows(driver, "PRAGMA index_list($table)", 5)
                 .filter { requireNotNull(it[2]) == "1" }
-                .map { index -> indexColumns(driver, requireNotNull(index[1])) }
+                .mapNotNull { index -> indexColumns(driver, requireNotNull(index[1])) }
             return listOf(setOf(ROWID), primary.toSet()).filter { it.isNotEmpty() } + unique
         }
 
-        private fun indexColumns(driver: SqlDriver, index: String): Set<String> =
-            TestStore.rows(driver, "PRAGMA index_info($index)", 3).mapNotNull { it[2] }.toSet()
+        /** The columns of [index], or null when one is an expression: `UNIQUE (a, lower(b))` is no key of `a`. */
+        private fun indexColumns(driver: SqlDriver, index: String): Set<String>? {
+            val names = TestStore.rows(driver, "PRAGMA index_info($index)", 3).map { it[2] }
+            return if (names.any { it == null }) null else names.filterNotNull().toSet()
+        }
     }
 }

@@ -20,7 +20,8 @@ internal data class PlanViolation(val query: String, val rule: String, val detai
  *  - `automatic-index`: SQLite built a throw-away index for a join, so the real one is missing;
  *  - `unbounded`: a `SELECT` without `LIMIT` needs a `-- bounded: <reason>` comment, and the reason must not be blank;
  *  - `bounded-not-unique`: the comment is trusted only when the plan shows one row (a constant, an aggregate without
- *    `GROUP BY`, or a `SEARCH` fixing every column of a primary key or unique index);
+ *    `GROUP BY`, or a `SEARCH` fixing every column of a primary key or unique index with `=`, no `OR`, no `IN` of
+ *    several values, no expression in the index; both plan spellings `SEARCH t` and `SEARCH TABLE t` are read);
  *  - a `DELETE` or `UPDATE` without `WHERE` is a whole-table purge: it scans by nature, so a `-- bounded: <reason>`
  *    comment is what allows it (without the comment it is a `full-scan`).
  * The plan depends on the schema and the SQLite version, not on the rows, so an empty database proves it. Run it
@@ -36,9 +37,11 @@ internal object QueryPlanChecker {
     private val groupBy = Regex("""\bGROUP\s+BY\b""", RegexOption.IGNORE_CASE)
     private val aggregate = Regex("""^\s*SELECT\s+(count|min|max|sum|avg|total)\s*\(""", RegexOption.IGNORE_CASE)
     private val search = Regex(
-        """^SEARCH (\S+)(?: AS \S+)? USING (?:COVERING )?(?:INDEX \S+|(?:INTEGER )?PRIMARY KEY) \((.*)\)$""",
+        """^SEARCH (?:TABLE )?(\S+)(?: AS \S+)? USING (?:COVERING )?(?:INDEX \S+|(?:INTEGER )?PRIMARY KEY) \((.*)\)$""",
     )
     private val equality = Regex("""^(\w+)=\?$""")
+    private val severalValues = Regex("""\bIN\s*\(([^)]*)\)""", RegexOption.IGNORE_CASE)
+    private val disjunction = Regex("""\bOR\b""", RegexOption.IGNORE_CASE)
 
     /** The plan of [sql] on [driver]; parameters stay unbound, which does not change the plan. */
     fun explain(driver: SqlDriver, sql: String): List<PlanRow> = driver.executeQuery(
@@ -99,6 +102,11 @@ internal object QueryPlanChecker {
         val searches = plan.mapNotNull { row -> search.matchEntire(row.detail)?.let { row to it } }
         val constant = plan.isNotEmpty() && plan.all { it.detail.startsWith("SCAN CONSTANT ROW") }
         val aggregate = aggregate.containsMatchIn(query.sql) && !groupBy.containsMatchIn(query.sql)
+        val manyKeys = disjunction.containsMatchIn(query.sql) || severalValues.findAll(query.sql).any {
+            listsSeveral(
+                it.groupValues[1],
+            )
+        }
         val lookups = searches.map { (row, match) ->
             Triple(
                 row,
@@ -109,6 +117,10 @@ internal object QueryPlanChecker {
         val notUnique = lookups.filter { (_, table, columns) -> !keys.identifiesOneRow(table, columns) }
         return when {
             constant || aggregate -> emptyList()
+
+            manyKeys -> listOf(
+                PlanViolation(query.id, "bounded-not-unique", "OR or IN with several values returns several rows"),
+            )
 
             lookups.isEmpty() -> listOf(
                 PlanViolation(query.id, "bounded-not-unique", "the plan has no key lookup: ${plan.map { it.detail }}"),
@@ -123,6 +135,9 @@ internal object QueryPlanChecker {
             }
         }
     }
+
+    /** An `IN (...)` list with a comma or a subquery can match several keys; one value is just an equality. */
+    private fun listsSeveral(values: String): Boolean = ',' in values || values.contains("SELECT", ignoreCase = true)
 
     /** The columns a `SEARCH` step fixes with `=`; a range (`<`, `>`) fixes nothing. */
     private fun equalityColumns(conditions: String): Set<String> =

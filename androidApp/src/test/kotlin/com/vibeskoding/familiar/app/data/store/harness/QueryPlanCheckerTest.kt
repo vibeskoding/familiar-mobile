@@ -16,6 +16,8 @@ class QueryPlanCheckerTest {
             "CREATE TABLE u (id INTEGER PRIMARY KEY, t_id INTEGER NOT NULL)",
             "CREATE TABLE k (a INTEGER NOT NULL, b INTEGER NOT NULL, UNIQUE (a, b))",
             "CREATE TABLE w (a TEXT NOT NULL, b TEXT NOT NULL, PRIMARY KEY (a, b)) WITHOUT ROWID",
+            "CREATE TABLE x (a TEXT NOT NULL, b TEXT NOT NULL)",
+            "CREATE UNIQUE INDEX x_a_lower_b ON x (a, lower(b))",
         ).forEach { TestStore.execute(d, it) }
     }
 
@@ -125,6 +127,31 @@ class QueryPlanCheckerTest {
         assertEquals(emptyList(), rules("SELECT 1 FROM k WHERE a = :a AND b = :b", bounded = "unique key"))
         assertEquals(emptyList(), rules("SELECT 1 FROM w WHERE a = :a AND b = :b", bounded = "primary key"))
         assertEquals(emptyList(), rules("SELECT 1 FROM t WHERE id = :id", bounded = "rowid"))
+    }
+
+    @Test
+    fun aBoundedReasonOnSeveralKeysIsRejected() {
+        val rejected = "bounded-not-unique"
+        assertEquals(listOf(rejected), rules("SELECT id FROM t WHERE id IN (:x, :y)", bounded = "key"))
+        assertEquals(listOf(rejected), rules("SELECT id FROM t WHERE id = :x OR id = :y", bounded = "key"))
+        assertTrue(rejected in rules("SELECT id FROM t WHERE id IN (SELECT t_id FROM u)", bounded = "key"))
+        assertEquals(emptyList(), rules("SELECT id FROM t WHERE id IN (:x)", bounded = "one key"))
+    }
+
+    @Test
+    fun anIndexWithAnExpressionColumnIsNoKey() {
+        assertEquals(listOf("bounded-not-unique"), rules("SELECT 1 FROM x WHERE a = :a", bounded = "key"))
+    }
+
+    @Test
+    fun readsTheOlderTablePlanSpellingForKeys() {
+        val keys = UniqueKeys.read(driver)
+        val query = SqlQuery("T.sq", "q", "SELECT a FROM t WHERE id = :id", "key")
+        fun rules(detail: String) = QueryPlanChecker.check(query, listOf(PlanRow(2, 0, detail)), keys).map { it.rule }
+        assertEquals(emptyList(), rules("SEARCH TABLE t USING INTEGER PRIMARY KEY (rowid=?)"))
+        assertEquals(emptyList(), rules("SEARCH t USING INTEGER PRIMARY KEY (rowid=?)"))
+        assertEquals(listOf("bounded-not-unique"), rules("SEARCH TABLE t USING INDEX t_a (a=?)"))
+        assertEquals(listOf("bounded-not-unique"), rules("SEARCH t USING INDEX t_a (a=?)"))
     }
 
     @Test

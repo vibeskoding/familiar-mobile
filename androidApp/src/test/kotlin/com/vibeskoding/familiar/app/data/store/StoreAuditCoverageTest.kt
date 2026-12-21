@@ -1,11 +1,10 @@
 package com.vibeskoding.familiar.app.data.store
 
-import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import com.vibeskoding.familiar.app.data.store.harness.AuditingSqlDriver
+import com.vibeskoding.familiar.app.data.store.harness.StoreDiscovery
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
 import java.io.File
-import java.lang.reflect.Modifier
 import java.util.jar.JarFile
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -13,7 +12,8 @@ import kotlin.test.assertEquals
 
 /**
  * Gate TE-124, "every multi-statement write runs in one transaction", without relying on anyone remembering to test
- * it: every public method of every store class (a class of this package that takes a [FamiliarDatabase]) is found by
+ * it: every public or internal method of every store class (a class of this package with a `FamiliarDatabase`
+ * constructor parameter) is found by
  * reflection and must have an entry in [operations], and every entry runs through the auditing driver. A new store
  * method without an entry fails the first test; one whose writes escape a transaction fails the second.
  */
@@ -64,18 +64,12 @@ class StoreAuditCoverageTest {
         val prefix = "$packagePath/"
         return entries.filter { it.startsWith(prefix) && it.endsWith(".class") && '/' !in it.removePrefix(prefix) }
             .map { Class.forName(it.removeSuffix(".class").replace('/', '.')) }
-            .filter { type ->
-                type.declaredConstructors.any { it.parameterTypes.contentEquals(arrayOf(FamiliarDatabase::class.java)) }
-            }
+            .filter(StoreDiscovery::isStore)
     }
-
-    private fun publicOperations(type: Class<*>): List<String> = type.declaredMethods
-        .filter { Modifier.isPublic(it.modifiers) && !it.isSynthetic && '$' !in it.name }
-        .map { "${type.simpleName}.${it.name}" }
 
     @Test
     fun everyPublicStoreOperationHasAnAuditedEntry() {
-        val found = storeClasses().flatMap(::publicOperations).toSet()
+        val found = storeClasses().flatMap(StoreDiscovery::operations).toSet()
         assertEquals(
             emptySet(),
             found - operations.keys,
