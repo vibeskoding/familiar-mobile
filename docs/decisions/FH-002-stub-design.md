@@ -38,11 +38,11 @@ ssh session, writes a transcript, waits on hooks and dialogs, and answers `attac
   the new directory's project storage") and a new job of the session starts there; the first job stays listed. The documentation does not say what the
   job in the old folder does. **Assumption, recorded 2026-12-21 after the independent review:** the old job no longer owns the transcript, so it keeps
   running but writes nothing to it, and refuses a `/cd` to a third folder. A second `/cd` to a folder that already has a live job of the session reuses
-  that job ("Already open in <folder> as <id>"); if it has stopped, a new job gets a new id. To be checked against the real CLI in a later spike.
+  that job ("Already open in <folder> as <id>", also for `/cd` sent at the same time: the job remembers the successor it started until that worker exits); if it has stopped, a new job gets a new id. To be checked against the real CLI in a later spike.
 - **Hygiene of the stub** (review): a job counts as running only if `/proc/<pid>/cmdline` ends with `__worker <id>` and only then is it signalled; `stop`
-  while a dialog is open cancels the turn, starts no further hook, caps SessionEnd at 1.5 s and leaves nothing behind; a hook `timeout` must be a number
+  while a dialog is open, or while a blocking PreToolUse or PermissionRequest hook runs, cancels the turn (no new dialog opens: `dialogs.close()`), starts no further hook, caps SessionEnd at 1.5 s and leaves nothing behind; a hook `timeout` must be a number
   above 0 and at most a day, else the default applies and the log says so; the state folder is 0700 and every log 0600; the stub needs Linux and refuses
-  to run elsewhere (sockets are bound through `/proc/self/fd`).
+  to run elsewhere (sockets are bound through `/proc/self/fd`). A client (`attach`, `--resume`) waits for the worker to read what it sent before it exits (`close()` resolves when the peer has closed, bounded by 2 s); without that, a prompt typed right after a `/cd` was lost.
 - **Security of the stub itself** (security review 2026-12-21): the worker socket is a 0600 file in a 0700 directory whose owner and mode are verified on
   every open; project hooks (`<cwd>/.claude/settings.json`) run only in a trusted folder: listed in `trusted-folders`, or the one folder a new session was
   started in under a scenario with `trustsCwd`; the grant is recorded in the job, never follows `/cd` and is never made by a restart.
