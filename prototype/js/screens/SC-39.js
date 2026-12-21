@@ -115,9 +115,24 @@
   }
 
   // ---- sections ----
+  // The code theme row: its value is the current theme; a tap opens the picker (SC-101). Settings > Appearance > Code theme.
+  function codeThemeRow(ctx) {
+    const theme = () => sys().codeTheme;
+    const value = h('span', { class: 'sc39__value' }, theme().label());
+    const row = Fam.ui.listRow({
+      leading: sys().rowIcon('codeTheme'), title: 'Code theme', meta: value,
+      trailing: Fam.icon('chevron-right', { size: 16 }), onClick: () => Fam.ui.open('SC-101'),
+    });
+    const sync = () => { value.textContent = theme().label(); };
+    ['family', 'follow', 'variant'].forEach((k) => ctx.subscribe(theme().PATH[k], sync));
+    ctx.subscribe('settings.theme', sync);
+    return Fam.ui.list({ ariaLabel: 'Code theme', items: [row] });
+  }
+
   function buildAppearance(ctx) {
     return h('div', null,
       choiceSetting(ctx, { path: 'settings.theme', label: 'Theme', options: THEME_OPTIONS, icon: 'appearance' }).el,
+      group('Code', codeThemeRow(ctx)),
       note('Text size follows your phone\'s font size.'));
   }
 

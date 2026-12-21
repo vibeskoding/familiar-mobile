@@ -2,7 +2,7 @@
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
 - Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (141 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **348 checks**, **601 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Size: **365 checks**, **634 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -904,6 +904,43 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Advance the simulated clock 600 ms
 4. Assert: centred modal with a scrim; rows one line (at most 44 dp)
 
+### C-041-T1 Terminal view icon budget: at most three icon buttons and the one overflow, none in the key row, a key row that never scrolls
+
+- Stories: US-041 | Screens: SC-16 | Owner: b10-terminal | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-portrait, tablet-landscape, split
+1. Open route #/session/{Fix flaky login test}/terminal (deep link, same as a notification or shortcut)
+2. Advance the simulated clock 1500 ms
+3. Do: define the counter: visible icon buttons of the bar (incl. the pane close), the overflow button, svg-only buttons and the size of the key row
+4. Assert: the bar shows at most 3 icon buttons plus exactly one overflow, and the key row is 8 text keys, 33 dp at most, without a scroll
+5. Assert: negative control: the counter flags a bar with five icon buttons and a key row with an icon
+
+### C-041-T2 Terminal view: the keys that left the row (Paste, Page up, Page down, text size) are in the more menu and still work; the old zoom icons and PgUp, PgDn, Paste keys are gone from the row
+
+- Stories: US-041 | Screens: SC-16 | Owner: b10-terminal | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/terminal (deep link, same as a notification or shortcut)
+2. Advance the simulated clock 1500 ms
+3. Assert: the key row holds Esc, Tab, Shift Tab, Ctrl and the four arrows and nothing else
+4. Expect NOT visible: "PgUp"
+5. Expect NOT visible: "PgDn"
+6. Expect NOT visible: "Smaller text"
+7. Tap "More actions" [only: !large]
+8. Tap "Terminal options" [only: large]
+9. Assert: a control named "Paste" is visible
+10. Assert: a control named "Page up" is visible
+11. Assert: a control named "Page down" is visible
+12. Assert: a control named "Larger text" is visible
+13. Assert: a control named "Smaller text" is visible
+14. Expect visible: "Changes" [only: !large]
+15. Expect visible: "Details" [only: !large]
+16. Tap "Larger text"
+17. Assert: the text size went up one step
+18. Tap "More actions" [only: !large]
+19. Tap "Terminal options" [only: large]
+20. Tap "Smaller text"
+21. Tap "More actions" [only: !large]
+22. Tap "Terminal options" [only: large]
+23. Tap "Smaller text"
+24. Assert: two Smaller text taps from +1 end one step below the default
+
 ## cross
 
 ### X-001 A draft, the route and the selected session survive every layout, theme and font switch
@@ -1562,14 +1599,16 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 7. Tap "Wrap lines"
 8. Assert: the viewer wraps lines
 
-### F-062-1 Markdown: Preview | Source (icon toggle below 400 dp); Mermaid shown as code
+### F-062-1 Markdown: Preview | Source (icon toggle below 400 dp); Source shows the fence, Preview draws the Mermaid block with its own Preview | Source switch
 
 - Stories: US-062 | Screens: SC-31 | Owner: b14-preview | Presets: phone, tablet-landscape
 1. Open route #/file/p-atlas-web/UkVBRE1FLm1k (deep link, same as a notification or shortcut)
-2. Tap "Source"
-3. Expect visible: "mermaid"
-4. Tap "Preview"
-5. Expect visible: "mermaid"
+2. Tap "Show Source" [only: compact]
+3. Tap "Source" [only: !compact]
+4. Expect visible: "mermaid"
+5. Tap "Show Preview" [only: compact]
+6. Tap "Preview" [only: !compact]
+7. Assert: the Mermaid block is back, drawn or drawing, with its own switch (Diagram preview, Diagram source)
 
 ### F-063-1 Image viewer: fit to screen, dimensions and format
 
@@ -1855,6 +1894,124 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Open route #/settings (deep link, same as a notification or shortcut)
 4. Expect visible: "Appearance"
 5. Expect visible: "Updates" [only: listdetail]
+
+### F-CODE-T1 Code type: chat code block, tool-call snippet and preview, command blocks, diff, inline code chip and path chip are 0.85-0.90 of the body x-height and at most 0.80 of its line pitch (measured)
+
+- Stories: US-062 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, phone:fs2
+1. Do: define the measuring helper (x-height ratio and line-pitch ratio of a code element against its body reference)
+2. Do: build the chat surfaces: a fenced code block, an approval command, a tool-call snippet and preview, a diff, an inline chip and a path chip
+3. Assert: every chat code surface is inside both bands
+
+### F-CODE-T2 Code type: the code viewer, a JSON tree, a Markdown viewer code block and inline code chip, and the editor follow the same bands
+
+- Stories: US-060, US-062 | Screens: SC-31, SC-32 | Owner: b14-preview | Presets: phone, fold-book, tablet-landscape, phone:fs2
+1. Do: define the measuring helper (x-height ratio and line-pitch ratio of a code element against its body reference)
+2. Open route #/file/p-atlas-web/c3JjL2FwcC50cw (deep link, same as a notification or shortcut)
+3. Expect visible: "export function main"
+4. Assert: the code viewer (and its line numbers) is inside both bands
+5. Open route #/file/p-atlas-web/cGFja2FnZS5qc29u?mode=tree (deep link, same as a notification or shortcut)
+6. Advance the simulated clock 600 ms
+7. Assert: the JSON tree is inside both bands
+8. Open route #/file/p-atlas-web/UkVBRE1FLm1k (deep link, same as a notification or shortcut)
+9. Expect visible: "Atlas web"
+10. Assert: the Markdown code block is inside both bands, with the viewer body text as the pitch reference; an inline chip is inside both bands against its paragraph
+11. Open route #/file/p-atlas-web/c3JjL2FwcC50cw?mode=edit (deep link, same as a notification or shortcut)
+12. Advance the simulated clock 600 ms
+13. Assert: the editor text is inside both bands
+
+### F-CODE-T3 Code type negative probe: a monospace block at the body size or at 0.6 em fails the bands; 0.84 and 0.91 fail, 0.86 and 0.89 pass (boundaries); a line pitch of 0.81 fails
+
+- Stories: US-062 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Do: define the measuring helper (x-height ratio and line-pitch ratio of a code element against its body reference)
+2. Assert: the probe rejects what it should and accepts what it should
+
+### F-059-I1 File icons are the Material Icon Theme icons of the name: extension, whole file name (case-insensitive), compound extension, folder name, open folder
+
+- Stories: US-059 | Screens: SC-29 | Owner: b13-browser | Presets: phone
+1. Assert: known names resolve to the theme icon (true positives)
+2. Assert: unknown names fall back to the default file or folder icon, and names that are only in a prototype chain are not found (true negatives)
+3. Assert: every icon a lookup can return exists as vendored SVG; no vendor mark, spark or star icon is vendored; the set is large enough to be the theme, small enough to be a subset
+4. Open route #/files/p-atlas-web (deep link, same as a notification or shortcut)
+5. Expect visible: "README.md"
+6. Assert: every Explorer row carries the icon of its own name (folders: open when expanded); special states keep their glyph
+7. Assert: a file with an unknown extension in a project gets the fallback icon in the Explorer (negative)
+
+### F-059-I2 The same icon in every place a file appears: Explorer, quick open and recent files, mention picker, changes list, system file picker, breadcrumbs, chat path chips and diff heads
+
+- Stories: US-059, US-069 | Screens: SC-29, SC-30, SC-21, SC-62, SC-79, SC-12, SC-15 | Owner: b13-browser | Presets: phone
+1. Do: define the row scan: each [data-file-icon] in a root must be the icon of the longest seed file or folder name in the same row text
+2. Open route #/files/p-atlas-web (deep link, same as a notification or shortcut)
+3. Do: open quick open (Ctrl+P)
+4. Advance the simulated clock 400 ms
+5. Assert: quick open rows (recent files first) show the theme icon of each name
+6. Press key Escape
+7. Do: open the mention picker
+8. Advance the simulated clock 1000 ms
+9. Assert: mention picker rows show the theme icon of each name
+10. Press key Escape
+11. Do: open the system file picker with five files
+12. Advance the simulated clock 400 ms
+13. Assert: file picker rows: theme icons, and the unknown extension gets the fallback icon
+14. Press key Escape
+15. Open route #/session/{Fix flaky login test}/changes (deep link, same as a notification or shortcut)
+16. Advance the simulated clock 400 ms
+17. Assert: changes list rows show the theme icon
+18. Assert: chat: a diff head and a path chip open with the icon of the file, an image chip with the image icon
+19. Do: open the folder picker
+20. Advance the simulated clock 600 ms
+21. Do: enter the first folder
+22. Advance the simulated clock 600 ms
+23. Assert: breadcrumbs carry folder icons from the theme
+
+### F-059-I3 A light-theme icon variant is drawn only in the light app and the dark one only in the dark app
+
+- Stories: US-059 | Screens: SC-29 | Owner: b13-browser | Presets: phone
+1. Assert: toml icon: both svgs exist, the light one shows in the light app, the dark one in the dark app
+
+### F-062-M1 Mermaid in the Markdown viewer: a valid diagram is drawn as a preview with a Preview | Source switch and Copy; Source shows the highlighted source; nothing is fetched from the network
+
+- Stories: US-062 | Screens: SC-31 | Owner: b14-preview | Presets: phone, tablet-landscape
+1. Open route #/file/p-atlas-web/ZG9jcy9hcmNoaXRlY3R1cmUubWQ (deep link, same as a notification or shortcut)
+2. Expect visible: "Architecture"
+3. Assert: the block shows the preview (an SVG with two nodes A and B), Preview is the selected switch, the box is focusable with a name
+4. Assert: the renderer came from the app folder: every resource the page loaded is a file: URL
+5. Tap "Diagram source"
+6. Expect visible: "graph LR"
+7. Assert: Source mode hides the preview and shows the code block; the switch moved
+8. Do: stub the clipboard and press Copy
+9. Assert: Copy put the diagram source, not the picture, on the clipboard
+
+### F-062-M2 Mermaid in chat: an invalid diagram shows Source with a one-line inline error (no preview), a valid one draws, a block of another language is untouched
+
+- Stories: US-062 | Screens: SC-15, SC-31 | Owner: b09-chat-screen | Presets: phone
+1. Do: render two fenced blocks through the chat Markdown renderer
+2. Assert: the invalid block is in the error state, Source is selected, the error is one line starting "Diagram error:", the preview is hidden
+3. Assert: the valid block draws with X and Y, the js block is a plain code block (negative)
+
+### F-062-M3 Mermaid gate: more than 200 nodes, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 200 nodes is not gated
+
+- Stories: US-062 | Screens: SC-31 | Owner: b14-preview | Presets: phone
+1. Do: mount a 250-node, a 200-node and a known-slow block
+2. Assert: 250 nodes and the slow source are gated with a Show preview button and no svg; the 200-node block is not gated (boundary)
+3. Do: press Show preview on the slow block
+4. Assert: the slow block now draws
+
+### F-062-M4 Mermaid zoom and pan stay inside the box: plain wheel is left to the page, Ctrl+wheel and keys zoom, Enter opens the full-screen viewer with zoom, fit and Close; dark mode redraws
+
+- Stories: US-062 | Screens: SC-31, SC-100 | Owner: b14-preview | Presets: phone, tablet-landscape
+1. Open route #/file/p-atlas-web/ZG9jcy9hcmNoaXRlY3R1cmUubWQ (deep link, same as a notification or shortcut)
+2. Expect visible: "Architecture"
+3. Assert: a plain wheel is not captured (page scroll keeps working); Ctrl+wheel is captured and zooms in; 0 fits again
+4. Assert: the zoom is capped at 8x and never goes below fit
+5. Do: press Enter on the preview
+6. Assert: a control named "Fit to screen" is visible
+7. Assert: a control named "Zoom in" is visible
+8. Tap "Zoom in"
+9. Assert: the full-screen viewer drew the diagram and zoomed in one step; the bar has zoom out, zoom in, fit and Close only
+10. Tap "Close"
+11. Assert: the viewer is gone
+12. Do: switch the app to dark
+13. Assert: the preview was drawn again for dark: its colour variables changed
 
 ## parity
 
@@ -4314,80 +4471,142 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 4. Expect visible: "A session needs you"
 5. Assert: the lock screen shows no command text
 
+### Y-078-C1 Code theme: Settings > Appearance > Code theme opens a picker with at least 15 theme families, a live preview and the follow-app switch; a tap applies at once
 
-## Latest results (merged 2026-12-21T14:47:28.480Z)
+- Stories: US-078 | Screens: SC-39, SC-101 | Owner: b16-settings | Presets: phone, tablet-landscape
+1. Open route #/settings/appearance (deep link, same as a notification or shortcut)
+2. Expect visible: "Code theme"
+3. Tap "Code theme"
+4. Advance the simulated clock 400 ms
+5. Expect visible: "Follow app light and dark"
+6. Expect visible: "Dracula"
+7. Expect visible: "Catppuccin"
+8. Expect visible: "Tokyo Night"
+9. Expect visible: "Gruvbox"
+10. Expect visible: "Solarized"
+11. Assert: at least 15 families are listed, each with a swatch, and the preview holds highlighted code and a diff
+12. Tap "Dracula"
+13. Assert: the family is stored and follow stays on
+14. Assert: the app paints the Dracula background and keyword colour in the code tokens, and the preview names the theme
+15. Tap "Follow app light and dark"
+16. Expect visible: "Light themes"
+17. Expect visible: "Dark themes"
+18. Assert: off: every variant is listed once (40), light ones first
 
-- Runs: 789, pass 789, fail 0. Stories all green: 141 of 141 with a run.
-- Checks with no run in any report: 4 (listed as not run below).
+### Y-078-C2 Code theme pairing: a family paints its light variant in a light app and its dark variant in a dark app; a one-mode family and a fixed variant keep their look in both
+
+- Stories: US-078 | Screens: SC-101 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Assert: follow: GitHub light/dark, Catppuccin latte/mocha; Dracula (dark only) stays dark in a light app (true positives and negatives)
+2. Assert: setFamily then switching the app theme repaints; setVariant fixes the variant; setFollow(true) goes back to the pair
+
+### Y-078-C3 Every listed code theme loads: 40 variants of 16 families apply their 11 syntax colours, background and diff tints in the light and the dark app
+
+- Stories: US-078 | Screens: SC-101 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Assert: each variant is complete and applies all its colours
+2. Assert: a name that is not a variant changes nothing (negative)
+
+### Y-078-C4 Code theme contrast: every colour of every variant reaches 4.5:1 on its background; the colours that were moved are recorded with their original value; the check itself fails a 4.48:1 colour
+
+- Stories: US-078 | Screens: SC-101 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Assert: all 40 variants: text and the ten syntax roles at least 4.5:1 on the background, and text at least 4.5:1 on the diff tints
+2. Assert: the default look (tokens.css: VS Code Light+ and Dark+) also reaches 4.5:1 in both app modes
+3. Assert: negative control and boundaries: #777 on white is 4.48 and fails, #767676 is 4.54 and passes, the ratio is symmetric, black on white is 21
+
+### Y-078-C5 Code theme in the code viewer: it paints the viewer, diffs and chat code blocks; the viewer menu has a quick switch for coloured files and none for a spreadsheet
+
+- Stories: US-078, US-060 | Screens: SC-31, SC-101 | Owner: b14-preview | Presets: phone
+1. Assert: a rendered chat code block and diff take the Nord colours (keyword, background, added line)
+2. Open route #/file/p-atlas-web/c3JjL2FwcC50cw (deep link, same as a notification or shortcut)
+3. Expect visible: "export function main"
+4. Assert: the viewer keyword colour is the theme keyword colour
+5. Tap "More actions"
+6. Expect visible: "Code theme"
+7. Tap "Code theme"
+8. Advance the simulated clock 400 ms
+9. Expect visible: "Follow app light and dark"
+10. Tap "Done"
+11. Advance the simulated clock 300 ms
+12. Expect NOT visible: "Follow app light and dark"
+13. Open route #/file/p-atlas-web/ZGF0YS91c2Vycy5jc3Y (deep link, same as a notification or shortcut)
+14. Advance the simulated clock 400 ms
+15. Tap "More actions"
+16. Expect visible: "Copy path"
+17. Expect NOT visible: "Code theme"
+
+
+## Latest results (merged 2026-12-21T20:57:28.318Z)
+
+- Runs: 634, pass 634, fail 0. Stories all green: 141 of 141 with a run.
+- Checks with no run in any report: 0 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
 |---|---|---|---|
-| C-020-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| C-020-2 | pass | phone, tablet-landscape |  |
-| C-021-1 | pass | phone, tablet-landscape |  |
+| C-020-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| C-020-2 | pass | phone |  |
+| C-021-1 | pass | phone |  |
 | C-022-1 | pass | phone, tablet-landscape |  |
 | C-022-2 | pass | phone, tablet-landscape |  |
 | C-023-1 | pass | phone, tablet-landscape |  |
-| C-024-1 | pass | phone, tablet-landscape |  |
-| C-027-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| C-027-2 | pass | phone, tablet-landscape |  |
-| C-027-3 | pass | phone, tablet-landscape |  |
+| C-024-1 | pass | phone |  |
+| C-027-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| C-027-2 | pass | phone |  |
+| C-027-3 | pass | phone |  |
 | C-028-1 | pass | phone, tablet-landscape |  |
 | C-029-1 | pass | phone, tablet-landscape |  |
-| C-029-2 | pass | phone, tablet-landscape |  |
+| C-029-2 | pass | phone |  |
 | C-126-2 | pass | phone, tablet-landscape |  |
 | C-030-1 | pass | phone, tablet-landscape |  |
-| C-030-2 | pass | phone, tablet-landscape |  |
+| C-030-2 | pass | phone |  |
 | C-031-1 | pass | phone, tablet-landscape |  |
-| C-031-2 | pass | phone, tablet-landscape |  |
+| C-031-2 | pass | phone |  |
 | C-032-1 | pass | phone, tablet-landscape |  |
 | C-033-1 | pass | phone, tablet-landscape |  |
-| C-034-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| C-034-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | C-035-1 | pass | phone, tablet-landscape |  |
-| C-035-2 | pass | phone, tablet-landscape |  |
-| C-035-3 | pass | phone, tablet-landscape |  |
+| C-035-2 | pass | phone |  |
+| C-035-3 | pass | phone |  |
 | C-035-4 | pass | phone, tablet-landscape |  |
-| C-035-5 | pass | phone, tablet-landscape |  |
+| C-035-5 | pass | phone |  |
 | C-036-1 | pass | phone, tablet-landscape |  |
-| C-036-2 | pass | phone, tablet-landscape |  |
+| C-036-2 | pass | phone |  |
 | C-037-1 | pass | phone, tablet-landscape |  |
 | C-037-2 | pass | phone, tablet-landscape |  |
-| C-038-1 | pass | phone, tablet-landscape |  |
-| C-038-2 | pass | phone, tablet-landscape |  |
+| C-038-1 | pass | phone |  |
+| C-038-2 | pass | phone |  |
 | C-039-1 | pass | phone, tablet-landscape |  |
-| C-040-1 | pass | phone, tablet-landscape |  |
-| C-129-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| C-040-1 | pass | phone |  |
+| C-129-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | C-129-2 | pass | phone, tablet-landscape |  |
 | C-129-3 | pass | phone, tablet-landscape |  |
-| C-129-4 | pass | phone, tablet-landscape |  |
-| C-135-1 | pass | phone, tablet-landscape |  |
+| C-129-4 | pass | phone |  |
+| C-135-1 | pass | phone |  |
 | C-041-1 | pass | phone, tablet-landscape |  |
-| C-041-2 | pass | phone, tablet-landscape |  |
-| C-042-1 | pass | phone, tablet-landscape |  |
+| C-041-2 | pass | phone |  |
+| C-042-1 | pass | phone |  |
 | C-043-1 | pass | phone, tablet-landscape |  |
-| C-049-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| C-050-1 | pass | phone, tablet-landscape |  |
-| C-051-1 | pass | phone, tablet-landscape |  |
+| C-049-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| C-050-1 | pass | phone |  |
+| C-051-1 | pass | phone |  |
 | C-052-1 | pass | phone, tablet-landscape |  |
-| C-053-1 | pass | phone, tablet-landscape |  |
+| C-053-1 | pass | phone |  |
 | C-025-1 | pass | phone, tablet-landscape |  |
-| C-103-1 | pass | phone, tablet-landscape |  |
-| C-137-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| C-138-1 | pass | phone, tablet-landscape |  |
-| C-130-1 | pass | phone, tablet-landscape |  |
-| C-130-2 | pass | phone, tablet-landscape |  |
-| C-133-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| C-103-1 | pass | phone |  |
+| C-137-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| C-138-1 | pass | phone |  |
+| C-130-1 | pass | phone |  |
+| C-130-2 | pass | phone |  |
+| C-133-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | C-141-1 | pass | phone, tablet-landscape |  |
-| C-141-2 | pass | phone, tablet-landscape |  |
+| C-141-2 | pass | phone |  |
 | C-142-1 | pass | phone, tablet-landscape |  |
 | C-142-2 | pass | phone, tablet-landscape |  |
-| C-142-3 | pass | phone, tablet-landscape |  |
+| C-142-3 | pass | phone |  |
 | C-143-1 | pass | phone, tablet-landscape |  |
 | C-143-2 | pass | phone, tablet-landscape |  |
-| C-143-3 | pass | phone, tablet-landscape |  |
+| C-143-3 | pass | phone |  |
 | C-144-1 | pass | phone, tablet-landscape |  |
-| C-144-2 | pass | phone, tablet-landscape |  |
-| C-144-3 | pass | phone, tablet-landscape |  |
+| C-144-2 | pass | phone |  |
+| C-144-3 | pass | phone |  |
 | C-145-1 | pass | phone, tablet-landscape |  |
 | C-145-2 | pass | phone, tablet-landscape |  |
 | C-145-3 | pass | phone, tablet-landscape |  |
@@ -4396,280 +4615,297 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | C-148-1 | pass | phone, tablet-landscape |  |
 | C-149-1 | pass | phone, tablet-landscape |  |
 | C-148-2 | pass | phone, tablet-landscape |  |
-| X-001 | pass | phone, tablet-landscape |  |
-| X-002 | pass | phone, tablet-landscape |  |
-| X-003 | pass | phone, tablet-landscape |  |
-| X-004 | pass | phone, tablet-landscape |  |
-| X-005 | pass | phone, tablet-landscape |  |
-| X-006 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| X-001 | pass | phone |  |
+| X-002 | pass | phone |  |
+| X-003 | pass | phone |  |
+| X-004 | pass | phone |  |
+| X-005 | pass | phone |  |
+| X-006 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | X-007 | pass | phone, tablet-landscape |  |
-| X-008 | pass | phone, tablet-landscape |  |
-| X-009 | pass | phone, tablet-landscape |  |
-| X-010 | pass | phone, tablet-landscape |  |
-| X-011 | pass | phone, tablet-landscape |  |
-| X-012 | pass | phone, tablet-landscape |  |
-| X-013 | pass | phone, tablet-landscape |  |
-| X-014 | pass | phone, tablet-landscape |  |
+| X-008 | pass | phone |  |
+| X-009 | pass | phone |  |
+| X-010 | pass | phone |  |
+| X-011 | pass | phone |  |
+| X-012 | pass | phone |  |
+| X-013 | pass | phone |  |
+| X-014 | pass | phone |  |
 | X-T1 | pass | phone, tablet-landscape |  |
 | X-T2 | pass | phone, tablet-landscape |  |
-| X-T2b | pass | phone, tablet-landscape |  |
+| X-T2b | pass | phone |  |
 | X-T3 | pass | phone, tablet-landscape |  |
-| X-T4 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| X-T4 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | X-T5 | pass | phone, tablet-landscape |  |
 | X-V | pass | phone, tablet-landscape |  |
-| X-W1 | pass | phone, tablet-landscape |  |
-| X-W2 | pass | phone, tablet-landscape |  |
+| X-W1 | pass | phone |  |
+| X-W2 | pass | phone |  |
 | X-W3 | pass | phone, tablet-landscape |  |
-| X-X | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| X-SC86 | pass | phone, tablet-landscape |  |
-| F-059-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| F-141-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| F-141-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| F-059-2 | pass | phone, tablet-landscape |  |
+| X-X | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| X-SC86 | pass | phone |  |
+| F-059-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| F-141-1 | pass | phone, tablet-landscape |  |
+| F-141-2 | pass | phone, tablet-landscape |  |
+| F-059-2 | pass | phone |  |
 | F-059-3 | pass | phone, tablet-landscape |  |
-| F-059-4 | pass | phone, tablet-landscape |  |
-| F-060-1 | pass | phone, tablet-landscape |  |
+| F-059-4 | pass | phone |  |
+| F-060-1 | pass | phone |  |
 | F-061-1 | pass | phone, tablet-landscape |  |
 | F-062-1 | pass | phone, tablet-landscape |  |
 | F-063-1 | pass | phone, tablet-landscape |  |
 | F-064-1 | pass | phone, tablet-landscape |  |
-| F-064-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| F-065-1 | pass | phone, tablet-landscape |  |
+| F-064-2 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| F-065-1 | pass | phone |  |
 | F-066-1 | pass | phone, tablet-landscape |  |
 | F-067-1 | pass | phone, tablet-landscape |  |
 | F-068-1 | pass | phone, tablet-landscape |  |
 | F-069-1 | pass | phone, tablet-landscape |  |
 | F-070-1 | pass | phone, tablet-landscape |  |
 | F-083-1 | pass | phone, tablet-landscape |  |
-| F-083-2 | pass | phone, tablet-landscape |  |
+| F-083-2 | pass | phone |  |
 | F-084-1 | pass | phone, tablet-landscape |  |
 | F-085-1 | pass | phone, tablet-landscape |  |
-| F-086-1 | pass | phone, tablet-landscape |  |
+| F-086-1 | pass | phone |  |
 | F-087-1 | pass | phone, tablet-landscape |  |
 | F-088-1 | pass | phone, tablet-landscape |  |
 | F-089-1 | pass | phone, tablet-landscape |  |
 | F-090-1 | pass | phone, tablet-landscape |  |
-| F-090-2 | pass | phone, tablet-landscape |  |
-| F-091-1 | pass | phone, tablet-landscape |  |
+| F-090-2 | pass | phone |  |
+| F-091-1 | pass | phone |  |
 | F-092-1 | pass | phone, tablet-landscape |  |
-| F-092-2 | pass | phone, tablet-landscape |  |
-| F-114-1 | pass | phone, tablet-landscape |  |
-| F-115-1 | pass | phone, tablet-landscape |  |
-| F-116-1 | pass | phone, tablet-landscape |  |
-| F-117-1 | pass | phone, tablet-landscape |  |
-| F-HEIF-1 | pass | phone, tablet-landscape |  |
+| F-092-2 | pass | phone |  |
+| F-114-1 | pass | phone |  |
+| F-115-1 | pass | phone |  |
+| F-116-1 | pass | phone |  |
+| F-117-1 | pass | phone |  |
+| F-HEIF-1 | pass | phone |  |
 | F-125-1 | pass | phone, tablet-landscape |  |
-| P-cmd-refresh | pass | phone, tablet-landscape |  |
+| P-cmd-refresh | pass | phone |  |
 | P-cmd-newSession | pass | phone, tablet-landscape |  |
 | P-cmd-newSessionIn | pass | phone, tablet-landscape |  |
-| P-cmd-open | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| P-cmd-open | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | P-cmd-moveHere | pass | phone, tablet-landscape |  |
-| P-cmd-moveHere-hidden | pass | phone, tablet-landscape |  |
+| P-cmd-moveHere-hidden | pass | phone |  |
 | P-cmd-moveToFolder | pass | phone, tablet-landscape |  |
 | P-cmd-attach | pass | phone, tablet-landscape |  |
 | P-cmd-rename | pass | phone, tablet-landscape |  |
-| P-cmd-rename-empty | pass | phone, tablet-landscape |  |
+| P-cmd-rename-empty | pass | phone |  |
 | P-cmd-moveToGroup | pass | phone, tablet-landscape |  |
-| P-cmd-ungroup | pass | phone, tablet-landscape |  |
+| P-cmd-ungroup | pass | phone |  |
 | P-cmd-newGroup | pass | phone, tablet-landscape |  |
 | P-cmd-renameAlias | pass | phone, tablet-landscape |  |
-| P-cmd-resetAlias | pass | phone, tablet-landscape |  |
-| P-cmd-groupByFolder | pass | phone, tablet-landscape |  |
-| P-cmd-groupByCustom | pass | phone, tablet-landscape |  |
-| P-cmd-renameGroup | pass | phone, tablet-landscape |  |
-| P-cmd-deleteGroup | pass | phone, tablet-landscape |  |
+| P-cmd-resetAlias | pass | phone |  |
+| P-cmd-groupByFolder | pass | phone |  |
+| P-cmd-groupByCustom | pass | phone |  |
+| P-cmd-renameGroup | pass | phone |  |
+| P-cmd-deleteGroup | pass | phone |  |
 | P-cmd-stop | pass | phone, tablet-landscape |  |
 | P-cmd-kill | pass | phone, tablet-landscape |  |
-| P-cmd-kill-focus | pass | phone, tablet-landscape |  |
-| P-cmd-respawn | pass | phone, tablet-landscape |  |
+| P-cmd-kill-focus | pass | phone |  |
+| P-cmd-respawn | pass | phone |  |
 | P-cmd-remove | pass | phone, tablet-landscape |  |
-| P-cmd-remove-disabled | pass | phone, tablet-landscape |  |
-| P-cmd-remove-worktree | pass | phone, tablet-landscape |  |
+| P-cmd-remove-disabled | pass | phone |  |
+| P-cmd-remove-worktree | pass | phone |  |
 | P-cmd-deletePermanently | pass | phone, tablet-landscape |  |
-| P-cmd-deletePermanently-refuse | pass | phone, tablet-landscape |  |
+| P-cmd-deletePermanently-refuse | pass | phone |  |
 | P-cmd-restoreDeleted | pass | phone, tablet-landscape |  |
 | P-cmd-archive | pass | phone, tablet-landscape |  |
 | P-cmd-unarchive | pass | phone, tablet-landscape |  |
 | P-cmd-logs | pass | phone, tablet-landscape |  |
-| P-cmd-logs-hidden | pass | phone, tablet-landscape |  |
-| P-cmd-copyId | pass | phone, tablet-landscape |  |
-| P-cmd-copyTitle | pass | phone, tablet-landscape |  |
-| P-cmd-copyPath | pass | phone, tablet-landscape |  |
-| P-cmd-openAgentView | pass | phone, tablet-landscape |  |
+| P-cmd-logs-hidden | pass | phone |  |
+| P-cmd-copyId | pass | phone |  |
+| P-cmd-copyTitle | pass | phone |  |
+| P-cmd-copyPath | pass | phone |  |
+| P-cmd-openAgentView | pass | phone |  |
 | P-cmd-openSettings | pass | phone, tablet-landscape |  |
 | P-cmd-search | pass | phone, tablet-landscape |  |
-| P-cmd-search-limit | pass | phone, tablet-landscape |  |
-| P-cmd-clearSearch | pass | phone, tablet-landscape |  |
+| P-cmd-search-limit | pass | phone |  |
+| P-cmd-clearSearch | pass | phone |  |
 | P-cmd-sort | pass | phone, tablet-landscape |  |
-| P-cmd-expandCollapse-projects | pass | phone, tablet-landscape |  |
-| P-cmd-expandCollapse-sections | pass | phone, tablet-landscape |  |
-| P-cmd-group-stop | pass | phone, tablet-landscape |  |
-| P-cmd-group-kill | pass | phone, tablet-landscape |  |
-| P-cmd-group-archive | pass | phone, tablet-landscape |  |
-| P-cmd-group-unarchive | pass | phone, tablet-landscape |  |
-| P-cmd-group-remove | pass | phone, tablet-landscape |  |
-| P-cmd-group-removeArchived | pass | phone, tablet-landscape |  |
-| P-cmd-group-delete | pass | phone, tablet-landscape |  |
-| P-cmd-group-moveHere | pass | phone, tablet-landscape |  |
-| P-cmd-group-moveToFolder | pass | phone, tablet-landscape |  |
+| P-cmd-expandCollapse-projects | pass | phone |  |
+| P-cmd-expandCollapse-sections | pass | phone |  |
+| P-cmd-group-stop | pass | phone |  |
+| P-cmd-group-kill | pass | phone |  |
+| P-cmd-group-archive | pass | phone |  |
+| P-cmd-group-unarchive | pass | phone |  |
+| P-cmd-group-remove | pass | phone |  |
+| P-cmd-group-removeArchived | pass | phone |  |
+| P-cmd-group-delete | pass | phone |  |
+| P-cmd-group-moveHere | pass | phone |  |
+| P-cmd-group-moveToFolder | pass | phone |  |
 | P-view-projects | pass | phone, tablet-landscape |  |
 | P-view-background | pass | phone, tablet-landscape |  |
 | P-view-archived | pass | phone, tablet-landscape |  |
-| P-view-search | pass | phone, tablet-landscape |  |
-| P-welcome-project | pass | phone, tablet-landscape |  |
+| P-view-search | pass | phone |  |
+| P-welcome-project | pass | phone |  |
 | P-set-archiveAfterDays | pass | phone, tablet-landscape |  |
-| P-set-notify | pass | phone, tablet-landscape |  |
-| P-set-claudePath | pass | phone, tablet-landscape |  |
-| P-set-addPreviousFolder | pass | phone, tablet-landscape |  |
-| P-set-groupBy | pass | phone, tablet-landscape |  |
-| P-set-sortBy | pass | phone, tablet-landscape |  |
-| P-set-trust | pass | phone, tablet-landscape |  |
-| P-omitted-listed | pass | phone, tablet-landscape |  |
-| P-model-states | pass | phone, tablet-landscape |  |
-| P-colour-waiting | pass | phone, tablet-landscape |  |
-| P-129-swipe | pass | phone, tablet-landscape |  |
-| P-beh-oneRow | pass | phone, tablet-landscape |  |
-| P-beh-removeUseCancels | pass | phone, tablet-landscape |  |
-| P-beh-removeBoundary | pass | phone, tablet-landscape |  |
-| P-beh-move-workingRefused | pass | phone, tablet-landscape |  |
-| P-beh-archive-unarchive-ungrouped | pass | phone, tablet-landscape |  |
-| P-130-archivedMenu | pass | phone, tablet-landscape |  |
-| P-131-sectionMenu | pass | phone, tablet-landscape |  |
-| P-132-icons | pass | phone, tablet-landscape |  |
-| P-134-deleteAll | pass | phone, tablet-landscape |  |
-| P-137-brand | pass | phone, tablet-landscape |  |
-| IS-01 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| IS-01b | pass | phone, tablet-landscape |  |
-| IS-02 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| IS-02b | pass | phone, tablet-landscape |  |
-| IS-02c | pass | phone, tablet-landscape |  |
-| IS-02d | pass | phone, tablet-landscape |  |
+| P-set-notify | pass | phone |  |
+| P-set-claudePath | pass | phone |  |
+| P-set-addPreviousFolder | pass | phone |  |
+| P-set-groupBy | pass | phone |  |
+| P-set-sortBy | pass | phone |  |
+| P-set-trust | pass | phone |  |
+| P-omitted-listed | pass | phone |  |
+| P-model-states | pass | phone |  |
+| P-colour-waiting | pass | phone |  |
+| P-129-swipe | pass | phone |  |
+| P-beh-oneRow | pass | phone |  |
+| P-beh-removeUseCancels | pass | phone |  |
+| P-beh-removeBoundary | pass | phone |  |
+| P-beh-move-workingRefused | pass | phone |  |
+| P-beh-archive-unarchive-ungrouped | pass | phone |  |
+| P-130-archivedMenu | pass | phone |  |
+| P-131-sectionMenu | pass | phone |  |
+| P-132-icons | pass | phone |  |
+| P-134-deleteAll | pass | phone |  |
+| P-137-brand | pass | phone |  |
+| IS-01 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| IS-01b | pass | phone |  |
+| IS-02 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| IS-02b | pass | phone |  |
+| IS-02c | pass | phone |  |
+| IS-02d | pass | phone |  |
 | IS-03 | pass | phone, tablet-landscape |  |
-| IS-04 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| IS-04b | pass | phone, tablet-landscape |  |
+| IS-04 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| IS-04b | pass | phone |  |
 | IS-05 | pass | phone, tablet-landscape |  |
 | IS-06 | pass | phone, tablet-landscape |  |
-| IS-07 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| IS-07 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | IS-08 | pass | phone, tablet-landscape |  |
-| IS-08b | pass | phone, tablet-landscape |  |
+| IS-08b | pass | phone |  |
 | IS-09a | pass | phone, tablet-landscape |  |
 | IS-09b | pass | phone, tablet-landscape |  |
 | IS-10 | pass | phone, tablet-landscape |  |
-| IS-10b | pass | phone, tablet-landscape |  |
-| IS-10c | pass | phone, tablet-landscape |  |
-| IS-11 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| IS-11b | pass | phone, tablet-landscape |  |
+| IS-10b | pass | phone |  |
+| IS-10c | pass | phone |  |
+| IS-11 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| IS-11b | pass | phone |  |
 | IS-12 | pass | phone, tablet-landscape |  |
-| IS-12b | pass | phone, tablet-landscape |  |
+| IS-12b | pass | phone |  |
 | IS-13 | pass | phone, tablet-landscape |  |
-| IS-13b | pass | phone, tablet-landscape |  |
-| IS-13c | pass | phone, tablet-landscape |  |
-| IS-14 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| IS-13b | pass | phone |  |
+| IS-13c | pass | phone |  |
+| IS-14 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | IS-15 | pass | phone, tablet-landscape |  |
 | IS-16 | pass | phone, tablet-landscape |  |
-| IS-16b | pass | phone, tablet-landscape |  |
+| IS-16b | pass | phone |  |
 | Y-046-1 | pass | phone, tablet-landscape |  |
 | Y-047-1 | pass | phone, tablet-landscape |  |
-| Y-044-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| Y-048-1 | pass | phone, tablet-landscape |  |
-| Y-096-1 | pass | phone, tablet-landscape |  |
-| Y-094-1 | pass | phone, tablet-landscape |  |
-| Y-016-1 | pass | phone, tablet-landscape |  |
-| Y-106-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| S-017-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| Y-044-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| Y-048-1 | pass | phone |  |
+| Y-096-1 | pass | phone |  |
+| Y-094-1 | pass | phone |  |
+| Y-016-1 | pass | phone |  |
+| Y-106-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| S-017-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | S-017-2 | pass | phone, tablet-landscape |  |
 | S-017-3 | pass | phone, tablet-landscape |  |
-| S-017-4 | pass | phone, tablet-landscape |  |
+| S-017-4 | pass | phone |  |
 | S-017-5 | pass | phone, tablet-landscape |  |
 | S-017-6 | pass | phone, tablet-landscape |  |
 | S-018-1 | pass | phone, tablet-landscape |  |
-| S-018-2 | pass | phone, tablet-landscape |  |
+| S-018-2 | pass | phone |  |
 | S-019-1 | pass | phone, tablet-landscape |  |
-| R1-001 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| R1-002 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| R1-001 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| R1-002 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | R1-003 | pass | phone, tablet-landscape |  |
 | R1-004 | pass | phone, tablet-landscape |  |
-| R1-005 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| R1-005 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | R1-006 | pass | phone, tablet-landscape |  |
-| R1-007 | pass | phone, tablet-landscape |  |
-| R1-008 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| R1-007 | pass | phone |  |
+| R1-008 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | R1-009 | pass | phone |  |
 | R1-010 | pass | phone, tablet-landscape |  |
-| R1-011 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| R1-012 | pass | phone, tablet-landscape |  |
-| R1-013 | pass | phone, tablet-landscape |  |
+| R1-011 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| R1-012 | pass | phone |  |
+| R1-013 | pass | phone |  |
 | S-135-1 | pass | phone, tablet-landscape |  |
-| S-134-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| S-134-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | S-100-1 | pass | phone, tablet-landscape |  |
-| S-cmd-isDisabled | pass | phone, tablet-landscape |  |
-| CFG-143-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-143-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-143-3 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-143-4 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-144-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-144-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-147-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-147-3 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-148-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-148-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-150-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-150-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-150-3 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-150-4 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-150-5 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-150-6 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| CFG-145-4 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| Y-010-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| S-cmd-isDisabled | pass | phone |  |
+| CFG-143-1 | pass | phone, tablet-landscape |  |
+| CFG-143-2 | pass | phone, tablet-landscape |  |
+| CFG-143-3 | pass | phone, tablet-landscape |  |
+| CFG-143-4 | pass | phone, tablet-landscape |  |
+| CFG-144-1 | pass | phone, tablet-landscape |  |
+| CFG-144-2 | pass | phone, tablet-landscape |  |
+| CFG-147-2 | pass | phone, tablet-landscape |  |
+| CFG-147-3 | pass | phone, tablet-landscape |  |
+| CFG-148-1 | pass | phone, tablet-landscape |  |
+| CFG-148-2 | pass | phone, tablet-landscape |  |
+| CFG-150-1 | pass | phone, tablet-landscape |  |
+| CFG-150-2 | pass | phone, tablet-landscape |  |
+| CFG-150-3 | pass | phone, tablet-landscape |  |
+| CFG-150-4 | pass | phone, tablet-landscape |  |
+| CFG-150-5 | pass | phone, tablet-landscape |  |
+| CFG-150-6 | pass | phone, tablet-landscape |  |
+| CFG-145-4 | pass | phone, tablet-landscape |  |
+| Y-010-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | Y-001-1 | pass | phone, tablet-landscape |  |
-| Y-001-2 | pass | phone, tablet-landscape |  |
-| Y-001-3 | pass | phone, tablet-landscape |  |
-| Y-008-1 | pass | phone, tablet-landscape |  |
+| Y-001-2 | pass | phone |  |
+| Y-001-3 | pass | phone |  |
+| Y-008-1 | pass | phone |  |
 | Y-002-1 | pass | phone, tablet-landscape |  |
 | Y-003-1 | pass | phone, tablet-landscape |  |
 | Y-005-1 | pass | phone, tablet-landscape |  |
-| Y-005-2 | pass | phone, tablet-landscape |  |
+| Y-005-2 | pass | phone |  |
 | Y-004-1 | pass | phone, tablet-landscape |  |
 | Y-006-1 | pass | phone, tablet-landscape |  |
 | Y-007-1 | pass | phone, tablet-landscape |  |
-| Y-007-2 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| Y-007-2 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | Y-009-1 | pass | phone, tablet-landscape |  |
-| Y-009-2 | pass | phone, tablet-landscape |  |
+| Y-009-2 | pass | phone |  |
 | Y-011-1 | pass | phone, tablet-landscape |  |
 | Y-012-1 | pass | phone, tablet-landscape |  |
 | Y-013-1 | pass | phone, tablet-landscape |  |
 | Y-014-1 | pass | phone, tablet-landscape |  |
-| Y-014-2 | pass | phone, tablet-landscape |  |
-| Y-111-1 | pass | phone, tablet-landscape |  |
+| Y-014-2 | pass | phone |  |
+| Y-111-1 | pass | phone |  |
 | Y-042-1 | pass | phone, tablet-landscape |  |
-| Y-042-2 | pass | phone, tablet-landscape |  |
+| Y-042-2 | pass | phone |  |
 | Y-055-1 | pass | phone, tablet-landscape |  |
-| Y-057-1 | pass | phone, tablet-landscape |  |
-| Y-057-2 | not run |  |  |
+| Y-057-1 | pass | phone |  |
+| Y-057-2 | pass | phone |  |
 | Y-058-1 | pass | phone, tablet-landscape |  |
-| Y-078-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| Y-078-2 | pass | phone, tablet-landscape |  |
-| Y-071-1 | pass | phone, tablet-landscape |  |
-| Y-072-1 | pass | phone, tablet-landscape |  |
+| Y-078-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| Y-078-2 | pass | phone |  |
+| Y-071-1 | pass | phone |  |
+| Y-072-1 | pass | phone |  |
 | Y-073-1 | pass | phone, tablet-landscape |  |
 | Y-074-1 | pass | phone, tablet-landscape |  |
-| Y-079-1 | not run |  |  |
-| Y-080-1 | pass | phone, tablet-landscape |  |
+| Y-079-1 | pass | phone, tablet-landscape |  |
+| Y-080-1 | pass | phone |  |
 | Y-081-1 | pass | phone, tablet-landscape |  |
 | Y-082-1 | pass | phone, tablet-landscape |  |
-| Y-105-1 | pass | phone, tablet-landscape |  |
-| Y-109-1 | pass | phone, tablet-landscape |  |
+| Y-105-1 | pass | phone |  |
+| Y-109-1 | pass | phone |  |
 | Y-113-1 | pass | phone, tablet-landscape |  |
 | Y-104-1 | pass | phone, tablet-landscape |  |
-| Y-126-1 | not run |  |  |
+| Y-126-1 | pass | phone, tablet-landscape |  |
 | Y-126-2 | pass | phone, tablet-landscape |  |
 | Y-132-1 | pass | phone, tablet-landscape |  |
-| Y-131-1 | pass | phone, tablet-landscape |  |
-| Y-043-1 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
-| Y-043-2 | pass | phone, tablet-landscape |  |
-| Y-043-3 | pass | phone, tablet-landscape |  |
+| Y-131-1 | pass | phone |  |
+| Y-043-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| Y-043-2 | pass | phone |  |
+| Y-043-3 | pass | phone |  |
 | Y-040-1 | pass | phone, tablet-landscape |  |
-| Y-077-1 | not run |  |  |
+| Y-077-1 | pass | phone |  |
 | Y-083-1 | pass | phone, tablet-landscape |  |
+| F-CODE-T1 | pass | phone, fold-book, tablet-landscape, phone:fs2 |  |
+| F-CODE-T2 | pass | phone, fold-book, tablet-landscape, phone:fs2 |  |
+| F-CODE-T3 | pass | phone |  |
+| C-041-T1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-portrait, tablet-landscape, split |  |
+| C-041-T2 | pass | phone, tablet-landscape |  |
+| F-059-I1 | pass | phone |  |
+| F-059-I2 | pass | phone |  |
+| F-059-I3 | pass | phone |  |
+| Y-078-C1 | pass | phone, tablet-landscape |  |
+| Y-078-C2 | pass | phone |  |
+| Y-078-C3 | pass | phone |  |
+| Y-078-C4 | pass | phone |  |
+| Y-078-C5 | pass | phone |  |
+| F-062-M1 | pass | phone, tablet-landscape |  |
+| F-062-M2 | pass | phone |  |
+| F-062-M3 | pass | phone |  |
+| F-062-M4 | pass | phone, tablet-landscape |  |
 
 ## Residual failures (0 checks)
 

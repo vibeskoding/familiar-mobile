@@ -66,11 +66,11 @@ module.exports = [
   // ---- redesign addenda T (command menu, context, compact, response actions), V (pickers), W (rail, working line, controls), X (no FAB)
   C('X-T1', A, 'T1 Command menu: a centred popup picker with a pinned filter and the seven sections; no login rows', ['US-032', 'US-033'], ['SC-22', 'SC-87', 'SC-86'], 'N', [
     ['go', '#/session/{Fix flaky login test}/chat'], ['type', 'field:Message', '/', { append: true }], ['adv', 600],
-    V('field:Filter commands'), ['see', 'Context'], ['see', 'Session'], ['see', 'Model'], ['see', 'Customize'], ['see', 'Account'], ['see', 'Support'],
+    V('field:Search commands'), ['see', 'Context'], ['see', 'Session'], ['see', 'Model'], ['see', 'Customize'], ['see', 'Account'], ['see', 'Support'],
     ['see', 'Compact conversation'], ['see', 'Rewind'], ['see', 'Bookmarks'], ['see', 'Export session'], ['see', 'Sign-in is managed by'],
     ['notsee', 'Sign out'], ['notsee', 'Switch account'], ['notsee', 'Log in'],
     ['assert', 'the menu is a modal popup, at most 520 dp wide, one scroller, rows one line', (Fam, a, X) => { const m = X.modalRoot(); if (!m) return 'no modal'; const w = m.getBoundingClientRect().width / (Fam.device.scale() || 1); return w <= 540 || 'width ' + Math.round(w); }],
-    ['type', 'field:Filter commands', 'compact'], ['see', 'Compact conversation'], ['notsee', 'Bookmarks'], ['press', 'Escape'], ['assert', 'Escape closed it', (Fam, a, X) => !X.modalRoot() || 'still open']]),
+    ['type', 'field:Search commands', 'compact'], ['see', 'Compact conversation'], ['notsee', 'Bookmarks'], ['press', 'Escape'], ['assert', 'Escape closed it', (Fam, a, X) => !X.modalRoot() || 'still open']]),
   C('X-T2', A, 'T2 Context ring: name "Context n % used", popover with tokens, the context window and Compact now; colours by threshold', ['US-023', 'US-145'], ['SC-88', 'SC-15'], 'N', [
     ['go', '#/session/{Fix flaky login test}/chat'],
     ['assert', 'a ring named Context 62 % used exists', (Fam, a, X) => { const e = Array.from(document.querySelectorAll('#fam-app [aria-label]')).find((x) => /context\s*62\s*% used/i.test(x.getAttribute('aria-label')) && X.isVisible(x)); return !!e || 'no ring named Context 62 % used'; }],

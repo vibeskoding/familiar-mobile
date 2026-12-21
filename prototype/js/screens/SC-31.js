@@ -9,6 +9,7 @@
 
   const PREFS_PATH = 'ui.SC-31.prefs'; // {[ownerId:path]: {view, wrap, original, zoom}}
   const CACHE_PATH = 'ui.SC-31.cache'; // {[ownerId:path]: {record, at}}: previews that stay readable offline (RD-08)
+  const CODE_COLOURED = Object.freeze(['code', 'diff', 'log', 'markdown', 'json', 'yaml', 'toml', 'xml', 'html', 'svg', 'notebook']); // families drawn with the code palette: the menu offers the code theme
   const WRAPPABLE = Object.freeze(['text', 'code', 'log', 'diff']); // US-061: files shown as lines of text
   const STRUCTURED = Object.freeze(['json', 'yaml', 'toml', 'xml']); // files whose Source view is pretty-printed
   const ZOOM = Object.freeze({ min: 0.75, max: 2, step: 0.125, initial: 1 });
@@ -284,7 +285,9 @@
         if (!r.protected && WRAPPABLE.indexOf(primary().detection.family) >= 0) menu.push({ label: 'Wrap lines', icon: 'word-wrap', checked: Boolean(prefs().wrap), onClick: toggleWrap });
         menu.push({ label: 'Copy path', icon: 'copy', onClick: copyPath }, { label: 'Mention in chat', icon: 'mention', onClick: mention });
         if (!r.protected && STRUCTURED.indexOf(primary().detection.family) >= 0) menu.push({ label: prefs().original ? 'Show formatted' : 'Show original', icon: 'file-code', onClick: () => toggleOriginal() });
-        menu.push({ label: 'Find in file', icon: 'search', onClick: () => openFind() }, { label: 'Details', icon: 'info', onClick: showDetails });
+        menu.push({ label: 'Find in file', icon: 'search', onClick: () => openFind() });
+        if (!r.protected && CODE_COLOURED.indexOf(primary().detection.family) >= 0) menu.push({ label: 'Code theme', icon: 'code', value: Fam.lib.system.codeTheme.label(), onClick: () => Fam.ui.open('SC-101') });
+        menu.push({ label: 'Details', icon: 'info', onClick: showDetails });
         const list = [];
         if (caps.editable) list.push({ icon: 'edit', label: 'Edit', onClick: () => ops().openEditor(ctx.entry, params.ownerId, r, caps.target) });
         list.push({ icon: 'kebab-vertical', label: 'More actions', menu });

@@ -123,7 +123,7 @@ module.exports = [
     ['tap', '=Undo'], ['assert', 'Undo brought the exchanges back', (Fam) => Fam.lib.chat.sideQuestion.list('s05').length === 7 || Fam.lib.chat.sideQuestion.list('s05').length]]),
   C('OF2-6', A, 'Owner feedback 2026-12-22 #2: the Command menu has a Side question row, and "btw <question>" in its filter asks at once', [], ['SC-22', 'SC-99'], OF, [
     chat('Update README badges'), ['tap', 'Commands'], ['see', 'Side question'],
-    ['type', 'field:Filter commands', 'btw which command ran last?'], ['see', 'Ask: which command ran last?'], ['see', 'Not added to the conversation'],
+    ['type', 'field:Search commands', 'btw which command ran last?'], ['see', 'Ask: which command ran last?'], ['see', 'Not added to the conversation'],
     ['press', 'Enter'], ['see', 'which command ran last?'], ['adv', 1600], ['see', 'No command has run in this session yet.']]),
   C('OF2-7', A, 'Owner feedback 2026-12-22 #2: limits and hostile text: empty and 2,001 characters are refused, 2,000 are accepted; HTML and bidi text is shown as text', [], ['SC-99'], 'N', [
     chat('Update README badges'),

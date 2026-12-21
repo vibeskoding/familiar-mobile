@@ -35,7 +35,7 @@ button.chat14-row__main:focus, .chat14-switch:focus { outline: none; }
 .chat14-row__title { font-size: var(--fam-text-md); overflow-wrap: anywhere; }
 .chat14-row__hint { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
 .chat14-row__trail { display: inline-flex; align-items: center; gap: var(--fam-space-2); flex: none; }
-.chat14-cmd { font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); overflow-wrap: anywhere; }
+.chat14-cmd { font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); overflow-wrap: anywhere; }
 .chat14-value { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); text-align: right; overflow-wrap: anywhere; max-width: 60vw; }
 
 .chat14-dot { display: inline-block; flex: none; width: var(--chat14-dot); height: var(--chat14-dot); border-radius: 50%; background: var(--fam-fg-muted); }

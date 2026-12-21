@@ -34,20 +34,24 @@
     ArrowRight: 'right', Home: 'home', End: 'end', PageUp: 'pgup', PageDown: 'pgdn', Delete: 'delete',
   };
 
+  // The key row keeps the keys used all the time and always fits one row without scrolling (8 cells at 360 dp, no icons). The rest
+  // lives in the app bar's more menu (MENU_KEYS), so the terminal view shows at most the Back, Terminal and Files icons plus one overflow.
   const EXTRA_KEYS = [
     { id: 'esc', label: 'Esc', name: 'Escape' },
     { id: 'tab', label: 'Tab', name: 'Tab' },
+    { id: 'shift-tab', label: '\u21E7Tab', name: 'Shift Tab' },
     { id: 'ctrl', label: 'Ctrl', name: 'Control, applies to the next key', sticky: true },
-    { id: 'up', label: '↑', name: 'Up arrow' },
-    { id: 'down', label: '↓', name: 'Down arrow' },
-    { id: 'left', label: '←', name: 'Left arrow' },
-    { id: 'right', label: '→', name: 'Right arrow' },
-    { id: 'shift-tab', label: 'Shift+Tab', name: 'Shift Tab' },
-    { id: 'pgup', label: 'PgUp', name: 'Page up' },
-    { id: 'pgdn', label: 'PgDn', name: 'Page down' },
-    { id: 'paste', label: 'Paste', name: 'Paste sample text', paste: true },
-    { id: 'zoom-out', icon: 'zoom-out', name: 'Smaller text', zoom: -1 },
-    { id: 'zoom-in', icon: 'zoom-in', name: 'Larger text', zoom: 1 },
+    { id: 'up', label: '\u2191', name: 'Up arrow' },
+    { id: 'down', label: '\u2193', name: 'Down arrow' },
+    { id: 'left', label: '\u2190', name: 'Left arrow' },
+    { id: 'right', label: '\u2192', name: 'Right arrow' },
+  ];
+  const MENU_KEYS = [
+    { id: 'paste', label: 'Paste', icon: 'paste', paste: true },
+    { id: 'pgup', label: 'Page up', icon: 'page-up' },
+    { id: 'pgdn', label: 'Page down', icon: 'page-down' },
+    { id: 'zoom-in', label: 'Larger text', icon: 'zoom-in', shortcut: 'Ctrl+=', zoom: 1 },
+    { id: 'zoom-out', label: 'Smaller text', icon: 'zoom-out', shortcut: 'Ctrl+-', zoom: -1 },
   ];
 
   const lib = () => Fam.lib.chat;
@@ -510,15 +514,19 @@
 
       // ---- extra keys
       EXTRA_KEYS.forEach((def) => {
-        const btn = def.icon
-          ? Fam.ui.iconButton({ icon: def.icon, label: def.name, onClick: () => pressExtraKey(def) })
-          : h('button', { type: 'button', class: 'fam-btn fam-btn--tonal sc16-key', 'aria-label': def.name, on: { click: () => pressExtraKey(def) } }, h('span', { class: 'fam-btn__label' }, def.label));
+        const btn = h('button', { type: 'button', class: 'fam-btn fam-btn--tonal sc16-key', 'aria-label': def.name, on: { click: () => pressExtraKey(def) } }, h('span', { class: 'fam-btn__label' }, def.label));
         btn.dataset.key = def.id;
         if (def.sticky) btn.setAttribute('aria-pressed', 'false');
         keys.append(btn);
       });
       // Keeps focus (and the soft keyboard) where it is when a key is tapped.
       ctx.listen(keys, 'pointerdown', (e) => e.preventDefault());
+
+      // The keys moved out of the row, as items of the app bar's more menu (chat-05 puts them above its own items).
+      const menuItems = () => MENU_KEYS.map((def) => ({
+        label: def.label, icon: def.icon, shortcut: def.shortcut, disabled: !live(),
+        onClick: () => { pressExtraKey(def); if (live()) focusTerminal(); },
+      }));
 
       // ---- panels (loading, error, offline) and the live mode
       function panelFor(mode, session, computer) {
@@ -581,7 +589,7 @@
       function describeBar() {
         const { session, computer } = inputsOf();
         if (session && lib().sessionHeader) {
-          if (!state.sharedBar) { state.sharedBar = true; lib().sessionHeader(ctx, { sessionId: session.id, active: 'terminal' }); }
+          if (!state.sharedBar) { state.sharedBar = true; lib().sessionHeader(ctx, { sessionId: session.id, active: 'terminal', menuItems, menuLabel: 'Terminal options' }); }
           return;
         }
         ctx.setTitle('Terminal');

@@ -263,7 +263,7 @@
   // ---- leading row icons (owner request, redesign-brief section 22) ----
   // Semantic row key -> codicon. Names not vendored yet fall back to the closest vendored icon.
   const ROW_ICONS = Object.freeze({
-    appearance: 'paintcan', sessions: 'comment-discussion', background: 'plug', notifications: 'bell', privacy: 'shield',
+    appearance: 'paintcan', codeTheme: 'code', sessions: 'comment-discussion', background: 'plug', notifications: 'bell', privacy: 'shield',
     keyboard: 'keyboard', updates: 'cloud-download', storage: 'database', language: 'globe', about: 'info',
     diagnostics: 'pulse', licences: 'law', connectionHealth: 'radio-tower', computers: 'vm', appLock: 'lock',
     clearCopied: 'clippy', enterSends: 'newline', sort: 'sort-precedence', groupBy: 'list-tree', archive: 'archive',

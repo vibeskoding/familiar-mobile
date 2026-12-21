@@ -540,7 +540,7 @@
       Fam.clear(view.context);
       items.forEach((item) => {
         view.context.append(Fam.ui.chip({
-          label: Fam.text.safe(Fam.path.basename(item.path)), icon: 'file-media', removable: true,
+          label: Fam.text.safe(Fam.path.basename(item.path)), fileName: Fam.path.basename(item.path), removable: true,
           onRemove: () => Fam.store.removeById(paths.context, item.id),
         }));
       });

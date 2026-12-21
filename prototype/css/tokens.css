@@ -22,6 +22,13 @@
   --fam-text-xl: calc(20px * min(var(--fam-font-scale, 1), 1.5));
   --fam-text-2xl: calc(24px * min(var(--fam-font-scale, 1), 1.5));
   --fam-leading: 1.35;
+  /* Code text is smaller than body text on every code surface (owner rule 2026-12-22): x-height 0.85-0.90 of the body's, line pitch at most 0.80 of the body's.
+     --fam-code-em is measured from the real fonts at boot (system-15 calibrateType); 0.875 is the value before that. Blocks size from the 1rem body, inline
+     chips from their own parent (1em). */
+  --fam-body-leading: 1.5;
+  --fam-code-em: 0.875;
+  --fam-code-fs: calc(1rem * var(--fam-code-em));
+  --fam-code-lh: calc(var(--fam-body-leading) * 0.78 / var(--fam-code-em));
 
   --fam-radius-s: 8px;
   --fam-radius-m: 8px;
@@ -121,10 +128,10 @@
   --fam-code-keyword: #0000ff;
   --fam-code-control: #af00db;
   --fam-code-string: #a31515;
-  --fam-code-number: #098658;
+  --fam-code-number: #087e53;
   --fam-code-comment: #008000;
   --fam-code-function: #795e26;
-  --fam-code-type: #267f99;
+  --fam-code-type: #247790;
   --fam-code-variable: #001080;
   --fam-code-tag: #800000;
   --fam-code-attribute: #e50000;

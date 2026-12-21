@@ -67,42 +67,56 @@
     return wrap;
   };
 
-  // File and folder icons: Material Icon Theme (MIT), a vendored subset (file-icons-data.js). Fam.icons.file(name, {folder, open, size})
-  // returns a span.fam-icon with the coloured svg; unknown names fall back to the default file or folder.
-  const FOLDER_KEYS = { src: 'src', source: 'src', docs: 'docs', doc: 'docs', documentation: 'docs', assets: 'images', images: 'images', img: 'images', icons: 'images', static: 'images', media: 'images',
-    config: 'config', '.config': 'config', configs: 'config', conf: 'config', test: 'test', tests: 'test', __tests__: 'test', spec: 'test', specs: 'test', node_modules: 'node',
-    '.git': 'git', '.github': 'github', '.vscode': 'vscode' };
-  const FILE_NAMES = { dockerfile: 'docker', 'docker-compose.yml': 'docker', 'docker-compose.yaml': 'docker', '.gitignore': 'git', '.gitattributes': 'git', '.gitmodules': 'git',
-    'package.json': 'nodejs', 'package-lock.json': 'lock', 'yarn.lock': 'lock', 'readme.md': 'readme', '.env': 'tune' };
-  const FILE_EXT = { md: 'markdown', mdx: 'markdown', html: 'html', htm: 'html', css: 'css', scss: 'css', js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', jsx: 'react',
-    tsx: 'react', json: 'json', jsonc: 'json', yml: 'yaml', yaml: 'yaml', toml: 'toml', xml: 'xml', csv: 'table', tsv: 'table', xlsx: 'table', svg: 'svg', png: 'image', jpg: 'image',
-    jpeg: 'image', gif: 'image', webp: 'image', ico: 'image', heic: 'image', tiff: 'image', pdf: 'pdf', zip: 'zip', gz: 'zip', tar: 'zip', tgz: 'zip', '7z': 'zip', lock: 'lock', env: 'tune',
-    git: 'git', py: 'python', sh: 'console', bash: 'console', zsh: 'console', log: 'log', mp3: 'audio', ogg: 'audio', wav: 'audio', mp4: 'video', mov: 'video', sqlite: 'database', db: 'database',
-    woff: 'font', woff2: 'font', ttf: 'font', txt: 'document', ini: 'settings', conf: 'settings' };
+  // File and folder icons: Material Icon Theme (MIT), the SVGs of a vendored subset (file-icons-data.js, written by tools/gen-file-icons.js from the
+  // package's own association tables). Fam.icons.file(name, {folder, open, root, size}) returns a span.fam-icon with the coloured svg; a name the
+  // theme does not know gets its default file or folder icon. Lookup order follows the theme: whole file name, then the longest extension
+  // ("a.test.ts" tries "test.ts" before "ts"), then the default. An icon with a light-theme variant draws both svgs; CSS shows the right one.
+  const lower = (name) => String(name || '').toLowerCase();
 
-  function fileIconKey(name, o) {
-    const n = String(name || '').toLowerCase();
+  function fileIconName(name, opts) {
+    const o = opts || {};
+    const data = Fam.fileIconData;
+    const n = lower(name);
     if (o.folder) {
-      const base = FOLDER_KEYS[n] ? 'folder-' + FOLDER_KEYS[n] : 'folder';
-      const key = o.open ? base + '-open' : base;
-      return Fam.fileIconData[key] ? key : (o.open ? 'folder-open' : 'folder');
+      if (o.root) return o.open ? data.defaults.rootOpen : data.defaults.root;
+      const pair = Object.prototype.hasOwnProperty.call(data.folders, n) ? data.folders[n] : null;
+      return pair ? pair[o.open ? 1 : 0] : (o.open ? data.defaults.folderOpen : data.defaults.folder);
     }
-    if (FILE_NAMES[n]) return FILE_NAMES[n];
-    if (/^\.env(\.|$)/.test(n)) return 'tune';
-    const ext = n.indexOf('.') >= 0 ? n.slice(n.lastIndexOf('.') + 1) : '';
-    return FILE_EXT[ext] || 'file';
+    if (/^\.env(\.|$)/.test(n)) return data.names['.env.local'] || data.defaults.file;
+    if (Object.prototype.hasOwnProperty.call(data.names, n)) return data.names[n];
+    const parts = n.split('.');
+    for (let i = 1; i < parts.length; i += 1) {
+      const ext = parts.slice(i).join('.');
+      if (Object.prototype.hasOwnProperty.call(data.ext, ext)) return data.ext[ext];
+    }
+    return data.defaults.file;
   }
 
-  Fam.icons.file = function file(name, opts) {
-    const o = opts || {};
-    const entry = Fam.fileIconData[fileIconKey(name, o)] || Fam.fileIconData.file;
+  function fileIconSvg(iconName, size) {
+    const entry = Fam.fileIconData.icons[iconName];
     const svg = document.createElementNS(SVG_NS, 'svg');
-    const size = o.size || DEFAULT_SIZE;
     svg.setAttribute('viewBox', entry.box);
     svg.setAttribute('width', size);
     svg.setAttribute('height', size);
+    Object.keys(entry.attrs || {}).forEach((a) => svg.setAttribute(a, entry.attrs[a]));
     svg.innerHTML = entry.markup;
-    return Fam.h('span', { class: 'fam-icon fam-fileicon', 'aria-hidden': 'true' }, svg);
+    return svg;
+  }
+
+  Fam.icons.fileIconName = fileIconName;
+  Fam.icons.file = function file(name, opts) {
+    const o = opts || {};
+    const size = o.size || DEFAULT_SIZE;
+    const iconName = fileIconName(name, o);
+    const lightName = Fam.fileIconData.light[iconName];
+    const wrap = Fam.h('span', { class: 'fam-icon fam-fileicon', 'aria-hidden': 'true', dataset: { fileIcon: iconName } });
+    if (!lightName) { wrap.append(fileIconSvg(iconName, size)); return wrap; }
+    const dark = fileIconSvg(iconName, size);
+    const bright = fileIconSvg(lightName, size);
+    dark.classList.add('fam-fileicon__dark');
+    bright.classList.add('fam-fileicon__light');
+    wrap.append(dark, bright);
+    return wrap;
   };
 
   // The familiar-vscode activity icon (media/activity.svg at 0.1.7, MIT, our own asset: round cat), drawn with currentColor.

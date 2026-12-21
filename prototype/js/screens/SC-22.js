@@ -20,7 +20,7 @@
   const MODEL_ICON = 'memory';
   const EFFORT_ICON = 'speed';
   const TERMINAL_LABEL = 'Terminal';
-  const FILTER_PLACEHOLDER = 'Filter commands\u2026';
+  const FILTER_PLACEHOLDER = 'Search commands\u2026';
   const FALLBACK_FAMILIAR_VERSION = '0.1.0';
   const FALLBACK_CLI_VERSION = '2.5.3';
   const REWIND_LIMIT = 20;

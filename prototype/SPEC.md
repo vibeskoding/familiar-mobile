@@ -826,7 +826,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     project** (only outside the current project; the list's own action, same name and rules), **Move to folder…** (same), then "Session actions…" which
     opens SC-19. Nothing else. **Add folder…** is disabled with its reason as hint when the session is not live here ("Continue the session first:
     adding a folder needs the running session."), open elsewhere ("Read-only here: this session is open elsewhere. Continue it here first.") or its
-    computer is offline. Move items are disabled with the session menu's reasons ("It is working. Move it when it is idle.").
+    computer is offline. Move items are disabled with the session menu's reasons ("It is working. Move it when it is idle."). **In the terminal view** (SC-16) the menu starts with Paste, Page up, Page down,
+    Larger text and Smaller text, then a rule, then the items above.
   - The same session app bar component serves SC-15, SC-16 and SC-17 whenever they fill main, so the toggles never move.
     Old routes `session/:id/terminal` and `session/:id/files` still land in the same states.
   - The support pane has its own 48 dp header (from 840 dp): an icon, the title, and × — nothing else.
@@ -947,8 +948,14 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   "Open Agent View in Terminal" (agent-view mode).
 - Content: **full-bleed** fake terminal: no card border, frame or rails; fake programs print plain lines; the input is one
   `›` line; hints are dim output lines, not bordered regions. Monospace, 80×24 default, resizes columns to width (a
-  "120 × 32" size badge for 1 s on resize), scrollback, extra-keys row (Esc, Tab, Ctrl, ↑ ↓ ← →, Shift+Tab, PgUp, PgDn;
-  hidden when the panel's "Hardware keyboard" toggle is on, LS-21); "Back to chat" chip when the switch was automatic.
+  "120 × 32" size badge for 1 s on resize), scrollback, **extra-keys row** (owner feedback 2026-12-22: 8 text keys that fit one row without
+  scrolling: Esc, Tab, ⇧Tab, Ctrl, ↑ ↓ ← →; 28 dp buttons in a 29 dp row with the 48 dp hit area, no icons; hidden when the panel's "Hardware
+  keyboard" toggle is on, LS-21); "Back to chat" chip when the switch was automatic.
+  **Icon budget (owner feedback 2026-12-22 "masih terlalu boros"; asserted per preset by C-041-T1): at most three icon buttons plus one overflow ⋮
+  in the terminal view's chrome at every size** (compact: Back, Terminal toggle, ⋮; medium: Back, Terminal, Files, ⋮; from 840 dp the pane header:
+  close ×, ⋮). The keys that left the row (Paste, Page up, Page down, Larger text Ctrl+=, Smaller text Ctrl+-) are the first items of that ⋮ menu
+  (from 840 dp the pane's own ⋮, named "Terminal options", holds only them); the old zoom icons and the PgUp, PgDn and Paste keys are gone from the row.
+  Extra-keys row 41 dp -> 29 dp: +12 dp of terminal in every preset that shows it at the bottom.
   Password prompt mode (US-042): when the fake output ends with "password:", the input row shows "Password mode: input
   hidden, not saved" and characters echo as nothing. Colours: `--fam-term-*`.
 - Entry: the `[>_]` toggle in the session app bar (Ctrl+`), not a tab. Route `session/:id/terminal` lands here.
@@ -1016,7 +1023,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 - **`/btw` (OF2)**: typing `btw` or `/btw` in the filter shows a top row **Side question** (hint `/btw`); with text after it ("btw which file?") the row
   reads **Ask: which file?** (hint "Not added to the conversation") and opens SC-99 with that question asked at once (Enter on the filter does the same).
 - Layout: a centred popup modal (`Fam.ui.picker`, `size: 'md'` = 520 px; width min(100 % − 32 px, 520 px); max height
-  min(70 %, 560 px)); the filter field is pinned on top ("Filter commands…", autofocus with a keyboard, none on touch); **the
+  min(70 %, 560 px)); the filter field is pinned on top ("Search commands…", DEC-145; the old text was quoted from the reference UI, autofocus with a keyboard, none on touch); **the
   list is the only scroller** (no nested scroll, no visible scrollbar). Rows are one line (32 dp, 40 dp on touch): icon ·
   label · muted hint · right-side control (a value, a switch, a slider or ›). Every row and every section header has an icon.
 - Sections and rows (each does something real in the prototype):
@@ -1298,8 +1305,17 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   git-ignored entries shown dimmed (`--fam-git-ignored`); protected files (`.env`, keys) keep the `lock` icon and never
   open (US-066).
 - Rows: 32 dp, a 16 px icon and a 14 px name on one line with an ellipsis; no size or time on the row (they live in
-  long-press / ⋮ › Details and in the preview). Icons come from `Fam.icons.file(name, {folder, open})`, the Material Icon
-  Theme (MIT), coloured by family; folders `folder` / `folder_open`. Symlinks show `file-symlink-file` + "→
+  long-press / ⋮ › Details and in the preview). Icons come from `Fam.icons.file(name, {folder, open})`, the **actual SVGs of the Material Icon
+  Theme** (MIT, `material-icon-theme` 5.41.0; owner feedback 2026-12-22: not look-alikes). The lookup is the theme's own: whole file name (lower case),
+  then the longest extension (`a.test.ts` tries `test.ts`, then `ts`), then the default file icon; folders by lower-case name with the open
+  variant when expanded (`src`, `docs`, `test(s)`, `node_modules`, `.git`, `.github`, `.vscode`, `config`, `assets`, ... 106 names), else the default
+  folder. 288 SVGs are vendored (162 extensions, 73 file names, 106 folder names; `tools/gen-file-icons.js` copies them from the package; NOTICE.md
+  1b). An icon with a light-theme variant draws both and CSS shows the one for the app theme (toml, jinja, ...). **Fallback**: an unknown name gets
+  `file`, an unknown folder `folder`. **Not vendored on purpose**: icons of AI vendors and spark or star shapes (`folder-claude`, gemini, copilot,
+  openai ...): such names fall back to the default. **State glyphs keep Material Symbols**: protected `lock`, unreadable `lock`, symlink
+  `file-symlink-file`. **Same icon everywhere a file or folder appears**: Explorer, quick open (and its recent files), mention picker, changes list,
+  system file picker, breadcrumbs (folder icons), archive contents, chat path chips, tool rows, diff heads, image chips, composer attachment chips.
+  App UI icons stay Material Symbols. Symlinks show `file-symlink-file` + "→
   ../atlas-api/shared". Row tap opens the preview; long-press = file menu (Copy path, Mention in chat, Save to phone,
   Details).
 - **Git decorations** (VS Code colour registry values, MIT; badge = a right-aligned 11 px letter in the same colour):
@@ -1338,7 +1354,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   below 400 dp. **Edit** is an app-bar icon; Save a copy and Copy path are in ⋮; the meta line is in ⋮ › Details; there is
   no bottom dock. The code palette is `--fam-code-*` (§D.1).
 - Viewers by family (from `rendering.md` §2): text/code (line numbers, `--fam-code-*` highlight, wrap toggle, find) · Markdown
-  (Preview, Source; Mermaid blocks shown as code, "Diagram preview later") · HTML (static render, scripts off,
+  (Preview, Source; ```mermaid blocks are drawn, see **Mermaid blocks** below) · HTML (static render, scripts off,
   indicator "Scripts off"; no toggle to run scripts (DEC-13); network always off) · CSV/TSV (read-only
   table with frozen header, delimiter shown; **Edit** → SC-33) · JSON (Tree, or Source with validation result
   "Valid JSON" or "Line 12: unexpected ","") · XML (Tree or Source + validation) · YAML/TOML (Tree or highlighted Source) ·
@@ -1421,8 +1437,8 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 **SC-39 · Settings · S · M1 · proto-system**
 - Stories: US-078, US-055 (channels), US-057 (background policy), US-071 (lock), US-072, US-073 (update options),
   US-082, US-105 (M3 language), US-107 (M3 beta channel), US-109 (M3 one updater), parity settings (§C.3).
-- Categories (L at E/L; one list with sub-pages at C/M): **Appearance** (theme System/Light/Dark; text size note
-  "Follows your phone's font size") · **Sessions** (sort, group by, archive after N days 0–365 with "0 = never",
+- Categories (L at E/L; one list with sub-pages at C/M): **Appearance** (theme System/Light/Dark; **Code theme** row, value = current theme, opens
+  SC-101; text size note "Follows your phone's font size") · **Sessions** (sort, group by, archive after N days 0–365 with "0 = never",
   "Ask before moving a session that is running", "Notify when a session needs you") · **Background connection**
   (While sessions run + 10 min (default) · Always · Only while the app is open; each with battery note) ·
   **Notifications** (channels list as on Android: Needs you, Finished, Failed or stopped, Connection, Background
@@ -1453,6 +1469,48 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 - Stories: US-108. Prefilled title, environment block (app version, Android level, device class), body cap 6,000
   characters with counter (P-15), "Opens the issue page in your browser; nothing is sent from the app." **Open issue
   page** (simulated: shows a toast "Would open the browser").
+
+**SC-101 · Code theme · Sh · M1 · frontend (owner feedback 2026-12-22; SC-99 is proto-chat's side question)**
+- Purpose: choose the syntax colours of the code viewer, diffs, Markdown and tree views, editors and chat code blocks (palette and rules: §D.1 "Code themes").
+  Stories: US-078 (Appearance setting), US-060 (code viewer). Entry: **Settings › Appearance › Code theme** (a row, value = the current theme) and the code
+  viewer's ⋮ › **Code theme** (shown for files drawn with the code palette: code, diff, log, Markdown, JSON/YAML/TOML/XML, HTML, SVG, notebook; none for a
+  spreadsheet, image, PDF or binary).
+- A **picker** (`Fam.ui.pickerBody`, §0.6): a centred popup modal at every size, 8 px corners, filter field "Find a theme", one-line rows, footer **Done**.
+  From the top: a **live preview** (4 lines of TypeScript and a 2-line diff, drawn by the same renderers as the app, with the theme name, its mode and a
+  note when colours were adjusted for contrast) · the switch **Follow app light and dark** (on) · the rows.
+- Rows (each with a leading icon and a 4-colour swatch on the theme's own background): on, one per **family** (16) with "Light · Dark", "Dark only" or
+  "Light only" and "· N styles"; off, section "Light themes" then "Dark themes" with every **variant** (40). A tap applies at once (the app behind
+  changes) and the picker stays open; the preview follows the highlighted row (pointer, focus, arrow keys), else the current theme; the check mark is the
+  current choice. Typing filters by name.
+- States: std; no match "No matches". There is no loading, offline or error state (local setting).
+- Keyboard: ↓ from the filter enters the list, arrows / Home / End / letter move, Enter or Space picks, Esc closes. Screen reader: rows are `menuitemradio`
+  with the family or variant name and mode; picking announces "Code theme: <name>".
+- Layout: dialog at C / M / E / L.
+
+**SC-100 · Diagram viewer · Overlay · M1 · frontend (owner item 2026-12-22)**
+- A `mermaid` diagram full screen: opened by a tap or Enter on a block's preview (`Fam.ui.open('SC-100', {source, title?})`; not a route). Full screen at every
+  size, the content in one half beside a hinge like any overlay. Bar: title, **Zoom out**, **Zoom in**, **Fit to screen**, **Close** (four icon buttons, no
+  overflow). Body: the diagram redrawn from its source for the app's light or dark look, fitted, one box that takes pinch, Ctrl/Cmd + wheel, drag, and the
+  keys + - 0 and arrows (focus lands in the box). States: drawing "Drawing diagram…"; error "Diagram error: …" (one line). Esc closes.
+
+**Mermaid blocks (owner item 2026-12-22, shared with familiar-vscode contract 0.3)** — in chat messages and in the Markdown viewer's Preview.
+- A fenced ```` ```mermaid ```` block is a block with a header (switch **Preview | Source**, the same compact segmented control as the file viewers; **Copy**,
+  which copies the source, never the picture) and a body. The Source view is the ordinary highlighted code block, so the code theme applies.
+- **Default = Preview when the source parses.** A source that does not parse opens **Source** with one inline line above it, "Diagram error: <first line of
+  the parser's message>" (at most 140 characters); Preview shows the same line instead of a picture.
+- **Gate:** more than **200 nodes**, or a source that took more than **500 ms** to draw before, shows "Large diagram (N nodes). The preview may be slow." and a
+  **Show preview** button instead of drawing on its own (200 nodes is drawn). The first draw of an unknown source cannot be cancelled, so the 500 ms rule
+  gates the next mounts of that source.
+- **Preview:** drawn locally, never fetched (the renderer is a vendored Mermaid 13.0.0 loaded once from the app folder, `securityLevel: strict`, SVG labels);
+  fitted to the width, 120-320 dp tall; **pinch, Ctrl/Cmd + wheel and, once zoomed, drag** act inside the box only (a plain wheel or a one-finger swipe at fit
+  size still scrolls the page; the box is not a scroller), zoom 1x-8x of fit, + - 0 keys; a tap or Enter opens SC-100. Light or dark follows the app and the
+  preview is drawn again when the app theme changes. The box is focusable with the name "Diagram, <type>. Press Enter to open it full screen, plus and minus
+  to zoom"; Source is the text alternative. States: drawing (spinner), preview, gated, error.
+- Library `files-18` (`Fam.lib.files.mermaid`), styles `css/lib/files-18.css`; chat renders it from `renderMarkdown`, the viewer from its fence parser.
+  Not in tool output or diff text. NOTICE.md 6 records the licence (MIT; the bundle's third-party notices travel with it). Cost: 2.6 MiB loaded on the first
+  diagram only (nothing loads for a page without one).
+- Acceptance: F-062-M1 (valid renders, no network, Source, Copy), M2 (invalid shows Source and one line; other languages untouched), M3 (gate incl. 200 / 250
+  boundary), M4 (zoom stays inside the box, viewer, dark redraw).
 
 **SC-40 · Update available / What's new · Sh · M1 · proto-system**
 - Stories: US-073, US-075, US-076, US-077 (security release cannot be skipped), US-109 (M3).
@@ -1559,9 +1617,10 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 | SC-44..SC-48 | 5 | = N-01..N-05 of `ux.md` |
 | SC-49..SC-84 | 36 | new: parity views and flows, missing story surfaces, simulated system surfaces |
 | SC-85 | 1 | new in R1 (brief §15 K3); rebuilt in R2 as the **Agents panel** (brief §30) |
-| SC-99 | 1 | new in R3 (owner feedback 2026-12-22, OF2): Side question |
 | SC-86..SC-98 | 13 | new in R2: Bookmarks, Export session, Context window usage, MCP servers, Plugins, Hooks, Instructions and memory, Output style, Permission rules, Sandbox, Usage, Status, Workflow run (brief §25, §30, §31) |
-| **Total** | **99** | IDs are final; new screens take SC-100+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
+| SC-99 | 1 | new in R3 (owner feedback 2026-12-22, OF2): Side question |
+| SC-100..SC-101 | 2 | **new 2026-12-22**: SC-100 Diagram viewer (Mermaid), SC-101 Code theme picker (owner feedback; slots recorded in LIB-CLAIMS; SC-99 belongs to proto-chat) |
+| **Total** | **101** | IDs are final; new screens take SC-102+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
 
 Redirects and folded screens (R1): **SC-10** Projects, **SC-49** Background and **SC-50** Archived are redirects to SC-09
 (brief §1); **SC-51** Search is the inline field of SC-09. **SC-01..SC-08** are the steps of one wizard (brief §13). SC-16
@@ -1850,15 +1909,35 @@ Our own tokens (not from VS Code; neutral, no terracotta or cream):
 | keyword | `#0000FF` | `#569CD6` |
 | control | `#AF00DB` | `#C586C0` |
 | string | `#A31515` | `#CE9178` |
-| number | `#098658` | `#B5CEA8` |
+| number | `#087E53` (was `#098658`, 4.33:1; owner feedback 2026-12-22) | `#B5CEA8` |
 | comment | `#008000` | `#6A9955` |
 | function | `#795E26` | `#DCDCAA` |
-| type / class | `#267F99` | `#4EC9B0` |
+| type / class | `#247790` (was `#267F99`, 4.32:1) | `#4EC9B0` |
 | variable / property | `#001080` | `#9CDCFE` |
 | tag | `#800000` | `#569CD6` |
 | attribute | `#E50000` | `#9CDCFE` |
 | punctuation / plain | `#000000` | `#D4D4D4` |
 | code background | `#F8F8F8` | `#1E1E1E` |
+
+**Code themes (owner feedback 2026-12-22; SC-101).** The table above is the **default look** (VS Code Light+ in a light app, Dark+ in a dark one);
+every colour reaches 4.5:1 on the code background (light: number 4.80, type 4.80). **Settings › Appearance › Code theme** and the code viewer's ⋮ › Code theme open
+SC-101, which switches all `--fam-code-*` roles (plus `--fam-code-muted`, line numbers and labels on the code background, and `--fam-code-hover`, a
+hover or hunk-header tint) for the code viewer, JSON/YAML trees, Markdown code, diffs, editors and chat code blocks. **16 families, 40 variants**,
+every one with an MIT or Apache-2.0 licence (list and licence texts: NOTICE.md 5): VS Code (Light+, Dark+), GitHub (Light, Light high contrast, Dark, Dark
+dimmed, Dark high contrast), One (Atom One Light, One Dark), Dracula (Dracula, Soft), Monokai, Solarized (Light, Dark), Nord, Tokyo Night,
+Catppuccin (Latte, Mocha, Macchiato, Frappé), Gruvbox (Light, Dark), Material (Lighter, Default, Darker, Ocean, Palenight), Night Owl (Light Owl,
+Night Owl), Ayu (Light, Dark, Mirage), Rosé Pine (Dawn, Rosé Pine, Moon), Everforest (Light, Dark), Vitesse (Light, Dark, Black). A theme is reduced to
+its colours (background, text, keyword, control, string, number, comment, function, type, variable, tag, attribute, diff tints), each taken from the
+theme's own TextMate rule for that scope. **Follow app light and dark** (default on): the family's first variant of the app's mode is used (GitHub:
+Light / Dark; Catppuccin: Latte / Mocha; Material: Lighter / Default; Ayu: Light / Dark; Rosé Pine: Dawn / Rosé Pine); a family with one mode
+(Dracula, Monokai, Nord, Tokyo Night) keeps it in both app modes. Off: every variant is listed (light themes, then dark) and the picked one is fixed.
+Stored in `settings.codeTheme` (family), `settings.codeThemeFollow` and `settings.codeThemeVariant`. **Contrast**: a colour below 4.5:1 on the theme's
+background is moved along its lightness (hue and saturation kept) to 4.8:1 and the original stays in the data (`adjusted`); `text` also passes
+on the diff line and word tints, and `comment` (the muted colour) on the line tints and the hover tint. 120 of 440 role colours are adjusted
+(every theme at least 4.55:1 on its background); themes with no adjusted role: GitHub Light high contrast, GitHub Dark high contrast and Catppuccin
+Mocha; the most adjusted: Solarized Light and Everforest Light (10 each), Material Lighter and Ayu Light (9). Syntax colours inside a 20 % word-level
+diff tint (on top of the 10 % line tint) fall to 2.9-4.9:1 depending on the theme (VS Code Light+ 3.2); that tint is reported, not enforced. A scan of every variant in both app modes over the code viewer, Markdown, diff,
+JSON tree, chat code block and diff and the picker preview found 0 of 261,353 text nodes below 4.5:1.
 
 ### D.2 State bullets and the ring rule
 - Bullet = a state glyph (filled dot, ring, spinner; shapes unchanged by the Material swap, brief §23 R4) in the state token
@@ -1891,8 +1970,8 @@ callers change nothing. Mapping examples fixed by the brief: `trash` → `delete
 `notifications`, `history` → `history`, `archive` → `archive`, `rocket` → `rocket_launch`, `unlock` → `lock_open`,
 `hubot` → `smart_toy`, quote → `format_quote`. State bullets keep their shapes. **Forbidden**: sparkle, star, asterisk and
 `auto_awesome`. **File and folder icons** are the **Material Icon Theme** (MIT, the set the owner uses in VS Code), a vendored
-subset behind one helper, `Fam.icons.file(name, {folder, open})`, used by the Explorer, previews, chat file mentions, quick
-open and the folder picker. NOTICE.md lists Material Symbols (Apache-2.0) and Material Icon Theme (MIT); the codicons notice
+subset (288 unmodified SVGs, `material-icon-theme` 5.41.0) behind one helper, `Fam.icons.file(name, {folder, open})`, used by the Explorer, previews,
+chat file mentions and chips, quick open, the folder picker, breadcrumbs and the system file picker (see SC-29). NOTICE.md lists Material Symbols (Apache-2.0) and Material Icon Theme (MIT); the codicons notice
 stays only if any codicon remains. Dependency choice recorded in the brief: Material Symbols beat Lucide (ISC) and Phosphor
 (MIT).
 
@@ -1978,6 +2057,7 @@ escaped (`Fam.text.safe`), never HTML.
 | `--fam-font-ui` | `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif` |
 | `--fam-font-mono` | `ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", "Noto Sans Mono", monospace` |
 | Type scale (× font scale) | body 14, secondary 12.5, line-height 1.35 (brief §17 M1); session title 15 semibold; section label 11/16 caps +0.06em muted; app title 20/28; meta and timestamps 11-12.5; mono 13; assistant text line-height 1.5. Supersedes the earlier xs..2xl scale |
+| **Code type (owner rule 2026-12-22, shared with familiar-vscode OD-7)** | On **every code surface** (code blocks, tool-call snippets and previews, command blocks incl. approval cards, diffs, the code viewer, JSON/YAML trees, Markdown code blocks, editors, inline code chips and path chips) code text looks smaller than body text: **code x-height = 0.85-0.90 of the body x-height and code line pitch <= 0.80 of the body line pitch**. Measured on the real fonts (the glyph box of "x" in the code font at its size against the body font at its size), not on `font-size` values: `--fam-code-em` is set at boot from the two measured x-heights (target 0.875), `--fam-code-fs = 1rem * em` for blocks, `1em * em` for inline chips, `--fam-code-lh = 1.5 * 0.78 / em` (body line-height `--fam-body-leading` 1.5). Here: body 16 px / 24 px pitch, code 14 px / 18.7 px, x ratio 0.875 (was 0.781 at 12.5 px), pitch ratio 0.780 (was 0.703). The terminal grid (SC-16) is not a code surface. Checks F-CODE-T1..T3 (phone, book, tablet landscape, 200 % font; negative probe: equal size, 0.6 em, 0.84, 0.91 and pitch 0.81 fail) |
 | `--fam-radius-*` (s, m, l, sm, md, lg, pill) and `--chat02-radius` | **all 8 px** (brief §26, overriding §19 O1's 4 px; the switch thumb is 6 px). Session and search-hit list rows are square (0), and accent bars keep square start corners. No other radius, except `50%` for state dots and avatars ≤ 8 px |
 | `--fam-touch` | 48 dp min hit target (40 dp with a pointer); icon buttons 32 dp visual, 20 px glyph (18 px from 840 dp) |
 | Row heights | 44 / 60 / 76 dp for 1 / 2 / 3 lines (36 / 52 / 68 dp from 840 dp); Explorer rows 32 dp (grow with font scale, never clip) |
@@ -2404,9 +2484,9 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 | **proto-sessions** | SC-09, SC-10, SC-11, SC-12, SC-14, SC-19, SC-20, SC-37, SC-49, SC-50, SC-51, SC-52, SC-53, SC-54, SC-55, SC-56, SC-57, SC-58, SC-59, SC-76, SC-78 | 21 |
 | **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99 | 22 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
-| **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79 | 15 |
-| **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84 | 32 |
-| **Total** | | **99** |
+| **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79, SC-100 | 16 |
+| **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-101 | 33 |
+| **Total** | | **101** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin

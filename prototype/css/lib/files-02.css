@@ -10,7 +10,7 @@
 .fam-fb__crumb { display: flex; align-items: center; min-width: 0; }
 .fam-fb__crumb + .fam-fb__crumb::before { content: "›"; color: var(--fam-fg-muted); padding: 0 var(--fam-space-1); }
 .fam-fb__crumbbtn, .fam-fb__crumbhere {
-  display: inline-flex; align-items: center; min-height: var(--fam-touch); padding: 0 var(--fam-space-2);
+  display: inline-flex; align-items: center; gap: var(--fam-space-1); min-height: var(--fam-touch); padding: 0 var(--fam-space-2);
   border: 0; border-radius: var(--fam-radius-sm); background: none; font: inherit; color: var(--fam-accent);
   overflow-wrap: anywhere; text-align: start;
 }

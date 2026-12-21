@@ -179,9 +179,9 @@
     const body = [];
     let j = i + 1;
     while (j < lines.length && !lines[j].trim().startsWith(marker)) { body.push(lines[j]); j += 1; }
+    if (lang === 'mermaid' && Fam.lib.files.mermaid) return { node: Fam.lib.files.mermaid.block(body.join('\n')), next: j + 1 };
     const code = h('pre', { class: 'files-md__pre', tabindex: '0' }, h('code', { dataset: { lang } }, highlighted(body, lang)));
-    const node = lang === 'mermaid' ? h('div', { class: 'files-md__diagram' }, h('span', { class: 'files-md__tag' }, lang), code) : code;
-    return { node, next: j + 1 };
+    return { node: code, next: j + 1 };
   }
 
   function parseQuote(lines, i, depth) {

@@ -238,6 +238,8 @@
   // ---- Menus -----------------------------------------------------------------------------------------------------
   // Item schema (all optional except label):
   //   {label, icon, onClick, danger, disabled, checked (single choice mark), shortcut, separator: true, section: 'LABEL'}
+  //   {optionId}  a stable id copied to the row's data-option-id (pickers that preview on hover or focus find the item with it)
+  //   {fileName, folder?, open?}  instead of icon: a file system entry; it gets its Material Icon Theme icon (Fam.icons.file), the same everywhere
   //   {type: 'segmented', label, options: [{value, label, icon?}], value, onChange(value)}   2-3 choices in one inline row
   //   {type: 'switch', label, checked, onChange(bool)}                                      boolean; the menu stays open
   // Danger items are moved last, after a rule. The icon gutter exists only when some item has an icon.
@@ -253,11 +255,14 @@
   // The menu list without an overlay: SC-19 and other screens reuse it. onPick() runs before a plain item's onClick.
   ui.menuList = function menuList(rawItems, opts) {
     const onPick = (opts && opts.onPick) || (() => {});
-    const items = orderMenuItems(rawItems).map((i) => ((i.separator || i.section || i.icon) ? i : Object.assign({}, i, { icon: Fam.icons.forAction(i.id || i.label) || undefined })));
+    const items = orderMenuItems(rawItems).map((i) => ((i.separator || i.section || i.icon || i.fileName) ? i : Object.assign({}, i, { icon: Fam.icons.forAction(i.id || i.label) || undefined })));
     const hasIcons = true; // the icon column is always present and aligned
     const list = h('ul', { class: ['fam-menu', hasIcons ? 'has-icons' : ''], role: 'menu', 'aria-label': (opts && opts.label) || 'Menu' });
     const buttons = [];
-    const lead = (item) => (hasIcons ? (item.icon ? Fam.icon(item.icon, { size: 16 }) : h('span', { class: 'fam-menu__noicon' })) : null);
+    const lead = (item) => {
+      if (item.fileName) return Fam.icons.file(item.fileName, { folder: Boolean(item.folder), open: Boolean(item.open), size: 16 });
+      return hasIcons ? (item.icon ? Fam.icon(item.icon, { size: 16 }) : h('span', { class: 'fam-menu__noicon' })) : null;
+    };
     const inline = Boolean(opts && opts.inlineHints);
     if (inline) list.classList.add('fam-menu--inline');
     const hintOf = (item, b) => {
@@ -295,7 +300,7 @@
       }
       const b = h('button', {
         type: 'button', role: item.checked === undefined ? 'menuitem' : 'menuitemradio', class: ['fam-menu__item', item.danger ? 'is-danger' : ''],
-        dataset: { tone: item.tone || null }, disabled: Boolean(item.disabled), 'aria-checked': item.checked === undefined ? null : String(Boolean(item.checked)),
+        dataset: Object.assign({}, item.tone ? { tone: item.tone } : {}, item.optionId ? { optionId: item.optionId } : {}), disabled: Boolean(item.disabled), 'aria-checked': item.checked === undefined ? null : String(Boolean(item.checked)),
         on: { click: () => { onPick(item); if (item.onClick) item.onClick(); } },
       }, lead(item), h('span', { class: 'fam-menu__label' }, item.label), inline && item.hint ? h('span', { class: 'fam-menu__hint' }, item.hint) : null,
       item.value !== undefined && item.value !== null ? h('span', { class: 'fam-menu__value' }, item.value) : null,

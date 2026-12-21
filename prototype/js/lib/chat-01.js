@@ -916,6 +916,7 @@
     'queued-offline': { icon: 'cloud-upload', text: 'Will send when connected' },
   };
   const THUMB_ICON_SIZE = 32;
+  const CHIP_ICON_SIZE = 14;
   const RE_LOCAL_IMAGE = /^data:image\/(png|jpeg|gif|webp);base64,/i;
   const RE_HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -993,7 +994,7 @@
       class: 'fam-tx-path',
       aria: { label: 'Open ' + shown },
       on: { click: () => env.handlers.openFile({ path, line, sessionId: env.sessionId, source: opts.source || 'path' }) },
-    }, shown);
+    }, Fam.icons.file(Fam.path.basename(str(path)), { size: CHIP_ICON_SIZE }), h('span', { class: 'fam-tx-path__text' }, shown));
   }
 
   const labelled = (label, node) => h('div', { class: 'fam-tx-field' }, h('div', { class: 'fam-tx-field-label' }, label), node);
@@ -1218,7 +1219,7 @@
     }
     const counts = h('span', { class: 'fam-tx-counts' }, h('span', { class: 'fam-tx-plus' }, '+' + parsed.added), ' ', h('span', { class: 'fam-tx-minus' }, '\u2212' + parsed.removed));
     const pathNode = o.path && !o.hidePath ? pathButton(o.path, env, { line: parsed.firstChangeLine, source: 'diff' }) : null;
-    const head = h('figcaption', { class: 'fam-tx-diff-head' }, Fam.icon('diff'), pathNode, counts, h('span', { class: 'fam-tx-spacer' }), wrapButton, splitButton);
+    const head = h('figcaption', { class: 'fam-tx-diff-head' }, pathNode ? null : Fam.icon('diff'), pathNode, counts, h('span', { class: 'fam-tx-spacer' }), wrapButton, splitButton);
     root.append(head, body);
     return root;
   }
@@ -1282,7 +1283,7 @@
         case 'list': return h(b.ordered ? 'ol' : 'ul', { class: 'fam-tx-mdlist', start: b.ordered && b.start !== 1 ? b.start : null }, b.items.map((item) => listItemNode(item, env)));
         case 'quote': return h('blockquote', { class: 'fam-tx-quote' }, blockNodes(b.c, env, false));
         case 'hr': return h('hr', { class: 'fam-tx-hr' });
-        case 'code': return renderCode(b.text, { lang: b.lang, env, key: env.mdKey ? env.mdKey + ':c' + i : undefined });
+        case 'code': return b.lang === 'mermaid' && Fam.lib.files && Fam.lib.files.mermaid ? Fam.lib.files.mermaid.block(b.text) : renderCode(b.text, { lang: b.lang, env, key: env.mdKey ? env.mdKey + ':c' + i : undefined });
         case 'table': return tableNode(b, env, env.mdKey ? env.mdKey + ':t' + i : undefined);
         default: return '';
       }
@@ -1324,7 +1325,7 @@
   }
 
   const attachmentChips = (entry) => (Array.isArray(entry.attachments) && entry.attachments.length
-    ? h('div', { class: 'fam-tx-chips' }, entry.attachments.map((a, i) => h('span', { class: 'fam-tx-chip' }, Fam.icon('file-media'), Fam.text.safe(str(a.label || a.name || 'Image ' + (i + 1))))))
+    ? h('div', { class: 'fam-tx-chips' }, entry.attachments.map((a, i) => h('span', { class: 'fam-tx-chip' }, Fam.icons.file(str(a.name || 'image.png'), { size: CHIP_ICON_SIZE }), Fam.text.safe(str(a.label || a.name || 'Image ' + (i + 1))))))
     : null);
 
   // Right-aligned bubble (attachment chips inside, above the text), a muted undo button on its left that opens the
@@ -1434,7 +1435,8 @@
     const p = toolParts(entry);
     const status = statusOf(entry);
     const result = resultText(entry);
-    const lead = [dotNode(status, false), textSpan('fam-tx-tname', p.verb), textSpan('fam-tx-tdesc', p.target), resultSpan(result)];
+    const fileIcon = p.path ? Fam.icons.file(Fam.path.basename(p.path), { size: CHIP_ICON_SIZE }) : null;
+    const lead = [dotNode(status, false), textSpan('fam-tx-tname', p.verb), fileIcon, textSpan('fam-tx-tdesc', p.target), resultSpan(result)];
     const cls = ['fam-tx-trow', 'fam-tx-tool', 'fam-tx-tool-' + str(kindOf(entry)).toLowerCase().replace(/[^a-z]/g, '')];
     const dataset = { status };
     const body = toolBody(entry, env);
@@ -1586,14 +1588,14 @@
     return RE_LOCAL_IMAGE.test(s) || (!RE_HAS_SCHEME.test(s) && !s.startsWith('//'));
   }
 
-  function imagePlaceholder() {
-    return h('span', { class: 'fam-tx-thumb-empty' }, Fam.icon('file-media', { size: THUMB_ICON_SIZE }));
+  function imagePlaceholder(name) {
+    return h('span', { class: 'fam-tx-thumb-empty' }, Fam.icons.file(name || 'image.png', { size: THUMB_ICON_SIZE }));
   }
 
   function renderImage(entry, env) {
     const name = Fam.text.safe(entry.name || Fam.path.basename(str(entry.path)));
     const ratio = entry.width > 0 && entry.height > 0 ? 'aspect-ratio: ' + entry.width + ' / ' + entry.height : null;
-    const thumb = h('span', { class: 'fam-tx-thumb', style: ratio }, imagePlaceholder());
+    const thumb = h('span', { class: 'fam-tx-thumb', style: ratio }, imagePlaceholder(entry.name || Fam.path.basename(str(entry.path))));
     if (isLocalImageSrc(entry.src)) {
       const img = h('img', { src: entry.src, alt: '', loading: 'lazy', decoding: 'async' });
       img.addEventListener('load', () => { Fam.clear(thumb).append(img); });

@@ -77,7 +77,7 @@ module.exports = [
     ['assert', 'composer now holds @src/login.test.ts', (Fam, a, X) => { const e = X.find('field:Message'); return /@src\/login\.test\.ts /.test(e.value || e.innerText) || e.value; }]]),
   C('C-031-2', A, 'Mention: no match shows empty state', ['US-031'], ['SC-21'], 'P', [chat('Fix flaky login test'), ['type', 'field:Message', '@zzzzqq', { append: true }], ['adv', 600], ['see', 'No file matches']]),
   C('C-032-1', A, 'T1: typing / in the Command menu filter lists built-in commands and project skills; interactive ones are marked Terminal', ['US-032'], ['SC-22'], 'N', [
-    chat('Fix flaky login test'), ['tap', 'Commands'], ['see', 'Attach file'], ['type', 'field:Filter commands', '/'], ['see', '/compact'], ['see', '/model'], ['see', '/cost'], ['see', '/review'], ['see', '/cd'], ['see', '/lint-fix'], ['see', '/release-notes'],
+    chat('Fix flaky login test'), ['tap', 'Commands'], ['see', 'Attach file'], ['type', 'field:Search commands', '/'], ['see', '/compact'], ['see', '/model'], ['see', '/cost'], ['see', '/review'], ['see', '/cd'], ['see', '/lint-fix'], ['see', '/release-notes'],
     ['assert', 'the /cd row is marked Terminal (opens in the Terminal)', (Fam, a, X) => { const r = Array.from(document.querySelectorAll('[aria-modal=true] button')).find((b) => /^\/cd\b/.test(X.norm(b.innerText))); return (!!r && /Terminal/.test(r.innerText)) || 'cd row: ' + (r && X.norm(r.innerText)); }]]),
   C('C-033-1', A, 'Model picker (composer footer, or overflow when narrow): choose Sonnet 5.5', ['US-033'], ['SC-23'], 'N', [
     chat('Fix flaky login test'), ['do', 'open the model picker: the inline chip from 600 dp, else the composer overflow', (Fam, a, X) => { const chip = X.find('Model:') || X.find('/^(Opus|Sonnet|Haiku) 5\\.5 (Low|Medium|High|Extra high)$/'); if (chip) { chip.click(); return; } const m = X.find('More composer options'); if (m) m.click(); }],
@@ -224,14 +224,14 @@ module.exports = [
   C('C-144-1', A, 'T1/V: the / button opens the Command menu as a centred modal with a pinned filter and every section; no sign-in rows', ['US-032'], ['SC-22'], 'N', [
     chat('Fix flaky login test'), ['tap', 'Commands'],
     ['assert', 'a modal dialog named "Command menu", centred, with a scrim', (Fam, a, X) => { const m = X.modalRoot(); if (!m || !/Command menu/i.test(m.getAttribute('aria-label') || '')) return 'no Command menu modal'; const r = m.getBoundingClientRect(); const ap = document.getElementById('fam-app').getBoundingClientRect(); return (Math.abs(r.x + r.width / 2 - (ap.x + ap.width / 2)) < ap.width * 0.15 && !!document.querySelector('[class*=scrim]')) || 'not centred or no scrim'; }],
-    ['see', 'Attach file'], V('field:Filter commands'), ['see', 'Context'], ['see', 'Session'], ['see', 'Model'], ['see', 'Customize'], ['see', 'Settings'], ['see', 'Account'], ['see', 'Support'],
+    ['see', 'Attach file'], V('field:Search commands'), ['see', 'Context'], ['see', 'Session'], ['see', 'Model'], ['see', 'Customize'], ['see', 'Settings'], ['see', 'Account'], ['see', 'Support'],
     ['see', 'Attach file'], ['see', 'Rewind'], ['see', 'Bookmarks'], ['see', 'Export session'], ['see', 'Compact conversation'], ['see', 'Clear and start fresh'], ['see', 'MCP servers'], ['see', 'Hooks'], ['see', 'Usage'], ['see', 'Report a problem'],
     ['see', 'Sign-in is managed by claude on the computer'], ['notsee', 'Sign out'], ['notsee', 'Switch account'], ['notsee', 'Log in'],
     ['assert', 'rows are one line (at most 44 dp tall)', (Fam, a, X) => { const m = X.modalRoot(); const sc = (Fam.device && Fam.device.scale && Fam.device.scale()) || 1; const rows = Array.from(m.querySelectorAll('button')).filter((b) => X.isVisible(b)); const tall = rows.filter((b) => b.getBoundingClientRect().height / sc > 44); return (rows.length > 15 && tall.length === 0) || 'rows=' + rows.length + ' tall=' + tall.map((b) => X.norm(b.innerText).slice(0, 30)).join(','); }],
     ['press', 'Escape'], ['assert', 'Escape closes it', (Fam, a, X) => !X.modalRoot() || 'still open']]),
   C('C-144-2', A, 'T1: filtering matches labels, typing / at the start opens the menu, a row acts (Open in Terminal switches the view)', ['US-032'], ['SC-22'], 'P', [
-    chat('Fix flaky login test'), ['tap', 'Commands'], ['type', 'field:Filter commands', 'rewind'], ['see', 'Rewind'], ['notsee', 'MCP servers'],
-    ['type', 'field:Filter commands', 'zzzzqq'], ['notsee', 'Rewind'], ['type', 'field:Filter commands', 'Open in Terminal'], ['tap', 'Open in Terminal'],
+    chat('Fix flaky login test'), ['tap', 'Commands'], ['type', 'field:Search commands', 'rewind'], ['see', 'Rewind'], ['notsee', 'MCP servers'],
+    ['type', 'field:Search commands', 'zzzzqq'], ['notsee', 'Rewind'], ['type', 'field:Search commands', 'Open in Terminal'], ['tap', 'Open in Terminal'],
     ['assert', 'the Terminal view is open', () => /\/terminal/.test(location.hash) || location.hash]]),
   C('C-144-3', A, 'T1: typing / at the start of the box opens the Command menu', ['US-032'], ['SC-22'], 'P', [
     chat('Fix flaky login test'), ['type', 'field:Message', '/', { append: true }],

@@ -9,6 +9,7 @@
   const SKELETON_ROWS = 5;
   const COMPACT_TAIL_SEGMENTS = 2;
   const ICON_SIZE = 20;
+  const CRUMB_ICON_PX = 14;
   const FORCE_PATH = 'ui.forceState';
   const STALE_TEXT = 'Updated 3 min ago';
   const SORTERS = {
@@ -190,14 +191,14 @@
       if (hidden.length) {
         items.push(h('li', { class: 'fam-fb__crumb' }, h('button', {
           type: 'button', class: 'fam-fb__crumbbtn', 'aria-label': 'Show parent folders', 'aria-haspopup': 'menu',
-          on: { click: (e) => Fam.ui.menu({ anchor: e.currentTarget, title: 'Go to', items: hidden.map((s) => ({ label: s.label === '/' ? 'Root folder' : s.label, icon: 'folder', onClick: () => api.navigate(s.path) })) }) },
+          on: { click: (e) => Fam.ui.menu({ anchor: e.currentTarget, title: 'Go to', items: hidden.map((s) => ({ label: s.label === '/' ? 'Root folder' : s.label, fileName: s.label, folder: true, onClick: () => api.navigate(s.path) })) }) },
         }, '…')));
       }
       shown.forEach((seg, i) => {
         const last = i === shown.length - 1;
         items.push(h('li', { class: 'fam-fb__crumb' }, last
-          ? h('span', { class: 'fam-fb__crumbhere', 'aria-current': 'page' }, Fam.text.safe(seg.label))
-          : h('button', { type: 'button', class: 'fam-fb__crumbbtn', 'aria-label': seg.label === '/' ? 'Root folder' : null, on: { click: () => api.navigate(seg.path) } }, Fam.text.safe(seg.label))));
+          ? h('span', { class: 'fam-fb__crumbhere', 'aria-current': 'page' }, Fam.icons.file(seg.label, { folder: true, open: true, size: CRUMB_ICON_PX }), Fam.text.safe(seg.label))
+          : h('button', { type: 'button', class: 'fam-fb__crumbbtn', 'aria-label': seg.label === '/' ? 'Root folder' : null, on: { click: () => api.navigate(seg.path) } }, Fam.icons.file(seg.label, { folder: true, size: CRUMB_ICON_PX }), Fam.text.safe(seg.label))));
       });
       Fam.clear(crumbs).append(h('ol', { class: 'fam-fb__trail-list' }, items));
     }
