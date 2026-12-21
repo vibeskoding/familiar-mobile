@@ -51,13 +51,30 @@ function createSandbox(name, extraEnv = {}) {
   const marker = { name: 'FAKE_CLAUDE_STATE', value: dirs.state };
   const leftovers = () => findLeftovers(snapshot(), { marker, selfPid: process.pid, zombies: 'marked' });
 
-  /** Stops every job of the sandbox, then fails if any process carrying its state folder is still alive. */
+  /**
+   * Stops every job of the sandbox, then checks that no process carrying its state folder is still alive. A clean sandbox is
+   * removed. With a leak the folder is kept, renamed `failed-<name>` (its logs are the evidence), the leaked processes are killed
+   * (they would run on against a folder that no longer matches), and the test fails.
+   */
   async function cleanup() {
-    const alive = await rows().catch(() => []);
-    for (const row of alive) if (row.pid) await run(['stop', row.id]);
+    const jobs = await rows().catch(() => []);
+    for (const row of jobs) if (row.pid) await run(['stop', row.id]);
     const left = await waitFor(() => (leftovers().length === 0 ? [] : false), { timeoutMs: 5000, what: 'no leftover process' }).then(() => [], () => leftovers());
-    if (path.dirname(root) === CACHE) fs.rmSync(root, { recursive: true, force: true });
-    if (left.length) throw new Error(`leftover processes after the test: ${JSON.stringify(left.map((p) => `${p.pid} ${p.cmdline}`))}`);
+    if (path.dirname(root) !== CACHE) return;
+    if (!left.length) {
+      fs.rmSync(root, { recursive: true, force: true });
+      return;
+    }
+    const evidence = path.join(CACHE, `failed-${path.basename(root)}`);
+    fs.renameSync(root, evidence);
+    for (const p of left) {
+      try {
+        process.kill(p.pid, 'SIGKILL');
+      } catch {
+        // Gone already.
+      }
+    }
+    throw new Error(`leftover processes after the test: ${JSON.stringify(left.map((p) => `${p.pid} ${p.cmdline}`))}; evidence kept in ${evidence}`);
   }
 
   return {

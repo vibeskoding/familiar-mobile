@@ -5,6 +5,7 @@
 // Output formats of `--version` and `--bg` are those observed on CLI 2.1.348 (SPK-12). Exit codes: 0 ok, 1 refused, 2 usage.
 const crypto = require('crypto');
 const fs = require('fs');
+const { isSessionId } = require('../../../conformance/reference/model');
 const { attach, AttachError } = require('./attach');
 const { resolveConfig } = require('./config');
 const { appendJsonl, appendPrivate, ensureStateDir } = require('./files');
@@ -183,7 +184,11 @@ function usage(message) {
 }
 
 /** Runs one command line. Resolves the exit code. */
-async function main(args, env = process.env, streams = { stdin: process.stdin, stdout: process.stdout, stderr: process.stderr }) {
+async function main(args, env = process.env, streams = { stdin: process.stdin, stdout: process.stdout, stderr: process.stderr }, platform = process.platform) {
+  if (platform !== 'linux') {
+    streams.stderr.write(usage(`the fake claude needs Linux (it binds sockets through /proc/self/fd), not ${platform}`));
+    return REFUSED;
+  }
   const ctx = createContext(env, streams.stdout);
   const [verb, ...rest] = args;
   try {
@@ -218,7 +223,7 @@ async function main(args, env = process.env, streams = { stdin: process.stdin, s
 
 /** The verbs that take one job id. */
 async function byId(ctx, verb, rest, streams) {
-  if (rest.length !== 1 || !(isJobId(rest[0]) || /^[0-9a-f-]{36}$/.test(rest[0]))) throw new UsageError(`${verb} needs one session id`);
+  if (rest.length !== 1 || !(isJobId(rest[0]) || isSessionId(rest[0]))) throw new UsageError(`${verb} needs one session id`);
   const [key] = rest;
   if (verb === 'attach') await attach(ctx.config, key, terminalIo(streams.stdin, streams.stdout));
   else if (verb === 'logs') logs(ctx, key);

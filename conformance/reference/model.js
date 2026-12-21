@@ -46,6 +46,9 @@ function cleanName(name) {
   return (cut.length < line.length ? cut.replace(HIGH_SURROGATE, '') : cut).trim();
 }
 
+/** True for a canonical session UUID (any case). */
+const isSessionId = (s) => typeof s === 'string' && SESSION_ID.test(s);
+
 function flagSafeName(name) {
   const clean = cleanName(name);
   if (clean.startsWith('-')) throw new Error('A session name cannot start with "-"');
@@ -53,7 +56,7 @@ function flagSafeName(name) {
 }
 
 function requireSessionId(sessionId) {
-  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) throw new Error('Not a valid session id');
+  if (!isSessionId(sessionId)) throw new Error('Not a valid session id');
   return sessionId;
 }
 
@@ -96,4 +99,4 @@ function stateOf(s) {
   return s.pid ? 'working' : 'stopped';
 }
 
-module.exports = { encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf };
+module.exports = { encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };

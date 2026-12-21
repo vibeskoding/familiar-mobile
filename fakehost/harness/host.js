@@ -23,6 +23,10 @@ const STATE_DIR = `${TEST_HOME}/.fake-claude`;
 const ORACLE_SCRIPT = '/opt/familiar/fakehost/oracle/leftovers.js';
 const KEY_ROOT = path.join(REPO, '.cache', 'fakehost-keys');
 const DOCKER_TIMEOUT_MS = 120000;
+const DOCKER_PROBE_TIMEOUT_MS = 15000;
+const SSH_PROBE_TIMEOUT_MS = 10000;
+const PIDS_LIMIT = 256;
+const MEMORY_LIMIT = '256m';
 const BUILD_TIMEOUT_MS = 600000;
 const READY_TIMEOUT_MS = 40000;
 const SSH_TIMEOUT_MS = 60000;
@@ -51,7 +55,7 @@ const docker = (args, options) => run('docker', args, options);
 
 /** True when a docker daemon answers. */
 async function dockerAvailable() {
-  return (await docker(['version', '--format', '{{.Server.Version}}'], { timeoutMs: 15000 })).code === 0;
+  return (await docker(['version', '--format', '{{.Server.Version}}'], { timeoutMs: DOCKER_PROBE_TIMEOUT_MS })).code === 0;
 }
 
 const variantNamed = (name) => {
@@ -120,7 +124,7 @@ async function startHost(variant, { runId = `r${crypto.randomBytes(RANDOM_BYTES)
   const keys = await newKeyPair(runId);
   const started = await docker([
     'run', '--detach', '--name', name, '--label', `${RUN_LABEL}=${runId}`, '--label', 'fam-fakehost=1', '--publish', '127.0.0.1::22',
-    '--cap-drop', 'ALL', ...CAPABILITIES.flatMap((c) => ['--cap-add', c]), '--security-opt', 'no-new-privileges', '--pids-limit', '256', '--memory', '256m',
+    '--cap-drop', 'ALL', ...CAPABILITIES.flatMap((c) => ['--cap-add', c]), '--security-opt', 'no-new-privileges', '--pids-limit', String(PIDS_LIMIT), '--memory', MEMORY_LIMIT,
     '--env', `FAKEHOST_AUTHORIZED_KEY=${keys.publicKey}`, '--env', `FAKEHOST_CLAUDE_PATH_MODE=${pathMode}`, variant.tag,
   ]);
   if (started.code !== 0) throw new Error(`docker run failed: ${started.stderr}`);
@@ -143,7 +147,7 @@ async function startHost(variant, { runId = `r${crypto.randomBytes(RANDOM_BYTES)
 /** Polls ssh until the server answers; resolves the server software string from the handshake. */
 async function waitUntilReady(host, name) {
   const { value: probe, timedOut } = await poll(async () => {
-    const result = await run('ssh', ['-v', ...sshArgs(host), 'true'], { timeoutMs: 10000 });
+    const result = await run('ssh', ['-v', ...sshArgs(host), 'true'], { timeoutMs: SSH_PROBE_TIMEOUT_MS });
     return { ...result, banner: /remote software version (\S+)/.exec(result.stderr) };
   }, { timeoutMs: READY_TIMEOUT_MS, intervalMs: READY_POLL_MS, done: (r) => r.code === 0 && r.banner });
   if (timedOut) throw new Error(`${name} did not accept ssh in ${READY_TIMEOUT_MS} ms: ${probe.stderr.split('\n').slice(-5).join(' | ')}\n${(await docker(['logs', '--tail', '20', name])).stderr}`);
@@ -191,8 +195,12 @@ function withCommands(host, stopHost, keyDir) {
   };
 }
 
-/** Removes every container left under the run label `runId` (a safety net for a crashed test). Resolves the names removed. */
+/** Removes every container left under the run label `runId`, and the key folders of that run (a safety net for a crashed test). Resolves the container names removed. */
 async function removeRun(runId) {
+  if (!SAFE_NAME.test(runId)) throw new Error(`bad run id ${JSON.stringify(runId)}`);
+  if (fs.existsSync(KEY_ROOT)) {
+    for (const entry of fs.readdirSync(KEY_ROOT)) if (entry.startsWith(`${runId}-`)) fs.rmSync(path.join(KEY_ROOT, entry), { recursive: true, force: true });
+  }
   const listed = await docker(['ps', '--all', '--quiet', '--filter', `label=${RUN_LABEL}=${runId}`, '--format', '{{.Names}}']);
   const names = listed.stdout.split('\n').filter((n) => n.startsWith(NAME_PREFIX));
   for (const name of names) await docker(['rm', '--force', '--volumes', name]);
@@ -207,5 +215,5 @@ async function remainingContainers() {
 
 module.exports = {
   VARIANTS, variantNamed, dockerAvailable, imageExists, buildImage, ensureImage, startHost, removeRun, remainingContainers, claudeCommand, shellQuote, sshArgs, run, docker,
-  TEST_USER, TEST_HOME, CLAUDE_PATH, STATE_DIR, NAME_PREFIX,
+  TEST_USER, TEST_HOME, CLAUDE_PATH, STATE_DIR, NAME_PREFIX, KEY_ROOT,
 };

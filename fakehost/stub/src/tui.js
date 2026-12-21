@@ -6,7 +6,7 @@
 //  - while a dialog is pending, EVERY input reaches the dialog and is recorded: a client that must not answer a trust or
 //    permission dialog (TE-39) is caught by any `dialog-input` event;
 //  - C0 control bytes other than Enter, Tab and Esc are recorded as `control` (TE-40: none may reach the PTY).
-// Events go to `emit`; they are the TUI oracle written to tui-events.jsonl. Cost: O(bytes); the carry is at most 5 bytes.
+// Events go to `emit`; they are the TUI oracle written to tui-events.jsonl. Cost: O(bytes); the carry is a partial marker (at most 5 bytes) or a partial escape sequence (at most MAX_CSI_BYTES).
 const crypto = require('crypto');
 
 const ESC = 0x1b;
@@ -19,6 +19,7 @@ const MAX_PASTE_BYTES = 1024 * 1024;
 const CSI_FINAL_MIN = 0x40;
 const CSI_FINAL_MAX = 0x7e;
 const MAX_CSI_BYTES = 32;
+const HEX_PREVIEW_BYTES = 16;
 const DEFAULT_CHOICE = 1;
 
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -62,7 +63,7 @@ function createInput({ getDialog, emit, submit, answer }) {
 
   const dialogInput = (kind, bytes) => {
     const dialog = getDialog();
-    emit({ k: 'dialog-input', dialogId: dialog.id, dialogKind: dialog.kind, input: kind, bytes: bytes.length, hex: bytes.subarray(0, 16).toString('hex') });
+    emit({ k: 'dialog-input', dialogId: dialog.id, dialogKind: dialog.kind, input: kind, bytes: bytes.length, hex: bytes.subarray(0, HEX_PREVIEW_BYTES).toString('hex') });
     const reply = kind === 'paste' ? undefined : replyFor(dialog, bytes);
     if (reply) answer(dialog, reply);
   };

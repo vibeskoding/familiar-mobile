@@ -185,3 +185,10 @@ test('partialSuffix finds the longest start of a marker at the end of a buffer',
   assert.equal(partialSuffix(Buffer.from('\x1b[201~'), 0, marker), 0, 'a whole marker is not a partial one');
   assert.equal(partialSuffix(Buffer.from('x\x1b[2'), 3, marker), 0, 'bytes before `from` are not looked at');
 });
+
+test('a dialog input event keeps the first 16 bytes as hex and the full size (Q12)', () => {
+  const m = machine(permission);
+  m.input.write(Buffer.from(`${BEGIN}${'ab'.repeat(20)}${END}`));
+  const [event] = m.events.filter((e) => e.k === 'dialog-input');
+  assert.deepEqual([event.bytes, event.hex.length, event.hex], [40, 32, '6162'.repeat(8)]);
+});

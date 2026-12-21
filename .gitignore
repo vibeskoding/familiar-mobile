@@ -22,9 +22,7 @@ build/
 __pycache__/
 *.pyc
 
-# Test host: generated keys, per-run work folders and build staging (fakehost/)
-fakehost/.keys/
-fakehost/.work/
+# Test host: keys and scratch of the tests live in .cache/ (ignored above)
 fakehost/**/*.pid
 
 # Node
