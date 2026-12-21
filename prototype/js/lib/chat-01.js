@@ -1282,7 +1282,7 @@
         case 'list': return h(b.ordered ? 'ol' : 'ul', { class: 'fam-tx-mdlist', start: b.ordered && b.start !== 1 ? b.start : null }, b.items.map((item) => listItemNode(item, env)));
         case 'quote': return h('blockquote', { class: 'fam-tx-quote' }, blockNodes(b.c, env, false));
         case 'hr': return h('hr', { class: 'fam-tx-hr' });
-        case 'code': return renderCode(b.text, { lang: b.lang, env, key: env.mdKey ? env.mdKey + ':c' + i : undefined });
+        case 'code': return b.lang === 'mermaid' && Fam.lib.files && Fam.lib.files.mermaid ? Fam.lib.files.mermaid.block(b.text) : renderCode(b.text, { lang: b.lang, env, key: env.mdKey ? env.mdKey + ':c' + i : undefined });
         case 'table': return tableNode(b, env);
         default: return '';
       }

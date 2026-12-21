@@ -1,1 +1,15 @@
-/* Lib styles files-18, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* files-18: Mermaid blocks (.fam-mmd). Tokens only. The preview box takes pinch, Ctrl/Cmd+wheel and drag inside itself; nothing else scrolls. */
+.fam-mmd { margin: var(--fam-space-2) 0; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); overflow: hidden; background: var(--fam-surface); min-width: 0; }
+.fam-mmd__head { display: flex; align-items: center; gap: var(--fam-space-2); padding: var(--fam-space-1) var(--fam-space-2); border-bottom: 1px solid var(--fam-border); }
+.fam-mmd__spacer { flex: 1 1 auto; }
+.fam-mmd__switch { flex: none; }
+.fam-mmd__copy { flex: none; }
+.fam-mmd__error { margin: 0; padding: var(--fam-space-1) var(--fam-space-3); color: var(--fam-danger); font-size: var(--fam-text-sm); overflow-wrap: anywhere; }
+.fam-mmd__error[hidden], .fam-mmd__preview[hidden], .fam-mmd__source[hidden] { display: none; }
+.fam-mmd__preview { min-height: 3rem; }
+.fam-mmd__status, .fam-mmd__gate { display: flex; align-items: center; gap: var(--fam-space-2); padding: var(--fam-space-3); color: var(--fam-fg-muted); font-size: var(--fam-text-sm); flex-wrap: wrap; }
+.fam-mmd__box { position: relative; overflow: hidden; width: 100%; touch-action: pan-y; cursor: zoom-in; }
+.fam-mmd__box:focus-visible { outline: 2px solid var(--fam-accent); outline-offset: -2px; }
+.fam-mmd__content { position: absolute; top: 0; left: 0; }
+.fam-mmd__content svg { display: block; max-width: none; }
+.fam-mmd[data-mode="source"] .fam-mmd__source, .fam-mmd[data-state="error"] .fam-mmd__source { margin: 0; border: 0; border-radius: 0; }

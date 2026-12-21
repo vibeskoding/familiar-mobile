@@ -1230,7 +1230,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   below 400 dp. **Edit** is an app-bar icon; Save a copy and Copy path are in ⋮; the meta line is in ⋮ › Details; there is
   no bottom dock. The code palette is `--fam-code-*` (§D.1).
 - Viewers by family (from `rendering.md` §2): text/code (line numbers, `--fam-code-*` highlight, wrap toggle, find) · Markdown
-  (Preview, Source; Mermaid blocks shown as code, "Diagram preview later") · HTML (static render, scripts off,
+  (Preview, Source; ```mermaid blocks are drawn, see **Mermaid blocks** below) · HTML (static render, scripts off,
   indicator "Scripts off"; no toggle to run scripts (DEC-13); network always off) · CSV/TSV (read-only
   table with frozen header, delimiter shown; **Edit** → SC-33) · JSON (Tree, or Source with validation result
   "Valid JSON" or "Line 12: unexpected ","") · XML (Tree or Source + validation) · YAML/TOML (Tree or highlighted Source) ·
@@ -1363,6 +1363,31 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   with the family or variant name and mode; picking announces "Code theme: <name>".
 - Layout: dialog at C / M / E / L.
 
+**SC-100 · Diagram viewer · Overlay · M1 · frontend (owner item 2026-12-22)**
+- A `mermaid` diagram full screen: opened by a tap or Enter on a block's preview (`Fam.ui.open('SC-100', {source, title?})`; not a route). Full screen at every
+  size, the content in one half beside a hinge like any overlay. Bar: title, **Zoom out**, **Zoom in**, **Fit to screen**, **Close** (four icon buttons, no
+  overflow). Body: the diagram redrawn from its source for the app's light or dark look, fitted, one box that takes pinch, Ctrl/Cmd + wheel, drag, and the
+  keys + - 0 and arrows (focus lands in the box). States: drawing "Drawing diagram…"; error "Diagram error: …" (one line). Esc closes.
+
+**Mermaid blocks (owner item 2026-12-22, shared with familiar-vscode contract 0.3)** — in chat messages and in the Markdown viewer's Preview.
+- A fenced ```` ```mermaid ```` block is a block with a header (switch **Preview | Source**, the same compact segmented control as the file viewers; **Copy**,
+  which copies the source, never the picture) and a body. The Source view is the ordinary highlighted code block, so the code theme applies.
+- **Default = Preview when the source parses.** A source that does not parse opens **Source** with one inline line above it, "Diagram error: <first line of
+  the parser's message>" (at most 140 characters); Preview shows the same line instead of a picture.
+- **Gate:** more than **200 nodes**, or a source that took more than **500 ms** to draw before, shows "Large diagram (N nodes). The preview may be slow." and a
+  **Show preview** button instead of drawing on its own (200 nodes is drawn). The first draw of an unknown source cannot be cancelled, so the 500 ms rule
+  gates the next mounts of that source.
+- **Preview:** drawn locally, never fetched (the renderer is a vendored Mermaid 13.0.0 loaded once from the app folder, `securityLevel: strict`, SVG labels);
+  fitted to the width, 120-320 dp tall; **pinch, Ctrl/Cmd + wheel and, once zoomed, drag** act inside the box only (a plain wheel or a one-finger swipe at fit
+  size still scrolls the page; the box is not a scroller), zoom 1x-8x of fit, + - 0 keys; a tap or Enter opens SC-100. Light or dark follows the app and the
+  preview is drawn again when the app theme changes. The box is focusable with the name "Diagram, <type>. Press Enter to open it full screen, plus and minus
+  to zoom"; Source is the text alternative. States: drawing (spinner), preview, gated, error.
+- Library `files-18` (`Fam.lib.files.mermaid`), styles `css/lib/files-18.css`; chat renders it from `renderMarkdown`, the viewer from its fence parser.
+  Not in tool output or diff text. NOTICE.md 6 records the licence (MIT; the bundle's third-party notices travel with it). Cost: 2.6 MiB loaded on the first
+  diagram only (nothing loads for a page without one).
+- Acceptance: F-062-M1 (valid renders, no network, Source, Copy), M2 (invalid shows Source and one line; other languages untouched), M3 (gate incl. 200 / 250
+  boundary), M4 (zoom stays inside the box, viewer, dark redraw).
+
 **SC-40 · Update available / What's new · Sh · M1 · proto-system**
 - Stories: US-073, US-075, US-076, US-077 (security release cannot be skipped), US-109 (M3).
 - Stages (script IS-10): Available ("Version 0.4.1 is available · 6.8 MiB" + notes) → Downloading (determinate
@@ -1468,9 +1493,9 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 | SC-44..SC-48 | 5 | = N-01..N-05 of `ux.md` |
 | SC-49..SC-84 | 36 | new: parity views and flows, missing story surfaces, simulated system surfaces |
 | SC-85 | 1 | new in R1 (brief §15 K3); rebuilt in R2 as the **Agents panel** (brief §30) |
-| SC-99 | 1 | **new 2026-12-22**: Code theme picker (owner feedback; slot recorded in LIB-CLAIMS) |
+| SC-99..SC-100 | 2 | **new 2026-12-22**: SC-99 Code theme picker, SC-100 Diagram viewer (owner feedback; slots recorded in LIB-CLAIMS) |
 | SC-86..SC-98 | 13 | new in R2: Bookmarks, Export session, Context window usage, MCP servers, Plugins, Hooks, Instructions and memory, Output style, Permission rules, Sandbox, Usage, Status, Workflow run (brief §25, §30, §31) |
-| **Total** | **99** | IDs are final; new screens take SC-100+ and are announced to `proto-shell` and `proto-spec` |
+| **Total** | **100** | IDs are final; new screens take SC-101+ and are announced to `proto-shell` and `proto-spec` |
 
 Redirects and folded screens (R1): **SC-10** Projects, **SC-49** Background and **SC-50** Archived are redirects to SC-09
 (brief §1); **SC-51** Search is the inline field of SC-09. **SC-01..SC-08** are the steps of one wizard (brief §13). SC-16
@@ -2327,9 +2352,9 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 | **proto-sessions** | SC-09, SC-10, SC-11, SC-12, SC-14, SC-19, SC-20, SC-37, SC-49, SC-50, SC-51, SC-52, SC-53, SC-54, SC-55, SC-56, SC-57, SC-58, SC-59, SC-76, SC-78 | 21 |
 | **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98 | 21 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
-| **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79 | 15 |
+| **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79, SC-100 | 16 |
 | **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-99 | 33 |
-| **Total** | | **99** |
+| **Total** | | **100** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin

@@ -149,3 +149,14 @@ SOFTWARE.
   above, and the adjusted values are marked in the data.
 - **Trademarks:** theme and product names (GitHub, Dracula, Monokai, Solarized, Nord, Tokyo Night, Catppuccin, Gruvbox, Material, Night Owl, Ayu, Rosé Pine,
   Everforest, Vitesse, VS Code) name the colour schemes only; Familiar is not affiliated with their authors.
+
+## 6. Mermaid (diagram renderer for ```mermaid blocks)
+
+- **Title:** Mermaid 13.0.0 (`mermaid` on npm, https://github.com/mermaid-js/mermaid), the CDN bundle `dist/mermaid.min.js` (2.66 MB), vendored unmodified in
+  `vendor/mermaid/` and loaded once, on the first diagram, from the app folder (no network). Loaded with `securityLevel: "strict"` and SVG labels.
+- **Licence:** MIT (npm field `license`, checked 2026-12-22; the package `LICENSE` is `vendor/mermaid/LICENSE`). The bundle carries third-party code under
+  other permissive licences (d3-sankey and d3-array: BSD-3-Clause, among others); their notices are in `vendor/mermaid/THIRD_PARTY_NOTICES` (the package file) and
+  in the bundle's own header comment.
+- **Changes made:** none to the library; the prototype only draws the SVG it returns (`js/lib/files-18.js`).
+- **Size note:** 2.6 MiB of minified JavaScript is acceptable in this throwaway prototype; the Android client needs its own renderer decision (see the design note).
+
