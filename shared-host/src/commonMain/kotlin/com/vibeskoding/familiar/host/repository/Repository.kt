@@ -1,4 +1,4 @@
-package com.vibeskoding.familiar.core.repository
+package com.vibeskoding.familiar.host.repository
 
 import com.vibeskoding.familiar.core.result.Outcome
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +15,10 @@ public sealed interface RepositoryError {
     public data class Unavailable(val reason: String) : RepositoryError
 }
 
-/** Read side of a repository (pattern: Repository). Implementations live in the data layer. */
+/**
+ * Read side of a repository (pattern: Repository). The interface is a port in `shared-host`; implementations live in
+ * the data layer (`androidApp`).
+ */
 public interface ReadRepository<K : Any, V : Any> {
     /** The value stored under [key]. */
     public suspend fun find(key: K): Outcome<V, RepositoryError>

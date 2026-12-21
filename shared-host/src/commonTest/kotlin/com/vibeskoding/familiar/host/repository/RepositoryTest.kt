@@ -1,4 +1,4 @@
-package com.vibeskoding.familiar.core.repository
+package com.vibeskoding.familiar.host.repository
 
 import com.vibeskoding.familiar.core.result.Outcome
 import kotlinx.coroutines.flow.Flow
