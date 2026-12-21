@@ -52,8 +52,8 @@ module.exports = [
     ['go', '#/computer/c-studio'], ['tap', 'Replace saved key'], ['see', 'SHA256:'], V('Replace')]),
   C('Y-011-1', A, 'Computer check: rows with status words and fix actions', ['US-011', 'US-015'], ['SC-07'], 'N', [
     ['go', '#/computer/c-studio/check'], ['adv', 4000], ['see', 'Reachable'], ['see', 'Shell found'], ['see', 'Session list works'], ['see', 'Cards and alerts'], ['see', 'Operating system'], V('Go to Inbox')]),
-  C('Y-012-1', A, 'Version drift banner on a newer claude; known-bad banner', ['US-012', 'US-077'], ['SC-68'], 'N', [
-    ['go', '#/session/{Migrate invoices table}/chat'], ['notsee', 'Terminal always works'], V('Newer claude version'), ['tap', 'Newer claude version'], ['see', '2.6.0'], ['see', 'newer than tested'], ['see', 'Terminal always works'], V('Open Terminal')]),
+  C('Y-012-1', A, 'Version drift on a newer claude: no banner and (owner feedback 2026-12-22) no icon in the header; the more menu row "Newer claude version" opens the notice', ['US-012', 'US-077'], ['SC-68'], 'N', [
+    ['go', '#/session/{Migrate invoices table}/chat'], ['notsee', 'Terminal always works'], ['tap', '=More actions'], V('Newer claude version'), ['tap', 'Newer claude version'], ['see', '2.6.0'], ['see', 'newer than tested'], ['see', 'Terminal always works'], V('Open Terminal')]),
   C('Y-013-1', A, 'Hook consent: diff, backup name, 2 s rule, Install then Installed', ['US-013', 'US-016'], ['SC-08'], 'N', [
     ['go', '#/computer/c-build'], ['tap', 'Update'], ['see', '~/.claude/settings.json'], ['tap', 'Why?'], ['see', 'settings.json.familiar-backup-2026-12-21'], ['see', 'Never changes your permission rules'], ['tap', 'Install'], ['see', 'Installing'], ['adv', 1300], ['see', 'Installed']]),
   C('Y-014-1', A, 'Decline and uninstall the hook', ['US-014'], ['SC-08', 'SC-38'], 'N', [
