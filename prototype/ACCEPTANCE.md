@@ -2,7 +2,7 @@
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
 - Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (141 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **365 checks**, **634 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Size: **406 checks**, **813 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -24,6 +24,590 @@
 Not provable in a browser (listed in SPEC §H.4, never claimed): device timing and budgets, Keystore and crypto internals, OS flags, real decoders, real fold sensors. The prototype shows their UI states and the checks assert those states only.
 
 ## chat
+
+### OF1-1 Owner feedback 2026-12-22 #1: the bookmark toggle under a response saves {sessionId, entryId, savedAt} and nothing else (no message text, DEC-109); toggling again removes it
+
+- Stories: none | Screens: SC-15, SC-86 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Assert: no bookmark yet on this session
+3. Tap "Bookmark response"
+4. Assert: one new bookmark with exactly the three ids/time fields, no text
+5. Tap "Remove bookmark"
+6. Assert: the bookmark is gone
+
+### OF1-2 Owner feedback 2026-12-22 #1: the Sessions header menu opens the global list, newest first; a row = first line, session, time; a gone response reads "Response no longer available"
+
+- Stories: none | Screens: SC-09, SC-86 | Owner: b03-inbox | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Do: install the row reader of the bookmark list
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Tap "More actions" [only: narrow]
+4. Tap "More actions" [only: tabletop]
+5. Tap "View: group and filter" [only: wide,!tabletop]
+6. Tap "Bookmarks"
+7. Expect visible: "Here is how the three options"
+8. Assert: four rows, newest first (router table, first version, caching, gone)
+9. Assert: each row names its session and has a time
+10. Assert: the global list has no This session switch
+11. Assert: the list is the only scroller of the dialog
+
+### OF1-3 Owner feedback 2026-12-22 #1: the session menu opens the list of THIS session; All sessions widens it; other sessions stay out of the first view
+
+- Stories: none | Screens: SC-15, SC-86 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Do: install the row reader of the bookmark list
+2. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+3. Tap "More"
+4. Tap "Bookmarks"
+5. Expect visible: "Here is how the three options"
+6. Assert: a control named "Show: This session" is visible
+7. Assert: one row, and no row of another session
+8. Tap "Show: This session"
+9. Tap "All sessions"
+10. Expect visible: "Here is a first version."
+11. Assert: four rows after widening
+12. Tap "Show: All sessions"
+13. Tap "This session"
+14. Expect NOT visible: "Here is a first version."
+
+### OF1-4 Owner feedback 2026-12-22 #1: tapping a row opens the session and scrolls to the response; a gone response still opens its session without an error
+
+- Stories: none | Screens: SC-09, SC-15, SC-86 | Owner: b03-inbox | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Tap "More actions" [only: narrow]
+3. Tap "More actions" [only: tabletop]
+4. Tap "View: group and filter" [only: wide,!tabletop]
+5. Tap "Bookmarks"
+6. Tap "row:Here is how the three options"
+7. Advance the simulated clock 600 ms
+8. Assert: the route is the session of the response
+9. Assert: the saved response is on screen inside the transcript scroller
+10. Assert: the dialog is closed
+11. Open route #/inbox (deep link, same as a notification or shortcut)
+12. Tap "More actions" [only: narrow]
+13. Tap "More actions" [only: tabletop]
+14. Tap "View: group and filter" [only: wide,!tabletop]
+15. Tap "Bookmarks"
+16. Tap "row:Response no longer available"
+17. Advance the simulated clock 600 ms
+18. Assert: the session of the gone response opened (no jump target, no error)
+
+### OF1-5 Owner feedback 2026-12-22 #1: removing a bookmark shows a snackbar; Undo puts it back at the same place; without Undo it stays removed
+
+- Stories: none | Screens: SC-86 | Owner: proto-shell (no builder assigned) | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Do: install the row reader of the bookmark list
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Tap "More actions" [only: narrow]
+4. Tap "More actions" [only: tabletop]
+5. Tap "View: group and filter" [only: wide,!tabletop]
+6. Tap "Bookmarks"
+7. Tap "Remove bookmark: Here is a first version."
+8. Expect visible: "Bookmark removed"
+9. Assert: three rows left and the removed one is gone
+10. Tap "Undo"
+11. Assert: four rows and the restored row is second (original order)
+12. Tap "Remove bookmark: Here is a first version."
+13. Advance the simulated clock 6000 ms
+14. Assert: without Undo the bookmark stays removed
+
+### OF1-6 Owner feedback 2026-12-22 #1: empty states: nothing saved at all, and nothing in this session with a way to All sessions
+
+- Stories: none | Screens: SC-86 | Owner: proto-shell (no builder assigned) | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Do: clear every bookmark
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Tap "More actions" [only: narrow]
+4. Tap "More actions" [only: tabletop]
+5. Tap "View: group and filter" [only: wide,!tabletop]
+6. Tap "Bookmarks"
+7. Expect visible: "No saved responses"
+8. Expect visible: "Tap the bookmark under a response to keep it here."
+9. Expect NOT visible: "Show all sessions"
+10. Press key Escape
+11. Do: save one response of another session
+12. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+13. Tap "More"
+14. Tap "Bookmarks"
+15. Expect visible: "No saved responses in this session"
+16. Tap "Show all sessions"
+17. Expect visible: "Here is a first version."
+
+### OF1-7 Owner feedback 2026-12-22 #1: the Command menu still reaches the list (this session first), and the list is reachable from three places
+
+- Stories: none | Screens: SC-22, SC-86 | Owner: b07-composer | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Tap "Bookmarks"
+4. Expect visible: "Here is how the three options"
+5. Assert: a control named "Show: This session" is visible
+6. Press key Escape
+7. Assert: the dialog closed with Escape
+
+### OF2-1 Owner feedback 2026-12-22 #2: "+" > Side question opens the dialog; an example question is answered from the session and the transcript does not change
+
+- Stories: none | Screens: SC-15, SC-99 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Assert: remember the transcript length
+3. Tap "Add to message"
+4. Tap "Side question"
+5. Expect visible: "Ask a quick question about this session."
+6. Expect visible: "not added to the conversation"
+7. Tap "Which file did you change last?"
+8. Expect visible: "Answering"
+9. Advance the simulated clock 1600 ms
+10. Expect visible: "The last file touched in this session was"
+11. Expect visible: "README.md"
+12. Expect visible: "Not saved in it."
+13. Assert: the transcript and the draft are untouched
+
+### OF2-2 Owner feedback 2026-12-22 #2: typing "/btw <question>" in the box and sending asks it as a side question; a normal message that only contains "btw" is sent as a message
+
+- Stories: none | Screens: SC-15, SC-99 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Assert: remember the transcript length
+3. Type "/btw Which tools did you use?" into field "field:Message"
+4. Tap "Send"
+5. Expect visible: "Which tools did you use?"
+6. Advance the simulated clock 1600 ms
+7. Expect visible: "This session used these tools:"
+8. Assert: no user message was added and the box is empty
+9. Press key Escape
+10. Type "by the way, thanks" into field "field:Message"
+11. Tap "Send"
+12. Advance the simulated clock 500 ms
+13. Assert: a plain message is sent to the conversation
+
+### OF2-3 Owner feedback 2026-12-22 #2: it works while a turn runs and does not interrupt it (no new entry, the session keeps working, Stop stays)
+
+- Stories: none | Screens: SC-15, SC-99 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: a control named "Stop this turn" is visible
+3. Assert: remember the transcript length and that the session works
+4. Tap "Add to message"
+5. Tap "Side question"
+6. Tap "Summarise what you did so far"
+7. Advance the simulated clock 1600 ms
+8. Expect visible: "So far in this session:"
+9. Assert: still working, nothing added
+10. Press key Escape
+11. Assert: a control named "Stop this turn" is visible
+
+### OF2-4 Owner feedback 2026-12-22 #2: error shows the cause and Retry (which recovers); offline disables the box with the reason and refuses to ask
+
+- Stories: none | Screens: SC-99 | Owner: proto-shell (no builder assigned) | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: force the error state
+3. Tap "Add to message"
+4. Tap "Side question"
+5. Tap "Which file did you change last?"
+6. Advance the simulated clock 1600 ms
+7. Expect visible: "Could not get an answer"
+8. Expect visible: "The computer could not answer this side question."
+9. Assert: a control named "Retry" is visible
+10. Do: clear the forced state
+11. Tap "Retry"
+12. Advance the simulated clock 1600 ms
+13. Expect visible: "The last file touched in this session was"
+14. Expect NOT visible: "Could not get an answer"
+15. Do: go offline
+16. Expect visible: "Side questions run on the computer, so they need a connection."
+17. Assert: the box is disabled and Ask is off
+18. Assert: asking is refused with the reason "offline" and creates nothing
+
+### OF2-5 Owner feedback 2026-12-22 #2: dismissing keeps the answer (reopen shows it); only the newest 5 earlier questions show, the rest as "N older"; Clear has an Undo
+
+- Stories: none | Screens: SC-99 | Owner: proto-shell (no builder assigned) | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: ask seven questions, one after the other
+3. Tap "Add to message"
+4. Tap "Side question"
+5. Expect visible: "Question number 7?"
+6. Assert: five earlier rows and "1 older"
+7. Tap "Question number 6?"
+8. Assert: an earlier question can be read again
+9. Press key Escape
+10. Assert: the dialog closed
+11. Tap "Add to message"
+12. Tap "Side question"
+13. Tap "Clear side questions"
+14. Expect visible: "Side questions cleared"
+15. Expect NOT visible: "Question number 7?"
+16. Tap "Undo"
+17. Assert: Undo brought the exchanges back
+
+### OF2-6 Owner feedback 2026-12-22 #2: the Command menu has a Side question row, and "btw <question>" in its filter asks at once
+
+- Stories: none | Screens: SC-22, SC-99 | Owner: b07-composer | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Expect visible: "Side question"
+4. Type "btw which command ran last?" into field "field:Search commands"
+5. Expect visible: "Ask: which command ran last?"
+6. Expect visible: "Not added to the conversation"
+7. Press key Enter
+8. Expect visible: "which command ran last?"
+9. Advance the simulated clock 1600 ms
+10. Expect visible: "No command has run in this session yet."
+
+### OF2-7 Owner feedback 2026-12-22 #2: limits and hostile text: empty and 2,001 characters are refused, 2,000 are accepted; HTML and bidi text is shown as text
+
+- Stories: none | Screens: SC-99 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Assert: empty, blank and 2001 characters are refused; 2000 is accepted
+3. Assert: a second question while one is answered is refused as busy
+4. Advance the simulated clock 1600 ms
+5. Assert: parse accepts /btw forms only
+6. Do: ask a question with markup and a bidi override
+7. Tap "Add to message"
+8. Tap "Side question"
+9. Assert: the markup is text and no image or script was created
+
+### OF3-1 Owner feedback 2026-12-22 #3: while a long response scrolls, the prompt of the turn in view is pinned at the top and swaps with the next turn; at the very top and in a one-turn session there is none
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to the top
+3. Assert: at the top of the transcript no prompt is pinned
+4. Do: scroll the transcript to e-tbl-a2 + -150 px
+5. Assert: the second prompt is pinned
+6. Do: scroll the transcript to e-tbl-a3 + -150 px
+7. Assert: the third prompt replaced it
+8. Do: scroll the transcript to e-tbl-a1 + -150 px
+9. Assert: scrolling back up pins the earlier prompt again
+10. Open route #/session/{Rename env vars}/chat (deep link, same as a notification or shortcut)
+11. Assert: a session whose single turn fits has no pinned prompt
+
+### OF3-2 Owner feedback 2026-12-22 #3: one-scroller and sticky rules: the strip lives inside the transcript scroller, takes no layout space, floats nothing, and the next prompt pushes it out instead of overlapping
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a2 + -150 px
+3. Assert: the strip is a position: sticky child of the transcript scroller with zero height
+4. Assert: the strip sits at the top edge of the scroller and does not extend past the column
+5. Assert: no second vertical scroller inside the strip or the transcript column
+6. Do: scroll the transcript to e-tbl-u3 + 20 px
+7. Assert: while the next prompt arrives the strip is pushed up and out (no overlap)
+
+### OF3-3 Owner feedback 2026-12-22 #3: tapping the strip scrolls to the prompt (it then starts at the top edge and its own strip is gone)
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a2 + -150 px
+3. Tap "Go to your message: Show the benchmark"
+4. Advance the simulated clock 800 ms
+5. Assert: the prompt starts at the top edge of the transcript
+6. Assert: its own strip is not shown over it (the strip is hidden or pushed out)
+7. Assert: focus moved to the actions of that message
+
+### OF3-4 Owner feedback 2026-12-22 #3: the chevron expands a long prompt to up to 6 lines (3 at compact height) and collapses it; a long press on the text expands it too
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a3 + -150 px
+3. Assert: collapsed: at most 2 lines (1 at compact height) and clipped when the prompt is longer
+4. Tap "Expand message"
+5. Assert: expanded: the whole prompt is shown, within 6 lines (3 at compact height)
+6. Tap "Collapse message"
+7. Assert: collapsed again
+8. Long-press (right-click) "Go to your message: So which one"
+9. Assert: a long press (right-click or touch hold) expands the strip
+
+### OF3-5 Owner feedback 2026-12-22 #3: fold and posture: in the tabletop the strip stays in the upper half 24 dp clear of the fold; in the book it stays in the chat half; compact height shows one line
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a2 + -150 px
+3. Assert: the strip is inside the transcript pane and clear of the hinge
+4. Assert: at compact height the collapsed strip is one line (at most 40 dp tall)
+
+### OF4-1 Owner feedback 2026-12-22 #4: a GFM table is a real table: header row, column alignment from :---: , inline code and links in cells, an escaped pipe, an empty cell, clean lines (no zebra)
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a1 + 0 px
+3. Assert: a table with 5 header cells and 4 body rows
+4. Assert: alignment: Bundle right, Nested routes centred, Option left
+5. Assert: inline code and a link inside cells; the escaped pipe and the empty cell render
+6. Assert: clean lines: no fill on body rows (no zebra) and no vertical borders
+7. Assert: the header row is bold
+
+### OF4-2 Owner feedback 2026-12-22 #4: only the table scrolls sideways (never the pane or the page); long cells wrap at a maximum width
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a1 + 0 px
+3. Assert: the wrap is the horizontal scroller and the transcript does not scroll sideways
+4. Assert: the long Notes cell wraps within 20 rem (it is several lines tall)
+5. Assert: the wrap can be scrolled sideways and reached by keyboard (tabindex 0, named)
+
+### OF4-3 Owner feedback 2026-12-22 #4: Copy table offers Markdown and TSV; the copies hold every row, keep the alignment row and escape pipes; TSV has one tab-separated line per row
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a1 + 0 px
+3. Do: capture the clipboard writes
+4. Do: open the copy menu of the first table of e-tbl-a1
+5. Assert: a control named "Copy as Markdown" is visible
+6. Assert: a control named "Copy as TSV" is visible
+7. Tap "Copy as Markdown"
+8. Expect visible: "Table copied as Markdown"
+9. Advance the simulated clock 6000 ms
+10. Do: open the copy menu of the first table of e-tbl-a1
+11. Tap "Copy as TSV"
+12. Expect visible: "Table copied as TSV"
+13. Assert: the Markdown copy has the alignment row and the escaped pipe
+14. Assert: the TSV copy has 5 tab-separated columns on every line, no markup, and the link label as text
+
+### OF4-4 Owner feedback 2026-12-22 #4: a table of more than 50 rows shows 50 and "Show all N rows"; small tables have no button; Show all reveals every row; Copy still holds all rows
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a2 + 0 px
+3. Assert: the 120-row table shows 50 rows and the button; the 8-row table has none
+4. Do: capture the clipboard writes
+5. Tap "Show all 120 rows"
+6. Assert: all 120 rows are shown and the button is gone
+7. Assert: the bar says 4 columns, 120 rows
+8. Do: open the copy menu of the big table (scrolled into view first, as a user would)
+9. Tap "Copy as Markdown"
+10. Assert: the copy has the header, the rule and all 120 rows
+
+### OF4-5 Owner feedback 2026-12-22 #4: the 50-row boundary: 50 rows has no button, 51 rows shows "Show all 51 rows"; a header-only table, a ragged row and Unicode cells render
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Assert: boundary and edge tables
+
+### OF4-6 Owner feedback 2026-12-22 #4: table cells never run markup: raw HTML is text, a javascript: link is blocked, remote images stay text
+
+- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Assert: hostile cells render as text
+
+### OF4-7 Owner feedback 2026-12-22 #4: tables also render in the side-question answer, and the transcript keeps its one scroller (no scrollable table body)
+
+- Stories: none | Screens: SC-15, SC-99 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll the transcript to e-tbl-a2 + 0 px
+3. Assert: no vertical scroller inside a table
+4. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+5. Tap "Add to message"
+6. Tap "Side question"
+7. Tap "Which tools did you use?"
+8. Advance the simulated clock 1600 ms
+9. Expect visible: "Calls"
+10. Assert: the answer holds a real table with a Copy table button
+
+### OF5-1 Owner feedback 2026-12-22 #5: the Sessions sidebar has a Bookmarks control with the muted count; it opens the global list (all four, every session) in every preset
+
+- Stories: none | Screens: SC-09, SC-86 | Owner: b03-inbox | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Do: install the row reader of the bookmark list
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Assert: a control named "/^Bookmarks, 4 saved$/" is visible
+4. Assert: the control is in the top chrome (header or search row), exactly once, and the count is shown
+5. Tap "/^Bookmarks, 4 saved$/"
+6. Expect visible: "Here is how the three options"
+7. Assert: the global list: four rows, no This session switch
+8. Press key Escape
+9. Do: remove every bookmark
+10. Assert: with none saved the control is plain "Bookmarks" with no count and still opens the empty list
+11. Tap "/^Bookmarks$/"
+12. Expect visible: "No saved responses"
+13. Expect visible: "Tap the bookmark under a response to keep it here."
+
+### OF5-2 Owner feedback 2026-12-22 #5: the collapsed rail (wide) and the drawer inside a session (phone) also reach the list
+
+- Stories: none | Screens: SC-09, SC-15, SC-86 | Owner: b03-inbox | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Do: install the row reader of the bookmark list
+2. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+3. Do: wide: collapse the sidebar to the rail; narrow: open the drawer
+4. Assert: a Bookmarks control is visible (rail icon or drawer header)
+5. Tap "/^Bookmarks/"
+6. Expect visible: "Here is how the three options"
+7. Assert: the list is the global one and the drawer is not left open over it
+
+### OF5-3 Owner feedback 2026-12-22 #5: bookmarking a response shows "Saved to Bookmarks" with View, which opens this session's list; removing the bookmark shows no such snackbar
+
+- Stories: none | Screens: SC-15, SC-86 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Do: install the row reader of the bookmark list
+2. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+3. Tap "Bookmark response"
+4. Expect visible: "Saved to Bookmarks"
+5. Assert: a control named "View" is visible
+6. Tap "View"
+7. Expect visible: "Done. The badges now point to the 0.4.0 release."
+8. Assert: a control named "Show: This session" is visible
+9. Assert: the list holds this session's new bookmark and no other session's
+10. Press key Escape
+11. Advance the simulated clock 6000 ms
+12. Tap "Remove bookmark"
+13. Advance the simulated clock 200 ms
+14. Assert: removing it shows no "Saved to Bookmarks"
+
+### OF6-1 Owner feedback 2026-12-22 #6: the session header has no version-drift icon; with drift the more menu starts with "Newer claude version" and the more button has a dot, without drift neither
+
+- Stories: none | Screens: SC-15, SC-68 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Migrate invoices table}/chat (deep link, same as a notification or shortcut)
+2. Assert: drift: no drift control in the app bar, a dot on the more button
+3. Tap "More actions"
+4. Assert: a control named "Newer claude version" is visible
+5. Assert: "Newer claude version" is the first row
+6. Tap "Newer claude version"
+7. Expect visible: "claude 2.6.0 is newer than tested"
+8. Expect visible: "Terminal always works"
+9. Assert: a control named "Open Terminal" is visible
+10. Press key Escape
+11. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+12. Assert: no drift: no dot on the more button
+13. Tap "More actions"
+14. Expect NOT visible: "Newer claude version"
+15. Assert: a control named "Details" is visible
+
+### OF6-2 Owner feedback 2026-12-22 #6: Details keeps the version as a fact line, with the drift note only when it applies
+
+- Stories: none | Screens: SC-15, SC-68 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Migrate invoices table}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Tap "Details"
+4. Expect visible: "claude 2.6.0 · newer than tested (≤ 2.5.x)"
+5. Press key Escape
+6. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+7. Tap "More actions"
+8. Tap "Details"
+9. Expect visible: "claude 2.4.1"
+10. Expect NOT visible: "newer than tested"
+
+### OF7-1 Owner feedback 2026-12-22 #7: the permission card (inline and the detail pane): Deny and Allow once have the same height, font size, weight, line height and radius, and neither has an icon
+
+- Stories: none | Screens: SC-24, SC-15 | Owner: b08-cards | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Assert: the inline pair matches and has no icon
+3. Do: open the detail pane
+4. Assert: the pane pair matches too (all card pairs on screen are equal)
+5. Assert: the filled one is the only visual difference: Deny has an outline and no fill, Allow once is filled
+
+### OF7-2 Owner feedback 2026-12-22 #7: Allow once still needs the biometric (the sheet keeps its fingerprint prompt); Deny does not; no auto-icon is added to either in any dialog
+
+- Stories: none | Screens: SC-24, SC-73 | Owner: b08-cards | Presets: phone, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Tap "Allow once"
+3. Expect visible: "Confirm it"
+4. Expect visible: "Allow once: rm -rf ./build && npm run build"
+5. Assert: the biometric sheet shows a fingerprint glyph and its own buttons only
+6. Tap "Cancel"
+7. Assert: cancelled: the card stays pending
+8. Assert: the icon map has no auto-icon for the decision words
+
+### OF7-3 Owner feedback 2026-12-22 #7: the other cards use the same pair: question (Skip / Submit) and plan review (Keep planning / Approve) match, no icons; the "more" menu is untouched
+
+- Stories: none | Screens: SC-26, SC-27 | Owner: b08-cards | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Migrate invoices table}/chat (deep link, same as a notification or shortcut)
+2. Assert: Skip / Submit match
+3. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+4. Assert: Keep planning / Approve match
+
+### OF7-4 Owner feedback 2026-12-22 #7: the terminal prompt lists "Allow once" and "Deny" as plain numbered text; the echoed answer carries no check or cross glyph
+
+- Stories: none | Screens: SC-16 | Owner: b10-terminal | Presets: phone, tablet-landscape
+1. Do: open the terminal on the permission card
+2. Advance the simulated clock 4000 ms
+3. Assert: the dialog and its answer have no glyphs
+4. Press key Enter
+5. Advance the simulated clock 500 ms
+6. Assert: after the answer no glyph is printed
+
+### OF8-1 Owner feedback 2026-12-22 #8: the more menu has Add folder... (enabled on a live session) and the two Move items; Move to current project only where it applies
+
+- Stories: none | Screens: SC-15, SC-12 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Assert: a control named "Add folder…" is visible
+4. Assert: a control named "Move to current project" is visible
+5. Assert: a control named "Move to folder…" is visible
+6. Assert: all three are enabled and in the order Details, Add folder, Move to current project, Move to folder, Session actions
+7. Press key Escape
+8. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+9. Tap "More actions"
+10. Assert: a control named "Add folder…" is visible
+11. Expect NOT visible: "Move to current project"
+12. Assert: a working session: Move to folder is disabled with its reason, Add folder is enabled
+
+### OF8-2 Owner feedback 2026-12-22 #8: Add folder is disabled with its reason when the session is not live here (not running, open in VS Code) or the computer is offline
+
+- Stories: none | Screens: SC-15, SC-12 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Assert: not running: disabled, reason on the row
+4. Press key Escape
+5. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+6. Tap "More actions"
+7. Assert: open in VS Code: disabled, read-only reason
+8. Press key Escape
+9. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+10. Do: go offline
+11. Tap "More actions"
+12. Assert: offline: disabled, the connection reason
+13. Assert: the lib refuses while offline
+
+### OF8-3 Owner feedback 2026-12-22 #8: Add folder: picker "Add a folder to this session" starts at the session folder (already part: off), a folder inside is added straight away, the transcript records it, Details and the subtitle list it; settings and the session row are untouched
+
+- Stories: none | Screens: SC-12, SC-15 | Owner: b04-projects | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: remember settings and session row
+3. Tap "More actions"
+4. Tap "Add folder…"
+5. Expect visible: "Add a folder to this session"
+6. Expect visible: "Already part of this session"
+7. Assert: the button is off for the session folder
+8. Tap "assets"
+9. Expect visible: "For this session only. Nothing is saved to settings."
+10. Tap "Add folder"
+11. Expect visible: "Adding…"
+12. Advance the simulated clock 1400 ms
+13. Expect visible: "Added assets for this session"
+14. Assert: back in the chat, the transcript recorded the folder and nothing else changed
+15. Expect visible: "Added /home/dev/work/atlas-web/assets for this session"
+16. Tap "More actions"
+17. Tap "Details"
+18. Expect visible: "/\/home\/dev\/work\/atlas-web\/assets/"
+19. Expect visible: "added"
+20. Assert: Details lists the folders, cwd first
+21. Assert: the same folder cannot be added twice
+
+### OF8-4 Owner feedback 2026-12-22 #8: a folder outside the session folder triggers the CLI prompt, answered "Yes, for this session" only; a refusal shows its reason and adds nothing; the root and an added folder are refused
+
+- Stories: none | Screens: SC-12 | Owner: b04-projects | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Tap "Add folder…"
+4. Tap "work"
+5. Assert: the parent folder is selectable
+6. Tap "Add folder"
+7. Expect visible: "answering the folder prompt with “Yes, for this session”"
+8. Advance the simulated clock 1400 ms
+9. Expect visible: "Added work for this session"
+10. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+11. Tap "More actions"
+12. Tap "Add folder…"
+13. Tap "bin"
+14. Tap "Add folder"
+15. Do: the session refuses
+16. Advance the simulated clock 1400 ms
+17. Expect visible: "The session did not accept this folder. Try again."
+18. Assert: only the first folder was recorded
+19. Assert: the root and an added folder are refused by the check, another folder is allowed
+
+### OF8-5 Owner feedback 2026-12-22 #8: Move to folder... in the more menu opens the same flow as the list (the folder picker in move mode); Move to current project is offered only outside the current project
+
+- Stories: none | Screens: SC-12, SC-20 | Owner: b04-projects | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Tap "Move to folder…"
+4. Expect visible: "Move to folder"
+5. Assert: a control named "=Move here" is visible
+6. Press key Escape
+7. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+8. Tap "More actions"
+9. Tap "Move to current project"
+10. Expect visible: "From ~/work/atlas-api to ~/work/atlas-web."
+11. Press key Escape
 
 ### C-020-1 Open a session: transcript visible, no attach side effect
 
@@ -223,7 +807,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "Commands"
 3. Expect visible: "Attach file"
-4. Type "/" into field "field:Filter commands"
+4. Type "/" into field "field:Search commands"
 5. Expect visible: "/compact"
 6. Expect visible: "/model"
 7. Expect visible: "/cost"
@@ -767,7 +1351,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Tap "Commands"
 3. Assert: a modal dialog named "Command menu", centred, with a scrim
 4. Expect visible: "Attach file"
-5. Assert: a control named "field:Filter commands" is visible
+5. Assert: a control named "field:Search commands" is visible
 6. Expect visible: "Context"
 7. Expect visible: "Session"
 8. Expect visible: "Model"
@@ -798,12 +1382,12 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-032 | Screens: SC-22 | Owner: b07-composer | Presets: phone
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "Commands"
-3. Type "rewind" into field "field:Filter commands"
+3. Type "rewind" into field "field:Search commands"
 4. Expect visible: "Rewind"
 5. Expect NOT visible: "MCP servers"
-6. Type "zzzzqq" into field "field:Filter commands"
+6. Type "zzzzqq" into field "field:Search commands"
 7. Expect NOT visible: "Rewind"
-8. Type "Open in Terminal" into field "field:Filter commands"
+8. Type "Open in Terminal" into field "field:Search commands"
 9. Tap "Open in Terminal"
 10. Assert: the Terminal view is open
 
@@ -903,6 +1487,18 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Type "@login" into field "field:Message"
 3. Advance the simulated clock 600 ms
 4. Assert: centred modal with a scrim; rows one line (at most 44 dp)
+
+### C-024-T1 Decision cards: the Deny / Allow once and Keep planning / Approve pairs have identical size and at least a 48 dp touch target, on the card screens and in the chat
+
+- Stories: US-035, US-036 | Screens: SC-24, SC-27 | Owner: b08-cards | Presets: phone, fold-book, tablet-landscape
+1. Do: define the measurer: visual size and hit area (the ::after extension) of every decision button on screen
+2. Do: open the permission card (SC-24)
+3. Advance the simulated clock 800 ms
+4. Assert: SC-24: a pair of two buttons, same width and height, each with a 48 dp or larger hit area and a visual height of at least 30 dp
+5. Do: open the plan review card (SC-27)
+6. Advance the simulated clock 800 ms
+7. Assert: SC-27: a pair of two buttons, same width and height, each with a 48 dp or larger hit area and a visual height of at least 30 dp
+8. Assert: negative control: a 22 dp button with no hit extension is rejected by the same measure
 
 ### C-041-T1 Terminal view icon budget: at most three icon buttons and the one overflow, none in the key row, a key row that never scrolls
 
@@ -1221,7 +1817,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Type "/" into field "field:Message"
 3. Advance the simulated clock 600 ms
-4. Assert: a control named "field:Filter commands" is visible
+4. Assert: a control named "field:Search commands" is visible
 5. Expect visible: "Context"
 6. Expect visible: "Session"
 7. Expect visible: "Model"
@@ -1237,7 +1833,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 17. Expect NOT visible: "Switch account"
 18. Expect NOT visible: "Log in"
 19. Assert: the menu is a modal popup, at most 520 dp wide, one scroller, rows one line
-20. Type "compact" into field "field:Filter commands"
+20. Type "compact" into field "field:Search commands"
 21. Expect visible: "Compact conversation"
 22. Expect NOT visible: "Bookmarks"
 23. Press key Escape
@@ -1289,7 +1885,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Assert: copy and bookmark controls and a time exist under the last response
 4. Tap "button:Copy"
 5. Expect visible: "Copied"
-6. Tap "button:Bookmark"
+6. Tap "button:Bookmark response"
 7. Assert: bookmark is now on
 8. Triple-click (select the paragraph) "The badges now point"
 9. Tap "Quote"
@@ -1895,12 +2491,15 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 4. Expect visible: "Appearance"
 5. Expect visible: "Updates" [only: listdetail]
 
-### F-CODE-T1 Code type: chat code block, tool-call snippet and preview, command blocks, diff, inline code chip and path chip are 0.85-0.90 of the body x-height and at most 0.80 of its line pitch (measured)
+### F-CODE-T1 Code type in the real transcript: code block, tool input, tool preview, command block, approval command, diff, inline chip and path chip against the chat text beside them (0.85-0.90 x-height, pitch at most 0.80), measured
 
 - Stories: US-062 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, phone:fs2
 1. Do: define the measuring helper (x-height ratio and line-pitch ratio of a code element against its body reference)
-2. Do: build the chat surfaces: a fenced code block, an approval command, a tool-call snippet and preview, a diff, an inline chip and a path chip
-3. Assert: every chat code surface is inside both bands
+2. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+3. Advance the simulated clock 1200 ms
+4. Expect visible: "The login test fails"
+5. Do: append real elements to the live transcript list: a chat paragraph with an inline chip, a fenced block, a tool detail with input, command and preview, an approval command and a diff
+6. Assert: the reference is the transcript text (15 px chat text), and every code surface is inside both bands against it
 
 ### F-CODE-T2 Code type: the code viewer, a JSON tree, a Markdown viewer code block and inline code chip, and the editor follow the same bands
 
@@ -4082,17 +4681,18 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 7. Expect visible: "Operating system"
 8. Assert: a control named "Go to Inbox" is visible
 
-### Y-012-1 Version drift banner on a newer claude; known-bad banner
+### Y-012-1 Version drift on a newer claude: no banner and (owner feedback 2026-12-22) no icon in the header; the more menu row "Newer claude version" opens the notice
 
 - Stories: US-012, US-077 | Screens: SC-68 | Owner: b17-connection | Presets: phone, tablet-landscape
 1. Open route #/session/{Migrate invoices table}/chat (deep link, same as a notification or shortcut)
 2. Expect NOT visible: "Terminal always works"
-3. Assert: a control named "Newer claude version" is visible
-4. Tap "Newer claude version"
-5. Expect visible: "2.6.0"
-6. Expect visible: "newer than tested"
-7. Expect visible: "Terminal always works"
-8. Assert: a control named "Open Terminal" is visible
+3. Tap "More actions"
+4. Assert: a control named "Newer claude version" is visible
+5. Tap "Newer claude version"
+6. Expect visible: "2.6.0"
+7. Expect visible: "newer than tested"
+8. Expect visible: "Terminal always works"
+9. Assert: a control named "Open Terminal" is visible
 
 ### Y-013-1 Hook consent: diff, backup name, 2 s rule, Install then Installed
 
@@ -4534,13 +5134,53 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 17. Expect NOT visible: "Code theme"
 
 
-## Latest results (merged 2026-12-21T20:57:28.318Z)
+## Latest results (merged 2026-12-21T21:39:21.464Z)
 
-- Runs: 634, pass 634, fail 0. Stories all green: 141 of 141 with a run.
-- Checks with no run in any report: 0 (listed as not run below).
+- Runs: 792, pass 792, fail 0. Stories all green: 140 of 140 with a run.
+- Checks with no run in any report: 13 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
 |---|---|---|---|
+| OF1-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF1-2 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF1-3 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF1-4 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF1-5 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF1-6 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF1-7 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF2-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF2-2 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF2-3 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF2-4 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF2-5 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF2-6 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF2-7 | pass | phone, tablet-landscape |  |
+| OF3-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF3-2 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF3-3 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF3-4 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF3-5 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF4-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF4-2 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF4-3 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF4-4 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF4-5 | pass | phone, tablet-landscape |  |
+| OF4-6 | pass | phone, tablet-landscape |  |
+| OF4-7 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF5-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF5-2 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF5-3 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF6-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF6-2 | pass | phone, tablet-landscape |  |
+| OF7-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF7-2 | pass | phone, tablet-landscape |  |
+| OF7-3 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF7-4 | pass | phone, tablet-landscape |  |
+| OF8-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF8-2 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF8-3 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
+| OF8-4 | pass | phone, tablet-landscape |  |
+| OF8-5 | pass | phone, tablet-landscape |  |
 | C-020-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | C-020-2 | pass | phone |  |
 | C-021-1 | pass | phone |  |
@@ -4855,55 +5495,56 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | Y-009-2 | pass | phone |  |
 | Y-011-1 | pass | phone, tablet-landscape |  |
 | Y-012-1 | pass | phone, tablet-landscape |  |
-| Y-013-1 | pass | phone, tablet-landscape |  |
-| Y-014-1 | pass | phone, tablet-landscape |  |
+| Y-013-1 | pass | phone |  |
+| Y-014-1 | not run |  |  |
 | Y-014-2 | pass | phone |  |
 | Y-111-1 | pass | phone |  |
 | Y-042-1 | pass | phone, tablet-landscape |  |
 | Y-042-2 | pass | phone |  |
 | Y-055-1 | pass | phone, tablet-landscape |  |
 | Y-057-1 | pass | phone |  |
-| Y-057-2 | pass | phone |  |
-| Y-058-1 | pass | phone, tablet-landscape |  |
+| Y-057-2 | not run |  |  |
+| Y-058-1 | not run |  |  |
 | Y-078-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | Y-078-2 | pass | phone |  |
 | Y-071-1 | pass | phone |  |
 | Y-072-1 | pass | phone |  |
 | Y-073-1 | pass | phone, tablet-landscape |  |
 | Y-074-1 | pass | phone, tablet-landscape |  |
-| Y-079-1 | pass | phone, tablet-landscape |  |
-| Y-080-1 | pass | phone |  |
+| Y-079-1 | not run |  |  |
+| Y-080-1 | not run |  |  |
 | Y-081-1 | pass | phone, tablet-landscape |  |
 | Y-082-1 | pass | phone, tablet-landscape |  |
 | Y-105-1 | pass | phone |  |
 | Y-109-1 | pass | phone |  |
 | Y-113-1 | pass | phone, tablet-landscape |  |
 | Y-104-1 | pass | phone, tablet-landscape |  |
-| Y-126-1 | pass | phone, tablet-landscape |  |
-| Y-126-2 | pass | phone, tablet-landscape |  |
+| Y-126-1 | not run |  |  |
+| Y-126-2 | not run |  |  |
 | Y-132-1 | pass | phone, tablet-landscape |  |
 | Y-131-1 | pass | phone |  |
 | Y-043-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | Y-043-2 | pass | phone |  |
 | Y-043-3 | pass | phone |  |
 | Y-040-1 | pass | phone, tablet-landscape |  |
-| Y-077-1 | pass | phone |  |
-| Y-083-1 | pass | phone, tablet-landscape |  |
+| Y-077-1 | not run |  |  |
+| Y-083-1 | not run |  |  |
+| C-024-T1 | pass | phone, fold-book, tablet-landscape |  |
 | F-CODE-T1 | pass | phone, fold-book, tablet-landscape, phone:fs2 |  |
 | F-CODE-T2 | pass | phone, fold-book, tablet-landscape, phone:fs2 |  |
 | F-CODE-T3 | pass | phone |  |
 | C-041-T1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-portrait, tablet-landscape, split |  |
 | C-041-T2 | pass | phone, tablet-landscape |  |
-| F-059-I1 | pass | phone |  |
-| F-059-I2 | pass | phone |  |
+| F-059-I1 | not run |  |  |
+| F-059-I2 | not run |  |  |
 | F-059-I3 | pass | phone |  |
 | Y-078-C1 | pass | phone, tablet-landscape |  |
 | Y-078-C2 | pass | phone |  |
 | Y-078-C3 | pass | phone |  |
 | Y-078-C4 | pass | phone |  |
 | Y-078-C5 | pass | phone |  |
-| F-062-M1 | pass | phone, tablet-landscape |  |
-| F-062-M2 | pass | phone |  |
+| F-062-M1 | not run |  |  |
+| F-062-M2 | not run |  |  |
 | F-062-M3 | pass | phone |  |
 | F-062-M4 | pass | phone, tablet-landscape |  |
 
