@@ -20,13 +20,15 @@ function rig(steps) {
   const states = [];
   const session = { sessionId: '0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48', cwd: '/w' };
   const transcript = createTranscript({ file: transcriptPath(dir, '/w', session.sessionId), sessionId: session.sessionId, cwd: '/w', version: '2', source });
-  const dialogs = createDialogs({ timeoutMs: 60000, newId: () => source.uuid(), onChange: () => {} });
+  let opened;
+  const dialogOpened = new Promise((resolve) => { opened = resolve; });
+  const dialogs = createDialogs({ timeoutMs: 60000, newId: () => source.uuid(), onChange: (dialog) => { if (dialog) opened(); } });
   const engine = createEngine({
     session, source, dialogs, abortSignal: abort.signal, timeScale: 0, transcript: () => transcript, emit: () => {}, recordReceived: () => {},
     setState: (state) => states.push(state), sleep: async () => {}, fire: async (event) => { fired.push(event); return { ran: 0, decision: undefined, results: [] }; },
   });
   const scenario = validateScenario({ schema: 1, name: 'x', permissionMode: 'default', steps }, 'x');
-  return { engine, scenario, abort, dialogs, fired, states, transcript };
+  return { engine, scenario, abort, dialogs, dialogOpened, fired, states, transcript };
 }
 
 const approveRm = [{ op: 'tool', name: 'Bash', input: { command: 'rm -rf x' }, permission: 'ask', result: '' }, { op: 'say', text: 'after' }];
@@ -41,7 +43,7 @@ test('a turn that is not stopped fires Stop and ends done', async () => {
 test('stopping while a dialog is open ends the turn with the abort reason: no Stop, no later step, no result row written for the cancelled dialog (Q2)', async () => {
   const r = rig(approveRm);
   const turn = r.engine.runTurn(r.scenario, 'go');
-  await new Promise((resolve) => { const t = setInterval(() => { if (r.dialogs.pending()) { clearInterval(t); resolve(); } }, 5); });
+  await r.dialogOpened;
   r.abort.abort(new Stop('stopping'));
   r.dialogs.cancel();
   await assert.rejects(turn, Stop);
@@ -62,14 +64,16 @@ test('stopping while PreToolUse or PermissionRequest runs ends the turn before a
     const r = rig(approveRm);
     // The hook runner is "killed" by the stop: the blocked fire returns with no decision, as after abortAll.
     let release;
+    let reached;
     const gate = new Promise((resolve) => { release = resolve; });
+    const hookIsRunning = new Promise((resolve) => { reached = resolve; });
     const rigged = createEngine({
       session: { sessionId: '0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48', cwd: '/w' }, source: createSource('d1'), dialogs: r.dialogs, abortSignal: r.abort.signal, timeScale: 0,
       transcript: () => r.transcript, emit: () => {}, recordReceived: () => {}, setState: (s) => r.states.push(s), sleep: async () => {},
-      fire: async (event) => { r.fired.push(event); if (event === blocking) await gate; return { ran: 0, decision: undefined, results: [] }; },
+      fire: async (event) => { r.fired.push(event); if (event === blocking) { reached(); await gate; } return { ran: 0, decision: undefined, results: [] }; },
     });
     const turn = rigged.runTurn(r.scenario, 'go');
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await hookIsRunning; // the blocking hook has started: no guess about timing
     r.abort.abort(new Stop('stopping'));
     release();
     await assert.rejects(turn, Stop);

@@ -27,6 +27,7 @@ const MAX_SHOWN_CMDLINE = 200;
 const SSHD_SESSION = /^sshd(-session)?: /;
 const SSHD_LISTENER = /\[listener\]/;
 const MARKER = /^([A-Z][A-Z0-9_]*)=(.*)$/;
+const NOOP = () => {};
 
 const isSshdSession = (p) => SSHD_SESSION.test(p.cmdline) && !SSHD_LISTENER.test(p.cmdline);
 
@@ -46,25 +47,29 @@ function sessionRootOf(proc, byPid) {
 }
 
 /** Appends `item` to the list of `key` in `map`, creating it: O(1), where copying the list on every insert is quadratic. */
-function pushTo(map, key, item) {
+function pushTo(map, key, item, tick = NOOP) {
+  tick(1); // one element touched: a copying implementation would have to tick the whole list
   const list = map.get(key);
   if (list) list.push(item);
   else map.set(key, [item]);
 }
 
-/** Pure: the leftovers among `processes`. `options = {marker: {name, value}, uid, sessionPids, selfPid, zombies}`; `zombies` is `marked` (default) or `all`. O(processes). */
+/** Pure: the leftovers among `processes`. `options = {marker: {name, value}, uid, sessionPids, selfPid, zombies, tick}`; `zombies` is `marked` (default) or `all`; `tick(n)` (optional) is called for every unit of work, so a test can count operations instead of timing. O(processes). */
 function findLeftovers(processes, options) {
-  const { marker, uid, sessionPids = [], selfPid, zombies = 'marked' } = options;
+  const { marker, uid, sessionPids = [], selfPid, zombies = 'marked', tick = NOOP } = options;
   const byPid = new Map(processes.map((p) => [p.pid, p]));
   const children = new Map();
-  for (const p of processes) pushTo(children, p.ppid, p);
+  for (const p of processes) pushTo(children, p.ppid, p, tick);
   const reasons = new Map();
   const add = (p, reason) => {
-    if (p.pid !== selfPid) pushTo(reasons, p.pid, reason);
+    if (p.pid !== selfPid) pushTo(reasons, p.pid, reason, tick);
   };
   const ours = (p) => uid === undefined || p.uid === uid;
 
-  const marked = processes.filter((p) => ours(p) && p.environ && p.environ.get(marker.name) === marker.value);
+  const marked = processes.filter((p) => {
+    tick(1);
+    return ours(p) && p.environ && p.environ.get(marker.name) === marker.value;
+  });
   marked.forEach((p) => add(p, `marker ${marker.name}=${marker.value}`));
 
   const roots = new Map();
@@ -75,6 +80,7 @@ function findLeftovers(processes, options) {
   for (const pid of sessionPids) if (byPid.has(pid)) roots.set(pid, byPid.get(pid));
   const walk = (p) => {
     for (const child of children.get(p.pid) || []) {
+      tick(1);
       add(child, `descendant of sshd session ${[...roots.keys()].join(',')}`);
       walk(child);
     }
@@ -85,6 +91,7 @@ function findLeftovers(processes, options) {
   }
 
   for (const p of processes) {
+    tick(1);
     if (p.state !== 'Z') continue;
     const ofLeftover = reasons.has(p.ppid);
     const ofTestUser = zombies === 'all' && uid !== undefined && p.uid === uid && p.ppid !== INIT_PID;
@@ -170,4 +177,4 @@ async function main(argv, out = process.stdout, err = process.stderr) {
 
 if (require.main === module) main(process.argv.slice(2)).then((code) => process.exit(code));
 
-module.exports = { findLeftovers, sessionRootOf, parseArgs, scanUntilClean, uidOfUser, UsageError, isSshdSession };
+module.exports = { pushTo, findLeftovers, sessionRootOf, parseArgs, scanUntilClean, uidOfUser, UsageError, isSshdSession };

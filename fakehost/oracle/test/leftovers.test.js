@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-const { findLeftovers, sessionRootOf, parseArgs, scanUntilClean, UsageError, isSshdSession } = require('../leftovers');
+const { pushTo, findLeftovers, sessionRootOf, parseArgs, scanUntilClean, UsageError, isSshdSession } = require('../leftovers');
 const { parseStat, parseUid, parseEnviron, parseCmdline, readProcess, snapshot } = require('../procscan');
 const { scratchDir } = require('../../test/scratch');
 const { pollUntil } = require('../../lib/wait');
@@ -189,41 +189,34 @@ test('on this machine: a marked process started with setsid is found, a process 
   assert.deepEqual(result.leftovers, []);
 });
 
-/** Runs `fn` counting every element an array iterator (spread, for-of) yields; throws when the count passes `limit`. Deterministic: no clock. */
-function countIterations(fn, limit) {
-  const original = Array.prototype[Symbol.iterator];
-  let count = 0;
-  Array.prototype[Symbol.iterator] = function counted() {
-    const iterator = original.call(this);
-    return {
-      next() {
-        const step = iterator.next();
-        if (!step.done && (count += 1) > limit) throw new Error(`more than ${limit} iterations`);
-        return step;
-      },
-      [Symbol.iterator]() { return this; },
-    };
-  };
-  try {
-    fn();
-  } finally {
-    Array.prototype[Symbol.iterator] = original;
-  }
-  return count;
-}
-
-test('findLeftovers is linear: the work grows with the number of processes, not with its square (D5)', () => {
+test('findLeftovers is linear: the counted work grows with the number of processes, not with its square (D5, D8)', () => {
   const tableOf = (count) => [P(1, 0), ...Array.from({ length: count }, (_, i) => P(1000 + i, 1, { environ: marked() }))];
   const SMALL = 5000;
   const LARGE = 30000;
   const PER_PROCESS_BUDGET = 20;
-  const small = tableOf(SMALL);
-  const large = tableOf(LARGE);
-  let found;
-  const smallWork = countIterations(() => find(small), PER_PROCESS_BUDGET * SMALL);
-  const largeWork = countIterations(() => { found = find(large); }, PER_PROCESS_BUDGET * LARGE);
-  assert.equal(found.length, LARGE);
+  const work = (count) => {
+    let operations = 0;
+    const found = find(tableOf(count), { tick: (n) => { operations += n; } });
+    assert.equal(found.length, count);
+    return operations;
+  };
+  const smallWork = work(SMALL);
+  const largeWork = work(LARGE);
+  assert.ok(largeWork <= PER_PROCESS_BUDGET * LARGE, `${largeWork} operations for ${LARGE} processes`);
   assert.ok(largeWork / smallWork < (LARGE / SMALL) * 1.5, `work grew ${largeWork / smallWork}x for ${LARGE / SMALL}x the processes`);
+});
+
+test('pushTo appends in place: the list of a key keeps its identity, so no insert copies it (D8)', () => {
+  const map = new Map();
+  pushTo(map, 1, 'a');
+  const list = map.get(1);
+  for (let i = 0; i < 1000; i += 1) pushTo(map, 1, i);
+  assert.equal(map.get(1), list, 'the same array object after 1000 inserts: a copy would have replaced it');
+  assert.equal(list.length, 1001);
+  let ticks = 0;
+  pushTo(map, 2, 'x', (n) => { ticks += n; });
+  pushTo(map, 2, 'y', (n) => { ticks += n; });
+  assert.equal(ticks, 2, 'one tick per insert, however long the list is');
 });
 
 test('the zombie scope has one default, marked, in the CLI and in findLeftovers', () => {
