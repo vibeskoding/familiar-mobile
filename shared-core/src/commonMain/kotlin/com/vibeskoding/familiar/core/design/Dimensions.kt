@@ -1,0 +1,96 @@
+// reason: this file is the token table; every literal is a named design token from the accepted prototype.
+@file:Suppress("MagicNumber")
+
+package com.vibeskoding.familiar.core.design
+
+/** Corner radii. Boxes (cards, composer, popovers, chips, buttons, bubbles) are 8 dp; list rows are square (DEC-93). */
+public object ShapeTokens {
+    public val box: Dp = Dp.of(8)
+    public val switchThumb: Dp = Dp.of(6)
+    public val listRow: Dp = Dp.of(0)
+
+    /** Dots and avatars up to this size are drawn as circles. */
+    public val circleMaxSize: Dp = Dp.of(8)
+}
+
+/** Bar heights (DEC-99). */
+public object BarTokens {
+    public val appBar: Dp = Dp.of(48)
+
+    /** App bar height when the window is at most [compactHeightMax] tall (DEC-66). */
+    public val appBarCompactHeight: Dp = Dp.of(40)
+    public val compactHeightMax: Dp = Dp.of(480)
+    public val toolbar: Dp = Dp.of(36)
+    public val subBar: Dp = Dp.of(36)
+    public val sheetHead: Dp = Dp.of(44)
+    public val popupHead: Dp = Dp.of(44)
+}
+
+/** Row heights (DEC-80, DEC-81, DEC-99). */
+public object RowTokens {
+    public val oneLine: Dp = Dp.of(36)
+    public val twoLine: Dp = Dp.of(52)
+    public val threeLine: Dp = Dp.of(68)
+    public val sessionTwoLineCompact: Dp = Dp.of(60)
+    public val sessionThreeLineCompact: Dp = Dp.of(76)
+    public val explorerTree: Dp = Dp.of(32)
+    public val menuPointer: Dp = Dp.of(32)
+    public val menuTouch: Dp = Dp.of(40)
+    public val cardOption: Dp = Dp.of(36)
+}
+
+/** Control sizes (DEC-83, DEC-91, DEC-101). */
+public object ControlTokens {
+    public val iconButtonVisual: Dp = Dp.of(32)
+    public val buttonVisual: Dp = Dp.of(32)
+    public val hitTouch: Dp = Dp.of(48)
+    public val hitFinePointer: Dp = Dp.of(40)
+    public val chip: Dp = Dp.of(28)
+    public val textInput: Dp = Dp.of(36)
+    public val composerMinHeight: Dp = Dp.of(48)
+    public val composerFooter: Dp = Dp.of(36)
+}
+
+/** Icon sizes (DEC-86, DEC-99): 16 dp in rows and menus, 20 dp in bars. */
+public object IconTokens {
+    public val row: Dp = Dp.of(16)
+    public val bar: Dp = Dp.of(20)
+}
+
+/** Readable width caps (DEC-94, DEC-97, DEC-103). */
+public object CapTokens {
+    public val content: Dp = Dp.of(720)
+    public val bottomSheet: Dp = Dp.of(640)
+    public val dialog: Dp = Dp.of(560)
+    public val pickerMaxWidth: Dp = Dp.of(400)
+    public val pickerWideMaxWidth: Dp = Dp.of(520)
+    public val pickerWindowMargin: Dp = Dp.of(32)
+    public val pickerMaxHeight: Dp = Dp.of(560)
+    public val menuMaxWidth: Dp = Dp.of(280)
+}
+
+/** Pane sizes (DEC-69, DEC-71, DEC-102). */
+public object PaneTokens {
+    public val sidebar: Dp = Dp.of(320)
+    public val rail: Dp = Dp.of(64)
+    public val drawerMax: Dp = Dp.of(360)
+    public val supportMinTerminal: Dp = Dp.of(560)
+    public val supportMinFiles: Dp = Dp.of(320)
+    public val chatMinBesidePane: Dp = Dp.of(400)
+}
+
+/** Motion durations (DEC-70, DEC-95); every one is [Millis.ZERO] under reduced motion. */
+public object MotionTokens {
+    public val fast: Millis = Millis(100L)
+    public val medium: Millis = Millis(200L)
+    public val slow: Millis = Millis(320L)
+
+    /** The duration to use for [token] given the user's reduced-motion setting. */
+    public fun resolve(token: Millis, reducedMotion: ReducedMotion): Millis = when (reducedMotion) {
+        ReducedMotion.On -> Millis.ZERO
+        ReducedMotion.Off -> token
+    }
+}
+
+/** The user's reduced-motion setting, as a type rather than a boolean flag. */
+public enum class ReducedMotion { On, Off }
