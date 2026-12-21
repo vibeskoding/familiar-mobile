@@ -15,9 +15,10 @@ Resolved from the release runtime classpath of `androidApp` on 2026-12-21.
 
 | Artifacts | Owner |
 |---|---|
-| AndroidX: activity, annotation, arch.core, autofill, collection, compose (animation, foundation, runtime, ui and their `-android`, geometry, graphics, text, unit, util), concurrent, core, customview, emoji2, graphics, interpolator, lifecycle, navigationevent, profileinstaller, savedstate, startup, tracing, versionedparcelable, window | Google LLC / The Android Open Source Project |
+| AndroidX: activity, annotation, arch.core, autofill, collection, compose (animation, foundation, runtime, ui and their `-android`, geometry, graphics, text, unit, util), concurrent, core, customview, emoji2, graphics, interpolator, lifecycle, navigationevent, profileinstaller, savedstate, sqlite, sqlite-framework, startup, tracing, versionedparcelable, window | Google LLC / The Android Open Source Project |
 | Kotlin standard library (`org.jetbrains.kotlin:kotlin-stdlib`), `org.jetbrains:annotations` | JetBrains s.r.o. |
 | kotlinx-coroutines (core, android) | JetBrains s.r.o. and contributors |
+| SQLDelight (`app.cash.sqldelight:runtime`, `android-driver`) 2.4.1, added 2026-12-22 | Square, Inc. and contributors |
 | `org.jspecify:jspecify` | JSpecify authors |
 | `com.google.guava:listenablefuture` | Google LLC |
 
@@ -50,5 +51,5 @@ theme colours (`charts.blue`, `charts.green`, `terminal.ansi*` and others). Sour
 MIT licence, Copyright (c) 2015 - present Microsoft Corporation. Values are facts of a colour table; no code is copied.
 
 ## Build tools (not shipped)
-detekt (Apache-2.0), PMD CPD (BSD-style), Konsist (Apache-2.0), kotlin-test and the JUnit Platform (Apache-2.0 / EPL-2.0),
+detekt (Apache-2.0), PMD CPD (BSD-style), Konsist (Apache-2.0), kotlin-test and the JUnit Platform (Apache-2.0 / EPL-2.0), the SQLDelight Gradle plugin and JDBC driver with `sqlite-jdbc` (Apache-2.0; bundles SQLite, public domain; tests only),
 LeakCanary in the debug variant only (Apache-2.0). Comparisons: `docs/decisions/dep-*.md`.
