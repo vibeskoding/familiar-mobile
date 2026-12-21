@@ -2,7 +2,7 @@
 // `claude attach <id>`: the fake terminal UI of a running job. It draws the job's output, enables bracketed paste, feeds every
 // input byte to the state machine in tui.js, forwards submitted prompts and dialog answers to the worker, and appends the
 // oracle events (paste-begin, paste-end, submit, dialog-input, paste-incomplete, eof, ...) to tui-events.jsonl.
-const fs = require('fs');
+const { appendJsonl } = require('./files');
 const { createInput } = require('./tui');
 const ipc = require('./ipc');
 const { socketEndpointOf } = require('./paths');
@@ -38,7 +38,7 @@ async function attach(config, key, io) {
   let finished = false;
   let escTimer = null;
 
-  const oracle = (event) => fs.appendFileSync(config.keystrokeLog, `${JSON.stringify({ at: new Date().toISOString(), job: record.id, ...event })}\n`);
+  const oracle = (event) => appendJsonl(config.keystrokeLog, { at: new Date().toISOString(), job: record.id, ...event });
   const input = createInput({
     getDialog: () => dialog,
     emit: oracle,

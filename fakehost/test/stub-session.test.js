@@ -283,7 +283,7 @@ test('/cd moves the transcript to the new folder and lists a new job there; the 
   await waitState(box, id, 'done');
   const sessionId = sessionIdOf(box, id);
   await box.run(['--resume', id, '--bg', '--', `/cd ${target}`]);
-  const moved = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.state === 'done'), { what: 'the new job' });
+  const moved = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.state === 'done' && r.pid), { what: 'the new job' });
   assert.notEqual(moved.id, id);
   assert.equal(moved.name, 'mover');
   assert.equal((await rowOf(box, id)).cwd, box.dirs.project, 'the old job stays listed');
@@ -462,7 +462,7 @@ test('/cd into a folder that is not trusted does not carry the trust along: its 
   await waitState(box, id, 'done');
   const sessionId = sessionIdOf(box, id);
   await box.run(['--resume', id, '--bg', '--', `/cd ${target}`]);
-  const moved = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.state === 'done'), { what: 'the new job' });
+  const moved = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.state === 'done' && r.pid), { what: 'the new job' });
   assert.ok(moved.pid, 'the successor job runs');
   assert.equal(fs.existsSync(marker), false, 'the untrusted folder\'s hook did not run');
   const skip = readJsonl(box.hookLog).find((h) => h.job === moved.id && h.skippedProjectHooks);
@@ -486,7 +486,7 @@ test('trust granted by a scenario belongs to the folder the session started in: 
   await waitFor(() => fs.existsSync(home), { what: 'the hook of the folder the session started in' });
   const sessionId = sessionIdOf(box, id);
   await box.run(['--resume', id, '--bg', '--', `/cd ${target}`], { env });
-  const moved = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.state === 'done'), { what: 'the new job' });
+  const moved = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.state === 'done' && r.pid), { what: 'the new job' });
   assert.ok(moved.pid, 'the successor runs under the same trusting scenario');
   assert.equal(fs.existsSync(away), false, 'but its folder was never trusted');
   const skip = readJsonl(box.hookLog).find((h) => h.job === moved.id && h.skippedProjectHooks);
@@ -520,4 +520,104 @@ test('stop while a dialog is open ends the job: exit 0, within the stop bound, a
   assert.equal(runs.includes('Stop'), false, 'the Stop hook never started: the turn was cancelled');
   assert.equal(runs.at(-1), 'SessionEnd');
   assert.equal((await rowOf(box, id)).state, 'stopped');
+});
+
+/** The pids of the worker processes of job `id` (identified by their command line). */
+const workersOf = (id) => fs.readdirSync('/proc').filter((p) => /^\d+$/.test(p)).filter((p) => {
+  try {
+    return fs.readFileSync(`/proc/${p}/cmdline`, 'utf8').split('\0').join(' ').trim().endsWith(`__worker ${id}`);
+  } catch {
+    return false;
+  }
+}).map(Number);
+
+test('a second /cd to the same folder reuses the job there: one worker, the transcript intact (Q1)', async (t) => {
+  const box = createSandbox('cd-twice');
+  t.after(box.cleanup);
+  const target = path.join(box.root, 'elsewhere');
+  fs.mkdirSync(target);
+  const id = await startJob(box, 'echo', 'hi');
+  await waitState(box, id, 'done');
+  const sessionId = sessionIdOf(box, id);
+  await box.run(['--resume', id, '--bg', '--', `/cd ${target}`]);
+  const first = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.pid), { what: 'the first moved job' });
+  const rowsBefore = box.transcriptsOf(sessionId).flatMap(readJsonl).length;
+  assert.ok(rowsBefore > 0);
+  await box.run(['--resume', id, '--bg', '--', `/cd ${target}`]);
+  await waitFor(async () => (await box.run(['logs', id])).stdout.includes(`Already open in ${target} as ${first.id}`), { what: 'the refusal to open it twice' });
+  assert.deepEqual(workersOf(first.id), [first.pid], 'exactly one worker for the job, and it is the first one');
+  assert.equal((await box.rows()).filter((r) => r.sessionId === sessionId && r.cwd === target).length, 1);
+  assert.equal(box.transcriptsOf(sessionId).flatMap(readJsonl).length, rowsBefore, 'the second /cd did not move the transcript onto itself and delete it');
+});
+
+test('a /cd to a folder whose job has stopped starts a new job under a new id and keeps the transcript (Q1)', async (t) => {
+  const box = createSandbox('cd-after-stop');
+  t.after(box.cleanup);
+  const target = path.join(box.root, 'elsewhere');
+  fs.mkdirSync(target);
+  const id = await startJob(box, 'echo', 'hi');
+  await waitState(box, id, 'done');
+  const sessionId = sessionIdOf(box, id);
+  await box.run(['--resume', id, '--bg', '--', `/cd ${target}`]);
+  const first = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.pid), { what: 'the first moved job' });
+  await box.run(['stop', first.id]);
+  const rowsBefore = box.transcriptsOf(sessionId).flatMap(readJsonl).length;
+  await box.run(['--resume', id, '--bg', '--', `/cd ${target}`]);
+  const second = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.pid && r.id !== first.id), { what: 'a new job in the folder' });
+  assert.notEqual(second.id, first.id);
+  assert.deepEqual(workersOf(second.id), [second.pid]);
+  assert.deepEqual(workersOf(first.id), [], 'the stopped job stays stopped');
+  assert.equal(box.transcriptsOf(sessionId).flatMap(readJsonl).length, rowsBefore);
+});
+
+test('after /cd the old job stops writing to the moved transcript; the new job writes to it (open question of the review)', async (t) => {
+  const box = createSandbox('cd-old-job');
+  t.after(box.cleanup);
+  const target = path.join(box.root, 'elsewhere');
+  fs.mkdirSync(target);
+  const id = await startJob(box, 'echo', 'before');
+  await waitState(box, id, 'done');
+  const sessionId = sessionIdOf(box, id);
+  await box.run(['--resume', id, '--bg', '--', `/cd ${target}`]);
+  const moved = await waitFor(async () => (await box.rows()).find((r) => r.sessionId === sessionId && r.cwd === target && r.state === 'done' && r.pid), { what: 'the new job' });
+  const rowsBefore = box.transcriptsOf(sessionId).flatMap(readJsonl).length;
+  await box.run(['--resume', id, '--bg', '--', 'sent to the old job']);
+  await waitFor(() => fs.readFileSync(box.receivedFile, 'utf8').includes('sent to the old job'), { what: 'the old job to take the prompt' });
+  await waitState(box, id, 'done');
+  assert.equal(box.transcriptsOf(sessionId).flatMap(readJsonl).length, rowsBefore, 'the old job wrote nothing to the moved transcript');
+  assert.equal(box.transcriptsOf(sessionId).length, 1, 'and did not recreate one in its old folder');
+  await box.run(['--resume', moved.id, '--bg', '--', 'sent to the new job']);
+  await waitFor(() => box.transcriptsOf(sessionId).flatMap(readJsonl).some((r) => r.type === 'user' && r.message.content === 'sent to the new job'), { what: 'the new job to write' });
+});
+
+test('the state folder is private and every log the stub writes is 0600 (S1)', async (t) => {
+  const box = createSandbox('private-state');
+  t.after(box.cleanup);
+  fs.rmSync(box.dirs.state, { recursive: true, force: true });
+  const id = await startJob(box, 'echo', 'a secret prompt');
+  await waitState(box, id, 'done');
+  await box.run(['attach', id], { input: '\x1b[200~pasted secret\x1b[201~\r' });
+  await waitFor(() => fs.readFileSync(box.receivedFile, 'utf8').includes('pasted secret'), { what: 'the pasted prompt' });
+  const mode = (p) => fs.statSync(p).mode & 0o777;
+  assert.equal(mode(box.dirs.state), 0o700);
+  for (const sub of ['sessions', 'run', 'logs']) assert.equal(mode(path.join(box.dirs.state, sub)), 0o700, sub);
+  const files = fs.readdirSync(box.dirs.state, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name);
+  for (const name of ['calls.jsonl', 'received.txt', 'tui-events.jsonl']) assert.ok(files.includes(name), name);
+  for (const name of files) assert.equal(mode(path.join(box.dirs.state, name)), 0o600, name);
+  for (const log of fs.readdirSync(path.join(box.dirs.state, 'logs'))) assert.equal(mode(path.join(box.dirs.state, 'logs', log)), 0o600, log);
+});
+
+test('a job that gave its session to another folder refuses a /cd elsewhere, with a message (Q1)', async (t) => {
+  const box = createSandbox('cd-detached');
+  t.after(box.cleanup);
+  const [one, two] = ['one', 'two'].map((n) => path.join(box.root, n));
+  fs.mkdirSync(one);
+  fs.mkdirSync(two);
+  const id = await startJob(box, 'echo', 'hi');
+  await waitState(box, id, 'done');
+  await box.run(['--resume', id, '--bg', '--', `/cd ${one}`]);
+  await waitFor(async () => (await box.rows()).find((r) => r.cwd === one && r.pid), { what: 'the job in the first folder' });
+  await box.run(['--resume', id, '--bg', '--', `/cd ${two}`]);
+  await waitFor(async () => (await box.run(['logs', id])).stdout.includes('Cannot change folder'), { what: 'the refusal' });
+  assert.equal((await box.rows()).some((r) => r.cwd === two), false, 'no job was started in the second folder');
 });

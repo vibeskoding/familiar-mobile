@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const { attach, AttachError } = require('./attach');
 const { resolveConfig } = require('./config');
+const { appendJsonl, appendPrivate, ensureStateDir } = require('./files');
 const { logPathOf, socketEndpointOf } = require('./paths');
 const { toRow } = require('./rows');
 const { spawnWorker, stopWorker, waitReady } = require('./spawn');
@@ -186,15 +187,15 @@ async function main(args, env = process.env, streams = { stdin: process.stdin, s
   const ctx = createContext(env, streams.stdout);
   const [verb, ...rest] = args;
   try {
+    ensureStateDir(ctx.config);
     if (verb === '__worker') {
       await runWorker(ctx.config, rest[0], env).catch((err) => {
-        fs.appendFileSync(ctx.config.workerErrorLog, `${new Date().toISOString()} ${rest[0]} ${err.stack}\n`); // the worker has no stderr
+        appendPrivate(ctx.config.workerErrorLog, `${new Date().toISOString()} ${rest[0]} ${err.stack}\n`); // the worker has no stderr
         throw err;
       });
       return OK;
     }
-    fs.mkdirSync(ctx.config.stateDir, { recursive: true });
-    fs.appendFileSync(ctx.config.callLog, `${JSON.stringify({ at: new Date().toISOString(), pid: process.pid, args })}\n`);
+    appendJsonl(ctx.config.callLog, { at: new Date().toISOString(), pid: process.pid, args });
     if (verb === '--version') streams.stdout.write(`${ctx.config.version} (Claude Code)\n`);
     else if (verb === 'agents') agents(ctx, rest);
     else if (verb === '--bg') await startNew(ctx, args);
