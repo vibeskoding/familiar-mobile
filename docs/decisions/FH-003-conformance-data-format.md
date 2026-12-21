@@ -40,6 +40,15 @@ and the Kotlin side is written by another agent in a Gradle module that does not
   seven cases (`constructor`, `toString`, `__proto__`, `hasOwnProperty`, empty, wrong case, null) that must map to `saved`, and the reference uses a
   `Map`. The adapter `vsc` passes all 161 cases on the fixed checkout and fails these 5 on the 7e25a67 release.
 
-## Remaining
-Kotlin runner and adapter (Gradle `shared-core` `commonTest`): load `cases/*.json`, implement the two directives and the
-error mapping in `FORMAT.md`, run each case. Tracked as the Kotlin half of TE-08.
+## Kotlin runner (2026-12-22)
+Written by the backend-engineer; to be ratified by the tech lead.
+- Where: `adapter-claudecode` `commonTest` (loader, directives, manifest verifier, dispatch, runner) and `jvmTest` (folder
+  reader and `MessageDigest` SHA-256). Common Kotlin has neither file access nor SHA-256, and iOS cannot run the corpus
+  on this host anyway, so the platform binding is the only JVM code; the corpus folder reaches the test as the system
+  property `familiar.conformance.dir`, set by Gradle from the project, and its files are task inputs.
+- JSON: a strict test-only reader (`Json.kt`, covered by `JsonReaderTest`), because the plan has no JSON library yet.
+- A corpus function without a port must be listed in `Ported.NOT_PORTED`; otherwise every case fails. Skipped cases show as
+  skipped in the test report (`parseAgents`: 11).
+- Ported: `stateOf` and the row model (`shared-core`, `core.session`), `cleanName` (`shared-core`, `core.text`),
+  `encodeProjectDir`, `cwdForProjectDir`, `attachIdFrom` and the three argv builders (`adapter-claudecode`, `adapter.cli`).
+- Not ported: `parseAgents`; it needs JSON parsing in production code, which waits for the dependency decision.
