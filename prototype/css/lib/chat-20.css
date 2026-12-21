@@ -20,5 +20,4 @@
 .fam-tx-table tbody tr + tr td { border-top: 1px solid var(--fam-border); }
 .fam-tx-table [data-align="center"] { text-align: center; }
 .fam-tx-table [data-align="right"] { text-align: end; font-variant-numeric: tabular-nums; }
-.fam-tx-table .fam-tx-ic { font-size: var(--fam-text-sm); }
 .fam-tx-tbl .fam-tx-trunc > .fam-btn, .fam-tx-tbl .fam-tx-trunc > button { margin-top: var(--fam-space-1); }
