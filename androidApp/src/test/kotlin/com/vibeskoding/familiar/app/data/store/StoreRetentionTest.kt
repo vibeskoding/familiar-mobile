@@ -62,6 +62,26 @@ class StoreRetentionTest {
     }
 
     @Test
+    fun eventsWithTheSameTimestampStillMakeProgressOneBatchAtATime() {
+        val other = Fixtures.computer(database, "second")
+        (1..3).forEach { event("a$it", cutoff - 1) }
+        (1..2).forEach {
+            val b = HostEvent("b$it", "s", "approval", 1)
+            HostEventStore(database).accept(other, listOf(b), newOffset = 1, receivedAtMs = cutoff - 1)
+        }
+        val removed = generateSequence { retention.purgeExpiredBatch(now, batchSize = 2).takeIf { it > 0 } }.toList()
+        assertEquals(listOf(2L, 2L, 1L), removed)
+        assertEquals(0L, count("host_event"))
+    }
+
+    @Test
+    fun exactlyOneBatchOfExpiredEventsIsRemovedInOneCall() {
+        (1..2).forEach { event("e$it", cutoff - it) }
+        assertEquals(2L, retention.purgeExpiredBatch(now, batchSize = 2))
+        assertEquals(0L, count("host_event"))
+    }
+
+    @Test
     fun anEmptyStoreHasNothingToPurge() {
         assertEquals(0L, retention.purgeExpiredBatch(now))
     }

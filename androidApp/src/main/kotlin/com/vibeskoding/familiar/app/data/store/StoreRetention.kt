@@ -18,9 +18,19 @@ internal class StoreRetention(private val database: FamiliarDatabase) {
     fun purgeExpiredBatch(nowMs: Long, batchSize: Long = BATCH_SIZE): Long {
         val cutoffMs = nowMs - WINDOW.inWholeMilliseconds
         return database.transactionWithResult {
-            database.hostStreamQueries.deleteExpiredEvents(cutoffMs, batchSize).value +
-                database.notificationQueries.deleteExpiredNotifications(cutoffMs, batchSize).value
+            purgeEvents(cutoffMs, batchSize) + database.notificationQueries.deleteExpiredNotifications(
+                cutoffMs,
+                batchSize,
+            ).value
         }
+    }
+
+    /** Walks the index from its oldest entry to the first key outside the batch, then deletes the range before it. */
+    private fun purgeEvents(cutoffMs: Long, batchSize: Long): Long {
+        val queries = database.hostStreamQueries
+        val boundary = queries.expiredEventBoundary(cutoffMs, batchSize).executeAsOneOrNull()
+            ?: return queries.deleteExpiredEvents(cutoffMs).value
+        return queries.deleteEventsBeforeKey(boundary.received_at_ms, boundary.computer_id, boundary.event_id).value
     }
 
     companion object {

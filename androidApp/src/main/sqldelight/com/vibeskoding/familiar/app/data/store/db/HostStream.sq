@@ -12,7 +12,9 @@ CREATE TABLE host_event (
     PRIMARY KEY (computer_id, event_id)
 ) WITHOUT ROWID;
 
-CREATE INDEX host_event_received ON host_event (received_at_ms);
+-- Serves the retention purge as a range over the whole key (time, computer, id), so the purge walks only the rows it
+-- removes; the two key columns are named although SQLite would append them, because the purge compares all three.
+CREATE INDEX host_event_received ON host_event (received_at_ms, computer_id, event_id);
 
 CREATE TABLE event_offset (
     computer_id INTEGER NOT NULL PRIMARY KEY REFERENCES computer (id) ON DELETE CASCADE,
@@ -37,12 +39,20 @@ INSERT INTO host_event (computer_id, event_id, session_id, kind, event_at_ms, re
 VALUES (:computerId, :eventId, :sessionId, :kind, :eventAtMs, :receivedAtMs)
 ON CONFLICT (computer_id, event_id) DO NOTHING;
 
--- Retention (provisional, dec-0003): removes at most :batchSize events received before the cutoff, so a purge never
--- holds the write lock for long. The table has no rowid, so the batch is named by the primary key.
+-- Retention (provisional, dec-0003), in two steps inside one transaction so that no plan depends on a subquery that
+-- an older SQLite plans differently (review D-4): the key of the (:batchSize+1)-th oldest expired event, ...
+expiredEventBoundary:
+SELECT received_at_ms, computer_id, event_id FROM host_event WHERE received_at_ms < :cutoffMs
+ORDER BY received_at_ms, computer_id, event_id
+LIMIT 1 OFFSET :batchSize;
+
+-- ... then everything strictly before that key: exactly :batchSize rows, whatever ties the timestamps have ...
+deleteEventsBeforeKey:
+DELETE FROM host_event WHERE (received_at_ms, computer_id, event_id) < (:receivedAtMs, :computerId, :eventId);
+
+-- ... or, when no such key exists, the at most :batchSize expired events that remain.
 deleteExpiredEvents:
-DELETE FROM host_event WHERE (computer_id, event_id) IN (
-    SELECT computer_id, event_id FROM host_event WHERE received_at_ms < :cutoffMs LIMIT :batchSize
-);
+DELETE FROM host_event WHERE received_at_ms < :cutoffMs;
 
 upsertEventOffset:
 INSERT INTO event_offset (computer_id, byte_offset, updated_at_ms) VALUES (:computerId, :byteOffset, :updatedAtMs)
