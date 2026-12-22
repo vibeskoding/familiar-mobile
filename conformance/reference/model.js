@@ -27,11 +27,28 @@ function cwdForProjectDir(dirName, cwds, fold = false) {
   return cwds.find((c) => key(encodeProjectDir(c)) === want);
 }
 
+const MAX_JSON_DEPTH = 256; // FORMAT.md: 256 nested arrays or objects parse, the 257th makes the text invalid
+
+/** Deepest nesting of arrays and objects in parsed JSON (a scalar is 0). Iterative, O(n). */
+function depthOf(value) {
+  let deepest = 0;
+  const pending = [[value, 1]];
+  while (pending.length) {
+    const [v, depth] = pending.pop();
+    if (v !== null && typeof v === 'object') {
+      deepest = Math.max(deepest, depth);
+      for (const child of Array.isArray(v) ? v : Object.values(v)) pending.push([child, depth + 1]);
+    }
+  }
+  return deepest;
+}
+
 /** The object entries of `claude agents --json` output; anything but a JSON array is an error. */
 function parseAgents(stdout) {
   let data;
   try {
     data = JSON.parse(stdout);
+    if (depthOf(data) > MAX_JSON_DEPTH) throw new RangeError('nesting too deep');
   } catch {
     throw new Error('claude agents --json did not return valid JSON');
   }
@@ -114,4 +131,6 @@ function jobStateOf(s) {
   return isProcessId(s.pid) ? 'working' : 'stopped';
 }
 
-module.exports = { encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
+const { cacheClock } = require('./cacheClock');
+
+module.exports = { cacheClock, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };

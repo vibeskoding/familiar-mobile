@@ -134,12 +134,41 @@ test('mutant: a name that may start with a dash is caught by the flag cases', ()
 
 test('mutant: parseAgents that keeps non-object entries is caught', () => {
   const mutant = { ...reference, parseAgents: (out) => (reference.parseAgents(out), JSON.parse(out)) };
-  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-array-entries', 'parseAgents/drops-non-objects']);
+  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-array-entries', 'parseAgents/drops-non-objects', 'parseAgents/nesting-at-the-limit-is-valid']);
 });
 
 test('mutant: parseAgents that keeps nested arrays as entries is caught', () => {
   const mutant = { ...reference, parseAgents: (out) => (reference.parseAgents(out), JSON.parse(out).filter((e) => e && typeof e === 'object')) };
-  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-array-entries']);
+  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-array-entries', 'parseAgents/nesting-at-the-limit-is-valid']);
+});
+
+const clockMutant = (mutate) => ({ ...reference, cacheClock: (records, now, context) => mutate(reference.cacheClock, records, now, context) });
+const unmarked = (records, flag, fix) => records.map((r) => (r && r[flag] === true ? { ...r, ...fix(r) } : r));
+
+test('mutants: a cache clock that ignores the host offset or the busy state is caught', () => {
+  const noOffset = clockMutant((clock, records, now, context) => clock(records, now, { ...context, hostOffsetMs: 0 }));
+  assert.deepEqual(failedIds(noOffset), [
+    'cacheClock/host-offset-can-make-the-cache-cold',
+    'cacheClock/host-offset-moves-now-forward',
+    'cacheClock/host-offset-negative-clamps-at-zero',
+  ]);
+  const noBusy = clockMutant((clock, records, now, context) => clock(records, now, { ...context, sessionState: undefined }));
+  assert.deepEqual(failedIds(noBusy), ['cacheClock/busy-beats-compaction', 'cacheClock/busy-beats-no-usage', 'cacheClock/busy-session-is-hidden']);
+});
+
+test('mutants: a cache clock that counts subagent or failed turns, or ignores compaction, is caught', () => {
+  const sidechain = clockMutant((clock, records, now, context) => clock(unmarked(records, 'isSidechain', () => ({ isSidechain: false })), now, context));
+  assert.deepEqual(failedIds(sidechain), ['cacheClock/c24', 'cacheClock/sidechain-only-is-no-usage']);
+  const failedTurn = clockMutant((clock, records, now, context) => clock(unmarked(records, 'isApiErrorMessage', (r) => ({ isApiErrorMessage: false, message: { ...r.message, model: 'm' } })), now, context));
+  assert.deepEqual(failedIds(failedTurn), [
+    'cacheClock/c22',
+    'cacheClock/c23',
+    'cacheClock/error-flag-with-real-model-is-skipped',
+    'cacheClock/failed-turn-after-compaction-stays-hidden',
+    'cacheClock/tie-with-failed-turn-keeps-the-good-record',
+  ]);
+  const noCompaction = clockMutant((clock, records, now, context) => clock(records.filter((r) => !(r && r.subtype === 'compact_boundary')), now, context));
+  assert.deepEqual(failedIds(noCompaction), ['cacheClock/c25', 'cacheClock/compaction-without-any-response-is-hidden', 'cacheClock/failed-turn-after-compaction-stays-hidden']);
 });
 
 test('an error the corpus does not know is raised, not counted as a mismatch', () => {
