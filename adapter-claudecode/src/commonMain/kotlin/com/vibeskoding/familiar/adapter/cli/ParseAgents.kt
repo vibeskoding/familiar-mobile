@@ -35,8 +35,9 @@ private fun readTree(text: String): JsonElement? = if (!StrictJsonScanner(text).
  * are dropped. The text is untrusted: it is refused above [MAX_AGENTS_OUTPUT_CHARS] and read as a tree only, so no
  * type named by the text is ever instantiated. Text that is not valid RFC 8259 JSON is [AgentsError.NotJson], the same
  * answer as the reference (`JSON.parse`): a bare word, a number such as `01` or `0x10`, a raw control character in a
- * string, a trailing comma, a comment or content after the value never reaches a caller as a value. The library's own
- * nesting limit (between 300 and 500 levels) turns deeper input into [AgentsError.NotJson] too.
+ * string, a trailing comma, a comment or content after the value never reaches a caller as a value. Nesting deeper than
+ * [MAX_JSON_DEPTH] (256) is [AgentsError.NotJson] too, in both runners; the library's own limit (about 400) is never
+ * reached.
  *
  * Time O(n) and space O(n) for n = text length, n at most [MAX_AGENTS_OUTPUT_CHARS]: the grammar check is one pass
  * (see [StrictJsonScanner]) and the tree is the output.

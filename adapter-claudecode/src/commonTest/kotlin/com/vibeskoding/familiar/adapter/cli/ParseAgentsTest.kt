@@ -92,7 +92,17 @@ class ParseAgentsTest {
     }
 
     @Test
-    fun nestingBeyondTheLibraryLimitIsNotJsonNotACrash() {
+    fun theNestingLimitIsExact() {
+        assertEquals(emptyList(), entries("[".repeat(MAX_JSON_DEPTH) + "]".repeat(MAX_JSON_DEPTH)))
+        assertEquals(AgentsError.NotJson, errorOf("[".repeat(MAX_JSON_DEPTH + 1) + "]".repeat(MAX_JSON_DEPTH + 1)))
+        val objects = """{"a":""".repeat(MAX_JSON_DEPTH) + "1" + "}".repeat(MAX_JSON_DEPTH)
+        assertEquals(AgentsError.NotArray, errorOf(objects))
+        val tooDeep = """{"a":""".repeat(MAX_JSON_DEPTH + 1) + "1" + "}".repeat(MAX_JSON_DEPTH + 1)
+        assertEquals(AgentsError.NotJson, errorOf(tooDeep))
+    }
+
+    @Test
+    fun nestingBeyondTheLimitIsNotJsonNotACrash() {
         val depth = MAX_AGENTS_OUTPUT_CHARS / 2
         assertEquals(AgentsError.NotJson, errorOf("[".repeat(depth) + "]".repeat(depth)))
         assertEquals(AgentsError.NotJson, errorOf("[".repeat(MAX_AGENTS_OUTPUT_CHARS)))

@@ -2,6 +2,12 @@ package com.vibeskoding.familiar.adapter.cli
 
 import com.vibeskoding.familiar.adapter.cli.JsonTokens.INVALID
 
+/**
+ * Deepest nesting of arrays and objects that counts as JSON (corpus rule, FORMAT.md): 256 open containers parse, the
+ * 257th makes the text invalid. Both runners apply it, so the answer does not depend on a library's own stack limit.
+ */
+internal const val MAX_JSON_DEPTH: Int = 256
+
 /** What the scanner needs next. */
 private enum class Expect { Value, ValueOrEnd, KeyOrEnd, Key, Colon, CommaOrEnd, Done }
 
@@ -9,14 +15,15 @@ private enum class Expect { Value, ValueOrEnd, KeyOrEnd, Key, Colon, CommaOrEnd,
  * Decides whether [text] is one JSON document by RFC 8259 and nothing looser: no bare words (`abc`, `NaN`, `tru`), no
  * number outside the grammar (`01`, `0x10`, `1.`, `.5`, `+1`), no raw control character below U+0020 inside a string,
  * no comment, no single quote, no trailing comma, no byte order mark, no content after the value. Only the four JSON
- * white space characters (space, tab, CR, LF) separate tokens.
+ * white space characters (space, tab, CR, LF) separate tokens. Nesting deeper than [MAX_JSON_DEPTH] is invalid too.
  *
  * It exists because the JSON library's tree reader is looser than that grammar, and the corpus contract is that the
  * node and Kotlin runners both answer `invalid-json` for any text that is not JSON. It checks the grammar only and
- * builds no tree; the nesting limit stays with the library.
+ * builds no tree.
  *
  * One pass with no recursion, so any nesting depth is safe. Time O(n) for n = `text.length` (every character is read
- * once; the tokens are in [JsonTokens]); space O(d) for the nesting depth d, at most n.
+ * once; the tokens are in [JsonTokens]); space O(d) for the nesting depth d, at most
+ * [MAX_JSON_DEPTH].
  */
 internal class StrictJsonScanner(private val text: String) {
     private var position = 0
@@ -72,7 +79,8 @@ internal class StrictJsonScanner(private val text: String) {
         return next
     }
 
-    private fun opening(bracket: Char, next: Expect): Expect {
+    private fun opening(bracket: Char, next: Expect): Expect? {
+        if (open.size >= MAX_JSON_DEPTH) return null
         open.addLast(bracket)
         return advance(1, next)
     }
