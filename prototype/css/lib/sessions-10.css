@@ -1,0 +1,436 @@
+/* Lib styles sessions-10 (owner b01-sess-lib): the sidebar / blended session list (.fam-sb). Tokens only.
+   The component fills its host; chrome stays put and .fam-sb__list scrolls. Modes come from data-sidebar-mode (set by the
+   shell): permanent, rail, drawer, home; the component mirrors it on .fam-sb[data-mode]. Narrow hosts use a container query
+   (the frame, not the browser viewport). */
+
+.fam-sb {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  container-type: inline-size;
+  background: var(--fam-sidebar-bg);
+  color: var(--fam-fg);
+}
+
+.fam-sb__header, .fam-sb__toolbar, .fam-sb__footer { flex: 0 0 auto; }
+.fam-sb__full { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+.fam-sb__rail { display: none; }
+
+/* ---- Chrome (Addendum H): the fixed part is 48 dp on compact, 44 + 36 dp in the sidebar. ---- */
+.fam-sb {
+  --fam-sb-bar-h: var(--fam-appbar-h);
+  --fam-sb-head-h: var(--fam-sb-bar-h);
+  --fam-sb-tools-h: 36px;
+  --fam-sb-sechead-h: 32px;
+  --fam-sb-foot-h: 32px;
+}
+
+.fam-sb[data-mode="home"], .fam-sb[data-mode="drawer"] { --fam-sb-sechead-h: 28px; }
+
+
+.fam-sb__header {
+  display: flex;
+  box-sizing: border-box;
+  height: var(--fam-sb-head-h);
+  align-items: center;
+  gap: var(--fam-space-2);
+  padding: 0 var(--fam-space-2) 0 var(--fam-space-3);
+}
+
+.fam-sb[data-mode="home"] .fam-sb__header,
+.fam-sb[data-mode="drawer"] .fam-sb__header { height: var(--fam-sb-bar-h); }
+
+.fam-sb__brand { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--fam-space-2); color: var(--fam-accent); }
+.fam-sb__word { color: var(--fam-fg); font-size: var(--fam-fs-row); font-weight: 600; line-height: 1.4; }
+.fam-sb__acts { display: flex; flex: 0 0 auto; margin-inline-start: auto; align-items: center; }
+
+.fam-sb__chip {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--fam-space-2);
+  min-width: 4rem;
+  padding: var(--fam-space-1) var(--fam-space-2);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-pill);
+  background: var(--fam-surface);
+  color: var(--fam-fg);
+  font: inherit;
+  font-size: var(--fam-fs-meta);
+  cursor: pointer;
+}
+
+.fam-sb__chipname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fam-sb__chipmono { display: none; font-weight: 600; }
+
+.fam-sb__dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--fam-radius-pill);
+  background: var(--fam-fg-muted);
+}
+
+.fam-sb__dot[data-status="connected"] { background: var(--fam-success); }
+.fam-sb__dot[data-status="partial"],
+.fam-sb__dot[data-status="reconnecting"] { background: var(--fam-warning); }
+
+/* Controls by mode: New session in every mode (no FAB); compact adds Search and More; the sidebar adds Collapse. Below 840 dp every control is an icon. */
+.fam-sb__act-new, .fam-sb__act-collapse, .fam-sb__act-search, .fam-sb__act-menu, .fam-sb__back { display: none; }
+.fam-sb[data-mode="home"] .fam-sb__act-new, .fam-sb[data-mode="drawer"] .fam-sb__act-new,
+.fam-sb[data-mode="home"] .fam-sb__act-search, .fam-sb[data-mode="home"] .fam-sb__act-menu,
+.fam-sb[data-mode="drawer"] .fam-sb__act-search, .fam-sb[data-mode="drawer"] .fam-sb__act-menu,
+.fam-sb[data-mode="home"] .fam-sb__back, .fam-sb[data-mode="drawer"] .fam-sb__back,
+.fam-sb[data-mode="permanent"] .fam-sb__act-new, .fam-sb[data-mode="permanent"] .fam-sb__act-collapse { display: inline-flex; }
+
+.fam-sb[data-mode="home"] .fam-sb__word, .fam-sb[data-mode="drawer"] .fam-sb__word { display: none; }
+
+/* The chip is a dot and a monogram when the frame is narrow (the 320 dp sidebar, phones under 360 dp) or the type is large. */
+@container (max-width: 26rem) {
+  .fam-sb[data-mode="permanent"] .fam-sb__chipname { display: none; }
+  .fam-sb[data-mode="permanent"] .fam-sb__chipmono { display: inline; }
+}
+
+@container (max-width: 21.9rem) {
+  .fam-sb__chipname { display: none; }
+  .fam-sb__chipmono { display: inline; }
+}
+
+.fam-app[data-font-scale="2"] .fam-sb__chipname { display: none; }
+.fam-app[data-font-scale="2"] .fam-sb__chipmono { display: inline; }
+
+/* ---- Search row: the sidebar's second row; on compact it replaces the header while searching ---- */
+.fam-sb__toolbar {
+  display: flex;
+  box-sizing: border-box;
+  height: var(--fam-sb-tools-h);
+  align-items: center;
+  gap: var(--fam-space-1);
+  padding: 0 var(--fam-space-2) 0 var(--fam-space-3);
+}
+
+.fam-sb[data-mode="home"] .fam-sb__toolbar, .fam-sb[data-mode="drawer"] .fam-sb__toolbar { height: var(--fam-sb-bar-h); padding-inline-start: var(--fam-space-2); }
+.fam-sb[data-mode="home"]:not([data-searching="true"]) .fam-sb__toolbar,
+.fam-sb[data-mode="drawer"]:not([data-searching="true"]) .fam-sb__toolbar { display: none; }
+.fam-sb[data-mode="home"][data-searching="true"] .fam-sb__header,
+.fam-sb[data-mode="drawer"][data-searching="true"] .fam-sb__header { display: none; }
+
+.fam-sb__search {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--fam-space-2);
+  box-sizing: border-box;
+  height: var(--fam-sb-tools-h);
+  padding: 0 var(--fam-space-1) 0 var(--fam-space-3);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-pill);
+  background: var(--fam-surface);
+  color: var(--fam-fg-muted);
+}
+
+.fam-sb__search:focus-within { border-color: var(--fam-focus); outline: 2px solid var(--fam-focus); outline-offset: 1px; }
+
+.fam-sb__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fam-fg);
+  font: inherit;
+  font-size: var(--fam-fs-row);
+}
+
+.fam-sb__kbd {
+  flex: 0 0 auto;
+  padding: 0 var(--fam-space-2);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-s);
+  font: inherit;
+  font-size: var(--fam-text-xs);
+}
+
+/* Only the sidebar (840 dp and up, a pointer device) advertises the shortcut. */
+.fam-sb:not([data-mode="permanent"]) .fam-sb__kbd,
+.fam-sb__search:focus-within .fam-sb__kbd { display: none; }
+
+.fam-sb__view.is-toggled, .fam-sb__act-menu.is-toggled { color: var(--fam-accent); background: var(--fam-tint-accent); }
+
+/* ---- List and sections ---- */
+.fam-sb__list { position: relative; flex: 1 1 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.fam-sb__sections, .fam-sb__rows { margin: 0; padding: 0; list-style: none; }
+.fam-sb__sections { padding-block-end: var(--fam-space-4); }
+
+.fam-sb__section { list-style: none; }
+
+/* Pinned headers: the <li> has no box of its own, so every header sticks to the top of the whole list and a later header covers
+   the earlier one completely at the same position (no half-hidden header while the next one arrives). */
+.fam-sb__section { display: contents; }
+
+.fam-sb__sechead {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--fam-space-1);
+}
+
+/* R2: parent sections never scroll away. The header of the current section stays pinned under the Titles | Messages switch
+   (when that is shown) until the next header replaces it; the section <li> is the sticky boundary. */
+.fam-sb__sechead, .fam-sb__scope {
+  position: sticky;
+  z-index: 2;
+  background: var(--fam-sidebar-bg);
+  border-bottom: 1px solid var(--fam-border);
+}
+
+.fam-sb__sechead { top: var(--fam-sb-sticky-top, 0px); }
+.fam-sb__scope { top: 0; z-index: 3; }
+
+.fam-app .fam-sb .fam-sb__toggle {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 0;
+  box-sizing: border-box;
+  min-height: var(--fam-sb-sechead-h);
+  padding: 0 var(--fam-space-3) 0 var(--fam-space-1);
+  border: 0;
+  background: transparent;
+  color: var(--fam-fg-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fam-sb .fam-sb__toggle:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+
+.fam-sb__label {
+  min-width: 0;
+  font-size: var(--fam-fs-section);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Computer name after a project group's name: muted, one line. */
+.fam-sb__sub {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-start: var(--fam-space-2);
+  overflow: hidden;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fam-app[data-font-scale="2"] .fam-sb__sub { display: none; }
+
+.fam-sb__secicon { display: inline-flex; flex: 0 0 auto; margin-inline-end: var(--fam-space-2); }
+
+/* The section icon sits in the row bullets' column (chevron in the margin to its left). Needs you and Working take the state colours. */
+.fam-sb__section[data-kind="needs-you"] .fam-sb__secicon { color: var(--fam-state-waiting); }
+.fam-sb__section[data-kind="working"] .fam-sb__secicon { color: var(--fam-state-working); }
+.fam-sb__count { flex: 0 0 auto; margin-inline-start: auto; font-size: var(--fam-fs-meta); font-variant-numeric: tabular-nums; }
+
+/* Collapse: the body height animates from 1fr to 0fr (150 ms; 0 under reduced motion through the token). */
+.fam-sb__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--fam-dur-med) var(--fam-ease);
+}
+
+.fam-sb__bodyinner { min-height: 0; overflow: clip; }
+.fam-sb__section.is-collapsed > .fam-sb__body { grid-template-rows: 0fr; }
+
+.fam-sb__mark { padding: 0; border-radius: var(--fam-radius-sm); background: var(--fam-tint-accent); color: inherit; font-weight: 700; }
+
+.fam-sb__empty { list-style: none; padding: var(--fam-space-6) var(--fam-space-3); }
+
+.fam-sb__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- Footer: a 32 dp line, only in the sidebar and only while a computer is not connected ---- */
+.fam-sb__footer {
+  display: none;
+  box-sizing: border-box;
+  min-height: var(--fam-sb-foot-h);
+  align-items: center;
+  padding: 0 var(--fam-space-3);
+  border: 0;
+  border-top: 1px solid var(--fam-border);
+  background: transparent;
+  color: var(--fam-fg-muted);
+  font: inherit;
+  font-size: var(--fam-fs-meta);
+  text-align: start;
+  cursor: pointer;
+}
+
+.fam-sb[data-mode="permanent"] .fam-sb__footer:not([hidden]) { display: flex; }
+
+.fam-sb__foot-status { display: inline-flex; min-width: 0; align-items: center; gap: var(--fam-space-2); }
+
+/* ---- Rail (64 dp, collapsed sidebar) ---- */
+.fam-sb[data-mode="rail"] .fam-sb__full { display: none; }
+
+.fam-sb[data-mode="rail"] .fam-sb__rail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fam-space-2);
+  padding: var(--fam-space-3) 0;
+}
+
+.fam-sb__railwrap { position: relative; display: inline-flex; }
+
+.fam-sb__badge {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  min-width: 1rem;
+  padding: 0 var(--fam-space-1);
+  border-radius: var(--fam-radius-pill);
+  background: var(--fam-state-waiting-text);
+  color: var(--fam-on-accent);
+  font-size: var(--fam-text-xs);
+  font-weight: 700;
+  text-align: center;
+}
+
+.fam-sb__badge[hidden] { display: none; }
+
+
+
+
+/* Project groups read as names, not as caps labels. */
+.fam-sb__section[data-kind="project"] .fam-sb__label {
+  color: var(--fam-fg);
+  font-size: var(--fam-fs-row);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* ---- Search scope (Titles | Messages): one line, never wrapping; scrolls sideways when the frame is tiny. ---- */
+.fam-sb__scope { padding: var(--fam-space-1) var(--fam-space-3); overflow-x: auto; white-space: nowrap; }
+.fam-sb__scope[hidden] { display: none; }
+.fam-sb__scope .fam-segmented { flex-wrap: nowrap; width: max-content; }
+.fam-sb__scope .fam-segmented__item { white-space: nowrap; }
+
+/* ---- Message hits ---- */
+.fam-sb__hititem, .fam-sb__hitshead, .fam-sb__more-note { list-style: none; }
+
+.fam-sb__hitshead {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  padding: var(--fam-space-2) var(--fam-space-3);
+  color: var(--fam-fg-muted);
+}
+
+.fam-sb__hit {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--fam-space-1);
+  min-height: var(--fam-row-2);
+  margin: 0;
+  padding: var(--fam-space-2) var(--fam-space-3) var(--fam-space-2) var(--fam-space-5);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fam-fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fam-sb__hit { width: 100%; }
+.fam-sb__hit:hover { background: var(--fam-surface-2); }
+.fam-sb__hit:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+
+.fam-sb__hittop, .fam-sb__snippet { text-align: start; }
+.fam-sb__hittop { display: flex; justify-content: space-between; gap: var(--fam-space-3); }
+.fam-sb__hittitle { min-width: 0; overflow: hidden; font-size: var(--fam-fs-row); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.fam-sb__hitage { flex: 0 0 auto; color: var(--fam-fg-muted); font-size: var(--fam-fs-meta); font-variant-numeric: tabular-nums; }
+
+.fam-sb__snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-fs-meta);
+  line-height: var(--fam-leading);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.fam-sb__who { margin-inline-end: var(--fam-space-1); color: var(--fam-fg); font-weight: 600; }
+.fam-sb__more-note { padding: var(--fam-space-3); color: var(--fam-fg-muted); font-size: var(--fam-fs-meta); }
+
+/* Section header: 28 dp on compact, 32 dp from 840 dp. The ⋯ button shrinks to the header height (its hit area stays as wide as a button). */
+.fam-sb__more { height: var(--fam-sb-sechead-h); }
+.fam-sb__more::before { height: calc(var(--fam-sb-sechead-h) - var(--fam-space-1)); }
+
+
+
+/* The View button is a 28 dp icon at the end of the field; its hit area does not size the row. */
+.fam-sb__search .fam-sb__view { width: 1.75rem; height: 1.75rem; flex: 0 0 auto; }
+.fam-sb__search .fam-sb__view::before { width: 1.75rem; height: 1.75rem; }
+
+/* Titles | Messages: a 28 dp inline control at the top of the list (it scrolls with the list; nothing else is fixed). */
+.fam-sb__scope .fam-segmented { padding: 2px; }
+.fam-sb__scope .fam-segmented__item { min-height: 1.5rem; padding: 0 var(--fam-space-3); font-size: var(--fam-fs-meta); }
+
+/* Programmatic expand and scroll: no transition (the scroll target is the final layout). */
+.fam-sb.is-instant .fam-sb__body { transition: none; }
+
+/* Background only is on: one muted line at the top of the list, with its own Clear. */
+.fam-sb__filternote {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: var(--fam-space-2);
+  padding: 0 var(--fam-space-3) 0 var(--fam-space-5);
+  border: 0;
+  background: transparent;
+  color: var(--fam-fg-muted);
+  font: inherit;
+  font-size: var(--fam-fs-meta);
+  text-align: start;
+  cursor: pointer;
+}
+
+.fam-sb__filternote[hidden] { display: none; }
+.fam-sb__filterclear { margin-inline-start: auto; color: var(--fam-accent); font-weight: 600; }
+
+/* Clear search: a 28 dp ghost icon at the end of the field, only while there is a query (it replaces the Ctrl K hint). */
+.fam-sb__search .fam-sb__clear { width: 1.75rem; height: 1.75rem; flex: 0 0 auto; }
+.fam-sb__search .fam-sb__clear::before { width: 1.75rem; height: 1.75rem; }
+.fam-sb__search .fam-sb__clear[hidden] { display: none; }
+.fam-sb__search:has(.fam-sb__clear:not([hidden])) .fam-sb__kbd { display: none; }
+
+/* ---- Bookmarks control (owner feedback 2026-12-22 #3): icon + muted count. Header (compact home and drawer), search row (sidebar), rail. ---- */
+.fam-sb__act-bookmarks, .fam-sb__tool-bookmarks { display: none; }
+.fam-sb[data-mode="home"] .fam-sb__act-bookmarks, .fam-sb[data-mode="drawer"] .fam-sb__act-bookmarks, .fam-sb[data-mode="permanent"] .fam-sb__tool-bookmarks { display: inline-flex; }
+.fam-sb__bm { width: auto; min-width: 2rem; gap: 2px; padding-inline: var(--fam-space-1); }
+.fam-sb__bmcount { color: var(--fam-fg-muted); font-size: var(--fam-text-xs); font-variant-numeric: tabular-nums; line-height: 1; }
+.fam-sb__bmcount[hidden] { display: none; }
+.fam-sb__rail .fam-sb__bm { width: 2rem; }
+.fam-sb__rail .fam-sb__bmcount { position: absolute; top: 2px; inset-inline-end: 2px; }

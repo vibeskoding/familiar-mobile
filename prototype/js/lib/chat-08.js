@@ -1,0 +1,289 @@
+/*
+ * chat-08: transcript overlays of the chat screen (owner b09-chat-screen). Exposes Fam.lib.chat.overlays; call at
+ * RENDER time. Every subscription and timer goes through ctx, so closing the screen leaves nothing running.
+ *
+ *   overlays.activityRow(ctx, {sessionId}) -> Node        Button "4m . Bash npm test . 2 agents >" (K3); tapping opens
+ *                                                         SC-85. Ticks each simulated second only while the session
+ *                                                         works. Reads the transcript (running tool, agents), then
+ *                                                         sessions[].currentTool / .activity / .agentsRunning / .workingSince.
+ *   overlays.activitySnapshot(sessionId) -> {running, runningAgent, agents, recent, agentsRunning}
+ *                                                         pure view of the transcript: the running tool, subagent entries,
+ *                                                         the last 20 tools (top level and nested), running agent count.
+ *   overlays.openActivity(sessionId, agentId?)            SC-85: a sheet below 1200 dp, the support pane from 1200 dp.
+ *   overlays.toolLine(tool) / toolIcon(tool) shared by the activity line and the panels (durations and tokens: Fam.format.duration / Fam.format.tokens).
+ *   overlays.scrollButtons({onUp, onDown}) -> {el, set({up, down, count})}   S4 floating up/down buttons, bottom-right.
+ *   overlays.needsYouBar(ctx, {sessionId, scroller}) -> {el, refresh()}
+ *                                                         "Needs you: <summary>" + Review, shown while a pending card
+ *                                                         is off screen in `scroller`. Uses Fam.lib.chat.cards
+ *                                                         (pending, summary, focusCard, openDetail).
+ *   overlays.cardSlot(ctx, {cardId, dockHost, renderNode}) -> Node
+ *                                                         Places a card: inline in the transcript, or, in tabletop
+ *                                                         posture, a pending question or plan card in `dockHost` (the
+ *                                                         lower half) with a short note left in the transcript.
+ *   overlays.capVisible(ctx, host, max)                   Shows at most `max` naturally visible children of `host`
+ *                                                         (priority = DOM order); the rest get data-capped="true" and
+ *                                                         a "+N" chip at the right cycles through them.
+ * Complexity: needsYouBar.refresh is O(pending cards) with one selector query each; the ticker is O(1) per second.
+ */
+(function (Fam) {
+  'use strict';
+  const h = Fam.h;
+  Fam.lib = Fam.lib || {};
+  Fam.lib.chat = Fam.lib.chat || {};
+
+  const TICK_MS = 1000;
+  const REVIEW_LABEL = 'Review';
+  const ON_SCREEN_SHARE = 0.5;
+  const ACTIVITY_SCREEN = 'SC-85';
+  const ESC_HINT = 'Esc to stop';
+  const COMPACT_PHASE = 'compacting conversation';
+  const COMPACT_VERB = 'Compacting conversation';
+  const FALLBACK_SUMMARY = 'A card needs your answer';
+  const LOWER_HALF_KINDS = new Set(['question', 'plan']);
+  const LOWER_HALF_NOTE = 'Answer in the lower half of the screen.';
+
+  const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id);
+  const cardsApi = () => Fam.lib.chat.cards;
+
+  // ---- Tool and agent view of the transcript (pure) ----------------------------------------------------------------
+
+  const TOOL_ICONS = { Read: 'file', Edit: 'edit', Write: 'new-file', Bash: 'terminal', Grep: 'search', Glob: 'search', Web: 'globe', WebFetch: 'globe', Task: 'hubot' };
+  const GENERIC_TOOL_ICON = 'tools';
+  const RECENT_TOOLS = 20;
+  const toolIcon = (tool) => TOOL_ICONS[tool && tool.tool] || GENERIC_TOOL_ICON;
+  const targetOf = (tool) => { const i = tool.input || {}; return i.command || i.pattern || i.path || i.url || i.query || ''; };
+  const toolLine = (tool) => String(tool.tool || 'Tool') + (targetOf(tool) ? ' ' + String(targetOf(tool)).split('\n')[0] : '');
+  const childrenOf = (agent) => agent.children || agent.tools || [];
+  const isFailed = (status) => status === 'failed' || status === 'error';
+
+  function snapshot(sessionId) {
+    const list = Fam.store.get('transcripts.' + sessionId) || [];
+    const tools = [];
+    const agents = [];
+    let running = null;
+    let runningAgent = null;
+    list.forEach((e) => {
+      if (e.type === 'tool') { tools.push(e); if (e.status === 'running') running = e; return; }
+      if (e.type !== 'subagent') return;
+      agents.push(e);
+      if (e.status === 'running') runningAgent = e;
+      childrenOf(e).forEach((c) => { tools.push(c); if (!running && e.status === 'running' && c.status === 'running') running = c; });
+    });
+    const recent = tools.map((t, i) => ({ t, i })).sort((x, y) => (y.t.ts - x.t.ts) || (y.i - x.i)).slice(0, RECENT_TOOLS).map((x) => x.t);
+    return { running, runningAgent, agents, recent, agentsRunning: agents.filter((a) => a.status === 'running').length };
+  }
+
+  // SC-85 is the Agents panel, a popup modal on every size.
+  function openActivity(sessionId, agentId) {
+    Fam.ui.open(ACTIVITY_SCREEN, { sessionId, agentId });
+  }
+
+  // Phase words for the working line: the live phase of the turn, else the running tool line.
+  function phaseOf(session, snap) {
+    if (session.activityLive && session.activityLive.phase) return session.activityLive.phase;
+    return snap.running ? toolLine(snap.running) : session.activity || null;
+  }
+
+  function agentsText(session) {
+    const n = Fam.lib.chat.agents ? Fam.lib.chat.agents.counts(session.id).running : session.agentsRunning || 0;
+    return n ? n + (n === 1 ? ' agent' : ' agents') : '';
+  }
+
+  function activityRow(ctx, opts) {
+    const working = h('span', { class: 'chat08-activity__working' });
+    const text = h('span', { class: 'chat08-activity__text' });
+    const root = h('button', { class: 'chat08-activity', type: 'button', hidden: true, on: { click: () => openActivity(opts.sessionId) } },
+      working, text, Fam.icon('chevron-right', { size: 16 }));
+    let since = null;
+    let ticker = null;
+    let phase = null;
+    let agents = '';
+    let live = {};
+
+    // S1 working line (chat-01): "Working... 1m 3s" with the dot pair, then the tool and agents; "Esc to stop" from 840 dp
+    // with a hardware keyboard.
+    // While the computer is not connected nothing is live: the line freezes to the last known state.
+    const connected = (session) => !Fam.lib.system || !Fam.lib.system.connectionInfo || Fam.lib.system.connectionInfo(session.computerId).writable !== false;
+
+    function paint() {
+      const session = sessionOf(opts.sessionId);
+      if (session && !connected(session)) {
+        working.replaceChildren(h('span', { class: 'chat08-activity__frozen' }, 'Last seen working \u00b7 ' + Fam.format.time(session.lastActivity)));
+        text.textContent = '';
+        return;
+      }
+      const hint = Fam.store.get('ui.hardwareKeyboard') && Fam.layout.get().width >= Fam.config.breakpoints.expanded ? ESC_HINT : null;
+      const compacting = live.phase === COMPACT_PHASE;
+      working.replaceChildren(Fam.lib.chat.workingLine({
+        turnId: live.verbSeed || String(since), elapsedMs: Fam.clock.now() - since, phase: compacting ? null : phase,
+        verb: compacting ? COMPACT_VERB : undefined, tokens: live.tokens === undefined ? null : live.tokens, hint,
+      }));
+      text.textContent = agents ? '\u00b7 ' + agents : '';
+      root.title = 'Session activity';
+    }
+
+    function stop() {
+      if (ticker) ticker.cancel();
+      ticker = null;
+      since = null;
+      root.hidden = true;
+    }
+
+    function sync() {
+      const session = sessionOf(opts.sessionId);
+      if (!session || Fam.model.stateOf(session) !== 'working') { stop(); return; }
+      if (session.workingSince) since = session.workingSince;
+      else if (since === null) since = session.lastActivity || Fam.clock.now();
+      const snap = snapshot(opts.sessionId);
+      phase = phaseOf(session, snap);
+      agents = agentsText(session);
+      live = session.activityLive || {};
+      root.hidden = false;
+      paint();
+      if (!ticker) ticker = ctx.every(TICK_MS, paint);
+    }
+
+    ctx.subscribe('sessions', sync, { immediate: true });
+    ctx.subscribe('transcripts.' + opts.sessionId, sync);
+    ctx.subscribe('ui.hardwareKeyboard', paint);
+    ctx.subscribe('computers', paint);
+    ctx.on('chat:agent:open', (p) => { if (p && p.sessionId === opts.sessionId) openActivity(opts.sessionId, p.agentId); });
+    return root;
+  }
+
+  // S4: two round ghost buttons stacked at the bottom-right of the transcript. Down shows when the view is more than a
+  // screen from the bottom (with the count of unseen entries), up when a previous turn exists above the viewport.
+  function scrollButtons(opts) {
+    const make = (cls, icon, label, onClick) => h('button', { class: 'chat08-fab ' + cls, type: 'button', title: label, aria: { label }, on: { click: onClick } }, Fam.icon(icon, { size: 18 }));
+    const up = make('chat08-fab--up', 'arrow-up', 'Previous message', opts.onUp);
+    const down = make('chat08-fab--down', 'arrow-down', 'Jump to latest', opts.onDown);
+    const badge = h('span', { class: 'chat08-fab__count', 'aria-hidden': 'true' });
+    down.append(badge);
+    const el = h('div', { class: 'chat08-fab-anchor', hidden: true }, h('div', { class: 'chat08-fabs' }, up, down));
+    return {
+      el,
+      set(state) {
+        up.hidden = !state.up;
+        down.hidden = !state.down;
+        el.hidden = !state.up && !state.down;
+        badge.textContent = state.count > 0 ? String(state.count) : '';
+        down.setAttribute('aria-label', state.count > 0 ? 'Jump to latest (' + state.count + ')' : 'Jump to latest');
+      },
+    };
+  }
+
+  const cardNode = (scroller, cardId) => scroller.querySelector('[data-card-id="' + CSS.escape(cardId) + '"]');
+
+  // A card counts as on screen when at least half of it (or half of the viewport, for a tall card) is visible.
+  function overlapsViewport(node, scroller) {
+    const rect = node.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    const visible = Math.min(rect.bottom, view.bottom) - Math.max(rect.top, view.top);
+    return visible >= Math.min(rect.height, view.height) * ON_SCREEN_SHARE;
+  }
+
+  function pendingCards(sessionId) {
+    const api = cardsApi();
+    if (api) return api.pending(sessionId);
+    return (Fam.store.get('cards') || []).filter((c) => c.sessionId === sessionId && c.status === 'pending');
+  }
+
+  // Review scrolls to the card and focuses its first action button (Deny), as US-135 says; without one it falls back to
+  // the card library's own initial focus.
+  function review(card, hosts) {
+    const api = cardsApi();
+    if (!api) return;
+    const node = hosts.map((host) => host && cardNode(host, card.id)).find(Boolean);
+    if (!node) { api.openDetail(card); return; }
+    const first = node.querySelector('.fam-card__actions button:not([disabled])');
+    if (!first) { api.focusCard(card.id); return; }
+    first.scrollIntoView({ block: 'nearest' });
+    first.focus();
+  }
+
+  function needsYouBar(ctx, opts) {
+    const text = h('p', { class: 'chat08-needs__text' });
+    const button = Fam.ui.button({ label: REVIEW_LABEL, variant: 'tonal', onClick: () => review(target, [opts.scroller, opts.docks]) });
+    const root = h('div', { class: 'chat08-needs', role: 'group', 'aria-label': 'Needs you', hidden: true }, Fam.icon('shield', { size: 16 }), text, button);
+    let target = null;
+
+    function refresh() {
+      // From 840 dp the sidebar already shows the ask and the count, and the card is inline: never a third copy.
+      const pending = Fam.layout.get().width >= Fam.config.breakpoints.expanded ? [] : pendingCards(opts.sessionId);
+      const offscreen = pending.filter((c) => {
+        if (opts.docks && cardNode(opts.docks, c.id)) return false;
+        const node = cardNode(opts.scroller, c.id);
+        return !node || !overlapsViewport(node, opts.scroller);
+      });
+      target = offscreen[0] || null;
+      root.hidden = !target;
+      if (!target) return;
+      const more = pending.length > 1 ? ' \u00b7 ' + (pending.length - 1) + ' more' : '';
+      const api = cardsApi();
+      text.textContent = 'Needs you: ' + Fam.text.safe(api ? api.summary(target) : FALLBACK_SUMMARY) + more;
+    }
+
+    ctx.subscribe('cards', refresh);
+    ctx.listen(opts.scroller, 'scroll', refresh, { passive: true });
+    return { el: root, refresh };
+  }
+
+  function cardSlot(ctx, opts) {
+    const node = opts.renderNode();
+    const note = h('p', { class: 'chat08-cardslot__note', hidden: true }, LOWER_HALF_NOTE);
+    const slot = h('div', { class: 'chat08-cardslot' }, note);
+    let attached = false;
+    let offCards = null;
+    let offLayout = null;
+
+    function place() {
+      if (slot.isConnected) attached = true;
+      else if (attached) { offCards(); offLayout(); node.remove(); return; }
+      const card = (Fam.store.get('cards') || []).find((c) => c.id === opts.cardId);
+      const lower = Boolean(card) && Fam.layout.get().posture === 'tabletop' && LOWER_HALF_KINDS.has(card.kind) && card.status === 'pending';
+      const host = lower ? opts.dockHost : slot;
+      if (node.parentNode !== host) host.append(node);
+      note.hidden = !lower;
+    }
+
+    offCards = ctx.subscribe('cards', place);
+    offLayout = ctx.onLayout(place);
+    return slot;
+  }
+
+  function capVisible(ctx, host, max) {
+    const shown = (el) => !el.hidden && !el.dataset.chip && el.textContent.trim() !== '';
+    const chip = h('button', { type: 'button', class: 'chat08-more', hidden: true, dataset: { chip: 'true' }, 'aria-label': 'Show the next banner' });
+    let offset = 0;
+
+    function setChip(count) {
+      const text = '+' + count;
+      if (chip.textContent !== text) chip.textContent = text;
+      if (chip.hidden !== (count === 0)) chip.hidden = count === 0;
+    }
+
+    function apply() {
+      const live = Array.from(host.children).filter(shown);
+      const first = live.length ? offset % live.length : 0;
+      Array.from(host.children).forEach((el) => {
+        if (el.dataset.chip) return;
+        const i = live.indexOf(el);
+        const capped = i >= 0 && (i - first + live.length) % live.length >= max;
+        if (el.dataset.capped !== String(capped)) el.dataset.capped = String(capped);
+      });
+      setChip(Math.max(0, live.length - max));
+    }
+
+    chip.addEventListener('click', () => { offset += 1; apply(); });
+    host.append(chip);
+    const observer = new MutationObserver(apply);
+    observer.observe(host, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+    ctx.onDispose(() => observer.disconnect());
+    apply();
+  }
+
+  Fam.lib.chat.overlays = {
+    activityRow, scrollButtons, needsYouBar, cardSlot, capVisible,
+    activitySnapshot: snapshot, openActivity, toolLine, toolIcon, childrenOf, isFailed,
+  };
+}(window.Fam = window.Fam || {}));

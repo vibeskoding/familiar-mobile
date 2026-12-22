@@ -1,0 +1,11 @@
+/* SC-100 Diagram viewer. Every selector starts with [data-screen="SC-100"]. Tokens only. */
+[data-screen="SC-100"] { background: var(--fam-surface); }
+[data-screen="SC-100"] .fam-sheet__body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+[data-screen="SC-100"] .sc100-bar { display: flex; align-items: center; gap: var(--fam-space-1); flex: none; min-height: 48px; padding: 0 var(--fam-space-2) 0 var(--fam-pad); border-bottom: 1px solid var(--fam-border); }
+[data-screen="SC-100"] .sc100-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fam-text-lg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-screen="SC-100"] .sc100-stage { flex: 1 1 auto; min-height: 0; display: flex; }
+[data-screen="SC-100"] .sc100-status { margin: var(--fam-pad); color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
+[data-screen="SC-100"] .sc100-box { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; cursor: grab; touch-action: none; }
+[data-screen="SC-100"] .sc100-box:focus-visible { outline: 2px solid var(--fam-accent); outline-offset: -2px; }
+[data-screen="SC-100"] .sc100-content { position: absolute; top: 0; left: 0; }
+[data-screen="SC-100"] .sc100-content svg { display: block; max-width: none; }

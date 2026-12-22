@@ -1,0 +1,15 @@
+/* SC-11 Project detail. Tokens only. Dense: one meta line, one tree. */
+[data-screen="SC-11"] .sc11-head,
+[data-screen="SC-11"] .sc11-notice,
+[data-screen="SC-11"] .sc11-tree { padding-inline: var(--fam-space-3); }
+[data-screen="SC-11"] .sc11-meta {
+  display: flex; align-items: center; gap: var(--fam-space-2);
+  min-height: 2rem;
+  color: var(--fam-fg-muted); font-size: var(--fam-text-sm);
+}
+[data-screen="SC-11"] .sc11-meta .fam-icon { flex: none; }
+[data-screen="SC-11"] .sc11-meta__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--fam-font-mono); font-size: var(--fam-text-xs); }
+[data-screen="SC-11"] .sc11-tree { padding-bottom: var(--fam-space-6); }
+/* Sub-folder headers: one 28 dp line, no background. */
+[data-screen="SC-11"] .fam-frow__head { min-height: 1.75rem; padding-block: 0; background: none; }
+[data-screen="SC-11"] .fam-frow__head:hover { background: none; }

@@ -1,0 +1,134 @@
+/* SC-83: notification shade, heads-up and status-bar cluster. Every selector starts with [data-screen="SC-83"].
+   --sc83-x0 and --sc83-h confine the surface to the usable zone: right of a vertical hinge, above a horizontal one. */
+[data-screen="SC-83"][data-part="root"] {
+  --sc83-x0: 0px;
+  --sc83-h: 100%;
+  --sc83-width: 25rem;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--fam-font-ui);
+}
+
+[data-screen="SC-83"][data-hinge="vertical"] { --sc83-x0: calc(var(--fam-hinge-x) + var(--fam-hinge-w)); }
+[data-screen="SC-83"][data-hinge="horizontal"] { --sc83-h: var(--fam-hinge-y); }
+
+/* ---- heads-up ---- */
+[data-screen="SC-83"] .sc83__headsup,
+[data-screen="SC-83"] .sc83__shade {
+  position: absolute;
+  inset-inline: var(--sc83-x0) 0;
+  top: 0;
+  width: min(var(--sc83-width), calc(100% - var(--sc83-x0) - 2 * var(--fam-space-3)));
+  margin-inline: auto;
+  transition: transform var(--fam-dur-med) var(--fam-ease), visibility 0s linear var(--fam-dur-med);
+}
+
+[data-screen="SC-83"][data-size="medium"] .sc83__headsup,
+[data-screen="SC-83"][data-size="medium"] .sc83__shade,
+[data-screen="SC-83"][data-size="expanded"] .sc83__headsup,
+[data-screen="SC-83"][data-size="expanded"] .sc83__shade,
+[data-screen="SC-83"][data-size="large"] .sc83__headsup,
+[data-screen="SC-83"][data-size="large"] .sc83__shade {
+  margin-inline: auto var(--fam-space-3);
+}
+
+[data-screen="SC-83"] .sc83__headsup {
+  margin-block-start: var(--fam-space-2);
+  transform: translateY(-150%);
+  visibility: hidden;
+}
+
+[data-screen="SC-83"] .sc83__headsup[data-open="true"] {
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform var(--fam-dur-med) var(--fam-ease), visibility 0s;
+}
+
+/* ---- shade ---- */
+[data-screen="SC-83"] .sc83__scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--fam-scrim);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--fam-dur-med) var(--fam-ease), visibility 0s linear var(--fam-dur-med);
+}
+
+[data-screen="SC-83"][data-shade="open"] .sc83__scrim {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--fam-dur-med) var(--fam-ease), visibility 0s;
+}
+
+[data-screen="SC-83"] .sc83__shade {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--sc83-h) - var(--fam-space-3));
+  background: var(--fam-bg);
+  color: var(--fam-fg);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-lg);
+  box-shadow: var(--fam-elevation-3);
+  transform: translateY(-110%);
+  visibility: hidden;
+}
+
+[data-screen="SC-83"][data-shade="open"] .sc83__shade {
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition: transform var(--fam-dur-med) var(--fam-ease), visibility 0s;
+}
+
+[data-screen="SC-83"] .sc83__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fam-space-2);
+  padding: var(--fam-space-3) var(--fam-space-4);
+}
+
+[data-screen="SC-83"] .sc83__time { margin: 0; font-size: var(--fam-text-2xl); font-weight: 500; }
+[data-screen="SC-83"] .sc83__date { margin: 0; color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
+[data-screen="SC-83"] .sc83__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1); }
+
+[data-screen="SC-83"] .sc83__scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0 var(--fam-space-3) var(--fam-space-3);
+}
+
+[data-screen="SC-83"] .sc83__group { margin-block-end: var(--fam-space-3); }
+
+[data-screen="SC-83"] .sc83__group-title {
+  margin: 0 0 var(--fam-space-2);
+  padding-inline: var(--fam-space-2);
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+[data-screen="SC-83"] .sc83__list { display: flex; flex-direction: column; gap: var(--fam-space-2); margin: 0; padding: 0; list-style: none; }
+
+/* ---- status-bar cluster (lives in the device status bar outside the window, carries its own data-screen) ---- */
+[data-screen="SC-83"][data-part="status"] { display: inline-flex; align-items: center; height: 100%; }
+
+[data-screen="SC-83"][data-part="status"] .sc83__status-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fam-space-1);
+  min-width: var(--fam-touch);
+  height: 100%;
+  padding: 0 var(--fam-space-1);
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+[data-screen="SC-83"][data-part="status"] .sc83__status-button:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }

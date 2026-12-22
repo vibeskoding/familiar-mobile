@@ -1,0 +1,16 @@
+/* files-05 (b12): image stage, archive listing and hex view. Prefix .fv- */
+.fv-image { flex: 1 1 auto; }
+.fv-img-stage { position: relative; flex: 1 1 18rem; min-height: 18rem; overflow: hidden; touch-action: none; user-select: none; background: var(--fam-surface-2); border-radius: var(--fam-radius-md); }
+.fv-img-stage.is-zoomed { cursor: grab; }
+.fv-img-stage.is-zoomed:active { cursor: grabbing; }
+.fv-img-frame, .fv-img-art { position: absolute; left: 50%; top: 50%; transform-origin: center; }
+.fv-img-art > svg { display: block; }
+.fv-img-controls { justify-content: center; }
+.fv-zoom-text { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.fv-hex { font-family: var(--fam-font-mono); }
+.fv-hex-bar { align-items: flex-end; }
+.fv-hex-holder { display: flex; flex-direction: column; min-height: 0; }
+.fv-find-status { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+
+.fv-findbar { gap: var(--fam-space-1); }
+.fv-find { flex: 1 1 8rem; min-width: 0; height: 1.75rem; box-sizing: border-box; padding: 0 var(--fam-space-2); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm); background: var(--fam-surface); color: var(--fam-fg); font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); }

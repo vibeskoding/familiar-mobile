@@ -1,0 +1,166 @@
+# Third-party notices: Familiar for Mobile prototype
+
+This throwaway prototype (`prototype/`) is never shipped. It contains, or uses values from, the third-party material
+below. Licences were checked live on 2026-12-21 (sources listed under each entry). Not legal advice.
+
+## 1. Material Symbols (UI icon SVG paths)
+
+- **Title:** Material Symbols (`@material-symbols/svg-400`, Outlined style, weight 400), the Google icon set used on Android.
+- **Author:** Google LLC.
+- **Source:** https://github.com/marella/material-symbols (SVG packaging, npm `@material-symbols/svg-400` 0.51.0, field `license`:
+  `Apache-2.0`); artwork: https://fonts.google.com/icons.
+- **Licence:** Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0 (the package `LICENSE` file).
+- **Changes made:** only a subset (about 190 icons) is embedded as SVG path data in `js/core/icons-data.js` and drawn with `currentColor`;
+  no shapes were edited. The codicon-name to Material-name map (`Fam.CODICON_TO_MATERIAL`) is ours.
+- **Trademarks:** the licence grants no right to Google names or logos. The prototype uses none. Sparkle and star glyphs are not vendored.
+
+Attribution text (About screen, SC-65):
+
+> Icons: Material Symbols by Google, https://fonts.google.com/icons, licensed under the Apache License 2.0
+> (https://www.apache.org/licenses/LICENSE-2.0). A subset is embedded as SVG paths; no other changes.
+
+## 1b. Material Icon Theme (file and folder icons)
+
+- **Title:** Material Icon Theme (`material-icon-theme` 5.41.0), the file icon set used in VS Code.
+- **Author:** Material Extensions, Copyright (c) 2025 Material Extensions.
+- **Source:** https://github.com/material-extensions/vscode-material-icon-theme, tag `v5.41.0`, commit `fc676cab6b20f7db908c22bebc518a51349bf8e0`
+  (npm `material-icon-theme` 5.41.0, field `license`: `MIT`; checked 2026-12-22).
+- **Licence:** MIT (the package `LICENSE` file), full text:
+
+```
+The MIT License (MIT)
+Copyright (c) 2025 Material Extensions
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+- **Changes made:** none to the artwork. 288 SVGs (only the icons that the 162 supported extensions, 73 file names and 106 folder names resolve to, plus the
+  defaults and 12 light-theme variants) are embedded as markup in `js/core/file-icons-data.js`, written by `tools/gen-file-icons.js` from the package's own
+  association tables (`dist/material-icons.json`). The generator keeps the root presentation attributes (`fill="none"`), removes element ids that nothing
+  references and makes the ids that gradients and clip paths use unique per icon. Which name gets which icon is the theme's decision, not ours.
+- **Not vendored:** icons whose name matches an AI vendor or a spark shape (`claude`, `anthropic`, `gemini`, `copilot`, `openai`, `sparkle`, `star`); the
+  generator refuses them (project rule: no spark or asterisk shapes, no vendor marks). A `.claude` folder therefore shows the default folder icon.
+- **Trademarks:** the licence grants no right to the names or logos of the technologies the icons depict (JavaScript, Docker, Git, ...); they are
+  used only to label file types in the way the theme does.
+
+## 2. Visual Studio Code colour registry (default colour values)
+
+The prototype's state colours reuse default hex values of these VS Code theme colours: `charts.blue` (=
+`editorInfo.foreground`), `charts.green`, `charts.purple`, `terminal.ansiBrightYellow`, `foreground`,
+`disabledForeground`, `focusBorder`, `editor.background` (dark), and the 16 terminal ANSI defaults. Sources (branch
+`main`, read 2026-12-21):
+`src/vs/platform/theme/common/colors/chartsColors.ts`, `baseColors.ts`, `editorColors.ts`, and
+`src/vs/workbench/contrib/terminal/common/terminalColorRegistry.ts` in https://github.com/microsoft/vscode.
+
+Licence of that source (https://github.com/microsoft/vscode/blob/main/LICENSE.txt):
+
+```
+MIT License
+
+Copyright (c) 2015 - present Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+Only colour values are reused; no VS Code code is included.
+
+## 3. Familiar for Visual Studio Code (our own)
+
+The brand glyph (`media/activity.svg`, `media/icon.png`), the state model rules ported from `src/core/model.js`, and
+the colours `familiar.failed` and `familiar.otherFolder` come from https://github.com/vibeskoding/familiar-vscode,
+MIT licence, copyright Vibeskoding.
+
+## 4. Product names
+
+"Works with Claude Code" appears as plain text only. Familiar is an independent, unofficial project. It is not
+affiliated with, endorsed by, or sponsored by Anthropic. Claude and Claude Code are trademarks of Anthropic PBC.
+"Visual Studio Code" names the editor the companion extension runs in; it is a trademark of Microsoft Corporation.
+
+## 5. Code colour themes (syntax colours of the code viewer, diffs and chat code blocks)
+
+- **Title:** 40 theme variants of 16 families (list below), read from the npm package `tm-themes` 1.12.13 (https://github.com/shikijs/textmate-grammars-themes,
+  MIT, Copyright (c) 2021 Pine Wu, Copyright (c) 2023 Anthony Fu), which redistributes each theme under the licence of the theme's own repository. Package
+  table read 2026-12-22; a theme whose licence is not MIT, BSD or Apache-2.0 is rejected by the generator (the package also holds GPL-3.0 Aurora X: not used).
+- **Changes made:** only colours are used, no code or artwork: `tools/gen-code-themes.js` takes, for each theme, the colours of its own TextMate rules for
+  the scopes keyword, control, string, number, comment, function, type, variable, tag and attribute, the editor background and foreground, and the hue of
+  its added and removed colours for diff tints (10 % line, 20 % word). A colour below 4.5:1 on the background is moved along its lightness (hue and
+  saturation kept) to 4.8:1; 120 of 440 role colours are adjusted and each original is kept in the data (`adjusted`). Result: `js/lib/system-14.js`.
+- **Sources, copyright and licence per repository** (each licence text is in the `NOTICE` file of `tm-themes` and at the URL given):
+
+- **microsoft/vscode** (MIT). Variants: VS Code Light+ (`light-plus`), VS Code Dark+ (`dark-plus`), Monokai (`monokai`), Solarized Light (`solarized-light`), Solarized Dark (`solarized-dark`). Copyright (c) 2015 - present Microsoft Corporation Licence: https://raw.githubusercontent.com/microsoft/vscode/main/LICENSE.txt
+- **primer/github-vscode-theme** (MIT). Variants: GitHub Light (`github-light`), GitHub Light high contrast (`github-light-high-contrast`), GitHub Dark (`github-dark`), GitHub Dark dimmed (`github-dark-dimmed`), GitHub Dark high contrast (`github-dark-high-contrast`). Copyright (c) 2020 Primer Licence: https://raw.githubusercontent.com/primer/github-vscode-theme/main/LICENSE
+- **akamud/vscode-theme-onelight** (MIT). Variants: One Light (`one-light`). Copyright (c) 2015 Mahmoud Ali Licence: https://raw.githubusercontent.com/akamud/vscode-theme-onelight/master/LICENSE
+- **Binaryify/OneDark-Pro** (MIT). Variants: One Dark (`one-dark-pro`). Copyright (c) 2013-2022 Binaryify Licence: https://raw.githubusercontent.com/Binaryify/OneDark-Pro/master/LICENSE.txt
+- **dracula/visual-studio-code** (MIT). Variants: Dracula (`dracula`), Dracula Soft (`dracula-soft`). Copyright (c) 2016 Dracula Theme Licence: https://raw.githubusercontent.com/dracula/visual-studio-code/main/LICENSE
+- **arcticicestudio/nord-visual-studio-code** (MIT). Variants: Nord (`nord`). Copyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de) Licence: https://raw.githubusercontent.com/nordtheme/visual-studio-code/develop/license
+- **enkia/tokyo-night-vscode-theme** (MIT). Variants: Tokyo Night (`tokyo-night`). Copyright (c) 2018-present Enkia Licence: https://raw.githubusercontent.com/tokyo-night/tokyo-night-vscode-theme/master/LICENSE.txt
+- **catppuccin/vscode** (MIT). Variants: Catppuccin Latte (`catppuccin-latte`), Catppuccin Mocha (`catppuccin-mocha`), Catppuccin Macchiato (`catppuccin-macchiato`), Catppuccin Frappé (`catppuccin-frappe`). Copyright (c) 2021 Catppuccin Licence: https://raw.githubusercontent.com/catppuccin/vscode/main/LICENSE
+- **jdinhify/vscode-theme-gruvbox** (MIT). Variants: Gruvbox Light (`gruvbox-light-medium`), Gruvbox Dark (`gruvbox-dark-medium`). Copyright © 2017 JD Licence: https://raw.githubusercontent.com/jdinhify/vscode-theme-gruvbox/main/LICENSE
+- **antfu/vsc-material-theme** (Apache-2.0). Copyright 2017 Mattia Astorino and Material Theme contributors. Variants: Material Lighter (`material-theme-lighter`), Material Default (`material-theme`), Material Darker (`material-theme-darker`), Material Ocean (`material-theme-ocean`), Material Palenight (`material-theme-palenight`). Licence: https://raw.githubusercontent.com/antfu/vsc-material-theme/main/LICENSE
+- **sdras/night-owl-vscode-theme** (MIT). Variants: Night Owl Light (`night-owl-light`), Night Owl (`night-owl`). Copyright (c) 2018 Sarah Drasner Licence: https://raw.githubusercontent.com/sdras/night-owl-vscode-theme/main/LICENSE.md
+- **ayu-theme/vscode-ayu** (MIT). Variants: Ayu Light (`ayu-light`), Ayu Dark (`ayu-dark`), Ayu Mirage (`ayu-mirage`). Copyright (c) 2016 Ike Kurghinyan Licence: https://raw.githubusercontent.com/ayu-theme/vscode-ayu/master/LICENSE
+- **rose-pine/vscode** (MIT). Variants: Rosé Pine Dawn (`rose-pine-dawn`), Rosé Pine (`rose-pine`), Rosé Pine Moon (`rose-pine-moon`). Copyright (c) 2021 Rosé Pine Licence: https://raw.githubusercontent.com/rose-pine/vscode/main/LICENSE
+- **sainnhe/everforest-vscode** (MIT). Variants: Everforest Light (`everforest-light`), Everforest Dark (`everforest-dark`). Copyright (c) 2020 sainnhe Licence: https://raw.githubusercontent.com/sainnhe/everforest-vscode/master/LICENSE
+- **antfu/vscode-theme-vitesse** (MIT). Variants: Vitesse Light (`vitesse-light`), Vitesse Dark (`vitesse-dark`), Vitesse Black (`vitesse-black`). Copyright (c) 2020 Primer Copyright (c) 2021 Anthony Fu Licence: https://raw.githubusercontent.com/antfu/vscode-theme-vitesse/main/LICENSE.md
+
+- **MIT text** (the same words in all MIT entries above, with that entry's copyright line):
+
+```
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+- **Apache-2.0** (Material, `antfu/vsc-material-theme`): https://www.apache.org/licenses/LICENSE-2.0; the colours are used unmodified except the contrast adjustment
+  above, and the adjusted values are marked in the data.
+- **Trademarks:** theme and product names (GitHub, Dracula, Monokai, Solarized, Nord, Tokyo Night, Catppuccin, Gruvbox, Material, Night Owl, Ayu, Rosé Pine,
+  Everforest, Vitesse, VS Code) name the colour schemes only; Familiar is not affiliated with their authors.
+
+## 6. Mermaid (diagram renderer for ```mermaid blocks)
+
+- **Title:** Mermaid 13.0.0 (`mermaid` on npm, https://github.com/mermaid-js/mermaid), the CDN bundle `dist/mermaid.min.js` (2.66 MB), vendored unmodified in
+  `vendor/mermaid/` and loaded once, on the first diagram, from the app folder (no network). Loaded with `securityLevel: "strict"` and SVG labels.
+- **Licence:** MIT (npm field `license`, checked 2026-12-22; the package `LICENSE` is `vendor/mermaid/LICENSE`). The bundle carries third-party code under
+  other permissive licences; their notices are in `vendor/mermaid/THIRD_PARTY_NOTICES` (the package file) and in the bundle's own header comment. Listed there:
+  **ISC**: d3-hierarchy (release 3.1.2) and d3-format (release 3.1.2; Copyright 2010-2026 Mike Bostock), both ported into the bundled treemap and core code;
+  **BSD-3-Clause**: d3-sankey (0.12.3), d3-array (2.12.1), d3-shape (1.3.7) and fmin (0.0.4); **MIT**: venn.js (2.0.0) and ZenUML Core. The notices travel with
+  the vendored bundle.
+- **Policy flag:** ISC is outside the shipped licence rule (MIT, BSD, Apache-2.0). The prototype is not shipped, so nothing is violated here; shipping Mermaid
+  in the app needs the owner decision already tracked as OB-22 in the plan (see also the design note: an Android renderer is an open choice).
+- **Changes made:** none to the library; the prototype only draws the SVG it returns (`js/lib/files-18.js`).
+- **Size note:** 2.6 MiB of minified JavaScript is acceptable in this throwaway prototype; the Android client needs its own renderer decision (see the design note).
+

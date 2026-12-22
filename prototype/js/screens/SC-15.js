@@ -1,0 +1,437 @@
+/*
+ * SC-15 Session: Chat (owner b09-chat-screen). The integration screen: session app bar with Terminal and Files toggles (chat-05),
+ * transcript (chat-01), banners (chat-04, system-03), activity row, scroll buttons, "Needs you" bar (chat-08), cards
+ * (chat-03) and composer (chat-02). Also registers script IS-01 (a streaming reply with tool calls and a diff).
+ * All state lives in the store; every subscription, listener and timer is registered through ctx.
+ */
+(function (Fam) {
+  'use strict';
+  const h = Fam.h;
+  const chat = () => Fam.lib.chat;
+
+  const SCREEN = 'SC-15';
+  const TAIL_SLACK_PX = 24;
+  const SAVE_STEP_PX = 64;
+  const PAGE_FRACTION = 0.9;
+  const SKELETON_ROWS = 5;
+  const FILE_SCREEN = 'SC-31';
+  const IMAGE_SCREEN = 'SC-69';
+  const HOW_TO_SHEET = 'SC-18';
+  const IS01_SESSION = 's01';
+  const IS01_SENT_AT_MS = 400;
+  const MAX_BANNERS = 1;
+  const CONTINUE_LABEL = 'Continue here';
+  const CONTINUE_PROMPT = 'Familiar: this session was stopped so it could continue here while it was working. Continue where you left off.';
+  const JUMP_HIGHLIGHT_MS = 1500;
+  const TAP_TOP_SLACK_PX = 2;
+  const RUN_TICK_MS = 1000;
+  const MAX_EARLIER_PAGES = 50;
+  const JUMP_FLAG = 'ui.chatJump';
+  const IS17_SESSION = 's10';
+  const IS17_ENTRY = 'is17-user';
+  const IS17_TEXT = 'Continue with the empty state copy.';
+  const IS01_BUBBLE = 'Retry with a fixed wait';
+  const TEXT_FIELD = /^(INPUT|TEXTAREA|SELECT)$/;
+
+  const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id);
+  const cardOf = (id) => (Fam.store.get('cards') || []).find((c) => c.id === id);
+  const uiPath = (key, id) => 'ui.' + SCREEN + '.' + key + '.' + id;
+  const titleOfSession = (s) => Fam.text.safe(s.name || s.title);
+  const toast = (text) => Fam.ui.toast({ text });
+
+  // ---- Transcript states -----------------------------------------------------------------------------------------
+
+  function stateView(ctx, kind, sessionId) {
+    const openTerminal = () => chat().openTab(sessionId, 'terminal');
+    if (kind === 'loading') return Fam.ui.skeleton({ rows: SKELETON_ROWS });
+    if (kind === 'error') {
+      return Fam.ui.emptyState({
+        icon: 'error', title: 'Could not read this session\u2019s transcript',
+        text: 'The computer did not return the transcript. Try again, or use the Terminal.',
+        actions: [
+          { label: 'Retry', variant: 'filled', onClick: () => Fam.store.set('ui.forceState', 'auto') },
+          { label: 'Open Terminal', onClick: openTerminal },
+        ],
+      });
+    }
+    return Fam.ui.emptyState({ icon: 'comment', title: 'No messages yet', text: 'Send the first message below.' });
+  }
+
+  function stateKindOf(entries) {
+    const forced = Fam.store.get('ui.forceState');
+    if (forced === 'loading' || forced === 'error' || forced === 'empty') return forced;
+    return entries.length ? null : 'empty';
+  }
+
+  // ---- Transcript, tail tracking and the scroll buttons ---------------------------------------------------------------
+
+  function transcriptHandlers(ctx, sessionId, parts) {
+    const fileParams = (e) => ({ ownerId: sessionId, pathB64: Fam.b64.encode(e.path), line: e.line === undefined ? undefined : String(e.line) });
+    return {
+      openFile: (e) => Fam.router.setSupport(FILE_SCREEN, fileParams(e)),
+      openImage: (entry) => Fam.router.setSupport(IMAGE_SCREEN, fileParams(entry)),
+      openLink: (url) => toast('This prototype does not open links: ' + Fam.text.safe(url)),
+      openSession: (id) => Fam.router.go(Fam.router.link(SCREEN, { sessionId: id })),
+      openLarge: () => toast('Large items open in the viewer on the computer.'),
+      retry: (entry) => chat().turns.resend(sessionId, entry.id),
+      messageMenu: (entry, anchor) => openMessageMenu(sessionId, entry, anchor, parts),
+      renderCard: (entry) => {
+        const card = cardOf(entry.cardId);
+        if (!card || !chat().cards) return null;
+        return chat().overlays.cardSlot(ctx, {
+          cardId: card.id, dockHost: parts.cardDock, renderNode: () => chat().cards.render(card, ctx, { variant: 'inline' }),
+        });
+      },
+    };
+  }
+
+  // The menu anchors to the whole bubble, so it opens below it (or above when there is no room) and never covers its text.
+  function openMessageMenu(sessionId, entry, anchor, parts) {
+    const bubble = anchor.closest && anchor.closest('.fam-tx-item') ? anchor.closest('.fam-tx-item').querySelector('.fam-tx-bubble') : null;
+    chat().messageMenu.open({ sessionId, entry, anchor: bubble || anchor, composer: () => parts.composer, readOnly: () => parts.watcher.kind() });
+  }
+
+  function mountTranscript(ctx, sessionId, parts) {
+    const scroller = ctx.body;
+    const view = chat().createTranscript({
+      sessionId, scroller, handlers: transcriptHandlers(ctx, sessionId, parts),
+      state: chat().storeExpandState(Fam.store, uiPath('expanded', sessionId)),
+    });
+    // G6: each tap steps up to the start of the previous turn (the user message above the viewport).
+    const userItemsAbove = (slack) => {
+      const top = scroller.getBoundingClientRect().top + slack;
+      return Array.from(view.el.querySelectorAll('[data-type="user"]')).filter((li) => li.getBoundingClientRect().top < top);
+    };
+    // A previous turn exists when a user message lies above the start of the turn in view (that start included).
+    const previousTurnExists = () => userItemsAbove(TAP_TOP_SLACK_PX).length > 1 || hasEarlier();
+
+    const hasEarlier = () => Boolean(view.el.querySelector('.fam-tx-earlier:not([hidden])'));
+
+    let sticky = null;
+    const saved = Fam.store.get(uiPath('scroll', sessionId)) || { following: true, top: 0 };
+    let following = saved.following;
+    let seen = 0;
+    let count = 0;
+    let lastSavedTop = saved.top;
+
+    const atTail = () => scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= TAIL_SLACK_PX;
+    const save = () => Fam.store.set(uiPath('scroll', sessionId), { following, top: scroller.scrollTop });
+
+    // S4: the down button shows beyond one screen from the bottom, the up button while a previous turn exists; both hide
+    // while the composer has focus at compact height (the keyboard is open).
+    function updateButtons() {
+      const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+      const keyboard = Fam.layout.get().heightClass === 'compact' && ctx.dock.contains(document.activeElement);
+      parts.scrollButtons.set({
+        down: distance > scroller.clientHeight && !keyboard, count: following ? 0 : count - seen,
+        up: !keyboard && previousTurnExists(),
+      });
+    }
+
+    function toTail() {
+      scroller.scrollTop = scroller.scrollHeight;
+      following = true;
+      seen = count;
+      updateButtons();
+    }
+
+    function onScroll() {
+      const wasFollowing = following;
+      following = atTail();
+      if (following) seen = count;
+      updateButtons();
+      if (following !== wasFollowing || Math.abs(scroller.scrollTop - lastSavedTop) >= SAVE_STEP_PX) {
+        lastSavedTop = scroller.scrollTop;
+        save();
+      }
+    }
+
+    function restore() {
+      if (following) toTail(); else scroller.scrollTop = saved.top;
+    }
+
+    function onEntries(entries) {
+      const list = entries || [];
+      const kind = stateKindOf(list);
+      Fam.clear(parts.state);
+      if (kind) parts.state.append(stateView(ctx, kind, sessionId));
+      count = list.length;
+      view.el.hidden = Boolean(kind);
+      view.sync(kind ? [] : list);
+      if (sticky) sticky.refresh();
+      if (following && ctx.isVisible()) toTail();
+      else updateButtons();
+      parts.needs.refresh();
+    }
+
+    // A message-search hit (US-104.4): scroll to the entry, highlight it briefly and stop following the tail.
+    let pendingJump = null;
+
+    function anchorKey(entryId) {
+      const list = Fam.store.get('transcripts.' + sessionId) || [];
+      for (let i = list.findIndex((e) => e.id === entryId); i >= 0; i -= 1) {
+        const key = [list[i].id, 'grp:' + list[i].id].find((k) => view.itemEl(k));
+        if (key) return key;
+      }
+      return null;
+    }
+
+    function revealEntry(entryId) {
+      if (!(Fam.store.get('transcripts.' + sessionId) || []).some((e) => e.id === entryId)) return null;
+      for (let page = 0; page <= MAX_EARLIER_PAGES; page += 1) {
+        const key = anchorKey(entryId);
+        if (key) return key;
+        view.loadEarlier();
+      }
+      return null;
+    }
+
+    function applyJump() {
+      if (!pendingJump || !ctx.isVisible()) return;
+      const key = revealEntry(pendingJump);
+      pendingJump = null;
+      if (!key) return;
+      view.scrollToKey(key);
+      following = false;
+      seen = count;
+      save();
+      const item = view.itemEl(key);
+      item.classList.add('sc15-hit');
+      ctx.after(JUMP_HIGHLIGHT_MS, () => item.classList.remove('sc15-hit'));
+    }
+
+    function onJumpFlag(flag) {
+      if (!flag || flag.sessionId !== sessionId) return;
+      pendingJump = flag.entryId;
+      Fam.store.set(JUMP_FLAG, null);
+      applyJump();
+    }
+
+    // A running tool line shows its elapsed time; refresh it each simulated second while the session works.
+    let runTick = null;
+    let live = false;
+    function syncRunTick() {
+      const session = sessionOf(sessionId);
+      const working = Boolean(session) && Fam.model.stateOf(session) === 'working';
+      if (view.setLive && working !== live) { live = working; view.setLive(working); }
+      if (working && !runTick) runTick = ctx.every(RUN_TICK_MS, () => view.refreshRunning && view.refreshRunning());
+      else if (!working && runTick) { runTick.cancel(); runTick = null; }
+    }
+    ctx.subscribe('sessions', syncRunTick, { immediate: true });
+
+    ctx.on('chat:compaction:start', (e) => { if (e.sessionId === sessionId) toTail(); });
+    ctx.listen(scroller, 'scroll', onScroll, { passive: true });
+    ctx.listen(ctx.dock, 'focusin', updateButtons);
+    ctx.listen(ctx.dock, 'focusout', updateButtons);
+    ctx.onVisibility((visible) => { if (visible) { restore(); applyJump(); parts.needs.refresh(); if (sticky) sticky.refresh(); } });
+    ctx.onLayout(() => { if (following && ctx.isVisible()) toTail(); else updateButtons(); parts.needs.refresh(); if (sticky) sticky.refresh(); });
+    ctx.subscribe('transcripts.' + sessionId, onEntries, { immediate: true });
+    ctx.subscribe('ui.forceState', () => onEntries(Fam.store.get('transcripts.' + sessionId)));
+    ctx.subscribe(JUMP_FLAG, onJumpFlag, { immediate: true });
+    ctx.onDispose(() => view.destroy());
+    parts.list.append(view.el);
+    // Feature 3 (owner feedback 2026-12-22): the prompt of the turn in view stays pinned at the top of this scroller (chat-19).
+    sticky = chat().stickyTurn.mount(ctx, {
+      sessionId, scroller, list: view.el, inset: () => parts.banners.offsetHeight, observe: parts.banners,
+      behavior: () => (Fam.layout.get().reducedMotion ? 'auto' : 'smooth'),
+    });
+    ctx.body.prepend(sticky.el);
+    sticky.refresh();
+    chat().quote.mount(ctx, { root: scroller.closest('.fam-screen'), scope: view.el, onQuote: (text) => parts.composer && parts.composer.insertQuote(text) });
+    chat().messageMenu.bindLongPress(ctx, view.el, (entryId, bubble) => {
+      const entry = (Fam.store.get('transcripts.' + sessionId) || []).find((e) => e.id === entryId);
+      if (entry) openMessageMenu(sessionId, entry, bubble, parts);
+    });
+    function announceTurn(item) {
+      const users = (Fam.store.get('transcripts.' + sessionId) || []).filter((e) => e.type === 'user');
+      const index = users.findIndex((e) => e.id === item.dataset.key);
+      if (index >= 0) ctx.announce('Turn ' + (index + 1) + ' of ' + users.length, 'polite');
+    }
+
+    function stepUp() {
+      let above = userItemsAbove(-TAP_TOP_SLACK_PX);
+      for (let page = 0; !above.length && page < MAX_EARLIER_PAGES && hasEarlier(); page += 1) {
+        view.loadEarlier();
+        above = userItemsAbove(-TAP_TOP_SLACK_PX);
+      }
+      const behavior = Fam.layout.get().reducedMotion ? 'auto' : 'smooth';
+      const target = above[above.length - 1];
+      const delta = target ? target.getBoundingClientRect().top - scroller.getBoundingClientRect().top : -scroller.scrollTop;
+      scroller.scrollBy({ top: delta, behavior });
+      if (target) announceTurn(target);
+      return true;
+    }
+
+    if (ctx.onTapTop) ctx.onTapTop(stepUp);
+    return { toTail, stepUp, scrollBy: (dir) => scroller.scrollBy({ top: dir * scroller.clientHeight * PAGE_FRACTION }) };
+  }
+
+  // ---- Banners ---------------------------------------------------------------------------------------------------
+
+  // O2: one banner line at most (the most important); the rest collapse into a "+N" chip. Version drift is an app bar
+  // icon (chat-05) and read-only is the composer line, so neither is a banner.
+  function mountBanners(ctx, session, watcher, host) {
+    const system = Fam.lib.system;
+    if (system && system.connectionBanner) host.append(system.connectionBanner(ctx, { computerId: session.computerId }));
+    host.append(chat().readOnly.banner(ctx, watcher));
+    host.append(chat().readOnly.resumedBanner(ctx, { sessionId: session.id }));
+    chat().overlays.capVisible(ctx, host, MAX_BANNERS);
+  }
+
+  // ---- Composer --------------------------------------------------------------------------------------------------
+
+  function writableOf(computerId) {
+    const info = Fam.lib.system && Fam.lib.system.connectionInfo;
+    return info ? info(computerId).writable : true;
+  }
+
+  function mountComposer(ctx, session, watcher, host) {
+    const sessionId = session.id;
+    const composer = chat().composer.mount(ctx, host, {
+      sessionId,
+      placeholder: 'Message ' + Fam.text.safe(Fam.path.basename(session.cwd || 'session')) + '\u2026',
+      onSend: (text, meta) => chat().turns.send(sessionId, text, { offline: meta.offline }),
+      onInterrupt: () => chat().turns.interrupt(sessionId),
+    });
+    function applyMode() {
+      const kind = watcher.kind();
+      if (kind) {
+        composer.setReadOnlyReason(chat().readOnly.reasonFor(kind, sessionOf(sessionId)), {
+          label: CONTINUE_LABEL, onClick: () => Fam.ui.open(HOW_TO_SHEET, { sessionId }),
+        });
+        composer.setMode('readonly');
+      } else {
+        composer.setMode(writableOf(session.computerId) ? 'normal' : 'offline');
+      }
+    }
+    watcher.onChange((kind, prev) => {
+      applyMode();
+      if (!kind && prev) prefillContinue();
+    });
+
+    // P-136: continuing a session that had to be stopped while it was working pre-fills (never sends) a prompt.
+    function prefillContinue() {
+      const session = sessionOf(sessionId);
+      if (!session || !session.stoppedWhileWorking) return;
+      Fam.store.patchById('sessions', sessionId, { stoppedWhileWorking: false });
+      if (!Fam.store.get('ui.drafts.' + sessionId)) composer.insertText(CONTINUE_PROMPT);
+    }
+    ctx.subscribe('computers', applyMode, { immediate: true });
+    return composer;
+  }
+
+  // ---- Keyboard --------------------------------------------------------------------------------------------------
+
+  function bindKeys(ctx, sessionId, scroll) {
+    ctx.listen(document, 'keydown', (e) => {
+      if (!ctx.isVisible() || e.defaultPrevented) return;
+      if (e.ctrlKey && e.key === '.') { e.preventDefault(); chat().turns.interrupt(sessionId); return; }
+      const paging = e.key === 'PageUp' || e.key === 'PageDown';
+      if (paging && !TEXT_FIELD.test(e.target.tagName)) { e.preventDefault(); scroll.scrollBy(e.key === 'PageUp' ? -1 : 1); }
+    });
+  }
+
+  // P4: tabletop keeps the composer at the top of the lower half and fills the rest (the half's single scroller, class
+  // fam-dock__fill of the shell) with the live activity panel. Created and removed on posture changes.
+  function dockActivityInTabletop(ctx, sessionId) {
+    let host = null;
+    let panel = null;
+    ctx.onLayout((layout) => {
+      const wanted = layout.posture === 'tabletop';
+      if (wanted && !panel) {
+        host = h('div', { class: 'fam-dock__fill sc15-activity' });
+        ctx.dock.append(host);
+        panel = chat().activity.mount(ctx, host, { sessionId, embedded: true });
+      } else if (!wanted && panel) {
+        panel.destroy();
+        host.remove();
+        panel = null;
+        host = null;
+      }
+    });
+  }
+
+  // ---- Deleted session -------------------------------------------------------------------------------------------
+
+  function showDeleted(ctx) {
+    Fam.clear(ctx.body);
+    Fam.clear(ctx.dock);
+    ctx.body.append(Fam.ui.emptyState({
+      icon: 'trash', title: 'This session no longer exists', text: 'It was deleted on the computer or from this phone.',
+      actions: [{ label: 'Go to Inbox', variant: 'filled', onClick: () => Fam.router.switchDest('inbox') }],
+    }));
+  }
+
+  // ---- Screen ----------------------------------------------------------------------------------------------------
+
+  function render(ctx, el) {
+    const sessionId = ctx.params.sessionId;
+    const session = sessionOf(sessionId);
+    if (!session) { showDeleted(ctx); return; }
+
+    chat().sessionHeader(ctx, { sessionId });
+
+    const watcher = chat().readOnly.watch(ctx, sessionId);
+    const parts = {
+      banners: h('div', { class: 'sc15-banners' }),
+      state: h('div', { class: 'sc15-state' }),
+      list: h('div', { class: 'sc15-list' }),
+      cardDock: h('div', { class: 'sc15-card-dock' }),
+    };
+    parts.activity = chat().overlays.activityRow(ctx, { sessionId });
+    parts.scrollButtons = chat().overlays.scrollButtons({ onDown: () => scroll.toTail(), onUp: () => scroll.stepUp() });
+    parts.needs = chat().overlays.needsYouBar(ctx, { sessionId, scroller: ctx.body, docks: parts.cardDock });
+    const composerHost = h('div', { class: 'sc15-composer' });
+
+    ctx.body.append(parts.banners, parts.state, parts.list, parts.activity, parts.scrollButtons.el);
+    ctx.dock.append(parts.cardDock, parts.needs.el, composerHost);
+    mountBanners(ctx, session, watcher, parts.banners);
+    const scroll = mountTranscript(ctx, sessionId, parts);
+    parts.watcher = watcher;
+    const composer = mountComposer(ctx, session, watcher, composerHost);
+    parts.composer = composer;
+    bindKeys(ctx, sessionId, scroll);
+    dockActivityInTabletop(ctx, sessionId);
+
+    ctx.focusFirst = () => composer.focus();
+    ctx.subscribe('sessions', () => { if (!sessionOf(sessionId)) showDeleted(ctx); });
+  }
+
+  Fam.registerScreen(SCREEN, {
+    title: (params) => {
+      const session = sessionOf(params.sessionId);
+      return session ? titleOfSession(session) : 'Session';
+    },
+    module: 'chat', kind: 'pane', slot: 'detail', dest: 'inbox', parent: 'SC-09',
+    render,
+  });
+
+  // ---- IS-01: a streaming reply with tool calls and a diff (SPEC E) -----------------------------------------------
+
+  Fam.scripts.register('IS-01', {
+    title: 'Session streams a reply with tool calls and a diff',
+    description: 'Fix flaky login test: user bubble, Read, Edit with diff, Bash, then a Markdown reply; ends done.',
+    run(api) {
+      const turns = Fam.lib.chat.turns;
+      const scenario = turns.scenarios[IS01_SESSION];
+      scenario.reset(IS01_SESSION);
+      const bubble = turns.append(IS01_SESSION, { id: 'is01-user', type: 'user', text: IS01_BUBBLE, send: 'sending' });
+      api.at(IS01_SENT_AT_MS, () => api.store.patchById('transcripts.' + IS01_SESSION, bubble, { send: 'sent' }));
+      turns.run(IS01_SESSION, scenario.steps(), { schedule: (ms, fn) => api.at(IS01_SENT_AT_MS + ms, fn) });
+    },
+  });
+
+  // ---- IS-17: the session was resumed on the computer (US-051); shows the dismissible "Resumed on" banner --------------
+
+  Fam.scripts.register('IS-17', {
+    title: 'Session resumed on the computer',
+    description: 'Sketch onboarding copy (s10) is continued at the computer: banner "Resumed on Studio desktop" and a message tagged from computer.',
+    run(api) {
+      api.store.update('transcripts.' + IS17_SESSION, (list) => (list || []).filter((e) => e.id !== IS17_ENTRY));
+      api.store.set('ui.SC-15.dismissedResumed.' + IS17_SESSION, false);
+      api.store.patchById('sessions', IS17_SESSION, { resumedOnComputer: true });
+      Fam.lib.chat.turns.append(IS17_SESSION, { id: IS17_ENTRY, type: 'user', text: IS17_TEXT, fromComputer: true, send: 'sent' });
+    },
+  });
+}(window.Fam = window.Fam || {}));
+

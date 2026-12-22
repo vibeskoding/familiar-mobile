@@ -1,0 +1,13 @@
+/* Lib styles system-04: .fam-syspage is a simulated Android settings page, deliberately unlike the app (system surface). */
+.fam-syspage { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-2); padding: var(--fam-space-4); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-lg); background: var(--fam-surface-2); font-family: system-ui, sans-serif; }
+.fam-syspage__crumb { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+.fam-syspage__title { margin: 0; font-size: var(--fam-text-lg); font-weight: 500; }
+.fam-syspage__row { display: flex; align-items: center; justify-content: space-between; gap: var(--fam-space-3); align-self: stretch; min-height: var(--fam-touch); }
+.fam-syspage__text { display: flex; flex-direction: column; min-width: 0; }
+.fam-syspage__help { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+
+/* Leading row icon: a 16 px icon column keeps every row aligned; rows are 36 dp. */
+.fam-iconrow { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: center; column-gap: var(--fam-space-3); min-height: 2.25rem; align-self: stretch; }
+.fam-iconrow__icon { display: inline-flex; color: var(--fam-fg-muted); }
+.fam-iconrow__body { min-width: 0; }
+.fam-iconrow .fam-field { min-height: 2.25rem; padding-block: var(--fam-space-1); align-items: stretch; }

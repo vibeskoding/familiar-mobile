@@ -1,0 +1,14 @@
+/* system-15: code theme picker (SC-101) and its live preview. Tokens only; the preview scopes the --fam-code-* custom properties of the previewed theme to itself. */
+.sc101 { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.sc101__preview { flex: none; margin: var(--fam-space-2) var(--fam-pad) 0; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); overflow: hidden; background: var(--fam-code-bg); color: var(--fam-code-punct); }
+.sc101__head { display: flex; align-items: center; gap: var(--fam-space-2); padding: var(--fam-space-1) var(--fam-space-3); font-size: var(--fam-text-xs); color: var(--fam-code-muted, var(--fam-code-comment)); border-bottom: 1px solid var(--fam-border); }
+.sc101__name { font-weight: 600; color: var(--fam-code-punct); }
+.sc101__mode { margin-inline-start: auto; }
+.sc101__note { padding: var(--fam-space-1) var(--fam-space-3); font-size: var(--fam-text-xs); color: var(--fam-code-muted, var(--fam-code-comment)); }
+.sc101__preview .fam-tx-code { margin: 0; border: 0; border-radius: 0; background: none; }
+.sc101__preview .fam-tx-pre { padding: var(--fam-space-1) var(--fam-space-3); white-space: pre; overflow-x: hidden; }
+.sc101__preview .fam-tx-diff { margin: 0; border: 0; border-radius: 0; }
+.sc101__preview .fam-tx-diff-head { display: none; }
+.sc101__swatch { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--fam-radius-sm); border: 1px solid var(--fam-border); background: var(--sc101-bg); }
+.sc101__swatch i { display: block; width: 6px; height: 12px; border-radius: 1px; }
+.sc101 .fam-picker { flex: 1 1 auto; min-height: 0; }

@@ -1,0 +1,58 @@
+/* chat-08: transcript overlays (activity row, jump pill, Needs you bar). Owner b09-chat-screen. Tokens only. */
+.chat08-activity {
+  position: relative; display: flex; align-items: center; gap: 0; width: 100%; min-height: 1.5rem; box-sizing: border-box;
+  padding: 0 var(--fam-space-3) 0 var(--fam-space-4); line-height: 1.25; border: 0; background: none; font: inherit; text-align: start; cursor: pointer;
+  color: var(--fam-state-working); font-size: var(--fam-text-md);
+}
+.chat08-activity:hover { background: var(--fam-surface-2); }
+.chat08-activity[hidden] { display: none; }
+.chat08-activity > .fam-icon:last-child { margin-inline-start: auto; padding-inline-start: var(--fam-space-2); color: var(--fam-fg-muted); }
+.chat08-activity__text { margin-inline-start: var(--fam-space-1); flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fam-fg-muted); }
+
+/* Zero-height sticky anchor so the buttons float above the end of the scrolling transcript without taking space. */
+.chat08-fab-anchor { position: sticky; bottom: var(--fam-space-3); height: 0; z-index: var(--fam-z-pane); display: flex; justify-content: flex-end; overflow: visible; }
+.chat08-fab-anchor[hidden] { display: none; }
+.chat08-fabs { align-self: flex-end; display: flex; flex-direction: column; gap: var(--fam-space-2); margin-inline-end: var(--fam-space-3); transform: translateY(-100%); }
+.chat08-fab {
+  position: relative; display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0;
+  background: var(--fam-surface); color: var(--fam-fg); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md);
+  box-shadow: var(--fam-elevation-2); cursor: pointer;
+}
+.chat08-fab[hidden] { display: none; }
+.chat08-fab::after { content: ""; position: absolute; inset: -0.375rem; }
+.chat08-fab__count { position: absolute; inset-block-start: -0.375rem; inset-inline-end: -0.375rem; min-width: 1rem; padding: 0 0.25rem; border-radius: var(--fam-radius-sm); background: var(--fam-accent); color: var(--fam-on-accent); font-size: var(--fam-text-xs); line-height: 1rem; text-align: center; }
+.chat08-fab__count:empty { display: none; }
+
+.chat08-needs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2) var(--fam-space-3);
+  padding: var(--fam-space-1) var(--fam-space-3); min-height: 2.25rem; box-sizing: border-box;
+  background: var(--fam-surface); color: var(--fam-fg);
+  border-top: 1px solid var(--fam-border);
+}
+.chat08-needs[hidden] { display: none; }
+.chat08-needs__text { flex: 1 1 12rem; min-width: 0; margin: 0; font-size: var(--fam-text-md); overflow-wrap: anywhere; }
+
+.chat08-cardslot { min-width: 0; }
+.chat08-cardslot__note { margin: 0; padding: var(--fam-space-2) var(--fam-space-4); color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
+.chat08-cardslot__note[hidden] { display: none; }
+
+/* "+N" chip of the one-line banner stack: overlays the right end of the visible banner (addendum O2). */
+.chat08-more {
+  position: absolute; inset-block-start: 0; inset-inline-end: var(--fam-space-2); height: 2rem; padding: 0 var(--fam-space-2);
+  background: none; border: 0; color: var(--fam-fg-muted); font: inherit; font-size: 0.78125rem; cursor: pointer;
+}
+.chat08-more[hidden] { display: none; }
+
+.chat08-jump::after { content: ""; position: absolute; inset: -0.5rem 0; }
+.chat08-needs > .fam-icon { color: var(--fam-state-waiting); }
+
+.chat08-activity__working { flex: 0 1 auto; min-width: 0; display: inline-flex; margin-inline-end: 0; }
+
+/* The working line sits 4 px under the last block; the 48 dp hit area is extended by a pseudo-element. */
+.chat08-activity::after { content: ""; position: absolute; inset: -0.375rem 0; }
+
+/* Tabletop: nothing interactive within the hinge clearance above the fold. */
+.fam-app[data-posture="tabletop"] .chat08-fab-anchor { bottom: calc(var(--fam-hinge-clear, 24px) + var(--fam-space-3)); }
+.chat08-activity__frozen { color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
+/* One separator before "· N agents": no row gap, the text carries its own "· " and a 4 px start margin like the other separators. */
+.chat08-activity__working .fam-tx-working { padding-inline-end: 0; }

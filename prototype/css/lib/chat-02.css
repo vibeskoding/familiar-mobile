@@ -1,0 +1,223 @@
+/* chat-02: composer (SC-15 dock) and the picker list of SC-21 / SC-22. Tokens only; rem units; no viewport media queries.
+   Layout: one box, two rows: the text row, then a footer of ghost controls (P1: 32 dp buttons, 28 dp chips, 20 px icons;
+   48 dp hit with the vertical extension). */
+
+.chat02 {
+  --chat02-control: 32px;
+  --chat02-footer-row: 36px;
+  --chat02-field-min: 48px; /* one body line + 12 px above and below (addendum AA) */
+  --chat02-chip: 28px;
+  --chat02-icon: 20px;
+  --chat02-radius: 8px;
+  --chat02-hit-extend: calc((var(--fam-touch) - var(--chat02-control)) / 2);
+  --chat02-hit-extend-chip: calc((var(--fam-touch) - var(--chat02-chip)) / 2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-2);
+  width: 100%;
+  max-width: var(--fam-transcript-max, var(--fam-cap-content));
+  margin-inline: auto;
+  padding: var(--fam-space-1) var(--fam-space-2) var(--fam-space-2);
+}
+.fam-app[data-size="expanded"] .chat02,
+.fam-app[data-size="large"] .chat02 { --chat02-icon: 18px; }
+/* Tabletop: docked at the top of the lower half at full pane width, never a centred card. */
+.fam-app[data-posture="tabletop"] .chat02 { max-width: none; padding-inline: var(--fam-space-3); }
+
+.chat02-box {
+  --chat02-ring: var(--fam-border);
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--fam-space-3);
+  background: var(--fam-surface);
+  border-radius: var(--chat02-radius);
+  box-shadow: 0 0 0 1px var(--chat02-ring), var(--fam-elev-2, var(--fam-elevation-2));
+}
+.chat02-box[data-tone="acceptEdits"],
+.chat02-box[data-tone="auto"] { --chat02-ring: var(--fam-accent); }
+.chat02-box[data-tone="bypassPermissions"] { --chat02-ring: var(--fam-danger); }
+.chat02-box:focus-within { box-shadow: 0 0 0 2px var(--chat02-ring), var(--fam-elev-2, var(--fam-elevation-2)); }
+.chat02-box:focus-within:not([data-tone="acceptEdits"]):not([data-tone="auto"]):not([data-tone="bypassPermissions"]) { --chat02-ring: var(--fam-accent); }
+.chat02-box[data-drop="true"] { --chat02-ring: var(--fam-accent); box-shadow: 0 0 0 2px var(--chat02-ring); }
+.chat02-box[hidden],
+.chat02-queue[hidden],
+.chat02-readonly[hidden],
+.chat02-context[hidden],
+.chat02-hint[hidden] { display: none; }
+
+.chat02-context { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2); }
+.chat02-ctxcount { display: none; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+
+.chat02-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--chat02-field-min);
+  max-height: var(--chat02-field-max, 8lh);
+  padding: var(--fam-space-3) 0;
+  overflow-y: auto;
+  resize: none;
+  field-sizing: content;
+  font: inherit;
+  font-size: var(--fam-text-lg);
+  line-height: var(--fam-leading);
+  color: var(--fam-fg);
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+.chat02-field::placeholder { color: var(--fam-fg-muted); }
+
+.chat02-hint {
+  margin: 0;
+  font-size: var(--fam-text-sm);
+  color: var(--fam-fg-muted);
+}
+.chat02-hint[data-tone="error"] { color: var(--fam-danger); }
+.chat02-hint[data-tone="warning"] { color: var(--fam-warning); }
+
+/* Footer: one row, never wraps; items that do not fit move into the ⋮ menu (chat-02.js layoutFooter). The hit-area
+   extension is vertical only, so it never counts as horizontal overflow. */
+.chat02-footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--fam-space-1);
+  min-height: var(--chat02-footer-row);
+}
+.chat02-footer > * { flex: none; }
+.chat02-footer > .chat02-spacer { flex: 1 1 0; min-width: 0; }
+.chat02-footer [data-overflow="true"],
+.chat02-footer [hidden] { display: none; }
+
+.chat02-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--chat02-control);
+  height: var(--chat02-control);
+  padding: 0;
+  color: var(--fam-fg);
+  background: transparent;
+  border: 0;
+  border-radius: var(--chat02-radius);
+  cursor: pointer;
+}
+.chat02-btn::after { content: ""; position: absolute; inset: calc(-1 * var(--chat02-hit-extend)) 0; }
+.chat02-btn svg { width: var(--chat02-icon); height: var(--chat02-icon); }
+.chat02-btn:hover { background: var(--fam-surface-2); }
+.chat02-btn--ring svg { width: 16px; height: 16px; }
+.chat02-btn--ring[data-labeled="true"] { display: inline-flex; align-items: center; justify-content: center; width: auto; gap: var(--fam-space-1); padding-inline: var(--fam-space-2); }
+.chat02-ring__pct { display: none; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); font-variant-numeric: tabular-nums; }
+.chat02-btn--ring[data-labeled="true"] .chat02-ring__pct { display: inline; }
+.chat02-btn--send { color: var(--fam-fg-muted); }
+.chat02-btn--send:not(:disabled) { color: var(--fam-on-accent); background: var(--fam-accent); }
+.chat02-btn--send:disabled { cursor: default; }
+.chat02-btn--send:disabled:hover { background: transparent; }
+.chat02-stopglyph { width: 12px; height: 12px; background: var(--fam-danger); }
+.chat02-slash { font-family: var(--fam-font-mono); font-size: var(--fam-text-xl); line-height: 1; }
+
+.chat02-chip,
+.chat02-modebtn,
+.chat02-clock {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fam-space-1);
+  height: var(--chat02-chip);
+  padding-inline: var(--fam-space-2);
+  font: inherit;
+  font-size: var(--fam-text-sm);
+  color: var(--fam-fg-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--chat02-radius);
+  white-space: nowrap;
+}
+.chat02-chip::after,
+.chat02-modebtn::after { content: ""; position: absolute; inset: calc(-1 * var(--chat02-hit-extend-chip)) 0; }
+.chat02-chip:hover,
+.chat02-modebtn:hover { background: var(--fam-surface-2); }
+.chat02-chip,
+.chat02-modebtn { cursor: pointer; }
+.chat02-agents__word { display: none; }
+.chat02-agents[data-labeled="true"] .chat02-agents__word { display: inline; }
+.chat02-agents[data-running="true"] svg { color: var(--fam-brand); }
+.chat02-agents[data-running="true"] { color: var(--fam-state-waiting-text); }
+/* One step darker on the hover background so the text keeps 4.5:1 (light 5.29:1, dark 4.86:1). */
+.chat02-agents[data-running="true"]:hover { color: color-mix(in srgb, var(--fam-state-waiting-text) 90%, black); }
+.chat02-model__effort { color: var(--fam-fg-muted); }
+.chat02-model__name + .chat02-model__effort::before { content: "· "; }
+.chat02-clock { color: var(--fam-fg-muted); }
+
+.chat02-modebtn__label { overflow: hidden; text-overflow: ellipsis; }
+.chat02-modebtn[data-short="true"] .chat02-modebtn__label,
+.chat02-modebtn[data-labeled="false"] .chat02-modebtn__label { display: none; }
+.chat02-modebtn.chat02-mode--acceptEdits { color: var(--fam-accent); }
+.chat02-modebtn.chat02-mode--auto { color: var(--fam-warning); }
+.chat02-modebtn.chat02-mode--bypassPermissions { color: var(--fam-warning); }
+
+.chat02-queue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat02-queue__item {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  padding-inline-start: var(--fam-space-3);
+  background: var(--fam-surface-2);
+  border-radius: var(--chat02-radius);
+  font-size: var(--fam-text-md);
+}
+.chat02-queue__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.chat02-queue__tag { flex: none; font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
+
+.chat02-readonly {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  min-height: 40px;
+  margin: 0;
+  padding-inline: var(--fam-space-3);
+  color: var(--fam-fg-muted);
+  background: var(--fam-surface-2);
+  border-radius: var(--chat02-radius);
+  font-size: var(--fam-text-md);
+}
+.chat02-readonly__text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat02-readonly__action {
+  flex: none;
+  min-height: 40px;
+  padding-inline: var(--fam-space-2);
+  font: inherit;
+  color: var(--fam-accent);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.chat02-readonly__action[hidden] { display: none; }
+.chat02-readonly:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+
+/* Compact width: no shadow, only the 1 px ring (M1). */
+.fam-app[data-size="compact"] .chat02-box { box-shadow: 0 0 0 1px var(--chat02-ring); }
+.fam-app[data-size="compact"] .chat02-box:focus-within { box-shadow: 0 0 0 2px var(--chat02-ring); }
+
+/* Compact height (phone landscape): one text line; attachment chips collapse to a count. */
+.fam-app[data-height="compact"] .chat02-field { max-height: calc(2lh + 2 * var(--fam-space-3)); }
+.fam-app[data-height="compact"] .chat02-context .fam-chip { display: none; }
+.fam-app[data-height="compact"] .chat02-ctxcount { display: inline; }
+.fam-app[data-height="compact"] .chat02-queue { max-height: calc(var(--fam-touch) + var(--fam-space-2)); overflow-y: auto; }
+
+/* Picker (SC-21): a popup-modal body that reuses the core picker styles (.fam-picker, .fam-menu__item); only the combobox state is here. */
+.chat02-picker__status[data-tone="error"] { color: var(--fam-danger); }
+.chat02-picker__status[hidden],
+.chat02-picker__list[hidden],
+.chat02-picker__retry[hidden] { display: none; }
+.chat02-picker__retry { align-self: flex-start; margin: 0 var(--fam-pad) var(--fam-space-2); }
+.chat02-picker__row { cursor: pointer; }
+.chat02-picker__row[aria-selected="true"] { background: var(--fam-surface-2); outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+
