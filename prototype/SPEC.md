@@ -548,9 +548,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 - Layout: C bottom sheet (content-heavy); M+ dialog. Each row has an icon.
 
 **SC-54 · Rename (session, group, folder alias, new group) · Sh (dialog) · M2 · proto-sessions**
-- Modes and copy: "Rename session" (runs `/rename`, US-093; empty refused "Enter a name"; cannot start with "-",
-  parity `flagSafeName`); "New group"; "Rename group"; "Rename alias" for a folder (US-048; with **Reset alias**
-  secondary when aliased). Field prefilled and selected; **Save** / **Cancel**. Max 200 characters (parity
+- Modes and copy: "Rename session" (runs `/rename`, US-093; empty refused "Enter a name"; no other rule: any length, any first character); "New group"; "Rename group"; "Rename alias" for a folder (US-048; with **Reset alias**
+  secondary when aliased). Field prefilled and selected; **Save** / **Cancel**. No length limit (parity
   `cleanName`); control and bidi characters removed on save and the field shows "Removed 1 hidden character".
 - States: saving "Renaming…" (session mode, ≤ 5 s simulated) → Snackbar "Renamed"; error "Not renamed: Studio desktop
   is not connected" + Retry.

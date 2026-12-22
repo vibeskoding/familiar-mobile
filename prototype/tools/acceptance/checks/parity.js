@@ -31,9 +31,9 @@ module.exports = [
     INBOX, lp('Fix flaky login test'), ['tap', 'Open in Terminal'], ['adv', 1500], ['see', 'Terminal'], ['see', 'esc to interrupt']]),
   C('P-cmd-rename', A, 'familiar.rename: Rename session', ['US-093'], ['SC-19', 'SC-54'], 'N', [
     INBOX, lp('Sketch onboarding copy'), ['tap', 'Rename'], F('name'), ['type', 'name', 'Onboarding copy v2'], ['tap', '=Save'], ['adv', 1500], ['see', 'Renamed'], ['see', 'Onboarding copy v2']]),
-  C('P-cmd-rename-empty', A, 'familiar.rename: empty and leading-dash names are refused', ['US-093'], ['SC-54'], 'P', [
+  C('P-cmd-rename-empty', A, 'familiar.rename: an empty name is refused; a name starting with "-" is accepted as typed', ['US-093'], ['SC-54'], 'P', [
     INBOX, lp('Sketch onboarding copy'), ['tap', 'Rename'], ['type', 'name', ''], ['tap', '=Save'], ['see', 'Enter a name'],
-    ['type', 'name', '--model x'], ['tap', '=Save'], ['notsee', 'Renamed']]),
+    ['type', 'name', '--model x'], ['tap', '=Save'], ['adv', 1500], ['see', 'Renamed'], ['see', '--model x']]),
   C('P-cmd-moveToGroup', A, 'familiar.moveToGroup: Move to group is offered in a session menu', ['US-096'], ['SC-78', 'SC-49'], 'N', [
     INBOX, lp('Bump dependencies'), ['see', 'Copy title'], ['see', 'Move to group']]),
   C('P-cmd-ungroup', A, 'familiar.ungroup: Remove from group is reachable (a grouped session offers it)', ['US-096'], ['SC-19', 'SC-49'], 'P', [

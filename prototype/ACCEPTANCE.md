@@ -2946,7 +2946,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 8. Expect visible: "Renamed"
 9. Expect visible: "Onboarding copy v2"
 
-### P-cmd-rename-empty familiar.rename: empty and leading-dash names are refused
+### P-cmd-rename-empty familiar.rename: an empty name is refused; a name starting with "-" is accepted as typed
 
 - Stories: US-093 | Screens: SC-54 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
@@ -2957,7 +2957,9 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Expect visible: "Enter a name"
 7. Type "--model x" into field "name"
 8. Tap "Save"
-9. Expect NOT visible: "Renamed"
+9. Advance the simulated clock 1500 ms
+10. Expect visible: "Renamed"
+11. Expect visible: "--model x"
 
 ### P-cmd-moveToGroup familiar.moveToGroup: Move to group is offered in a session menu
 

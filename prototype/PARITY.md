@@ -166,7 +166,7 @@ Phone names per SPEC §C.1; the phone adds Unarchive in group 2 and Details at t
 | P-105 | Unarchive returns the session to Background, **Ungrouped**, and is not auto-archived again for N days | concepts.md:59, `model.js:500` |
 | P-106 | Search matches when the title or transcript contains **all** words typed; prompts and replies only, not tool output | README:79 |
 | P-107 | While a search is active the other lists step aside; Clear search brings them back as they were | README:79 |
-| P-108 | Rename: empty refused; cannot start with `-`; ≤ 200 chars; control and bidi characters removed; runs `/rename` under the same id | `model.js:355-376` |
+| P-108 | Rename: empty refused; no length limit and no refusal of a leading `-` (the name is one `--name=<n>` argv element); control and bidi characters removed; runs `/rename` under the same id | `model.js:355-376` |
 
 ## 7. Flows (P-109..P-128)
 

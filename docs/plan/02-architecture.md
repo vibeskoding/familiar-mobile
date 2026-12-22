@@ -144,8 +144,8 @@ DUP-CONTROL, MENU-ICON and HINGE.
 | Purpose | argv (`--` before free text) | Channel | Capability probe |
 |---|---|---|---|
 | List sessions | `claude agents --json --all` | exec, inside the feed loop (§6.2) | Array with `sessionId`, `state`, `cwd` |
-| New session | `claude --bg [--name <n>] -- <prompt>` in `<cwd>` | PTY when the folder may be untrusted (AR-49), else exec | Attach id parsed by `claude attach ([0-9a-f]{6,64})` |
-| Continue saved | `claude --resume <sessionId> --bg [--name <n>] [-- <prompt>]` | exec | as above |
+| New session | `claude --bg [--name=<n>] -- <prompt>` in `<cwd>` | PTY when the folder may be untrusted (AR-49), else exec | Attach id parsed by `claude attach ([0-9a-f]{6,64})` |
+| Continue saved | `claude --resume <sessionId> --bg [--name=<n>] [-- <prompt>]` | exec | as above |
 | Rename | `claude --resume <sessionId> --bg -- "/rename <name>"` | exec | M2 (E-23) |
 | Move to folder | `claude --resume <sessionId> --bg -- "/cd <folder>"` | exec | M2 (E-23) |
 | Open session | `claude attach <id>` | PTY | only to act (§6.4) |

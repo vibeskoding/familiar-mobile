@@ -35,7 +35,7 @@
    *                                 store.unarchivedAt[id] so age-based archiving does not repeat.
    * stop(id) kill(id) restart(id)   background process control. restart sets session.version to the computer's.
    * endSession(id)                  same effect as stop, guarded by the End session rule.
-   * validateName(name) -> {ok, name, removed} | {ok:false, reason}   trim, control and bidi removed, <= 200, no leading "-".
+   * validateName(name) -> {ok, name, removed} | {ok:false, reason}   trim, control and bidi removed; empty refused; no length limit, no leading-"-" rule.
    * renameSession(id, name)         -> {ok, name, removed}
    * setGroup(id, groupId|null)      custom grouping (session.groupId).
    * createGroup(name) renameGroup(id, name) deleteGroup(id) -> {ok, name, ungroupedCount, snapshot}
@@ -62,7 +62,6 @@
   const A = {};
 
   const CLOCK_OWNER = 'sessions-actions';
-  const NAME_MAX_CHARS = 200;
   const CLIPBOARD_CLEAR_MS = 60000;
   const MS_PER_SECOND = 1000;
   const REMOVAL_TITLE_MAX_CHARS = 18;
@@ -107,8 +106,6 @@
     attached: 'Attached in a terminal on the computer. Close it there first.',
     otherComputer: 'On another computer',
     nameEmpty: 'Enter a name',
-    nameDash: 'A name cannot start with "-"',
-    nameLong: 'Use at most ' + NAME_MAX_CHARS + ' characters',
     groupExists: 'A group with this name already exists',
     groupGone: 'This group no longer exists',
     cannotMove: 'It cannot move further',
@@ -261,8 +258,6 @@
     const removed = Array.from(text).length - Array.from(cleaned).length;
     const name = cleaned.trim();
     if (!name) return fail(MSG.nameEmpty);
-    if (name.charAt(0) === '-') return fail(MSG.nameDash);
-    if (Array.from(name).length > NAME_MAX_CHARS) return fail(MSG.nameLong);
     return { ok: true, name, removed };
   }
 

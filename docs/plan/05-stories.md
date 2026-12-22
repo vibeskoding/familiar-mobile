@@ -1905,8 +1905,8 @@ M2 | S | UX-49, PM-21 | SR-21 | US-017 | I, C
 As the owner, I want to rename a session, so that I recognise it.
 Out of scope: renaming the project folder.
 - US-093.1 Given a new name, then `claude --resume <id> --bg -- "/rename <name>"` runs, and the Sessions list shows the name within
-  5 s. An empty name and a name starting with "-" are refused ("Enter a name"); a name is at most 200 characters, and control
-  and bidi characters are removed on save with "Removed n hidden character(s)". Unicode and quotes pass through exactly
+  5 s. An empty or blank name is refused ("Enter a name"); there is no other rule: no length limit and any first character,
+  including "-"; control and bidi characters are removed on save with "Removed n hidden character(s)". Unicode and quotes pass through exactly
   (S: AC2 corpus). The rename dialog (SC-54) opens from the session menu with the field prefilled and selected.
 - US-093.2 Given New session's optional "Name (optional)" field (US-030.5), when I start with a name, then the new session
   carries that name by the US-093.1 rules; with the field empty it keeps the CLI's own title (TN).
