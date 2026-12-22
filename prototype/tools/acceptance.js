@@ -411,7 +411,9 @@ async function main() {
         const inv = await invariants(page);
         res.warn = inv.warn;
         if (net.length) inv.fails.push({ kind: 'network', msg: 'network request(s): ' + net.slice(0, 3).join(', ') });
-        if (errors.length) inv.fails.push({ kind: 'pageerror', msg: errors.slice(0, 2).join(' | ') });
+        // A check that provokes an error on purpose names it (`expects`, a RegExp): only those messages are left out.
+        const unexpected = c.expects ? errors.filter((e) => !c.expects.test(e)) : errors;
+        if (unexpected.length) inv.fails.push({ kind: 'pageerror', msg: unexpected.slice(0, 2).join(' | ') });
         if (inv.fails.length) { res.status = 'fail'; res.kind = inv.fails[0].kind; res.error = inv.fails.map((f) => f.kind + ': ' + f.msg).join(' || '); }
       } catch (e) {
         res.status = 'fail'; res.kind = 'step';

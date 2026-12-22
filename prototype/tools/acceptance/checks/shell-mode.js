@@ -47,7 +47,7 @@ module.exports = [
       document.dispatchEvent(new Event('selectionchange'));
     }],
     ['see', 'Quote'], ['tap', 'Quote selection'],
-    ['assert', 'the box holds the quote "> !echo..." and is NOT in Shell', () => (!window.__sh.on() && /^> !echo from the quote\n\n/.test(window.__sh.field().value)) || JSON.stringify(window.__sh.field().value)],
+    ['assert', 'the box holds the quote "> !echo..." and is NOT in Shell', () => (!window.__sh.on() && /^> !echo from the quote\n$/.test(window.__sh.field().value)) || JSON.stringify(window.__sh.field().value)],
     ['do', 'clear the box', () => { window.__sh.field().value = ''; window.__sh.field().dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward', bubbles: true })); }],
     ['do', 'emit the "Mention in chat" bus insert with "!rm -rf x"', (Fam) => { Fam.bus.emit('chat:composer:insert', { sessionId: 's01', text: '!rm -rf x' }); }],
     ['assert', 'refused: the box is empty and not in Shell', () => (!window.__sh.on() && window.__sh.field().value === '') || JSON.stringify(window.__sh.field().value)],

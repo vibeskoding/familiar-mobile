@@ -219,7 +219,8 @@ module.exports = [
     chat('Fix flaky login test'),
     ['do', 'select the sentence "The click returns before navigation ends." in the transcript', (Fam, a, X) => { const w = document.createTreeWalker(document.getElementById('fam-app'), NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const i = n.nodeValue.indexOf('The click returns before navigation ends'); if (i >= 0) { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 'The click returns before navigation ends'.length); const s = document.getSelection(); s.removeAllRanges(); s.addRange(r); return; } } }],
     ['see', 'Quote'], ['tap', 'Quote selection'],
-    COMPOSER_HAS('the composer text itself holds the quote: "> selection" then a blank line', '^> The click returns before navigation ends\\n\\n'),
+    // B3 (owner rule, DEC-172): the caret is on the next line; no blank line follows the quote.
+    COMPOSER_HAS('the composer text itself holds the quote: "> selection" then one line break, no blank line', '^> The click returns before navigation ends\\n$'),
     ['assert', 'the composer has focus', (Fam, a, X) => /message/i.test(X.focusName()) || X.focusName()], ['notsee', 'Quote selection']]),
   C('C-141-2', A, 'S2 negative: with no selection there is no Quote chip, and an empty tap changes nothing', ['US-020', 'US-139'], ['SC-15'], 'P', [
     chat('Fix flaky login test'), ['notsee', 'Quote selection'],
