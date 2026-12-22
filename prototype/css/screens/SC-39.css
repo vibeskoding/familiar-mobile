@@ -1,0 +1,34 @@
+/* SC-39 Settings. Compact: one column (list or section). Split (listDetail): categories beside the section. */
+[data-screen="SC-39"] [hidden] { display: none; }
+[data-screen="SC-39"] .sc39 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--fam-space-4); max-width: var(--fam-cap-content); margin-inline: auto; padding: var(--fam-space-4); }
+[data-screen="SC-39"] .sc39.is-split { grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr); align-items: start; max-width: none; }
+[data-screen="SC-39"] .sc39__pane { min-width: 0; max-width: 35rem; }
+[data-screen="SC-39"] .sc39__title { margin: 0 0 var(--fam-space-3); font-size: var(--fam-text-xl); }
+[data-screen="SC-39"] .sc39:not(.is-split) .sc39__title { font-size: var(--fam-text-lg); }
+[data-screen="SC-39"] .sc39__group { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-2); margin-bottom: var(--fam-space-5); }
+[data-screen="SC-39"] .sc39__group > * { max-width: 100%; }
+[data-screen="SC-39"] .sc39__group > .fam-checkrow,
+[data-screen="SC-39"] .sc39__group > .fam-field,
+[data-screen="SC-39"] .sc39__group > .fam-radiogroup,
+[data-screen="SC-39"] .sc39__group > .fam-banner,
+[data-screen="SC-39"] .sc39__options { align-self: stretch; }
+[data-screen="SC-39"] .sc39__group-title { margin: var(--fam-space-2) 0 0; font-size: var(--fam-text-md); color: var(--fam-fg-muted); font-weight: 600; }
+[data-screen="SC-39"] .sc39__note { margin: var(--fam-space-2) 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+[data-screen="SC-39"] .fam-radiogroup { display: flex; flex-direction: column; }
+[data-screen="SC-39"] .is-disabled { opacity: 0.5; }
+[data-screen="SC-39"] .sc39__options { display: flex; flex-direction: column; }
+[data-screen="SC-39"] .sc39__version { margin: 0; font-weight: 600; }
+[data-screen="SC-39"] .sc39__checking { display: flex; align-items: center; gap: var(--fam-space-2); margin: 0; }
+[data-screen="SC-39"] .sc39__update-status { align-self: stretch; }
+[data-screen="SC-39"] .sc39__sizes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fam-space-2) var(--fam-space-4); margin: 0 0 var(--fam-space-2); }
+[data-screen="SC-39"] .sc39__sizes dd,
+[data-screen="SC-39"] .sc39__sample dd { margin: 0; font-variant-numeric: tabular-nums; }
+[data-screen="SC-39"] .sc39__sample { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--fam-space-2) var(--fam-space-4); margin: 0; padding: var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-surface); }
+[data-screen="SC-39"] .sc39__sample dt { color: var(--fam-fg-muted); }
+[data-screen="SC-39"] .sc39__section > * + * { margin-top: var(--fam-space-3); }
+[data-screen="SC-39"] .sc39__computers { align-self: stretch; margin: 0 0 var(--fam-space-2); padding: 0; list-style: none; }
+[data-screen="SC-39"] .sc39__computer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--fam-space-2); min-height: var(--fam-touch); }
+[data-screen="SC-39"] .sc39__banner-link { cursor: pointer; }
+/* Single-choice rows show a check at the right instead of a radio circle. */
+[data-screen="SC-39"] .fam-radiogroup .fam-check { appearance: none; position: relative; width: 1.25rem; height: 1.25rem; margin: 0; border: 0; background: transparent; }
+[data-screen="SC-39"] .fam-radiogroup .fam-check:checked::after { content: ""; position: absolute; left: 0.4rem; top: 0.1rem; width: 0.35rem; height: 0.7rem; border: solid var(--fam-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }

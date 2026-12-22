@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "name": "long-work",
+  "description": "Forty numbered messages, one every 3 seconds (demo scenario of the airplane-mode check).",
+  "permissionMode": "default",
+  "steps": [
+    {
+      "op": "numbered",
+      "count": 40,
+      "everyMs": 3000,
+      "text": "message {{n}}"
+    }
+  ]
+}

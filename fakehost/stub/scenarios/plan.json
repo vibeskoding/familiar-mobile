@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "plan",
+  "description": "ExitPlanMode in plan mode: approved or kept in planning by a hook or the terminal.",
+  "permissionMode": "plan",
+  "steps": [
+    {
+      "op": "say",
+      "text": "Here is my plan."
+    },
+    {
+      "op": "plan",
+      "plan": "1. Read the code\n2. Change one file\n3. Run the tests"
+    },
+    {
+      "op": "say",
+      "text": "Plan decided."
+    }
+  ]
+}

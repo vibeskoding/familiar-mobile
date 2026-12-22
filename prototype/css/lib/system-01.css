@@ -1,0 +1,181 @@
+/* Lib styles system-01: the quiet one-line banner (.fam-sysbanner, js/lib/system-01.js) and the snackbar
+   (.fam-snackbar, js/screens/SC-75.js). Redesign O1/O2: 4 px corners (tokens), no coloured bar, no tint. */
+
+/* ---- banner: one 32 dp line ------------------------------------------------------------------------------ */
+.fam-sysbanner-stack[hidden] { display: none; }
+
+.fam-sysbanner {
+  --fam-sysbanner-h: 32px;
+  --fam-sysbanner-inner: calc(var(--fam-sysbanner-h) - 1px); /* minus the bottom border */
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  box-sizing: border-box;
+  min-block-size: var(--fam-sysbanner-h);
+  padding-inline: var(--fam-pad, var(--fam-space-3)) var(--fam-space-1);
+  background: var(--fam-surface);
+  color: var(--fam-fg);
+  border-bottom: 1px solid var(--fam-border);
+  font-family: var(--fam-font-ui);
+  font-size: var(--fam-fs-meta);
+  font-weight: 400;
+  line-height: var(--fam-leading);
+}
+
+.fam-sysbanner[data-expanded="true"] { align-items: flex-start; }
+
+.fam-sysbanner__icon { display: inline-flex; flex: none; color: var(--fam-accent); }
+.fam-sysbanner[data-expanded="true"] .fam-sysbanner__icon { padding-block-start: var(--fam-space-2); }
+.fam-sysbanner[data-tone="success"] .fam-sysbanner__icon { color: var(--fam-success); }
+.fam-sysbanner[data-tone="warning"] .fam-sysbanner__icon { color: var(--fam-warning); }
+.fam-sysbanner[data-tone="error"] .fam-sysbanner__icon { color: var(--fam-danger); }
+
+.fam-sysbanner__text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: var(--fam-sysbanner-inner);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Expanded: title and text inline, at most two more lines. */
+.fam-sysbanner[data-expanded="true"] .fam-sysbanner__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  padding-block: var(--fam-space-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.fam-sysbanner__slot { display: inline-flex; flex: none; align-items: center; }
+
+.fam-sysbanner__action,
+.fam-sysbanner__chip {
+  min-block-size: var(--fam-sysbanner-inner);
+  padding: 0 var(--fam-space-2);
+  background: none;
+  border: 0;
+  border-radius: var(--fam-radius-sm);
+  color: var(--fam-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fam-sysbanner__chip {
+  min-block-size: 0;
+  padding: 0 var(--fam-space-2);
+  color: var(--fam-fg-muted);
+  background: var(--fam-surface-2);
+}
+
+.fam-sysbanner__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--fam-sysbanner-inner);
+  block-size: var(--fam-sysbanner-inner);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--fam-radius-sm);
+  color: var(--fam-fg-muted);
+  cursor: pointer;
+}
+
+.fam-sysbanner__close[hidden] { display: none; }
+
+/* ---- snackbar ---------------------------------------------------------------------------------------------- */
+
+/* The host sits inside .fam-app above the bottom bar and any dock (--fam-bottom-inset) and above an extended FAB
+   (--fam-fab-clearance: FAB top edge from the bottom while one is shown, else 0); both are set by the shell. The script
+   adds --fam-snackbar-obstruction: the top of the highest visible dock or bottom sheet, so card actions and the composer
+   are never covered. */
+.fam-snackbar-host {
+  position: absolute;
+  left: var(--fam-snackbar-left, 0);
+  right: 0;
+  bottom: calc(max(var(--fam-bottom-inset, 0px) + var(--fam-fab-clearance, 0px), var(--fam-snackbar-obstruction, 0px)) + var(--fam-space-3));
+  z-index: var(--fam-z-snackbar);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fam-space-2);
+  padding-inline: var(--fam-space-3);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.fam-snackbar-host[hidden] { display: none; }
+
+.fam-snackbar-lane {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fam-space-2);
+  width: 100%;
+}
+
+/* Quiet, like the banner: neutral surface, 1 px border, 12.5 px regular text, tone shown by the icon colour only, no shadow. */
+.fam-snackbar {
+  display: flex;
+  align-items: center;
+  gap: 0 var(--fam-space-2);
+  box-sizing: border-box;
+  width: min(100%, var(--fam-cap-dialog));
+  min-block-size: var(--fam-space-7);
+  padding: 0 var(--fam-space-1) 0 var(--fam-space-3);
+  background: var(--fam-surface-2);
+  color: var(--fam-fg);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-sm);
+  font-family: var(--fam-font-ui);
+  font-size: var(--fam-fs-meta);
+  font-weight: 400;
+  line-height: var(--fam-leading);
+  pointer-events: auto;
+  animation: fam-snackbar-in var(--fam-dur-med) var(--fam-ease);
+}
+
+.fam-snackbar__icon { display: inline-flex; flex: none; color: var(--fam-accent); }
+.fam-snackbar[data-tone="success"] .fam-snackbar__icon { color: var(--fam-success); }
+.fam-snackbar[data-tone="warning"] .fam-snackbar__icon { color: var(--fam-warning); }
+.fam-snackbar[data-tone="error"] .fam-snackbar__icon { color: var(--fam-danger); }
+
+.fam-snackbar__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--fam-space-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Actions and the close button never shrink; the text gives way (the full text is its title). */
+.fam-snackbar__action { display: inline-flex; flex: none; }
+.fam-snackbar .fam-iconbtn { flex: none; }
+
+/* Compact buttons: the shared 48 dp button is too heavy for a one-line message. */
+.fam-snackbar {
+  --fam-btn-h: var(--fam-space-7);
+  --fam-ibtn-hit: var(--fam-space-7);
+}
+
+.fam-snackbar .fam-btn {
+  font-size: var(--fam-fs-meta);
+  font-weight: 400;
+}
+
+@keyframes fam-snackbar-in {
+  from { opacity: 0; transform: translateY(var(--fam-space-2)); }
+}

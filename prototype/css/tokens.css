@@ -1,0 +1,312 @@
+/* Design tokens. Colour sources: VS Code colour registry (MIT), github.com/microsoft/vscode main, fetched 2026-12-21:
+   chartsColors.ts (charts.green, charts.purple; charts.blue = editorInfo.foreground in editorColors.ts),
+   baseColors.ts (foreground, disabledForeground), terminalColorRegistry.ts (terminal.ansiBrightYellow).
+   familiar.failed and familiar.otherFolder: familiar-vscode package.json "colors". */
+:root {
+  --fam-font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --fam-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --fam-space-1: 4px;
+  --fam-space-2: 8px;
+  --fam-space-3: 12px;
+  --fam-space-4: 16px;
+  --fam-space-5: 20px;
+  --fam-space-6: 24px;
+  --fam-space-7: 32px;
+  --fam-space-8: 48px;
+
+  --fam-text-xs: 0.6875rem;
+  --fam-text-sm: 0.78125rem;
+  --fam-text-md: 0.875rem;
+  --fam-text-lg: 1rem;
+  --fam-text-xl: calc(20px * min(var(--fam-font-scale, 1), 1.5));
+  --fam-text-2xl: calc(24px * min(var(--fam-font-scale, 1), 1.5));
+  --fam-leading: 1.35;
+  /* Code text is smaller than body text on every code surface (owner rule 2026-12-22): x-height 0.85-0.90 of the body's, line pitch at most 0.80 of the body's.
+     --fam-code-em is measured from the real fonts at boot (system-15 calibrateType); 0.875 is the value before that. Blocks size from the text they sit beside (--fam-ref-fs: 1rem, the chat text in the transcript), inline
+     chips from their own parent (1em). */
+  --fam-body-leading: 1.5;
+  --fam-code-em: 0.875;
+  --fam-ref-fs: 1rem; /* the text a code surface sits beside; the transcript overrides it with the chat text (SC-15.css) */
+  --fam-ref-lh: var(--fam-body-leading);
+  --fam-code-fs: calc(var(--fam-ref-fs) * var(--fam-code-em));
+  --fam-code-lh: calc(var(--fam-ref-lh) * 0.78 / var(--fam-code-em));
+
+  --fam-radius-s: 8px;
+  --fam-radius-m: 8px;
+  --fam-radius-l: 8px;
+  --fam-radius-sm: 8px;
+  --fam-radius-md: 8px;
+  --fam-radius-lg: 8px;
+  --fam-radius-pill: 8px;
+
+  --fam-drawer-share: 0.85;
+  --fam-drawer-max: 360px;
+  --fam-fab-clearance: 0px;
+  --fam-fs-title: 1.25rem;
+  --fam-fs-section: 0.6875rem;
+  --fam-fs-row: 0.90625rem;
+  --fam-fs-meta: 0.78125rem;
+  --fam-fs-chat: 0.9375rem;
+  --fam-touch: 48px;
+  --fam-pad: 12px;
+  --fam-gap-block: 8px;
+  --fam-gap-section: 12px;
+  --fam-btn-h: 32px;
+  --fam-btn-hit: 48px;
+  --fam-input-h: 36px;
+  --fam-opt-row: 36px;
+  --fam-check-size: 16px;
+  --fam-appbar-h: 48px;
+  --fam-ibtn: 32px;
+  --fam-ibtn-hit: 48px;
+  --fam-icon-size: 20px;
+  --fam-row-1: 36px;
+  --fam-row-2: 52px;
+  --fam-row-3: 68px;
+  --fam-bar-h: 64px;
+  --fam-rail-w: 64px;
+  --fam-cap-content: 720px;
+  --fam-transcript-max: 720px;
+  --fam-cap-sheet: 640px;
+  --fam-cap-dialog: 560px;
+
+  --fam-dur-fast: 100ms;
+  --fam-dur-med: 200ms;
+  --fam-dur-slow: 320ms;
+  --fam-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  --fam-z-pane: 1;
+  --fam-z-sticky: 3;
+  --fam-z-drawer-scrim: 8;
+  --fam-z-drawer: 9;
+  --fam-z-scrim: 20;
+  --fam-z-sheet: 21;
+  --fam-z-snackbar: 19; /* below the scrims (20): a modal dialog stays on top of a snackbar */
+  --fam-z-lock: 30;
+  --fam-z-system: 40;
+}
+
+/* Light theme */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --fam-bg: #ffffff;
+  --fam-surface: #f6f6f6;
+  --fam-surface-2: #ececec;
+  --fam-fg: #1f1f1f;
+  --fam-fg-muted: #5a5a5a;
+  --fam-border: #d4d4d4;
+  --fam-accent: #005fb8;
+  --fam-on-accent: #ffffff;
+  --fam-danger: #c4001a;
+  --fam-warning: #7a5900;
+  --fam-success: #1b6b1b;
+  --fam-focus: #0090f1;
+  --fam-scrim: rgba(0, 0, 0, 0.4);
+  --fam-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --fam-elevation-2: 0 4px 12px rgba(0, 0, 0, 0.24);
+  --fam-elevation-3: 0 12px 32px rgba(0, 0, 0, 0.32);
+  --fam-elev-1: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --fam-elev-2: 0 2px 10px rgba(0, 0, 0, 0.16);
+  /* Git decorations (VS Code colour registry, MIT: gitDecoration.*) */
+  --fam-git-untracked: #007100;
+  --fam-git-added: #587c0c;
+  --fam-git-modified: #895503;
+  --fam-git-deleted: #ad0707;
+  --fam-git-renamed: #007100;
+  --fam-git-conflict: #ad0707;
+  --fam-git-ignored: #8e8e90;
+  /* File family icon colours (our own, >= 3:1 on the surfaces) */
+  --fam-ft-md: #0066b8;
+  --fam-ft-html: #c4510c;
+  --fam-ft-css: #7a3fb5;
+  --fam-ft-js: #8a6d00;
+  --fam-ft-ts: #0a7ea4;
+  --fam-ft-json: #6b7d00;
+  --fam-ft-image: #a3338a;
+  --fam-ft-config: #5f6b73;
+  /* Code palette: VS Code Light+ (MIT). Diff colours: Light+ diffEditor.inserted/removedTextBackground; the line tint is half of it. */
+  --fam-code-keyword: #0000ff;
+  --fam-code-control: #af00db;
+  --fam-code-string: #a31515;
+  --fam-code-number: #087e53;
+  --fam-code-comment: #008000;
+  --fam-code-function: #795e26;
+  --fam-code-type: #247790;
+  --fam-code-variable: #001080;
+  --fam-code-tag: #800000;
+  --fam-code-attribute: #e50000;
+  --fam-code-punct: #000000;
+  --fam-code-bg: #f8f8f8;
+  --fam-code-diff-add: #9bb9551a;
+  --fam-code-diff-remove: #ff00001a;
+  --fam-code-diff-add-word: #9bb95533;
+  --fam-code-diff-remove-word: #ff000033;
+  --fam-sidebar-bg: #f3f3f3;
+  --fam-surface-raised: #f6f6f6;
+  --fam-tint-accent: color-mix(in srgb, var(--fam-accent) 8%, transparent);
+  --fam-tint-waiting: color-mix(in srgb, var(--fam-state-waiting) 8%, transparent);
+
+  --fam-state-panel: #0063d3;
+  --fam-state-waiting: #d35f00;
+  --fam-state-waiting-text: #b54b00;
+  --fam-brand: #e86a00; /* familiar-vscode brand moon-amber; the mark is not a state indicator */
+  --fam-state-working: #0063d3;
+  --fam-state-done: #388a34;
+  --fam-state-stopped: #e00000;
+  --fam-state-saved: #616161;
+  --fam-state-interrupted: #616161;
+  --fam-state-rewound: #61616180;
+  /* Relation colours (purple, orange) are not used on mobile any more; kept for parity data. */
+  --fam-relation-overlap: #652d90;
+  --fam-relation-outside: #e86a00;
+  --fam-state-outline: #616161;
+  --fam-computer-teal: #00796b;
+  --fam-computer-pink: #ad1457;
+  --fam-computer-slate: #546e7a;
+  --fam-computer-amber: #8a5a00;
+  --fam-on-computer: #ffffff;
+
+  --fam-diff-add: var(--fam-code-diff-add);
+  --fam-diff-remove: var(--fam-code-diff-remove);
+  --fam-diff-add-word: var(--fam-code-diff-add-word);
+  --fam-diff-remove-word: var(--fam-code-diff-remove-word);
+  --fam-syntax-kw: var(--fam-code-keyword);
+  --fam-syntax-str: var(--fam-code-string);
+  --fam-syntax-num: var(--fam-code-number);
+  --fam-syntax-com: var(--fam-code-comment);
+  --fam-syntax-fn: var(--fam-code-function);
+
+  --fam-term-bg: #fafafa;
+  --fam-term-fg: #333333;
+  --fam-term-cursor: #005fb8;
+  --fam-term-black: #000000;
+  --fam-term-red: #cd3131;
+  --fam-term-green: #107c10;
+  --fam-term-yellow: #949800;
+  --fam-term-blue: #0451a5;
+  --fam-term-magenta: #bc05bc;
+  --fam-term-cyan: #0598bc;
+  --fam-term-white: #555555;
+  --fam-term-bright-black: #666666;
+  --fam-term-bright-red: #cd3131;
+  --fam-term-bright-green: #14ce14;
+  --fam-term-bright-yellow: #b5ba00;
+  --fam-term-bright-blue: #0451a5;
+  --fam-term-bright-magenta: #bc05bc;
+  --fam-term-bright-cyan: #0598bc;
+  --fam-term-bright-white: #a5a5a5;
+}
+
+/* Dark theme */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --fam-bg: #1f1f1f;
+  --fam-surface: #272727;
+  --fam-surface-2: #333333;
+  --fam-fg: #cccccc;
+  --fam-fg-muted: #9d9d9d;
+  --fam-border: #454545;
+  --fam-accent: #4daafc;
+  --fam-on-accent: #0b0b0b;
+  --fam-danger: #ff6b6b;
+  --fam-warning: #e5c07b;
+  --fam-success: #89d185;
+  --fam-focus: #007fd4;
+  --fam-scrim: rgba(0, 0, 0, 0.6);
+  --fam-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.6);
+  --fam-elevation-2: 0 4px 12px rgba(0, 0, 0, 0.6);
+  --fam-elevation-3: 0 12px 32px rgba(0, 0, 0, 0.7);
+  --fam-elev-1: 0 0 0 1px var(--fam-border);
+  --fam-elev-2: 0 0 0 1px var(--fam-border), 0 4px 14px rgba(0, 0, 0, 0.5);
+  --fam-git-untracked: #73c991;
+  --fam-git-added: #81b88b;
+  --fam-git-modified: #e2c08d;
+  --fam-git-deleted: #c74e39;
+  --fam-git-renamed: #73c991;
+  --fam-git-conflict: #e4676b;
+  --fam-git-ignored: #8c8c8c;
+  --fam-ft-md: #59a4f9;
+  --fam-ft-html: #f08a5d;
+  --fam-ft-css: #b180d7;
+  --fam-ft-js: #e5c453;
+  --fam-ft-ts: #4fc1d9;
+  --fam-ft-json: #a8c23a;
+  --fam-ft-image: #e079c1;
+  --fam-ft-config: #9fb0ba;
+  /* Code palette: VS Code Dark+ (MIT). */
+  --fam-code-keyword: #569cd6;
+  --fam-code-control: #c586c0;
+  --fam-code-string: #ce9178;
+  --fam-code-number: #b5cea8;
+  --fam-code-comment: #6a9955;
+  --fam-code-function: #dcdcaa;
+  --fam-code-type: #4ec9b0;
+  --fam-code-variable: #9cdcfe;
+  --fam-code-tag: #569cd6;
+  --fam-code-attribute: #9cdcfe;
+  --fam-code-punct: #d4d4d4;
+  --fam-code-bg: #1e1e1e;
+  --fam-code-diff-add: #9ccc2c1a;
+  --fam-code-diff-remove: #ff00001a;
+  --fam-code-diff-add-word: #9ccc2c33;
+  --fam-code-diff-remove-word: #ff000033;
+  --fam-sidebar-bg: #181818;
+  --fam-surface-raised: #272727;
+
+  --fam-state-panel: #59a4f9;
+  --fam-state-waiting: #ff9a1f;
+  --fam-state-waiting-text: #ff9a1f;
+  --fam-brand: #ff9a1f;
+  --fam-state-working: #59a4f9;
+  --fam-state-done: #89d185;
+  --fam-state-stopped: #ff3b3b;
+  --fam-state-saved: #cccccc;
+  --fam-state-interrupted: #cccccc;
+  --fam-state-rewound: #cccccc80;
+  --fam-relation-overlap: #b180d7;
+  --fam-relation-outside: #ff9a1f;
+  --fam-state-outline: transparent;
+  --fam-computer-teal: #4db6ac;
+  --fam-computer-pink: #f06292;
+  --fam-computer-slate: #90a4ae;
+  --fam-computer-amber: #ffb74d;
+  --fam-on-computer: #0b0b0b;
+
+  --fam-diff-add: var(--fam-code-diff-add);
+  --fam-diff-remove: var(--fam-code-diff-remove);
+  --fam-diff-add-word: var(--fam-code-diff-add-word);
+  --fam-diff-remove-word: var(--fam-code-diff-remove-word);
+  --fam-syntax-kw: var(--fam-code-keyword);
+  --fam-syntax-str: var(--fam-code-string);
+  --fam-syntax-num: var(--fam-code-number);
+  --fam-syntax-com: var(--fam-code-comment);
+  --fam-syntax-fn: var(--fam-code-function);
+
+  --fam-term-bg: #181818;
+  --fam-term-fg: #cccccc;
+  --fam-term-cursor: #aeafad;
+  --fam-term-black: #000000;
+  --fam-term-red: #cd3131;
+  --fam-term-green: #0dbc79;
+  --fam-term-yellow: #e5e510;
+  --fam-term-blue: #2472c8;
+  --fam-term-magenta: #bc3fbc;
+  --fam-term-cyan: #11a8cd;
+  --fam-term-white: #e5e5e5;
+  --fam-term-bright-black: #666666;
+  --fam-term-bright-red: #f14c4c;
+  --fam-term-bright-green: #23d18b;
+  --fam-term-bright-yellow: #f5f543;
+  --fam-term-bright-blue: #3b8eea;
+  --fam-term-bright-magenta: #d670d6;
+  --fam-term-bright-cyan: #29b8db;
+  --fam-term-bright-white: #e5e5e5;
+}
+
+/* Reduced motion: the media query and the panel switch both zero the motion tokens. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --fam-dur-fast: 0ms; --fam-dur-med: 0ms; --fam-dur-slow: 0ms; }
+}
+[data-reduced-motion="true"] { --fam-dur-fast: 0ms; --fam-dur-med: 0ms; --fam-dur-slow: 0ms; }

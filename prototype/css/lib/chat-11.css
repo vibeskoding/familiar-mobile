@@ -1,0 +1,7 @@
+/* chat-11: floating Quote chip (owner b09-chat-screen). Tokens only; radius is the 4 px token. */
+.chat11-quote {
+  position: absolute; z-index: var(--fam-z-sheet); display: inline-flex; align-items: center; gap: var(--fam-space-1);
+  height: 2rem; padding: 0 var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm);
+  background: var(--fam-surface); color: var(--fam-fg); box-shadow: var(--fam-elevation-2); font: inherit; font-size: var(--fam-text-md); cursor: pointer;
+}
+.chat11-quote[hidden] { display: none; }

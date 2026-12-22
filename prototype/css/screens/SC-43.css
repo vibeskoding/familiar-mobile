@@ -1,0 +1,61 @@
+/* SC-43: every selector must start with [data-screen="SC-43"]. Solid --fam-bg: nothing behind is ever visible. */
+[data-screen="SC-43"] .sc43 {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--fam-space-4);
+  /* Right of a vertical hinge; height of the upper half in tabletop posture (both set from the layout). */
+  padding: var(--fam-space-6) var(--fam-space-4) var(--fam-space-6) calc(var(--sc43-left, 0px) + var(--fam-space-4));
+  block-size: var(--sc43-height, 100%);
+  overflow: auto;
+  background: var(--fam-bg);
+  color: var(--fam-fg);
+  font-family: var(--fam-font-ui);
+  text-align: center;
+}
+
+[data-screen="SC-43"] .sc43-mark {
+  display: inline-flex;
+  color: var(--fam-accent);
+}
+
+[data-screen="SC-43"] .sc43-title {
+  margin: 0;
+  font-size: var(--fam-fs-chat); /* 15 px, same as pane and sheet titles */
+  font-weight: 600;
+}
+
+[data-screen="SC-43"] .sc43-text,
+[data-screen="SC-43"] .sc43-status {
+  max-inline-size: var(--fam-cap-dialog);
+  margin: 0;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-md);
+  line-height: var(--fam-leading);
+}
+
+[data-screen="SC-43"] .sc43-status {
+  min-block-size: calc(var(--fam-text-md) * var(--fam-leading));
+  color: var(--fam-danger);
+}
+
+[data-screen="SC-43"] .sc43-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--fam-space-2);
+}
+
+/* While the biometric sheet is open the lock is dimmed (the sheet's own scrim sits below the lock layer). */
+[data-screen="SC-43"] .sc43[data-prompt="open"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fam-scrim);
+}
+
+[data-screen="SC-43"] .fam-btn[hidden] { display: none; }

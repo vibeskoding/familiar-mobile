@@ -1,0 +1,19 @@
+/* SC-02: every selector must start with [data-screen="SC-02"]. */
+[data-screen="SC-02"] .sc02-form { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+[data-screen="SC-02"] .sc02-grid { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+[data-screen="SC-02"] .sc02-addr { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem; gap: var(--fam-space-2); align-items: start; }
+[data-screen="SC-02"] .sc02-addr--extra { grid-template-columns: minmax(0, 1fr) 4.5rem auto; align-items: start; }
+[data-screen="SC-02"] .sc02-addr--extra > .fam-iconbtn { align-self: start; margin-top: var(--fam-space-5); }
+[data-screen="SC-02"] .sc02-extras { display: flex; flex-direction: column; gap: var(--fam-space-4); }
+[data-screen="SC-02"] .sc02-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-3); }
+[data-screen="SC-02"] .sc02-accent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-3); }
+[data-screen="SC-02"] .sc02-swatches { display: flex; flex-wrap: wrap; gap: var(--fam-space-3); }
+[data-screen="SC-02"] .sc02-swatch { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; background: none; }
+[data-screen="SC-02"] .sc02-swatch.is-selected .sc02-swatch__chip { box-shadow: 0 0 0 2px var(--fam-bg), 0 0 0 4px var(--fam-accent); }
+[data-screen="SC-02"] .sc02-swatch__chip { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: var(--fam-radius-pill); background: var(--fam-computer-teal); color: var(--fam-on-accent); }
+[data-screen="SC-02"] .sc02-swatch[data-accent="pink"] .sc02-swatch__chip { background: var(--fam-computer-pink); }
+[data-screen="SC-02"] .sc02-swatch[data-accent="slate"] .sc02-swatch__chip { background: var(--fam-computer-slate); }
+[data-screen="SC-02"] .sc02-swatch[data-accent="amber"] .sc02-swatch__chip { background: var(--fam-computer-amber); }
+
+/* Medium and up: the form sits in a card. Expanded and large: it is the D pane, left aligned under the steps. */
+[data-screen="SC-02"][data-height="compact"] .sc02-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fam-space-3); }

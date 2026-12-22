@@ -1,0 +1,6 @@
+/* SC-17: every selector must start with [data-screen="SC-17"]. */
+/* Support-pane mode (from 840 dp): compact header with icon, title and close only; the path lives in the breadcrumb. */
+[data-screen="SC-17"][data-mode="pane"] .fam-appbar { min-height: calc(var(--fam-appbar-h) - var(--fam-space-4)); }
+[data-screen="SC-17"][data-mode="pane"] .fam-appbar__title { font-size: var(--fam-text-lg); display: flex; align-items: center; gap: var(--fam-space-2); }
+[data-screen="SC-17"][data-mode="pane"] .fam-appbar__subtitle,
+[data-screen="SC-17"][data-mode="pane"] .fam-appbar__actions { display: none; }

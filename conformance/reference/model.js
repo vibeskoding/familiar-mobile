@@ -1,0 +1,102 @@
+'use strict';
+// Reference implementation of the functions in conformance/cases/, in plain JavaScript with no dependency.
+//
+// Provenance: ported from familiar-vscode (MIT, copyright Vibeskoding), src/core/model.js, src/core/text.js and src/core/ids.js
+// at commit 7e25a67. The corpus is the authority, not this file: the node runner can run the same cases against the real
+// familiar-vscode functions (adapter `vsc`), and the Kotlin port runs them in commonTest. Strings are UTF-16 here and in
+// Kotlin, so a case that depends on code units (astral characters) means the same thing in both.
+
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ATTACH_ID = /claude attach ([0-9a-f]{6,64})\b/;
+const MAX_NAME_CHARS = 200;
+// C0/C1 controls, soft hyphen, Arabic letter mark, zero-width space, LRM and RLM, bidi embeddings, overrides and isolates, word
+// joiner and invisible operators, byte order mark, tag characters. U+200C and U+200D stay (emoji sequences, Persian, Indic).
+const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
+const HIGH_SURROGATE = /[\ud800-\udbff]$/;
+const END_STATE = new Map([['done', 'done'], ['failed', 'stopped'], ['waiting', 'waiting'], ['interrupted', 'interrupted']]);
+
+/** Claude Code's project folder name for a working directory: every UTF-16 code unit outside A-Za-z0-9 becomes `-`. */
+function encodeProjectDir(dir) {
+  return String(dir).replace(/[^A-Za-z0-9]/g, '-');
+}
+
+/** The cwd among `cwds` whose encoding is `dirName` (case-insensitively when `fold`), else undefined. O(cwds). */
+function cwdForProjectDir(dirName, cwds, fold = false) {
+  const key = (n) => (fold ? n.toLowerCase() : n);
+  const want = key(dirName);
+  return cwds.find((c) => key(encodeProjectDir(c)) === want);
+}
+
+/** The object entries of `claude agents --json` output; anything but a JSON array is an error. */
+function parseAgents(stdout) {
+  let data;
+  try {
+    data = JSON.parse(stdout);
+  } catch {
+    throw new Error('claude agents --json did not return valid JSON');
+  }
+  if (!Array.isArray(data)) throw new Error('claude agents --json did not return an array');
+  return data.filter((s) => s && typeof s === 'object');
+}
+
+/** One clean line: whitespace collapsed, controls and bidi overrides removed, at most 200 code units, no cut surrogate pair. */
+function cleanName(name) {
+  const line = String(name === undefined || name === null ? '' : name).replace(/\s+/g, ' ').replace(INVISIBLE, '').replace(/ {2,}/g, ' ').trim();
+  const cut = line.slice(0, MAX_NAME_CHARS);
+  return (cut.length < line.length ? cut.replace(HIGH_SURROGATE, '') : cut).trim();
+}
+
+/** True for a canonical session UUID (any case). */
+const isSessionId = (s) => typeof s === 'string' && SESSION_ID.test(s);
+
+function flagSafeName(name) {
+  const clean = cleanName(name);
+  if (clean.startsWith('-')) throw new Error('A session name cannot start with "-"');
+  return clean;
+}
+
+function requireSessionId(sessionId) {
+  if (!isSessionId(sessionId)) throw new Error('Not a valid session id');
+  return sessionId;
+}
+
+/** argv that starts a background session. */
+function newSessionArgs(prompt, name) {
+  const args = ['--bg'];
+  if (cleanName(name)) args.push('--name', flagSafeName(name));
+  args.push('--', prompt);
+  return args;
+}
+
+/** argv that continues a saved conversation as a background session under the same id. */
+function moveToBackgroundArgs(s, prompt) {
+  const args = ['--resume', requireSessionId(s.sessionId), '--bg'];
+  if (cleanName(s.name)) args.push('--name', flagSafeName(s.name));
+  if (prompt) args.push('--', prompt);
+  return args;
+}
+
+/** argv that renames a background session in place. */
+function renameArgs(sessionId, name) {
+  return ['--resume', requireSessionId(sessionId), '--bg', '--', `/rename ${cleanName(name)}`];
+}
+
+/** Short id from `claude --bg` output, else undefined. */
+function attachIdFrom(text) {
+  const m = ATTACH_ID.exec(String(text || ''));
+  return m ? m[1] : undefined;
+}
+
+/** State key of a session row. */
+function stateOf(s) {
+  if (!s) return 'saved';
+  if (s.inPanel || s.inOtherWindow) return 'panel';
+  if (s.kind !== 'background') return s.rewoundTo ? 'rewound' : END_STATE.get(s.endState) || 'saved';
+  if (s.status === 'waiting' || s.waitingFor || s.state === 'blocked') return 'waiting';
+  if (s.state === 'working' || s.status === 'busy') return 'working';
+  if (s.state === 'failed' || s.state === 'stopped') return 'stopped';
+  if (s.state === 'done') return 'done';
+  return s.pid ? 'working' : 'stopped';
+}
+
+module.exports = { encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };

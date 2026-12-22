@@ -1,0 +1,111 @@
+/* SC-73: every selector must start with [data-screen="SC-73"]. */
+[data-screen="SC-73"] .sc73 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-4);
+  padding-block: var(--fam-space-2) var(--fam-space-4); /* the sheet body supplies the 12 px side inset */
+  font-family: var(--fam-font-ui);
+  color: var(--fam-fg);
+}
+
+[data-screen="SC-73"] .sc73-context {
+  margin: 0;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-md);
+  line-height: var(--fam-leading);
+  overflow-wrap: anywhere;
+}
+
+[data-screen="SC-73"] .sc73-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+[data-screen="SC-73"] .sc73-sensor-view,
+[data-screen="SC-73"] .sc73-pin-view {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fam-space-3);
+  width: 100%;
+}
+
+[data-screen="SC-73"] .sc73-sensor-view[hidden],
+[data-screen="SC-73"] .sc73-pin-view[hidden] { display: none; }
+
+/* Unboxed glyph: no border, no fill; the 72 dp button is only its touch target. */
+[data-screen="SC-73"] .sc73-sensor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--fam-touch) * 1.5);
+  block-size: calc(var(--fam-touch) * 1.5);
+  padding: 0;
+  color: var(--fam-accent);
+  background: none;
+  border: 0;
+  border-radius: var(--fam-radius-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-screen="SC-73"] .sc73-sensor:disabled {
+  color: var(--fam-fg-muted);
+  cursor: default;
+}
+
+[data-screen="SC-73"] .sc73-status {
+  min-block-size: calc(var(--fam-text-md) * var(--fam-leading));
+  margin: 0;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-md);
+  line-height: var(--fam-leading);
+  text-align: center;
+}
+
+[data-screen="SC-73"] .sc73-status[data-tone="error"] { color: var(--fam-danger); }
+
+[data-screen="SC-73"] .sc73-pin-title {
+  margin: 0;
+  font-size: var(--fam-text-lg);
+  font-weight: 600;
+}
+
+[data-screen="SC-73"] .sc73-dots {
+  display: flex;
+  gap: var(--fam-space-3);
+}
+
+[data-screen="SC-73"] .sc73-dot {
+  inline-size: var(--fam-space-4);
+  block-size: var(--fam-space-4);
+  border: 2px solid var(--fam-fg-muted);
+  border-radius: var(--fam-radius-pill);
+}
+
+[data-screen="SC-73"] .sc73-dot[data-filled="true"] {
+  background: var(--fam-fg);
+  border-color: var(--fam-fg);
+}
+
+[data-screen="SC-73"] .sc73-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(var(--fam-touch), 1fr));
+  gap: var(--fam-space-2);
+  inline-size: min(100%, calc(var(--fam-touch) * 5));
+}
+
+[data-screen="SC-73"] .sc73-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--fam-space-2);
+}
+
+/* The system prompt must sit above the app-lock cover (--fam-z-lock), and below the notification shade layer. */
+[data-screen="SC-73"].fam-sheet {
+  z-index: calc(var(--fam-z-lock) + 1);
+}

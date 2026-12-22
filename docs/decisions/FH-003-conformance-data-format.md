@@ -1,0 +1,45 @@
+# FH-003 Conformance corpus: JSON cases, a reference implementation and a SHA-256 manifest
+
+Status: Accepted, 2026-12-21. Decider: devops-platform-engineer (delegated). Related: TE-08, DEC-65, AR-03 (c), IS-01.
+
+## Context
+TE-08 needs one corpus that `node --test` (familiar-vscode) and Kotlin `commonTest` (mobile) both run, seeded from the
+familiar-vscode tests, with a SHA-256 manifest so familiar-vscode can verify a pinned copy. Everything must go green now,
+and the Kotlin side is written by another agent in a Gradle module that does not exist in this branch yet.
+
+## Options
+| Option | Trade-off | Cost |
+|---|---|---|
+| A. JSON case files (`input` array, `expect.ok` or `expect.error`) read by a small runner per language | Readable in review, trivial to parse in Kotlin (`kotlinx-serialization`), no code generation; needs two directives for big fixtures | Low |
+| B. Generate test source (JS and Kotlin) from one spec | Fast tests; generated code to review and keep in sync; couples the corpus to two code generators | Medium |
+| C. Share the tests as code (Kotlin/JS multiplatform) | One implementation, so no conformance | Not applicable: the point is two independent implementations |
+
+**Recommendation: A.** The corpus must outlive both implementations and stay checkable by hash; data is the only form that does.
+
+## Decision
+- Suite per function: `cases/<function>.json`, schema 1, cases `{id, input[], expect{ok|error}}`; `null` means "no value".
+- Errors are language-neutral codes (`invalid-json`, `not-array`, `name-starts-with-dash`, `invalid-session-id`), mapped per runner.
+- Two directives, `$file` (text) and `$json` (parsed), for large fixtures; the loader refuses traversal, absolute paths,
+  directories and files over 1 MiB.
+- `MANIFEST.json`: SHA-256 per file under `cases/` and `fixtures/`, plus one `corpusSha256`; `.gitattributes` turns off newline
+  conversion for those paths so Windows checkouts hash the same bytes.
+- A dependency-free reference implementation (`reference/model.js`, ported from familiar-vscode at 7e25a67) is the default
+  node target, so the corpus is green with no sibling checkout. The adapter `vsc` runs the same cases against the real
+  familiar-vscode functions (needs `FAMILIAR_VSC_MODEL`); both are green, which shows the corpus describes the extension.
+- Mutation self-checks prove the corpus fails on seeded defects (code-point regex, ASCII-only whitespace, raw `failed`
+  mapped wrong, unbounded attach id, dash name accepted, non-object entries kept) and that an error the corpus does not know is raised.
+- Strings are UTF-16 code units. Two traps are encoded as cases because the Kotlin port would fall into them silently:
+  `encodeProjectDir` on an astral character (two dashes) and `cleanName` with Unicode whitespace (JavaScript `\s`).
+
+## Consequences
+- Adding a function is: write the case file, add it to the reference, rebuild the manifest.
+- Not in the corpus yet: `lastTurn`, `endStateOf`, `messageOf` (familiar-vscode uses them, `02-architecture.md` §3) and
+  the transcript parser; they need the E-07 parser specification first.
+- A defect of familiar-vscode 1.0.0 was not enshrined: `stateOf({kind:'interactive', endState:'constructor'})` returned a function because
+  `END_STATE` is a plain object (`src/core/model.js:42-49`). familiar-vscode fixed it in its own repository (own keys only); the corpus now has
+  seven cases (`constructor`, `toString`, `__proto__`, `hasOwnProperty`, empty, wrong case, null) that must map to `saved`, and the reference uses a
+  `Map`. The adapter `vsc` passes all 161 cases on the fixed checkout and fails these 5 on the 7e25a67 release.
+
+## Remaining
+Kotlin runner and adapter (Gradle `shared-core` `commonTest`): load `cases/*.json`, implement the two directives and the
+error mapping in `FORMAT.md`, run each case. Tracked as the Kotlin half of TE-08.

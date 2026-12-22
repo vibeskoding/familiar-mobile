@@ -1,0 +1,10 @@
+/* SC-22: every selector must start with [data-screen="SC-22"]. */
+[data-screen="SC-22"] .sc22-note { display: flex; align-items: center; gap: var(--fam-space-3); flex: 1; min-width: 0; color: var(--fam-fg-muted); }
+[data-screen="SC-22"] .sc22-note__text { margin: 0; min-width: 0; font-size: var(--fam-text-sm); }
+[data-screen="SC-22"] .sc22-note__action { min-height: 0; padding: 0; vertical-align: baseline; font-size: inherit; }
+[data-screen="SC-22"] .fam-picker__footer { justify-content: center; }
+[data-screen="SC-22"] .sc22-version { color: var(--fam-fg-muted); font-size: var(--fam-text-xs); }
+[data-screen="SC-22"] .sc22-note__tail { white-space: nowrap; }
+[data-screen="SC-22"] .fam-menu__slider { flex: 0 1 160px; min-width: 80px; margin-left: auto; }
+[data-screen="SC-22"] .fam-menu__rowlabel { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fam-app[data-size="compact"] [data-screen="SC-22"] .fam-menu__slider { flex: 0 0 120px; min-width: 0; }

@@ -1,0 +1,73 @@
+/* SC-81: every selector must start with [data-screen="SC-81"]. Compact (redesign M1). */
+[data-screen="SC-81"] .sc81 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-2);
+  padding-block: var(--fam-space-1) var(--fam-space-2); /* the sheet body supplies the 12 px side inset */
+  font-family: var(--fam-font-ui);
+  color: var(--fam-fg);
+}
+
+[data-screen="SC-81"] .sc81-note,
+[data-screen="SC-81"] .sc81-diagnostics {
+  margin: 0;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-fs-meta);
+  line-height: var(--fam-leading);
+}
+
+/* One 36 dp line that grows with the text (script) up to 40 % of the view, then scrolls. */
+[data-screen="SC-81"] textarea.sc81-body {
+  min-height: var(--fam-input-h);
+  resize: none;
+  overflow-y: auto;
+}
+
+[data-screen="SC-81"] .sc81-counter {
+  margin: 0;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-fs-meta);
+  text-align: end;
+}
+
+[data-screen="SC-81"] .sc81-counter[hidden] { display: none; }
+
+[data-screen="SC-81"] .sc81-counter[data-over="true"] { color: var(--fam-danger); }
+
+[data-screen="SC-81"] .sc81-details { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+
+/* Same disclosure as "Why?" on the other screens: accent text, a chevron, no native marker. */
+[data-screen="SC-81"] .sc81-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fam-space-1);
+  min-height: 2rem;
+  color: var(--fam-accent);
+  font-size: var(--fam-text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+[data-screen="SC-81"] .sc81-summary::-webkit-details-marker { display: none; }
+
+[data-screen="SC-81"] .sc81-details[open] .sc81-summary { margin-block-end: var(--fam-space-2); }
+
+[data-screen="SC-81"] .sc81-env {
+  margin: 0 0 var(--fam-space-2);
+  padding: var(--fam-space-2) var(--fam-pad);
+  background: var(--fam-surface);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-sm);
+  font-family: var(--fam-font-mono);
+  font-size: var(--fam-fs-meta);
+  line-height: var(--fam-leading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Footer: one row, [Copy] [Share] on the right. */
+[data-screen="SC-81"] .fam-sheet__foot {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}

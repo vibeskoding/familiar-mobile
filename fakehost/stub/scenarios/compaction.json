@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "compaction",
+  "description": "A compaction boundary and summary in the middle of a turn.",
+  "permissionMode": "default",
+  "steps": [
+    {
+      "op": "say",
+      "text": "Working on a long task."
+    },
+    {
+      "op": "compact",
+      "trigger": "auto",
+      "preTokens": 180000,
+      "postTokens": 12000,
+      "durationMs": 7000,
+      "summary": "Summary of the earlier conversation: the user asked for a long task."
+    },
+    {
+      "op": "say",
+      "text": "Continuing after the compaction."
+    }
+  ]
+}

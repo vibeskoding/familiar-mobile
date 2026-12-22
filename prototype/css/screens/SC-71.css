@@ -1,0 +1,2 @@
+/* SC-71: every selector must start with [data-screen="SC-71"]. */
+[data-screen="SC-71"] .sc71-target { margin: 0; font-family: var(--fam-font-mono); font-size: var(--fam-text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

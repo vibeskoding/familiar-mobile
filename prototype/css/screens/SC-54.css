@@ -1,0 +1,10 @@
+/* SC-54 Rename (owner b05-background). Tokens only. */
+
+/* The status line takes no room until it has something to say (hidden characters, saving, an error). */
+[data-screen="SC-54"] .sc54-status {
+  margin: var(--fam-space-1) 0 0;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+}
+
+[data-screen="SC-54"] .sc54-status:empty { display: none; }
