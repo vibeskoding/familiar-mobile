@@ -24,7 +24,10 @@ public data class SessionRow(
     val status: String? = null,
     /** What the session waits for; any non-empty text means it waits. */
     val waitingFor: String? = null,
-    /** Process id; `null` or `0` means no process. */
+    /**
+     * Process id. Only a positive safe integer (1 to 2^53 - 1, the range of an exact JSON number) names a process;
+     * `null`, 0, a negative number and a larger one do not.
+     */
     val pid: Long? = null,
     /** The session is open in a chat panel of this window. */
     val inPanel: Boolean = false,
@@ -42,12 +45,15 @@ public data class SessionRow(
     val continued: Boolean = false,
 ) {
     /** True when the row names a process. */
-    public val hasProcess: Boolean get() = pid != null && pid != NO_PID
+    public val hasProcess: Boolean get() = pid != null && pid in FIRST_PID..MAX_SAFE_PID
 
     public companion object {
         /** The [kind] of a background session. */
         public const val KIND_BACKGROUND: String = "background"
 
-        private const val NO_PID: Long = 0L
+        private const val FIRST_PID: Long = 1L
+
+        /** 2^53 - 1: the largest integer a JSON number holds exactly (JavaScript `Number.MAX_SAFE_INTEGER`). */
+        private const val MAX_SAFE_PID: Long = 9_007_199_254_740_991L
     }
 }

@@ -42,7 +42,12 @@ test('mutant: a raw failed state mapped to working is caught', () => {
 test('mutant: a raw failed or stopped state overruled by the process id is caught', () => {
   const overruled = (s) => s && s.kind === 'background' && (s.state === 'failed' || s.state === 'stopped') && s.pid;
   const mutant = { ...reference, stateOf: (s) => (overruled(s) ? 'working' : reference.stateOf(s)) };
-  assert.deepEqual(failedIds(mutant), ['stateOf/continued-job-with-process-stays-stopped', 'stateOf/raw-failed-with-pid', 'stateOf/raw-stopped-with-pid']);
+  assert.deepEqual(failedIds(mutant), [
+    'stateOf/continued-job-with-negative-pid-is-rewound',
+    'stateOf/continued-job-with-process-stays-stopped',
+    'stateOf/raw-failed-with-pid',
+    'stateOf/raw-stopped-with-pid',
+  ]);
 });
 
 test('mutant: a continued job record that overrides a waiting or working state is caught', () => {
@@ -76,6 +81,13 @@ test('mutant: no trim after the cut at 200 code units is caught', () => {
   assert.deepEqual(failedIds(mutant), ['cleanName/cut-lands-on-space']);
 });
 
+test('mutant: a non-zero integer instead of a positive safe integer as pid is caught', () => {
+  const nonZero = (s) => (s && s.kind === 'background' && Number.isInteger(s.pid) && s.pid !== 0 && s.pid <= 0 && !s.state ? 'working' : reference.stateOf(s));
+  assert.deepEqual(failedIds({ ...reference, stateOf: nonZero }), ['stateOf/pid-negative-is-no-process']);
+  const unbounded = (s) => (s && s.kind === 'background' && s.pid === 2 ** 53 && !s.state ? 'working' : reference.stateOf(s));
+  assert.deepEqual(failedIds({ ...reference, stateOf: unbounded }), ['stateOf/pid-two-to-the-53-is-no-process']);
+});
+
 test('mutant: pid 0 counted as a process is caught', () => {
   const mutant = { ...reference, stateOf: (s) => (s && s.kind === 'background' && s.pid === 0 && !s.state && !s.status ? 'working' : reference.stateOf(s)) };
   assert.deepEqual(failedIds(mutant), ['stateOf/pid-zero-is-no-process']);
@@ -102,6 +114,9 @@ test('mutant: truthiness instead of types in stateOf is caught by the wrong-type
     return s.continued && s.rewoundTo && !s.pid && state !== 'working' && state !== 'waiting' ? 'rewound' : state;
   };
   assert.deepEqual(failedIds({ ...reference, stateOf: truthy }), [
+    'stateOf/continued-job-with-negative-pid-is-rewound',
+    'stateOf/pid-negative-is-no-process',
+    'stateOf/pid-two-to-the-53-is-no-process',
     'stateOf/wrong-type-continued-number-is-absent',
     'stateOf/wrong-type-continued-string-is-absent',
     'stateOf/wrong-type-in-other-window-flag-is-absent',
