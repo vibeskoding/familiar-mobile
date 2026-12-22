@@ -474,14 +474,14 @@ archiving (US-094, M2).
   | saved conversation, no job | saved | Saved | DEC-165 | idle purple | none |
   | interrupted | interrupted | Interrupted | DEC-165 | idle purple | none |
   | rewound | rewound | Rewound | DEC-165 | archived grey | none |
-  | unknown `new-thing` with a pid | working | Working | turning arc | running orange | none |
+  | unknown `new-thing` with a pid | working | Working | DEC-165 | idle purple | none |
   | unknown `new-thing` without a pid | stopped | Stopped or failed | DEC-165 | killed red | none |
 
   The state keys come from `familiar-vscode` (`src/core/model.js`). The icon is the familiar-vscode status matrix (DEC-165, US-195): its colour is the status
   and its shape is the folder's place and the fork; the ring rule of 0.1.7 and the phone's orange for "Needs you" (DEC-77) are superseded. Relation
   colours stay unused. The phone draws each status from its own token set (UX-82).
 - US-017.2b Given each row of the table above, rendered in light and dark themes, then the row's icon has the status colour of the table and the shape of
-  US-195.2; a working row has the turning arc (C: one case per row).
+  US-195.2; a job that reports working or busy has the turning arc, an unknown state is idle (C: one case per row).
 
 - US-017.3 Given sessions in several states, then the list shows the sections Needs you (oldest wait first), Working and
   Recent (every other non-archived state, by last activity, newest first), each with its icon (`notifications`, `sync`,
@@ -1947,7 +1947,7 @@ Out of scope: archive marks shared with Visual Studio Code (US-122, Later); auto
 - US-094.1 Given Archive, then the session leaves its state section and appears in the Archived section (`archive` icon),
   which is collapsed by default and always at the bottom of the list, in both groupings (phone-local, DEC-32, DEC-69).
   Unarchive (menu, or the first revealed row button, US-142.1) restores it. A session that needs me returns to Needs you
-  even when archived.
+  even when archived; its status icon stays the archived grey (DEC-165).
 - US-094.2 Given the Archived section's ⋯ menu, then it holds Unarchive all and the batch actions of US-142.2.
 - CAC: A11Y.
 
@@ -3353,8 +3353,9 @@ Out of scope: a starting state for new sessions on screen; holding a message acr
 M1 | M | VS Code parity status matrix (familiar-vscode `docs/status-icons.md`, owner decision 2026-12-22), DEC-165, P7 | — | US-017, TE-31, TE-202 | U, C
 As the owner, I want one icon that says what a session is doing and where it lives, so that I read the list the same way on the phone as in Visual Studio Code.
 Out of scope: a session status in the decision digest (it shows none); the tab-title dot (a phone has no editor tabs).
-- US-195.1 Given a session, then its icon's colour is its status: idle purple (saved, interrupted, or a live process with nothing pending), working orange, needs
-  you yellow, done green, stopped or failed red, archived grey (archived or superseded). A session that needs you stays yellow when archived (U: truth table;
+- US-195.1 Given a session, then its icon's colour is its status: idle purple (saved, interrupted, a live process with nothing pending, a job with no or an
+  unknown state), working orange (the CLI reports working or busy), needs you yellow, done green, stopped or failed red, archived grey (archived or
+  superseded). An archived session that needs you is grey too and stays listed under Needs you, with "Needs you" in its name (US-094.1) (U: truth table;
   TN: an unfinished turn of a live process that has not reported idle is not red).
 - US-195.2 Given the current project of the session's computer, then the shape is a disc for that folder, a ring with its lower left half filled for a folder
   below it, and a hollow ring for anything else (a parent folder and no current project included); a forked conversation adds a diagonal gap or two breaks;
@@ -3362,7 +3363,8 @@ Out of scope: a session status in the decision digest (it shows none); the tab-t
 - US-195.3 Given any icon, then it has the accessible name "<status>[, <state word>], <place>[, forked]" and the same tooltip, and the list still shows the
   state word or its section header, so colour and shape are never the only carriers (C).
 - US-195.4 Given light and dark themes, then each colour is at least 3:1 against every surface it sits on and none is blue (C).
-- US-195.5 Given the session header, the Agents panel, the Needs you section and a waiting card, then they use the same colours and icons (C).
+- US-195.5 Given the session header, the Agents panel and the Needs you section, then they use the same colours and icons (an agent takes its session's place and
+  fork and the full name); a waiting card keeps its card-type icon, in the needs-you colour (C).
 - CAC: A11Y, TEXT.
 
 ### US-196 See the folder, worktree, branch, changes and pull request under the title
@@ -3371,7 +3373,8 @@ As the owner, I want to see where a session works and what it changed without op
 Out of scope: switching branches; tags that act on a tap (reveal the folder, copy the branch); opening the pull request (the web-link sheet of a later batch).
 - US-196.1 Given a session, then one line under the title, at every width, shows in order: folder, "wtree" (a linked worktree only), branch, "+N −M" of the
   session's own edits (opens Changes) and the pull request "#n" with a glyph and colour for its status (open, draft, review required, approved, changes
-  requested, merged, closed) and the status words in its name (C: 7 of 7).
+  requested, merged, closed) and the status words in its name (C: 7 of 7). In the terminal view the diff is plain
+  text (the icon budget of US-041; ⋮ › Changes opens it).
 - US-196.2 Given a folder that is not a repository, an unknown branch, no `gh`, an untrusted folder or no pull request, then no branch, worktree or pull request
   tag shows and nothing reads "null" (TN).
 - US-196.3 Given too little width, then the pull request goes first, then "wtree", then the branch keeps its glyph; the folder is cut and the diff stays; the
@@ -3388,7 +3391,8 @@ As the owner, I want to read the context share at a glance, from the first turn 
   40 % clockwise from 12 o'clock; orange from 80 %, red from 95 % (U, C: 0, 1, 79, 80, 94, 95, 100).
 - US-197.2 Given a value between 0 and 100 %, then the drawn wedge stays within 4 to 96 %; 0 % draws no wedge and 100 % a full one; the name and the popover
   give the exact figure (TN).
-- US-197.3 Given light and dark themes, then ring and wedge colour are at least 3:1 against the composer (C).
+- US-197.3 Given light and dark themes, then the ring is at least 3:1 against the composer. The 40 % wedge has no contrast requirement of its own: the percentage
+  text (where the footer has room), the accessible name and the popover carry the value (C).
 - CAC: A11Y.
 
 ## E-24 Prompt attachments (M3)

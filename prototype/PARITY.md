@@ -44,20 +44,20 @@
 VS Code values: VS Code colour registry (MIT), `microsoft/vscode` main, as cited in `prototype/css/tokens.css:1-4` and
 SPEC §D.1. Familiar values: familiar-vscode `package.json:1043-1064`.
 
-| Id | Token | Id in familiar-vscode | Light | Dark |
+| Id | Token | Status of the familiar-vscode matrix (`docs/status-icons.md`) | Light | Dark |
 |---|---|---|---|---|
-| P-17 | `--fam-state-panel` | charts.blue (= editorInfo.foreground) | `#0063D3` | `#59A4F9` |
-| P-18 | `--fam-state-working` | charts.blue | `#0063D3` | `#59A4F9` |
-| P-19 | `--fam-state-waiting` | terminal.ansiBrightYellow | `#B5BA00` | `#F5F543` |
-| P-20 | `--fam-state-done` | charts.green | `#388A34` | `#89D185` |
-| P-21 | `--fam-state-stopped` | **familiar.failed** | `#E00000` | `#FF3B3B` |
-| P-22 | `--fam-state-saved` | foreground | `#616161` | `#CCCCCC` |
-| P-23 | `--fam-state-interrupted` | foreground | `#616161` | `#CCCCCC` |
-| P-24 | `--fam-state-rewound` | disabledForeground | `#61616180` | `#CCCCCC80` |
-| P-25 | `--fam-relation-overlap` (purple) | charts.purple | `#652D90` | `#B180D7` |
-| P-26 | `--fam-relation-outside` (orange) | **familiar.otherFolder** | `#E86A00` | `#FF9A1F` |
-| P-27 | High contrast (not shipped in the prototype) | familiar.failed / familiar.otherFolder | HC light `#C00000` / `#B35400` | HC dark `#FF4D4D` / `#FFA31A` |
-| P-28 | No colour outside `tokens.css`: screen and lib CSS use `var(--fam-*)` only; no terracotta `#D97757`, no cream palette; no computer accent equal to (or confusable with) a state or relation colour (UX-03) | brief, SPEC §D.1 |
+| P-17 | none | In chat panel: no colour of its own, what its process does (§16) | — | — |
+| P-18 | `--fam-status-running` | `running` | `#B85A00` | `#F27B21` |
+| P-19 | `--fam-status-input` | `input` | `#8A6D00` | `#EBC000` |
+| P-20 | `--fam-status-done` | `done` | `#1E7A32` | `#40A34D` |
+| P-21 | `--fam-status-killed` | `killed` | `#C62828` | `#E24C4B` |
+| P-22 | `--fam-status-idle` | `idle` (saved) | `#6A45D9` | `#8B6CF0` |
+| P-23 | `--fam-status-idle` | `idle` (interrupted) | `#6A45D9` | `#8B6CF0` |
+| P-24 | `--fam-status-archived` | `archived` (archived or rewound) | `#6B6B6B` | `#8E8E8E` |
+| P-25 | none | Parent folder of the current project: the hollow (outside) shape, no colour of its own | — | — |
+| P-26 | none | Outside the current project: the hollow (outside) shape, no colour of its own | — | — |
+| P-27 | High contrast (not shipped in the prototype) | familiar-vscode uses the dark value in High Contrast and the light one in High Contrast Light | — | — |
+| P-28 | No colour outside `tokens.css`: screen and lib CSS use `var(--fam-*)` only; no terracotta `#D97757`, no cream palette; no computer accent equal to (or confusable with) a status colour (UX-03) | brief, SPEC §D.1 |
 
 ## 3. Codicons per action (P-29..P-56)
 
@@ -396,7 +396,7 @@ Source: familiar-vscode `docs/status-icons.md` (owner matrix, final 2026-12-22),
 
 | Id | familiar-vscode | Mobile | Where |
 |---|---|---|---|
-| P-162 | Status bullet matrix: colour = state (idle purple, running orange, needs input yellow, done green, killed red, archived grey), shape = place (root, inside, outside), forks with gaps, one arc while running; blue only on the panel tab | The whole matrix; "open folders" = the current project of the session's computer; names say status, state word, place and fork; no blue mark (no editor tab, D-23); a session that needs you stays yellow when archived (US-094.1); rows keep their state word (DEC-68). Used in rows, header, Agents, Needs you section and cards; the decision digest shows no session status | SPEC §D.2, `status-icon.js`, DEC-165, US-195 |
+| P-162 | Status bullet matrix: colour = state (idle purple, running orange, needs input yellow, done green, killed red, archived grey), shape = place (root, inside, outside), forks with gaps, one arc while running; blue only on the panel tab | The whole matrix; "open folders" = the current project of the session's computer; names say status, state word, place and fork; no blue mark (no editor tab, D-23); an archived session is grey also when it needs you, and stays listed under Needs you (US-094.1); the phone's own raw state `waiting` (not a CLI state) reads needs you, where familiar-vscode goes by the process; rows keep their state word (DEC-68). Used in rows, the header, Agents (with their session's place and fork) and the Needs you section; a waiting card keeps its card-type icon in the needs-you colour; the decision digest shows no session status | SPEC §D.2, `status-icon.js`, DEC-165, US-195 |
 | P-163 | Header: left folder, "wtree", branch, diff, pull request with status glyph and colour; right task list, decisions, bookmark, history, approvals, new chat, menu; no context figure; narrow drops the pull request, then "wtree" | Line under the title with the same order and drop order; right group in the bar's ⋮ (Decisions, Bookmarks, Approval history, New session here; approvals state in Details); no context figure | SPEC SC-15, DEC-166, US-196 |
 | P-164 | Context pie: 2 px purple ring, 40 % wedge at every level, 80 % orange, 95 % red, wedge 4..96 % | The same in the composer footer | SPEC composer, `chat-13`, DEC-167, US-197 |
 

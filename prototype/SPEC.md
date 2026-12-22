@@ -497,7 +497,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
     the current project, `folder` otherwise, custom groups `layers`), sessions sorted by state then age, each group with
     its own ⋯ (New session here, Open folder…, plus the SC-59 batch items); Archived stays one collapsed group at the
     bottom. Bullets keep state colours (§A.2). No project avatar in Project grouping.
-  - A session that needs you returns here even when archived (US-094.1).
+  - A session that needs you returns here even when archived (US-094.1); its status icon stays the archived grey (DEC-165).
   - With 2+ computers the computer chip filters the list; with 1 computer there is no computer filter (US-100.2).
 - Row anatomy (**square rows**, radius 0, brief §26; 36 dp one line (`--fam-row-1`), 60 / 76 dp for 2 / 3 lines, 52 / 68 dp from
   840 dp): status icon (§D.2) · title (1 line, ellipsis, at most 2 lines at 200 % font) with one `layers` icon for background · trailing age in tabular numerals ("5m") ·
@@ -1326,7 +1326,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
 - **Workflows** section above the tree (§31): each run is one row (name, phase k/n, running / done agents, elapsed, tokens, ›
   to SC-98); agents that belong to a run are grouped under it, not repeated.
 - **Tree**: the main session row (model · tokens in context) and its subagents indented under a thin rule. Each row = one title
-  line + one muted line: status dot (running = brand dots or spinner, finished = green, stopped = hollow, failed = red) · title ·
+  line + one muted line: status icon (§D.2: its status with the session's place and fork) · title ·
   elapsed right; second line the current action or "Running" (running), "Done", "Stopped", "Failed" or "No result" · tokens right; › drills in. Newest
   first; finished ones beyond 10 fold into "N earlier agents ⌄". **Honest states (H-10, US-185)**: a row says Running only on evidence (here: the
   session works on a connected computer); an agent that claims Running without it reads "No result" (hollow dot, muted); finished rows are muted.
@@ -2084,7 +2084,6 @@ VS Code values fetched 2026-12-21 from the VS Code colour registry (MIT), `githu
 | `--fam-tag-*`, `--fam-ctx-*` | — | — | aliases of the status tokens | | Header tags and the context pie |
 | ~~`--fam-state-*`~~, ~~`--fam-relation-*`~~ | removed (DEC-165; DD-J and the orange of DEC-77 are superseded) | — | — | — | No status colour is blue (blue is only the VS Code panel tab, which a phone does not have, D-23) |
 | `--fam-focus` | — | focusBorder | `#0090F1` | `#007FD4` | Focus ring |
-| `--fam-state-dot-outline` (new) | — | foreground | `#616161` | none | 1 dp outline on the light-theme grey dots (Saved, Interrupted, Rewound) |
 
 The prototype does not ship a high-contrast theme. Every status colour is checked at 3:1 or more (text variants 4.5:1) against background, sidebar, surfaces
 and the selected-row tint in both themes (check ST-3). The state word is always beside the icon. **No row background, left bar or tint for Needs-you rows or
@@ -2167,18 +2166,19 @@ JSON tree, chat code block and diff and the picker preview found 0 of 261,353 te
 
 | Status | When (phone state) | Icon word |
 |---|---|---|
-| idle (purple) | Saved, Interrupted, a live process with nothing pending | Idle |
-| running (orange) | Working | Working |
-| input (yellow) | Needs you (also when archived, US-094.1) | Needs you |
+| idle (purple) | Saved, Interrupted, a live process with nothing pending, a job with no or an unknown state | Idle |
+| running (orange) | Working: the CLI reports working or busy | Working |
+| input (yellow) | Needs you, not archived | Needs you |
 | done (green) | Done | Done |
 | killed (red) | Stopped or failed | Stopped or failed |
-| archived (grey) | Archived, or superseded (Rewound) | Archived |
+| archived (grey) | Archived (also when it needs you: it stays listed under Needs you, US-094.1), or superseded (Rewound) | Archived |
 
 - A session open in the Visual Studio Code panel shows what its process does; its row keeps the word "In Visual Studio Code" and the icon's name says both.
 - Size 16 dp box, 11 dp shape, in rows, the header and the Agents panel. Every icon has `role="img"`, an accessible name "<status word>[, <state word>],
   <place>[, forked]" and the same tooltip; the list still shows the state word on line 2 (or its section header). Colour is never the only carrier.
 - Blue marks nothing: in familiar-vscode it is only the chat panel's tab title, and a phone has no editor tab (PARITY D-23).
-- Agents: an agent's dot uses the root shapes (running arc, Done green, Stopped and Failed red, Queued purple, No result grey) beside its own word.
+- Agents: an agent's dot takes its session's place and fork (running arc, Done green, Stopped and Failed red, Queued purple, No result grey) and the full name
+  with the agent's own word.
 
 ### D.3 Connection chips
 | Status | Icon | Word |
@@ -2548,7 +2548,7 @@ The icon column is the `data-icon` the status icon must have (§D.2): place-stat
 | 0b1e…a021 | s21 | Split auth module | studio · atlas-web/.claude/worktrees/split-auth | done | background | no | — | worktree:true → Remove disabled | `inside-done` |
 | 0b1e…a022 | s22 | Docs sweep | studio · atlas-web/docs | done | background | yes | — | sub-folder of current → shown as "docs · Docs sweep" | `inside-done` |
 | 0b1e…a023 | s23 | Long investigation | studio · atlas-api | saved | saved | no | — | 2,000-entry transcript (paging), compaction, subagent, unknown item | `outside-idle` |
-| 0b1e…a024 | s24 | Waiting archived | studio · atlas-web | waiting | background | yes | — | archived:true but needs you → shown in Needs you (US-094.1) | `root-input` |
+| 0b1e…a024 | s24 | Waiting archived | studio · atlas-web | waiting | background | yes | — | archived:true but needs you → shown in Needs you (US-094.1); its activity after the mark cleared the archive (an archive that holds draws grey) | `root-input` |
 
 Common fields per session: `sessionId` (full fake uuid `0b1e5a7c-0000-4000-8000-0000000000NN`), `jobId` (8 hex,
 background only, e.g. `a1f3c9d2`), `computerId`, `projectId`, `cwd`, `name` (null unless renamed: s05 has name "README
