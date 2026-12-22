@@ -267,4 +267,32 @@ module.exports = [
     ['do', 'the session stops working', (Fam) => { Fam.store.patchById('sessions', 's01', { state: 'done', status: 'idle', workingSince: null }); }], ['adv', 300],
     ['tap', '14 agents, 0 running'], ['see', 'Agents'], ['press', 'Escape'],
     chat('Plan dark mode'), ['assert', 'no agents chip', () => !document.querySelector('[data-screen="SC-15"] .chat02-agents:not([hidden])') || 'chip shown']]),
+  // ---------------------------------------------------------------- QA fixes: no stray "null", sidechain edits
+  C('PA-34', A, 'H-02, QA: the cold clock chip is the glyph only, named "Prompt cache: cold", with no text node at all (not "null"); the warm chip has exactly its minutes (TP on s17, TN on s05)', ['US-164'], ['SC-15'], ['tablet-landscape', 'desktop'], [
+    chat('Old spike: GraphQL'),
+    ['assert', 'cold: no text besides the glyph', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); if (!c) return 'no chip'; const t = Array.from(c.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.nodeValue); return (c.dataset.state === 'cold' && c.textContent.trim() === '' && t.length === 0 && c.getAttribute('aria-label') === 'Prompt cache: cold') || JSON.stringify([c.dataset.state, c.textContent]); }],
+    chat('Update README badges'),
+    ['assert', 'warm: exactly the minutes and never the word null', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); return (!!c && c.dataset.state === 'warm' && c.textContent.trim() === '2m') || (c && c.textContent); }]]),
+  C('PA-35', A, 'QA: the quiet decisions chip ("decided") draws no "null" where the waiting dot would be (TP), and the waiting chip still has its dot (TN)', ['US-180'], ['SC-15'], ['tablet-landscape', 'desktop'], [
+    chat('CLI flags review'),
+    ['assert', 'waiting: the dot is there and no null', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-digest:not([hidden])'); return (!!c && !!c.querySelector('.chat02-digest__dot') && !/null/.test(c.textContent)) || (c && c.textContent); }],
+    ['do', 'every question answered, the decisions still unseen', (Fam) => { ['O-4: Yes', 'O-9: One column', 'O-20: main'].forEach((t, i) => Fam.store.append('transcripts.s15', { id: 'e-pa35-' + i, type: 'user', ts: Fam.clock.now(), text: t })); }], ['adv', 200],
+    ['assert', 'quiet: no dot, no null', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-digest:not([hidden])'); return (!!c && c.dataset.quiet === 'true' && !c.querySelector('.chat02-digest__dot') && !/null/.test(c.textContent)) || (c && c.textContent); }]]),
+  C('PA-36', A, 'QA: no session screen shows the word null or undefined as text (the clock, the chips, the Details dialog) on the demo sessions with cache data (TN)', ['US-164'], ['SC-15'], ['tablet-landscape'], [
+    chat('Old spike: GraphQL'), ['assert', 'cold', () => !/\bnull\b|\bundefined\b/.test(document.querySelector('[data-screen="SC-15"] .chat02').innerText + document.querySelector('[data-screen="SC-15"] .chat02').textContent) || 'stray null'],
+    chat('Fix flaky login test'), ['assert', 'working', () => !/\bnull\b|\bundefined\b/.test(document.querySelector('[data-screen="SC-15"] .chat02').textContent) || 'stray null'],
+    chat('Update README badges'), ['assert', 'warm', () => !/\bnull\b|\bundefined\b/.test(document.querySelector('[data-screen="SC-15"] .chat02').textContent) || 'stray null'],
+    chat('Tide UI prototype'), ['assert', 'unwatched', () => !/\bnull\b|\bundefined\b/.test(document.querySelector('[data-screen="SC-15"] .chat02').textContent) || 'stray null']]),
+  C('PA-37', A, 'QA, Q-1: an Edit of a subagent (sidechain) is not counted in the pill or the Changes list, like the cache clock ignores sidechain replies (TP); the same edit without the sidechain flag is counted (TN)', ['US-155'], ['SC-15', 'SC-62'], 'P', [
+    ['assert', 'sidechain edit left out, main edit counted', (Fam) => {
+      const tool = (id, extra) => Object.assign({ id, type: 'tool', tool: 'Edit', input: { path: 'src/x.ts' }, output: '+4 -2', status: 'ok', ts: 1 }, extra);
+      const of = () => Fam.lib.sessions.sessionEdits.of('s05');
+      Fam.store.set('transcripts.s05', [tool('m1', { output: '+1 -1' })]);
+      const base = of();
+      Fam.store.set('transcripts.s05', [tool('m1', { output: '+1 -1' }), tool('sc1', { sidechain: true })]);
+      const withSide = of();
+      Fam.store.set('transcripts.s05', [tool('m1', { output: '+1 -1' }), tool('m2')]);
+      const withMain = of();
+      return (base.added === 1 && withSide.added === 1 && withSide.removed === 1 && withSide.calls === 1 && withMain.added === 5 && withMain.removed === 3 && withMain.calls === 2) || JSON.stringify([base, withSide, withMain].map((x) => [x.added, x.removed, x.calls]));
+    }]]),
 ];

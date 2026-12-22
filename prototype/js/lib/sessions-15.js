@@ -5,7 +5,7 @@
    *
    *   sessionEdits.of(sessionId) -> {files: [{path, added, removed, calls}], added, removed, calls}
    *       The Edit, MultiEdit and Write calls of the session's own transcript, per file, counted per call (an edit that is undone later still
-   *       counts); a call that ended in an error is left out; calls of subagents are not read. Not git: it works in a folder that is no repository.
+   *       counts); a call that ended in an error is left out; calls of subagents (`sidechain: true`) are not counted, like the cache clock's sidechain rule. Not git: it works in a folder that is no repository.
    *   sessionEdits.patchOf(sessionId, path) -> string   the unified diff of every counted call on that file, in order.
    *   sessionEdits.pill(counts) -> {text, label}   "+357 −77" (DEC-105 numbers: 925, 5.5k) and "357 lines added, 77 lines removed. Open changes".
    * Complexity: O(transcript) per call, O(1) extra space per file.
@@ -18,7 +18,7 @@
 
   const pathOf = (e) => { const i = e.input || {}; return i.path || i.file_path || e.path || null; };
   const failed = (e) => Boolean(e.error) || e.status === 'failed' || e.status === 'error';
-  const counted = (e) => e.type === 'tool' && EDIT_TOOLS.includes(e.tool) && !failed(e) && Boolean(pathOf(e));
+  const counted = (e) => e.type === 'tool' && !e.sidechain && EDIT_TOOLS.includes(e.tool) && !failed(e) && Boolean(pathOf(e));
 
   function of(sessionId) {
     const chat = Fam.lib.chat;

@@ -707,7 +707,7 @@
       view.digest.dataset.labeled = String(labelsShown());
       Fam.clear(view.digest);
       view.digest.append(Fam.icon('checklist', { size: 14 }), chipText('chat02-digest__count', count > DIGEST_COUNT_MAX ? DIGEST_COUNT_MAX + '+' : String(count)),
-        chipText('chat02-digest__word', info.quiet ? 'decided' : 'waiting'), info.quiet ? null : h('span', { class: 'chat02-digest__dot', 'aria-hidden': 'true' }));
+        chipText('chat02-digest__word', info.quiet ? 'decided' : 'waiting'), ...(info.quiet ? [] : [h('span', { class: 'chat02-digest__dot', 'aria-hidden': 'true' })]));
       view.digest.setAttribute('aria-label', info.quiet ? plural(info.decided, 'decision') + ' decided. Open the list' : plural(info.waiting, 'decision') + ' waiting. Open the list');
       layoutFooter();
     }
@@ -729,7 +729,7 @@
       if (show) {
         const label = clock.describe(result);
         Fam.clear(view.clock);
-        view.clock.append(Fam.icon(result.state === 'cold' ? 'circle-slash' : 'clockface', { size: 14 }), result.state === 'cold' ? null : chipText('chat02-clock__text', result.minutes + 'm'));
+        view.clock.append(Fam.icon(result.state === 'cold' ? 'circle-slash' : 'clockface', { size: 14 }), ...(result.state === 'cold' ? [] : [chipText('chat02-clock__text', result.minutes + 'm')]));
         view.clock.title = label;
         view.clock.setAttribute('role', 'img');
         view.clock.setAttribute('aria-label', label);
