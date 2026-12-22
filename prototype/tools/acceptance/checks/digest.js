@@ -136,6 +136,15 @@ module.exports = [
     ['assert', 'the sheet closed and focus is in the box', () => !window.__dg.sheet() && document.activeElement === window.__dg.field() || 'focus elsewhere'],
     ['tap', 'button:Send'], SENT('s15', 'undo #12', 'step two: Send sent it'),
     OPEN_SHEET, SHEET_UP, ['assert', 'the row reads "Undo requested"', () => window.__dg.row('d:12').dataset.state === 'undone' && /Undo requested/.test(window.__dg.row('d:12').innerText) || window.__dg.row('d:12').dataset.state]]),
+  C('DG-23', A, 'DEC-152: Undo never joins a draft, because the sent text must be ONLY "undo #{n}": with a non-empty composer Undo is refused with "Send or clear your message first, then Undo.", the draft is left exactly as it was and nothing is written or sent; with an empty composer it gives exactly "undo #12"', ['US-179'], ['SC-15'], 'P', [
+    chat(CLI), DG,
+    ['do', 'type a half-written message', (Fam) => { Fam.store.set('ui.drafts.s15', 'keep me'); }], ['adv', 300],
+    ['do', 'tap Undo on decision 12', () => { window.__dg.row('d:12').querySelector('button.dig-btn').click(); }],
+    ['see', 'Send or clear your message first, then Undo.'],
+    DRAFT('s15', 'keep me', 'the draft is untouched'), NOT_SENT('s15', 'undo #12'), NOT_SENT('s15', 'keep me\n\nundo #12'),
+    ['do', 'clear the box and wait out the notice', (Fam) => { Fam.store.set('ui.drafts.s15', ''); }], ['adv', 6000],
+    ['do', 'tap Undo again', () => { window.__dg.row('d:12').querySelector('button.dig-btn').click(); }],
+    DRAFT('s15', 'undo #12', 'an empty composer gives exactly undo #12'), NOT_SENT('s15', 'undo #12')]),
   C('DG-14', A, 'DEC-152: Seen is local: it collapses the decision to a muted line and lowers the decided count, and sends nothing to the session', ['US-179'], ['SC-15', 'SC-102'], 'P', [
     chat(DOCS), DG, ['assert', 'the chip is quiet and says 3 decided', () => window.__dg.chip().getAttribute('aria-label') === '3 decisions decided. Open the list' || window.__dg.chip().getAttribute('aria-label')],
     ['do', 'tap Seen on decision 1', () => { window.__dg.row('d:1').querySelector('button.dig-btn:last-child').click(); }],

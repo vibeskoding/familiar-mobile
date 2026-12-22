@@ -67,6 +67,7 @@
     missing: 'This session is not available.',
     drafted: 'Put in the box. Send it from there.',
     undoDrafted: 'undo #{n} is in the box. Send it to ask the agent to undo.',
+    undoDraft: 'Send or clear your message first, then Undo.',
   });
 
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -724,12 +725,14 @@
     return { ok: true, action: 'sent', text };
   }
 
-  /** Undo, step one: `undo #{n}` goes in the composer. Nothing is sent; the user sends it there (step two). */
+  /** Undo, step one: `undo #{n}` goes in an EMPTY composer (refused with a hint while a draft exists). Nothing is sent; the user sends it there (step two). */
   function undo(sid, { key: itemKey, rev }) {
     const row = freshRow(sid, itemKey, rev);
     if (!row) return STALE;
     const text = undoText(row);
     if (text === undefined) return refused('undo', row.undoNote || '');
+    // The sent text must be ONLY `undo #{n}`: Undo never joins an existing draft (the message would no longer start with `undo`) and writes nothing then.
+    if (gate(sid).draft.ok && (Fam.store.get('ui.drafts.' + sid) || '').trim()) return refused('draft-busy', COPY.undoDraft);
     const put = putInComposer(sid, text);
     return put.ok ? { ok: true, action: 'drafted', text, note: COPY.undoDrafted.replace('{n}', row.n) } : refused('draft', put.reason);
   }
