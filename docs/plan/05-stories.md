@@ -3221,7 +3221,8 @@ Out of scope: reordering the queue.
 - US-184.3 Given Edit, then a dialog "Edit queued message" opens with the text, **Save** and **Cancel**: Save is disabled for empty or blank text, Cancel keeps the old text,
   and a shell command stays a shell command. Given the message was sent while the dialog is open, then the dialog says "This message was already sent.", cannot save
   and keeps the text copyable (U, C). The draft in the composer is never touched.
-- US-184.4 Given a card waits, then all three buttons are disabled and "Answer the card first." is written under them; given the computer is offline, Send now is disabled
+- US-184.4 Given a card waits, then only Send now is disabled, with "Answer the card first." under it, and Edit and Remove work (they write nothing into
+  the session); given the computer is offline, Send now is disabled
   with "Not connected to <computer>." and the block reads "Will send when connected", while Edit and Remove work; a read-only session shows no queue (C, TN).
 - US-184.5 Given a queued command line the CLI already holds (TE-195), then Edit and Remove withdraw it through the guarded driver first; when that cannot be confirmed the
   message stays and says why (U, I).
@@ -3347,7 +3348,8 @@ Out of scope: a starting state for new sessions on screen; holding a message acr
 - US-194.1 Given held messages, then they are the last blocks of the transcript (never part of the dock), right-aligned with a dashed outline, oldest first, the full
   text, folded after 6 lines with "Show more" (TP 7 lines, TN 6 lines); a screen reader hears "Queued message 1 of 2: <text>" and, on holding, "Message queued." (C).
 - US-194.2 Given the turn ends, the card is answered, the session has started, a compaction ends or fails, or the connection returns, then the oldest held message is
-  sent once; the next one waits for the next turn; while anything blocks, none is sent (TN, 20 runs each, I).
+  sent once, also while another screen is shown; the next one waits for the next turn; while anything blocks, none is sent (TN, 20 runs each, I).
+- US-194.6 Given a starting session, then a shell command and a decision-digest tap are held like a message (TN: nothing runs before it started).
 - US-194.3 Given a held message is sent, then its block becomes the bubble in one step: never both, no fade and no jump (C).
 - US-194.4 Given one transcript record that joins several held or mid-turn messages, then each of them is marked delivered and none is sent again (U: TN a task
   notification marks nothing).

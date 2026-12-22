@@ -1062,11 +1062,12 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     |---|---|
     | queued | the block, "Queued" |
     | sent | the block leaves and the bubble arrives in one change (no fade, never both); the bubble reads Sending, then Sent; a failure "Not sent" + Retry |
-    | flush | the oldest goes by itself once whatever held it is gone (turn over, card answered, session started, compaction ended or failed, reconnected); the next waits for the next turn |
+    | flush | the oldest goes by itself once whatever held it is gone (turn over, card answered, session started, compaction ended or failed, reconnected), also while another screen is shown; the next waits for the next turn |
     | offline | "Will send when connected"; Send now off with "Not connected to <computer>."; Edit and Remove work |
-    | card waiting | all three off, "Answer the card first." |
+    | card waiting | Send now off with "Answer the card first."; Edit and Remove work (they write nothing) |
     | starting / compacting | Send now off with "Starting the session..." / "Compacting the conversation." |
     | read-only | no queue |
+    A starting session holds a shell command and a decision-digest tap as well. In the footer the agents sentence shortens to its count (after the mode word) before anything is clipped.
     **Edit** opens a dialog "Edit queued message" (field, **Save**, **Cancel**; Save off for blank text). If the message goes out meanwhile: "This message
     was already sent.", no Save, the text stays selectable and copyable, the button reads **Close**. The composer draft is never touched. A `/compact` sent
     into a running turn is held like the Queue button. One record that joins several messages marks each delivered (host rule, US-194.4; not simulated).
