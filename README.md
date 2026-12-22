@@ -8,16 +8,13 @@
 > Status: planned. Nothing is released from this repository yet.
 
 Familiar for Mobile will let you check on your agent sessions from your phone and get told when one needs your input.
-It will build on [familiar-core](https://github.com/vibeskoding/familiar-core).
 
 ## The Familiar family
 
 | Repository | What it is | Status |
 |---|---|---|
-| [familiar-vscode](https://github.com/vibeskoding/familiar-vscode) | VS Code extension | Available |
-| [familiar-core](https://github.com/vibeskoding/familiar-core) | Shared engine | Planned |
-| [familiar-web](https://github.com/vibeskoding/familiar-web) | Web app | Planned |
-| [familiar-mobile](https://github.com/vibeskoding/familiar-mobile) | Mobile app | Planned |
+| [familiar-mobile](https://github.com/vibeskoding/familiar-mobile) | Mobile app, the main Familiar product | Planned |
+| [familiar-vscode](https://github.com/vibeskoding/familiar-vscode) | [Familiar for Visual Studio Code](https://marketplace.visualstudio.com/items?itemName=vibeskoding.familiar), the companion extension | Available |
 
 ## Support
 
