@@ -29,15 +29,26 @@ function cwdForProjectDir(dirName, cwds, fold = false) {
 
 const MAX_JSON_DEPTH = 256; // FORMAT.md: 256 nested arrays or objects parse, the 257th makes the text invalid
 
-/** Deepest nesting of arrays and objects in parsed JSON (a scalar is 0). Iterative, O(n). */
-function depthOf(value) {
+/**
+ * Deepest nesting of `[` and `{` in the text itself, outside strings (a bracket inside a string never counts). Counted on the
+ * text, not on the parsed value, because a duplicate key can hide a deep value from the parsed result. One pass, O(n) time, O(1)
+ * space. On text that is not JSON the number means nothing, and the caller's parse rejects it anyway.
+ */
+function textDepth(text) {
+  let depth = 0;
   let deepest = 0;
-  const pending = [[value, 1]];
-  while (pending.length) {
-    const [v, depth] = pending.pop();
-    if (v !== null && typeof v === 'object') {
-      deepest = Math.max(deepest, depth);
-      for (const child of Array.isArray(v) ? v : Object.values(v)) pending.push([child, depth + 1]);
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') {
+      inString = true;
+    } else if (c === '[' || c === '{') {
+      deepest = Math.max(deepest, ++depth);
+    } else if (c === ']' || c === '}') {
+      depth--;
     }
   }
   return deepest;
@@ -47,8 +58,8 @@ function depthOf(value) {
 function parseAgents(stdout) {
   let data;
   try {
+    if (textDepth(stdout) > MAX_JSON_DEPTH) throw new RangeError('nesting too deep');
     data = JSON.parse(stdout);
-    if (depthOf(data) > MAX_JSON_DEPTH) throw new RangeError('nesting too deep');
   } catch {
     throw new Error('claude agents --json did not return valid JSON');
   }

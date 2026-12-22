@@ -22,26 +22,36 @@ private const val COOLING_DIVISOR = 5L
  * Whole milliseconds throughout, so no float rounds a boundary: remaining time is rounded up to whole minutes; at 20%
  * or less it is cooling; at 0 or less it is cold.
  *
- * Time O(n) (one backward scan; the TTL lookup of a read-only line scans back at most once more), space O(1).
+ * Time O(n) (one backward scan; the TTL lookup of a read-only line scans back at most once more), space O(1) beyond the
+ * list. A busy session answers without reading [entries].
+ *
+ * Callers that read a transcript from disk (E-07) need not parse the whole file: pass the parsed lines of a tail window
+ * that starts on a line boundary, widened until it holds a qualifying line and, when that line is read-only without a
+ * requested lifetime, the earlier write it inherits from (or the start of the file). Only lines after the latest
+ * qualifying line, and that line's own inheritance, decide the result.
  */
 public fun cacheClock(
     entries: List<TranscriptEntry>,
     nowMs: Long,
     hostOffsetMs: Long = 0L,
     sessionState: SessionState? = null,
-): CacheClock {
+): CacheClock = if (sessionState == SessionState.Working) {
+    CacheClock.Hidden(HiddenReason.Busy)
+} else {
+    clockOfEntries(entries, nowMs + hostOffsetMs)
+}
+
+private fun clockOfEntries(entries: List<TranscriptEntry>, hostNowMs: Long): CacheClock {
     val last = entries.indexOfLast { it.kind == EntryKind.CompactBoundary || it.qualifies }
     val entry = entries.getOrNull(last)
     return when {
-        sessionState == SessionState.Working -> CacheClock.Hidden(HiddenReason.Busy)
-
         entry == null -> CacheClock.Hidden(HiddenReason.NoUsage)
 
         entry.kind == EntryKind.CompactBoundary -> CacheClock.Hidden(HiddenReason.Compacted)
 
         entry.cacheTokens == 0L -> CacheClock.Hidden(HiddenReason.NoCacheTokens)
 
-        else -> entry.timestampMs?.let { clockOf(it, ttlAt(entries, last), nowMs + hostOffsetMs) }
+        else -> entry.timestampMs?.let { clockOf(it, ttlAt(entries, last), hostNowMs) }
             ?: CacheClock.Hidden(HiddenReason.NoUsage)
     }
 }

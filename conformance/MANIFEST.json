@@ -8,7 +8,7 @@
     },
     {
       "path": "cases/cacheClock.json",
-      "sha256": "39fb4489b178fd82ec7d037f1c2159218c23a57f38fc28f0ce4128b2e81bd733"
+      "sha256": "dca24c544a7dd919e89293bf0ded5ef069f627a2c5a47f61885822e268f51b55"
     },
     {
       "path": "cases/cleanName.json",
@@ -32,7 +32,7 @@
     },
     {
       "path": "cases/parseAgents.json",
-      "sha256": "aa499ac26d8c0e7658a16faf394392eb36800b413a647a94b909baf9f734e44d"
+      "sha256": "e4212c7eb80e7cbd0a18b0c8aeee8c0b68c0fd961a955c08f03a186695267cd8"
     },
     {
       "path": "cases/renameArgs.json",
@@ -47,5 +47,5 @@
       "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
     }
   ],
-  "corpusSha256": "9802938ef0339a121246aed1b032733fe1a28e3c881bfff90063a2e9638c30fc"
+  "corpusSha256": "7170c02b827dff856a467952ba74359cf9f5bd9a8fe3f1db90fe28d62536b42a"
 }

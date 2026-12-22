@@ -38,7 +38,8 @@ internal object CacheClockPort {
         val message = (fields["message"] as? Json.Obj)?.fields.orEmpty()
         val usage = (message["usage"] as? Json.Obj)?.fields.orEmpty()
         val split = (usage["cache_creation"] as? Json.Obj)?.fields.orEmpty()
-        val hasSplit = split.containsKey("ephemeral_5m_input_tokens") || split.containsKey("ephemeral_1h_input_tokens")
+        // Any key makes it the split object, an unknown one included: then the aggregate is ignored.
+        val hasSplit = split.isNotEmpty()
         val aggregate = usage["cache_creation_input_tokens"]
         return TranscriptEntry(
             kind = kindOf(fields),

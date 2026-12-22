@@ -51,7 +51,8 @@ function entryOf(record) {
   const message = isObject(record.message) ? record.message : {};
   const usage = isObject(message.usage) ? message.usage : {};
   const split = isObject(usage.cache_creation) ? usage.cache_creation : {};
-  const hasSplit = split.ephemeral_5m_input_tokens !== undefined || split.ephemeral_1h_input_tokens !== undefined;
+  // The split object counts when it has any key at all, even an unknown one: then the aggregate is ignored (cache_clock.py).
+  const hasSplit = Object.keys(split).length > 0;
   const kind = record.type === 'assistant' ? 'assistant' : record.type === 'system' && record.subtype === 'compact_boundary' ? 'boundary' : 'other';
   return {
     kind,
@@ -59,7 +60,7 @@ function entryOf(record) {
     sidechain: record.isSidechain === true,
     failed: record.isApiErrorMessage === true || message.model === '<synthetic>',
     read: count(usage.cache_read_input_tokens),
-    // Without the split object (older shape) the aggregate counts as a write of unknown TTL, so as 5m.
+    // Without the split object (absent, not an object, or empty: the older shape) the aggregate counts as a write of unknown TTL, so as 5m.
     write5m: hasSplit ? count(split.ephemeral_5m_input_tokens) : count(usage.cache_creation_input_tokens),
     write1h: hasSplit ? count(split.ephemeral_1h_input_tokens) : 0,
     requested: record.promptCacheRequested === '5m' || record.promptCacheRequested === '1h' ? record.promptCacheRequested : undefined,
@@ -90,7 +91,9 @@ function ttlAt(records, index) {
  * State of the prompt-cache clock. `records` are the parsed lines of the main transcript in file order, `now` is an ISO UTC
  * timestamp on the caller's clock, `context` is optional: `sessionState` (a stateOf key; `working` hides the clock while a
  * request is in flight) and `hostOffsetMs` (host clock minus caller clock, whole milliseconds, default 0).
- * Returns `{state, reason, ttl, minutes}`. One backward scan: O(n) time, O(1) extra space for n records.
+ * Returns `{state, reason, ttl, minutes}`. One backward scan: O(n) time, and O(n) extra space here because this
+ * reference maps every record first (the Kotlin port reads lazily in O(1)). A product reading a transcript tail passes a window
+ * of the last lines, widened until it holds a qualifying record and, for a read-only one, the write it inherits from.
  */
 function cacheClock(records, now, context) {
   const ctx = isObject(context) ? context : {};

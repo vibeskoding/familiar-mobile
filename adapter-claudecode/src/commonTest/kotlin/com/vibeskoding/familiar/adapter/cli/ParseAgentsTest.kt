@@ -102,6 +102,13 @@ class ParseAgentsTest {
     }
 
     @Test
+    fun nestingIsCountedOnTheTextEvenWhenADuplicateKeyDiscardsTheDeepValue() {
+        fun hidden(levels: Int) = """[{"a":""" + "[".repeat(levels) + "]".repeat(levels) + ""","a":1}]"""
+        assertEquals(1, entries(hidden(MAX_JSON_DEPTH - 2)).size)
+        assertEquals(AgentsError.NotJson, errorOf(hidden(MAX_JSON_DEPTH - 1)))
+    }
+
+    @Test
     fun nestingBeyondTheLimitIsNotJsonNotACrash() {
         val depth = MAX_AGENTS_OUTPUT_CHARS / 2
         assertEquals(AgentsError.NotJson, errorOf("[".repeat(depth) + "]".repeat(depth)))

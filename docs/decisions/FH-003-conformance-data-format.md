@@ -64,6 +64,11 @@ Written by the backend-engineer. Ratified by tech-lead review, 2026-12-22 (`.cac
   a case for each class (leading zero, hex, truncated literal, raw control character, bare word, trailing comma, comment, BOM, bad
   escape) and for the valid forms that a too-strict scanner would refuse (number forms, escapes, white space). A differential fuzz
   of 39,782 distinct inputs against the reference went from 8,055 mismatches to 0.
+- Depth on the text (D8): the reference first counted the depth of the parsed value, which a duplicate key can hide; it now counts open
+  brackets outside strings, as the Kotlin scanner does.
+- Split object (D9, cacheClock): a `cache_creation` object with any key, known or not, ignores the aggregate, as the spike's
+  `cache_clock.py` does; only an absent, non-object or empty one counts the aggregate as a 5m write. familiar-vscode pins the
+  spike's behaviour, so the corpus follows it.
 - Entries (D2): an array is not an object entry in either runner; the reference filters it (`parseAgents/drops-array-entries`).
   The real familiar-vscode `parseAgents` keeps nested arrays until it adopts the rule, like the other fixes recorded here.
 - Size cap (D3, D5): the 1 MiB cap on `parseAgents` is a runner policy outside the corpus (`FORMAT.md`, "Runner policy outside the

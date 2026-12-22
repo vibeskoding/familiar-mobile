@@ -15,8 +15,10 @@ public enum class EntryKind {
 /**
  * The part of one line of the main transcript that the prompt-cache clock reads. The line is untrusted host data: the
  * parser that builds an entry counts a field of the wrong type as absent, a token count as a non-negative integer or 0,
- * and a timestamp as valid only in the form [IsoUtc.parseMillis] accepts. A line without the `cache_creation` split
- * carries its aggregate as [write5mTokens]: a write of unknown lifetime counts as the shorter one.
+ * and a timestamp as valid only in the form [IsoUtc.parseMillis] accepts. A line whose `cache_creation` is absent, not
+ * an object, or an empty object (the older shape) carries its aggregate as [write5mTokens]: a write of unknown lifetime
+ * counts as the shorter one. A `cache_creation` object with any key, even an unknown one, is the split: the aggregate
+ * is ignored and only the two known keys count, so the writes of a bucket the app does not know are not counted.
  */
 public data class TranscriptEntry(
     val kind: EntryKind,

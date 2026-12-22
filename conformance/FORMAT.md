@@ -89,8 +89,11 @@ one session. Source: the familiar-vscode spike SPK-cache (MIT); its 28 cases kee
   `message.model` equal to `<synthetic>`), and has a timestamp. `t_last` is the latest qualifying record **in file order**
   (a tie in time goes to the later record).
 - Tokens of a record: `cache_read_input_tokens` plus the two writes `cache_creation.ephemeral_5m_input_tokens` and
-  `ephemeral_1h_input_tokens`. A record without either split key (older shape) counts `cache_creation_input_tokens` as a 5m
-  write.
+  `ephemeral_1h_input_tokens`. Only a record whose `cache_creation` is absent, not an object, or an empty object (older shape)
+  counts `cache_creation_input_tokens` as a 5m write. A `cache_creation` object with any key is the split, even when neither key
+  is known (a bucket added by a newer CLI): the aggregate is ignored and the record has only its reads, so it is hidden
+  (`no_cache_tokens`) when it has none. This follows the spike's `cache_clock.py`, which familiar-vscode pins (cases
+  `split-object-with-only-unknown-keys-*`, `empty-split-object-uses-the-aggregate`).
 - `ttl`: both or only 5m written gives `5m`; only 1h written gives `1h`; a read-only record uses `promptCacheRequested`, else
   the nearest earlier qualifying record that wrote, else `5m`.
 - `remaining = ttl - max(0, host_now - t_last)`, in whole milliseconds. `minutes` is `remaining` in minutes rounded up.
@@ -111,7 +114,9 @@ code that is not in the table above; the reference has no size bound. Input up t
 
 The nesting limit is **not** a policy but a corpus rule (`parseAgents/nesting-at-the-limit-is-valid`, `.../nesting-beyond-the-limit-is-invalid-json`):
 256 nested arrays or objects are JSON, 257 are `invalid-json`, in every runner. A library's own stack limit (kotlinx stops at
-about 400, node has none) must never decide the answer, so a runner checks the depth itself.
+about 400, node has none) must never decide the answer, so a runner checks the depth itself. Depth is counted **on the text**:
+the number of `[` and `{` open at once outside strings, not the depth of the parsed value, so a deep value that a duplicate key
+discards still counts (`parseAgents/nesting-hidden-by-duplicate-key-is-invalid-json`).
 
 ## Running
 
