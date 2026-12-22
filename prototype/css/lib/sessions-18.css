@@ -1,1 +1,7 @@
 /* Lib styles sessions-18, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* sessions-18: the setup-gate card and the read-only page mirror (H-07). The mirror is plain monospace text in a bordered box, scrolls inside itself. */
+.fam-card__gate { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+.fam-card__mirror { margin: 0; padding: var(--fam-space-2); max-height: 40vh; overflow: auto; background: var(--fam-surface); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-s); font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); white-space: pre; }
+.fam-card__facts { margin: 0; display: grid; gap: var(--fam-space-2); }
+.fam-card__facts dt { color: var(--fam-fg-muted); font-size: var(--fam-text-sm); }
+.fam-card__facts dd { margin: 0; overflow-wrap: anywhere; }

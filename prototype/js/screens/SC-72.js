@@ -1,7 +1,7 @@
 (function (Fam) {
   'use strict';
   // SC-72 Attach a photo or screenshot: a simulated photo picker with 3 fake images. Tapping a photo attaches it and closes
-  // the sheet after an upload with progress and Cancel. No size limit (DEC-150): a big photo is uploaded, never refused. Resolves {path} (inside Familiar's cache
+  // the sheet after an upload with progress and Cancel. No size limit (DEC-150): a big photo is uploaded, never refused. Resolves {path, photo} (inside Familiar's cache
   // folder on the computer, never the project folder, US-103) to the composer, which adds it as an attachment chip.
   const h = Fam.h;
   const KIB = 1024;
@@ -61,7 +61,7 @@
           if (sent < photo.bytes) return;
           upload.cancel();
           upload = null;
-          ctx.close({ path: UPLOAD_DIR + photo.name });
+          ctx.close({ path: UPLOAD_DIR + photo.name, photo: { id: photo.id, name: photo.name, bytes: photo.bytes, width: photo.width, height: photo.height } });
         });
       }
 

@@ -70,6 +70,7 @@
     return {
       openFile: (e) => Fam.router.setSupport(FILE_SCREEN, fileParams(e)),
       openImage: (entry) => Fam.router.setSupport(IMAGE_SCREEN, fileParams(entry)),
+      openChatImage: (o) => Fam.router.setSupport(IMAGE_SCREEN, { chat: o.sessionId + ':' + o.n }),
       openLink: (url) => toast('This prototype does not open links: ' + Fam.text.safe(url)),
       openSession: (id) => Fam.router.go(Fam.router.link(SCREEN, { sessionId: id })),
       openLarge: () => toast('Large items open in the viewer on the computer.'),

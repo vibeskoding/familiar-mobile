@@ -1,1 +1,10 @@
 /* Lib styles system-20, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-20: images in the chat (H-04). The tile in a sent bubble is 56 dp thumbnail + name; the composer chip carries a 32 dp thumbnail. */
+.fam-tx-imgtiles { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); margin-bottom: var(--fam-space-2); }
+.fam-tx-imgtile { display: inline-flex; align-items: center; gap: var(--fam-space-2); min-height: 56px; max-width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fam-tx-imgtile__thumb { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: var(--fam-radius-sm, 4px); }
+.fam-tx-imgtile__name { min-width: 0; font-size: var(--fam-text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat02-imgchip { display: inline-flex; align-items: center; gap: var(--fam-space-1); max-width: 100%; min-height: var(--fam-touch); padding: 0 var(--fam-space-1) 0 var(--fam-space-2); background: var(--fam-surface); border-radius: var(--fam-radius-pill); font-size: var(--fam-text-xs); }
+.chat02-imgchip__thumb { flex: none; width: 32px; height: 32px; object-fit: cover; border-radius: var(--fam-radius-sm, 4px); }
+.chat02-imgchip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat02-imgchip__remove { display: inline-flex; align-items: center; justify-content: center; width: var(--fam-touch); height: var(--fam-touch); padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
