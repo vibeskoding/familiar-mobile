@@ -38,7 +38,7 @@ private fun optionalText(members: Map<String, DigestJson>, name: String): Option
     when (val value = members[name]) {
         null, DigestJson.Null -> OptionalText.Absent
         is Text -> OptionalText.Present(value.value)
-        else -> OptionalText.WrongType
+        is Bool, is Num, is Arr, is Obj -> OptionalText.WrongType
     }
 
 private fun OptionalText.orNull(): String? = (this as? OptionalText.Present)?.value

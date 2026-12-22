@@ -16,7 +16,7 @@ internal fun readOptions(raw: DigestJson?, index: Int): OptionsOutcome {
     val entries = when (raw) {
         null, DigestJson.Null -> emptyList()
         is Arr -> raw.items
-        else -> null
+        is Bool, is DigestJson.Num, is Text, is Obj -> null
     }
     return if (entries == null) {
         OptionsOutcome.Failed(dropped(index, "options", InvalidReason.Type))
