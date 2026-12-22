@@ -1,1 +1,84 @@
-/* Lib styles system-18, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-18: the decision digest rows (.dig-*): the card inside a reply and the body of SC-102. Tokens only; targets are --fam-touch high (48 px);
+   a button never clips its label (it wraps); recommended = filled accent AND the word "Recommended" (never colour alone). */
+.dig-card {
+  display: flex; flex-direction: column; gap: var(--fam-space-2); max-width: 720px; margin-block: var(--fam-space-2);
+  padding: var(--fam-space-3); background: var(--fam-surface); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md);
+}
+.dig-card__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--fam-space-2); }
+.dig-card__title { font-weight: 600; font-size: var(--fam-text-md); }
+.dig-card__sum { flex: 1 1 auto; min-width: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+.dig-rows { display: flex; flex-direction: column; }
+.dig-row { display: flex; flex-direction: column; gap: var(--fam-space-1); min-width: 0; padding-block: var(--fam-space-3); border-top: 1px solid var(--fam-border); }
+.dig-row:first-child { border-top: 0; }
+.dig-head { display: flex; align-items: baseline; gap: var(--fam-space-2); }
+.dig-id { font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); font-weight: 600; padding: 0 var(--fam-space-2); background: var(--fam-surface-2); border-radius: var(--fam-radius-sm); }
+.dig-age { margin-inline-start: auto; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); white-space: nowrap; }
+.dig-text { margin: 0; font-size: var(--fam-text-md); overflow-wrap: anywhere; white-space: pre-wrap; }
+.dig-text[data-clamped="true"] { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.dig-meta, .dig-hint, .dig-tag, .dig-state { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+.dig-tag { align-self: flex-start; padding: 0 var(--fam-space-2); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-pill); }
+.dig-state--warn { color: var(--fam-warning); }
+.dig-hid { font-family: var(--fam-font-mono); font-size: var(--fam-text-xs); padding: 0 var(--fam-space-1); color: var(--fam-fg); background: var(--fam-tint-waiting); border: 1px solid var(--fam-warning); border-radius: var(--fam-radius-sm); }
+.dig-link {
+  align-self: flex-start; min-height: var(--fam-touch); padding: 0 var(--fam-space-2); font: inherit; font-size: var(--fam-text-sm); color: var(--fam-accent);
+  background: transparent; border: 0; cursor: pointer; text-decoration: underline;
+}
+.dig-open { margin-inline-start: auto; }
+
+.dig-opts { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); }
+.dig-optwrap { position: relative; display: flex; max-width: 100%; }
+.dig-opt {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1) var(--fam-space-2); min-height: var(--fam-touch); max-width: 100%; padding: var(--fam-space-2) var(--fam-space-3);
+  font: inherit; font-size: var(--fam-text-md); text-align: start; color: var(--fam-fg); background: transparent; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md);
+  cursor: pointer; touch-action: manipulation; user-select: none; -webkit-touch-callout: none;
+}
+.dig-opt__label { min-width: 0; overflow-wrap: anywhere; }
+.dig-opt[data-recommended="true"] { color: var(--fam-on-accent); background: var(--fam-accent); border-color: var(--fam-accent); }
+.dig-rec { font-size: var(--fam-text-xs); font-weight: 600; text-transform: none; }
+.dig-review { display: inline-flex; align-items: center; gap: var(--fam-space-1); width: 100%; font-size: var(--fam-text-xs); opacity: 0.85; }
+.dig-opt[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.dig-opt--other { border-style: dashed; }
+.dig-opt--unsafe { flex-direction: column; align-items: flex-start; border-style: dotted; cursor: default; user-select: text; }
+.dig-opt__note { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+.dig-opt:focus-visible, .dig-btn:focus-visible, .dig-link:focus-visible, .dig-line:focus-visible, .dig-newbar:focus-visible, .dig-sechead--toggle:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+
+/* The press preview: the exact string above the pressed button. It never takes a pointer event. */
+.dig-preview {
+  position: absolute; inset-block-end: calc(100% + var(--fam-space-1)); inset-inline-start: 0; z-index: var(--fam-z-sticky); display: flex; flex-direction: column; gap: 2px;
+  width: max-content; max-width: min(20rem, 80vw); padding: var(--fam-space-2) var(--fam-space-3); color: var(--fam-fg); background: var(--fam-surface-raised);
+  border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); box-shadow: var(--fam-elevation-2); pointer-events: none;
+}
+.dig-preview[hidden] { display: none; }
+.dig-preview__mode { font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
+.dig-preview__text { font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.dig-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); }
+.dig-btn {
+  min-height: var(--fam-touch); padding: 0 var(--fam-space-4); font: inherit; font-size: var(--fam-text-md); color: var(--fam-fg); background: var(--fam-surface-2);
+  border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); cursor: pointer;
+}
+.dig-line {
+  display: flex; align-items: center; gap: var(--fam-space-2); width: 100%; min-height: var(--fam-touch); padding: 0 var(--fam-space-1); font: inherit; font-size: var(--fam-text-sm);
+  text-align: start; color: var(--fam-fg-muted); background: transparent; border: 0; cursor: pointer;
+}
+.dig-line__id { font-family: var(--fam-font-mono); }
+.dig-line__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.dig-gate, .dig-note { display: flex; align-items: flex-start; gap: var(--fam-space-2); margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+.dig-gate svg, .dig-note svg { flex: none; margin-block-start: 2px; }
+.dig-hint--once { padding-inline: var(--fam-space-1); }
+
+/* The sheet body. */
+.dig-sheet { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+.dig-summary { margin: 0; font-size: var(--fam-text-md); color: var(--fam-fg-muted); }
+.dig-gates { display: flex; flex-direction: column; gap: var(--fam-space-1); }
+.dig-newslot { position: sticky; inset-block-end: var(--fam-space-2); z-index: var(--fam-z-sticky); height: 0; overflow: visible; }
+.dig-newbar {
+  position: absolute; inset-block-end: 0; inset-inline: 0; box-shadow: var(--fam-elevation-2);
+  min-height: var(--fam-touch); font: inherit; font-size: var(--fam-text-md); font-weight: 600; color: var(--fam-on-accent); background: var(--fam-accent); border: 0; border-radius: var(--fam-radius-md); cursor: pointer;
+}
+.dig-newbar[hidden], .dig-empty[hidden], .dig-section[hidden], .dig-seclist[hidden] { display: none; }
+.dig-sections { display: flex; flex-direction: column; gap: var(--fam-space-4); }
+.dig-section { display: flex; flex-direction: column; gap: var(--fam-space-1); }
+.dig-sechead { display: flex; align-items: center; justify-content: space-between; margin: 0; font-size: var(--fam-text-md); font-weight: 600; }
+.dig-sechead--toggle { min-height: var(--fam-touch); padding: 0; font: inherit; font-weight: 600; color: var(--fam-fg); background: transparent; border: 0; cursor: pointer; }
+.dig-seclist { display: flex; flex-direction: column; }

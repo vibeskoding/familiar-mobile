@@ -42,19 +42,21 @@
   const QUEUE_PLACEHOLDER = 'Queue a message…';
   const SHELL_PLACEHOLDER = 'Command to run…';
   const SHELL_QUEUE_PLACEHOLDER = 'Command to run when the turn ends…';
+  const SHELL_PUT_REFUSAL = 'Leave shell mode to put this in the box.';
   const BANG_HINT = 'A message cannot start with "!". To run a command, use Shell command in the + menu.';
   const SHELL_QUEUE_PREFIX = '$ ';
   const FIELD_MAX_VIEW_RATIO = 0.4;
   const FIELD_MIN_PX = 48; // never below one line with its padding, also with the phone keyboard open
   const CLOCK_TICK_MS = 60000;
   const MS_PER_MINUTE = 60000;
+  const DIGEST_COUNT_MAX = 99;
   const DEFAULT_MODEL = 'Sonnet 5.5';
   const DEFAULT_EFFORT = 'Medium';
   // The agents chip never overflows (addendum Y): the live agent count is always visible.
-  const FOOTER_OVERFLOW_ORDER = ['clock', 'model', 'ring', 'slash'];
+  const FOOTER_OVERFLOW_ORDER = ['clock', 'model', 'ring', 'digest', 'slash'];
   // What gives way, in order, when the footer is too narrow: the ring percentage, then the items that move into the ⋮ menu,
   // the mode word before "/". Anything that still fits afterwards comes back (layoutFooter).
-  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'slash'];
+  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'digest', 'slash'];
   // Addendum AB (#59): labels (the mode name, the word "agents") show from Fam.config.breakpoints.expanded (840 dp); values (ring %, clock, model) whenever they fit.
   const FUZZY = { match: 1, consecutive: 5, boundary: 8, basename: 10, gapCap: 3, lengthPenalty: 0.01 };
   const WORD_BOUNDARY = '/._- ';
@@ -260,6 +262,7 @@
     const ring = footerButton([ringGlyph.el, ringPercent], 'Context', 'chat02-btn--ring');
     ring.setAttribute('aria-haspopup', 'dialog');
     const agents = h('button', { class: 'chat02-chip chat02-agents', type: 'button', hidden: true });
+    const digest = h('button', { class: 'chat02-chip chat02-digest', type: 'button', hidden: true, aria: { haspopup: 'dialog' } });
     const model = h('button', { class: 'chat02-chip chat02-model', type: 'button' });
     const more = footerButton(Fam.icon('kebab-vertical'), 'More composer options', 'chat02-btn--more');
     more.hidden = true;
@@ -269,12 +272,12 @@
     const stop = footerButton(h('span', { class: 'chat02-stopglyph', 'aria-hidden': 'true' }), 'Stop this turn', 'chat02-btn--stop');
     stop.hidden = true;
     const send = footerButton(Fam.icon('send'), 'Send', 'chat02-btn--send');
-    const footer = h('div', { class: 'chat02-footer' }, plus, slash, ring, agents, model, more, h('span', { class: 'chat02-spacer' }), clock, modeBtn, stop, send);
+    const footer = h('div', { class: 'chat02-footer' }, plus, slash, ring, agents, digest, model, more, h('span', { class: 'chat02-spacer' }), clock, modeBtn, stop, send);
     const box = h('div', { class: 'chat02-box' }, context, shellBar, field, hint, shellNote, footer);
     const readOnlyAction = h('button', { class: 'chat02-readonly__action', type: 'button', hidden: true });
     const readOnly = h('div', { class: 'chat02-readonly', tabindex: '-1', hidden: true }, Fam.icon('eye', { size: 16 }), h('span', { class: 'chat02-readonly__text' }), readOnlyAction);
     const root = h('div', { class: 'chat02', dataset: { mode: 'normal' } }, queueList, box, readOnly);
-    return { root, queueList, context, field, hint, shellNote, shellChip, shellOn, shellBar, footer, plus, slash, ring, ringGlyph, ringPercent, agents, model, more, clock, modeBtn, stop, send, box, readOnly, readOnlyAction };
+    return { root, queueList, context, field, hint, shellNote, shellChip, shellOn, shellBar, footer, plus, slash, ring, ringGlyph, ringPercent, agents, digest, model, more, clock, modeBtn, stop, send, box, readOnly, readOnlyAction };
   }
 
   function labelButton(btn, label) {
@@ -356,7 +359,7 @@
       if (!head || cfg.isBlocked()) return;
       Fam.store.removeById(cfg.path, head.id);
       ctx.announce('Sending a queued message.', 'polite');
-      cfg.deliver(head.text, Boolean(head.shell));
+      cfg.deliver(head.text, Boolean(head.shell), head.digest);
     }
 
     /** Call on every working edge: pause the flush while working, schedule the next one when idle. */
@@ -575,6 +578,7 @@
 
     const openModelSheet = () => openOverlayFrom('SC-23', view.model);
     const openAgentsSheet = () => openOverlayFrom('SC-85', view.agents);
+    const openDigestSheet = () => openOverlayFrom('SC-102', view.digest);
     const openContextPopover = () => openOverlayFrom('SC-88', view.ring);
 
     async function openModeSheet() {
@@ -644,6 +648,25 @@
       layoutFooter();
     }
 
+    /**
+     * The decision digest chip (system-17): glyph and count ("3", "99+" above 99), the word from 840 dp ("3 waiting"); a 7 px dot while a question waits;
+     * quiet (muted, "2 decided") while only unseen decisions stand; hidden at 0 and 0. Opens SC-102.
+     */
+    function renderDigest() {
+      const info = Fam.lib.system.digest.chip(sessionId);
+      view.digest.hidden = !info.show;
+      view.more.dataset.dot = String(info.waiting > 0 && moved.has('digest'));
+      if (!info.show) { layoutFooter(); return; }
+      const count = info.quiet ? info.decided : info.waiting;
+      view.digest.dataset.quiet = String(info.quiet);
+      view.digest.dataset.labeled = String(labelsShown());
+      Fam.clear(view.digest);
+      view.digest.append(Fam.icon('checklist', { size: 14 }), chipText('chat02-digest__count', count > DIGEST_COUNT_MAX ? DIGEST_COUNT_MAX + '+' : String(count)),
+        chipText('chat02-digest__word', info.quiet ? 'decided' : 'waiting'), info.quiet ? null : h('span', { class: 'chat02-digest__dot', 'aria-hidden': 'true' }));
+      view.digest.setAttribute('aria-label', info.quiet ? plural(info.decided, 'decision') + ' decided. Open the list' : plural(info.waiting, 'decision') + ' waiting. Open the list');
+      layoutFooter();
+    }
+
     /** The clock chip ("4m"). Its width changes with the text and its presence, so the footer is measured again then. */
     function renderClock() {
       const since = sessionNow().workingSince;
@@ -674,7 +697,7 @@
     // -- priority overflow. Values show whenever they fit (addendum T4, #59); when the footer is wider than its box the
     // DEGRADE_STEPS give way one by one until it fits, then each step is tried again in the same order and kept
     // if it still fits (so a wide model chip does not take the clock with it). At most 2 * DEGRADE_STEPS.length measures.
-    const movable = { clock: view.clock, model: view.model, ring: view.ring, slash: view.slash };
+    const movable = { clock: view.clock, model: view.model, ring: view.ring, digest: view.digest, slash: view.slash };
     const moved = new Set();
 
     const stepPresent = (step) => (step === 'percent' ? true : step === 'mode' ? labelsShown() : !movable[step].hidden);
@@ -685,6 +708,7 @@
       else if (on) { movable[step].dataset.overflow = 'true'; moved.add(step); }
       else { delete movable[step].dataset.overflow; moved.delete(step); }
       view.more.hidden = moved.size === 0;
+      view.more.dataset.dot = String(moved.has('digest') && Fam.lib.system.digest.chip(sessionId).waiting > 0);
     }
 
     /** Measures once per task however many chips changed: every render asks, one microtask answers. */
@@ -716,11 +740,17 @@
       });
     }
 
+    function digestMenuLabel() {
+      const info = Fam.lib.system.digest.chip(sessionId);
+      return 'Decisions' + (info.waiting ? ' \u00b7 ' + info.waiting + ' waiting' : '');
+    }
+
     function openMoreMenu() {
       const labels = {
         clock: { label: view.clock.title, icon: 'clockface', onClick: openAgentsSheet },
         model: { label: 'Model: ' + modelName() + ' · ' + effortName(), icon: 'hubot', onClick: openModelSheet },
         ring: { label: Fam.lib.chat.context.describe(contextInfo()), icon: 'dashboard', onClick: openContextPopover },
+        digest: { label: digestMenuLabel(), icon: 'checklist', onClick: openDigestSheet },
         slash: { label: 'Commands', icon: 'symbol-namespace', onClick: () => openPicker('/', null) },
       };
       Fam.ui.menu({ anchor: view.more, title: 'More', items: FOOTER_OVERFLOW_ORDER.filter((k) => moved.has(k)).map((k) => labels[k]) });
@@ -732,12 +762,12 @@
       listEl: view.queueList,
       isReadOnly: () => state.mode === 'readonly',
       isBlocked: () => isWorking() || state.mode === 'readonly',
-      deliver: (text, shell) => deliver(text, true, shell),
+      deliver: (text, shell, digest) => deliver(text, true, shell, digest),
     });
 
     /** Sends through onSend. Nothing compacts first: the CLI compacts at the start of a turn by itself (SPK-43). */
-    function deliver(text, fromQueue, shell) {
-      const meta = { offline: state.mode === 'offline', fromQueue, shell: Boolean(shell) };
+    function deliver(text, fromQueue, shell, digest) {
+      const meta = { offline: state.mode === 'offline', fromQueue, shell: Boolean(shell), digest: digest || null };
       const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
       if (actions && typeof actions.touch === 'function') actions.touch(sessionId); // a send cancels a pending removal
       opts.onSend(text, meta);
@@ -900,15 +930,19 @@
       scope.listen(view.slash, 'click', () => openPicker('/', null));
       scope.listen(view.model, 'click', openModelSheet);
       scope.listen(view.agents, 'click', openAgentsSheet);
+      scope.listen(view.digest, 'click', openDigestSheet);
       scope.listen(view.more, 'click', openMoreMenu);
       scope.listen(view.ring, 'click', openContextPopover);
       scope.subscribe('context.' + sessionId, renderRing);
-      scope.onDispose(Fam.layout.subscribe(() => { renderModeButton(); renderRing(); renderAgents(); }));
+      scope.onDispose(Fam.layout.subscribe(() => { renderModeButton(); renderRing(); renderAgents(); renderDigest(); }));
       scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { field.value = value || ''; state.lastValue = field.value; syncControls(); } });
       scope.subscribe(paths.queue, () => { queue.render(); syncControls(); });
       scope.subscribe(paths.meta, renderModeButton);
       scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); });
       scope.subscribe('agents.' + sessionId, renderAgents);
+      scope.subscribe('transcripts.' + sessionId, renderDigest);
+      scope.subscribe('ui.digest.seen.' + sessionId, renderDigest);
+      scope.on('chat:composer:put', (event) => { if (event && event.sessionId === sessionId && !view.box.hidden) event.result = putDraft(event.text); });
       scope.subscribe(paths.meta, renderModel);
       scope.every(CLOCK_TICK_MS, renderClock);
       scope.subscribe(paths.context, renderContext);
@@ -935,6 +969,19 @@
       if (!state.shell && !field.value.trim() && sanitize(text).trimStart().startsWith(shellLib().LEAD)) return false;
       editor.insertAtCaret(text);
       return true;
+    }
+
+    /**
+     * Decision digest hand-off (system-17): puts text at the end of the box after a blank line when a draft exists, never replacing it, and focuses the
+     * field. Refused in Shell state and read-only (no box). Returns {ok, reason?}. Nothing is sent.
+     */
+    function putDraft(text) {
+      if (state.mode === 'readonly') return { ok: false, reason: READ_ONLY_FALLBACK };
+      if (state.shell) return { ok: false, reason: SHELL_PUT_REFUSAL };
+      const before = field.value;
+      const gap = !before.trim() ? '' : (before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n'));
+      editor.replaceRange(before.trim() ? before.length : 0, before.length, gap + sanitize(text)); // a whitespace-only draft is empty: replaced, so the box holds exactly the text
+      return { ok: true };
     }
 
     /** Puts one line of text in an empty box (caret at the end) and never sends it. A draft in progress is kept: returns false. */
@@ -980,6 +1027,7 @@
     setReadOnlyReason();
     renderModel();
     renderAgents();
+    renderDigest();
     renderModeButton();
     renderRing();
     renderContext();
