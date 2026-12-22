@@ -1,6 +1,6 @@
 # 04 Epic catalogue: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-187, DEC-138..DEC-149; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-187, DEC-138..DEC-150; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
 their acceptance criteria live in `05-stories.md` (owner `plan-pm`), grouped by the epic IDs below. Milestones,
 their scope, demo tests and dates: `03-milestones.md`. Architecture and
 the single budget table: `02-architecture.md` §12. Spikes and RAID: `06-spikes-raid.md` (SPK-nn). Decisions and the
@@ -15,14 +15,14 @@ is never reopened.
 |---|---|---|---|---|
 | M0 Foundation and spikes | 3: E-01, E-02, E-19 | 16.75 – 43 (30.3) | 10.75 (15 gate spikes) | 27.5 – 53.75 (41.05) |
 | M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 70.5 – 170 (120.95) | 7.25 (14 spikes) | 77.75 – 177.25 (128.2) |
-| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 36.75 – 97.5 (67.65) | 8.25 (17 spikes) | 45 – 105.75 (75.9) |
+| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 37 – 98 (68.05) | 8.25 (17 spikes) | 45.25 – 106.25 (76.3) |
 | M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 11.25 – 28.5 (20.1) | 3.75 (7 spikes) | 15 – 32.25 (23.85) |
 | M4 | 1: E-34 | top-down placeholder 25 – 45, **not summed** (§5, E-34) | — | — |
 | Later | 5: E-32, E-33, E-35, E-40, E-41 | 5.5 – 13 (9.3) without E-35 (placeholder 6 – 10, not summed) | — | 5.5 – 13 (9.3) |
-| **Total M0-M3** | 38 | | 30 (53 spikes) | **165.25 – 369 (269)** cumulative |
+| **Total M0-M3** | 38 | | 30 (53 spikes) | **165.5 – 369.5 (269.4)** cumulative |
 
-Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.25 / 169.25 / 231 · M2 150.25 / 245.15 / 336.75 ·
-M3 165.25 / 269 / 369. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
+Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.25 / 169.25 / 231 · M2 150.5 / 245.55 / 337.25 ·
+M3 165.5 / 269.4 / 369.5. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
 the owner sets the milestone dates at M0 exit (deferred item OB-01). Overhead (§6) is outside these sums; its
 owner-attention part is added as calendar days (§2.1).
 
@@ -56,8 +56,8 @@ between forecasts; only T does.
 | Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 169.25 ÷ (27 − 2.0) ≈ 6.8 | Computed | If T_M0 > 6.8, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
 
 Forecast (slow / mid / fast T gives the slow / forecast / fast date): M0 2027-03-09 / 2027-02-09 / 2027-01-19 ·
-M1 2027-11-15 / 2027-07-05 / 2027-04-05 · M2 2028-04-12 / 2027-09-28 / 2027-05-17 · M3 2028-06-05 / 2027-11-02 /
-2027-06-08. The sizes of the 24 stories added on 2026-12-22 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
+M1 2027-11-15 / 2027-07-05 / 2027-04-05 · M2 2028-04-12 / 2027-09-29 / 2027-05-18 · M3 2028-06-05 / 2027-11-03 /
+2027-06-08. The sizes of the 25 stories added on 2026-12-22 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
 
 **Re-baseline at M0 exit (tech lead, from the accepted-unit log):**
 1. T_M0 = Σ mid sizes of accepted M0 units ÷ working days elapsed in M0. Spikes count at their **recorded effort**,
@@ -106,7 +106,7 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-39 | Chat, composer and explorer extras | M2 | 7 | E-07, E-08, E-11, E-14, E-20; SPK-41, SPK-42, SPK-46, SPK-48, SPK-49 | 11.25 – 27 (19.2) |
 | E-42 | Agents, context and workflow visibility | M2 | 9 | E-07, E-08, E-39 (US-032, TE-176); SPK-43, SPK-44, SPK-45 | 2 – 6 (4) |
 | E-36 | Adaptive layouts: supporting panes, fold postures, keyboard and mouse extras | M2 | 8 | E-01 (TE-154, TE-156..TE-158), E-02 (TE-155), E-43, every M1 UI epic; SPK-39, SPK-47 | 4.5 – 13.5 (9) |
-| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53 | 6.5 – 16 (11.6) |
+| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53 | 6.75 – 16.5 (12) |
 | E-27 | Public Android distribution | M3 | 1 | E-16, E-17; SPK-29, SPK-31, SPK-32 | 2.25 – 6 (4.2) |
 | E-28 | Compliance and OSS governance | M3 | 2 | E-17, E-27 | 1.5 – 3.5 (2.6) |
 | E-26 | Accessibility and internationalisation audit | M3 | 3 | all M1/M2 UI epics | 1 – 3 (2) |
@@ -597,7 +597,7 @@ DEC-87; SPK-41), US-143 and US-144 (setup, usage and status in the command menu,
 | TE-137 | Archive listing (zip, tar, gz) with entry-name sanitising and bomb caps (moved from TE-112) | Zip-slip and bomb fixtures refused | U | M | US-070 |
 | TE-173 | Command registry (DEC-107): sections, the session's slash commands, icons from TE-165, enabled state from the capability set; one registry for `/`, `/` typed at the start, Ctrl/Cmd+K in the message box and the composer ⋮ | Every entry point lists the same entries; a missing capability disables its row with a reason (TN); no registry entry sends a prompt (S check) | U, C | M | US-032 |
 | TE-174 | Setup reader and writer (DEC-108, DEC-129..DEC-131, DEC-134, DEC-135): reads from files, `claude plugin list --json`, `claude mcp get/list`, init fields, the helper TE-177 and the warm session; controls: MCP enable/disable/reconnect through `/mcp` (state in the CLI's `~/.claude.json`, fallback `disabledMcpjsonServers`), plugin `--scope local`, output style ("this project (local)"; `--settings` for phone-started sessions), sandbox `sandbox.enabled` in the project's local settings, shown only when a capability probe finds bubblewrap, socat and an AppArmor profile that allows them (else hidden), settings-file edit through E-20; no per-hook switch, no MCP tool count, no Workflows switch; secret-shaped values never fetched | On the fake host each control changes exactly the expected entry and the reverse action restores it (for MCP the reverse `/mcp enable`, since the TE-28 backup does not cover `~/.claude.json`); hooks show no switch and Familiar's row shows the lock (TN); no permission-rule write path exists (S); TE-11 records no credential path; the warm session ends ≤ 5 min after the last read with 0 leftover (TE-132); `/mcp enable` through the warm session is tested here (an assumption in SPK-46); a host without bubblewrap, socat or the AppArmor allowance shows no sandbox switch (TN) and one with them shows it (TP) | U, I, S | M | US-143, US-150 |
-| TE-179 | Side-question route (DEC-142, after SPK-48): `/btw <question>` typed as plain text through the composer's raw-text path, the answer read from the source SPK-48 found, kept in memory only (`ui.btw.<session>`), one question in flight per session, 1 to 2,000 characters | After 20 questions on the fake host the session transcript is byte-identical (TN); text that starts with `/btw ` is never sent to the conversation or queued, a message that is only "btw" is sent normally (TN, TP); 1 and 2,000 characters accepted, 0 and 2,001 refused; a second question while one is open is refused as busy; nothing written to disk (S) | U, I, S | S | US-151 |
+| TE-179 | Side-question route (DEC-142, after SPK-48): `/btw <question>` typed as plain text through the composer's raw-text path, the answer read from the source SPK-48 found, kept in memory only (`ui.btw.<session>`), one question in flight per session, no upper bound on its length (owner rule of 2026-12-22) | After 20 questions on the fake host the session transcript is byte-identical (TN); text that starts with `/btw ` is never sent to the conversation or queued, a message that is only "btw" is sent normally (TN, TP); an empty question refused, a 5,000-character question accepted; a second question while one is open is refused as busy; nothing written to disk (S) | U, I, S | S | US-151 |
 | TE-180 | Add-folder route (DEC-140, after SPK-49): `/add-dir <absolute path>` typed into the live session; the "Add directory to workspace" prompt answered "Yes, for this session" by label through TE-176, never the remembering option; the folder list read back from the transcript's folder records | On the fake host the user, project and local settings files are byte-identical before and after (TN); a shifted option order still picks the session-only option (TP); a screen with a permission or question dialog gets no key (TN); the root and an already added folder are refused; 0 leftover processes; `secure-code-review` | U, I, S | M | US-152 |
 | TE-181 | Code theme data and gate (DEC-139, DEC-85): 16 families and 40 variants reduced to the `code` token roles; "follow app light and dark" picks a family's first variant of the app's mode; a contrast rule lifts a role below 4.5:1 on the theme's background and records the change; a licence record per family (`license-compliance`, MIT, BSD or Apache-2.0 only) and NOTICE entries | All 40 variants reach 4.5:1 on every role in both app modes (TP); a seeded 4.4:1 role fails the build (TN); a seeded family with a non-allowed licence fails CI (TN); a single-mode family keeps its mode when following the app | U, S | M | US-153 |
 | TE-176 | Guarded PTY driver core and conversation flows (DEC-127): a screen model of the CLI's modal menus, option choice by label only, version gate against a known-good set built from recorded screens, refusal while a permission or question dialog shows, degrade to hidden; flows for rewind (conversation, code, both), fork from an older message and edit and resend | Recorded-screen tests from the SPK-41 runs: every flow picks the right option 20/20; a shifted option order still picks by label (TP); a screen with a permission dialog or an unknown version ⇒ no key sent (TN); 0 leftover processes; `secure-code-review` | U, I, S | L | P |
@@ -739,10 +739,10 @@ LS-12, LS-16, LS-23, LS-26, LS-29, LS-30, LS-31. Stories: US-125 (project, compu
 | TE-175 | Tabletop linked viewports for screens without a dock (DEC-112, after SPK-47): one scroll state drives an upper and a lower viewport split at the fold | TE-155 tabletop goldens of Explorer, Settings, Computers and a viewer show content in both halves with no row lost or repeated at the fold; TalkBack reads each row once in order | C, E | M | P |
 | TE-148 | Keyboard shortcuts list (Ctrl+/ and Meta+/ via `onProvideKeyboardShortcuts`; LS-23), mouse extras (Ctrl+wheel zoom), in-app drag of a file into the composer as `@path` (LS-29); shortcuts never approve (LS-24) | Each shortcut and pointer action works on the tablet profile; the shortcut list shows no approve action | E, S | S | US-126, US-138 |
 
-### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 6.5 – 16 d)
+### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 6.75 – 16.5 d)
 Goal: one mental model across both products (principle P7): the gaps between this plan and the extension's 2.0 chat panel
 that the parity diff of 2026-12-22 marked adopt or adapt (G-01..G-18, G-10 unused). Built after E-36 and E-42 because it
-extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-174 (US-174, the composer's `!` shell mode, is an owner requirement of 2026-12-22 that the
+extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-175 (US-174, the composer's `!` shell mode, and US-175, detach with `/exit`, are owner requirements of 2026-12-22 that the
 extension adopted first; it is not one of the parity diff's G-items).
 The size classes are the product designer's and are not yet verified by the tech lead (IS-06). Three items depend on something
 outside the epic: US-159 waits for SPK-50 (multi-attach, DEC-147) and uses SPK-53 (who holds a session, shared with

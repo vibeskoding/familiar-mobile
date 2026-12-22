@@ -6,7 +6,6 @@
   const ui = Fam.ui;
   const sys = () => Fam.lib.system;
 
-  const MAX_ADDRESSES = 5;
   const HOOK_LATEST_VERSION = 3;
   const REPLACE_RECONNECT_MS = 1500;
   const RETRY_LOADING_MS = 1000;
@@ -171,7 +170,7 @@
     const addresses = computer.addresses || [];
     return section('Addresses',
       h('ul', { class: 'sc38-addresses', 'aria-label': 'Addresses, tried in this order' }, addresses.map((a, i) => addressRow(computer, info, a, i))),
-      note(addresses.length + ' of ' + MAX_ADDRESSES + ', tried in this order'));
+      note(addresses.length + ' ' + (addresses.length === 1 ? 'address' : 'addresses') + ', tried in this order'));
   }
 
   function identityCompare(computer) {

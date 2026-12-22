@@ -109,7 +109,7 @@
     return { sessions: pool.filter((s) => parts.has(L.keyOf(s))), parts };
   }
 
-  const queryLength = (query) => L.clampQuery(query).trim().length;
+  const queryLength = (query) => L.queryText(query).trim().length;
   const searchesMessages = (ui) => ui.scope === 'messages' && queryLength(ui.query) >= MIN_MESSAGE_QUERY_CHARS;
 
   // The parsed messages of one transcript are kept while the transcript array is the same object.
@@ -235,7 +235,7 @@
 
   function focusSearch(q) {
     const next = { focusSearch: readUi().focusSearch + 1 };
-    if (q !== undefined) next.query = L.clampQuery(q);
+    if (q !== undefined) next.query = L.queryText(q);
     setUi(next);
   }
 
@@ -340,7 +340,7 @@
   function buildSearch(onInput, onEscape) {
     const input = h('input', {
       type: 'search', class: 'fam-sb__input', placeholder: 'Search sessions', 'aria-label': 'Search sessions',
-      maxlength: String(L.MAX_QUERY_CHARS), autocomplete: 'off', spellcheck: 'false',
+      autocomplete: 'off', spellcheck: 'false',
       on: {
         input: () => onInput(input.value),
         keydown: (e) => { if (e.key === 'Escape' && input.value) { e.stopPropagation(); onEscape(); } },
@@ -398,7 +398,7 @@
     const modeRoot = () => host.closest('[data-sidebar-mode]');
     const mode = () => (modeRoot() ? modeRoot().dataset.sidebarMode : fallbackMode);
 
-    const search = buildSearch((q) => setUi({ query: L.clampQuery(q) }), () => setUi({ query: '' }));
+    const search = buildSearch((q) => setUi({ query: L.queryText(q) }), () => setUi({ query: '' }));
     const chip = h('button', { type: 'button', class: 'fam-sb__chip', 'aria-haspopup': 'menu', on: { click: () => openComputerMenu() } });
     const scopeSeg = Fam.ui.segmented({ items: SCOPES, value: ui.scope, label: 'Search in', onChange: (v) => setUi({ scope: v }) });
     const scopeRow = h('div', { class: 'fam-sb__scope', hidden: true }, scopeSeg);

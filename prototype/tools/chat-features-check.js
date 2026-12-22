@@ -51,7 +51,7 @@ eq(parse('btw hello'), null, 'no slash');
 eq(parse('say /btw hello'), null, 'must start the text');
 eq(parse(''), null, 'empty');
 eq(parse(null), null, 'null');
-eq(sideQuestion.MAX_CHARS, 2000, 'question limit');
+eq(sideQuestion.MAX_CHARS, undefined, 'no question length limit (DEC-150)');
 eq(sideQuestion.SHOWN_EARLIER, 5, 'earlier questions shown');
 eq(sideQuestion.KEEP, 20, 'exchanges kept');
 

@@ -10,6 +10,9 @@
  *                                            private clock scope that interrupt() cancels; scripts pass api.at.
  *                                            A step after interrupt (session no longer working or waiting) is skipped.
  *   turns.resend(sessionId, entryId)         retry a user bubble whose send state is 'failed'.
+ *   turns.cancelSend(sessionId, entryId)     stop a chunked send in progress: the bubble becomes "Not sent" with Retry, the text is kept.
+ *                                            A message of any size is sent (DEC-150); above PROGRESS_FROM_BYTES it is written to the
+ *                                            terminal in CHUNK_BYTES chunks and the bubble shows `sendProgress` (0..1) and Cancel.
  *   turns.compact(sessionId, {auto}) -> Promise<{ok, reason?, before?, after?}>   T3: a ~4 s compaction turn ("compacting conversation",
  *                                            tokens falling to ~11 % of the window), then a `compaction` transcript entry
  *                                            {before, after, auto, summary}, context set to `after`. Refused while the session
@@ -28,6 +31,9 @@
   Fam.lib.chat = Fam.lib.chat || {};
 
   const SENT_DELAY_MS = 400;
+  const CHUNK_BYTES = 65536;
+  const PROGRESS_FROM_BYTES = 262144;
+  const CHUNK_MS = 100;
   const THINK_MS = 1500;
   const READ_MS = 3000;
   const REPLY_MS = 6000;
@@ -163,13 +169,46 @@
     ]);
   }
 
+  function replyTo(sessionId) {
+    const scenario = SCENARIOS[sessionId];
+    if (!scenario) { defaultReply(sessionId); return; }
+    scenario.reset(sessionId);
+    run(sessionId, scenario.steps());
+  }
+
+  const chunking = new Map();
+  const entryOf = (sessionId, entryId) => (Fam.store.get(pathOf(sessionId)) || []).find((e) => e.id === entryId);
+  const utf8Length = (text) => new TextEncoder().encode(text).length;
+
+  // A very large message goes to the terminal in chunks, with progress and Cancel; it is never refused. O(bytes) once.
+  function deliverChunked(sessionId, entryId, chunks) {
+    const scope = Fam.clock.scope();
+    chunking.set(entryId, scope);
+    patchEntry(sessionId, entryId, { sendProgress: 0 });
+    for (let i = 1; i <= chunks; i += 1) scope.after(i * CHUNK_MS, () => patchEntry(sessionId, entryId, { sendProgress: i / chunks }));
+    scope.after(chunks * CHUNK_MS + SENT_DELAY_MS, () => {
+      chunking.delete(entryId);
+      patchEntry(sessionId, entryId, { send: 'sent', sendProgress: null });
+      replyTo(sessionId);
+    });
+  }
+
+  function cancelSend(sessionId, entryId) {
+    const scope = chunking.get(entryId);
+    if (!scope) return false;
+    scope.cancelAll();
+    chunking.delete(entryId);
+    patchEntry(sessionId, entryId, { send: 'failed', sendProgress: null });
+    return true;
+  }
+
   function deliver(sessionId, entryId) {
+    const entry = entryOf(sessionId, entryId);
+    const bytes = entry ? utf8Length(String(entry.text || '')) : 0;
+    if (bytes > PROGRESS_FROM_BYTES) { deliverChunked(sessionId, entryId, Math.ceil(bytes / CHUNK_BYTES)); return; }
     Fam.clock.after(SENT_DELAY_MS, () => {
       patchEntry(sessionId, entryId, { send: 'sent' });
-      const scenario = SCENARIOS[sessionId];
-      if (!scenario) { defaultReply(sessionId); return; }
-      scenario.reset(sessionId);
-      run(sessionId, scenario.steps());
+      replyTo(sessionId);
     });
   }
 
@@ -347,5 +386,5 @@
 
   Fam.bus.on('app:reset', () => active.clear());
 
-  Fam.lib.chat.turns = { send, resend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+  Fam.lib.chat.turns = { send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

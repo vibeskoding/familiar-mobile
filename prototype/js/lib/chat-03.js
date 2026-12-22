@@ -29,6 +29,8 @@
   const ANSWER_ICON = Object.freeze({ allow: 'check', deny: 'circle-slash', answer: 'comment', approve: 'check', keepPlanning: 'comment', skip: 'circle-slash' });
   const TITLE_KEY = 'data-card-title';
   const APPROVAL_CAP = 10000;
+  const LOG_REASON_CHARS = 1024; // the log copy of a deny reason only (DEC-150, L-13): the full text always goes to the session
+  const ELLIPSIS = '\u2026';
   const SHOW_LATER_PATH = 'ui.showLater';
   const RULE_SCOPE = 'This session only';
   // A command is saved as a rule only when it is one plain command: no chaining, pipes, redirects or substitution.
@@ -224,13 +226,20 @@
     Fam.store.patchById('sessions', card.sessionId, Object.assign({ waitingFor: null, status: null }, patch));
   }
 
+  /** The log copy of a free-text reason: cut with a visible ellipsis above LOG_REASON_CHARS code points; the sent answer is never cut. O(n). */
+  function logCopy(reason) {
+    if (!reason) return null;
+    const chars = Array.from(String(reason));
+    return chars.length <= LOG_REASON_CHARS ? String(reason) : chars.slice(0, LOG_REASON_CHARS - 1).join('') + ELLIPSIS;
+  }
+
   function recordHistory(card, answer) {
     const permission = card.kind === KIND.PERMISSION;
     Fam.store.append('approvals', {
       id: Fam.id('approval'), cardId: card.id, sessionId: card.sessionId, computerId: (sessionOf(card) || {}).computerId,
       decision: HISTORY_DECISION[answer.decision], tool: permission ? card.tool : card.kind,
       input: permission ? card.input : (answer.label || card.title || card.question || ''), at: answer.at,
-      reason: answer.reason || null, via: answer.via,
+      reason: logCopy(answer.reason), via: answer.via,
     });
     Fam.store.update('approvals', (list) => (list.length > APPROVAL_CAP ? list.slice(list.length - APPROVAL_CAP) : list));
   }
@@ -551,7 +560,7 @@
   }
 
   chat.cards = Object.freeze({
-    STATUS, KIND, DECISION, VIA, VARIANT, INLINE_MAX_LINES, APPROVAL_CAP, SENDING_MS,
+    STATUS, KIND, DECISION, VIA, VARIANT, INLINE_MAX_LINES, APPROVAL_CAP, SENDING_MS, logCopy,
     find, forSession, pending, summary, statusOf, computerName, sessionTitle, stamp,
     registerKind, render, arrive, open, openDetail, openTerminal, focusCard, routeFor,
     commandView, agentNote, lineField, visible, escapeText, firstLine, keyed, buttonRow, decisionPair, withNote, gated,

@@ -8,7 +8,7 @@
  *
  *   sideQuestion.parse(text)             -> null | {question}   "/btw" or "/btw <question>" (case-insensitive, must start the text)
  *   sideQuestion.availability(sessionId) -> {ok, kind: null | 'offline' | 'readonly' | 'gone', reason}
- *   sideQuestion.ask(sessionId, text)    -> {ok: true, id} | {ok: false, reason: 'empty' | 'too-long' | 'busy' | 'offline' | 'readonly' | 'gone'}
+ *   sideQuestion.ask(sessionId, text)    -> {ok: true, id} | {ok: false, reason: 'empty' | 'busy' | 'offline' | 'readonly' | 'gone'}
  *   sideQuestion.retry(sessionId, id)    asks the same question again (an exchange in the error state)
  *   sideQuestion.list(sessionId)         -> exchanges, oldest first: {id, question, answer, status: 'asking' | 'answered' | 'error', error, askedAt, answeredAt}
  *   sideQuestion.clear(sessionId)        -> the removed exchanges; sideQuestion.restore(sessionId, exchanges) puts them back
@@ -23,14 +23,12 @@
   Fam.lib.chat = Fam.lib.chat || {};
 
   const PATH = 'ui.btw.';
-  const MAX_CHARS = 2000;
   const KEEP = 20;
   const SHOWN_EARLIER = 5;
   const ANSWER_DELAY_MS = 1500;
   const COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
   const REASON = Object.freeze({
     empty: 'Type a question first.',
-    'too-long': 'That question is too long (limit ' + MAX_CHARS + ' characters).',
     busy: 'A side question is already being answered.',
     readonly: 'This session is read-only here, so it cannot take a side question.',
     gone: 'This session no longer exists.',
@@ -142,7 +140,6 @@
   function ask(sessionId, text) {
     const question = String(text || '').trim();
     if (!question) return { ok: false, reason: 'empty' };
-    if (question.length > MAX_CHARS) return { ok: false, reason: 'too-long' };
     const gate = availability(sessionId);
     if (!gate.ok) return { ok: false, reason: gate.kind };
     if (all(sessionId).some((x) => x.status === 'asking')) return { ok: false, reason: 'busy' };
@@ -164,7 +161,7 @@
   }
 
   Fam.lib.chat.sideQuestion = {
-    MAX_CHARS, KEEP, SHOWN_EARLIER, REASON, parse, availability, ask, retry, clear, answerFor,
+    KEEP, SHOWN_EARLIER, REASON, parse, availability, ask, retry, clear, answerFor,
     list: all, restore: (sessionId, exchanges) => write(sessionId, exchanges.concat(all(sessionId))),
   };
 }(window.Fam = window.Fam || {}));

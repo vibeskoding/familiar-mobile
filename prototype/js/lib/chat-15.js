@@ -17,7 +17,7 @@
  *   bookmarks.exportName(sessionId)      -> file name "<title>-YYYYMMDD.md".
  *   cmdSheet.mount(ctx, {icon, title, trailing?}) -> {list}  picker-style body for SC-86 / SC-87 (title row with a back button when ctx.params.from is SC-22).
  *
- * Store path: `bookmarks` (array). Subscribe to it to refresh a bookmark icon.
+ * No count limit and nothing is dropped silently (DEC-150). Store path: `bookmarks` (array). Subscribe to it to refresh a bookmark icon.
  * Complexity: toggle, has, remove O(b) in the number of bookmarks; list O(b log b); exportText O(transcript).
  */
 (function (Fam) {
@@ -27,7 +27,6 @@
 
   const PATH = 'bookmarks';
   const FIRST_LINE_CHARS = 120;
-  const MAX_BOOKMARKS = 500;
   const NAME_CHARS = 40;
   const TOOL_DETAIL_CHARS = 100;
   const ROLE_LABEL = { user: 'You', assistant: 'Agent' };
@@ -48,7 +47,7 @@
 
   function toggle(sessionId, entryId) {
     if (has(sessionId, entryId)) { remove(sessionId, entryId); return false; }
-    const next = [{ sessionId, entryId, savedAt: Fam.clock.now() }].concat(all()).slice(0, MAX_BOOKMARKS);
+    const next = [{ sessionId, entryId, savedAt: Fam.clock.now() }].concat(all());
     Fam.store.set(PATH, next);
     return true;
   }
@@ -66,7 +65,7 @@
   /** Re-inserts a removed bookmark; a bookmark that is already saved stays as it is. O(b log b). */
   function restore(bookmark) {
     if (has(bookmark.sessionId, bookmark.entryId)) return;
-    Fam.store.set(PATH, all().concat([{ sessionId: bookmark.sessionId, entryId: bookmark.entryId, savedAt: bookmark.savedAt }]).sort((a, b) => b.savedAt - a.savedAt).slice(0, MAX_BOOKMARKS));
+    Fam.store.set(PATH, all().concat([{ sessionId: bookmark.sessionId, entryId: bookmark.entryId, savedAt: bookmark.savedAt }]).sort((a, b) => b.savedAt - a.savedAt));
   }
 
   const sameDay = (a, b) => Fam.format.date(a) === Fam.format.date(b);

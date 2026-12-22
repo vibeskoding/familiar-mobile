@@ -94,7 +94,7 @@
     host.classList.add('sc99__host');
 
     const input = h('input', {
-      type: 'text', class: 'sc99__input', placeholder: COPY.placeholder, 'aria-label': COPY.title, autocomplete: 'off', spellcheck: 'false', maxlength: String(sq().MAX_CHARS),
+      type: 'text', class: 'sc99__input', placeholder: COPY.placeholder, 'aria-label': COPY.title, autocomplete: 'off', spellcheck: 'false',
       dataset: Fam.device.pointerFine() || Fam.shell.keyboardActive() ? { autofocus: '' } : { noAutofocus: '' },
     });
     const send = Fam.ui.iconButton({ icon: 'send', label: 'Ask', size: 16, onClick: () => submit(input.value) });

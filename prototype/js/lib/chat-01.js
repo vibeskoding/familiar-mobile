@@ -48,7 +48,7 @@
  *
  * 2. The entry shapes the renderers accept (transcripts in the store; `id` must be unique and stable per session)
  *   common: {id, type, ts?}
- *   user        {text, fromComputer?: bool, (a text that is exactly `<bash-input>cmd</bash-input>`, or the two-tag output record, is a shell row: system-16) send?: 'sending'|'queued'|'sent'|'failed'|'queued-offline'}
+ *   user        {text, fromComputer?: bool, (a text that is exactly `<bash-input>cmd</bash-input>`, or the two-tag output record, is a shell row: system-16) send?: 'sending'|'queued'|'sent'|'failed'|'queued-offline', sendProgress?: 0..1 (a chunked send of a very large message: "Sending 37 %" and Cancel)}
  *   assistant   {text (markdown subset), streaming?: bool, error?: bool}   // error: plain-text API error item
  *   thinking    {text}                                                        // collapsed by default
  *   tool        {tool: 'Bash'|'Edit'|'Write'|'Read'|'Grep'|'Web'|<other>,
@@ -956,6 +956,7 @@
     openSession(sessionId) { if (Fam.router) Fam.router.go('#/session/' + sessionId + '/chat'); },
     openLarge() { toast('The full item opens here'); },
     retry() { toast('Retrying'); },
+    cancelSend() { toast('Sending cancelled'); },
     renderCard() { return null; },
     announce,
   };
@@ -1323,7 +1324,8 @@
 
   function sendState(entry) {
     const s = SEND_STATES[entry.send];
-    return s ? h('span', { class: 'fam-tx-send', dataset: { send: entry.send } }, Fam.icon(s.icon), s.text) : null;
+    const progress = entry.send === 'sending' && typeof entry.sendProgress === 'number' ? ' ' + Math.round(entry.sendProgress * 100) + ' %' : '';
+    return s ? h('span', { class: 'fam-tx-send', dataset: { send: entry.send } }, Fam.icon(s.icon), s.text + progress) : null;
   }
 
   function mentionNodes(text, env) {
@@ -1358,6 +1360,7 @@
       entry.fromComputer ? h('span', { class: 'fam-tx-tag' }, Fam.icon('remote'), 'from computer') : null,
       sendState(entry),
       entry.send === 'failed' ? textButton('Retry', () => env.handlers.retry(entry)) : null,
+      entry.send === 'sending' && typeof entry.sendProgress === 'number' ? textButton('Cancel', () => env.handlers.cancelSend(entry)) : null,
       entry.ts ? h('time', { class: 'fam-tx-time' }, timeOf(entry.ts)) : null);
     return h('div', { class: 'fam-tx-user' }, h('div', { class: 'fam-tx-urow' }, menu, bubble), meta.childNodes.length ? meta : null);
   }

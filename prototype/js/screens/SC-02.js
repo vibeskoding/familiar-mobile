@@ -10,7 +10,6 @@
   const h = Fam.h;
   const ob = () => Fam.lib.system.onboarding;
   const CONNECT_MS = 1000;
-  const MAX_ADDRESSES = 5;
   const STATE_PATH = 'ui.SC-02';
   const ACCENT_LABEL = Object.freeze({ teal: 'Teal', pink: 'Pink', slate: 'Slate', amber: 'Amber' });
   const T = Object.freeze({
@@ -19,7 +18,7 @@
     address: 'Address', addressPlaceholder: 'studio.home.arpa', addressHelper: 'LAN or Tailscale address',
     port: 'Port', portPlaceholder: '22',
     user: 'User', userPlaceholder: 'dev',
-    addAddress: 'Add another address', addressLimit: 'Up to 5 addresses',
+    addAddress: 'Add another address',
     addressDuplicate: 'Address already added',
     accent: 'Accent colour', import: 'Import from ssh_config',
     save: 'Save', saveEdit: 'Save changes',
@@ -129,11 +128,10 @@
 
       const extrasHost = h('div', { class: 'sc02-extras' });
       const addExtra = Fam.ui.button({ label: T.addAddress, icon: 'add', variant: 'text', onClick: () => addExtraRow() });
-      const addNote = h('p', { class: 'fam-onb-muted', hidden: true }, T.addressLimit);
       const accent = swatchGroup(values.accent, (a) => update({ accent: a }));
       const form = h('form', { class: 'sc02-form', novalidate: true, on: { submit: (e) => e.preventDefault() } },
         h('div', { class: 'sc02-grid' }, fields.name.el, h('div', { class: 'sc02-addr' }, fields.address.el, fields.port.el), fields.user.el),
-        extrasHost, h('div', { class: 'sc02-more' }, addExtra, addNote),
+        extrasHost, h('div', { class: 'sc02-more' }, addExtra),
         h('div', { class: 'sc02-accent' }, h('span', { class: 'fam-onb-label' }, T.accent), accent.el));
       wizard.task.append(form);
 
@@ -157,8 +155,6 @@
         });
         accent.set(values.accent);
         wizard.setPrimary({ disabled: !r.valid });
-        addExtra.disabled = values.extras.length + 1 >= MAX_ADDRESSES;
-        addNote.hidden = !addExtra.disabled;
         return r;
       }
 
@@ -189,7 +185,6 @@
       }
 
       function addExtraRow() {
-        if (values.extras.length + 1 >= MAX_ADDRESSES) { ctx.announce(T.addressLimit, 'assertive'); return; }
         values = Object.assign({}, values, { extras: values.extras.concat([{ host: '', port: '' }]) });
         persist();
         renderExtras(values.extras.length - 1);

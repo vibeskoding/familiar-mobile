@@ -74,6 +74,7 @@
       openSession: (id) => Fam.router.go(Fam.router.link(SCREEN, { sessionId: id })),
       openLarge: () => toast('Large items open in the viewer on the computer.'),
       retry: (entry) => chat().turns.resend(sessionId, entry.id),
+      cancelSend: (entry) => { if (chat().turns.cancelSend(sessionId, entry.id)) ctx.announce('Sending cancelled. The message is kept; use Retry.', 'polite'); },
       messageMenu: (entry, anchor) => openMessageMenu(sessionId, entry, anchor, parts),
       renderCard: (entry) => {
         const card = cardOf(entry.cardId);

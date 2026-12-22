@@ -23,3 +23,4 @@
 [data-screen="SC-72"] .sc72-name { overflow-wrap: anywhere; font-size: var(--fam-text-md); }
 [data-screen="SC-72"] .sc72-detail { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
 [data-screen="SC-72"] .sc72-note { margin: var(--fam-space-2) 0 0; padding-inline: var(--fam-space-3); font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+[data-screen="SC-72"] .sc72-upload { display: flex; flex-direction: column; gap: var(--fam-space-2); padding: var(--fam-space-3); }

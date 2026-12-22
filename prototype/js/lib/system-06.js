@@ -11,7 +11,7 @@
   const h = Fam.h;
   const lib = (Fam.lib.system = Fam.lib.system || {});
 
-  const LIMITS = Object.freeze({ nameChars: 40, userChars: 32, hostChars: 253, labelChars: 63, portMin: 1, portMax: 65535, defaultPort: 22, importEntries: 200 });
+  const LIMITS = Object.freeze({ nameChars: 100, userChars: 255, hostChars: 253, labelChars: 63, portMin: 1, portMax: 65535, defaultPort: 22, importEntries: 200 });
   const SSH_CONFIG_MAX_BYTES = 256 * 1024;
   const ACCENTS = Object.freeze(['teal', 'pink', 'slate', 'amber']);
   const FINGERPRINT_BODY_CHARS = 39;
@@ -35,9 +35,9 @@
     addressEmpty: 'Enter the computer\'s address',
     port: 'Port must be 1 to 65535',
     userEmpty: 'Enter the user name on that computer',
-    user: 'Use letters, digits, dot, dash or underscore (up to 32)',
+    user: 'Use letters, digits, dot, dash or underscore (up to 255, the longest user name the app can store)',
     nameUsed: 'Name already used',
-    nameLong: 'Use 40 characters or fewer',
+    nameLong: 'Use 100 characters or fewer, the longest name the app can store',
     nameChars: 'Names cannot contain control or hidden characters',
     noUser: 'No User line in this entry',
   });

@@ -10,8 +10,8 @@
   const ESC = '\x1b';
   const PASTE_START = ESC + '[200~';
   const PASTE_END = ESC + '[201~';
-  const MAX_PASTE_CHARS = 8192;
-  const MAX_LINE_CHARS = 2048;
+  const DETACH_COMMANDS = ['/exit', '/quit'];
+  const DETACHED_TEXT = 'Detached. The session keeps running.';
   const REPLY_MS = 1200;
   const DIALOG_DONE_MS = 900;
   const INSTALL_DELAY_MS = 250;
@@ -60,7 +60,7 @@
 
   // Paste text is untrusted: ESC and other control characters could close the bracket early or inject keys.
   function sanitizePaste(text) {
-    return String(text).replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').slice(0, MAX_PASTE_CHARS);
+    return String(text).replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '');
   }
 
   // Bracketed: the program receives the paste as one unit and never runs it line by line.
@@ -98,7 +98,7 @@
         if (pasting) {
           const end = input.indexOf(PASTE_END, i);
           const chunk = end < 0 ? input.slice(i) : input.slice(i, end);
-          pasteBuf = (pasteBuf + chunk).slice(0, MAX_PASTE_CHARS);
+          pasteBuf += chunk;
           if (end < 0) return;
           emit({ type: 'paste', text: pasteBuf });
           pasting = false;
@@ -151,8 +151,8 @@
     let caret = 0;
     return {
       insert(str) {
-        const add = Array.from(str).slice(0, Math.max(0, MAX_LINE_CHARS - chars.length));
-        chars.splice(caret, 0, ...add);
+        const add = Array.from(str);
+        chars = chars.slice(0, caret).concat(add, chars.slice(caret)); // no spread: a huge paste would exceed the argument limit
         caret += add.length;
       },
       backspace() { if (caret > 0) { chars.splice(caret - 1, 1); caret -= 1; } },
@@ -161,7 +161,7 @@
       right() { caret = Math.min(chars.length, caret + 1); },
       home() { caret = 0; },
       end() { caret = chars.length; },
-      set(str) { chars = Array.from(str).slice(0, MAX_LINE_CHARS); caret = chars.length; },
+      set(str) { chars = Array.from(str); caret = chars.length; },
       clear() { chars = []; caret = 0; },
       text() { return chars.join(''); },
       get caret() { return caret; },
@@ -182,7 +182,7 @@
     'Commands',
     '  /help   show this list',
     '  /clear  clear the transcript',
-    '  /exit   leave the viewer (ctrl+d also works)',
+    '  /exit   detach; the session keeps running (/quit and ctrl+d on an empty prompt too)',
     '  esc     interrupt the current reply',
     '  up down browse earlier messages',
   ];
@@ -451,6 +451,11 @@
       return true;
     }
 
+    // Detach (DEC-150, US-175): the session keeps running and nothing is written to the PTY; the viewer only notes it.
+    function detach() {
+      say('note', DETACHED_TEXT);
+    }
+
     // pendingCommand: a line to hand to the shell after leaving (a command typed into the viewer).
     function leave(pendingCommand) {
       if (working) { working.cancel(); working = null; }
@@ -466,11 +471,10 @@
       if (!text) return;
       sent.push(text);
       historyIndex = sent.length;
-      if (text === '/exit') { leave(); return; }
+      if (DETACH_COMMANDS.includes(text)) { detach(); return; }
       if (SHELL_HANDOFF.test(text)) { leave(text); return; }
       if (text === '/help') HELP_LINES.forEach((l) => say('note', l));
       else if (text === '/clear') log.length = 0;
-      else if (text.charAt(0) === '/') say('note', 'Unknown command: ' + safe(text.split(/\s/)[0]) + '. Try /help.');
       else {
         expand(text).split('\n').forEach((line, i) => say(i === 0 ? 'you' : 'cont', line));
         startReply();
@@ -486,7 +490,7 @@
 
     function complete() {
       const text = ed.text();
-      const match = text.charAt(0) === '/' ? ['/help', '/clear', '/exit'].find((c) => c.indexOf(text) === 0) : null;
+      const match = text.charAt(0) === '/' ? ['/help', '/clear', '/exit', '/quit'].find((c) => c.indexOf(text) === 0) : null;
       if (match) ed.set(match);
     }
 
@@ -509,7 +513,7 @@
           exitArmed = true;
           say('note', 'Press ctrl+c again to leave.');
         }
-      } else if (key === 'ctrl-d') { if (!ed.length) { leave(); return; } }
+      } else if (key === 'ctrl-d') { if (!ed.length) detach(); }
       else if (key === 'up') browse(-1);
       else if (key === 'down') browse(1);
       else if (key === 'pgup') scroll += Math.max(1, api.size().rows - FRAME_ROWS - 1);
@@ -710,6 +714,6 @@
 
   Fam.lib.chat.pty = Object.freeze({
     create, encodeKey, encodeChar, encodePaste, sanitizePaste, createDecoder, hostFor, dialogFor, dialogKindOf, jobOutput,
-    SCENARIOS, DEMO_PASSWORD,
+    SCENARIOS, DEMO_PASSWORD, DETACH_COMMANDS, DETACHED_TEXT,
   });
 }(window.Fam = window.Fam || {}));

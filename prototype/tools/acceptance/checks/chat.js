@@ -54,10 +54,39 @@ module.exports = [
   C('C-027-2', A, 'Hardware Enter sends, Shift+Enter is a newline', ['US-027', 'US-126'], ['SC-15'], 'P', [
     ['toggle', 'Hardware keyboard attached', true], chat('Sketch onboarding copy'), ['tap', 'field:Message'], ['press', 'a'], ['press', 'Shift+Enter'], ['press', 'b'],
     ['assert', 'Shift+Enter inserted a newline', (Fam, a, X) => { const e = X.find('field:Message'); return /a\nb/.test(e.value || e.innerText) || JSON.stringify(e.value); }], ['press', 'Enter'], ['see', 'Sending']]),
-  C('C-027-3', A, 'Message limit: counter at 90 %, Send disabled above 102,400 bytes', ['US-027'], ['SC-15'], 'P', [
-    chat('Sketch onboarding copy'), ['type', 'field:Message', 'x'.repeat(102401)], ['see', 'Message too long (102,401 bytes; limit 102,400)'],
-    ['assert', 'Send is disabled', (Fam, a, X) => { const e = X.find('=Send'); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true') || 'enabled'; }],
-    ['type', 'field:Message', 'x'.repeat(102400)], ['assert', 'Send is enabled at exactly the limit', (Fam, a, X) => { const e = X.find('=Send'); return !!e && !e.disabled || 'disabled'; }]]),
+  C('C-027-3', A, 'DEC-150: no message size limit; 102,401 bytes is sent: no counter, no "Message too long", Send enabled (TN: the old refusal is gone)', ['US-027'], ['SC-15'], 'P', [
+    chat('Sketch onboarding copy'), ['type', 'field:Message', 'x'.repeat(102401)], ['notsee', 'Message too long'], ['notsee', '/of 102,400 bytes/'],
+    ['assert', 'Send is enabled above the old 102,400-byte cap (TP)', (Fam, a, X) => { const e = X.find('=Send'); return !!e && !e.disabled && e.getAttribute('aria-disabled') !== 'true' || 'disabled'; }],
+    ['tap', 'Send'], ['see', 'Sending'], ['adv', 1000], ['see', 'Sent'],
+    ['assert', 'the whole 102,401-byte message is in the transcript (nothing cut)', () => { const b = Array.from(document.querySelectorAll('.fam-tx-bubble')).pop(); const t = b ? Array.from(b.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') : ''; return t.length === 102401 || 'length ' + t.length; }]]),
+  C('C-027-4', A, 'DEC-150, US-027.4: a 1 MiB message is sent in chunks with progress and Cancel; Cancel keeps the text (Not sent, Retry); Retry sends it whole', ['US-027'], ['SC-15'], 'P', [
+    chat('Sketch onboarding copy'), ['do', 'fill the composer with 1 MiB', (Fam, a) => { const f = document.querySelector('textarea.chat02-field'); f.value = a.text; f.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: 'x', bubbles: true })); }, { text: 'y'.repeat(1048576) }], ['notsee', 'Message too long'], ['tap', 'Send'],
+    ['adv', 300], ['see', '/Sending \\d+ %/'], V('Cancel'),
+    ['tap', 'Cancel'], ['see', 'Not sent'], V('Retry'), ['assert', 'no Cancel button is left', (Fam, a, X) => !Array.from(document.querySelectorAll('.fam-tx-meta button')).some((b) => /^Cancel$/.test(b.innerText.trim())) || 'Cancel still shown'],
+    ['tap', 'Retry'], ['adv', 400], ['see', '/Sending \\d+ %/'], ['adv', 2000], ['see', 'Sent'], ['notsee', 'Not sent'],
+    ['assert', 'the whole 1 MiB message was delivered byte-identical (TP) and no Cancel is left', () => { const b = Array.from(document.querySelectorAll('.fam-tx-bubble')).pop(); const t = b ? Array.from(b.childNodes).filter((n) => n.nodeType === 3).map((n) => n.textContent).join('') : ''; return (t === 'y'.repeat(1048576) && !document.querySelector('.fam-tx-meta button')) || 'length ' + t.length; }]]),
+  C('C-027-5', A, 'DEC-150: an unknown slash command is sent as typed (TP); a known one is not changed; nothing is blocked client-side (TN)', ['US-027', 'US-032'], ['SC-15'], 'P', [
+    chat('Sketch onboarding copy'), ['type', 'field:Message', '/frobnicate --now'], ['assert', 'Send is enabled for an unknown command', (Fam, a, X) => { const e = X.find('=Send'); return !!e && !e.disabled || 'disabled'; }],
+    ['tap', 'Send'], ['see', 'Sending'], ['see', '/frobnicate --now'], ['notsee', 'Unknown command'], ['adv', 500], ['see', 'Sent']]),
+  C('C-027-6', A, 'DEC-150, US-175: /exit and /quit in the composer detach: system row, nothing sent or queued (TP); "/exit now" and "say /exit" are sent as typed (TN)', ['US-175', 'US-027'], ['SC-15'], 'P', [
+    chat('Sketch onboarding copy'), ['type', 'field:Message', '/exit'], ['tap', 'Send'], ['see', 'Detached. The session keeps running.'], ['notsee', 'Sending'],
+    ['assert', 'the composer is empty and no user bubble /exit exists', (Fam, a, X) => { const e = X.find('field:Message'); const b = Array.from(document.querySelectorAll('.fam-tx-bubble')).some((x) => /^\s*You: \/exit\s*$/.test(x.innerText)); return (!(e.value || '') && !b) || 'value ' + e.value + ' bubble ' + b; }],
+    ['type', 'field:Message', '/quit'], ['tap', 'Send'], ['assert', 'a second row for /quit', () => Array.from(document.querySelectorAll('.fam-tx-system')).filter((e) => e.innerText.includes('Detached. The session keeps running.')).length === 2 || 'rows ' + Array.from(document.querySelectorAll('.fam-tx-system')).filter((e) => e.innerText.includes('Detached. The session keeps running.')).length],
+    ['type', 'field:Message', '/exit now'], ['tap', 'Send'], ['see', 'Sending'], ['see', '/exit now']]),
+  C('C-027-7', A, 'DEC-150: /exit detaches also while the agent works: nothing is queued', ['US-175', 'US-027'], ['SC-15'], 'N', [
+    chat('Fix flaky login test'), ['type', 'field:Message', '/exit'], ['tap', 'Queue message'], ['see', 'Detached. The session keeps running.'], ['notsee', 'Queued']]),
+  C('C-041-3', A, 'DEC-150, US-175: Terminal: an unknown slash command is sent as typed and answered by the program (TP), never "Unknown command" (TN)', ['US-041', 'US-175'], ['SC-16'], 'N', [
+    ['go', '#/session/{Fix flaky login test}/terminal'], ['adv', 1500], ['see', 'esc to interrupt'], ['do', 'focus the terminal input', () => { const e = document.querySelector('textarea[aria-label="Terminal input"]'); if (e) e.focus(); }],
+    ['press', '/'], ['press', 'f'], ['press', 'o'], ['press', 'o'], ['press', 'Enter'], ['adv', 1500], ['notsee', 'Unknown command'], ['see', '/foo'], ['see', 'Noted.']]),
+  C('C-041-4', A, 'DEC-150, US-175: Terminal: /exit and Ctrl+D on an empty prompt detach (row, nothing sent); Ctrl+D on a non-empty prompt does nothing', ['US-041', 'US-175'], ['SC-16'], 'N', [
+    ['go', '#/session/{Fix flaky login test}/terminal'], ['adv', 1500], ['see', 'esc to interrupt'], ['do', 'focus the terminal input', () => { const e = document.querySelector('textarea[aria-label="Terminal input"]'); if (e) e.focus(); }],
+    ['press', '/'], ['press', 'e'], ['press', 'x'], ['press', 'i'], ['press', 't'], ['press', 'Enter'], ['adv', 1500], ['see', 'Detached. The session keeps running.'], ['notsee', 'Noted.'],
+    ['press', 'a'], ['press', 'Control+d'], ['assert', 'one row only: a non-empty prompt is not a detach', () => document.body.innerText.split('Detached. The session keeps running.').length === 2 || 'two rows'],
+    ['press', 'Backspace'], ['press', 'Control+d'], ['assert', 'an empty prompt detaches again', () => document.body.innerText.split('Detached. The session keeps running.').length === 3 || 'rows ' + (document.body.innerText.split('Detached. The session keeps running.').length - 1)]]),
+  C('C-041-5', A, 'DEC-150: Terminal paste has no cap: 100,000 characters and a 5,000-character line pass whole (TP); control characters are still removed (TN)', ['US-041'], ['SC-16'], 'N', [
+    ['assert', 'sanitizePaste keeps every character', (Fam) => { const P = Fam.lib.chat.pty; const big = 'a'.repeat(100000); return (P.sanitizePaste(big).length === 100000 && P.sanitizePaste('l'.repeat(5000) + '\nx').length === 5002) || 'cut'; }],
+    ['assert', 'control characters and ESC are still removed', (Fam) => { const P = Fam.lib.chat.pty; return P.sanitizePaste('a\x1b[201~b\x07c') === 'a[201~bc' || P.sanitizePaste('a\x1b[201~b\x07c'); }],
+    ['assert', 'a bracketed paste of 100,000 characters reaches the program whole', (Fam) => { const P = Fam.lib.chat.pty; const got = []; P.createDecoder((t) => got.push(t))(P.encodePaste('b'.repeat(100000), true)); return (got.length === 1 && got[0].type === 'paste' && got[0].text.length === 100000) || JSON.stringify(got.map((g) => g.text && g.text.length)); }]]),
   C('C-028-1', A, 'Offline: composer stays on, message queues as Will send when connected', ['US-028'], ['SC-15', 'SC-66'], 'N', [
     ['script', 'IS-04'], ['adv', 500], chat('Sketch onboarding copy'), ['type', 'field:Message', 'Also draft the empty state copy'], ['tap', 'Send'], ['see', 'Will send when connected']]),
   C('C-029-1', A, 'While working Send becomes Stop this turn; interrupt shows You stopped this turn', ['US-029'], ['SC-15'], 'N', [
@@ -163,8 +192,14 @@ module.exports = [
   C('C-053-1', A, 'Messages typed at the computer carry a from computer tag', ['US-053'], ['SC-15'], 'P', [chat('Update README badges'), ['scrollto', 'from computer']]),
   C('C-025-1', A, 'Chat image thumbnail opens the image viewer', ['US-025', 'US-063'], ['SC-15', 'SC-69'], 'N', [
     chat('Update README badges'), ['scrollto', 'badges-preview.png'], ['tap', 'badges-preview.png'], ['see', 'PNG']]),
-  C('C-103-1', A, 'Attach a photo: picker, preview, size cap, path added to the message', ['US-103'], ['SC-72'], 'P', [
-    chat('Fix flaky login test'), ['tap', 'Add to message'], ['tap', 'Attach photo'], ['see', 'too large, limit 20 MiB'], ['tap', 'IMG_0042.jpg'], COMPOSER_HAS('the upload path is added to the message', '/\\.cache/familiar/uploads/')]),
+  C('C-103-1', A, 'Attach a photo: picker, upload with progress and Cancel, path added to the message; DEC-150: no size refusal, a 24 MiB photo is offered and uploaded', ['US-103'], ['SC-72'], 'P', [
+    chat('Fix flaky login test'), ['tap', 'Add to message'], ['tap', 'Attach photo'], ['notsee', 'too large'], ['notsee', 'limit 20 MiB'],
+    ['assert', 'the 24 MiB photo is enabled (TN: not refused)', (Fam, a, X) => { const e = X.find('whiteboard_scan.png'); return (!!e && !e.disabled) || 'disabled or missing'; }],
+    ['tap', 'whiteboard_scan.png'], ['adv', 500], ['see', '/Uploading whiteboard_scan.png . \\d+ %/'], V('Cancel'),
+    ['tap', 'Cancel'], ['see', 'IMG_0042.jpg'], COMPOSER_HAS('Cancel adds nothing to the message', '^$'),
+    ['tap', 'whiteboard_scan.png'], ['adv', 3000], COMPOSER_HAS('the upload path is added to the message', '/\\.cache/familiar/uploads/whiteboard_scan.png')]),
+  C('C-103-2', A, 'Attach a small photo: the upload ends by itself and the path is added', ['US-103'], ['SC-72'], 'P', [
+    chat('Fix flaky login test'), ['tap', 'Add to message'], ['tap', 'Attach photo'], ['tap', 'IMG_0042.jpg'], ['adv', 1000], COMPOSER_HAS('the upload path is added to the message', '/\\.cache/familiar/uploads/IMG_0042.jpg')]),
   C('C-137-1', A, 'Terminal beside the chat from 1200 dp; it replaces the chat below that, and always in book and tabletop (US-133.1)', ['US-137'], ['SC-16', 'SC-15'], 'CORE', [
     chat('Fix flaky login test'), ['tap', 'Terminal (Ctrl+'], ['adv', 1500], ['see', 'esc to interrupt'], F('Message', { when: 'large' })]),
   C('C-138-1', A, 'Drag a file from the Files pane into the prompt inserts @path', ['US-138'], ['SC-29', 'SC-15'], 'P', [
