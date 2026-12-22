@@ -403,4 +403,3 @@ Source: familiar-vscode `docs/status-icons.md` (owner matrix, final 2026-12-22),
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|
 | D-32 | Header tags are buttons (reveal folder, copy branch, open pull request) and the task list and chat history have header buttons | The tags are facts with names, the diff opens Changes; task list and chat history are not built yet (batches B5 and B4) | 48 dp touch targets do not fit a 16 dp tag |
-
