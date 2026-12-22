@@ -31,7 +31,6 @@ with each case's `input`, and compares the result with `expect`. The node runner
 |---|---|
 | `invalid-json` | the text is not JSON by RFC 8259 (a bare word, `01`, `0x10`, a raw control character in a string, a trailing comma, a comment, content after the value, or nesting deeper than 256 arrays and objects is not) |
 | `not-array` | the JSON is not an array |
-| `name-starts-with-dash` | a cleaned session name starts with `-` |
 | `invalid-session-id` | a session id is not a canonical UUID |
 
 ## Directives
@@ -54,6 +53,20 @@ most 1 MiB. Any other `$` key, or a directive mixed with other keys, is a corpus
 - Whitespace in `cleanName` is the JavaScript `\s` set (includes U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F,
   U+205F, U+3000, U+FEFF), not the ASCII set that a default Java `\s` matches.
 - Numbers in fixtures are integers below 2^53.
+
+## Session names (`cleanName` and the argv builders)
+
+No artificial limits (owner rule, 2026-12-22; behaviour verified on the real CLI 2.1.348):
+
+- `cleanName` only neutralises: whitespace runs collapse to one space, control, bidi and invisible characters are removed, the
+  ends are trimmed. It never cuts a name (no length cap: 300 and 5,000 characters come back whole, surrogate pairs included) and
+  never refuses a leading `-`. The CLI itself stores the first 200 characters of a name it is given; that is its business.
+- `newSessionArgs` and `moveToBackgroundArgs` pass a name as ONE argv element, `--name=<clean name>`, and nothing for an empty one.
+  The CLI splits at the first `=` only, so a name that starts with `-` (`--name=-x`) or holds `=` (`--name=a=b=c`) reaches it
+  intact and cannot be read as another flag. These builders never fail on a name; only a bad session id is an error.
+- `renameArgs` builds no name flag: it sends `/rename <clean name>` as the prompt after `--`. A leading `-` was always safe there;
+  it now also keeps the whole name.
+- A display layer may truncate a name; the data never is.
 
 ## Wrong types
 

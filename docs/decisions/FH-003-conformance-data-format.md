@@ -18,7 +18,7 @@ and the Kotlin side is written by another agent in a Gradle module that does not
 
 ## Decision
 - Suite per function: `cases/<function>.json`, schema 1, cases `{id, input[], expect{ok|error}}`; `null` means "no value".
-- Errors are language-neutral codes (`invalid-json`, `not-array`, `name-starts-with-dash`, `invalid-session-id`), mapped per runner.
+- Errors are language-neutral codes (`invalid-json`, `not-array`, `invalid-session-id`; `name-starts-with-dash` until 2026-12-22), mapped per runner.
 - Two directives, `$file` (text) and `$json` (parsed), for large fixtures; the loader refuses traversal, absolute paths,
   directories and files over 1 MiB.
 - `MANIFEST.json`: SHA-256 per file under `cases/` and `fixtures/`, plus one `corpusSha256`; `.gitattributes` turns off newline
@@ -104,3 +104,16 @@ familiar-vscode asked for the CLI's `!` shell-mode records as the area `shellRec
   runner policy outside the corpus.
 - The `vsc` adapter marks the area **pending** (skipped with a reason, `adapter.pending`) until familiar-vscode maps it; setting
   `FAMILIAR_VSC_SHELL_RECORD` to a module that exports `shellRecord` runs the suite.
+
+## No artificial limits on session names (2026-12-22)
+Owner rule, agreed with familiar-vscode, behaviour verified on the real CLI 2.1.348: `--name=<value>` as ONE argv element sets the name
+intact even when it starts with `-`, and a 300-character name is accepted (the CLI stores the first 200 itself).
+- `cleanName` keeps only the neutralising of control and bidi characters: no length cap (`MAX_NAME_CHARS` is gone from the reference and
+  from `shared-core`), no truncation, no refusal of a leading `-`.
+- `newSessionArgs` and `moveToBackgroundArgs` emit `--name=<clean name>` as a single element; the error code `name-starts-with-dash`
+  and `ArgvError.NameStartsWithDash` no longer exist, and the Kotlin `newSessionArgs` now returns a plain list (it cannot fail).
+- `renameArgs` sends `/rename <name>` as a prompt after `--`, so it has no flag to protect; it only loses the cap. Whether the CLI's
+  `/rename` accepts a very long name was not checked here.
+- The cases that asserted the cap, the cut and the refusal are replaced (`cleanName/length-*`, `newSessionArgs/name-dash-is-kept`, ...).
+  familiar-vscode's own functions still cap and refuse, so the `vsc` adapter fails those cases until it adopts the rule.
+- Mobile UI follows separately: no length validation on rename; the display may truncate.

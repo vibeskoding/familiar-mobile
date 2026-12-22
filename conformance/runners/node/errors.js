@@ -3,7 +3,6 @@
 const CODES = [
   [/did not return valid JSON/, 'invalid-json'],
   [/did not return an array/, 'not-array'],
-  [/cannot start with "-"/, 'name-starts-with-dash'],
   [/Not a valid session id/, 'invalid-session-id'],
 ];
 

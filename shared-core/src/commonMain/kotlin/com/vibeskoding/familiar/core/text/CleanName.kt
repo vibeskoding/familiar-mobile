@@ -1,8 +1,5 @@
 package com.vibeskoding.familiar.core.text
 
-/** Longest cleaned name, in UTF-16 code units. */
-public const val MAX_NAME_CHARS: Int = 200
-
 private const val SPACE = ' '
 
 /** Whitespace as JavaScript's `\s` defines it, which the VS Code sibling and the conformance corpus use. */
@@ -65,15 +62,11 @@ private fun collapse(text: String): String {
 }
 
 /**
- * A session name that is safe to show and to pass on a command line: one clean line of at most [MAX_NAME_CHARS] UTF-16
- * code units, never ending in half of a surrogate pair. `null` is the empty name.
+ * A session name that is safe to show and to pass as one argument: one clean line, whitespace collapsed, control and
+ * bidi characters removed. There is no length cap and a leading `-` stays (the CLI reads `--name=<value>` as one
+ * argument and stores what it chooses); display code may truncate, the data is never cut. `null` is the empty name.
  *
  * Time O(n) and space O(n), n = length of [name] in code units; the loop makes one pass and each character is tested
  * against a fixed list of 10 ranges.
  */
-public fun cleanName(name: String?): String {
-    val line = collapse(name.orEmpty())
-    if (line.length <= MAX_NAME_CHARS) return line
-    val cut = line.substring(0, MAX_NAME_CHARS)
-    return (if (cut.last().isHighSurrogate()) cut.dropLast(1) else cut).trimEnd(SPACE)
-}
+public fun cleanName(name: String?): String = collapse(name.orEmpty())

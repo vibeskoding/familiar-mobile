@@ -67,18 +67,16 @@ test('mutant: a Unicode-aware word boundary after the attach id is caught', () =
   assert.deepEqual(failedIds(mutant), ['attachIdFrom/non-ascii-letter-after-id-ends-it']);
 });
 
-test('mutant: no trim after the cut at 200 code units is caught', () => {
-  const invisible = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
-  const clean = (name) => String(name ?? '').replace(/\s+/g, ' ').replace(invisible, '').replace(/ {2,}/g, ' ').trim();
-  const mutant = {
-    ...reference,
-    cleanName: (name) => {
-      const line = clean(name);
-      const cut = line.slice(0, 200);
-      return cut.length < line.length ? cut.replace(/[\ud800-\udbff]$/, '') : cut;
-    },
-  };
-  assert.deepEqual(failedIds(mutant), ['cleanName/cut-lands-on-space']);
+test('mutant: a name cap of 200 code units is caught by the no-cap cases', () => {
+  const capped = (name) => reference.cleanName(name).slice(0, 200).trim();
+  assert.deepEqual(failedIds({ ...reference, cleanName: capped }), [
+    'cleanName/emoji-300-code-units-are-kept',
+    'cleanName/length-201-is-kept',
+    'cleanName/length-300-is-kept',
+    'cleanName/length-5000-is-kept',
+    'cleanName/space-at-the-old-limit-is-collapsed-not-cut',
+    'cleanName/surrogate-pair-at-the-old-limit-is-kept',
+  ]);
 });
 
 test('mutant: a non-zero integer instead of a positive safe integer as pid is caught', () => {
@@ -142,9 +140,12 @@ test('mutant: an unbounded attach id is caught at 65 digits', () => {
   assert.deepEqual(failedIds(mutant), ['attachIdFrom/embedded-in-longer-word-rejected', 'attachIdFrom/sixty-five-too-long']);
 });
 
-test('mutant: a name that may start with a dash is caught by the flag cases', () => {
-  const mutant = { ...reference, newSessionArgs: (prompt, name) => ['--bg', ...(reference.cleanName(name) ? ['--name', reference.cleanName(name)] : []), '--', prompt] };
-  assert.deepEqual(failedIds(mutant), ['newSessionArgs/name-dash-after-trim-rejected', 'newSessionArgs/name-dash-rejected']);
+test('mutants: a name as two argv elements, or dropped for a leading dash, is caught', () => {
+  const twoElements = (prompt, name) => reference.newSessionArgs(prompt, name).flatMap((a) => (a.startsWith('--name=') ? ['--name', a.slice('--name='.length)] : [a]));
+  const split = failedIds({ ...reference, newSessionArgs: twoElements });
+  for (const id of ['name-and-flag-like-prompt', 'name-dash-is-kept', 'name-with-equals-is-one-element', 'name-300-characters-is-passed-in-full']) assert.ok(split.includes(`newSessionArgs/${id}`), id);
+  const dropDash = (prompt, name) => reference.newSessionArgs(prompt, reference.cleanName(name).startsWith('-') ? '' : name);
+  assert.deepEqual(failedIds({ ...reference, newSessionArgs: dropDash }), ['newSessionArgs/name-dash-after-trim-is-kept', 'newSessionArgs/name-dash-is-kept']);
 });
 
 test('mutant: parseAgents that keeps non-object entries is caught', () => {
