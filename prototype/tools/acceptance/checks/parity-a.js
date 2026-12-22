@@ -262,4 +262,9 @@ module.exports = [
     ['assert', 'the Changes screen lists the good call only and has no git section or git state line', () => { const t = document.querySelector('[data-screen="SC-62"]').innerText; return (!/broken-edit/.test(t) && !/Git changes/.test(t) && !/Not a git repository/.test(t)) || t.slice(0, 200); }],
     chat('Workspace-wide lint'),
     ['assert', 'the pill counts the one good call (+2 −1)', () => { const p = document.querySelector('[data-screen="SC-15"] .chat05-pill'); return (!!p && p.innerText === '+2 −1') || (p && p.innerText); }]]),
+  C('PA-33', A, 'H-10, US-185: the agents chip stays reachable in every state: "14 agents, 3 running" while they run and "14 agents, 0 running" after, each opens the Agents panel (TP); a session that never ran an agent has no chip (TN)', ['US-185'], ['SC-15', 'SC-85'], 'N', [
+    chat('Fix flaky login test'), ['tap', '/\\d+ agents?, \\d+ running/'], ['see', 'Agents'], ['see', 'Background tasks'], ['press', 'Escape'],
+    ['do', 'the session stops working', (Fam) => { Fam.store.patchById('sessions', 's01', { state: 'done', status: 'idle', workingSince: null }); }], ['adv', 300],
+    ['tap', '14 agents, 0 running'], ['see', 'Agents'], ['press', 'Escape'],
+    chat('Plan dark mode'), ['assert', 'no agents chip', () => !document.querySelector('[data-screen="SC-15"] .chat02-agents:not([hidden])') || 'chip shown']]),
 ];

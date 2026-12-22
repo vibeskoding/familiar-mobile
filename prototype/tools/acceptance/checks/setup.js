@@ -39,18 +39,18 @@ module.exports = [
     chat(), ['tap', 'Commands'], ['see', '/Familiar 0\\.1\\.0 . claude \\d/'], ['tap', 'Status'], ['see', 'Familiar'], ['see', 'claude CLI'], ['see', 'Model'], ['see', 'Computer'], ['see', 'Studio desktop'], ['see', 'Connection'], ['see', 'Connected'], V('Copy details'),
     modalLacks('no switch on a read-only status', '[role=switch]')]),
   C('CFG-147-2', A, 'Agents panel: the tree and background tasks are listed; an agent drill-down offers Open transcript and Stop agent, which asks once and stops only that agent', ['US-147'], ['SC-85'], 'N', [
-    chat(), ['tap', '/agents? running/'], ['see', 'Agents'], ['see', 'Background tasks'], ['see', 'Write the fix'],
+    chat(), ['tap', '/[0-9]+ agents?, [0-9]+ running/'], ['see', 'Agents'], ['see', 'Background tasks'], ['see', 'Write the fix'],
     ['tap', 'Write the fix'], V('Open transcript'), V('Stop agent'), ['tap', '=Stop agent'], ['see', 'Stop this agent?'], ['tap', 'Cancel'], ['notsee', 'Stop this agent?'],
     ['tap', '=Stop agent'], ['tap', '=Stop agent'], ['adv', 600], ['see', 'Stopped'],
     ['assert', 'the main session keeps running', (Fam, a, X) => { const s = X.sess(a); return (!!s && s.state === 'working') || 'state=' + (s && s.state); }, SESSION]]),
   C('CFG-147-3', A, 'An agent\'s own transcript opens read-only', ['US-147'], ['SC-85', 'SC-15'], 'N', [
-    chat(), ['tap', '/agents? running/'], ['tap', 'Write the fix'], ['tap', 'Open transcript'], ['adv', 400], ['see', 'Write the fix'],
+    chat(), ['tap', '/[0-9]+ agents?, [0-9]+ running/'], ['tap', 'Write the fix'], ['tap', 'Open transcript'], ['adv', 400], ['see', 'Write the fix'],
     ['assert', 'the opened transcript is read-only: no field to type into', (Fam, a, X) => { const m = X.modalRoot(); return (!!m && !m.querySelector('textarea,input,[contenteditable=true]')) || (m ? 'a field is shown' : 'no overlay'); }]]),
   C('CFG-148-1', A, 'A workflow call is one timeline group that opens the run view: name, status, phases, agents, Stop workflow, Open transcript, Copy result', ['US-148'], ['SC-98', 'SC-15'], 'N', [
     chat(), ['see', 'Running workflow review-changes'], ['tap', 'Running workflow review-changes'], ['see', 'review-changes'], ['see', 'Running'], ['see', 'Review'], ['see', 'Verify'], ['see', '/\\d of \\d agents done/'],
     V('Stop workflow'), V('Open transcript'), ['tap', '=Stop workflow'], ['see', 'Stop workflow review-changes?'], ['tap', 'Cancel'], ['notsee', 'Stop workflow review-changes?']]),
   C('CFG-148-2', A, 'The agents panel lists each workflow run once in a Workflows section above the tree; the Command menu has Workflow runs and no Workflows switch', ['US-148'], ['SC-85', 'SC-22'], 'N', [
-    chat(), ['tap', '/agents? running/'], ['see', 'Workflows'], ['see', 'review-changes'],
+    chat(), ['tap', '/[0-9]+ agents?, [0-9]+ running/'], ['see', 'Workflows'], ['see', 'review-changes'],
     ['assert', 'the run is listed once in the Workflows section', (Fam, a, X) => { const m = X.modalRoot(); const n = m ? m.querySelectorAll('[data-section="workflows"] li').length : -1; return n === 1 || 'rows: ' + n; }],
     ['press', 'Escape'], ['tap', 'Commands'], ['see', 'Workflow runs'], modalHides('no Workflows switch in the Command menu', 'Run multi-agent workflows')]),
   C('CFG-150-1', A, 'MCP: each server has an enabled switch that applies at once; a failed server offers Reconnect, which connects on the second try', ['US-150'], ['SC-89'], 'N', [
