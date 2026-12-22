@@ -980,7 +980,7 @@
       if (state.shell) return { ok: false, reason: SHELL_PUT_REFUSAL };
       const before = field.value;
       const gap = !before.trim() ? '' : (before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n'));
-      editor.replaceRange(before.length, before.length, gap + sanitize(text));
+      editor.replaceRange(before.trim() ? before.length : 0, before.length, gap + sanitize(text)); // a whitespace-only draft is empty: replaced, so the box holds exactly the text
       return { ok: true };
     }
 

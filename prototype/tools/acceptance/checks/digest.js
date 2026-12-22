@@ -145,6 +145,16 @@ module.exports = [
     ['do', 'clear the box and wait out the notice', (Fam) => { Fam.store.set('ui.drafts.s15', ''); }], ['adv', 6000],
     ['do', 'tap Undo again', () => { window.__dg.row('d:12').querySelector('button.dig-btn').click(); }],
     DRAFT('s15', 'undo #12', 'an empty composer gives exactly undo #12'), NOT_SENT('s15', 'undo #12')]),
+  C('DG-24', A, 'DEC-152: a whitespace-only draft counts as empty and is REPLACED, so the composer holds exactly "undo #12" (Undo) or exactly the answer (long press); a draft with text ("x") is still refused by Undo and kept by a long press, which appends after a blank line', ['US-179', 'US-178'], ['SC-15'], 'P', [
+    chat(CLI), DG,
+    ['do', 'the box holds only blanks', (Fam) => { Fam.store.set('ui.drafts.s15', '   '); }], ['adv', 300],
+    ['do', 'tap Undo on decision 12', () => { window.__dg.row('d:12').querySelector('button.dig-btn').click(); }],
+    DRAFT('s15', 'undo #12', 'blanks replaced: the box holds exactly undo #12'),
+    ['do', 'blanks again, then a long-press answer', (Fam) => { Fam.store.set('ui.drafts.s15', ' \n '); }], ['adv', 6000],
+    ['hold', OPT('No', 'O-4: No')], DRAFT('s15', 'O-4: No', 'the long press also replaces blanks'),
+    ['do', 'a draft with text, then Undo', (Fam) => { Fam.store.set('ui.drafts.s15', 'x'); }], ['adv', 6000],
+    ['do', 'tap Undo', () => { window.__dg.row('d:12').querySelector('button.dig-btn').click(); }],
+    DRAFT('s15', 'x', 'a draft of x is still refused by Undo and untouched'), ['see', 'Send or clear your message first, then Undo.']]),
   C('DG-14', A, 'DEC-152: Seen is local: it collapses the decision to a muted line and lowers the decided count, and sends nothing to the session', ['US-179'], ['SC-15', 'SC-102'], 'P', [
     chat(DOCS), DG, ['assert', 'the chip is quiet and says 3 decided', () => window.__dg.chip().getAttribute('aria-label') === '3 decisions decided. Open the list' || window.__dg.chip().getAttribute('aria-label')],
     ['do', 'tap Seen on decision 1', () => { window.__dg.row('d:1').querySelector('button.dig-btn:last-child').click(); }],

@@ -659,7 +659,7 @@
     if (event.result) return event.result;
     const current = Fam.store.get('ui.drafts.' + sid) || '';
     const prefix = current.trim() ? (current.endsWith('\n\n') ? '' : current.endsWith('\n') ? '\n' : '\n\n') : '';
-    Fam.store.set('ui.drafts.' + sid, current + prefix + text);
+    Fam.store.set('ui.drafts.' + sid, (current.trim() ? current + prefix : '') + text);
     return { ok: true };
   }
 

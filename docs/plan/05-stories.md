@@ -3116,9 +3116,9 @@ Out of scope: answering a permission or a question card (US-035, US-036), a biom
 M2 | S | Owner request 2026-12-22 (via familiar-vscode), P7, DEC-152 | — | US-178 | U, I
 As the owner, I want to ask the agent to undo a decision it made for me, or to dismiss one I accept, so that nothing I did not choose stays unexamined.
 Out of scope: an "Accept" button, a server-side Seen, undoing from outside the session.
-- US-179.1 Given a decided row that can be undone, when I tap **Undo**, then `undo #{n}` is put in the empty composer and nothing is sent (step one); when I send it from the composer (step two), then the row reads
+- US-179.1 Given a decided row that can be undone, when I tap **Undo**, then `undo #{n}` is put in the empty composer (a whitespace-only draft counts as empty and is replaced, so the box holds exactly `undo #{n}`) and nothing is sent (step one); when I send it from the composer (step two), then the row reads
   "Undo requested"; the verb is fixed and not translated, and the tap never sends.
-- US-179.2 Given the composer holds a draft, when I tap Undo, then it is refused with "Send or clear your message first, then Undo.", nothing is written to the composer and the draft is untouched (the sent text is only `undo #{n}`); once the box is empty the same tap puts it there.
+- US-179.2 Given the composer holds a draft with text, when I tap Undo, then it is refused with "Send or clear your message first, then Undo.", nothing is written to the composer and the draft is untouched (the sent text is only `undo #{n}`); once the box is empty the same tap puts it there.
 - US-179.3 Given a decision with `undoable` false, then there is no Undo button and its `undoNote` shows; given the composer cannot take text (Shell state, read-only), then Undo is refused with the reason.
 - US-179.4 Given I tap **Seen**, then the row collapses to one muted line and the decided count goes down, nothing is sent to the session, and the mark is stored on this phone only as the item key and the reply id, never the text.
 - CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
