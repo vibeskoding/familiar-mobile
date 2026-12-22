@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-148; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-149; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -1153,6 +1153,10 @@ As the owner, I want a session that is open in a Visual Studio Code chat panel t
 explanation, so that I never fork it.
 Out of scope: asking Visual Studio Code to hand the session over (US-123, Later). From M2, DEC-147 and US-159 may lift
 the read-only rule for a session held by the Familiar 2.0 panel, after SPK-50; the other vendor's panel stays read-only.
+Note 2026-12-22 (familiar-vscode owner decision 2026-12-22, PR #15): Familiar for Visual Studio Code now opens every session
+in its own 2.0 panel, which attaches via `claude attach`; the other vendor's panel is used only when the user opens a
+session there themselves. So the `panel` state now arises only from that user action, and sessions opened in Familiar for
+Visual Studio Code are normally attached: they fall under DEC-147 and US-159 (not read-only after SPK-50 passes).
 - US-049.1 Given a session in state panel, then the chat is live but read-only, with no banner: the composer slot shows one
   40 dp line "Open in Visual Studio Code. You can read it here." with "How to continue here" (DEC-82; shared wording
   "Open in {client}. You can read it here.", DEC-145). That sheet has 3 numbered
@@ -2921,6 +2925,65 @@ As the owner, I want a session's cost, time and changes in its Details, so that 
   "and {n} more" for the rest (U: 5 and 6 folders).
 - CAC: A11Y, TEXT.
 
+### US-174 Run a shell command from the composer
+M2 | M | Owner requirement 2026-12-22 (via familiar-vscode), P7, DEC-149, DEC-148 | — | US-027, US-032, US-151, TE-187, SPK-53 (origin labels only) | U, I, C
+As the owner, I want to type `!` in the message box and run a shell command on my computer from the phone, so that both
+products share one mental model and I can check something without leaving the chat.
+Out of scope: a terminal-like session (US-041 is the Terminal); running a command while the session waits on a card;
+any exit-status display (the record carries none); a claim about the sandbox (its state is not readable). The CLI
+documents the `!` prefix: the command and its output go into the context and the model replies to the output.
+- US-174.1 Given an empty composer on a live, writable session, when `!` is typed, then the box enters Shell state: the
+  `!` is consumed, a `$ Shell` chip and "on <computer>" show above the field, the field is monospace, Send is named
+  "Run command" and the placeholder is "Command to run…". A `!` typed in a non-empty box, or inside text, is an
+  ordinary character (TN). Text pasted or dropped into an empty box that starts with `!` enters Shell with one leading
+  `!` removed (TP); the same text pasted into a non-empty box does not (TN) (U on the entry rule, C).
+- US-174.2 Given Shell state, then Backspace on the empty box, Esc with a hardware keyboard and a tap on the chip each
+  leave it, and the typed text stays as the draft; Backspace with text only deletes a character and Esc without a
+  hardware keyboard does not leave (TN). A message that starts with `!` (reachable by editing) is never sent: Send is off
+  and the line says to use Shell command (TN) (C, U).
+- US-174.3 Given a quote of a selection, a bookmark or continue pre-fill, a "Mention in chat" insert or any programmatic
+  insert, then none of them enters Shell or leaves a leading `!` in an empty box, the draft is untouched, and nothing
+  is sent without the user's Send (CAC-HUMAN; TN for each source, including a quoted text that starts with `!`, which
+  becomes `> !…`) (U, C).
+- US-174.4 Given the Command menu and the composer's `+` menu, then both carry a row "Shell command" (hint "! runs a
+  command on <computer>") that enters Shell without putting `!` in the box. The `+` menu row is kept because the `!`
+  key sits on a second keyboard layer on a phone, so touch users would not find the entry otherwise. Both rows are
+  disabled, with the reason as their hint, wherever Send is refused (C).
+- US-174.5 Given Shell state and Send, then the command goes through the same send path as a message: the same
+  sanitiser (control and bidi characters dropped, line breaks normalised), the same 100 KiB limit (102,400 bytes
+  accepted, 102,401 refused), Enter or Send, and Shell ends after the command is sent. An empty command is refused. It
+  is refused, with the reason, where Send is: read-only (no box), offline ("A shell command is never queued offline"),
+  and while the session waits on a card (the command can be typed, not sent: "nothing is sent to a session that waits
+  on a card") (U, C, TN for each refusal).
+- US-174.6 Given a turn that works, then the command is queued, never run at once: the line under the field reads
+  "Runs when the turn ends", Send is named "Queue command", the queue row reads `$ cmd`, and the command is sent once
+  when the turn ends (TP) and not before (TN) (I on the fake host). The record the CLI writes for a queued `!` is most
+  likely a `queue-operation` record **[UNVERIFIED]** (IS-09): until it is recorded the app keeps its own queue and shows
+  no row for the command before it starts.
+- US-174.7 Given a pasted command of more than one line, then an inline warning reads "These N lines run as a shell
+  command on <computer>. Check them before you send." (TP); a one-line command shows none (TN) (C).
+- US-174.8 Given the transcript, then a command is the pair of `type:"user"` records recorded by familiar-vscode on CLI
+  2.1.348: one whose whole content is `<bash-input>cmd</bash-input>` and one whose whole content is
+  `<bash-stdout>…</bash-stdout><bash-stderr>…</bash-stderr>` (both tags always present), followed by an assistant reply
+  that comments on the output; there is no `tool_use`, no `isMeta` and no exit status. The pair renders as one
+  user-initiated shell row, never as a tool call (no timeline dot, no tool name), not as a message bubble, and not as a
+  prompt for the sticky prompt, turn stepping, history or the side question: `$ cmd`, stdout and stderr as two parts
+  each folded after 6 lines with Show all, stderr marked, "Running" while the output record is missing and "No output"
+  when both parts are empty. No exit status is shown (U on the parser, C).
+- US-174.9 Given records, then parsing is strict: a message that only contains `<bash-input>` mid-string, lacks its
+  closing tag, repeats the element or has one output element is a plain message (TN); a record whose whole content
+  matches is a shell row (TP). Control, escape and bidi characters inside the tags are shown visibly, as in approvals,
+  and never interpreted (U: look-alikes, bidi override, ANSI escape, Unicode, 1 MiB output capped by DEC-11 limits).
+- US-174.10 Given a row, then "from phone" shows only for a command this app sent and "from computer" only when SPK-53
+  has reported the origin of a record (DP-11); an unknown origin shows no label (TN). The "from computer" label is
+  inactive until DP-11 closes.
+- US-174.11 Given any Shell surface (box, queue row, transcript row), then no "runs outside the sandbox" claim is made:
+  the sandbox state of a session is not readable from the transcript or the record (familiar-vscode, 2026-12-22), so
+  parity means saying nothing (TN) (C).
+- US-174.12 Given the Shell field, the queue row and the transcript row, then CAC-CODE holds: code x-height 0.85 to 0.90
+  of the text beside it and line pitch 0.80 or less (C: glyph-box check; the normal field fails the same bands).
+- CAC: A11Y, STATES, TEXT, LOG, HUMAN, CODE.
+
 ## E-24 Prompt attachments (M3)
 
 ### US-103 Attach a photo, screenshot or file to a prompt
@@ -3186,19 +3249,19 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
-| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 19 (US-155-173) | | | 19 |
+| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 20 (US-155-174) | | | 20 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 16 (US-103-117, 154) | | 16 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **80** | **68** | **16** | **9** | **173** |
+| **Total** | **80** | **69** | **16** | **9** | **174** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 80 stories = 21 S, 42 M, 17 L ≈ 88.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22);
-- M2, 68 stories = 21 S, 44 M, 3 L ≈ 59.15 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
-  SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22,
-  sizes not yet verified by the tech lead, IS-06);
+- M2, 69 stories = 21 S, 45 M, 3 L ≈ 60.15 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+  SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
+  requirement of 2026-12-22, sizes not yet verified by the tech lead, IS-06);
 - M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).

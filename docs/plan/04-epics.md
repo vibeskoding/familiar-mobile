@@ -1,6 +1,6 @@
 # 04 Epic catalogue: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-186, DEC-138..DEC-148; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-187, DEC-138..DEC-149; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
 their acceptance criteria live in `05-stories.md` (owner `plan-pm`), grouped by the epic IDs below. Milestones,
 their scope, demo tests and dates: `03-milestones.md`. Architecture and
 the single budget table: `02-architecture.md` §12. Spikes and RAID: `06-spikes-raid.md` (SPK-nn). Decisions and the
@@ -15,14 +15,14 @@ is never reopened.
 |---|---|---|---|---|
 | M0 Foundation and spikes | 3: E-01, E-02, E-19 | 16.75 – 43 (30.3) | 10.75 (15 gate spikes) | 27.5 – 53.75 (41.05) |
 | M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 70.5 – 170 (120.95) | 7.25 (14 spikes) | 77.75 – 177.25 (128.2) |
-| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 36.25 – 96 (66.65) | 8.25 (17 spikes) | 44.5 – 104.25 (74.9) |
+| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 36.75 – 97.5 (67.65) | 8.25 (17 spikes) | 45 – 105.75 (75.9) |
 | M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 11.25 – 28.5 (20.1) | 3.75 (7 spikes) | 15 – 32.25 (23.85) |
 | M4 | 1: E-34 | top-down placeholder 25 – 45, **not summed** (§5, E-34) | — | — |
 | Later | 5: E-32, E-33, E-35, E-40, E-41 | 5.5 – 13 (9.3) without E-35 (placeholder 6 – 10, not summed) | — | 5.5 – 13 (9.3) |
-| **Total M0-M3** | 38 | | 30 (53 spikes) | **164.75 – 367.5 (268)** cumulative |
+| **Total M0-M3** | 38 | | 30 (53 spikes) | **165.25 – 369 (269)** cumulative |
 
-Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.25 / 169.25 / 231 · M2 149.75 / 244.15 / 335.25 ·
-M3 164.75 / 268 / 367.5. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
+Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.25 / 169.25 / 231 · M2 150.25 / 245.15 / 336.75 ·
+M3 165.25 / 269 / 369. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
 the owner sets the milestone dates at M0 exit (deferred item OB-01). Overhead (§6) is outside these sums; its
 owner-attention part is added as calendar days (§2.1).
 
@@ -56,8 +56,8 @@ between forecasts; only T does.
 | Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 169.25 ÷ (27 − 2.0) ≈ 6.8 | Computed | If T_M0 > 6.8, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
 
 Forecast (slow / mid / fast T gives the slow / forecast / fast date): M0 2027-03-09 / 2027-02-09 / 2027-01-19 ·
-M1 2027-11-15 / 2027-07-05 / 2027-04-05 · M2 2028-04-10 / 2027-09-28 / 2027-05-17 · M3 2028-06-01 / 2027-11-01 /
-2027-06-08. The sizes of the 23 stories added on 2026-12-22 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
+M1 2027-11-15 / 2027-07-05 / 2027-04-05 · M2 2028-04-12 / 2027-09-28 / 2027-05-17 · M3 2028-06-05 / 2027-11-02 /
+2027-06-08. The sizes of the 24 stories added on 2026-12-22 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
 
 **Re-baseline at M0 exit (tech lead, from the accepted-unit log):**
 1. T_M0 = Σ mid sizes of accepted M0 units ÷ working days elapsed in M0. Spikes count at their **recorded effort**,
@@ -106,7 +106,7 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-39 | Chat, composer and explorer extras | M2 | 7 | E-07, E-08, E-11, E-14, E-20; SPK-41, SPK-42, SPK-46, SPK-48, SPK-49 | 11.25 – 27 (19.2) |
 | E-42 | Agents, context and workflow visibility | M2 | 9 | E-07, E-08, E-39 (US-032, TE-176); SPK-43, SPK-44, SPK-45 | 2 – 6 (4) |
 | E-36 | Adaptive layouts: supporting panes, fold postures, keyboard and mouse extras | M2 | 8 | E-01 (TE-154, TE-156..TE-158), E-02 (TE-155), E-43, every M1 UI epic; SPK-39, SPK-47 | 4.5 – 13.5 (9) |
-| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53 | 6 – 14.5 (10.6) |
+| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53 | 6.5 – 16 (11.6) |
 | E-27 | Public Android distribution | M3 | 1 | E-16, E-17; SPK-29, SPK-31, SPK-32 | 2.25 – 6 (4.2) |
 | E-28 | Compliance and OSS governance | M3 | 2 | E-17, E-27 | 1.5 – 3.5 (2.6) |
 | E-26 | Accessibility and internationalisation audit | M3 | 3 | all M1/M2 UI epics | 1 – 3 (2) |
@@ -739,10 +739,11 @@ LS-12, LS-16, LS-23, LS-26, LS-29, LS-30, LS-31. Stories: US-125 (project, compu
 | TE-175 | Tabletop linked viewports for screens without a dock (DEC-112, after SPK-47): one scroll state drives an upper and a lower viewport split at the fold | TE-155 tabletop goldens of Explorer, Settings, Computers and a viewer show content in both halves with no row lost or repeated at the fold; TalkBack reads each row once in order | C, E | M | P |
 | TE-148 | Keyboard shortcuts list (Ctrl+/ and Meta+/ via `onProvideKeyboardShortcuts`; LS-23), mouse extras (Ctrl+wheel zoom), in-app drag of a file into the composer as `@path` (LS-29); shortcuts never approve (LS-24) | Each shortcut and pointer action works on the tablet profile; the shortcut list shows no approve action | E, S | S | US-126, US-138 |
 
-### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 6 – 14.5 d)
+### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 6.5 – 16 d)
 Goal: one mental model across both products (principle P7): the gaps between this plan and the extension's 2.0 chat panel
 that the parity diff of 2026-12-22 marked adopt or adapt (G-01..G-18, G-10 unused). Built after E-36 and E-42 because it
-extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-173.
+extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-174 (US-174, the composer's `!` shell mode, is an owner requirement of 2026-12-22 that the
+extension adopted first; it is not one of the parity diff's G-items).
 The size classes are the product designer's and are not yet verified by the tech lead (IS-06). Three items depend on something
 outside the epic: US-159 waits for SPK-50 (multi-attach, DEC-147) and uses SPK-53 (who holds a session, shared with
 familiar-vscode); US-164 is unblocked, since SPK-51 (the prompt-cache clock, shared with familiar-vscode) passed on
@@ -754,6 +755,7 @@ US-170 also needs its screens recorded first, TE-185).
 | TE-183 | Attach arbitration (DEC-147, after SPK-50): holder classification (terminal attach, Familiar 2.0 panel, the other vendor's chat panel, stale after a 10 min heartbeat, PP-24); the shared draft is kept and a "typed elsewhere" notice shows, and Ctrl+U is sent before a paste only when the last user record has no reply and no interrupt marker (PP-25; SPK-50 records both this variant and Ctrl+U before every paste); no continue prompt for a session the Familiar 2.0 panel holds | On the fake host with 3 attached clients 20 rotating sends each land once with 0 forks; a draft typed at another client is never wiped (TN); Ctrl+U then paste gives the exact text when the last user record has no reply and no interrupt marker (TP); the other vendor's panel and, with SPK-50 failed, the Familiar panel stay read-only (TN); a stale holder asks before Continue here; 0 leftover processes | U, I | M | US-159 |
 | TE-184 | Prompt-cache clock reader (DEC-146, SPK-51 passed): one backward scan of the transcript tail from the end, widened until a qualifying record is found (O(n) time, O(1) space); the TTL per record from the `cache_creation` split, `ceil` minutes, the states hidden, warm, cooling (20 %) and cold; hidden after `compact_boundary` and while busy; subagent files never read; "now" is the computer's clock through an offset measured once per connection over the open SSH channel (midpoint of the round trip) | The shared corpus passes (TE-186); a phone clock 5 min ahead or behind gives the same minutes; a record 30 s in the future clamps to elapsed 0; no subagent file is opened (TN) | U | S | US-164 |
 | TE-186 | `cacheClock` area of the conformance corpus and its Kotlin port (DEC-146, IS-05): the 28 shared cases of familiar-vscode's cache spike are taken into `conformance/` as a pinned, hash-checked copy (the way DP-05 describes for other shared files) and the Kotlin reader of TE-184 passes them in node and Kotlin; one real-CLI check of the busy mapping on a `--bg` session under OB-18 rules | 28 of 28 cases in node and in Kotlin; a seeded wrong TTL, a missing compaction rule and a changed `ceil` each fail; the hash of the copy is checked; the busy mapping is recorded for a background session or the clock stays hidden while the tail is a user record (IS-05) | U, I | S | US-164 |
+| TE-187 | Shell-command route (DEC-149, after the record shape of familiar-vscode, CLI 2.1.348): the command is typed into the live session as `!` plus the text through the raw-text path of TE-179 (one paste, the same sanitiser, never a stray key); the pair of user records is read back with a whole-content strict parse (`<bash-input>`; `<bash-stdout>` then `<bash-stderr>`, both always present), size-capped, with escapes and bidi controls made visible; no exit status is read or shown; a command is not sent to a session that is read-only, offline or waiting on a card, and a queued one is sent only after the turn ends; the queued record (`queue-operation`) stays unread until IS-09 records it | Fake-host fixtures: the recorded pair, empty stdout and stderr, look-alike messages (mid-string, unclosed, repeated), a bidi override, an ANSI escape, a 1 MiB output; the 30 s idle run sends 0 commands (CAC-HUMAN) | U, I | S | US-174 |
 | TE-185 | Send-to-background flow on the TE-176 driver (DEC-127, extended by DEC-144; no spike has run this flow, so the screens are recorded on the real CLI under OB-18 rules before any code and the control stays hidden until they exist): the focused row read from the screen before any key; the option picked by label; version gate; refusal while a permission or question dialog shows | Recorded-screen tests: the right row goes to the background 20 of 20 and the others keep running; a focus on the main row sends no key (TN); 0 leftover processes; `secure-code-review` | U, I, S | M | US-170 |
 
 ### E-40 Faster approvals (Later, 1 – 3 d)
@@ -772,7 +774,7 @@ Aspects: UX-08 C, SEC-04 B, SEC-09 B. Stories: US-127, US-128. Gate: security re
 | TE-150 | QR pairing payload with the host fingerprint | Fingerprint in QR equals `ssh-keygen -lf`; tampered QR refused | U | S | US-127 |
 | TE-151 | Imported key wrapped by a Keystore key, never exportable, with a warning | Export attempt fails; warning shown | U | S | US-128 |
 
-Retired or unused TE IDs: TE-61 (merged into TE-45); TE-139 (not allocated). TE count: 184 (TE-01 … TE-186; TE-166..TE-175 added at prototype acceptance, DEC-113; TE-176..TE-178 from the real-CLI spikes, DEC-127, DEC-128; TE-179..TE-186 on 2026-12-22 from the owner feedback batch and the parity diff, all counted inside their stories).
+Retired or unused TE IDs: TE-61 (merged into TE-45); TE-139 (not allocated). TE count: 185 (TE-01 … TE-187; TE-166..TE-175 added at prototype acceptance, DEC-113; TE-176..TE-178 from the real-CLI spikes, DEC-127, DEC-128; TE-179..TE-187 on 2026-12-22 from the owner feedback batch, the parity diff and the shell-mode requirement, all counted inside their stories).
 
 ## 6. Overhead (not in the sizes above)
 
