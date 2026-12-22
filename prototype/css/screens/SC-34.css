@@ -1,0 +1,11 @@
+/* SC-34: Unsaved changes. Every selector starts with [data-screen="SC-34"]. */
+[data-screen="SC-34"] .sc34-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--fam-space-2);
+}
+
+[data-screen="SC-34"] .sc34-discard {
+  color: var(--fam-danger);
+}

@@ -1,0 +1,4 @@
+/* SC-80 Clear cached data: the sheet body supplies the inset; the actions live in the sheet footer. */
+[data-screen="SC-80"] .sc80 { display: flex; flex-direction: column; gap: var(--fam-space-3); }
+[data-screen="SC-80"] .sc80 p { margin: 0; font-size: var(--fam-text-md); }
+[data-screen="SC-80"] .sc80__summary { color: var(--fam-fg-muted); font-size: var(--fam-text-sm); }

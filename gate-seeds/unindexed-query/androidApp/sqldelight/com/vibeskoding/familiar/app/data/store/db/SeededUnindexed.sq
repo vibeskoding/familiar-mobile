@@ -1,0 +1,3 @@
+-- Seeded violation (tools/gates/seeds.tsv): a lookup by a column that has no index, so it scans the whole table.
+seededUnindexedLookup:
+SELECT id FROM bookmark WHERE created_at_ms = :createdAtMs LIMIT 1;

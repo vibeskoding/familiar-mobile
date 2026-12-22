@@ -1,0 +1,5 @@
+/* SC-20 Move to folder. Tokens only. */
+[data-screen="SC-20"] .sc20 { display: flex; flex-direction: column; gap: var(--fam-space-3); padding: var(--fam-space-3) var(--fam-space-4) var(--fam-space-4); }
+[data-screen="SC-20"] .sc20-text { color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+[data-screen="SC-20"] .sc20-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-space-2); }
+[data-screen="SC-20"] .fam-checkrow { min-height: 2.5rem; font-size: var(--fam-text-md); }

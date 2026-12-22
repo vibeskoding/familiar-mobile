@@ -1,0 +1,8 @@
+/* SC-40 Update available / What's new. Every selector starts with [data-screen="SC-40"]. */
+[data-screen="SC-40"] .sc40-body { display: flex; flex-direction: column; gap: var(--fam-gap-block); padding: var(--fam-pad); }
+[data-screen="SC-40"] .sc40-note { color: var(--fam-warning); font-weight: 600; }
+[data-screen="SC-40"] .sc40-notes { display: flex; flex-direction: column; gap: var(--fam-space-2); padding-inline-start: var(--fam-space-5); list-style: disc; }
+[data-screen="SC-40"] .sc40-actions {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-gap-block);
+  padding: var(--fam-gap-block) var(--fam-pad) var(--fam-pad);
+}

@@ -1,0 +1,9 @@
+/* SC-67 Keyboard shortcuts. */
+[data-screen="SC-67"] .sc67 { display: flex; flex-direction: column; gap: var(--fam-space-3); }
+[data-screen="SC-67"] .sc67__note { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+[data-screen="SC-67"] .sc67__groups { display: flex; flex-direction: column; gap: var(--fam-space-4); }
+[data-screen="SC-67"] .sc67__group-title { display: flex; align-items: center; gap: var(--fam-space-3); margin: 0 0 var(--fam-space-1); font-size: var(--fam-text-md); color: var(--fam-fg-muted); font-weight: 600; }
+[data-screen="SC-67"] .sc67__table { width: 100%; border-collapse: collapse; }
+[data-screen="SC-67"] .sc67__table td { padding: var(--fam-space-1) var(--fam-space-2) var(--fam-space-1) 0; min-height: 2.25rem; font-size: var(--fam-text-md); border-bottom: 1px solid var(--fam-border); vertical-align: top; overflow-wrap: anywhere; }
+[data-screen="SC-67"] .sc67__keys { width: 40%; white-space: nowrap; }
+[data-screen="SC-67"] .sc67__key { display: inline-block; padding: 0 var(--fam-space-2); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm); background: var(--fam-surface-2); font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); }

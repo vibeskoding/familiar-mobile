@@ -1,0 +1,33 @@
+/* system-03: connection chip and banner hosts (owner b17-connection). Prefix .sys03-. Tokens only. */
+
+.sys03-banners {
+  display: flex; flex-direction: column; gap: var(--fam-gap-block);
+  padding: 0;
+}
+
+.sys03-chip {
+  --sys03-tone: var(--fam-accent);
+  position: relative;
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0;
+  padding: 2px var(--fam-space-2);
+  border: 1px solid var(--sys03-tone); border-radius: var(--fam-radius-pill);
+  background: var(--fam-bg); color: var(--sys03-tone);
+  font-size: var(--fam-text-sm); line-height: var(--fam-leading); font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sys03-chip--success { --sys03-tone: var(--fam-success); }
+.sys03-chip--warning { --sys03-tone: var(--fam-warning); }
+.sys03-chip--error { --sys03-tone: var(--fam-danger); }
+.sys03-chip--info { --sys03-tone: var(--fam-accent); }
+.sys03-chip__main { display: inline-flex; align-items: center; gap: var(--fam-space-1); }
+.sys03-chip.is-stale { border-radius: var(--fam-radius-md); }
+.sys03-chip__stamp { font-weight: 400; font-size: var(--fam-text-xs); }
+
+/* The visible chip stays compact; the tap target of the button variant reaches 48 dp. */
+button.sys03-chip { cursor: pointer; }
+button.sys03-chip::after {
+  content: ""; position: absolute; left: 0; right: 0;
+  top: min(0px, calc((100% - var(--fam-touch)) / 2));
+  bottom: min(0px, calc((100% - var(--fam-touch)) / 2));
+}
+.sys03-chip__label { min-width: 0; }

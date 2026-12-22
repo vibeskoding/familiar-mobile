@@ -1,0 +1,2 @@
+-- Seeded violation (tools/gates/seeds.tsv): a migration that throws away the rows of a table.
+DELETE FROM bookmark;

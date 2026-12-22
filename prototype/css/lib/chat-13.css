@@ -1,0 +1,6 @@
+/* chat-13: the context ring (composer footer, SC-88). Tone: neutral below 80 %, orange from 80 %, red from 95 %. */
+.chat13-ring { --chat13-tone: var(--fam-fg-muted); display: block; }
+.chat13-ring[data-tone="warn"] { --chat13-tone: var(--fam-state-waiting); }
+.chat13-ring[data-tone="danger"] { --chat13-tone: var(--fam-danger); }
+.chat13-ring__track { stroke: color-mix(in srgb, var(--fam-fg-muted) 45%, transparent); }
+.chat13-ring__fill { stroke: var(--chat13-tone); }

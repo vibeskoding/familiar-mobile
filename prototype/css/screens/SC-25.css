@@ -1,0 +1,10 @@
+/* SC-25: every selector must start with [data-screen="SC-25"]. Compact dialog body. */
+[data-screen="SC-25"] .sc25-body { display: flex; flex-direction: column; gap: var(--fam-space-2); min-width: 0; font-size: 0.875rem; line-height: 1.35; }
+[data-screen="SC-25"] .sc25-lead { margin: 0; }
+[data-screen="SC-25"] .sc25-rule {
+  margin: 0; padding: var(--fam-space-2) var(--fam-space-3); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--fam-font-mono); font-size: 0.78125rem; background: var(--fam-surface-2); border-radius: var(--fam-radius-sm);
+}
+[data-screen="SC-25"] .sc25-where { display: flex; align-items: center; gap: var(--fam-space-2); margin: 0; font-size: 0.78125rem; color: var(--fam-fg-muted); }
+[data-screen="SC-25"] .sc25-note { margin: 0; font-size: 0.78125rem; color: var(--fam-danger); }
+[data-screen="SC-25"] .sc25-note:empty { display: none; }

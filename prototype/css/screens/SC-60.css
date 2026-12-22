@@ -1,0 +1,14 @@
+/* SC-60 Recent output. Every selector starts with [data-screen="SC-60"]. Tokens only; font sizes in rem. */
+[data-screen="SC-60"] .fam-body { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+[data-screen="SC-60"] .sc60 { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--fam-space-2); padding: var(--fam-space-3); }
+[data-screen="SC-60"] .sc60-log {
+  flex: 1 1 auto; min-height: 0; margin: 0; overflow: auto; padding: var(--fam-space-3);
+  border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-term-bg); color: var(--fam-term-fg);
+  font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); line-height: 1.4;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+[data-screen="SC-60"] .sc60-log:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+[data-screen="SC-60"] .sc60-stamp { flex: none; margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+[data-screen="SC-60"] .sc60-stamp.is-stale { color: var(--fam-state-waiting); font-weight: 600; }
+[data-screen="SC-60"] .sc60-note { margin: 0; color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
+[data-screen="SC-60"] .sc60-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); padding: var(--fam-space-2) var(--fam-space-3); }

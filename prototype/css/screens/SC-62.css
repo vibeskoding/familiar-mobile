@@ -1,0 +1,121 @@
+/* SC-62: Changes (git). Every selector starts with [data-screen="SC-62"]. */
+[data-screen="SC-62"] .sc62 {
+  display: flex;
+  gap: var(--fam-space-3);
+  height: 100%;
+  min-height: 0;
+}
+
+[data-screen="SC-62"] .sc62-list,
+[data-screen="SC-62"] .sc62-detail {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--fam-space-2);
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The pane width decides, not the window: one column (the list, or the diff of the open file) in a narrow pane. */
+[data-screen="SC-62"] {
+  container: sc62 / inline-size;
+}
+
+[data-screen="SC-62"][data-open="false"] .sc62-detail,
+[data-screen="SC-62"][data-open="true"] .sc62-list {
+  display: none;
+}
+
+@container sc62 (min-width: 40rem) {
+  [data-screen="SC-62"][data-open="false"] .sc62-detail,
+  [data-screen="SC-62"][data-open="true"] .sc62-list {
+    display: flex;
+  }
+
+  [data-screen="SC-62"] .sc62-list {
+    flex: 0 1 40%;
+  }
+
+}
+
+[data-screen="SC-62"] .sc62-detail__name {
+  overflow-wrap: anywhere;
+}
+
+[data-screen="SC-62"] .sc62-diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The list and the diff pane own the scroll; the body must not scroll as well (no nested scrollers). */
+[data-screen="SC-62"] .fam-body {
+  overflow-y: hidden;
+}
+
+[data-screen="SC-62"] .sc62-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  min-height: 32px;
+  margin: 0;
+  padding: 0 var(--fam-space-3);
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+}
+
+[data-screen="SC-62"] .fam-row {
+  min-height: var(--fam-opt-row);
+}
+
+[data-screen="SC-62"] .sc62-name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--fam-space-2);
+  font-weight: 400;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+[data-screen="SC-62"] .sc62-dir {
+  overflow: hidden;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-xs);
+  text-overflow: ellipsis;
+}
+
+[data-screen="SC-62"] .sc62-status {
+  font-family: var(--fam-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+[data-screen="SC-62"] .sc62-status.is-modified {
+  color: var(--fam-git-modified);
+}
+
+[data-screen="SC-62"] .sc62-status.is-added {
+  color: var(--fam-git-added);
+}
+
+[data-screen="SC-62"] .sc62-status.is-deleted {
+  color: var(--fam-git-deleted);
+}
+
+[data-screen="SC-62"] .sc62-status.is-untracked {
+  color: var(--fam-git-untracked);
+}
+
+[data-screen="SC-62"] .sc62-hint {
+  margin: 0;
+  padding: var(--fam-space-3);
+  color: var(--fam-fg-muted);
+  text-align: center;
+}
+
+[data-screen="SC-62"] .sc62-name.is-modified { color: var(--fam-git-modified); }
+[data-screen="SC-62"] .sc62-name.is-added { color: var(--fam-git-added); }
+[data-screen="SC-62"] .sc62-name.is-deleted { color: var(--fam-git-deleted); text-decoration: line-through; }
+[data-screen="SC-62"] .sc62-name.is-untracked { color: var(--fam-git-untracked); }

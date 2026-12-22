@@ -1,0 +1,321 @@
+# Familiar for Mobile prototype: parity reference with familiar-vscode
+
+- Author: `v-ux` (independent product designer, not a builder). Date: 2026-12-21. Status: reference and check matrix.
+- Reference build: **familiar-vscode 0.1.7, `main` @ 9f7bd48** (re-baselined 2026-12-21 on the owner's request; the
+  items below were first written against 0.1.4 and are amended by §12, which wins where they differ; diff
+  `git diff v0.1.4 9f7bd48` in familiar-vscode, CHANGELOG [0.1.5]-[0.1.7]). Sources read on 2026-12-21:
+  `package.json` (commands 143-424, menus 425-929, settings 930-1041, colours 1043-1064),
+  `src/core/model.js` (STATES 16-30, `iconOf` 52-68, `tooltipRows` 195-208, `stateWord` 210-217, `accessibleLabel`
+  231-238, sorts 438-476, archive 478-502, groups 504-555), `src/vscode/views.js`, `src/vscode/tooltips.js`,
+  `src/vscode/removal.js`, `src/vscode/deletion.js`, `docs/concepts.md`, `README.md:82-129` (bullet legend, actions).
+- Deliberate phone differences come from the plan (`docs/plan/05-stories.md` US-017.2, DEC-68) and `prototype/SPEC.md`
+  §0.4, §A.2, §C. A row in §9 is **not** a defect; anything else that differs from §1-§8 is.
+- Item ids (`P-nn`) are used in defect reports. **Total: 137 parity items** (§1-§8, plus P-129..P-137 in §12) + **23 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E)
+  + **16 layout rules** (§10).
+
+---
+
+## 1. States, words and bullets (P-01..P-16)
+
+| Id | State key (`model.js`) | Extension label (tooltip, `model.js:21-28`) | Phone word (DEC-68, row and Details "State") | Glyph while a process runs | Colour token | VS Code / Familiar id |
+|---|---|---|---|---|---|---|
+| P-01 | panel | In chat panel | In Visual Studio Code | `circle-filled` | `--fam-state-panel` | charts.blue |
+| P-02 | waiting | Needs input | Needs you | `circle-filled` | `--fam-state-waiting` | terminal.ansiBrightYellow |
+| P-03 | working | Working | Working | `loading` spinning (never a ring) | `--fam-state-working` | charts.blue |
+| P-04 | done | Completed | Done | `circle-filled` | `--fam-state-done` | charts.green |
+| P-05 | stopped | Stopped or failed | Stopped or failed; **Failed** when `state` or `endState` is `failed` | `circle-filled` | `--fam-state-stopped` | familiar.failed |
+| P-06 | saved | Saved conversation | Saved | `circle-filled` | `--fam-state-saved` | foreground |
+| P-07 | interrupted | Interrupted by you | Interrupted | `circle-filled` | `--fam-state-interrupted` | foreground |
+| P-08 | rewound | Rewound or forked (tooltip: "Rewound or forked into a newer chat (<8 chars>)") | Rewound | `circle-filled` | `--fam-state-rewound` | disabledForeground |
+
+| Id | Rule | Source |
+|---|---|---|
+| P-09 | **Ring rule.** Glyph becomes `circle-outline` when the session has no process **and** (it is a background session **or** it has an end state) **and** the base glyph is `circle-filled`. Working keeps the spinner. A saved conversation without an end state stays a full dot | `model.js:62-68` |
+| P-10 | **Relation override.** Outside the current project and not a parent of it = orange `--fam-relation-outside` (familiar.otherFolder); parent of the current project = purple `--fam-relation-overlap` (charts.purple). Relation replaces the colour, not the shape: the ring rule is applied after | `model.js:52-68` |
+| P-11 | Relation is computed against the **current project of the session's own computer** (phone equivalent of "folders of this window") | SPEC §A.2, memory decision |
+| P-12 | `stateOf` precedence: panel (in panel or other window) > non-background end state (rewound, done, failed→stopped, waiting, interrupted, else saved) > background waiting (`status waiting`, `waitingFor`, `blocked`) > working (`working`, `busy`) > stopped (`failed`, `stopped`) > done > pid ? working : stopped | `model.js:41-50` |
+| P-13 | Unknown raw state with a pid = Working (spinner); without = Stopped or failed | `model.js:49`, US-017.2 table |
+| P-14 | State words that colour alone must not carry (needs you, failed, interrupted, rewound) are emphasised; the phone always shows a word for every state | `model.js:210-217`, SPEC §A.2 |
+| P-15 | Status order (sort and Inbox priority): needs you, failed/stopped, working, in panel, done, interrupted, saved, rewound | `model.js:449` |
+| P-16 | Light theme only: the yellow and grey dots carry a 1 dp `--fam-state-outline` (#616161) boundary, because #B5BA00 (2.1:1) and #61616180 (2.2:1) fail 3:1 on white | SPEC §D.1 |
+
+## 2. Colours, light and dark (P-17..P-28)
+
+VS Code values: VS Code colour registry (MIT), `microsoft/vscode` main, as cited in `prototype/css/tokens.css:1-4` and
+SPEC §D.1. Familiar values: familiar-vscode `package.json:1043-1064`.
+
+| Id | Token | Id in familiar-vscode | Light | Dark |
+|---|---|---|---|---|
+| P-17 | `--fam-state-panel` | charts.blue (= editorInfo.foreground) | `#0063D3` | `#59A4F9` |
+| P-18 | `--fam-state-working` | charts.blue | `#0063D3` | `#59A4F9` |
+| P-19 | `--fam-state-waiting` | terminal.ansiBrightYellow | `#B5BA00` | `#F5F543` |
+| P-20 | `--fam-state-done` | charts.green | `#388A34` | `#89D185` |
+| P-21 | `--fam-state-stopped` | **familiar.failed** | `#E00000` | `#FF3B3B` |
+| P-22 | `--fam-state-saved` | foreground | `#616161` | `#CCCCCC` |
+| P-23 | `--fam-state-interrupted` | foreground | `#616161` | `#CCCCCC` |
+| P-24 | `--fam-state-rewound` | disabledForeground | `#61616180` | `#CCCCCC80` |
+| P-25 | `--fam-relation-overlap` (purple) | charts.purple | `#652D90` | `#B180D7` |
+| P-26 | `--fam-relation-outside` (orange) | **familiar.otherFolder** | `#E86A00` | `#FF9A1F` |
+| P-27 | High contrast (not shipped in the prototype) | familiar.failed / familiar.otherFolder | HC light `#C00000` / `#B35400` | HC dark `#FF4D4D` / `#FFA31A` |
+| P-28 | No colour outside `tokens.css`: screen and lib CSS use `var(--fam-*)` only; no terracotta `#D97757`, no cream palette; no computer accent equal to (or confusable with) a state or relation colour (UX-03) | brief, SPEC §D.1 |
+
+## 3. Codicons per action (P-29..P-56)
+
+familiar-vscode uses `@vscode/codicons`; this prototype maps those names to vendored Material Symbols (Apache-2.0, see `prototype/NOTICE.md`). Brand: `media/activity.svg`.
+Forbidden: `sparkle` and any spark, starburst or asterisk shape.
+
+| Id | Action or element | Codicon | familiar-vscode source |
+|---|---|---|---|
+| P-29 | State bullet (dot) | `circle-filled` | `model.js:21-28` |
+| P-30 | Ring | `circle-outline` | `model.js:30` |
+| P-31 | Working; loading rows | `loading` (spin) | `model.js:23`, `views.js:123` |
+| P-32 | Refresh | `refresh` | `package.json:148` |
+| P-33 | New Session (This Project) | `add` | `:154` |
+| P-34 | New Session in Folder…; New Group… | `new-folder` | `:160`, `:209` |
+| P-35 | Open | `go-to-file` | `:166` |
+| P-36 | Attach to Terminal; Open Agent View in Terminal | `terminal` | `:182`, `:311` |
+| P-37 | Send to Background (omitted on phone) | `cloud-upload` | `:188` |
+| P-38 | Group by folder (toggle shown in custom mode); current project's folder group | `root-folder` | `:225`, `views.js:191` |
+| P-39 | Group in my own groups (toggle shown in folder mode) | `list-tree` | `:231` |
+| P-40 | Stop (menu and inline on running Background rows) | `debug-stop` | `:247`, `:684-688` |
+| P-41 | Archive | `archive` | `:278` |
+| P-42 | Unarchive (inline on Archived rows and menu) | `inbox` | `:284`, `:689-698` |
+| P-43 | Show Recent Output | `output` | `:290` |
+| P-44 | Settings | `gear` | `:317` |
+| P-45 | Search Sessions… | `search` | `:323` |
+| P-46 | Clear Search | `clear-all` | `:329` |
+| P-47 | Sort Sessions… | `list-ordered` | `:335` |
+| P-48 | Expand All | `expand-all` | `:341` |
+| P-49 | Collapse All | `collapse-all` | `:347` |
+| P-50 | Chat Panel node ("In Visual Studio Code" node in Project detail) | `comment-discussion` | `views.js:244` |
+| P-51 | Other folder group / project folder | `folder` | `views.js:191`, `:266` |
+| P-52 | Error row | `error` | `views.js:114` |
+| P-53 | Search hit: your prompt | `account` | `views.js:336` |
+| P-54 | Search hit: reply | `comment` | `views.js:336` |
+| P-55 | Commands without an icon in familiar-vscode (Kill, Restart, Remove, Delete, Rename, Move…, Copy…) have no icon requirement; a phone icon is allowed but must not reuse a parity glyph for another meaning | `package.json` |
+| P-56 | Brand mark = `activity.svg` path, `currentColor`; no other logo | brief |
+
+## 4. Session menu per row kind (P-57..P-76)
+
+familiar-vscode groups (dividers between them), in this order: **1 open** (Open, Attach to Terminal, Send to
+Background, Show Recent Output, Move to This Project, Move to Folder…) · **2 edit** (Rename…, Move to Group…, Remove
+from Group, Archive) · **3 run** (Stop, Kill, Restart on Current Version) · **4 delete** (Remove from Background,
+Delete Permanently…) · **5 copy** (Copy Title, Copy Session ID, Copy Directory) (`package.json:583-698`).
+Phone names per SPEC §C.1; the phone adds Unarchive in group 2 and Details at the end (§9).
+
+| Id | Row kind (phone case) | Items that must show | Items that must **not** show | Source |
+|---|---|---|---|---|
+| P-57 | In Visual Studio Code (panel row) | Open · Rename… · Copy title · Copy session id · Copy folder | Open in Terminal, Stop, Kill, Restart, Remove, Move, Delete, Archive (a second process would fork it) | `:583-698`, README:51 |
+| P-58 | Background, process running (Working, Needs you, Done with pid) | Open · Open in Terminal · Show recent output · Move to current project (only outside/overlap) · Move to folder… · Rename… · Move to group… and Remove from group (custom mode) · Archive · Stop · Kill… · Restart on current version · Remove from Background · Delete permanently… (refuses when run, §7) · Copy ×3 | — | `:595-688` |
+| P-59 | Background, no process (ring) | Same as P-58 **without** Stop, Kill, Restart | Stop, Kill, Restart | `:640-653` |
+| P-60 | Saved conversation (Project detail, Search) | Open · Open in Terminal · Move to current project (outside/overlap) · Move to folder… · Rename… (Project detail only) · Delete permanently… · Copy ×3 | Show recent output, Archive, Stop, Kill, Restart, Remove from Background | `:605`, `:615`, `:620-661` |
+| P-61 | Archived row | Unarchive · Move to folder… · Rename… · Copy title · Copy folder | Open on tap (archived rows do not open, `views.js:313`), Copy session id, Stop, Kill, Remove, Archive | `:599-602`, `:665-698` |
+| P-62 | Search hit row | tap opens the session; Copy title · Copy session id · Copy folder | — | `:665-677`, `views.js:333-341` |
+| P-63 | Inline row action, Background | `debug-stop` Stop on running rows only | — | `:684-688` |
+| P-64 | Inline row action, Archived | `inbox` Unarchive | — | `:689-693` |
+| P-65 | Background folder group (folder mode) | Rename alias… · Reset alias (aliased only) · Copy folder · Stop all sessions and Kill all sessions… (only when a session runs) · Archive all sessions · Move all to current project (other folder only) · Move all to folder… · Remove all from Background · Delete all sessions… | Unarchive all | `:679-763` |
+| P-66 | Archived folder group | Unarchive all sessions · Rename alias… · Reset alias · Copy folder · Move all to folder… · Remove all from Archived · Delete all sessions… | Stop all, Kill all, Archive all | `:735-761` |
+| P-67 | Project folder (Projects, Project detail) | Rename alias… · Reset alias · Copy folder · Stop all / Kill all (running) · Archive all · Move all to folder… · Remove all from Background · Delete all sessions… | Unarchive all, Move all to current project | concepts.md:55 |
+| P-68 | "Unknown folder" group | Archive all · Remove all · Delete all; no alias, no Copy folder, no Move all to folder… | alias, copy, move | regexes `:681`, `:746` |
+| P-69 | Custom group (custom mode) | Rename group… · Delete group (sessions kept) | batch run items | `:709-718` |
+| P-70 | "Ungrouped" | no menu | everything | `views.js:292` |
+| P-71 | View actions, Projects | New session · New session in folder… · Refresh · Search · Sort · Expand all / Collapse all (one, by state) · Settings; overflow Restore deleted session… | — | `:426-581` |
+| P-72 | View actions, Background | New group (custom mode only) · group toggle `root-folder`/`list-tree` · Open agent view in Terminal · Refresh · Search · Sort · Expand/Collapse all · Settings; overflow Restore deleted session…, This project's sessions (folder mode) | — | `:442-575` |
+| P-73 | View actions, Archived | Search · Sort · Settings; overflow This project's sessions (Unarchive all, Remove all from Archived) | Refresh, Expand all | `:547-580`, `:919-928` |
+| P-74 | View actions, Search | Clear search · Search · Sort · Expand/Collapse all · Settings | — | `:467-496` |
+| P-75 | Submenu "This project's sessions" (Background): Stop all · Kill all… · Archive all · Move all to folder… · Remove all · Delete all… | — | — | `:893-918` |
+| P-76 | Offline: every item that needs the computer is disabled with the reason; Copy and Details stay enabled | — | — | SPEC SC-19 |
+
+## 5. Row text, tooltip and Details (P-77..P-90)
+
+| Id | Rule | Source |
+|---|---|---|
+| P-77 | Row label = name, else title, else id, else folder name; one clean line, control and bidi characters made visible, at most 200 characters | `model.js:118-121`, `:366-369` |
+| P-78 | Row description = `<subpath> <state word> · <age>`; age `5m` under 1 h, `13h` under 48 h, else `3d`; working sessions count as active now | `views.js:34`, `model.js:146-176` |
+| P-79 | Parent row (folder, group, Chat Panel node) description = `· <count>` | `views.js:77-78` |
+| P-80 | Search result description = `· <age> · <n> match(es)`, or `title` when only the title matched; up to 5 hits; results start **expanded** | `views.js:322-345`, README:79 |
+| P-81 | Session tooltip/Details title bold, at most 2 lines of 60 characters | `tooltips.js:41-45` |
+| P-82 | Session rows in this order, empty ones left out: **State · Folder · Session id · Job id** (background only) **· Process** (`pid N`, `not running`, "(another … window)") **· Last active** (`2026-12-21 14:02 +07:00 (3m ago)`) **· Started · Prompt** (first line) **· Summary**; each value one clean line ≤ 120 chars, wrapped at 60, ≤ 3 lines | `model.js:195-208`, `tooltips.js:53-63` |
+| P-83 | Panel rows add **Window** ("this one" / "another … window") after the standard rows | `views.js:16-19` |
+| P-84 | Folder tooltip: alias or name bold; real path on its own line ("Sessions without a folder" when none); state counts `2 working · 1 needs input` in status order | `tooltips.js:69-74`, `model.js:243-247` |
+| P-85 | Chat Panel node tooltip: one sentence saying these sessions are open in a chat panel of this or another window | `views.js:245` |
+| P-86 | Text is plain and escaped, never HTML or Markdown | `tooltips.js:1-5` |
+| P-87 | Row accessible name = `<title>, <state>, <process running \| no process>[, folder outside … \| parent folder of …][, in <subpath>], last active <n> <unit(s)> ago` | `model.js:231-238` |
+| P-88 | Folder group accessible name = label, whose folder ("this window's folder" / "other folder" / "unknown folder"), `<n> sessions: <counts>`, path | `views.js:67-72` |
+| P-89 | Loading row "Loading background sessions…" before the first listing (never an empty view that reads as "nothing") | `views.js:121-126` |
+| P-90 | One row per conversation: a running process hides older jobs of the same session; Details says how many it hides | `model.js:318-337` |
+
+## 6. Grouping, sort, archive, search (P-91..P-108)
+
+| Id | Rule | Source |
+|---|---|---|
+| P-91 | Background groups by **folder** by default; the toggle switches to **custom** groups | `package.json:1000-1012` |
+| P-92 | Folder mode: current project's folder first, then other folders by label (sort never moves folders), **Unknown folder** last | concepts.md:51, README:49 |
+| P-93 | Project root of a session: deepest current-project folder that contains it, else nearest ancestor with `.git`, else its own folder; a session below the root shows its sub-folder first | concepts.md:51 |
+| P-94 | Group header: alias or basename, `· <count>`, parent path shortened with `~`; alias via Rename alias…, path stays in Details/tooltip | concepts.md:51 |
+| P-95 | Custom mode: groups in stored order, empty groups kept, **Ungrouped** last (only when it has sessions) | `model.js:505-517` |
+| P-96 | Delete group never deletes its sessions; they become Ungrouped | concepts.md:53 |
+| P-97 | Archived: grouped by folder in folder mode, **one flat list** in custom mode | `views.js:299-314` |
+| P-98 | Folders, groups and the panel node start **collapsed**; Expand all / Collapse all apply to the view; search results start expanded | `views.js:8-10` |
+| P-99 | Project detail tree: sub-folders first (by name, sort never moves them), then the folder's own sessions in the view's sort; chains of empty folders compacted to `a/b/c` | `model.js:524-550`, README:42 |
+| P-100 | Panel node ("In Visual Studio Code") first in Project detail when panel sessions exist | `views.js:239-247` |
+| P-101 | 6 sorts: Name A → Z (natural: 9 before 10, case-insensitive, then newest) · Name Z → A · Last active, newest first · Last active, oldest first · Status (P-15 order, then name) · Status reversed; one setting applies to every list | `model.js:439-476` |
+| P-102 | Unknown sort value falls back to Name A → Z | `model.js:468-471` |
+| P-103 | Archive by hand, or automatically for a background session **without a process** idle longer than `archiveAfterDays` (default 14, `0` = never) | `model.js:493-502` |
+| P-104 | A working or waiting job is never auto-archived; an archive mark is cleared when the session is used after it (2 s slack) | `model.js:478-498` |
+| P-105 | Unarchive returns the session to Background, **Ungrouped**, and is not auto-archived again for N days | concepts.md:59, `model.js:500` |
+| P-106 | Search matches when the title or transcript contains **all** words typed; prompts and replies only, not tool output | README:79 |
+| P-107 | While a search is active the other lists step aside; Clear search brings them back as they were | README:79 |
+| P-108 | Rename: empty refused; cannot start with `-`; ≤ 200 chars; control and bidi characters removed; runs `/rename` under the same id | `model.js:355-376` |
+
+## 7. Flows (P-109..P-128)
+
+| Id | Flow step | familiar-vscode behaviour and copy | Source |
+|---|---|---|---|
+| P-109 | Remove from Background | Acts **at once, no question**; the row leaves Background; message `Removed "<title>" from Background.` with **Restore** | removal.js:144-175 |
+| P-110 | Restore window | **60 s**; Restore inside the window shows the row again untouched; nothing was stopped or deleted | removal.js:20-29, :177-186 |
+| P-111 | Restore too late | `The time to restore "<title>" has passed, so nothing was done.` | removal.js:181 |
+| P-112 | Use cancels removal | Any use (open, attach, needs-input notice, move, rename, restart, delete) cancels the pending removal; status `"<title>" stays in Background` | removal.js:198-212 |
+| P-113 | At the deadline | fresh check first: in a panel again, or another live process = skipped and said; else `claude rm` | removal.js:279-297 |
+| P-114 | Overdue on next start by > 60 s | not run; row shown again; one notice | removal.js:121-142 |
+| P-115 | Remove all (group) | asks **once**, naming the count | README:57, batch.js:77 |
+| P-116 | Delete permanently: refusal | while a process runs anywhere: `"<title>" is running in <the background (pid N) \| a chat panel … \| a terminal (pid N)>. Stop it first, then delete it.`; for a background process a **Stop** button that only stops; then `"<title>" is stopped. Run Delete Permanently again to delete it.` Delete never stops by itself | deletion.js:22-33, :112-133 |
+| P-117 | Delete permanently: plan | Title `Delete "<title>" permanently?`; first line `<n> file(s) move to <trash root>, where Restore Deleted Session finds them:`; then the plan (≤ 12 lines: transcript, session folder, background job folder, session environment, `file-history/<id>/`, `tasks/<id>/`, only those that exist) into `trash/familiar-<UTC stamp>/` with `manifest.json`; then the note that the shared prompt history is not edited | deletion.js:104-107, :153-157, concepts.md:63 |
+| P-118 | Delete permanently: confirm | one action button **Delete Permanently**; closing or no answer = no | deletion.js:10, README:71 |
+| P-119 | Delete permanently: done | `Deleted "<title>". Restore it from Familiar: Restore Deleted Session.` with **Restore** (restores the newest trash entry of that session) | deletion.js:231-240 |
+| P-120 | Delete all (group) | skips running and unplannable sessions with counts; one question `Delete <n> session(s) of "<label>" permanently?` listing ≤ 8 titles + "and N more"; says the folder and its files stay; result `Deleted d of n sessions of "<label>"; skipped k (r running). Restore Deleted Session brings them back.` | deletion.js:183-224 |
+| P-121 | Restore deleted session | list of trash entries newest first: title, `age · folder`; empty: `No deleted session to restore.`; success `Restored "<title>".`; conflict `Could not restore "<title>": it would overwrite <names>. Nothing was moved; delete or rename those first.` | deletion.js:38-43, :242-269 |
+| P-122 | Stop, Kill, Restart on current version (single) | act **at once, no question** | README:67, :118 |
+| P-123 | Kill all / Stop all (group) | Stop all skips working sessions and sessions with background tasks, with a count; Kill all asks once and names the working ones | concepts.md:55 |
+| P-124 | Move to current project / Move to folder… | refused while open in a panel or a terminal; an idle running session is stopped first after one confirm; working sessions skipped and counted; same session id; waits ≤ 20 s for the listing; batch ≤ 4 at a time; a move never opens the session | concepts.md:40-47 |
+| P-125 | Archive / Unarchive / Archive all / Unarchive all | Archive acts at once; Unarchive returns to Ungrouped; batch skips with a count | `package.json:274-285`, concepts.md:55-59 |
+| P-126 | Copy title / Copy session id / Copy folder | copies the title, the id, or the folder (a folder row copies its real path, never the alias) | README:121 |
+| P-127 | Batch result | every batch reports `<Verb>ed <n> … · skipped <k> (<reason>)` and refreshes once | batch.js:28-77 |
+| P-128 | Questions | never modal OS dialogs in familiar-vscode; closing = no | README:71 |
+
+## 8. Settings that shape session management (covered by P-91..P-105)
+
+`archiveAfterDays` (14), `background.groupBy` (folder), `sortBy` (extension default `nameAsc`), `notify`,
+`move.addPreviousFolder` (off), `claudePath`: mapped in SPEC §C.3.
+
+## 9. Deliberate phone differences (not defects)
+
+| Id | Difference | Decision source |
+|---|---|---|
+| D-01 | Phone state words: In Visual Studio Code · Needs you · Working · Done · Stopped or failed (Failed) · Saved · Interrupted · Rewound; the extension labels appear only in Details as "In Familiar for Visual Studio Code" | DEC-68, US-017.2, SPEC §0.4 |
+| D-02 | A state word is shown on **every** row (the extension shows one only for needs input, failed, interrupted, rewound) | SPEC §A.2 |
+| D-03 | **Inbox** always shows the state colour; relation colours (purple, orange) only in Background, Archived, Search and Project detail | SPEC §A.2 |
+| D-04 | "Folders of this window" = the current project of each computer | SPEC §A.2 |
+| D-05 | Omitted command `familiar.sendToBackground`: the phone has no chat panel; every phone session already runs in the background (reverse hand-off is US-123, Later) | SPEC §C.1 |
+| D-06 | Omitted command `familiar.openInChatPanel` (Retry in Chat Panel): no chat panel on the phone; Open is the equivalent | SPEC §C.1 |
+| D-07 | Omitted settings `keepOnClose`, `continueOnClose`, `autoHandoff`, `otherFolderOpen`, `searchIndexMaxMB`; `pollSeconds`/`hiddenPollSeconds` replaced by hook events and the background connection policy | SPEC §C.3 |
+| D-08 | Omitted behaviour: multi-window locks (`familiar-locks`) | SPEC §C.4 |
+| D-09 | Remove from Background shows a visible countdown ("59 s") and stacks several pending removals into one snackbar | SPEC SC-55 |
+| D-10 | Remove from Background is disabled with a reason for a working session and for one with its own worktree (the extension offers it on every background row) | SPEC SC-55, US-097.2 |
+| D-11 | Remove and Move show **disabled with the reason** when not applicable; other inapplicable items are hidden | SPEC SC-19, US-097.2, US-099.1 |
+| D-12 | Kill (single) asks once on the phone (SC-58); the extension kills at once | SPEC SC-58 |
+| D-13 | Delete group shows an Undo snackbar | SPEC SC-53 |
+| D-14 | Default sort on the phone is **Status: needs you first** (`statusAsc`); extension default is Name A → Z | SPEC §F (settings default) |
+| D-15 | Group by adds phone-only **None** and **Computer** | SPEC §C.3, US-096.1 |
+| D-16 | Session menu adds **End session…** (US-029) in group 3, **Unarchive** in group 2, and a **Details** section at the end | SPEC SC-19 |
+| D-17 | The current project's folder group is shown expanded with a header (the extension, with one open folder, shows those rows at the top level without a header) | SPEC SC-49 |
+| D-18 | Overlays follow window size: bottom sheet at compact, anchored menu or centred dialog at medium and up (the extension uses notifications and context menus) | SPEC §0.2 LS-31 |
+| D-19 | Our own neutral tokens for surfaces, text, accent and danger (`tokens.css`); only state and relation colours must equal the extension's | SPEC §D.1 |
+| **DD-R1** | **One blended Sessions list in a sidebar** replaces the separate Inbox, Background and Archived views (familiar-vscode has separate Projects, Background, Archived and Search views). Sections Needs you · Working · Recent · Archived (collapsed, at the bottom); background sessions inline with their "B" badge; "Background only" is a filter; Group by Status (default) or Project (= the Projects view); Search is an inline field. Sidebar permanent from 840 dp, modal drawer below; no bottom bar, no rail of destinations. **Still at parity:** state colours, relation colours, codicons, the ring rule, the session menu (§4 P-57..P-62 per row kind), group batch actions (now in the section and group ⋯ menus, P-65..P-70), tooltips/Details, sorts, archive, remove-with-Restore and delete flows (§5-§7). Superseded: D-03 applies only to Group by Status (see note), D-17, P-71..P-75 (view-title actions move into the sidebar header, filter and section menus). | Owner feedback 2026-12-21 03:12 +07:00; redesign brief (decisions in `docs/plan/07-decisions.md`); recorded by v-ux |
+
+DD-R1 addendum B (owner, 2026-12-21 03:2x +07:00, brief §6): no Chat / Terminal / Files pills or tab row. The view
+switch is icon toggles in the session app bar: `terminal` (Ctrl+`, Terminal; parity glyph P-36), `files` (Ctrl+Shift+E,
+Files; phone-only glyph) and `kebab-vertical` ⋯ (Changes, Recent output P-43, Approval history, session menu). From
+840 dp Terminal or Files open in the support pane (the last one toggled wins); below 840 dp they replace the main view.
+The app bar is one row (56 dp, 40 dp at compact height).
+
+DD-R1 addendum D (owner, 2026-12-21 03:2x +07:00, brief §8; supersedes the §7.5 "mode · model" chip): the composer is
+one rounded box: context chips on top (only when something is attached), the auto-growing text area, an optional
+one-line status, and a footer row inside the box: mode button (icon + word + ▾; icon only below 400 dp or at font
+≥ 1.5, accessible name "Mode: <mode>"), `@`, `/`, attach, then Send or Stop (never wrapping). Modes: Ask before edits
+`shield` (default), Edit automatically `edit`, Plan `checklist`, Auto `zap`; Shift+Tab cycles them with a hardware
+keyboard; acceptEdits and Auto keep the US-102.1 confirm + biometric. Bypass is **not offered** (US-102 out of scope;
+owner decision pending, brief §8.1); the mode list is data-driven. The model leaves the composer (`/model`, or the
+"Model: …" line in the mode popover). Layout follows the extension's visible UI and public docs only (clean room);
+our own icons and copy. Mode button stays neutral, never purple or orange (folder-relation colours, P-10).
+Bypass: superseded by DD-R1E below.
+
+DD-R1 addendum G (owner, 2026-12-21 03:27 +07:00, brief §11; rules G1-G7 apply to every screen and replace L-08/L-11
+where they differ): G1 icon-only controls below 840 dp (word in tooltip and accessible name; words stay for the session
+title, destructive confirms, and from 840 dp where they help); G2 one proportion scale (app bar 48/52/56, icon button
+40/48 hit below 840 and 36/40 from 840, icons 20/18, rows 44/60/76 and 36/52/68, 4 px grid, radius 6/10/16, one
+accent, tints ≤ 8 %); G3 compact session app bar = ← + title + toggles + ⋯ (no ☰; drawer by edge swipe), none of them
+from 840 dp; G4 no Review button on Needs-you rows (tapping the row opens the card), one "B" badge, optional 3 px
+waiting bar; G5 exactly one vertical scroller per pane or sheet, horizontal scroll inside allowed, no visible
+scrollbars in the frame; G6 tap on the status bar or app-bar title/empty area scrolls lists to the top, and in the
+chat steps up one turn per tap; G7 order sidebar header → search + View → sections, session app bar → transcript →
+composer. Addendum F (brief §10): Edit automatically, Auto and Bypass take one confirmation and no biometric; approval
+cards keep the biometric on every approval; Auto icon `rocket` (`zap` absent in codicons 0.0.46).
+
+| Id | Difference | Decision source |
+|---|---|---|
+| **DD-J** | **Needs-you is orange; relation colours dropped on mobile** (owner, 2026-12-21 03:40 +07:00, verbatim "needs you ga perlu background kan sudah jelas itu kuning, lagian kuning, pakai orange coba"; brief §14). Waiting dot and icon: light `#E86A00` (3.23:1 on #FFFFFF, 2.99:1 on `--fam-surface` #F6F6F6, 2.91:1 on `--fam-sidebar-bg` #F3F3F3, so the light waiting dot keeps the 1 dp `--fam-state-outline` of P-16), dark `#FF9A1F` (7.77:1 on #1F1F1F, 8.37:1 on #181818). Waiting text `--fam-state-waiting-text`: light `#B54B00` (5.29:1 on white, 4.89:1 on #F6F6F6, 4.77:1 on #F3F3F3); dark `#FF9A1F`, because `#B54B00` on `#1F1F1F` is only about 3:1. No row background or left bar on Needs-you rows or cards. Group by Project uses state colours, so orange means only "needs you" (familiar-vscode uses `terminal.ansiBrightYellow` for waiting and purple/orange for relation, P-02, P-10, P-19, P-25, P-26). The light-theme outline (P-16) stays on the waiting dot and on rewound grey. Iconography: `Fam.model.iconOf` and `ui.stateBullet` draw state colours only (relation tokens unused). Supersedes D-03 and the DD-R1 bullet note. Risk: orange and the stopped/failed red are hard to tell apart for red-green colour-blind users; the state word, the ring shape and the section header carry the difference. Contrast values: WCAG 2.x relative-luminance formula, computed by proto-shell and re-checked by v-ux (v-ux's first figure, 3.7:1, was an arithmetic error). | Owner decision; redesign-brief §14 |
+| **DD-I** | **Compact menus and one onboarding wizard** (owner, 03:37 +07:00, brief §13): one menu primitive everywhere (anchored popover, no title bar, 44/32 dp rows, icon gutter only when used, ≤ 280 dp wide, ≤ 70 % high, 2-3 options as a segmented row, booleans as switches, destructive last); View menu without the computer list and the Needs you/Working filters; SC-19 keeps the familiar-vscode item set (P-57..P-62) in the same compact primitive; onboarding SC-01..SC-08 and SC-13 become one "Set up Familiar" wizard. | Owner; redesign-brief §13 |
+| **DD-R1E** | **Bypass permissions is offered per session** (owner decision, option C, verbatim "tergantung sesi itu, mobile ini kan remote version. jngan ada batasan"). The mode menu and Shift+Tab list exactly the session's own `permissionModes`, in CLI order default → acceptEdits → plan → auto → bypassPermissions; the phone adds no restriction. Entry "Bypass permissions", codicon `unlock` (phone-only glyph), effect "Runs every tool without asking. No approval cards will appear." Switching needs one confirmation, no biometric. While in bypass the mode button shows `unlock` + "Bypass" in `--fam-warning` text; SC-64 shows no read-only warning. Overrides brief §8.1 and the plan's P9, SR-18, US-102/US-102.1, TE-97 (plan follow-up and a DEC recording the owner's risk acceptance come after the prototype is accepted). familiar-vscode has no mode selector, so there is no parity item to break. | Owner decision 2026-12-21 03:2x +07:00; redesign-brief §9; recorded by v-ux |
+
+Note on DD-R1 bullets (decided in brief §5 addendum A, 2026-12-21): Group by Status keeps the Inbox rule (state colour, D-03);
+Group by Project follows `iconOf()` (purple overlap, orange outside), as the familiar-vscode Projects and Background
+views do.
+
+## 10. Layout rules to check on every screen (L-01..L-16)
+
+| Id | Rule | Source |
+|---|---|---|
+| L-01 | Width class keys on the **device frame**, never the browser window | SPEC §0.1 |
+| L-02 | **Superseded by DD-R1:** no bottom bar; below 840 dp the home is the sidebar content at full width, a session opens full screen, ☰ or an edge swipe opens a modal drawer (85 %, ≤ 360 dp); New session is an extended FAB | redesign-brief §2 |
+| L-03 | **Superseded by DD-R1:** from 840 dp a permanent 320 dp sidebar (collapsible to a 64 dp rail, Ctrl+B) holds the list; no separate nav rail or list pane | redesign-brief §2 |
+| L-04 | List-detail (L + D) from **840 dp**; L 360 dp at expanded, 320 dp at large when S is open | SPEC §0.2 |
+| L-05 | Supporting pane S (file preview, editor, plan) about **70/30** beside the detail at expanded and up | ux-large-screens.md |
+| L-06 | Terminal **beside** the chat from **1200 dp** | ux-large-screens.md |
+| L-07 | L collapses to one pane when it would hold fewer than 24 `0` glyphs at the current font scale | SPEC §0.2 LS-35 |
+| L-08 | Caps: chat and forms ≤ 720, sheets ≤ 640, dialogs ≤ 560, centred; buttons never full width | SPEC §0.2 LS-03 |
+| L-09 | Book posture: the L|D divider sits on the hinge; **nothing interactive inside the hinge**; single pane uses the composer side | SPEC §0.2 LS-10 |
+| L-10 | Tabletop: content upper half, controls lower half, nothing interactive within 24 dp of the fold | SPEC §0.2 P-18 |
+| L-11 | Compact height: bottom bar, app bar collapses on scroll, composer stays reachable | SPEC SC-09 |
+| L-12 | 200 % font: text reflows, nothing clips or overlaps, rows grow, Details stacks label above value | SPEC §0.1, D.6 |
+| L-13 | Light and dark: every surface, text and state colour switches; no hard-coded colour | brief |
+| L-14 | State survives every layout switch (open session, scroll, sheet, selection, pending removal snackbar) | brief |
+| L-15 | Focus: 2 dp `--fam-focus` ring, visible on every interactive element; sheets trap focus and return it; Esc closes the top overlay and never approves | SPEC §0.5 |
+| L-16 | Labels: every icon button has an accessible name; every dot has `role="img"` and the state word; contrast ≥ 4.5:1 text, ≥ 3:1 glyphs and focus | SPEC §0.5 |
+
+## 12. Changes in familiar-vscode 0.1.5-0.1.7 (@ 9f7bd48) and their mobile form (P-129..P-137)
+
+Source: CHANGELOG [0.1.5]-[0.1.7]; `package.json` menus `inline@0..3`; `src/core/model.js` `isOpenChat`, `panelUri`;
+`src/vscode/deletion.js`; `src/vscode/handoff.js` `RESUME_PROMPT`. Amended items: P-55 (icons), P-61 (archived row),
+P-63/P-64 (inline), P-66/P-69/P-70 (group menus), P-116/P-120 (delete), P-57 (panel rows), P-56 (brand mark).
+
+| Id | familiar-vscode 0.1.7 behaviour | Mobile form (owner rules §11-§19: compact, icon-only below 840 dp) | Owner |
+|---|---|---|---|
+| P-129 | **Row inline buttons** in Projects, Background, Archived and Search, in this order: **Stop · Kill · Delete**. A running background job (also a running archived one) has all three; a stopped job, a saved conversation and an archived session without a process have **Delete** only; a panel row has none. Archived rows have **Unarchive** first (`inline@0`). Stop and Kill act at once; Delete asks once | Touch: **swipe left on a row** reveals the same buttons, same order and rules, icon-only (`debug-stop`, `circle-slash`, `trash` in `--fam-danger`; archived: `inbox` first). The swipe only reveals: nothing runs on a full swipe. Fine pointer (desktop preset): the buttons appear on hover, as in familiar-vscode. Keyboard and screen reader: the same items stay in the session menu (Shift+F10, long-press), which is the WCAG 2.5.1 alternative to the swipe. Replaces the Working-only inline Stop and the Archived inline Unarchive button. Supersedes SPEC "No swipe actions (UX-30)" | b01 (row), b02 (actions) |
+| P-130 | **Archived rows with a running process** match Stop, Kill and Delete Permanently in the right-click menu (`archived.running`); every archived row has Delete Permanently | SC-19 for an archived row: Unarchive · Move to folder… · Rename… · Stop/Kill (only while running) · Delete permanently… · Copy title · Copy folder | b02 |
+| P-131 | **Parent row buttons:** **Delete All Sessions…** on every folder group (Background and Archived), Projects folder, custom group and Ungrouped; **Stop All Sessions** and **Kill All Sessions…** while a session below runs. Custom groups now also have Stop All, Kill All and Delete All in their right-click menu; an Archived folder group holding a running session has Stop All and Kill All. The Chat Panel group and search-hit rows have none | Section ⋯ menus (Status grouping) and group ⋯ menus (Project grouping, custom groups): Stop all · Kill all… · Delete all… under the same conditions, destructive last. Not on the "In Visual Studio Code" node or search hits | b01 (menus), b05 (batch) |
+| P-132 | **Icons:** Stop and Stop All `debug-stop`; Kill and Kill All `circle-slash`; Delete and Delete All `trash` | Same glyphs everywhere (row reveal, SC-19, ⋯ menus, SC-59) | b01, b02, b05 |
+| P-133 | **One-step delete of a running background session:** "Stop and delete "<title>" permanently?" shows the plan and what stopping ends (working, background tasks); one button **Stop and Delete**: cancels a waiting Remove, stops, waits until ended, lists and plans again, deletes. Nothing is stopped before the button. If it still runs, a new job appeared, or the plan grew, nothing is deleted and it says why. Panel, terminal and other-window sessions are still refused | SC-56 / SC-58: the same title, plan and one danger button "Stop and Delete" (Cancel focused); the refusal state stays for "In Visual Studio Code" and "attached in a terminal" | b02 |
+| P-134 | **Delete All Sessions…** stops the running jobs of the group first: one question says how many are stopped first and names the busy ones; panel, terminal and other-window sessions are skipped and counted; a progress notice while it stops | SC-56 group mode: "Delete 5 sessions? 2 are stopped first: Fix flaky login test (working), …" + one "Stop and Delete all"; result snackbar "Deleted 4 · skipped 1 (open in Visual Studio Code)" | b02 |
+| P-135 | **Hidden rows:** a chat-panel process that holds no conversation (no transcript, no tab) is not listed anywhere (`isOpenChat`); a new chat appears after its first message | The fake seed may contain such a process; no list (sections, "In Visual Studio Code" node, search, counts) shows it | proto-shell (seed), b01 |
+| P-136 | **Continue prompt (0.1.7):** when Familiar had to stop a working session (or one with background tasks) to open it, the prompt box is pre-filled, not sent: "Familiar (VS Code extension): this session was stopped so it could open in the chat panel while it was working. Continue where you left off." Idle, saved and moved sessions open without it | When the phone had to stop a working session to continue it here, the composer is pre-filled (not sent): "Familiar: this session was stopped so it could continue here while it was working. Continue where you left off." One Send resumes; the user can edit or clear it. Not for idle or saved sessions | b09 (trigger), b07 (composer) |
+| P-137 | **Brand:** the new cat face in `media/activity.svg` (activity bar, Chat Panel mark); text names it "Familiar for Visual Studio Code" (Marketplace display name "Familiar") | `Fam.appMark` uses the 0.1.7 `activity.svg` (done by the orchestrator); phone copy says "Visual Studio Code" in full, as now | proto-shell (done) |
+
+Unchanged in 0.1.5-0.1.7: 51 commands and 13 settings; states, colours, the ring rule and sorts.
+
+## 11. Check log
+
+Defects are reported to the owning builder (SPEC §G, `LIB-CLAIMS.md`) with the item id, the preset, expected vs actual,
+and a screenshot from `tools/smoke.js` (written to the git-ignored scratch folder). The final tally is in the review
+report to the orchestrator.
+
+---
+
+## 13. Owner feedback 2026-12-22 (R3): rows that follow the extension's 2.0 design
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-138 | Add folder to a session: panel command `familiar.addFolder` (**planned for 2.0, decided 2026-12-22**; the CLI's `/add-dir`, session only, never persisted, answers the "Add directory to workspace" prompt with "Yes, for this session") | Session ⋮ > **Add folder…** opens SC-12 in add mode ("Add a folder to this session"); folders listed in ⋮ > Details; disabled with a reason when the session is not live here | SPEC SC-12, SC-15 |
+| P-139 | Move to folder / Move to current project (`familiar.moveToFolder`, `familiar.moveToCurrentProject`) | Also in the session's ⋮ menu, names unchanged; live sessions use `/cd` in the real build (plan note), the prototype keeps stop, move, resume | SPEC SC-12, SC-19 |
+| P-140 | Side question: the CLI's `/btw` (answer outside the conversation, no tools); the extension opens a side-question panel | SC-99: a dialog from the composer's + menu, `/btw <question>` and the Command menu; answer not in the transcript, one at a time, earlier ones dimmed (5) | SPEC SC-99 |
+| D-20 | Approval prompt: the extension shows numbered choices (1 Yes, 2 Yes and do not ask again, 3 No) | Mobile shows a **two-button pair** (Deny, Allow once; icon-free, identical size) plus a **More** menu (Deny with reason, Always allow when enabled). **Intentional difference**, not a defect: touch targets, biometric on Allow once, no number keys. The terminal view keeps the CLI's numbered list | SPEC §0.6 decision pair, SC-24 |

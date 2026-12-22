@@ -1,0 +1,31 @@
+/* Lib styles system-06 (onboarding helpers, owner b19-onboard-a). Prefix: .fam-onb-. Tokens only. */
+.fam-onb-page { display: flex; flex-direction: column; gap: var(--fam-space-5); width: min(100%, var(--fam-cap-dialog)); margin-inline: auto; padding: var(--fam-space-5) var(--fam-space-4); }
+.fam-onb-page--wide { width: min(100%, var(--fam-cap-content)); }
+.fam-onb-section { display: flex; flex-direction: column; gap: var(--fam-space-3); }
+.fam-onb-lead { font-size: var(--fam-text-md); color: var(--fam-fg-muted); }
+.fam-onb-heading { font-size: var(--fam-text-xl); line-height: 1.25; }
+.fam-onb-subheading { font-size: var(--fam-text-lg); }
+.fam-onb-muted { font-size: var(--fam-text-md); color: var(--fam-fg-muted); }
+.fam-onb-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-3); align-items: center; }
+.fam-onb-actions--end { justify-content: flex-end; }
+
+.fam-onb-steps { display: flex; flex-wrap: wrap; gap: var(--fam-space-2) var(--fam-space-4); font-size: var(--fam-text-md); color: var(--fam-fg-muted); }
+.fam-onb-steps__item { display: inline-flex; align-items: center; gap: var(--fam-space-2); }
+.fam-onb-steps__item.is-current { color: var(--fam-fg); font-weight: 600; }
+.fam-onb-steps__num { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; height: 1.5rem; padding-inline: var(--fam-space-1); border-radius: var(--fam-radius-pill); border: 1px solid var(--fam-border); }
+.fam-onb-steps__item.is-current .fam-onb-steps__num { background: var(--fam-accent); border-color: var(--fam-accent); color: var(--fam-on-accent); }
+
+/* Monospace blocks never truncate: they wrap anywhere. */
+.fam-onb-mono { font-family: var(--fam-font-mono); font-size: var(--fam-text-md); overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-all; margin: 0; }
+.fam-onb-block { display: block; padding: var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-surface); }
+.fam-onb-block:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+.fam-onb-fp { display: flex; flex-wrap: wrap; gap: var(--fam-space-1) var(--fam-space-2); font-family: var(--fam-font-mono); font-size: var(--fam-text-lg); }
+.fam-onb-fp__prefix { color: var(--fam-fg-muted); }
+.fam-onb-label { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); text-transform: none; }
+
+.fam-onb-card { display: flex; flex-direction: column; gap: var(--fam-space-3); padding: var(--fam-space-4); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-bg); }
+.fam-onb-card.is-selected { border-color: var(--fam-accent); box-shadow: 0 0 0 1px var(--fam-accent); }
+.fam-onb-card.is-disabled { background: var(--fam-surface); color: var(--fam-fg-muted); }
+.fam-onb-card__head { display: flex; align-items: center; gap: var(--fam-space-3); min-height: var(--fam-touch); }
+.fam-onb-card__head label { flex: 1; font-weight: 600; }
+.fam-onb-share { display: flex; flex-direction: column; gap: var(--fam-space-2); }

@@ -1,0 +1,6 @@
+/* SC-03: every selector must start with [data-screen="SC-03"]. */
+[data-screen="SC-03"] .sc03-body { display: flex; flex-direction: column; gap: var(--fam-space-3); }
+[data-screen="SC-03"] .sc03-body > .fam-btn { align-self: flex-start; }
+[data-screen="SC-03"] .sc03-list { display: flex; flex-direction: column; gap: var(--fam-space-1); }
+[data-screen="SC-03"] .sc03-list .fam-checkrow { min-height: var(--fam-touch); overflow-wrap: anywhere; }
+[data-screen="SC-03"][data-height="compact"] .sc03-list { gap: 0; }

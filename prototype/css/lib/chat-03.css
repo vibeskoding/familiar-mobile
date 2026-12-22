@@ -1,0 +1,141 @@
+/* chat-03 (owner b08-cards): card frame and the four card kinds. Prefix .fam-card; tokens only.
+   Compact (owner addendum M): body 14 px, secondary 12.5 px, padding 12, gaps 8, buttons 32, rows and fields 36, radios 16.
+   Sizes are in rem so a 200 % font scale reflows. Border is 1 px neutral; the only colours are the orange icon of a card
+   that needs you and the red icon of a failed one. */
+.fam-card, .fam-decision, .fam-card__actions {
+  --fam-card-text: 0.875rem;
+  --fam-card-text-sm: 0.78125rem;
+  --fam-card-btn-h: 2rem;
+  --fam-card-row-h: 2.25rem;
+  --fam-card-radio: 1rem;
+}
+.fam-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--fam-space-3);
+  font-size: var(--fam-card-text);
+  line-height: 1.35;
+  color: var(--fam-fg);
+  background: var(--fam-surface);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-md);
+}
+.fam-card[hidden] { display: none; }
+.fam-card[data-variant="detail"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--fam-cap-content);
+  margin-inline: auto;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* One-line header */
+.fam-card__head { display: flex; align-items: flex-start; gap: var(--fam-space-2); }
+.fam-card__head-slot { min-width: 0; }
+.fam-card__icon { display: inline-flex; flex: none; margin-top: 0.1875rem; color: var(--fam-fg-muted); }
+.fam-card[data-status="pending"] .fam-card__icon { color: var(--fam-state-waiting); }
+.fam-card[data-status="failed"] .fam-card__icon { color: var(--fam-state-stopped); }
+.fam-card__heading { flex: 1 1 auto; min-width: 0; }
+.fam-card__title { margin: 0; font-size: var(--fam-card-text); font-weight: 600; overflow-wrap: anywhere; }
+.fam-card[data-card-kind="permission"] .fam-card__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fam-card__title:focus { outline: none; }
+.fam-card__title:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+.fam-card__head .fam-iconbtn { flex: none; margin-block: -0.5rem; }
+.fam-card__where {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2);
+  margin: 0; font-size: var(--fam-card-text-sm); color: var(--fam-fg-muted);
+}
+.fam-card__mono {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 1.25rem; min-height: 1.25rem; border-radius: var(--fam-radius-pill);
+  font-size: var(--fam-card-text-sm); font-weight: 700; color: var(--fam-on-computer); background: var(--fam-computer-teal);
+}
+
+.fam-card__body, .fam-card__stack { display: flex; flex-direction: column; gap: var(--fam-space-2); min-width: 0; }
+.fam-card__body[hidden] { display: none; }
+.fam-card__body:empty { display: none; }
+.fam-card__label { font-size: var(--fam-card-text-sm); color: var(--fam-fg-muted); }
+.fam-card__agent { margin: 0; font-size: var(--fam-card-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+
+.fam-card__input { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-1); min-width: 0; width: 100%; }
+.fam-card__code {
+  box-sizing: border-box; width: 100%; margin: 0; padding: var(--fam-space-2) var(--fam-space-3);
+  font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh);
+  white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fam-fg); background: var(--fam-surface-2); border-radius: var(--fam-radius-sm);
+}
+.fam-card__esc {
+  display: inline-block; padding-inline: var(--fam-space-1); font-weight: 700;
+  outline: 1px solid var(--fam-fg-muted); outline-offset: -1px; border-radius: var(--fam-radius-sm);
+}
+.fam-card[data-status="pending"] .fam-card__esc { outline-color: var(--fam-state-waiting); }
+.fam-card__warn, .fam-card__note {
+  display: flex; align-items: center; gap: var(--fam-space-2); margin: 0; font-size: var(--fam-card-text-sm); color: var(--fam-fg);
+}
+.fam-card__warn .fam-icon { color: var(--fam-warning); }
+.fam-card__chips { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--fam-space-1) var(--fam-space-3); font-size: var(--fam-card-text-sm); }
+.fam-card__chip { display: inline-flex; align-items: center; gap: var(--fam-space-1); }
+.fam-card__chip .fam-icon { color: var(--fam-warning); }
+.fam-card__lead, .fam-card__text { margin: 0; overflow-wrap: anywhere; }
+.fam-card__peek { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; margin: 0; font-size: var(--fam-card-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; white-space: pre-line; }
+
+.fam-card__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1) var(--fam-space-2); font-size: var(--fam-card-text-sm); }
+.fam-card__status:empty { display: none; }
+.fam-card__outcome-text { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.fam-card[data-status="failed"] .fam-card__status .fam-icon { color: var(--fam-state-stopped); }
+
+.fam-card__actions { display: flex; flex-direction: column; gap: var(--fam-space-2); min-width: 0; }
+.fam-card > .fam-card__actions { padding: 0; }
+.fam-card__actions:not(.fam-card > *) { padding: var(--fam-space-2) var(--fam-space-3); }
+.fam-card__buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--fam-space-2); }
+.fam-card__field { width: 100%; }
+
+/* Compact controls: 32 dp visual buttons with a 48 dp hit area, 36 dp fields and rows, 16 px radios. */
+.fam-card .fam-btn, .fam-card__actions .fam-btn {
+  position: relative; min-height: var(--fam-card-btn-h); min-width: 0; padding: 0 var(--fam-space-3);
+  font-size: var(--fam-card-text); border-radius: var(--fam-radius-pill);
+}
+.fam-card .fam-btn::after, .fam-card__actions .fam-btn::after, .fam-decision .fam-btn::after { content: ""; position: absolute; inset: calc((var(--fam-card-btn-h) - var(--fam-touch)) / 2 - 1px) -0.25rem; } /* 32 dp visual, 48 dp hit (the 1 px border is outside the padding box) */
+.fam-card .fam-btn--text, .fam-card__actions .fam-btn--text { padding: 0 var(--fam-space-2); }
+.fam-card__line {
+  box-sizing: border-box; width: 100%; min-height: var(--fam-card-row-h); padding: 0 var(--fam-space-3);
+  font: inherit; color: var(--fam-fg); background: var(--fam-bg); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm);
+}
+.fam-card__line:disabled { opacity: 0.5; }
+
+.fam-card__choices { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; border: 0; }
+.fam-card__option {
+  position: relative; display: flex; align-items: center; gap: var(--fam-space-2); min-height: var(--fam-card-row-h);
+  padding: 0.125rem var(--fam-space-1); border-radius: var(--fam-radius-sm); cursor: pointer;
+}
+.fam-card__option:hover { background: var(--fam-surface-2); }
+.fam-card__option input[type="radio"], .fam-card__option input[type="checkbox"] {
+  flex: none; width: var(--fam-card-radio); height: var(--fam-card-radio); margin: 0; accent-color: var(--fam-accent);
+}
+.fam-card__option-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.fam-card__option-hint { font-size: var(--fam-card-text-sm); color: var(--fam-fg-muted); }
+.fam-card__other-field { display: none; flex: 1 1 auto; min-width: 0; }
+.fam-card__option input:checked ~ .fam-card__other-text { display: none; }
+.fam-card__option input:checked ~ .fam-card__other-field { display: block; }
+.fam-card__option:has(input:checked) .fam-card__option-text:not(.fam-card__other-text) { font-weight: 600; }
+.fam-card__option:has(.fam-card__other-field):has(input:checked) { padding-block: 0; }
+.fam-card__error { margin: 0; font-size: var(--fam-card-text-sm); color: var(--fam-danger); }
+
+.fam-card__plan { overflow-wrap: anywhere; }
+.fam-card__plan h1, .fam-card__plan h2, .fam-card__plan h3 { margin: var(--fam-space-2) 0 var(--fam-space-1); font-size: 1rem; font-weight: 600; }
+.fam-card__plan p, .fam-card__plan ol, .fam-card__plan ul { margin: var(--fam-space-1) 0; }
+.fam-card__plan:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+.fam-card__peekbox { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-1); cursor: pointer; }
+
+/* ---- The decision pair (cards.decisionPair): one look for Deny / Allow once, Skip / Submit, Keep planning / Approve, Cancel / Send. ---- */
+.fam-decision { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: var(--fam-space-2); width: 100%; min-width: 0; }
+.fam-decision .fam-btn, .fam-card .fam-decision .fam-btn {
+  position: relative; flex: 1 1 0; min-width: 5rem; max-width: 10rem; box-sizing: border-box; min-height: var(--fam-card-btn-h); padding: 0 var(--fam-space-3);
+  border: 1px solid transparent; border-radius: var(--fam-radius-sm); font-size: var(--fam-card-text); font-weight: 600; line-height: 1.25; gap: 0;
+}
+.fam-decision .fam-btn--outline { background: transparent; color: var(--fam-fg); border-color: var(--fam-border); }
+.fam-decision .fam-btn--outline:hover:not([disabled]) { background: var(--fam-surface-2); filter: none; }

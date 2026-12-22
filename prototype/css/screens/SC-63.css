@@ -1,0 +1,10 @@
+/* SC-63: the editor or the preview fills the body (full-bleed, no frame) and is its only vertical scroller. */
+[data-screen="SC-63"] .fam-body { padding: 0; box-sizing: border-box; display: flex; flex-direction: column; }
+[data-screen="SC-63"] .fv-ed-panes { grid-template-rows: minmax(0, 1fr); }
+[data-screen="SC-63"] .fv-ed-pane { height: 100%; }
+[data-screen="SC-63"] .fv-root, [data-screen="SC-63"] .fv-ed, [data-screen="SC-63"] .fv-ed-panes, [data-screen="SC-63"] .fv-ed-pane { flex: 1 1 auto; min-height: 0; }
+[data-screen="SC-63"] .fv-ed { gap: 0; }
+[data-screen="SC-63"] .fv-ed-input { height: 100%; min-height: 0; resize: none; border: 0; border-radius: 0; }
+[data-screen="SC-63"] .fv-html { flex: 1 1 auto; min-height: 0; border: 0; border-radius: 0; }
+[data-screen="SC-63"] .fv-html-frame { min-height: 0; }
+[data-screen="SC-63"] .fv-ed > .fv-meta { padding: var(--fam-space-1) var(--fam-space-3); }

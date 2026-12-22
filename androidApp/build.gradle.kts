@@ -1,5 +1,29 @@
 plugins {
     id("familiar.android-app")
+    id("app.cash.sqldelight")
+}
+
+val schemaSnapshots = "src/main/sqldelight/databases"
+
+/** The local store (TE-06): SQL in `src/main/sqldelight`, the generated database and queries in the data layer. */
+sqldelight {
+    databases {
+        create("FamiliarDatabase") {
+            packageName.set("com.vibeskoding.familiar.app.data.store.db")
+            // The SQLite dialect follows minSdk (33 resolves to the sqlite-3-30 dialect), so a statement that the oldest
+            // device cannot run fails the build.
+            // The one place of the schema snapshots: one `<n>.db` per released schema version, next to the SQL. The
+            // verify task and the store tests both read it from here. `generateDebugFamiliarDatabaseSchema` writes it and
+            // must run on its own (the generator reads this folder, so Gradle refuses both tasks in one build).
+            schemaOutputDirectory.set(layout.projectDirectory.dir(schemaSnapshots))
+            verifyMigrations.set(true)
+            // Gate self-test (tools/gates/verify-seeds.sh): a seeded query or migration is generated with the real ones.
+            val seeded = providers.gradleProperty("seedViolation").orNull
+                ?.let { rootProject.layout.projectDirectory.dir("gate-seeds/$it/${project.name}/sqldelight").asFile }
+                ?.takeIf { it.isDirectory }
+            srcDirs.setFrom(listOfNotNull(layout.projectDirectory.dir("src/main/sqldelight").asFile, seeded))
+        }
+    }
 }
 
 android {
@@ -33,10 +57,46 @@ dependencies {
     // Installs the baseline profile (src/main/baseline-prof.txt) at first run on devices that need it.
     implementation(libs.androidx.profileinstaller)
 
+    implementation(libs.sqldelight.android.driver)
+
     debugImplementation(libs.leakcanary.android)
+
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlin.test.junit5)
+    testImplementation(libs.sqldelight.sqlite.driver)
+    testRuntimeOnly(platform(libs.junit.bom))
+    testRuntimeOnly(libs.junit.platform.launcher)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.leakcanary.android.instrumentation)
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+    // The store tests read the SQL sources (query-plan and migration harness), so they run again when those change.
+    val sqlDirectories = listOfNotNull(
+        layout.projectDirectory.dir("src/main/sqldelight").asFile,
+        providers.gradleProperty("seedViolation").orNull
+            ?.let { rootProject.layout.projectDirectory.dir("gate-seeds/$it/${project.name}/sqldelight").asFile }
+            ?.takeIf { it.isDirectory },
+    )
+    val schemaDirectory = layout.projectDirectory.dir(schemaSnapshots).asFile
+    sqlDirectories.forEach { inputs.dir(it) }
+    inputs.files(fileTree(schemaDirectory))
+    systemProperty("familiar.store.sqlDirs", sqlDirectories.joinToString(File.pathSeparator) { it.absolutePath })
+    systemProperty("familiar.store.schemaDir", schemaDirectory.absolutePath)
+}
+
+// SQLDelight's verify task reads the `.db` snapshots but does not declare them as inputs, so with the build cache a
+// deleted or changed snapshot would come back "FROM-CACHE, green". Declaring them makes it run again.
+tasks.matching { it.name.startsWith("verify") && it.name.endsWith("FamiliarDatabaseMigration") }.configureEach {
+    inputs.files(fileTree(layout.projectDirectory.dir(schemaSnapshots)) { include("*.db") })
+        .withPropertyName("schemaSnapshots")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

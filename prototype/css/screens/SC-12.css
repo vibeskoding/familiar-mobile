@@ -1,0 +1,39 @@
+/* SC-12 Folder picker. Tokens only. One column up to medium; places beside the browser from expanded. */
+[data-screen="SC-12"] .sc12 { display: flex; flex-direction: column; gap: var(--fam-space-3); padding: var(--fam-space-3) var(--fam-space-4) var(--fam-space-4); }
+[data-screen="SC-12"] .sc12[data-columns="2"] { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(0, 3fr); align-items: start; }
+[data-screen="SC-12"] .sc12-places,
+[data-screen="SC-12"] .sc12-main { display: flex; flex-direction: column; gap: var(--fam-space-3); min-width: 0; }
+[data-screen="SC-12"] .sc12-place,
+[data-screen="SC-12"] .sc12-known { display: flex; flex-direction: column; gap: var(--fam-space-1); }
+[data-screen="SC-12"] .sc12-heading {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2);
+  padding-block: var(--fam-space-2); color: var(--fam-fg-muted); font-size: var(--fam-text-sm); font-weight: 600;
+}
+[data-screen="SC-12"] .sc12-filterrow { display: flex; align-items: flex-end; gap: var(--fam-space-2); }
+[data-screen="SC-12"] .sc12-filterrow .fam-field { flex: 1 1 auto; min-width: 0; }
+[data-screen="SC-12"] .sc12-pathinput { block-size: 2.25rem; inline-size: 100%; }
+[data-screen="SC-12"] .sc12-computer {
+  display: inline-flex; align-items: center; gap: var(--fam-space-2);
+  min-height: 2rem; max-inline-size: 11rem; padding: 0 var(--fam-space-3);
+  border: 1px solid var(--fam-border); border-radius: var(--fam-radius-pill); background: var(--fam-surface); font-size: var(--fam-text-sm);
+}
+[data-screen="SC-12"] .sc12-computer__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-screen="SC-12"] .sc12-computer__dot { flex: none; inline-size: 0.5rem; block-size: 0.5rem; border-radius: var(--fam-radius-pill); background: var(--fam-success); }
+[data-screen="SC-12"] .sc12-computer__dot[data-reachable="false"] { background: var(--fam-fg-muted); }
+/* Dock: one row. */
+[data-screen="SC-12"] .sc12-dock {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--fam-space-3);
+  min-height: 3rem; padding: var(--fam-space-1) var(--fam-space-3);
+  border-top: 1px solid var(--fam-border); background: var(--fam-surface);
+}
+[data-screen="SC-12"] .sc12-dock__status { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fam-fg-muted); font-size: var(--fam-text-sm); }
+[data-screen="SC-12"] .sc12-dock .fam-btn { min-height: 2rem; flex: none; white-space: nowrap; }
+/* Shortcut rows stay compact: name and path only. */
+[data-screen="SC-12"] .sc12-places .fam-row__meta,
+[data-screen="SC-12"] .sc12-places .fam-row__trail,
+[data-screen="SC-12"] .sc12-places .fam-iconbtn,
+[data-screen="SC-12"] .sc12-places .fam-proj__counts,
+[data-screen="SC-12"] .sc12-known .fam-row__meta,
+[data-screen="SC-12"] .sc12-known .fam-row__trail,
+[data-screen="SC-12"] .sc12-known .fam-iconbtn,
+[data-screen="SC-12"] .sc12-known .fam-proj__counts { display: none; }

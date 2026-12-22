@@ -1,0 +1,92 @@
+/* files-03 (b12): shared viewer layout, virtualised table, CSV, HTML and SVG viewers. Prefix .fv- */
+.fv-root { display: flex; flex-direction: column; gap: var(--fam-space-2); min-width: 0; min-height: 0; }
+.fv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2) var(--fam-space-3); }
+.fv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2); margin: 0; color: var(--fam-fg-muted); font-size: var(--fam-text-sm); }
+.fv-caption { margin: 0; color: var(--fam-fg-muted); font-size: var(--fam-text-xs); }
+.fv-field { display: flex; flex-direction: column; gap: var(--fam-space-1); min-width: 0; }
+.fv-field > label { color: var(--fam-fg-muted); font-size: var(--fam-text-sm); }
+.fv-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--fam-space-2) var(--fam-space-4); margin: 0; }
+.fv-facts dt { color: var(--fam-fg-muted); font-size: var(--fam-text-xs); }
+.fv-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Light "paper" for pages and drawings that bring their own colours: Canvas follows color-scheme, so pin it to light. */
+.fv-paper { color-scheme: light; background: Canvas; color: CanvasText; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); overflow: hidden; }
+
+/* Virtualised read-only table: rows are absolutely positioned inside .fv-vt-body, whose height is rowCount x row height. */
+.fv-vt {
+  --fv-row-h: 2.5rem; --fv-col-w: 11rem; --fv-num-w: 3.5rem;
+  --fv-default-template: var(--fv-num-w) repeat(var(--fv-cols), var(--fv-col-w));
+  --fv-row-w: calc(var(--fv-num-w) + var(--fv-cols) * var(--fv-col-w));
+  position: relative; flex: 1 1 14rem; min-height: 14rem; max-height: 40rem; overflow: auto;
+  border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-surface); font-size: var(--fam-text-sm);
+}
+.fv-vt-plain { --fv-default-template: repeat(var(--fv-cols), var(--fv-col-w)); --fv-row-w: calc(var(--fv-cols) * var(--fv-col-w)); }
+.fv-vt-row { display: grid; grid-template-columns: var(--fv-template, var(--fv-default-template)); align-items: center; width: var(--fv-row-w); height: var(--fv-row-h); background: var(--fam-surface); }
+.fv-vt-odd { background: var(--fam-surface-2); }
+.fv-vt-head { position: sticky; top: 0; z-index: 2; background: var(--fam-surface-2); font-weight: 600; border-bottom: 1px solid var(--fam-border); }
+.fv-vt-body { position: relative; width: var(--fv-row-w); }
+.fv-vt-body .fv-vt-row { position: absolute; left: 0; }
+.fv-vt-cell { padding: 0 var(--fam-space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-vt-num { position: sticky; left: 0; z-index: 1; background: inherit; color: var(--fam-fg-muted); text-align: end; }
+.fv-vt-probe { position: absolute; top: 0; left: 0; width: 1px; height: var(--fv-row-h); visibility: hidden; pointer-events: none; }
+.fv-vt-row.is-hit { box-shadow: inset 4px 0 0 var(--fam-accent); border-radius: 0; font-weight: 600; }
+
+.fv-csv-out { display: flex; flex-direction: column; gap: var(--fam-space-2); min-height: 0; }
+.fv-bar .fam-field { min-width: 11rem; }
+.fv-html { flex: 1 1 20rem; min-height: 20rem; }
+.fv-html-frame { display: block; width: 100%; height: 100%; min-height: 20rem; border: 0; background: Canvas; }
+.fv-svg { display: grid; place-items: center; padding: var(--fam-space-4); }
+.fv-svg-img { display: block; max-width: 100%; max-height: 24rem; width: auto; height: auto; }
+
+/* Editors (SC-33 grid, SC-63 HTML) */
+.fv-gc { cursor: cell; }
+.fv-gc.is-active { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+.fv-gc.is-edited { font-weight: 600; box-shadow: inset 0 -2px 0 var(--fam-accent); }
+.fv-gc.is-missing { background: var(--fam-surface-2); cursor: default; }
+.fv-cell-input { box-sizing: border-box; width: 100%; height: 100%; padding: 0 var(--fam-space-2); border: 0; border-radius: 0; background: var(--fam-surface); color: var(--fam-fg); font: inherit; }
+.fv-ed { display: flex; flex-direction: column; gap: var(--fam-space-2); min-height: 0; }
+.fv-ed-panes { display: grid; min-height: 0; }
+.fv-ed[data-tab="source"] .fv-ed-preview, .fv-ed[data-tab="preview"] .fv-ed-source { display: none; }
+.fv-ed-pane { display: flex; flex-direction: column; gap: var(--fam-space-2); min-width: 0; min-height: 0; }
+.fv-ed-input { box-sizing: border-box; width: 100%; min-height: 20rem; resize: vertical; padding: var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-code-bg, var(--fam-surface)); color: var(--fam-code-punct, var(--fam-fg)); font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); tab-size: 2; }
+
+.fv-subbar { display: flex; align-items: center; min-height: 2.25rem; padding: 0 var(--fam-space-3); border-bottom: 1px solid var(--fam-border); }
+.fv-switch .fam-segmented__item { min-height: 1.75rem; padding-block: 0; }
+
+/* Viewer chrome (b23, Addendum W3): one 36 dp toolbar row, content, one 24 dp status line at the bottom (VS Code status bar style). */
+.fv-toolbar { display: flex; align-items: center; gap: var(--fam-space-2); flex: none; min-height: 36px; min-width: 0; overflow: hidden; }
+.fv-toolbar .fam-field, .fv-toolbar .fam-segmented { padding-block: 0; }
+.fv-toolbar .fam-field--select, .fv-toolbar .fam-segmented, .fv-toolbar .fam-btn, .fv-toolbar .fam-iconbtn, .fv-toolbar output { flex: none; }
+.fv-toolbar .fam-field:not(.fam-field--select) { flex: 1 1 6rem; min-width: 0; }
+.fv-toolbar .fv-seek { flex: 1 1 3rem; width: auto; min-width: 3rem; min-height: 32px; }
+.fv-toolbar .fv-pdf-status { flex: 1 1 auto; min-width: 0; }
+.fv-status { flex: none; display: block; box-sizing: border-box; height: 24px; margin: 0; padding: 0; border-top: 1px solid var(--fam-border); color: var(--fam-fg-muted); font-size: var(--fam-text-xs); line-height: 23px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv-status[hidden] { display: none; }
+/* A filling viewer takes the pane height: the table (the one scroller) grows, the status line stays at the bottom edge. */
+.files-viewer:has(.fv-fill) { height: 100%; min-height: 0; }
+.fv-root.fv-fill { flex: 1 1 auto; }
+.fv-fill .fv-csv-out, .fv-fill .fv-sql-out { flex: 1 1 0; min-height: 0; }
+.fv-fill .fv-vt { flex: 1 1 0; min-height: 8rem; max-height: none; }
+/* Fill layout of the non-table viewers: the middle part takes the height and scrolls itself when its content is taller. */
+.fv-fill .fv-html { flex: 1 1 0; min-height: 8rem; }
+.fv-fill .fv-html-frame { min-height: 0; }
+.fv-fill .fv-svg { flex: 1 1 0; min-height: 0; overflow: auto; }
+.fv-fill .fv-media { flex: 1 1 0; min-height: 0; max-height: none; aspect-ratio: auto; }
+.fv-fill .fv-pdf-stage { flex: 1 1 0; min-height: 0; overflow: auto; place-items: start center; }
+.fv-fill .fv-info, .fv-fill .fv-font-body, .fv-schema-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
+.fv-fill .fv-font { flex: 1 1 auto; min-height: 0; }
+.fv-fill .fv-vt { --fv-row-h: 2rem; }
+/* One 12 px start edge: the first toolbar control's text lines up with the table box. */
+.fv-toolbar > .fam-field--select:first-child .fam-select { padding-inline-start: 0; }
+.fv-toolbar > .fam-field--select:first-child .fam-select:hover, .fv-toolbar > .fam-field--select:first-child .fam-select[aria-expanded="true"] { box-shadow: -4px 0 0 var(--fam-surface-2); }
+/* Right-aligned numeric columns: tabular numbers, 12 px end padding (no clipped sizes). */
+.fv-vt-end { text-align: end; font-variant-numeric: tabular-nums; padding-inline-end: 12px; }
+/* Archive tree rows: chevron, file icon, name. */
+.fv-tree-cell { display: flex; align-items: center; gap: var(--fam-space-1); min-width: 0; }
+.fv-tree-cell > .fam-icon { flex: none; }
+.fv-tree-gap { flex: none; width: 16px; }
+.fv-tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-tree-toggle { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0; border: 0; background: transparent; color: var(--fam-fg-muted); }
+.fv-appbar-switch { flex: none; }
+/* In the file preview (SC-31, whose text views are edge to edge) the filling viewers keep one 12 px start and end edge for toolbar, content and status line. */
+.sc31-view > .fv-root.fv-fill { padding-inline: var(--fam-space-3); box-sizing: border-box; }

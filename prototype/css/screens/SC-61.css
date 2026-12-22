@@ -1,0 +1,9 @@
+/* SC-61: every selector must start with [data-screen="SC-61"]. Compact: one 36 dp line per entry. */
+[data-screen="SC-61"] .sc61-host { box-sizing: border-box; width: 100%; max-width: var(--fam-cap-content); margin-inline: auto; padding: var(--fam-space-1) 0; }
+[data-screen="SC-61"] .sc61-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-screen="SC-61"] .sc61-input { font-family: var(--fam-font-mono); font-size: 0.78125rem; }
+[data-screen="SC-61"] .fam-row { flex-wrap: wrap; }
+[data-screen="SC-61"] .fam-row__press { min-height: 2.25rem; }
+[data-screen="SC-61"] .sc61-detail { display: flex; flex-direction: column; gap: var(--fam-space-1); flex: 1 0 100%; padding: 0 var(--fam-space-3) var(--fam-space-2); }
+[data-screen="SC-61"] .sc61-where { margin: 0; font-size: 0.78125rem; color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+[data-screen="SC-61"] .fam-card__code { font-size: 0.78125rem; }

@@ -1,0 +1,66 @@
+-- Computers the phone connects to (US-001, US-009) and the host key pinned for each (US-004, US-006).
+-- The primary address is part of the row, so every computer has one by construction; further addresses (US-008, M2)
+-- arrive as a table in a later migration. Nothing secret is stored here: the SSH key lives in the Android Keystore.
+
+CREATE TABLE computer (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL CHECK (length(label) BETWEEN 1 AND 100),
+    host TEXT NOT NULL CHECK (length(host) BETWEEN 1 AND 255),
+    port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535),
+    username TEXT NOT NULL CHECK (length(username) BETWEEN 1 AND 255),
+    accent INTEGER NOT NULL CHECK (accent >= 0),
+    created_at_ms INTEGER NOT NULL CHECK (created_at_ms >= 0)
+);
+
+-- "Name already used" is refused in any case (US-001.4), but NOCASE folds ASCII letters only: "Ärger" and "ärger" are
+-- both stored. The domain must fold the rest (NFC and Unicode case folding) before it saves; dec-0003 records the
+-- limit and `SchemaConstraintsTest` pins the current behaviour.
+CREATE UNIQUE INDEX computer_label_unique ON computer (label COLLATE NOCASE);
+
+CREATE TABLE host_key (
+    computer_id INTEGER NOT NULL PRIMARY KEY REFERENCES computer (id) ON DELETE CASCADE,
+    key_type TEXT NOT NULL CHECK (length(key_type) BETWEEN 1 AND 64),
+    -- The SSH wire-format key blob. It starts with a 4-byte big-endian length and then its own type name, so
+    -- `key_type`, which the client asks the server for first (US-006.1), cannot disagree with the key: the length must
+    -- equal the length of `key_type` (a prefix such as 'ssh-ed' of 'ssh-ed25519' fails here) and the name must match.
+    -- The fingerprint (US-004.2) is not stored: it is computed from this blob (`HostKeyFingerprint`).
+    public_key BLOB NOT NULL CHECK (
+        length(public_key) BETWEEN 1 AND 16384
+            AND hex(substr(public_key, 1, 4)) = printf('%08X', length(CAST(key_type AS BLOB)))
+            AND substr(public_key, 5, length(CAST(key_type AS BLOB))) = CAST(key_type AS BLOB)
+    ),
+    pinned_at_ms INTEGER NOT NULL CHECK (pinned_at_ms >= 0)
+);
+
+insertComputer:
+INSERT INTO computer (label, host, port, username, accent, created_at_ms)
+VALUES (:label, :host, :port, :username, :accent, :createdAtMs);
+
+-- bounded: primary key lookup
+computerById:
+SELECT id, label, host, port, username, accent, created_at_ms FROM computer WHERE id = :id;
+
+-- bounded: unique index lookup
+computerByLabel:
+SELECT id, label, host, port, username, accent, created_at_ms FROM computer
+WHERE label = :label COLLATE NOCASE;
+
+computersAfter:
+SELECT id, label, host, port, username, accent, created_at_ms FROM computer
+WHERE id > :afterId ORDER BY id LIMIT :limit;
+
+updateComputer:
+UPDATE computer SET label = :label, host = :host, port = :port, username = :username, accent = :accent
+WHERE id = :id;
+
+deleteComputer:
+DELETE FROM computer WHERE id = :id;
+
+-- A key is pinned once; replacing it is a separate, explicit flow (US-006.5), so a second insert must fail.
+pinHostKey:
+INSERT INTO host_key (computer_id, key_type, public_key, pinned_at_ms)
+VALUES (:computerId, :keyType, :publicKey, :pinnedAtMs);
+
+-- bounded: primary key lookup
+pinnedHostKey:
+SELECT computer_id, key_type, public_key, pinned_at_ms FROM host_key WHERE computer_id = :computerId;
