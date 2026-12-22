@@ -1905,8 +1905,8 @@ M2 | S | UX-49, PM-21 | SR-21 | US-017 | I, C
 As the owner, I want to rename a session, so that I recognise it.
 Out of scope: renaming the project folder.
 - US-093.1 Given a new name, then `claude --resume <id> --bg -- "/rename <name>"` runs, and the Sessions list shows the name within
-  5 s. An empty name and a name starting with "-" are refused ("Enter a name"); a name is at most 200 characters, and control
-  and bidi characters are removed on save with "Removed n hidden character(s)". Unicode and quotes pass through exactly
+  5 s. An empty or blank name is refused ("Enter a name"); there is no other rule: no length limit and any first character,
+  including "-"; control and bidi characters are removed on save with "Removed n hidden character(s)". Unicode and quotes pass through exactly
   (S: AC2 corpus). The rename dialog (SC-54) opens from the session menu with the field prefilled and selected.
 - US-093.2 Given New session's optional "Name (optional)" field (US-030.5), when I start with a name, then the new session
   carries that name by the US-093.1 rules; with the field empty it keeps the CLI's own title (TN).
@@ -2973,7 +2973,7 @@ documents the `!` prefix: the command and its output go into the context and the
 - US-174.9 Given records, then parsing is strict: a message that only contains `<bash-input>` mid-string, lacks its
   closing tag, repeats the element or has one output element is a plain message (TN); a record whose whole content
   matches is a shell row (TP). Control, escape and bidi characters inside the tags are shown visibly, as in approvals,
-  and never interpreted (U: look-alikes, bidi override, ANSI escape, Unicode, 1 MiB output capped by DEC-11 limits).
+  and never interpreted (U: look-alikes, bidi override, ANSI escape, Unicode, a 1 MiB output parsed in full; folded in the view, never cut).
 - US-174.10 Given a row, then "from phone" shows only for a command this app sent and "from computer" only when SPK-53
   has reported the origin of a record (DP-11); an unknown origin shows no label (TN). The "from computer" label is
   inactive until DP-11 closes.

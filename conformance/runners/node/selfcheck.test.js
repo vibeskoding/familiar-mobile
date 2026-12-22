@@ -67,18 +67,16 @@ test('mutant: a Unicode-aware word boundary after the attach id is caught', () =
   assert.deepEqual(failedIds(mutant), ['attachIdFrom/non-ascii-letter-after-id-ends-it']);
 });
 
-test('mutant: no trim after the cut at 200 code units is caught', () => {
-  const invisible = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
-  const clean = (name) => String(name ?? '').replace(/\s+/g, ' ').replace(invisible, '').replace(/ {2,}/g, ' ').trim();
-  const mutant = {
-    ...reference,
-    cleanName: (name) => {
-      const line = clean(name);
-      const cut = line.slice(0, 200);
-      return cut.length < line.length ? cut.replace(/[\ud800-\udbff]$/, '') : cut;
-    },
-  };
-  assert.deepEqual(failedIds(mutant), ['cleanName/cut-lands-on-space']);
+test('mutant: a name cap of 200 code units is caught by the no-cap cases', () => {
+  const capped = (name) => reference.cleanName(name).slice(0, 200).trim();
+  assert.deepEqual(failedIds({ ...reference, cleanName: capped }), [
+    'cleanName/emoji-300-code-units-are-kept',
+    'cleanName/length-201-is-kept',
+    'cleanName/length-300-is-kept',
+    'cleanName/length-5000-is-kept',
+    'cleanName/space-at-the-old-limit-is-collapsed-not-cut',
+    'cleanName/surrogate-pair-at-the-old-limit-is-kept',
+  ]);
 });
 
 test('mutant: a non-zero integer instead of a positive safe integer as pid is caught', () => {
@@ -95,7 +93,7 @@ test('mutant: pid 0 counted as a process is caught', () => {
 
 test('mutant: a session id whose dashes are not checked is caught', () => {
   const lax = (id) => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
-  const mutant = { ...reference, renameArgs: (id, name) => (lax(id) ? ['--resume', id, '--bg', '--', `/rename ${reference.cleanName(name)}`] : reference.renameArgs(id, name)) };
+  const mutant = { ...reference, renameArgs: (id, name) => (lax(id) && reference.cleanName(name) ? ['--resume', id, '--bg', '--', `/rename ${reference.cleanName(name)}`] : reference.renameArgs(id, name)) };
   assert.deepEqual(failedIds(mutant), ['renameArgs/bad-id-dashes-shifted', 'renameArgs/bad-id-hex-in-dash-position']);
 });
 
@@ -142,9 +140,12 @@ test('mutant: an unbounded attach id is caught at 65 digits', () => {
   assert.deepEqual(failedIds(mutant), ['attachIdFrom/embedded-in-longer-word-rejected', 'attachIdFrom/sixty-five-too-long']);
 });
 
-test('mutant: a name that may start with a dash is caught by the flag cases', () => {
-  const mutant = { ...reference, newSessionArgs: (prompt, name) => ['--bg', ...(reference.cleanName(name) ? ['--name', reference.cleanName(name)] : []), '--', prompt] };
-  assert.deepEqual(failedIds(mutant), ['newSessionArgs/name-dash-after-trim-rejected', 'newSessionArgs/name-dash-rejected']);
+test('mutants: a name as two argv elements, or dropped for a leading dash, is caught', () => {
+  const twoElements = (prompt, name) => reference.newSessionArgs(prompt, name).flatMap((a) => (a.startsWith('--name=') ? ['--name', a.slice('--name='.length)] : [a]));
+  const split = failedIds({ ...reference, newSessionArgs: twoElements });
+  for (const id of ['name-and-flag-like-prompt', 'name-dash-is-kept', 'name-with-equals-is-one-element', 'name-300-characters-is-passed-in-full']) assert.ok(split.includes(`newSessionArgs/${id}`), id);
+  const dropDash = (prompt, name) => reference.newSessionArgs(prompt, reference.cleanName(name).startsWith('-') ? '' : name);
+  assert.deepEqual(failedIds({ ...reference, newSessionArgs: dropDash }), ['newSessionArgs/name-dash-after-trim-is-kept', 'newSessionArgs/name-dash-is-kept']);
 });
 
 test('mutant: parseAgents that keeps non-object entries is caught', () => {
@@ -186,7 +187,68 @@ test('mutants: a cache clock that counts subagent or failed turns, or ignores co
   assert.deepEqual(failedIds(noCompaction), ['cacheClock/c25', 'cacheClock/compaction-without-any-response-is-hidden', 'cacheClock/failed-turn-after-compaction-stays-hidden']);
 });
 
+const shellMutant = (mutate) => ({ ...reference, shellRecord: (content) => mutate(reference.shellRecord, content) });
+const withCommand = (record, change) => (record && record.kind === 'input' ? { ...record, command: change(record.command) } : record);
+
+test('mutants: a shell record reader that trims the command is caught by the exact-text cases', () => {
+  const oneSpace = shellMutant((read, content) => withCommand(read(content), (c) => (c.startsWith(' ') ? c.slice(1) : c)));
+  const caught = failedIds(oneSpace);
+  for (const id of ['input-simple', 'input-two-leading-spaces-are-kept', 'input-only-a-space-is-kept', 'input-trailing-space-is-kept']) assert.ok(caught.includes(`shellRecord/${id}`), id);
+  assert.ok(!caught.includes('shellRecord/input-without-a-space-after-the-bang'));
+  const trimmed = shellMutant((read, content) => withCommand(read(content), (c) => c.trim()));
+  assert.ok(failedIds(trimmed).includes('shellRecord/input-leading-tab-is-kept'));
+});
+
+test('mutants: a shell record reader that is looser than the contract is caught', () => {
+  const loose = shellMutant((read, content) => read(typeof content === 'string' ? content.trim() : content));
+  assert.deepEqual(failedIds(loose), [
+    'shellRecord/input-leading-space-before-the-tags-is-not-a-record',
+    'shellRecord/input-trailing-newline-is-not-a-record',
+    'shellRecord/output-trailing-crlf-is-not-a-record',
+    'shellRecord/output-trailing-newline-is-not-a-record',
+  ]);
+  const blocks = shellMutant((read, content) => read(Array.isArray(content) ? content.map((b) => b.text).join('') : content));
+  assert.deepEqual(failedIds(blocks), ['shellRecord/array-of-blocks-is-plain-text']);
+  const noStderr = shellMutant((read, content) => (/^<bash-stdout>[^]*<\/bash-stdout>$/.test(content) && !content.includes('<bash-stderr>') ? { kind: 'output', stdout: content.slice(13, -14), stderr: '' } : read(content)));
+  assert.deepEqual(failedIds(noStderr), ['shellRecord/output-stderr-tags-missing']);
+});
+
+test('mutants: a shell record reader that decodes entities is caught by the assumed cases', () => {
+  const decode = (s) => s.replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+  const decoder = shellMutant((read, content) => {
+    const r = read(content);
+    if (!r) return r;
+    return r.kind === 'input' ? { ...r, command: decode(r.command) } : { ...r, stdout: decode(r.stdout), stderr: decode(r.stderr) };
+  });
+  assert.deepEqual(failedIds(decoder), ['shellRecord/input-entities-are-kept-literal', 'shellRecord/output-entities-are-kept-literal']);
+});
+
 test('an error the corpus does not know is raised, not counted as a mismatch', () => {
   const mutant = { ...reference, parseAgents: (out) => JSON.parse(out) };
   assert.throws(() => failures(mutant, suites), SyntaxError);
+});
+
+test('mutants: a nested input tag without its closing tag, a stderr holding its own opening tag and a CRLF rewrite are caught', () => {
+  const noOpenCheck = shellMutant((read, content) => {
+    const record = read(content);
+    if (record) return record;
+    const m = /^<bash-input>([^]*)<\/bash-input>$/.exec(typeof content === 'string' ? content : '');
+    return m && !m[1].includes('</bash-input>') ? { kind: 'input', command: m[1] } : null;
+  });
+  assert.deepEqual(failedIds(noOpenCheck), ['shellRecord/input-holding-only-an-opening-input-tag']);
+  const looseStderr = shellMutant((read, content) => {
+    const record = read(content);
+    if (record) return record;
+    const m = /^<bash-stdout>([^]*?)<\/bash-stdout><bash-stderr>([^]*)<\/bash-stderr>$/.exec(typeof content === 'string' ? content : '');
+    return m && !m[1].includes('<bash-std') && !m[2].includes('</bash-stderr>') && !m[2].includes('<bash-stdout>') ? { kind: 'output', stdout: m[1], stderr: m[2] } : null;
+  });
+  assert.ok(failedIds(looseStderr).includes('shellRecord/output-stderr-holding-its-own-opening-tag'));
+  const lf = shellMutant((read, content) => read(typeof content === 'string' ? content.replace(/\r\n/g, '\n') : content));
+  assert.deepEqual(failedIds(lf), ['shellRecord/input-keeps-crlf-inside', 'shellRecord/output-keeps-crlf-inside']);
+});
+
+test('mutant: a rename that sends an empty name is caught by the empty-name cases', () => {
+  const pass = { ...reference, renameArgs: (id, name) => ['--resume', reference.renameArgs(id, 'x')[1], '--bg', '--', `/rename ${reference.cleanName(name)}`] };
+  const caught = failedIds(pass);
+  for (const id of ['empty-name-is-refused', 'blank-name-is-refused', 'whitespace-controls-name-is-refused', 'hidden-characters-only-name-is-refused', 'null-name-is-refused']) assert.ok(caught.includes(`renameArgs/${id}`), id);
 });

@@ -8,11 +8,9 @@
 
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ATTACH_ID = /claude attach ([0-9a-f]{6,64})\b/;
-const MAX_NAME_CHARS = 200;
 // C0/C1 controls, soft hyphen, Arabic letter mark, zero-width space, LRM and RLM, bidi embeddings, overrides and isolates, word
 // joiner and invisible operators, byte order mark, tag characters. U+200C and U+200D stay (emoji sequences, Persian, Indic).
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
-const HIGH_SURROGATE = /[\ud800-\udbff]$/;
 const END_STATE = new Map([['done', 'done'], ['failed', 'stopped'], ['waiting', 'waiting'], ['interrupted', 'interrupted']]);
 
 /** Claude Code's project folder name for a working directory: every UTF-16 code unit outside A-Za-z0-9 becomes `-`. */
@@ -67,31 +65,31 @@ function parseAgents(stdout) {
   return data.filter((s) => s && typeof s === 'object' && !Array.isArray(s));
 }
 
-/** One clean line: whitespace collapsed, controls and bidi overrides removed, at most 200 code units, no cut surrogate pair. */
+/** One clean line: whitespace collapsed, controls and bidi overrides removed. No length cap and no refusal of a leading `-`. */
 function cleanName(name) {
-  const line = String(name === undefined || name === null ? '' : name).replace(/\s+/g, ' ').replace(INVISIBLE, '').replace(/ {2,}/g, ' ').trim();
-  const cut = line.slice(0, MAX_NAME_CHARS);
-  return (cut.length < line.length ? cut.replace(HIGH_SURROGATE, '') : cut).trim();
+  return String(name === undefined || name === null ? '' : name).replace(/\s+/g, ' ').replace(INVISIBLE, '').replace(/ {2,}/g, ' ').trim();
 }
 
 /** True for a canonical session UUID (any case). */
 const isSessionId = (s) => typeof s === 'string' && SESSION_ID.test(s);
-
-function flagSafeName(name) {
-  const clean = cleanName(name);
-  if (clean.startsWith('-')) throw new Error('A session name cannot start with "-"');
-  return clean;
-}
 
 function requireSessionId(sessionId) {
   if (!isSessionId(sessionId)) throw new Error('Not a valid session id');
   return sessionId;
 }
 
+/**
+ * The name flag as ONE argv element, `--name=<clean name>`: the CLI splits at the first `=` only, so a name that starts with `-`
+ * or holds `=` reaches it intact and cannot be read as another flag. No element at all for an empty name.
+ */
+const nameFlag = (name) => {
+  const clean = cleanName(name);
+  return clean ? [`--name=${clean}`] : [];
+};
+
 /** argv that starts a background session. */
 function newSessionArgs(prompt, name) {
-  const args = ['--bg'];
-  if (cleanName(name)) args.push('--name', flagSafeName(name));
+  const args = ['--bg', ...nameFlag(name)];
   args.push('--', prompt);
   return args;
 }
@@ -100,14 +98,20 @@ function newSessionArgs(prompt, name) {
 function moveToBackgroundArgs(s, prompt) {
   const args = ['--resume', requireSessionId(s.sessionId), '--bg'];
   const name = typeof s.name === 'string' ? s.name : undefined; // a wrong type reads as absent (FORMAT.md, "Wrong types")
-  if (cleanName(name)) args.push('--name', flagSafeName(name));
+  args.push(...nameFlag(name));
   if (prompt) args.push('--', prompt);
   return args;
 }
 
-/** argv that renames a background session in place. */
+/**
+ * argv that renames a background session in place. A name that is empty once cleaned is an error: `/rename ` with nothing after
+ * it is not a rename, and the CLI's answer to it was not observed, so no caller is allowed to send it.
+ */
 function renameArgs(sessionId, name) {
-  return ['--resume', requireSessionId(sessionId), '--bg', '--', `/rename ${cleanName(name)}`];
+  const id = requireSessionId(sessionId);
+  const clean = cleanName(name);
+  if (!clean) throw new Error('A session name cannot be empty');
+  return ['--resume', id, '--bg', '--', `/rename ${clean}`];
 }
 
 /** Short id from `claude --bg` output, else undefined. */
@@ -143,5 +147,6 @@ function jobStateOf(s) {
 }
 
 const { cacheClock } = require('./cacheClock');
+const { shellRecord } = require('./shellRecord');
 
-module.exports = { cacheClock, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
+module.exports = { cacheClock, shellRecord, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };

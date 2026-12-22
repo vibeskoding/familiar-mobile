@@ -10,36 +10,54 @@ class SessionArgvTest {
 
     private fun ok(vararg args: String): Outcome<List<String>, ArgvError> = Outcome.Success(args.toList())
 
+    private fun args(vararg args: String): List<String> = args.toList()
+
     private fun failure(error: ArgvError): Outcome<List<String>, ArgvError> = Outcome.Failure(error)
 
     @Test
     fun newSessionPutsTheNameBeforeAndThePromptAfterTheSeparator() {
-        assertEquals(ok("--bg", "--name", "n", "--", "-x"), newSessionArgs("-x", " n "))
+        assertEquals(args("--bg", "--name=n", "--", "-x"), newSessionArgs("-x", " n "))
         assertEquals(
-            ok("--bg", "--", "--dangerously-skip-permissions"),
+            args("--bg", "--", "--dangerously-skip-permissions"),
             newSessionArgs("--dangerously-skip-permissions"),
         )
     }
 
     @Test
     fun newSessionKeepsAnEmptyPromptAndPassesItVerbatim() {
-        assertEquals(ok("--bg", "--", ""), newSessionArgs(""))
-        assertEquals(ok("--bg", "--", "line1\nline2  x"), newSessionArgs("line1\nline2  x"))
+        assertEquals(args("--bg", "--", ""), newSessionArgs(""))
+        assertEquals(args("--bg", "--", "line1\nline2  x"), newSessionArgs("line1\nline2  x"))
     }
 
     @Test
     fun newSessionOmitsABlankNameAndCleansTheOthers() {
-        assertEquals(ok("--bg", "--", "p"), newSessionArgs("p", "   "))
-        assertEquals(ok("--bg", "--", "p"), newSessionArgs("p", null))
-        assertEquals(ok("--bg", "--name", "a bc", "--", "p"), newSessionArgs("p", "a\nb\u202ec"))
-        assertEquals(ok("--bg", "--name", "a-b", "--", "p"), newSessionArgs("p", "a-b"))
+        assertEquals(args("--bg", "--", "p"), newSessionArgs("p", "   "))
+        assertEquals(args("--bg", "--", "p"), newSessionArgs("p", null))
+        assertEquals(args("--bg", "--name=a bc", "--", "p"), newSessionArgs("p", "a\nb\u202ec"))
+        assertEquals(args("--bg", "--name=a-b", "--", "p"), newSessionArgs("p", "a-b"))
     }
 
     @Test
-    fun newSessionRefusesANameThatStartsWithADashEvenAfterCleaning() {
-        assertEquals(failure(ArgvError.NameStartsWithDash), newSessionArgs("p", "--dangerously-skip-permissions"))
-        assertEquals(failure(ArgvError.NameStartsWithDash), newSessionArgs("p", "  -p"))
-        assertEquals(failure(ArgvError.NameStartsWithDash), newSessionArgs("p", "\u200b-p"))
+    fun theNameIsOneArgumentWhateverItHolds() {
+        assertEquals(
+            args("--bg", "--name=--dangerously-skip-permissions", "--", "p"),
+            newSessionArgs("p", "--dangerously-skip-permissions"),
+        )
+        assertEquals(args("--bg", "--name=-p", "--", "p"), newSessionArgs("p", "  -p"))
+        assertEquals(args("--bg", "--name=-p", "--", "p"), newSessionArgs("p", "\u200b-p"))
+        assertEquals(args("--bg", "--name=a=b=c", "--", "p"), newSessionArgs("p", "a=b=c"))
+        assertEquals(args("--bg", "--name==x", "--", "p"), newSessionArgs("p", "=x"))
+    }
+
+    @Test
+    fun aLongNameIsPassedInFull() {
+        val name = "x".repeat(300)
+        assertEquals(args("--bg", "--name=$name", "--", "p"), newSessionArgs("p", name))
+        assertEquals(
+            ok("--resume", id, "--bg", "--name=$name"),
+            moveToBackgroundArgs(SessionRow(sessionId = id, name = name)),
+        )
+        assertEquals(ok("--resume", id, "--bg", "--", "/rename $name"), renameArgs(id, name))
     }
 
     @Test
@@ -49,7 +67,7 @@ class SessionArgvTest {
         assertEquals(ok("--resume", id, "--bg"), moveToBackgroundArgs(row, ""))
         assertEquals(ok("--resume", id, "--bg", "--", "go"), moveToBackgroundArgs(row, "go"))
         assertEquals(
-            ok("--resume", id, "--bg", "--name", "n", "--", "go"),
+            ok("--resume", id, "--bg", "--name=n", "--", "go"),
             moveToBackgroundArgs(row.copy(name = " n "), "go"),
         )
         assertEquals(
@@ -66,7 +84,7 @@ class SessionArgvTest {
         )
         assertEquals(failure(ArgvError.InvalidSessionId), moveToBackgroundArgs(SessionRow()))
         assertEquals(
-            failure(ArgvError.NameStartsWithDash),
+            ok("--resume", id, "--bg", "--name=-x"),
             moveToBackgroundArgs(SessionRow(sessionId = id, name = "-x")),
         )
     }
@@ -83,7 +101,14 @@ class SessionArgvTest {
         )
         val unicode = "日本語 \uD83D\uDE00"
         assertEquals(ok("--resume", id, "--bg", "--", "/rename $unicode"), renameArgs(id, unicode))
-        assertEquals(ok("--resume", id, "--bg", "--", "/rename "), renameArgs(id, null))
+    }
+
+    @Test
+    fun renameRefusesAnEmptyNameAfterTheIdCheck() {
+        for (blank in listOf(null, "", "  ", "\n\t", "\u202E\u200B")) {
+            assertEquals(failure(ArgvError.EmptyName), renameArgs(id, blank), "name=$blank")
+        }
+        assertEquals(failure(ArgvError.InvalidSessionId), renameArgs("u", ""))
     }
 
     @Test

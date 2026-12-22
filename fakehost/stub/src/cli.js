@@ -21,11 +21,15 @@ const LOG_TAIL_BYTES = 64 * 1024;
 const OK = 0;
 const REFUSED = 1;
 const USAGE = 2;
+const NAME_FLAG = '--name=';
 
 class UsageError extends Error {}
 class Refused extends Error {}
 
-/** Splits start arguments into `{bg, resume, name, prompt}`; text after `--` is the prompt, verbatim. */
+/**
+ * Splits start arguments into `{bg, resume, name, prompt}`; text after `--` is the prompt, verbatim. The name is ONE element,
+ * `--name=<value>`: everything after the first `=`, so it may be empty, start with `-` or hold another `=` (as the real CLI).
+ */
 function parseStart(args) {
   const out = { bg: false, resume: undefined, name: undefined, prompt: undefined };
   for (let i = 0; i < args.length; i += 1) {
@@ -35,9 +39,10 @@ function parseStart(args) {
       break;
     }
     if (arg === '--bg') out.bg = true;
-    else if (arg === '--name' || arg === '--resume') {
+    else if (arg.startsWith(NAME_FLAG)) out.name = arg.slice(NAME_FLAG.length);
+    else if (arg === '--resume') {
       if (i + 1 >= args.length) throw new UsageError(`${arg} needs a value`);
-      out[arg === '--name' ? 'name' : 'resume'] = args[i + 1];
+      out.resume = args[i + 1];
       i += 1;
     } else throw new UsageError(`unknown option: ${arg}`);
   }

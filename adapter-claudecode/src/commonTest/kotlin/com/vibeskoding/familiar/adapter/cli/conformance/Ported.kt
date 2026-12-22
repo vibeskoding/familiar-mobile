@@ -48,10 +48,13 @@ internal object Ported {
         },
         "parseAgents" to { args -> agents(parseAgents(args.text(0))) },
         "attachIdFrom" to { args -> nullableText(attachIdFrom(args.textOrNull(0))) },
-        "newSessionArgs" to { args -> argv(newSessionArgs(args.text(0), args.textOrNull(1))) },
+        "newSessionArgs" to { args ->
+            Observation.Ok(Json.Arr(newSessionArgs(args.text(0), args.textOrNull(1)).map(Json::Str)))
+        },
         "moveToBackgroundArgs" to { args -> argv(moveToBackgroundArgs(args.row(0), args.textOrNull(1))) },
         "renameArgs" to { args -> argv(renameArgs(args.textOrNull(0), args.textOrNull(1))) },
         "cacheClock" to CacheClockPort::call,
+        "shellRecord" to ShellRecordPort::call,
     )
 
     /** Only JSON `true` folds case; any other value, a wrong type included, does not (FORMAT.md, "Wrong types"). */
@@ -94,8 +97,8 @@ internal object Ported {
 
         is Outcome.Failure -> Observation.Error(
             when (outcome.error) {
-                ArgvError.NameStartsWithDash -> "name-starts-with-dash"
                 ArgvError.InvalidSessionId -> "invalid-session-id"
+                ArgvError.EmptyName -> "empty-name"
             },
         )
     }

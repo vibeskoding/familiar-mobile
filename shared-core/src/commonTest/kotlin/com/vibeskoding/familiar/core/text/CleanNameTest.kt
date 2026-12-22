@@ -67,22 +67,21 @@ class CleanNameTest {
     }
 
     @Test
-    fun theLimitIsInCodeUnits() {
-        assertEquals("x".repeat(MAX_NAME_CHARS - 1), cleanName("x".repeat(MAX_NAME_CHARS - 1)))
-        assertEquals("x".repeat(MAX_NAME_CHARS), cleanName("x".repeat(MAX_NAME_CHARS)))
-        assertEquals("x".repeat(MAX_NAME_CHARS), cleanName("x".repeat(MAX_NAME_CHARS + 1)))
-        assertEquals(MAX_NAME_CHARS, cleanName(smile.repeat(MAX_NAME_CHARS)).length)
+    fun noLengthIsCut() {
+        for (length in listOf(199, 200, 201, 300, 5000)) {
+            assertEquals("x".repeat(length), cleanName("x".repeat(length)), "length=$length")
+        }
+        assertEquals(smile.repeat(150), cleanName(smile.repeat(150)))
+        assertEquals("x".repeat(199) + smile, cleanName("x".repeat(199) + smile))
+        assertEquals("x".repeat(200) + " y", cleanName("x".repeat(200) + "   y"))
     }
 
     @Test
-    fun aCutNeverEndsInHalfAPair() {
-        val cut = cleanName("x".repeat(MAX_NAME_CHARS - 1) + smile)
-        assertEquals("x".repeat(MAX_NAME_CHARS - 1), cut)
-    }
-
-    @Test
-    fun aCutIsTrimmedAgain() {
-        assertEquals("x".repeat(MAX_NAME_CHARS - 1), cleanName("x".repeat(MAX_NAME_CHARS - 1) + "   y"))
+    fun aLeadingDashAndAnEqualsSignStay() {
+        assertEquals("--dangerously-skip-permissions", cleanName("--dangerously-skip-permissions"))
+        assertEquals("-p", cleanName("  -p  "))
+        assertEquals("-p", cleanName("\u200b-p"))
+        assertEquals("a=b=c", cleanName("a=b=c"))
     }
 
     @Test

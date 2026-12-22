@@ -4,7 +4,7 @@ Golden corpus shared by Familiar for Mobile and familiar-vscode (DEC-65). Seeded
 (TE-08): `encodeProjectDir`, `cwdForProjectDir`, `parseAgents`, the argv builders (`newSessionArgs`,
 `moveToBackgroundArgs`, `renameArgs`), `attachIdFrom`, `cleanName` and `stateOf`, including the raw `failed` and
 `blocked` states and values observed on the real CLI in SPK-12. `cacheClock` (the prompt-cache clock) comes from the
-familiar-vscode spike SPK-cache.
+familiar-vscode spike SPK-cache, and `shellRecord` (the CLI's `!` shell-mode records) from its spike panel-e4.
 
 | Part | Where |
 |---|---|

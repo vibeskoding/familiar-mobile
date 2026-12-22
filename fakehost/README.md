@@ -47,7 +47,7 @@ Note: a cut connection ends its sshd session within 15 s (`ClientAliveInterval 5
 
 ## The stub
 
-`claude --version` | `agents [--json] [--all]` | `--bg [--name n] -- prompt` | `--resume <id> --bg [--name n] [-- prompt]` | `attach <id>` | `logs <id>` | `stop <id>` | `respawn <id>` | `rm <id>`.
+`claude --version` | `agents [--json] [--all]` | `--bg [--name=<n>] -- prompt` | `--resume <id> --bg [--name=<n>] [-- prompt]` | `attach <id>` | `logs <id>` | `stop <id>` | `respawn <id>` | `rm <id>`.
 Anything else is a usage error (exit 2). Slash commands sent as a prompt: `/rename <name>`, `/cd <folder>`, `/compact`.
 
 | Variable | Meaning | Default |

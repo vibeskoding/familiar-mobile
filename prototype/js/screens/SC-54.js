@@ -1,7 +1,6 @@
 (function (Fam) {
   'use strict';
   const h = Fam.h;
-  const NAME_MAX_CHARS = 200;
   const ALIAS_MAX_CHARS = 60;
   const SAVE_MS = 400;
   const HIDDEN_CHARS = /[\u0000-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
@@ -44,7 +43,7 @@
       const field = Fam.ui.textField({
         label: spec.label, value: initialValue(), onInput: () => { field.setError(''); showHidden(); }, onSubmit: save,
       });
-      field.input.maxLength = mode === 'alias' ? ALIAS_MAX_CHARS : NAME_MAX_CHARS;
+      if (mode === 'alias') field.input.maxLength = ALIAS_MAX_CHARS;
       field.input.dataset.autofocus = '';
 
       function showHidden() {
