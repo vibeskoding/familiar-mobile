@@ -2,7 +2,7 @@ package com.vibeskoding.familiar.core.cache
 
 import com.vibeskoding.familiar.core.session.SessionState
 
-private val DEFAULT_TTL = CacheTtl.FiveMinutes
+internal val DEFAULT_TTL = CacheTtl.FiveMinutes
 private const val MS_PER_SECOND = 1000L
 private const val MS_PER_MINUTE = 60_000L
 
@@ -44,25 +44,32 @@ public fun cacheClock(
 private fun clockOfEntries(entries: List<TranscriptEntry>, hostNowMs: Long): CacheClock {
     val last = entries.indexOfLast { it.kind == EntryKind.CompactBoundary || it.qualifies }
     val entry = entries.getOrNull(last)
-    return when {
-        entry == null -> CacheClock.Hidden(HiddenReason.NoUsage)
-
-        entry.kind == EntryKind.CompactBoundary -> CacheClock.Hidden(HiddenReason.Compacted)
-
-        entry.cacheTokens == 0L -> CacheClock.Hidden(HiddenReason.NoCacheTokens)
-
-        else -> entry.timestampMs?.let { clockOf(it, ttlAt(entries, last), hostNowMs) }
-            ?: CacheClock.Hidden(HiddenReason.NoUsage)
-    }
+    return hiddenOf(entry)
+        ?: entry?.timestampMs?.let { clockOf(it, ttlAt(entries, last) { line -> line.qualifies }, hostNowMs) }
+        ?: CacheClock.Hidden(HiddenReason.NoUsage)
 }
 
-/** The lifetime of the entry the line at [index] wrote or refreshed. */
-private fun ttlAt(entries: List<TranscriptEntry>, index: Int): CacheTtl {
+/**
+ * Why the clock shows nothing for the deciding [entry] (the last line that is a compaction or counts), or `null` when
+ * it can show.
+ */
+internal fun hiddenOf(entry: TranscriptEntry?): CacheClock.Hidden? = when {
+    entry == null -> CacheClock.Hidden(HiddenReason.NoUsage)
+    entry.kind == EntryKind.CompactBoundary -> CacheClock.Hidden(HiddenReason.Compacted)
+    entry.cacheTokens == 0L -> CacheClock.Hidden(HiddenReason.NoCacheTokens)
+    else -> null
+}
+
+/**
+ * The lifetime of the entry the line at [index] wrote or refreshed: its own writes, else the lifetime it requested,
+ * else the write of the nearest earlier line for which [isSource] holds, else the default.
+ */
+internal fun ttlAt(entries: List<TranscriptEntry>, index: Int, isSource: (TranscriptEntry) -> Boolean): CacheTtl {
     val entry = entries[index]
     return entry.writtenTtl()
         ?: entry.requestedTtl
         ?: entries.subList(0, index).asReversed()
-            .firstNotNullOfOrNull { if (it.qualifies) it.writtenTtl() else null }
+            .firstNotNullOfOrNull { if (isSource(it)) it.writtenTtl() else null }
         ?: DEFAULT_TTL
 }
 

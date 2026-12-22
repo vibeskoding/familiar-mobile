@@ -95,6 +95,17 @@ familiar-vscode finished the spike SPK-cache and asked for its corpus as the are
 - Decided here, beyond the spike text: the busy rule hides with the reason `busy`; a record without a valid timestamp is skipped;
   only `Z` timestamps are accepted; the later record in file order wins a tie.
 
+## Working-turn clock (2026-12-22)
+familiar-vscode decided that the clock shows the full lifetime of the last real reply, warm, while a turn works, and counts down from
+the last real reply when it ends (`FORMAT.md`, "Prompt-cache clock while a turn works").
+- A new function `workingClock`, not a change of `cacheClock`: its 76 cases and the "busy hides" rule stay as they were. The new
+  function takes `context.working` (JSON `true` only) and is exactly `cacheClock` when it is not true.
+- Kotlin: `shared-core` `core.cache` `workingClock` (O(n) time, O(1) space) over the same `TranscriptEntry`; `isReply` is the qualifying
+  rule without the timestamp, and `qualifies` is `isReply` with one.
+- Decided here: a real reply needs no timestamp while working (the case "no record has a timestamp yet" is the default 5m, warm),
+  which differs from familiar-vscode's code (it hides there). The `vsc` adapter marks the area **pending** until that extension maps it
+  (`FAMILIAR_VSC_CACHE_CLOCK` may also export `workingClock`).
+
 ## Shell records (2026-12-22)
 familiar-vscode asked for the CLI's `!` shell-mode records as the area `shellRecord` (`FORMAT.md`, "Shell records").
 - `shellRecord(content)` takes any JSON value as the content and returns an input record, an output record or `null`; the tags must

@@ -9,7 +9,13 @@ if (!modelPath) throw new Error('FAMILIAR_VSC_MODEL is not set: point it at fami
 // familiar-vscode has no cache clock in model.js yet: FAMILIAR_VSC_CACHE_CLOCK optionally points at the module that exports
 // `cacheClock(records, now, context)`; without it the cacheClock suite fails with "adapter vsc lacks cacheClock".
 const adapter = { ...require(path.resolve(modelPath)) };
-if (process.env.FAMILIAR_VSC_CACHE_CLOCK) Object.assign(adapter, { cacheClock: require(path.resolve(process.env.FAMILIAR_VSC_CACHE_CLOCK)).cacheClock });
+// The same module may also export `workingClock(records, now, context)`: the clock while a turn works (context.working); until it
+// does and the owner maps it, that area is pending.
+if (process.env.FAMILIAR_VSC_CACHE_CLOCK) {
+  const clock = require(path.resolve(process.env.FAMILIAR_VSC_CACHE_CLOCK));
+  Object.assign(adapter, { cacheClock: clock.cacheClock });
+  if (clock.workingClock) Object.assign(adapter, { workingClock: clock.workingClock });
+}
 
 // familiar-vscode does not map the CLI shell records (`shellRecord`) yet: FAMILIAR_VSC_SHELL_RECORD optionally points at the module
 // that exports `shellRecord(content)`. Until one of them provides it, that area is marked pending (skipped with the reason),
@@ -25,6 +31,7 @@ if (process.env.FAMILIAR_VSC_DIGEST) {
 }
 const DIGEST_PENDING = 'familiar-vscode has not mapped the decision digest yet (set FAMILIAR_VSC_DIGEST to a module exporting digestParse, digestBlock and digestRows)';
 adapter.pending = {
+  workingClock: 'familiar-vscode has not mapped the working-turn clock to the corpus yet (its workingClock takes no working flag, the caller picks it over cacheClock; set FAMILIAR_VSC_CACHE_CLOCK to a module whose workingClock reads context.working)',
   shellRecord: 'familiar-vscode has not mapped the shell-mode records yet (set FAMILIAR_VSC_SHELL_RECORD to a module exporting shellRecord)',
   digestParse: DIGEST_PENDING,
   digestBlock: DIGEST_PENDING,

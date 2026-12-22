@@ -34,9 +34,16 @@ public data class TranscriptEntry(
     /** The lifetime the request asked for (`promptCacheRequested`), `null` when absent or unknown. */
     val requestedTtl: CacheTtl? = null,
 ) {
-    /** True when the line can set the clock: a main-transcript assistant line, not a failed turn, with a timestamp. */
+    /**
+     * True for a real reply: a main-transcript assistant line that is not a failed turn. Its timestamp is not read
+     * here.
+     */
+    internal val isReply: Boolean
+        get() = kind == EntryKind.Assistant && !isSidechain && !isFailedTurn
+
+    /** True when the line can set the countdown: a real reply with a timestamp. */
     internal val qualifies: Boolean
-        get() = kind == EntryKind.Assistant && !isSidechain && !isFailedTurn && timestampMs != null
+        get() = isReply && timestampMs != null
 
     internal val cacheTokens: Long get() = readTokens + write5mTokens + write1hTokens
 

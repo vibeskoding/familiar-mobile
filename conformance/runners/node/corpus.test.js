@@ -11,9 +11,9 @@ const suite = (extra = {}) => JSON.stringify({ schema: 1, function: 'f', cases: 
 const rootWith = (files) => writeTree(scratchDir(), files);
 const loadF = (text, files = {}) => loadSuite(rootWith({ 'cases/f.json': text, ...files }), 'cases/f.json');
 
-test('the shipped corpus loads: 14 suites, unique ids, every directive resolved', () => {
+test('the shipped corpus loads: 15 suites, unique ids, every directive resolved', () => {
   const suites = loadCorpus(path.resolve(__dirname, '..', '..'));
-  assert.equal(suites.length, 14);
+  assert.equal(suites.length, 15);
   assert.ok(suites.every((s) => s.cases.length > 0));
   const parse = suites.find((s) => s.function === 'parseAgents').cases.find((c) => c.id === 'fixture-eight-rows');
   assert.equal(typeof parse.input[0], 'string', '$file becomes text');

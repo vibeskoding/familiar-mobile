@@ -252,3 +252,15 @@ test('mutant: a rename that sends an empty name is caught by the empty-name case
   const caught = failedIds(pass);
   for (const id of ['empty-name-is-refused', 'blank-name-is-refused', 'whitespace-controls-name-is-refused', 'hidden-characters-only-name-is-refused', 'null-name-is-refused']) assert.ok(caught.includes(`renameArgs/${id}`), id);
 });
+
+const workingMutant = (mutate) => ({ ...reference, workingClock: (records, now, context) => mutate(reference.workingClock, records, now, context) });
+
+test('mutants: a working clock that ignores the flag, or reads it by truthiness, is caught', () => {
+  const never = workingMutant((clock, records, now, context) => clock(records, now, { ...context, working: false }));
+  const neverFailed = failedIds(never);
+  for (const id of ['working-known-1h-ttl-last-reply-two-hours-old-is-the-full-hour', 'working-without-any-timestamp-is-the-default-full-lifetime']) assert.ok(neverFailed.includes(`workingClock/${id}`), id);
+  const truthy = workingMutant((clock, records, now, context) => clock(records, now, context && { ...context, working: Boolean(context.working) }));
+  assert.deepEqual(failedIds(truthy).filter((id) => id.startsWith('workingClock/working-flag-as-')).length, 6);
+  const noError = workingMutant((clock, records, now, context) => clock(records.map((r) => (r && r.isApiErrorMessage === true ? { ...r, isApiErrorMessage: false } : r)), now, context));
+  assert.ok(failedIds(noError).includes('workingClock/failed-turn-api-error-reply-is-skipped'));
+});
