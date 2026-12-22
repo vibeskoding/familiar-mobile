@@ -5,13 +5,14 @@
   // Public API (owner b07-composer):
   //   Fam.lib.chat.composer.mount(ctx, container, opts) -> {el, focus(), setMode(mode), setReadOnlyReason(text, {label, onClick}?),
   //                                                         insertText(text), insertQuote(text) -> boolean, prefill(text) -> boolean, destroy()}
-  //     opts: {sessionId (required), onSend(text, {offline, fromQueue}) (required), onInterrupt(), onOpenTerminal(command),
+  //     opts: {sessionId (required), onSend(text, {offline, fromQueue, now, shell, digest}) (required), queueHost, onQueued(), onQueueResized(), onInterrupt(), onOpenTerminal(command),
   //            placeholder}
-  //     One box: the field, then a footer `+ / ring agents model·effort ... clock mode Stop/Send` (addendum T4). "+" opens a menu
+  //     One box: the field, then a footer `+ / ring agents model·effort ... clock mode Stop Queue Send` (addendum T4, DEC-164). Held messages are drawn
+  //     into opts.queueHost (the end of the transcript). "+" opens a menu
   //     (attach file, attach photo, mention, side question). Sending "/btw <question>" opens SC-99 instead of sending (never queued). The ring (chat-13, SC-88) shows the context window share. The mode
   //     button shows its full label from 840 dp of window width (icon and chevron below) and opens SC-64; Shift+Tab cycles
   //     modes with a hardware keyboard. When the footer does not fit, items move into a vertical ⋮ menu in the order
-  //     clock, model, ring, then the mode word shortens, then "/"; the agents chip never moves.
+  //     clock, model, ring, then the mode word and the agents sentence shorten, then "/" ("/" first while Queue shows); the agents chip and Queue never move.
   //     mode: 'normal' | 'working' | 'readonly' | 'offline'. "Working" is also derived from sessions[id] in the store.
   //     Store: draft `ui.drafts.<sessionId>` (string), queue `ui.queue.<sessionId>` ([{id, text}]),
   //            `ui.composer.<sessionId>` {model, mode, modeId} (SC-23, requestMode), attachments `ui.context.<sessionId>`.
@@ -30,7 +31,6 @@
   Fam.lib.chat = Fam.lib.chat || {};
 
   const DRAG_MIME = 'application/x-familiar-path';
-  const QUEUE_FLUSH_DELAY_MS = 500;
   const QUEUE_PREVIEW_CHARS = 60;
   const PICKER_RESULT_CAP = 100;
   const COMPOSER_MODES = ['normal', 'working', 'readonly', 'offline'];
@@ -55,7 +55,7 @@
   const FOOTER_OVERFLOW_ORDER = ['clock', 'model', 'ring', 'digest', 'slash'];
   // What gives way, in order, when the footer is too narrow: the ring percentage, then the items that move into the ⋮ menu,
   // the mode word before "/". Anything that still fits afterwards comes back (layoutFooter).
-  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'digest', 'slash'];
+  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'agents', 'digest', 'slash'];
   // Addendum AB (#59): labels (the mode name, the word "agents") show from Fam.config.breakpoints.expanded (840 dp); values (ring %, clock, model) whenever they fit.
   const FUZZY = { match: 1, consecutive: 5, boundary: 8, basename: 10, gapCap: 3, lengthPenalty: 0.01 };
   const WORD_BOUNDARY = '/._- ';
@@ -280,13 +280,16 @@
     const modeBtn = h('button', { class: 'chat02-modebtn', type: 'button', aria: { haspopup: 'dialog' } });
     const stop = footerButton(h('span', { class: 'chat02-stopglyph', 'aria-hidden': 'true' }), 'Stop this turn', 'chat02-btn--stop');
     stop.hidden = true;
+    const queueBtn = footerButton(Fam.icon('clockface'), 'Queue message', 'chat02-btn--queue');
+    queueBtn.hidden = true;
     const send = footerButton(Fam.icon('send'), 'Send', 'chat02-btn--send');
-    const footer = h('div', { class: 'chat02-footer' }, plus, slash, ring, agents, digest, model, more, h('span', { class: 'chat02-spacer' }), clock, modeBtn, stop, send);
+    const footer = h('div', { class: 'chat02-footer' }, plus, slash, ring, agents, digest, model, more, h('span', { class: 'chat02-spacer' }), clock, modeBtn, stop, queueBtn, send);
     const box = h('div', { class: 'chat02-box' }, context, shellBar, field, hint, shellNote, footer);
     const readOnlyAction = h('button', { class: 'chat02-readonly__action', type: 'button', hidden: true });
     const readOnly = h('div', { class: 'chat02-readonly', tabindex: '-1', hidden: true }, Fam.icon('eye', { size: 16 }), h('span', { class: 'chat02-readonly__text' }), readOnlyAction);
-    const root = h('div', { class: 'chat02', dataset: { mode: 'normal' } }, queueList, box, readOnly);
-    return { root, queueList, context, field, hint, shellNote, shellChip, shellOn, shellBar, footer, plus, slash, ring, ringGlyph, ringPercent, agents, digest, model, more, clock, modeBtn, stop, send, box, readOnly, readOnlyAction };
+    const root = h('div', { class: 'chat02', dataset: { mode: 'normal' } }, box, readOnly);
+    (opts.queueHost || root).prepend(queueList);
+    return { root, queueList, context, field, hint, shellNote, shellChip, shellOn, shellBar, footer, plus, slash, ring, ringGlyph, ringPercent, agents, digest, model, more, clock, modeBtn, stop, queueBtn, send, box, readOnly, readOnlyAction };
   }
 
   function labelButton(btn, label) {
@@ -335,92 +338,151 @@
     return { stripControlCharacters, replaceRange, insertAtCaret, insertMention, applyCommand };
   }
 
-  /** Messages typed while the agent works: kept in the store, shown above the field, sent one per idle edge. */
+  /** The dialog that edits a held message. It may be sent while the dialog is open: then it says so and the text stays selectable and copyable. */
+  function openQueueEdit(cfg, item, onSaved) {
+    const field = h('textarea', { class: 'chat02-edit__field', rows: 4, aria: { label: 'Queued message' }, dataset: { autofocus: '' } });
+    field.value = item.text;
+    const gone = h('p', { class: 'chat02-edit__gone', role: 'status' });
+    const cancel = Fam.ui.button({ label: 'Cancel', variant: 'text', onClick: () => handle.close() });
+    const save = Fam.ui.button({ label: 'Save', variant: 'filled', onClick: saveEdit });
+    const body = h('div', { class: 'chat02-edit' }, field, gone, h('div', { class: 'chat02-edit__buttons' }, cancel, save));
+    const handle = Fam.ui.dialog({ title: 'Edit queued message', body, dismissible: true });
+    const stillHeld = () => (Fam.store.get(cfg.path) || []).some((q) => q.id === item.id);
+
+    function sync() {
+      const sent = !stillHeld();
+      save.hidden = sent;
+      save.disabled = !field.value.trim();
+      field.readOnly = sent;
+      gone.textContent = sent ? 'This message was already sent.' : '';
+      if (sent) cancel.textContent = 'Close';
+    }
+
+    function saveEdit() {
+      const text = sanitize(field.value).trim();
+      if (!text || !stillHeld()) return;
+      // A digest answer that was rewritten no longer answers that revision of the question.
+      Fam.store.patchById(cfg.path, item.id, text === item.text ? { text } : { text, digest: null });
+      handle.close();
+      onSaved();
+    }
+
+    field.addEventListener('input', sync);
+    const off = Fam.store.subscribe(cfg.path, sync);
+    handle.closed.then(off);
+    sync();
+    return handle;
+  }
+
+  /**
+   * Messages held by the Queue button (or because nothing may be written to the session yet): kept in the store and drawn as the last blocks of the
+   * transcript. chat-09 sends them by themselves. O(n) per redraw in the number of held messages.
+   */
   function createQueue(ctx, scope, cfg) {
     const read = () => Fam.store.get(cfg.path) || [];
-    let flushTimer = null;
+    const expanded = new Set();
+    let drawn = '';
 
-    function previewOf(text) {
-      return Fam.text.truncate(Fam.text.safe(text.replace(/\s+/g, ' ')), QUEUE_PREVIEW_CHARS);
-    }
+    const previewOf = (text) => Fam.text.truncate(Fam.text.safe(text.replace(/\s+/g, ' ')), QUEUE_PREVIEW_CHARS);
 
-    /** Why Send now and Take back are off (H-06): the same reasons as Send. Null while both work. */
+    /** Why Send now is off: the same reasons that keep the queue from flushing. Null while a send may happen (a working turn is not a reason). */
     function gateReason() {
-      const gate = cfg.gate();
-      if (gate.ok) return null;
-      if (gate.kind === 'offline') return 'Not connected to ' + cfg.computerName() + '.';
-      if (gate.kind === 'card') return 'A card is waiting for your answer.';
-      return gate.reason;
+      if (cfg.holdReason()) return cfg.holdReason();
+      return cfg.isOffline() ? 'Not connected to ' + cfg.computerName() + '.' : null;
     }
 
-    /** One queued message: its text, "Queued", the remove cross, then Send now and Take back (48 dp each; disabled with the reason shown). */
-    function itemRow(item, reason) {
+    /** "Show more" exists only while the clamped text hides something. */
+    function fold(text, more, id) {
+      const open = expanded.has(id);
+      text.dataset.open = String(open);
+      more.hidden = !open && text.scrollHeight <= text.clientHeight + 1;
+    }
+
+    const sizes = new ResizeObserver((entries) => entries.forEach((e) => {
+      const more = e.target.nextElementSibling;
+      const was = more.hidden;
+      fold(e.target, more, e.target.closest('li').dataset.id);
+      if (more.hidden !== was) cfg.onResized();
+    }));
+    scope.onDispose(() => sizes.disconnect());
+
+    function itemBlock(item, index, total, reason) {
       const kind = item.shell ? 'command' : 'message';
-      const remove = Fam.ui.iconButton({ icon: 'close', label: 'Remove queued ' + kind + ': ' + previewOf(item.text), onClick: () => Fam.store.removeById(cfg.path, item.id) });
-      const act = (label, onClick) => {
-        const button = Fam.ui.button({ label, variant: 'text', disabled: Boolean(reason), onClick });
+      const act = (label, onClick, disabled = false) => {
+        const button = Fam.ui.button({ label, variant: 'text', disabled, onClick });
         button.classList.add('chat02-queue__act');
+        button.dataset.act = label;
         button.setAttribute('aria-label', label + ' queued ' + kind + ': ' + previewOf(item.text));
-        if (reason) button.title = reason;
+        if (disabled && reason) button.title = reason;
         return button;
       };
-      const actions = h('div', { class: 'chat02-queue__actions' }, act('Send now', () => sendNow(item)), act('Take back', () => takeBack(item)),
+      const text = h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + Fam.text.safe(item.text));
+      const more = h('button', { type: 'button', class: 'chat02-queue__more' }, expanded.has(item.id) ? 'Show less' : 'Show more');
+      more.hidden = true;
+      more.addEventListener('click', () => {
+        if (!expanded.delete(item.id)) expanded.add(item.id);
+        more.textContent = expanded.has(item.id) ? 'Show less' : 'Show more';
+        fold(text, more, item.id);
+      });
+      const li = h('li', { class: 'chat02-queue__item', dataset: { id: item.id, shell: item.shell ? 'true' : null } },
+        h('div', { class: 'chat02-queue__bubble' }, h('span', { class: 'fam-sr-only' }, 'Queued ' + kind + ' ' + (index + 1) + ' of ' + total + ': '), text, more),
+        h('span', { class: 'chat02-queue__tag' }, cfg.isOffline() ? 'Will send when connected' : 'Queued'),
+        h('div', { class: 'chat02-queue__actions' },
+          act('Send now', () => sendNow(item), Boolean(reason)),
+          act('Edit', () => openQueueEdit(cfg, item, () => focusAction(item.id, 'Edit'))),
+          act('Remove', () => { Fam.store.removeById(cfg.path, item.id); ctx.announce('Queued ' + kind + ' removed.', 'polite'); cfg.focusField(); })),
         reason ? h('span', { class: 'chat02-queue__why' }, reason) : null);
-      return h('li', { class: 'chat02-queue__item', dataset: { shell: item.shell ? 'true' : null } },
-        h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + previewOf(item.text)), h('span', { class: 'chat02-queue__tag' }, 'Queued'), remove, actions);
+      return { li, text };
     }
 
-    let drawn = '';
+    function focusAction(id, label) {
+      const li = Array.from(cfg.listEl.children).find((el) => el.dataset.id === id);
+      const button = li && li.querySelector('[data-act="' + label + '"]');
+      if (button) button.focus(); else cfg.focusField();
+    }
 
     function render() {
       const items = read();
       const reason = gateReason();
-      const key = JSON.stringify([reason, cfg.isReadOnly(), items.map((i) => [i.id, i.text, Boolean(i.shell)])]);
-      if (key === drawn) return; // a store change that moves nothing here must not rebuild the rows under a focused button
+      const key = JSON.stringify([reason, cfg.isOffline(), cfg.isReadOnly(), items.map((i) => [i.id, i.text, Boolean(i.shell)])]);
+      if (key === drawn) return; // a store change that moves nothing here must not rebuild the blocks under a focused button
       drawn = key;
+      sizes.disconnect();
       Fam.clear(cfg.listEl);
-      items.forEach((item) => cfg.listEl.append(itemRow(item, reason)));
       cfg.listEl.hidden = cfg.isReadOnly() || items.length === 0;
+      items.forEach((item, index) => {
+        const block = itemBlock(item, index, items.length, reason);
+        cfg.listEl.append(block.li);
+        // Folded now, not on the next frame: a snap to the end that follows must already count "Show more".
+        fold(block.text, block.text.nextElementSibling, item.id);
+        sizes.observe(block.text);
+      });
     }
 
-    /** Send now: leaves the queue and goes out at once through the same guarded send path, without waiting for the turn to end. */
+    /** The block leaves and the bubble arrives in one store change, so nothing shows twice or flashes. */
+    function release(item, extra) {
+      Fam.store.batch(() => {
+        Fam.store.removeById(cfg.path, item.id);
+        cfg.deliver(item.text, Boolean(item.shell), item.digest, extra);
+      });
+    }
+
+    /** Send now: goes out at once through the same guarded send path, without waiting for the turn to end. A second tap finds nothing to send. */
     function sendNow(item) {
-      Fam.store.removeById(cfg.path, item.id);
+      const held = read().find((q) => q.id === item.id);
+      if (!held || gateReason()) return;
       ctx.announce('Sending now.', 'polite');
-      cfg.deliver(item.text, Boolean(item.shell), item.digest, { now: true });
-      cfg.focusField();
-    }
-
-    /** Take back: leaves the queue and returns to the message box (after a blank line when a draft stands, never replacing it). */
-    function takeBack(item) {
-      const put = cfg.put(item.text, Boolean(item.shell));
-      if (!put.ok) { ctx.announce(put.reason, 'assertive'); return; }
-      Fam.store.removeById(cfg.path, item.id);
-      ctx.announce('Taken back into the message box.', 'polite');
+      release(held, { now: true });
       cfg.focusField();
     }
 
     function enqueue(text, shell) {
       Fam.store.append(cfg.path, shell ? { id: Fam.id('chat02-q'), text, shell: true } : { id: Fam.id('chat02-q'), text });
-      ctx.announce(shell ? 'Command queued. It runs when the turn ends.' : 'Message queued. It is sent when the agent is idle.', 'polite');
+      ctx.announce(shell ? 'Command queued. It runs when the turn ends.' : 'Message queued.', 'polite');
+      cfg.onQueued();
     }
 
-    function flushHead() {
-      flushTimer = null;
-      const head = read()[0];
-      if (!head || cfg.isBlocked()) return;
-      Fam.store.removeById(cfg.path, head.id);
-      ctx.announce('Sending a queued message.', 'polite');
-      cfg.deliver(head.text, Boolean(head.shell), head.digest);
-    }
-
-    /** Call on every working edge: pause the flush while working, schedule the next one when idle. */
-    function onWorkingChange(working) {
-      if (working && flushTimer) { flushTimer.cancel(); flushTimer = null; }
-      if (!working && read().length && !flushTimer) flushTimer = scope.after(QUEUE_FLUSH_DELAY_MS, flushHead);
-    }
-
-    return { read, render, enqueue, onWorkingChange };
+    return { render, enqueue };
   }
 
   function createComposer(ctx, container, opts) {
@@ -437,9 +499,8 @@
       return Boolean(session) && Fam.model.stateOf(session) === 'working';
     };
     const isWorking = () => state.mode === 'working' || storeWorking();
-    /** A compaction turn runs (started here or elsewhere): Send is off and nothing is queued behind it (T3). */
-    const isCompacting = () => Fam.lib.chat.turns.isCompacting(sessionId);
     const messageText = () => sanitize(field.value).trim();
+    const hold = () => Fam.lib.chat.turns.holdOf(sessionId);
     const attachments = () => Fam.store.get(paths.context) || [];
     const images = () => Fam.lib.system.images;
     const hardwareKeyboard = () => Fam.store.get('ui.hardwareKeyboard') === true;
@@ -455,13 +516,15 @@
       const shell = state.shell;
       const avail = shellLib().availability(sessionId);
       const bang = !shell && text.startsWith(shellLib().LEAD);
-      const canSend = Boolean(text) && !isCompacting() && !bang && (!shell || avail.ok);
+      const canSend = Boolean(text) && !bang && (!shell || avail.ok);
+      const held = !shell && Boolean(hold());
       field.placeholder = shell ? (working ? SHELL_QUEUE_PLACEHOLDER : SHELL_PLACEHOLDER)
         : (state.mode === 'offline' && OFFLINE_PLACEHOLDER) || (working ? QUEUE_PLACEHOLDER : opts.placeholder);
       view.send.disabled = !canSend;
-      view.send.hidden = working && !text;
+      view.send.hidden = text ? held : working;
+      view.queueBtn.hidden = shell || bang || !text || !(working || held);
       view.stop.hidden = !working;
-      labelButton(view.send, shell ? (working ? 'Queue command' : 'Run command') : (working ? 'Queue message' : 'Send'));
+      labelButton(view.send, shell ? (working || hold() ? 'Queue command' : 'Run command') : 'Send');
       const hint = shellHint({ shell, bang, avail, text });
       renderShell(working);
       view.hint.hidden = !hint;
@@ -777,11 +840,16 @@
     const movable = { clock: view.clock, model: view.model, ring: view.ring, digest: view.digest, slash: view.slash };
     const moved = new Set();
 
-    const stepPresent = (step) => (step === 'percent' ? true : step === 'mode' ? labelsShown() : !movable[step].hidden);
+    const stepPresent = (step) => {
+      if (step === 'percent') return true;
+      if (step === 'mode') return labelsShown();
+      return step === 'agents' ? labelsShown() && !view.agents.hidden : !movable[step].hidden;
+    };
 
     function setStep(step, on) {
       if (step === 'percent') view.ring.dataset.labeled = String(!on);
       else if (step === 'mode') view.modeBtn.dataset.short = String(on);
+      else if (step === 'agents') view.agents.dataset.labeled = String(!on && labelsShown());
       else if (on) { movable[step].dataset.overflow = 'true'; moved.add(step); }
       else { delete movable[step].dataset.overflow; moved.delete(step); }
       view.more.hidden = moved.size === 0;
@@ -800,11 +868,13 @@
 
     function measureFooter() {
       if (!view.footer.clientWidth) return;
+      // Queue never moves to the ⋮ menu; while it shows, "/" gives way first.
+      const steps = view.queueBtn.hidden ? DEGRADE_STEPS : ['slash'].concat(DEGRADE_STEPS.filter((step) => step !== 'slash'));
       const fits = () => view.footer.scrollWidth <= view.footer.clientWidth;
       const applied = [];
-      DEGRADE_STEPS.forEach((step) => setStep(step, false));
+      steps.forEach((step) => setStep(step, false));
       if (fits()) return;
-      const fitted = DEGRADE_STEPS.some((step) => {
+      const fitted = steps.some((step) => {
         if (!stepPresent(step)) return false;
         setStep(step, true);
         applied.push(step);
@@ -838,38 +908,28 @@
       path: paths.queue,
       listEl: view.queueList,
       isReadOnly: () => state.mode === 'readonly',
-      isBlocked: () => isWorking() || state.mode === 'readonly',
+      isOffline: () => shellLib().availability(sessionId).kind === 'offline',
+      holdReason: () => (hold() || {}).reason,
       deliver: (text, shell, digest, extra) => deliver(text, true, shell, digest, extra),
-      gate: () => shellLib().availability(sessionId),
       computerName: () => shellLib().computerName(sessionId),
-      put: (text, shell) => (shell ? putShellCommand(text) : putDraft(text)),
+      onQueued: () => { if (opts.onQueued) opts.onQueued(); },
+      onResized: () => { if (opts.onQueueResized) opts.onQueueResized(); },
       focusField: () => field.focus(),
     });
-
-    /** A taken-back shell command re-enters Shell state; with a draft in the box it is refused, so nothing typed is lost. */
-    function putShellCommand(text) {
-      if (field.value.trim()) return { ok: false, reason: 'Clear the message box first, then take the command back.' };
-      if (!enterShell()) return { ok: false, reason: state.shellRefusal || SHELL_PUT_REFUSAL };
-      field.value = sanitize(text);
-      field.setSelectionRange(field.value.length, field.value.length);
-      commitField();
-      return { ok: true };
-    }
 
     /** Sends through onSend. Nothing compacts first: the CLI compacts at the start of a turn by itself (SPK-43). */
     function deliver(text, fromQueue, shell, digest, extra) {
       const meta = Object.assign({ offline: state.mode === 'offline', fromQueue, shell: Boolean(shell), digest: digest || null }, extra);
-      const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
-      if (actions && typeof actions.touch === 'function') actions.touch(sessionId); // a send cancels a pending removal
       opts.onSend(text, meta);
     }
 
-    function onWorkingChange() {
+    function onStateChange() {
       const working = isWorking();
-      if (working === state.wasWorking) return;
-      state.wasWorking = working;
-      syncControls();
-      queue.onWorkingChange(working);
+      if (working !== state.wasWorking) {
+        state.wasWorking = working;
+        syncControls();
+      }
+      queue.render();
     }
 
     // -- actions
@@ -886,7 +946,7 @@
     }
 
     function submit() {
-      if (view.send.disabled || view.send.hidden) return;
+      if (view.send.disabled || (view.send.hidden && view.queueBtn.hidden)) return;
       if (state.shell) { submitShell(); return; }
       if (Fam.lib.chat.pty.DETACH_COMMANDS.includes(messageText())) { detach(); return; }
       const side = Fam.lib.chat.sideQuestion && Fam.lib.chat.sideQuestion.parse(messageText());
@@ -896,13 +956,28 @@
         openSideQuestion(side.question);
         return;
       }
+      const text = takeMessage();
+      // Send goes out at once, also into a running turn. A "/compact" typed then runs after the turn, as in the CLI.
+      if (hold() || (isWorking() && Fam.lib.chat.turns.isCompactCommand(text))) queue.enqueue(text);
+      else deliver(text, false, false, null, { now: true });
+      field.focus();
+    }
+
+    /** The Queue button: hold the message until the turn ends. */
+    function holdMessage() {
+      if (view.queueBtn.hidden) return;
+      const text = takeMessage();
+      queue.enqueue(text);
+      field.focus();
+    }
+
+    /** The composed message (attachments and pictures included); the box and the chips are emptied. */
+    function takeMessage() {
       const text = images().compose(sessionId, withAttachments(messageText()));
       field.value = '';
       Fam.store.set(paths.context, []);
       commitField();
-      if (isWorking()) queue.enqueue(text);
-      else deliver(text, false);
-      field.focus();
+      return text;
     }
 
     /** The same send path as a message: the same sanitiser (messageText), queued while a turn runs. Shell ends once the command is sent. */
@@ -911,9 +986,9 @@
       if (!command || !shellLib().availability(sessionId).ok) return;
       field.value = '';
       commitField();
-      const working = isWorking();
+      const waits = isWorking() || Boolean(hold());
       leaveShell();
-      if (working) queue.enqueue(command, true);
+      if (waits) queue.enqueue(command, true);
       else deliver(command, false, true);
       field.focus();
     }
@@ -1013,6 +1088,7 @@
       scope.listen(field, 'keydown', onKeydown);
       scope.listen(field, 'compositionend', () => { editor.stripControlCharacters(); commitField(); });
       scope.listen(view.send, 'click', submit);
+      scope.listen(view.queueBtn, 'click', holdMessage);
       scope.listen(view.shellChip, 'click', () => { leaveShell(); field.focus(); });
       scope.listen(view.stop, 'click', interrupt);
       scope.listen(view.modeBtn, 'click', openModeSheet);
@@ -1029,18 +1105,18 @@
       scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { field.value = value || ''; state.lastValue = field.value; syncControls(); } });
       scope.subscribe(paths.queue, () => { queue.render(); syncControls(); });
       scope.subscribe(paths.meta, renderModeButton);
-      scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); queue.render(); });
+      scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); });
       scope.subscribe('transcripts.' + sessionId, renderClock);
       scope.subscribe('agents.' + sessionId, renderAgents);
-      scope.subscribe('computers', () => { renderAgents(); queue.render(); });
-      scope.subscribe('ui.forceState', () => queue.render());
+      scope.subscribe('computers', () => { renderAgents(); onStateChange(); });
+      scope.subscribe('ui.forceState', onStateChange);
       scope.subscribe('transcripts.' + sessionId, renderDigest);
       scope.subscribe('ui.digest.seen.' + sessionId, renderDigest);
       scope.on('chat:composer:put', (event) => { if (event && event.sessionId === sessionId && !view.box.hidden) event.result = putDraft(event.text); });
       scope.subscribe(paths.meta, renderModel);
       scope.every(CLOCK_TICK_MS, renderClock);
       scope.subscribe(paths.context, renderContext);
-      scope.subscribe('sessions', onWorkingChange);
+      scope.subscribe('sessions', onStateChange);
       scope.on('chat:compaction:start', (event) => { if (event && event.sessionId === sessionId) syncControls(); });
       scope.subscribe('settings.enterSends', syncControls);
       scope.subscribe('ui.hardwareKeyboard', renderModeButton);
@@ -1104,11 +1180,12 @@
       if (!COMPOSER_MODES.includes(mode)) throw new Error('chat-02: unknown composer mode ' + mode);
       state.mode = mode;
       applyMode();
-      onWorkingChange();
+      onStateChange();
     }
 
     function destroy() {
       scope.dispose();
+      view.queueList.remove();
       root.remove();
     }
 

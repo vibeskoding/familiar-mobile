@@ -1832,7 +1832,7 @@
           const li = h('li', { class: 'fam-tx-item', dataset: { key: item.key, type: item.entries ? item.kind : item.entry.type, rewound: isRewound(item) ? 'true' : null } }, buildItem(item, env));
           if (rec) { if (rec.li === cursor) cursor = cursor.nextSibling; rec.li.remove(); }
           rec = { li, ref, hasDiff: itemHasDiff(item), digest: li.querySelector('[data-digest-card]') !== null };
-          if (initialized && !rec0 && !revealing) li.classList.add('fam-tx-arrive'); // H-09: a block that arrives live fades in (160 ms, none under reduced motion)
+          if (initialized && !rec0 && !revealing && !(item.entry && item.entry.fromQueue)) li.classList.add('fam-tx-arrive'); // H-09: a block that arrives live fades in (160 ms, none under reduced motion); a held message that becomes a bubble does not
           el.insertBefore(li, cursor);
         }
         next.set(item.key, rec);

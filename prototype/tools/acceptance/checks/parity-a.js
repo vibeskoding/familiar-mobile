@@ -17,7 +17,7 @@ const INSTALL = ['do', 'install the parity-a probe', () => {
   pa.k = () => Fam.device.scale();
   pa.atEnd = () => { const s = pa.body(); return s.scrollHeight - s.scrollTop - s.clientHeight <= 24; };
   pa.queue = (n) => { Fam.store.set('ui.queue.s01', Array.from({ length: n }, (x, i) => ({ id: 'pa-q' + i, text: 'queued message number ' + i + ' with some words' }))); };
-  pa.dock = () => { const scr = pa.screen(); const d = scr.querySelector(':scope > .fam-dock'); const q = scr.querySelector('.chat02-queue'); const b = scr.querySelector('.chat02-box'); return { ratio: d.getBoundingClientRect().height / scr.getBoundingClientRect().height, queueScrolls: q.scrollHeight > q.clientHeight + 1, boxInside: b.getBoundingClientRect().bottom <= d.getBoundingClientRect().bottom + 1 }; };
+  pa.dock = () => { const scr = pa.screen(); const d = scr.querySelector(':scope > .fam-dock'); const b = scr.querySelector('.chat02-box'); return { ratio: d.getBoundingClientRect().height / scr.getBoundingClientRect().height, queueInDock: !!d.querySelector('.chat02-queue'), boxInside: b.getBoundingClientRect().bottom <= d.getBoundingClientRect().bottom + 1 }; };
 }];
 
 module.exports = [
@@ -56,39 +56,37 @@ module.exports = [
     ['assert', 'the turn stopped at 840 dp and wider, and kept working below', (Fam, a, X) => { const s = X.sess('Fix flaky login test'); return (X.when('wide') ? s.state !== 'working' : s.state === 'working') || 'state=' + s.state; }]]),
 
   // ---------------------------------------------------------------- H-06 queued message actions
-  C('PA-07', A, 'H-06, US-184: a queued message shows "Send now" and "Take back", both at least 48 dp tall; Take back returns the text to the box and removes the row (TP)', ['US-184'], ['SC-15'], 'N', [
+  C('PA-07', A, 'H-06, US-184: a queued message shows "Send now", "Edit" and "Remove", all at least 48 dp tall; Remove drops it (TP)', ['US-184'], ['SC-15'], 'N', [
     chat('Fix flaky login test'), ['type', 'field:Message', 'Also check the lint config'], ['tap', 'Queue message'], ['see', 'Queued'],
-    ['assert', 'two actions, each at least 48 dp tall', () => { const b = Array.from(document.querySelectorAll('.chat02-queue__item .chat02-queue__act')); const k = Fam.device.scale(); return (b.length === 2 && b.every((x) => x.getBoundingClientRect().height / k >= 47.5) && b[0].innerText === 'Send now' && b[1].innerText === 'Take back') || b.map((x) => x.innerText + ' ' + x.getBoundingClientRect().height / k).join(); }],
-    ['tap', 'Take back'],
-    ['assert', 'the text is in the box and nothing is queued', (Fam, a, X) => { const f = X.find('field:Message'); return (f.value === 'Also check the lint config' && document.querySelectorAll('.chat02-queue__item').length === 0) || f.value; }]]),
-  C('PA-08', A, 'H-06, US-184: Take back with a draft in the box keeps the draft and adds the message after a blank line (TN: nothing typed is lost); a taken-back shell command with a draft is refused and stays queued', ['US-184'], ['SC-15'], 'N', [
-    chat('Fix flaky login test'), ['type', 'field:Message', 'first'], ['tap', 'Queue message'], ['type', 'field:Message', 'my draft'],
-    ['tap', 'Take back'],
-    ['assert', 'draft then blank line then the message', (Fam, a, X) => { const f = X.find('field:Message'); return f.value === 'my draft\n\nfirst' || JSON.stringify(f.value); }],
-    ['do', 'a queued shell command and a draft', (Fam) => { Fam.store.set('ui.queue.s01', [{ id: 'pa-sh', text: 'ls', shell: true }]); }],
-    ['tap', 'Take back'],
-    ['assert', 'refused: the command is still queued and the draft is unchanged', (Fam, a, X) => (document.querySelectorAll('.chat02-queue__item').length === 1 && X.find('field:Message').value === 'my draft\n\nfirst') || 'moved']]),
+    ['assert', 'three actions, each at least 48 dp tall', () => { const b = Array.from(document.querySelectorAll('.chat02-queue__item .chat02-queue__act')); const k = Fam.device.scale(); return (b.map((x) => x.innerText).join() === 'Send now,Edit,Remove' && b.every((x) => x.getBoundingClientRect().height / k >= 47.5)) || b.map((x) => x.innerText + ' ' + x.getBoundingClientRect().height / k).join(); }],
+    ['tap', 'Remove queued message'],
+    ['assert', 'nothing is queued and the box is empty', (Fam, a, X) => (document.querySelectorAll('.chat02-queue__item').length === 0 && X.find('field:Message').value === '') || 'still queued']]),
+  C('PA-08', A, 'H-06, US-184: Edit leaves a draft in the box alone; a queued shell command is edited in place and stays a command (TN: nothing typed is lost)', ['US-184'], ['SC-15'], 'N', [
+    chat('Fix flaky login test'), ['do', 'a queued shell command and a draft', (Fam) => { Fam.store.set('ui.queue.s01', [{ id: 'pa-sh', text: 'ls', shell: true }]); }],
+    ['type', 'field:Message', 'my draft'], ['tap', 'Edit queued command'],
+    ['do', 'change the command', () => { const f = document.querySelector('.chat02-edit__field'); f.value = 'ls -a'; f.dispatchEvent(new Event('input', { bubbles: true })); }], ['tap', '=Save'],
+    ['assert', 'still a shell command with the new text, the draft unchanged', (Fam, a, X) => { const q = Fam.store.get('ui.queue.s01'); return (q.length === 1 && q[0].shell === true && q[0].text === 'ls -a' && X.find('field:Message').value === 'my draft') || JSON.stringify(q); }]]),
   C('PA-09', A, 'H-06, US-184: Send now sends the queued message at once while the turn keeps working: a Sent bubble, an empty queue, the session still working and no second turn (TP)', ['US-184'], ['SC-15'], 'N', [
     chat('Fix flaky login test'), ['type', 'field:Message', 'Use the staging database'], ['tap', 'Queue message'], ['tap', 'Send now'], ['adv', 900],
     ['assert', 'the bubble is sent, the queue is empty, the turn still works', (Fam, a, X) => { const list = Fam.store.get('transcripts.s01'); const e = list.filter((x) => x.type === 'user').pop(); return (e && e.text === 'Use the staging database' && e.send === 'sent' && document.querySelectorAll('.chat02-queue__item').length === 0 && X.sess('Fix flaky login test').state === 'working') || JSON.stringify(e); }]]),
-  C('PA-10', A, 'H-06, US-184: with the computer offline both buttons are disabled with the reason in words and a tap changes nothing (TN); back online they work again (TP)', ['US-184'], ['SC-15'], 'N', [
+  C('PA-10', A, 'H-06, US-184: with the computer offline Send now is disabled with the reason in words and a tap changes nothing (TN); back online it works again (TP)', ['US-184'], ['SC-15'], 'N', [
     chat('Fix flaky login test'), ['type', 'field:Message', 'Offline test'], ['tap', 'Queue message'],
     ['do', 'go offline', (Fam) => { Fam.store.set('ui.forceState', 'offline'); }], ['adv', 400],
     ['see', 'Not connected to Studio desktop.'],
-    ['assert', 'both buttons are disabled, the message is still queued and the box is empty', (Fam, a, X) => { const b = Array.from(document.querySelectorAll('.chat02-queue__act')); return (b.length === 2 && b.every((x) => x.disabled) && document.querySelectorAll('.chat02-queue__item').length === 1 && X.find('field:Message').value === '') || 'enabled or moved'; }],
-    ['do', 'back online', (Fam) => { Fam.store.set('ui.forceState', 'auto'); }], ['adv', 400], ['notsee', 'Not connected to Studio desktop.'], ['tap', 'Take back'],
-    ['assert', 'now it moved', (Fam, a, X) => (document.querySelectorAll('.chat02-queue__item').length === 0 && X.find('field:Message').value === 'Offline test') || 'not moved']]),
+    ['assert', 'Send now is disabled, the message is still queued and the box is empty', (Fam, a, X) => { const b = document.querySelector('.chat02-queue__act[data-act="Send now"]'); return (b.disabled && document.querySelectorAll('.chat02-queue__item').length === 1 && X.find('field:Message').value === '') || 'enabled or moved'; }],
+    ['do', 'back online', (Fam) => { Fam.store.set('ui.forceState', 'auto'); }], ['adv', 400], ['notsee', 'Not connected to Studio desktop.'], ['tap', 'Send now'],
+    ['assert', 'now it went', () => document.querySelectorAll('.chat02-queue__item').length === 0 || 'not sent']]),
 
   // ---------------------------------------------------------------- H-08 dock ceiling
-  C('PA-11', A, 'H-08, US-176: with twelve queued messages the dock (cards, queue, box) is at most 60 % of the window height, the queue scrolls inside itself and the box stays whole (TP)', ['US-176'], ['SC-15'], SCALE_DOCK, [
+  C('PA-11', A, 'H-08, US-176, US-195: twelve queued messages are part of the transcript, not of the dock: the dock stays below 40 % and the box stays whole, also with the keyboard open (TP)', ['US-176'], ['SC-15'], SCALE_DOCK, [
     chat('Fix flaky login test'), INSTALL, ['do', 'twelve queued messages', () => window.__pa.queue(12)], ['adv', 100],
-    ['assert', 'dock at most 60 % of the window, queue scrolls, the box is inside the dock', () => { const d = window.__pa.dock(); return (d.ratio <= 0.6 + 0.005 && d.queueScrolls && d.boxInside) || JSON.stringify(d); }],
+    ['assert', 'the dock is small, holds no queue and the box is inside it', () => { const d = window.__pa.dock(); return (d.ratio < 0.4 && !d.queueInDock && d.boxInside) || JSON.stringify(d); }],
     ['do', 'open the on-screen keyboard', (Fam) => { Fam.device.setKeyboard(true); }], ['adv', 100],
     ['assert', 'the ceiling holds with the keyboard open (the transcript keeps at least 40 %)', () => { const d = window.__pa.dock(); return d.ratio <= 0.6 + 0.005 || JSON.stringify(d); }]]),
-  C('PA-12', A, 'H-08, US-176 negative: with no queue the dock is far below the ceiling and nothing scrolls; with the ceiling removed the same twelve messages exceed 60 %, so the probe can fail (TN)', ['US-176'], ['SC-15'], ['phone', 'tablet-landscape'], [
+  C('PA-12', A, 'H-08, US-176 negative: with the ceiling removed and a tall block forced into the dock the probe reads above 60 %, so it can fail (TN)', ['US-176'], ['SC-15'], ['phone', 'tablet-landscape'], [
     chat('Fix flaky login test'), INSTALL, ['adv', 100],
-    ['assert', 'no queue: below 40 % and nothing scrolls', () => { const d = window.__pa.dock(); return (d.ratio < 0.4 && !d.queueScrolls) || JSON.stringify(d); }],
-    ['do', 'remove the ceiling and queue twelve', () => { const dock = window.__pa.screen().querySelector(':scope > .fam-dock'); dock.style.setProperty('max-height', 'none', 'important'); window.__pa.screen().querySelector('.chat02-queue').style.setProperty('overflow', 'visible', 'important'); window.__pa.queue(12); }], ['adv', 100],
+    ['assert', 'below 40 % to begin with', () => { const d = window.__pa.dock(); return d.ratio < 0.4 || JSON.stringify(d); }],
+    ['do', 'remove the ceiling and stuff the dock', () => { const dock = window.__pa.screen().querySelector(':scope > .fam-dock'); dock.style.setProperty('max-height', 'none', 'important'); const tall = document.createElement('div'); tall.style.height = window.__pa.screen().offsetHeight * 0.7 + 'px'; tall.style.flex = 'none'; dock.append(tall); }], ['adv', 100],
     ['assert', 'the probe sees the dock above 60 %', () => { const d = window.__pa.dock(); return d.ratio > 0.6 || JSON.stringify(d); }]]),
 
   // ---------------------------------------------------------------- H-09 scroll rules
