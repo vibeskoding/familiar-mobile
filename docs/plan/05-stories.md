@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-150; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-151; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -61,7 +61,7 @@ A story that lists a CAC must pass it in addition to its own ACs.
 | CAC-LOG | Given the story's code paths run, then the local log contains no prompt text, tool input, file content or token-shaped string (SR-31) | U redactor test plus a canary run (QA-30) |
 | CAC-BUDGET | Given a hot-path change, then the NFR gates of `02-architecture.md` §12 do not regress beyond tolerance (DEC-18). The PR-level APK size and 16 KB alignment gate applies from the first PR; device gates apply once their TE exists (QA-33 R11) | CI size gate; device gate `[release]` |
 | CAC-ADAPTIVE | **Applies to every story with a UI, from M1 on, without being listed.** Given the screen at every width and height of the shared test set, in portrait and landscape, folded and unfolded, in split-screen and a desktop window, then rules (a)-(j) of §0.2.1 hold (owner requirement 8; `familiar-mobile/CLAUDE.md` §8) | A C test over the 16 cells of the shared test set (8 widths × 2 heights, §0.2.1), two kinds. The 12 matrix screens of TE-155 get golden screenshots (DEC-67). Every other UI screen gets a layout-assertion test with no golden: every control's bounds lie inside the window, no text node reports overflow, nothing lies in a fold, and navigation follows rule (d). Plus E resize and fold on the foldable emulators (TE-155, SPK-40) and a keyboard attach/detach and mouse test (TE-158) |
-| CAC-COMPACT | **Applies to every story with a UI, from M1 on, without being listed.** Given any screen, then: one global density (body 14 px, meta 12.5 px, line height 1.35; buttons 32 dp visual with a 48 dp hit area; inputs 36 dp; one-line list rows 36 dp, menu and picker rows 32 dp pointer / 40 dp touch, sheet and popup heads 44 dp; toolbars 36 dp; one app bar height of 48 dp at every width and 40 dp at compact height; icons 16 px in rows and menus, 20 px in bars; card padding 12 px; type and colour from tokens only; 8 px radius on boxes only (cards, composer, popovers, chips, buttons), square list rows and square start-edge accent bars, `50%` only for dots and avatars of 8 px or less; no decorative chips and no letter badges; ghost icon buttons, no bordered icon boxes); below 840 dp a control is icon-only when the icon carries the meaning, with the word in its tooltip and accessible name, while values (counts, %, times, model) show whenever they fit; the same thing sits in the same place on every screen (back and title left; actions right as primary, view toggles, ⋮ last; every ⋮ named "More actions"); sticky means app bar, section headers, toolbars and composer, and only the scroll buttons and snackbars float (no FAB); pickers are centred popup modals and short action menus anchored popovers; every menu item, settings row, option row and sheet action has a leading icon from the central map; every screen is a fixed app bar, at most one fixed sub-bar of 36 dp or less, and exactly one vertical content scroller in which every parent section header is sticky (horizontal scroll inside is allowed; overlays are their own layer); no visible scrollbars; a tap on the status bar or on the app-bar title or empty area scrolls a list or page to the top (the chat: US-140); at most one banner per pane, one quiet line of 40 dp or less directly under a bar, the rest behind "+N" (DEC-74, DEC-75, DEC-76, DEC-80, DEC-83..DEC-85, DEC-93, DEC-94, DEC-96, DEC-99; the 4 px radius of DEC-82 is superseded by DEC-93) | Layout-assertion C test per screen: nested vertical scrollers = 0, only radius tokens, fixed chrome within budget (48 dp on compact lists; 84 dp in the sidebar header, its 48 dp row plus the 36 dp search row, +32 dp while the not-connected footer line shows); icon lint fails any visible item without an icon (TE-165); TE-155 goldens |
+| CAC-COMPACT | **Applies to every story with a UI, from M1 on, without being listed.** Given any screen, then: one global density (body 14 px, meta 12.5 px, line height 1.35; buttons 32 dp visual with a 48 dp hit area; inputs 36 dp; one-line list rows 36 dp, menu and picker rows 32 dp pointer / 40 dp touch, sheet and popup heads 44 dp; toolbars 36 dp; one app bar height of 48 dp at every width and 40 dp at compact height; icons 16 px in rows and menus, 20 px in bars; card padding 12 px; type and colour from tokens only; 8 px radius on boxes only (cards, composer, popovers, chips, buttons), square list rows and square start-edge accent bars, `50%` only for dots and avatars of 8 px or less; no decorative chips and no letter badges; ghost icon buttons, no bordered icon boxes); below 840 dp a control is icon-only when the icon carries the meaning, with the word in its tooltip and accessible name, while values (counts, %, times, model) show whenever they fit; the same thing sits in the same place on every screen (back and title left; actions right as primary, view toggles, ⋮ last; every ⋮ named "More actions"); sticky means section headers and toolbars; in the session screen the app bar and the composer **float** over a full-height transcript (US-176, DEC-151, owner requirement 2026-12-22) and take no layout space, and besides them only the scroll buttons and snackbars float (no FAB); pickers are centred popup modals and short action menus anchored popovers; every menu item, settings row, option row and sheet action has a leading icon from the central map; every screen is a fixed app bar (floating in the session screen, US-176), at most one fixed sub-bar of 36 dp or less, and exactly one vertical content scroller in which every parent section header is sticky (horizontal scroll inside is allowed; overlays are their own layer); no visible scrollbars; a tap on the status bar or on the app-bar title or empty area scrolls a list or page to the top (the chat: US-140); at most one banner per pane, one quiet line of 40 dp or less directly under a bar, the rest behind "+N" (DEC-74, DEC-75, DEC-76, DEC-80, DEC-83..DEC-85, DEC-93, DEC-94, DEC-96, DEC-99; the 4 px radius of DEC-82 is superseded by DEC-93) | Layout-assertion C test per screen: nested vertical scrollers = 0, only radius tokens, fixed chrome within budget (48 dp on compact lists; 84 dp in the sidebar header, its 48 dp row plus the 36 dp search row, +32 dp while the not-connected footer line shows); icon lint fails any visible item without an icon (TE-165); TE-155 goldens |
 | CAC-HUMAN | Given any code path that sends text to a session or answers a dialog, then it runs only because of a user action in that moment: a tap, a send or a biometric. Familiar has no scheduled, repeated, generated or rule-based prompts or approvals (LC-28, DEC-45). Test: the host-command log of a 30-min idle run with sessions waiting shows 0 sends and 0 answers (I) | I, code review |
 
 ### 0.2.1 CAC-ADAPTIVE rules
@@ -671,7 +671,8 @@ Out of scope: transcript search (US-104, M3).
 - US-140.5 Given a long response that scrolls (owner feedback 2026-12-22, SC-15, DEC-138), then the last user message
   whose top has scrolled above the top edge stays pinned at the top of the chat scroller as one strip: its text clamped
   to 2 lines (1 line at compact height) on an accent tint with a 2 px accent start edge, plus a chevron. It is sticky
-  with zero layout height inside the one transcript scroller (no second scroller, no floating layer, no layout shift).
+  with zero layout height inside the one transcript scroller (no second scroller, no layout shift) and sits flush under the floating
+  header, never covered by it (US-176, DEC-151).
   Nothing shows while no user message is above the edge (top of the transcript, a short session); the next prompt
   pushes the strip up and out and the strip then shows the new prompt, so two prompts never overlap; a rewound prompt
   never pins. A tap on the text scrolls so that prompt starts at the top edge; the chevron, a press-and-hold or a
@@ -737,7 +738,7 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
   cancel at 50 % leaves no Enter in the PTY and the draft intact).
 - US-027.5 Given Enter on the on-screen keyboard, then a newline is inserted, and the Send button sends. On a hardware
   keyboard, Enter sends and Shift+Enter inserts a newline. Settings › Keyboard › "Enter sends" (on by default) swaps them when off
-  (LS-20, DEC-64). The composer stays above the keyboard and uses no personalised learning (SR-34).
+  (LS-20, DEC-64). The composer stays above the keyboard (it floats over the transcript, whose last line stays visible, US-176.2) and uses no personalised learning (SR-34).
   Neither Enter mapping can ever answer a card (TN, US-035.7).
 - US-027.6 Given the session is not at its input prompt, then the message is held as Queued and typed only when the
   prompt returns. Prompt state comes from the host state (`agents --json` working vs idle) plus the absence of a pending
@@ -756,7 +757,7 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
   `[release]`). A failure is recorded as a bug story for M2.
 - US-027.9 Given the composer, then it is one box (8 px radius, 1 px border, 2 px accent border on focus) with the text
   area on top (minimum 48 dp: one body line plus 12 dp padding top and bottom; it grows to 40 % of the view, also with
-  the keyboard open, DEC-91), and a footer inside the box: `+` (Mention @ from US-031; Attach file and Attach
+  the keyboard open, DEC-91; the box floats over the bottom of the full-height transcript, US-176), and a footer inside the box: `+` (Mention @ from US-031; Attach file and Attach
   photo with US-103), `/` (US-032), the context ring (US-145, M2), an agents chip (only once the session ran an agent;
   opens US-024.5), model · effort (US-033), a clock (M1: the run clock, only while working, "Working for 4 min" as its name;
   from M2 US-164 replaces it with the prompt-cache clock shown while idle, DEC-146), the mode
@@ -1025,7 +1026,7 @@ M1 | S | LS-09 (M1 part), UX-52, UX-55 | SR-10 | US-034, US-134 | C, E
 As the owner, I want a pending card always visible in the session, so that no layout hides what needs me.
 Out of scope: placing the full-screen card detail in a supporting pane, and tabletop placement (US-130, M2).
 - US-135.1 Given a pending card in a session, then it shows inline in the chat. Below 840 dp, while the card is scrolled
-  off-screen, a 32 dp sticky bar above the composer reads "Needs you: <one-line ask>" with Review, which scrolls to the
+  off-screen, a 32 dp bar in the floating dock above the composer (US-176) reads "Needs you: <one-line ask>" with Review, which scrolls to the
   card and focuses its first button. From 840 dp there is no bar: the session's row in the sidebar carries the ask and the
   count (TN: no bar at 840 dp; C at 839/840 dp).
 - US-135.2 Given 0 pending cards, or the only pending card on screen, then no bar shows. Given 2 pending cards off-screen,
@@ -3020,6 +3021,48 @@ Out of scope: the explicit End session action (US-029); closing the Terminal vie
   app-made row and is never written to the transcript on the host.
 - CAC: A11Y, STATES, TEXT, HUMAN.
 
+### US-176 The chat uses the full height, with floating bars
+M2 | M | Owner requirement 2026-12-22 (typed in the mobile session, confirmed in the familiar-vscode session), P7, P13, DEC-151 | — | US-020, US-027, US-130, US-135, US-140, TE-169 | C, E
+As the owner, I want the chat text to fill the whole screen and the header and the composer to float over it, so that I
+read more of the conversation at once, and when I scroll to the bottom the last line is never blocked by the message box.
+Out of scope: floating bars on any other screen; blurring what lies under a bar; moving the composer to the top.
+- US-176.1 Given the session screen at every width and posture (phone, book, tablet, split-screen), then the transcript is
+  the one vertical scroller and runs the full height of the screen; the app bar (with its sub-bar and banner line) floats
+  over its top and the composer, with its toolbar, status rows, queue and the "Needs you" bar, floats over its bottom; no bar
+  reserves layout space (C: the transcript's top and bottom edges equal the screen's; N: a layout that reserves a band fails).
+- US-176.2 Given the session screen at every width and posture, then (R1) the transcript's bottom padding always equals the
+  measured height of the whole bottom bar group (text box, toolbar, status rows, notices, cards, queue bar, "Needs you" bar),
+  updated in the same frame as that group resizes, with no polling, and a view at the end stays at the end; (R2) its top padding
+  equals the header height, so at the top the first line is fully below the header; (R3) it scrolls until the last line is fully
+  above the bottom bars and the first line fully below the header, and no further: a further scroll at the end moves nothing.
+  This holds at the 320 dp and the 360 dp phone, in book, tablet landscape and tabletop, at 100 % and 200 % font (C: the content
+  padding equals the bar's measured height after each resize; TP the last line is clear by 0 dp or more and by at most the list
+  padding plus the fade; TN a padding forced 8 dp too small fails the check; limits: a one-line and a 12-line composer, 0 and 1
+  banners).
+- US-176.3 Given the composer grows (multi-line text up to 40 % of the view, a queued message, the Shell state, the
+  context chips) or a banner appears or goes, while the view is at the bottom, then the view stays at the bottom and the
+  last line stays fully visible; while the view is scrolled up, its position does not jump (C, E).
+- US-176.4 Given the on-screen keyboard opens on the phone, then the window shrinks (the IME inset), the composer rides on
+  its top edge and the last line stays fully visible; given it closes, then the layout returns without a jump (E on the
+  phone and a foldable; TN the composer is never hidden by the keyboard).
+- US-176.5 Given tabletop posture, then the transcript fills the upper half and ends 24 dp above the fold, the composer is
+  the lower half and overlaps nothing, and no control lies within 24 dp of the fold (US-130.2; E on the foldable
+  emulator). Given book posture, no control lies on the hinge.
+- US-176.6 Given a long response, then the pinned prompt of US-140.5 sits flush under the header, is not covered by it, and
+  the "Needs you" bar of US-135.1 stacks with the composer without covering the last line; Review, message search and
+  "jump to" land clear of both bars (C: the target's edges lie inside the visible band).
+- US-176.7 Given the bars over scrolling text, then (R4) the fade is a 12 dp gradient strip at the free edge of each semi-opaque
+  bar, never a blur over the scrolling surface (no `RenderEffect` blur or `graphicsLayer` blur over the scroller), and it costs no
+  extra frame time: median and 95th-percentile frame time and janky-frame count on the reference device are within 5 % of the
+  previous layout (TE-169 budget; E; TN a blur is not accepted without a measurement). The title and muted text keep 4.5:1 against
+  the worst-case text beneath (measured, light and dark), and no line rests in the fade zone when the view is still.
+- US-176.8 Given a screen reader and a hardware keyboard, then the reading and focus order stay header, transcript,
+  composer; a focused control scrolled under a bar is brought clear of it (CAC-A11Y, CAC-ADAPTIVE).
+- US-176.9 Given the bars, then (R5) they take the pointer and the fade strips do not (a touch in a fade strip reaches the
+  transcript), there is no horizontal overflow, and the layout adds one wrapper element: the header group (app bar, sub-bar,
+  banner line) in one container over the transcript, the dock unchanged (C: a hit test per strip; the node count grows by 1).
+- CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
+
 ## E-24 Prompt attachments (M3)
 
 ### US-103 Attach a photo, screenshot or file to a prompt
@@ -3287,19 +3330,19 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
-| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 20 (US-155-174) | | | 20 |
+| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 21 (US-155-176) | | | 21 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 16 (US-103-117, 154) | | 16 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **80** | **69** | **16** | **9** | **174** |
+| **Total** | **80** | **70** | **16** | **9** | **175** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 80 stories = 21 S, 42 M, 17 L ≈ 88.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22);
-- M2, 69 stories = 21 S, 45 M, 3 L ≈ 60.15 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 70 stories = 21 S, 46 M, 3 L ≈ 61.15 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
-  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22, sizes not yet verified by the tech lead, IS-06);
+  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22, sizes not yet verified by the tech lead, IS-06);
 - M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).
