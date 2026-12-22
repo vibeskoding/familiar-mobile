@@ -120,7 +120,7 @@ function attachIdFrom(text) {
 // and `pid: "123"` mean what a typed row (the Kotlin port) means.
 const isFlag = (v) => v === true;
 const isText = (v) => typeof v === 'string' && v !== '';
-const isProcessId = (v) => Number.isInteger(v) && v !== 0;
+const isProcessId = (v) => Number.isSafeInteger(v) && v > 0;
 
 /** State key of a session row. */
 function stateOf(s) {

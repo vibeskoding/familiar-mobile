@@ -64,7 +64,7 @@ typed rows (Kotlin) and one with plain objects (JavaScript) must agree, and the 
 |---|---|
 | `inPanel`, `inOtherWindow`, `continued`, and the third argument (`fold`) of `cwdForProjectDir` | JSON `true`; the number 1, a string and an object are `false` |
 | `waitingFor`, `rewoundTo` | a non-empty string; `true`, an object, a number and `""` are absent |
-| `pid` | a non-zero integer; a string, a fraction, a boolean and `0` are no process |
+| `pid` | a positive safe integer (1 to 2^53 - 1); a string, a fraction, a boolean, `0`, a negative number and 2^53 or more are no process |
 | `kind`, `state`, `status`, `endState`, `sessionId`, `name` (a row's, not an argument) | a string; any other type is absent |
 | `isSidechain`, `isApiErrorMessage` of a transcript record (`cacheClock`) | JSON `true` |
 | Token counts of a transcript record's usage (`cacheClock`) | a non-negative integer; any other value counts as 0 |

@@ -89,6 +89,25 @@ class StateOfTest {
     }
 
     @Test
+    fun onlyAPositiveSafeIntegerIsAProcessId() {
+        val maxSafe = 9_007_199_254_740_991L
+        for (pid in listOf(1L, 2L, 4242L, maxSafe - 1, maxSafe)) {
+            assertEquals(true, SessionRow(pid = pid).hasProcess, "pid=$pid")
+            assertEquals(SessionState.Working, stateOf(background(pid = pid)), "pid=$pid")
+        }
+        for (pid in listOf(0L, -1L, Long.MIN_VALUE, maxSafe + 1, Long.MAX_VALUE)) {
+            assertEquals(false, SessionRow(pid = pid).hasProcess, "pid=$pid")
+            assertEquals(SessionState.Stopped, stateOf(background(pid = pid)), "pid=$pid")
+        }
+    }
+
+    @Test
+    fun aContinuedRecordWithANegativePidIsRewound() {
+        val row = background(state = "stopped", pid = -1).copy(rewoundTo = "x", continued = true)
+        assertEquals(SessionState.Rewound, stateOf(row))
+    }
+
+    @Test
     fun aSavedConversationFollowsItsEndState() {
         val expected = mapOf(
             "done" to SessionState.Done,
