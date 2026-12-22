@@ -1,6 +1,6 @@
 'use strict';
 // QA F-4 (2026-12-22): every decision-card button has a touch target of at least 48 dp (the visual height may stay 32 dp, the target is the ::after hit area), and the two
-// buttons of a pair keep identical size. SC-24 (permission) and SC-27 (plan review) are measured as screens of their own and the pair as a unit.
+// buttons of a pair keep the same height (each is as wide as its own label, DEC-163). SC-24 (permission) and SC-27 (plan review) are measured as screens of their own and the pair as a unit.
 const { C } = require('../c.js');
 
 const MEASURE = ['do', 'define the measurer: visual size and hit area (the ::after extension) of every decision button on screen', () => {
@@ -9,15 +9,15 @@ const MEASURE = ['do', 'define the measurer: visual size and hit area (the ::aft
     return { name: b.textContent.trim(), w: b.offsetWidth, h: b.offsetHeight, hit: Math.max(hitH, b.offsetHeight) };
   });
 }];
-const PAIR = (label) => ['assert', label + ': a pair of two buttons, same width and height, each with a 48 dp or larger hit area and a visual height of at least 30 dp', () => {
+const PAIR = (label) => ['assert', label + ': a pair of two buttons, the same height (each as wide as its own label, DEC-163), each with a 48 dp or larger hit area and a visual height of at least 30 dp', () => {
   const list = window.__hit(); if (list.length !== 2) return 'buttons found: ' + JSON.stringify(list);
   const [a, b] = list;
-  if (a.w !== b.w || a.h !== b.h) return 'sizes differ: ' + JSON.stringify(list);
+  if (a.h !== b.h) return 'heights differ: ' + JSON.stringify(list);
   return (list.every((x) => x.hit >= 48 && x.h >= 30)) || JSON.stringify(list);
 }];
 
 module.exports = [
-  C('C-024-T1', 'chat', 'Decision cards: the Deny / Allow once and Keep planning / Approve pairs have identical size and at least a 48 dp touch target, on the card screens and in the chat', ['US-035', 'US-036'], ['SC-24', 'SC-27'], ['phone', 'fold-book', 'tablet-landscape'], [
+  C('C-024-T1', 'chat', 'Decision cards: the Deny / Allow once and Keep planning / Approve pairs have the same height and at least a 48 dp touch target, on the card screens and in the chat', ['US-035', 'US-036'], ['SC-24', 'SC-27'], ['phone', 'fold-book', 'tablet-landscape'], [
     MEASURE,
     ['do', 'open the permission card (SC-24)', (Fam) => { Fam.router.push('SC-24', { sessionId: 's02', cardId: 'k-perm-1' }); }], ['adv', 800],
     PAIR('SC-24'),

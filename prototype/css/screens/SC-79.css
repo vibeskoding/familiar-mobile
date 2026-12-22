@@ -9,8 +9,7 @@
   background: var(--fam-surface-2);
 }
 
-[data-screen="SC-79"] .fam-sheet__body > *,
-[data-screen="SC-79"] .fam-sheet__foot > * {
+[data-screen="SC-79"] .fam-sheet__body > * {
   width: min(100%, var(--fam-cap-sheet));
   margin-inline: auto;
 }

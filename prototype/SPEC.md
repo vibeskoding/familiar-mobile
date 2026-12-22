@@ -115,7 +115,7 @@ is either the **64 dp rail or the full 320 dp sidebar, never one inside the othe
 - If the sidebar would hold fewer than 24 `0` glyphs of body text at the current font scale, collapse to one pane
   (LS-35).
 - Transcript column and composer: max width 720 dp, centred in main, sharing left and right edges (brief §21 P3). Forms
-  are capped at 720 dp, bottom sheets at 640 dp, dialogs at 560 dp, all centred. Buttons are never full width (LS-03).
+  are capped at 720 dp, bottom sheets at 640 dp, dialogs at 560 dp, all centred. Buttons are never full width (LS-03): **a button is as wide as its label plus its padding** (owner rule 2026-12-22, DEC-163), see §0.6 "Buttons fit their text".
 - Separating fold (book or flat foldable with hinge): the sidebar | main divider sits on the hinge; no control within the
   hinge bounds (LS-10). Tabletop: nothing interactive within 24 dp of the fold (P-18).
 - Overlays by size (brief §13 I1, §27): **short action menus** (row ⋮, app-bar ⋮, composer ⋮, section ⋯) are anchored
@@ -174,7 +174,7 @@ The layout panel has a **Force state** selector (`auto`, `empty`, `loading`, `er
 | Gaps | 8 px between blocks, 12 px between sections; spacing on a 4 px grid (4, 8, 12, 16, 24) |
 | App bar height | **48 dp at every size, 40 dp at compact height** (`--fam-appbar-h`; brief §35 #66, #70, which drop the 48 / 52 / 56 scale); toolbars 36 dp; popup and sheet heads 44 dp |
 | Icon button | one ghost size per density: 32 dp visual, icon 16 px in rows and menus and 20 px in bars, hit area 48 dp on touch and 40 dp with a pointer; ghost: no border and no fill at rest (brief §21 P1, §33) |
-| Buttons | 32 dp visual, hit 48 dp; primary = filled accent, secondary = text only; chips (mode, model, agents) = 28 dp ghost text + icon, no fill, no border; no bordered icon boxes anywhere |
+| Buttons | **fit their text** (width = label + padding, never stretched to the row, dialog or sheet; DEC-163); 32 dp visual, hit 48 dp; primary = filled accent, secondary = text only; chips (mode, model, agents) = 28 dp ghost text + icon, no fill, no border; no bordered icon boxes anywhere |
 | Text input | 36 dp single line; the placeholder is the label |
 | List / option row | one-line list rows use `--fam-row-1` = **36 dp**; menu and picker rows 32 dp with a pointer and 40 dp on touch (hit area stays 44-48 dp); two-line session rows keep their height (60 dp, 76 dp for three lines; 52 / 68 dp from 840 dp); anything else is an outlier (brief §35 #67). Session and search-hit **list rows are square** (radius 0), see below |
 | Radio / checkbox | 16 px glyph |
@@ -245,11 +245,17 @@ The layout panel has a **Force state** selector (`auto`, `empty`, `loading`, `er
   taps keep stepping up; at the oldest loaded turn the next tap loads earlier items.
 - **Code palette (brief §23 R3)**: every highlighter (chat code blocks, file viewers, editors, diffs) uses only the
   `--fam-code-*` tokens in §D.1, taken from the VS Code default themes (MIT).
+- **Buttons fit their text (owner rule 2026-12-22, DEC-163; checks PB-19..PB-22)**: every button, in cards (the decision pair, question, plan, trust and setup cards), the digest rows, sheets, dialogs, empty states, banners, the queue actions
+  (**Send now**, **Take back**) and settings, takes the width of its label (and icon) plus its padding: `width: fit-content`, never `flex: 1`, never `width: 100%`, and no equal width inside a pair. The touch target stays 48 dp through
+  the padding or the invisible hit extension (32 dp visual, 48 dp hit; 48 dp minimum width for an icon-only button). A group is aligned left or right by the rule of its own place (cards, sheets and dialogs: right; empty states: centred;
+  the digest and queue rows: left), with one 8 px gap, and **wraps to a second row** on a narrow width or at 200 % font instead of shrinking a button below its label. **Exceptions that stay full width** (a row that is itself the tap target, not a button):
+  a list row (session, file, picker, digest option or line, setting row, group header), the composer's text field, and the sheet/dialog bodies. A primary action in a bottom sheet on a compact phone is **not** an exception: no SPEC rule defines
+  a full-width one, so it fits its text too.
 - **Decision pair (owner feedback 2026-12-22, OF7)**: every card that asks for a decision ends in ONE shared component, `cards.decisionPair(secondary, primary)` The 32 dp / 48 dp hit rule holds on the card screens SC-24 and SC-27 too (the card tokens are declared on `.fam-decision`, not only on `.fam-card`); check C-024-T1.
   (chat-03): Deny / Allow once (SC-24), Cancel / Deny (its reason form), Skip / Submit (SC-26), Keep planning / Approve and Cancel / Send (SC-27),
   Cancel / Always allow (SC-25). The two buttons are **text only, with no icon** (the auto-icon map has no entry for allow, allow once, approve, deny or
-  reject, and the pair opts out of the dialog auto-icon), identical in height, font size, weight, line height, radius and width (equal flex, 5-10 rem each,
-  right-aligned, 8 px gap); only the variant differs (outline for the secondary, filled for the primary, danger for a destructive primary). The terminal
+  reject, and the pair opts out of the dialog auto-icon), identical in height, font size, weight, line height and radius, **each as wide as its own label plus padding (no equal width; DEC-163)**,
+  right-aligned with an 8 px gap, wrapping to a second row on a narrow width (or a large font) rather than shrinking below the label; only the variant differs (outline for the secondary, filled for the primary, danger for a destructive primary). The terminal
   prompt lists its options as plain numbered text and echoes the answer without a check or cross glyph. A single-action card ("Open Terminal") is not a pair. **This differs on purpose from familiar-vscode, whose approval prompt is a list of numbered choices; mobile is a two-button pair plus a More menu (PARITY D-20).**
 - **Cards** (SC-24, SC-26, SC-27, SC-28) follow brief §17 M2: one-line header with the type icon (orange for needs-you), no
   computer or project chip inside the session view, no "Screenshots blocked" chip, 36 dp option rows, 1 px neutral border;
@@ -940,8 +946,10 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   S5):
   - **User message**: a right-aligned bubble (8 px radius, `--fam-tint-accent`); attachment chips (thumbnail + "Image 1")
     sit inside the bubble above the text; each **sent image** is a tile above the text: a 56 dp thumbnail and the file name (one line, ellipsis),
-    at least 48 dp tall, one tile per `[Image #N]` token whose image is known (H-04, US-190, DEC-160); a token with no known image or a missing file draws
-    no tile and stays in the text; a tap opens SC-69 full screen (title = file name; pinch zoom, Back closes; "Mention in chat" is not offered for it); the timestamp is below the bubble, right-aligned, muted 11 px; "from computer"
+    at least 48 dp tall, one tile per `[Image #N]` token whose picture is known (H-04, US-190, DEC-160); a message with pictures is ONE user record
+    (image blocks first, then the text; tokens mean picture N from 1: the image blocks, else the trailing `@path` lines in order); **the bubble drops the
+    trailing image `@path` lines and the `<pasted_content ...>` wrapper lines, the transcript itself is unchanged**; a token with no known picture or a missing
+    file draws no tile and stays in the text; a tap opens SC-69 full screen (title = file name; pinch zoom, Back closes; "Mention in chat" is not offered for it); the timestamp is below the bubble, right-aligned, muted 11 px; "from computer"
     tag when typed at the computer (US-053); send state Sending · Queued · Sent · Not sent + Retry · "Will send when
     connected" offline (US-028). A muted `undo` (↶) icon button left of the bubble, 50 % opacity (100 % on hover or
     focus), opens the **message actions**: Rewind to here · Fork from here · Edit and resend · Copy, each with an icon
@@ -974,10 +982,12 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - image (thumbnail 160 dp → SC-69, M2),
   - **allow-list** (H-03, US-188, DEC-159): only user, assistant, compaction, tool, agent, diff, image, thinking, card and system records are drawn.
     Every other record type (titles, snapshots, queue operations, API requests, cost state, hooks, modes, links, and any type a later CLI adds) is
-    **skipped without a row**, with or without a message; a sidechain record is never drawn; a failure row is never hidden. A user or assistant record
-    whose content cannot be read is counted, and a run of them (skipped records in between do not break it, a drawn row does) is **one muted row
-    "{n} items not shown"** (`eye-closed`, "1 item not shown" for one, no action). There is no "Unsupported item" row any more. The reader is a
-    shared-corpus function (proposal TE-196); the prototype draws the rule from demo data in "Explore caching".
+    **skipped silently** (no row, with or without a message; a run of skipped records may stay collapsed, the prototype draws nothing); a sidechain record is
+    never drawn; a failure row is never hidden. A user or assistant record whose content cannot be read is **one muted "Unsupported item" row each** (`question`,
+    no action), never collapsed with its neighbours. An assistant record is judged by its **first block**: text, thinking, redacted_thinking, tool_use,
+    server_tool_use and mcp_tool_use are known; any other first-block type is "Unsupported item"; no block at all is skipped. A meta user record whose text is
+    `[Image: source: <path>]` is not drawn. Aligned with familiar-vscode's rules of 2026-12-22. The reader is a shared-corpus function (proposal TE-196); the
+    prototype draws the rule from demo data in "Explore caching" (seven Unsupported item rows).
   - **injected text** (H-03, US-189): text the CLI put into a user turn is never shown raw. A reminder, a local-command caveat and editor-context
     blocks are cut from the prompt (a prompt that held only those draws nothing); a **task notification** is one compact system line "Background
     task: {summary}"; a **slash command** record is "Ran /cmd args"; a **local command's output** is its first line and " …" when longer. Each is one
@@ -1413,10 +1423,11 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 
 **SC-72 · Attach a photo or screenshot · Sh · M3 · proto-chat**
 - Brief §16 L: opened from the composer's `+` menu (Attach photo). Stories: US-103. Choose from the simulated photo picker (3 fake images), no size limit (DEC-150): a 24 MiB photo is offered and uploads with a progress bar ("Uploading name · 37 %") and **Cancel**, "It is
-  uploaded to Familiar's cache folder on your computer, never into the project folder, and its path is added to your message." **Attach**. (H-04, US-190, DEC-160) Choosing a photo puts the token `[Image #N]` at the caret (N counts per session, starts at 1 and never repeats, also after a removal)
+  uploaded to Familiar's cache folder on your computer, never into the project folder, and its path is added to your message." **Attach**. (H-04, US-190, DEC-160) Choosing a photo puts the token `[Image #N]` at the caret (N counts in the draft from 1 and is not reused inside it, also after a removal)
   and shows a **chip** above the box: a 32 dp thumbnail, "[Image #N] name" and a 48 dp **x** ("Remove [Image #N]") that removes the chip and the token; deleting the token
-  by hand drops the chip. A chip never exists without its token. There is no cap on the number or the size of images (DEC-150). Send keeps the token in the text and turns
-  each chip into a tile of the sent bubble; a token left out of the sent text is dropped. The upload path stays on the computer (`path` of the record) and is not put in the text.
+  by hand drops the chip. A chip never exists without its token. There is no cap on the number or the size of images (DEC-150). On Send the tokens are renumbered 1.. in order of first appearance and **one trailing line per picture is appended, `@path` or `@"path with space"`**
+  (the upload path, US-103.1); each chip becomes a tile of the sent bubble. A meta record `[Image: source: <path>]` (a picture pasted in the CLI terminal) is not
+  drawn. A message taken mid-turn is recorded as `attachment` / `queued_command` by the CLI; its shape with pictures is **unverified** (IS-12).
 
 
 **SC-99 · Side question · Picker-style popup modal · M2 · proto-chat**
@@ -2551,11 +2562,12 @@ Settings default: `groupBy:'folder'`, `sortBy:'statusAsc'`, `archiveAfterDays:14
 - **s05**: user prompt → tool Edit `README.md` (+4 −1) → diff block (6 lines, word highlight on `v0.3.9` → `v0.4.0`)
   → image entry `assets/badges-preview.png` (thumbnail) → assistant "Done. The badges now point to the 0.4.0 release."
   → system "Attached from this phone" example; one user message tagged "from computer".
-- **s07**: user prompt → tool steps → assistant error item "API error: overloaded (529)" → state failed → (H-04) a sent message
-  "The parser output must look like [Image #1] and not like [Image #2]. Ignore [Image #3]." with two tiles (Screenshot_2026-12-21-09-12.png, IMG_0042.jpg);
-  #3 (old-mockup.png) is missing on the computer: no tile, token kept. Store `ui.images.s07`.
+- **s07**: user prompt → tool steps → assistant error item "API error: overloaded (529)" → state failed → (H-04) ONE user record with three image blocks and the text
+  "The parser output must look like [Image #1] and not like [Image #2]. Ignore [Image #3]." plus a pasted-content wrapper and three trailing `@path` lines (dropped from
+  the bubble): two tiles (Screenshot_2026-12-21-09-12.png, IMG_0042.jpg); #3 (old mockup.png) is missing on the computer: no tile, token kept; then a meta record
+  `[Image: source: ...]` that is not drawn.
 - **s08** (H-03 demo, fixed ids `e-ta-*`, last): bookkeeping records skipped; hidden runs of 2, 3 and 1; a prompt with a system reminder; a slash command
-  `/model opus` with its output; a task notification; a reminder-only prompt; a Read whose result ends with a hidden reminder (System note).
+  `/model opus` with its output; a task notification; a reminder-only prompt; a Read whose result ends with a hidden reminder (System note); an assistant record whose first block is an image (Unsupported item), one with no block (skipped) and one that starts with a tool-use block (drawn).
 - **s08**: a normal conversation (read-only demo), last message -8m.
 - **s11**: user prompt → tool step → user record "[Request interrupted by user]" shown as the muted system row "You stopped this
   turn." (H-12, US-187: one row at the interrupt marker, no action; the same row follows a Stop in the app).

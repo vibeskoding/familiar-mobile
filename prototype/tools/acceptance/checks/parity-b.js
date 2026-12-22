@@ -183,3 +183,76 @@ module.exports = [
     ['assert', 'two path buttons, the first with the whole name', () => { const b = Array.from(document.querySelectorAll('[data-key="pb-q"] .fam-tx-path')); return (b.length === 2 && /my docs\/a b\.txt/.test(b[0].getAttribute('aria-label')) && /src\/login\.test\.ts/.test(b[1].getAttribute('aria-label'))) || b.map((x) => x.getAttribute('aria-label')).join('|'); }]]),
 ];
 
+// ------------------------------------------------------------------ Buttons fit their text (owner rule 2026-12-22, DEC-163; checks PB-19..PB-22)
+// The probe is installed in the page: window.__fit.bad() lists the visible buttons wider than their label (+ icon) plus padding and border (more than 2 px of
+// slack) or wider than 3 times their label, and window.__fit.shrunk() those cut below their label. Icon-only and 48 dp minimum-width buttons are measured by their minimum.
+const FIT_SEL = 'button.fam-btn, .fam-decision button, .chat02-queue__act, .dig-btn, .fam-banner__action, .fam-card__buttons button';
+const FIT = ['do', 'install the fit probe', () => {
+  const k = () => Fam.device.scale();
+  const measure = (el) => {
+    const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let tw = 0; let lines = 0;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) { if (!n.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(n); tw = Math.max(tw, g.getBoundingClientRect().width); lines = Math.max(lines, g.getClientRects().length); }
+    const icons = Array.from(el.querySelectorAll(':scope > svg, :scope > .fam-icon')).reduce((a, i) => a + i.getBoundingClientRect().width + (parseFloat(cs.columnGap) || 0), 0);
+    const extra = r.width - tw - icons - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+    return { w: r.width / k(), tw: tw / k(), extra: extra / k(), lines, minW: parseFloat(cs.minWidth) || 0, label: el.innerText.trim().slice(0, 20) };
+  };
+  const all = (sel) => Array.from(document.querySelectorAll('.fam-app ' + sel.split(',').join(', .fam-app '))).filter((e) => e.getClientRects().length && e.getBoundingClientRect().width > 0 && e.innerText.trim());
+  window.__fit = {
+    all, measure,
+    bad: (sel) => all(sel).map(measure).filter((m) => m.lines <= 1 && m.w > (m.minW / k()) + 0.5 && (m.extra > 2 || m.w > 3 * m.tw)).map((m) => m.label + ' ' + Math.round(m.w) + '/' + Math.round(m.tw)),
+    shrunk: (sel) => all(sel).map(measure).filter((m) => m.extra < -1.5).map((m) => m.label + ' ' + Math.round(m.extra)),
+    sabotage: () => { const st = document.createElement('style'); st.id = '__fit_sab'; st.textContent = '.fam-app button.fam-btn, .fam-app .fam-decision button, .fam-app .dig-btn { width: 100% !important; flex: 1 1 100% !important; max-width: none !important; }'; document.head.append(st); },
+    restore: () => { const st = document.getElementById('__fit_sab'); if (st) st.remove(); },
+  };
+}];
+const FIT_PRESETS = ['phone', 'fold-book', 'phone:fs2', 'fold-book:fs2'];
+
+module.exports.push(
+  C('PB-19', A, 'Buttons fit their text (DEC-163): in the cards (Deny / Allow once, Skip / Submit, Keep planning / Approve, Open Terminal / Show details) every button is its label plus padding, at most 3 times its label, none is cut below its label, the pair keeps the same height, font, weight and radius and has no icon, the hit area is 48 dp (TP)', [], ['SC-24', 'SC-26', 'SC-27', 'SC-28', 'SC-15'], FIT_PRESETS, [
+    chat('Add rate limiter'), FIT,
+    ['assert', 'the permission pair fits its text, no icons, one look, 48 dp hit area', () => {
+      const pair = document.querySelector('.fam-card .fam-decision'); const b = Array.from(pair.querySelectorAll('button')); const cs = b.map((x) => getComputedStyle(x)); const r = b.map((x) => x.getBoundingClientRect()); const k = Fam.device.scale();
+      const hit = b.every((x) => { const q = x.getBoundingClientRect(); if (q.height / k >= 47.5) return true; const top = document.elementFromPoint(q.left + q.width / 2, q.top - 7 * k); const bot = document.elementFromPoint(q.left + q.width / 2, q.bottom + 7 * k); return (top === x || x.contains(top)) && (bot === x || x.contains(bot)); });
+      return (b.length === 2 && window.__fit.bad('.fam-decision button').length === 0 && window.__fit.shrunk('.fam-decision button').length === 0 && cs[0].fontSize === cs[1].fontSize && cs[0].fontWeight === cs[1].fontWeight && cs[0].borderRadius === cs[1].borderRadius && Math.abs(r[0].height - r[1].height) < 0.5 && b.every((x) => !x.querySelector('svg, .fam-icon')) && hit) || JSON.stringify([window.__fit.bad('.fam-decision button'), window.__fit.shrunk('.fam-decision button'), hit]);
+    }],
+    ['assert', 'the two widths differ (no equal width): the labels differ in length', () => { const b = Array.from(document.querySelectorAll('.fam-card .fam-decision button')); return Math.abs(b[0].getBoundingClientRect().width - b[1].getBoundingClientRect().width) > 4 || 'equal widths'; }],
+    ['assert', 'one gap of 8 dp between the two (or a second row when it wraps)', () => { const b = Array.from(document.querySelectorAll('.fam-card .fam-decision button')); const a = b[0].getBoundingClientRect(); const c = b[1].getBoundingClientRect(); const k = Fam.device.scale(); const same = Math.abs(a.top - c.top) < 2; return (same ? Math.abs((c.left - a.right) / k - 8) <= 1.5 : c.top >= a.bottom) || 'gap ' + (c.left - a.right) / k; }],
+    chat('Migrate invoices table'), FIT, ['assert', 'Skip / Submit fit', () => (window.__fit.all('.fam-card button').length >= 2 && window.__fit.bad('.fam-card button').length === 0 && window.__fit.shrunk('.fam-card button').length === 0) || JSON.stringify(window.__fit.bad('.fam-card button'))],
+    chat('Plan dark mode'), FIT, ['assert', 'Keep planning / Approve and Open plan fit', () => (window.__fit.all('.fam-card button').length >= 3 && window.__fit.bad('.fam-card button').length === 0 && window.__fit.shrunk('.fam-card button').length === 0) || JSON.stringify(window.__fit.bad('.fam-card button'))],
+    chat('Refactor parser'), FIT, ['assert', 'Open Terminal / Show details fit', () => (window.__fit.all('.fam-card button').length >= 2 && window.__fit.bad('.fam-card button').length === 0) || JSON.stringify(window.__fit.bad('.fam-card button'))],
+    chat('Tide UI prototype'), FIT, ['script', 'IS-18'], ['assert', 'the setup card buttons fit', () => (window.__fit.all('.fam-card button').length >= 2 && window.__fit.bad('.fam-card button').length === 0) || JSON.stringify(window.__fit.bad('.fam-card button'))]]),
+  C('PB-20', A, 'Buttons fit their text (DEC-163) negative: the probe can fail: stretching the same buttons to the row makes it list them, and the pair still wraps instead of shrinking below a label (TN)', [], ['SC-24', 'SC-15'], FIT_PRESETS, [
+    chat('Add rate limiter'), FIT,
+    ['assert', 'clean first', () => window.__fit.bad('button.fam-btn, .fam-decision button').length === 0 || JSON.stringify(window.__fit.bad('button.fam-btn, .fam-decision button'))],
+    ['do', 'stretch every button (the old equal-width form)', () => { window.__fit.sabotage(); }], ['adv', 100],
+    ['assert', 'the probe now lists the stretched buttons', () => window.__fit.bad('button.fam-btn, .fam-decision button, .fam-card .fam-btn').length > 0 || 'the probe cannot fail'],
+    ['do', 'restore', () => { window.__fit.restore(); }], ['adv', 100],
+    ['assert', 'clean again and no button is shrunk below its label', () => (window.__fit.bad('button.fam-btn, .fam-decision button').length === 0 && window.__fit.shrunk('button.fam-btn, .fam-decision button').length === 0) || 'not restored'],
+    ['assert', 'the pair never overflows its card sideways (it wraps)', () => { const p = document.querySelector('.fam-card .fam-decision'); const c = p.closest('.fam-card'); const k = Fam.device.scale(); return Array.from(p.querySelectorAll('button')).every((x) => x.getBoundingClientRect().right <= c.getBoundingClientRect().right + k && x.getBoundingClientRect().left >= c.getBoundingClientRect().left - k) || 'overflow'; }]]),
+  C('PB-21', A, 'Buttons fit their text (DEC-163): dialogs, sheets, empty states and settings: Cancel / Delete / Save are their label plus padding; a list row (session row, digest option) stays full width because it is the tap target (TP, exception)', [], ['SC-15', 'SC-09'], FIT_PRESETS, [
+    chat('Fix flaky login test'), FIT,
+    ['do', 'open a dialog and a sheet with two buttons each', (Fam) => { window.__d = Fam.ui.dialog({ title: 'Delete it?', body: 'This cannot be undone.', actions: [{ label: 'Cancel' }, { label: 'Delete', variant: 'filled' }] }); }], ['adv', 300],
+    ['assert', 'the dialog buttons fit', () => (window.__fit.all('button.fam-btn').length >= 2 && window.__fit.bad('button.fam-btn').length === 0) || JSON.stringify(window.__fit.bad('button.fam-btn'))],
+    ['press', 'Escape'], ['adv', 300],
+    ['do', 'open a sheet', (Fam) => { Fam.ui.sheet({ title: 'A sheet', body: 'Body text', actions: [{ label: 'Cancel', variant: 'text' }, { label: 'Save', variant: 'filled' }] }); }], ['adv', 300],
+    ['assert', 'the sheet buttons fit', () => (window.__fit.all('button.fam-btn').length >= 2 && window.__fit.bad('button.fam-btn').length === 0) || JSON.stringify(window.__fit.bad('button.fam-btn'))],
+    ['press', 'Escape'], ['adv', 300],
+    ['do', 'the inbox in its empty state', (Fam) => { Fam.store.set('ui.forceState', 'empty'); }], ['go', '#/inbox'], ['adv', 300],
+    ['assert', 'the empty state action fits', () => (window.__fit.all('.fam-empty button, button.fam-btn').length >= 1 && window.__fit.bad('.fam-empty button, button.fam-btn').length === 0) || JSON.stringify(window.__fit.bad('.fam-empty button, button.fam-btn'))],
+    ['do', 'back to normal', (Fam) => { Fam.store.set('ui.forceState', 'auto'); }],
+    ['go', '#/settings'], ['adv', 300],
+    ['assert', 'no settings button is stretched', () => window.__fit.bad('button.fam-btn').length === 0 || JSON.stringify(window.__fit.bad('button.fam-btn'))],
+    chat('Fix flaky login test'), ['adv', 200],
+    ['assert', 'the exception: the sidebar group header (a row that is itself the tap target) is NOT counted as a button and stays wide', () => { const rows = Array.from(document.querySelectorAll('.fam-row__press')).filter((r) => r.getBoundingClientRect().width > 0); return rows.length === 0 || rows.every((r) => r.getBoundingClientRect().width > 150) || 'a row shrank'; }]]),
+  C('PB-22', A, 'Buttons fit their text (DEC-163): the queue actions Send now / Take back, a banner action, the digest buttons and the setup card are label plus padding at 48 dp; the floating layout still holds: the dock stays within 60 % of the window with a wrapping pair at 200 % font (TP)', ['US-184', 'US-176'], ['SC-15'], FIT_PRESETS, [
+    chat('Fix flaky login test'), FIT,
+    ['do', 'one queued message', (Fam) => { Fam.store.set('ui.queue.s01', [{ id: 'pb-q1', text: 'queued message with some words' }]); }], ['adv', 200],
+    ['assert', 'Send now and Take back fit and are at least 48 dp tall', () => { const b = Array.from(document.querySelectorAll('.chat02-queue__act')); const k = Fam.device.scale(); return (b.length === 2 && window.__fit.bad('.chat02-queue__act').length === 0 && b.every((x) => x.getBoundingClientRect().height / k >= 47.5)) || JSON.stringify(window.__fit.bad('.chat02-queue__act')); }],
+    chat('Tide UI prototype'), FIT,
+    ['assert', 'the connection banner action fits', () => (window.__fit.all('.fam-sysbanner__action, .fam-banner__action').length >= 1 && window.__fit.bad('.fam-sysbanner__action, .fam-banner__action').length === 0) || 'banner'],
+    ['go', '#/session/{Docs sweep}/chat'], FIT, ['adv', 300],
+    ['assert', 'the digest buttons, where the session has them, fit', () => window.__fit.bad('.dig-btn').length === 0 || JSON.stringify(window.__fit.bad('.dig-btn'))],
+    chat('Add rate limiter'), FIT,
+    ['assert', 'the dock stays within 60 % of the window and the card pair stays inside it', () => { const scr = Array.from(document.querySelectorAll('[data-screen="SC-15"]')).find((x) => x.querySelector(':scope > .fam-body').offsetHeight > 0); const d = scr.querySelector(':scope > .fam-dock'); const ratio = d.getBoundingClientRect().height / scr.getBoundingClientRect().height; const p = document.querySelector('.fam-card .fam-decision'); const c = p.closest('.fam-card'); const k = Fam.device.scale(); return (ratio <= 0.6 + 0.005 && Array.from(p.querySelectorAll('button')).every((x) => x.getBoundingClientRect().right <= c.getBoundingClientRect().right + k)) || 'ratio ' + ratio; }]]),
+);

@@ -132,9 +132,9 @@
 .fam-card__peekbox { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-1); cursor: pointer; }
 
 /* ---- The decision pair (cards.decisionPair): one look for Deny / Allow once, Skip / Submit, Keep planning / Approve, Cancel / Send. ---- */
-.fam-decision { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: stretch; gap: var(--fam-space-2); width: 100%; min-width: 0; }
+.fam-decision { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--fam-space-2); width: 100%; min-width: 0; }
 .fam-decision .fam-btn, .fam-card .fam-decision .fam-btn {
-  position: relative; flex: 1 1 0; min-width: 5rem; max-width: 10rem; box-sizing: border-box; min-height: var(--fam-card-btn-h); padding: 0 var(--fam-space-3);
+  position: relative; flex: 0 0 auto; width: fit-content; min-width: 0; max-width: 100%; box-sizing: border-box; min-height: var(--fam-card-btn-h); padding: 0 var(--fam-space-3);
   border: 1px solid transparent; border-radius: var(--fam-radius-sm); font-size: var(--fam-card-text); font-weight: 600; line-height: 1.25; gap: 0;
 }
 .fam-decision .fam-btn--outline { background: transparent; color: var(--fam-fg); border-color: var(--fam-border); }
