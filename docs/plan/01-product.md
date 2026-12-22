@@ -1,7 +1,7 @@
 # Familiar for Mobile: product definition
 
 - Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code
-  2.0, DEC-138..DEC-150; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
+  2.0, DEC-138..DEC-151; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
   UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status:
   plan.
 - UX source of truth: the interactive HTML prototype in `prototype/` (`SPEC.md` screens SC-01..SC-98 (SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged; DEC-138), `ACCEPTANCE.md`,
@@ -148,7 +148,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | P10 | Nothing leaves the app silently | Files leave only through "Save a copy" (system picker); no implicit share or open-with intent, except the one text share of DEC-116 (public key line and install command, as `text/plain`) | DEC-14, DEC-116 |
 | P11 | A person behind every prompt and approval | Every prompt and every answer starts from a user action in that moment; the host-command log of an idle run shows 0 sends and 0 answers (CAC-HUMAN) | LC-28, DEC-45 |
 | P12 | Every screen size | Every screen passes CAC-ADAPTIVE: compact, medium, expanded and large widths, compact height, portrait and landscape, folded and unfolded, split-screen, keyboard and mouse; no letterboxing, no orientation lock, nothing across a hinge | Owner requirement 8; `familiar-mobile/CLAUDE.md` §8; UX-06 |
-| P13 | Compact, clean and consistent | Every screen passes CAC-COMPACT: one 48 dp app bar at every width (40 dp at compact height), at most one quiet banner line under it, one vertical scroller per pane with sticky parent headers; the same control in the same place on every screen; one button and row scale from tokens; 8 px corners on boxes and square list rows; nothing floats except the scroll buttons and snackbars (no FAB; "+" sits in the header); labels only from 840 dp where an icon is enough, values whenever they fit; every menu item with an icon | Owner design decisions, 2026-12-21 (DEC-74, DEC-75, DEC-80, DEC-84, DEC-93, DEC-96, DEC-99) |
+| P13 | Compact, clean and consistent | Every screen passes CAC-COMPACT: one 48 dp app bar at every width (40 dp at compact height), at most one quiet banner line under it, one vertical scroller per pane with sticky parent headers; the same control in the same place on every screen; one button and row scale from tokens; 8 px corners on boxes and square list rows; nothing floats except the scroll buttons, snackbars and, in the session screen only, the app bar and the composer over the full-height transcript (US-176, DEC-151; no FAB; "+" sits in the header); labels only from 840 dp where an icon is enough, values whenever they fit; every menu item with an icon | Owner design decisions, 2026-12-21 (DEC-74, DEC-75, DEC-80, DEC-84, DEC-93, DEC-96, DEC-99) |
 
 ## 6. "Like VS Code, but for prompting": capability map (requirement 7)
 
@@ -222,8 +222,8 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
 | M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-05 | 2027-04-05 to 2027-11-15 |
-| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-09-29 | 2027-05-18 to 2028-04-12 |
-| M3 | Public Android beta | 2027-11-03 | 2027-06-08 to 2028-06-05 |
+| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-09-29 | 2027-05-18 to 2028-04-14 |
+| M3 | Public Android beta | 2027-11-03 | 2027-06-09 to 2028-06-07 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met

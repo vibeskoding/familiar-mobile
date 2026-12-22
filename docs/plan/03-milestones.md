@@ -1,6 +1,6 @@
 # Familiar for Mobile: milestones
 
-- Owner: `plan-tl` (tech lead; dates computed by `tools/sizes.py`, story placement from `plan-pm`). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-150; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan. This file replaces `03-mvp.md`.
+- Owner: `plan-tl` (tech lead; dates computed by `tools/sizes.py`, story placement from `plan-pm`). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-151; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan. This file replaces `03-mvp.md`.
 - The HTML prototype is **done** (GitHub PR #2, branch `prototype/v1`; DEC-100). It is the UX source of truth for every
   screen below; no milestone schedules prototype work. Where a SPEC milestone tag differs from this file, this file wins.
 - Epic IDs come from `04-epics.md` (plan-tl); story IDs from `05-stories.md`; DEC and OB IDs from
@@ -79,13 +79,13 @@ Rule (reproducible with `python3 -I docs/plan/tools/sizes.py`, by plan-tl):
 |---|---|---|---|---|---|
 | M0 | 27.5 / 41.05 / 53.75 | 2027-01-19 | **2027-02-09** | 2027-03-09 | 2027-01-08 |
 | M1 | 105.25 / 169.25 / 231 | 2027-04-05 | **2027-07-05** | 2027-11-15 | 2027-01-29 |
-| M2 (alias MVP) | 150.5 / 245.55 / 337.25 | 2027-05-18 | **2027-09-29** | 2028-04-12 | 2027-02-26 |
-| M3 | 165.5 / 269.4 / 369.5 | 2027-06-08 | **2027-11-03** | 2028-06-05 | 2027-03-26 |
+| M2 (alias MVP) | 151 / 246.55 / 338.75 | 2027-05-18 | **2027-09-29** | 2028-04-14 | 2027-02-26 |
+| M3 | 166 / 270.4 / 371 | 2027-06-09 | **2027-11-03** | 2028-06-07 | 2027-03-26 |
 | M4 | E-34 top-down only | not dated | not dated (after DEC-20, DEC-62, OB-11) | — | — |
 
 Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (2027-02-09), M1 2027-06-25 → 2027-07-02
 (+5 working days), M2 2027-08-23 → 2027-09-02 (+8), M3 2027-09-23 → 2027-10-06 (+9). The causes are E-43 (M1, mid
-6.9 d), US-149 and US-150 (M2, mid 2.0 d), TE-175 (M2, mid 1.0 d) and SPK-46 and SPK-47 (M2, 1.0 d). Round 8 (2026-12-21, real-CLI spikes) added TE-176 (L) and TE-177 (L) to E-39 and TE-178 (M) to E-42 (M2, mid 5.5 d): M2 2027-09-02 → 2027-09-09, M3 2027-10-06 → 2027-10-12; M0 and M1 unchanged. Round 9 (2026-12-22, owner feedback batch and the parity diff) added 23 stories and 5 spikes and grew US-140 from S to M: US-151..US-153 and E-44 (US-155..US-173) in M2 (mid 13.6 d, plus SPK-48..SPK-51, 1.75 d), US-154 in M3 (mid 1.0 d, plus SPK-52, 0.5 d) and 0.6 d in M1. M1 2027-07-02 → 2027-07-05 (+1 working day), M2 2027-09-09 → 2027-09-28 (+13), M3 2027-10-12 → 2027-11-01 (+14); M0 unchanged. Round 9 also added US-174 (the `!` shell mode, M2, M, mid 1.0 d; DEC-149): M2 stays 2027-09-28, M3 2027-11-01 → 2027-11-02 (+1 working day). Round 9 also added US-175 (detach with `/exit`, M2, S, mid 0.4 d; DEC-150, the owner rule of no artificial limits, which changes no other size): M2 2027-09-28 → 2027-09-29, M3 2027-11-02 → 2027-11-03 (+1 working day each). The sizes of the 25 stories are provisional until the tech lead verifies them (`06-spikes-raid.md` IS-06).
+6.9 d), US-149 and US-150 (M2, mid 2.0 d), TE-175 (M2, mid 1.0 d) and SPK-46 and SPK-47 (M2, 1.0 d). Round 8 (2026-12-21, real-CLI spikes) added TE-176 (L) and TE-177 (L) to E-39 and TE-178 (M) to E-42 (M2, mid 5.5 d): M2 2027-09-02 → 2027-09-09, M3 2027-10-06 → 2027-10-12; M0 and M1 unchanged. Round 9 (2026-12-22, owner feedback batch and the parity diff) added 23 stories and 5 spikes and grew US-140 from S to M: US-151..US-153 and E-44 (US-155..US-173) in M2 (mid 13.6 d, plus SPK-48..SPK-51, 1.75 d), US-154 in M3 (mid 1.0 d, plus SPK-52, 0.5 d) and 0.6 d in M1. M1 2027-07-02 → 2027-07-05 (+1 working day), M2 2027-09-09 → 2027-09-28 (+13), M3 2027-10-12 → 2027-11-01 (+14); M0 unchanged. Round 9 also added US-174 (the `!` shell mode, M2, M, mid 1.0 d; DEC-149): M2 stays 2027-09-28, M3 2027-11-01 → 2027-11-02 (+1 working day). Round 9 also added US-175 (detach with `/exit`, M2, S, mid 0.4 d; DEC-150, the owner rule of no artificial limits, which changes no other size): M2 2027-09-28 → 2027-09-29, M3 2027-11-02 → 2027-11-03 (+1 working day each). Round 9 also added US-176 (the floating header and composer, M2, M, mid 1.0 d; DEC-151, the owner requirement of 2026-12-22): the M2 and M3 forecasts stay 2027-09-29 and 2027-11-03, the slow dates move 2 working days. The sizes of the 26 stories are provisional until the tech lead verifies them (`06-spikes-raid.md` IS-06).
 
 **Re-baseline at M0 exit** (method in `04-epics.md` §2.1, agreed with plan-tl):
 1. Measure T_M0 = the mid sizes of the accepted M0 units ÷ the working days elapsed in M0. The units come from the

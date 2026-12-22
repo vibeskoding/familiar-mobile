@@ -16,6 +16,11 @@
  *                                                         "Needs you: <summary>" + Review, shown while a pending card
  *                                                         is off screen in `scroller`. Uses Fam.lib.chat.cards
  *                                                         (pending, summary, focusCard, openDetail).
+ *   overlays.floatInsets(ctx, {scroller, top, dock, pinned, toTail, onChange}) -> {top(), bottom(), refresh()}
+ *                                                         Floating bars (owner requirement 2026-12-22, DEC-151): sets the scroller's
+ *                                                         padding and scroll-padding to the part of `top` and `dock` that lies over it,
+ *                                                         in the frame of any resize (ResizeObserver), and re-sticks the tail while `pinned()`.
+ *   overlays.band(scroller) -> {top, bottom}              the visible band of a floating-bar scroller in client coordinates (scaled).
  *   overlays.cardSlot(ctx, {cardId, dockHost, renderNode}) -> Node
  *                                                         Places a card: inline in the transcript, or, in tabletop
  *                                                         posture, a pending question or plan card in `dockHost` (the
@@ -172,14 +177,65 @@
     };
   }
 
+  // ---- Floating bars (DEC-151) -----------------------------------------------------------------------------------------
+  // The transcript scroller runs the full height of the screen; the header stack and the dock float over it. Their overlap is the
+  // scroller's padding, so the first line rests below the header and the last above the composer, at any size and keyboard state.
+  const FLOAT_EPSILON_PX = 0.05;
+  const deviceScale = () => (Fam.device && Fam.device.scale ? Fam.device.scale() : 1);
+
+  function band(scroller) {
+    const rect = scroller.getBoundingClientRect();
+    const scale = deviceScale();
+    return { top: rect.top + (Number(scroller.dataset.insetTop) || 0) * scale, bottom: rect.bottom - (Number(scroller.dataset.insetBottom) || 0) * scale };
+  }
+
+  function floatInsets(ctx, o) {
+    const { scroller, top, dock } = o;
+    const state = { top: 0, bottom: 0 };
+    const cssPx = (value) => Math.max(0, Math.ceil(value / deviceScale() - FLOAT_EPSILON_PX));
+
+    function measure() {
+      const view = scroller.getBoundingClientRect();
+      if (!view.height) return null; // a hidden screen keeps its last values; it measures again when shown
+      const bar = top.getBoundingClientRect();
+      const tray = dock.getBoundingClientRect();
+      return { top: bar.height ? cssPx(bar.bottom - view.top) : 0, bottom: tray.height ? cssPx(view.bottom - tray.top) : 0 };
+    }
+
+    // `settle` is a silent measurement (a screen that was just shown: the caller then places the view itself), so it never moves the scroll.
+    function apply(settle) {
+      const next = measure();
+      if (!next || (next.top === state.top && next.bottom === state.bottom)) return;
+      const stick = settle !== true && o.pinned();
+      Object.assign(state, next);
+      scroller.style.setProperty('--sc15-top-h', next.top + 'px');
+      scroller.style.setProperty('--sc15-bottom-h', next.bottom + 'px');
+      scroller.dataset.insetTop = String(next.top);
+      scroller.dataset.insetBottom = String(next.bottom);
+      if (stick) o.toTail();
+      o.onChange();
+    }
+
+    const observer = new ResizeObserver(() => apply());
+    [scroller, top, dock].forEach((node) => observer.observe(node));
+    ctx.onDispose(() => observer.disconnect());
+    ctx.onLayout(() => apply());
+    apply(true);
+    return {
+      refresh: () => apply(true),
+      top: () => state.top,
+      bottom: () => state.bottom,
+    };
+  }
+
   const cardNode = (scroller, cardId) => scroller.querySelector('[data-card-id="' + CSS.escape(cardId) + '"]');
 
   // A card counts as on screen when at least half of it (or half of the viewport, for a tall card) is visible.
   function overlapsViewport(node, scroller) {
     const rect = node.getBoundingClientRect();
-    const view = scroller.getBoundingClientRect();
+    const view = band(scroller);
     const visible = Math.min(rect.bottom, view.bottom) - Math.max(rect.top, view.top);
-    return visible >= Math.min(rect.height, view.height) * ON_SCREEN_SHARE;
+    return visible >= Math.min(rect.height, view.bottom - view.top) * ON_SCREEN_SHARE;
   }
 
   function pendingCards(sessionId) {
@@ -283,7 +339,7 @@
   }
 
   Fam.lib.chat.overlays = {
-    activityRow, scrollButtons, needsYouBar, cardSlot, capVisible,
+    activityRow, scrollButtons, needsYouBar, cardSlot, capVisible, floatInsets, band,
     activitySnapshot: snapshot, openActivity, toolLine, toolIcon, childrenOf, isFailed,
   };
 }(window.Fam = window.Fam || {}));

@@ -1,6 +1,6 @@
 # 04 Epic catalogue: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-187, DEC-138..DEC-150; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-187, DEC-138..DEC-151; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
 their acceptance criteria live in `05-stories.md` (owner `plan-pm`), grouped by the epic IDs below. Milestones,
 their scope, demo tests and dates: `03-milestones.md`. Architecture and
 the single budget table: `02-architecture.md` §12. Spikes and RAID: `06-spikes-raid.md` (SPK-nn). Decisions and the
@@ -15,14 +15,14 @@ is never reopened.
 |---|---|---|---|---|
 | M0 Foundation and spikes | 3: E-01, E-02, E-19 | 16.75 – 43 (30.3) | 10.75 (15 gate spikes) | 27.5 – 53.75 (41.05) |
 | M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 70.5 – 170 (120.95) | 7.25 (14 spikes) | 77.75 – 177.25 (128.2) |
-| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 37 – 98 (68.05) | 8.25 (17 spikes) | 45.25 – 106.25 (76.3) |
+| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 37.5 – 99.5 (69.05) | 8.25 (17 spikes) | 45.75 – 107.75 (77.3) |
 | M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 11.25 – 28.5 (20.1) | 3.75 (7 spikes) | 15 – 32.25 (23.85) |
 | M4 | 1: E-34 | top-down placeholder 25 – 45, **not summed** (§5, E-34) | — | — |
 | Later | 5: E-32, E-33, E-35, E-40, E-41 | 5.5 – 13 (9.3) without E-35 (placeholder 6 – 10, not summed) | — | 5.5 – 13 (9.3) |
-| **Total M0-M3** | 38 | | 30 (53 spikes) | **165.5 – 369.5 (269.4)** cumulative |
+| **Total M0-M3** | 38 | | 30 (53 spikes) | **166 – 371 (270.4)** cumulative |
 
-Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.25 / 169.25 / 231 · M2 150.5 / 245.55 / 337.25 ·
-M3 165.5 / 269.4 / 369.5. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
+Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.25 / 169.25 / 231 · M2 151 / 246.55 / 338.75 ·
+M3 166 / 270.4 / 371. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
 the owner sets the milestone dates at M0 exit (deferred item OB-01). Overhead (§6) is outside these sums; its
 owner-attention part is added as calendar days (§2.1).
 
@@ -56,8 +56,8 @@ between forecasts; only T does.
 | Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 169.25 ÷ (27 − 2.0) ≈ 6.8 | Computed | If T_M0 > 6.8, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
 
 Forecast (slow / mid / fast T gives the slow / forecast / fast date): M0 2027-03-09 / 2027-02-09 / 2027-01-19 ·
-M1 2027-11-15 / 2027-07-05 / 2027-04-05 · M2 2028-04-12 / 2027-09-29 / 2027-05-18 · M3 2028-06-05 / 2027-11-03 /
-2027-06-08. The sizes of the 25 stories added on 2026-12-22 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
+M1 2027-11-15 / 2027-07-05 / 2027-04-05 · M2 2028-04-14 / 2027-09-29 / 2027-05-18 · M3 2028-06-07 / 2027-11-03 /
+2027-06-09. The sizes of the 26 stories added on 2026-12-22 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
 
 **Re-baseline at M0 exit (tech lead, from the accepted-unit log):**
 1. T_M0 = Σ mid sizes of accepted M0 units ÷ working days elapsed in M0. Spikes count at their **recorded effort**,
@@ -106,7 +106,7 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-39 | Chat, composer and explorer extras | M2 | 7 | E-07, E-08, E-11, E-14, E-20; SPK-41, SPK-42, SPK-46, SPK-48, SPK-49 | 11.25 – 27 (19.2) |
 | E-42 | Agents, context and workflow visibility | M2 | 9 | E-07, E-08, E-39 (US-032, TE-176); SPK-43, SPK-44, SPK-45 | 2 – 6 (4) |
 | E-36 | Adaptive layouts: supporting panes, fold postures, keyboard and mouse extras | M2 | 8 | E-01 (TE-154, TE-156..TE-158), E-02 (TE-155), E-43, every M1 UI epic; SPK-39, SPK-47 | 4.5 – 13.5 (9) |
-| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53 | 6.75 – 16.5 (12) |
+| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53 | 7.25 – 18 (13) |
 | E-27 | Public Android distribution | M3 | 1 | E-16, E-17; SPK-29, SPK-31, SPK-32 | 2.25 – 6 (4.2) |
 | E-28 | Compliance and OSS governance | M3 | 2 | E-17, E-27 | 1.5 – 3.5 (2.6) |
 | E-26 | Accessibility and internationalisation audit | M3 | 3 | all M1/M2 UI epics | 1 – 3 (2) |
@@ -319,7 +319,7 @@ Aspects: UX-75, UX-77, UX-82, LS-03, LS-10, LS-11, LS-31, LS-35.
 | TE-166 | Measured token table as data in `shared-core` (shape, bars, rows, controls, icons, caps, panes, chrome budget, type, colour incl. `brand` and `code`, motion; `02-architecture.md` §3.4) and its Compose binding in the new `ui-system` module; type roles fixed by one visual pass on the reference phone before the first screen merges | A value test compares every token with the §3.4 table (0 differences); TE-05 lint finds 0 literal dp, sp, colour or duration in screens; every text and background pair ≥ 4.5:1 and non-text ≥ 3:1 in both themes | U, S | M | P |
 | TE-167 | Layout policy (DEC-102): pure function from `WindowInfo` (TE-154, TE-156) to sidebar mode, support pane beside or in place (Terminal 560, Files 320; chat ≥ 400; the Agents panel is a modal, DEC-97), overlay half under a hinge (right in book, lower in tabletop, half − 16 dp; popover in its anchor's half), tabletop home split, compact-height bar (≤ 480 dp tall) and the LS-35 one-pane rule; O(1) per call, no allocation per frame | Table test over the shared width set × heights 400 and default × flat, book and tabletop: every cell equals the expected layout; boundaries 399/400 dp chat, 559/560 terminal, 319/320 files, 479/480 height; property test: no overlay rectangle intersects the hinge bounds | U | M | P |
 | TE-168 | Overlay primitives (DEC-103): menu, picker (pinned filter, O(n) filter, the list as the only scroller), content sheet (bottom sheet, dialog or side sheet by width), confirm with Cancel focused, banner slot (one per pane, "+N"), snackbar queue; placed by TE-167; focus trapped and restored; Esc, scrim and Back close every overlay except a non-dismissible one (app lock) | Compose tests at the 16 matrix cells: each primitive stays inside its half under a hinge; Esc on the app lock does nothing (TN) and closes a picker (TP); a second banner becomes "+1"; filtering 1,000 rows takes ≤ 2 ms per keystroke on the JVM benchmark | C, U | L | P |
-| TE-169 | Pane scaffold and list primitives (DEC-101, DEC-103): app bar (48 / 40 dp, fixed action order, ⋮ named "More actions"), one sub-bar ≤ 36 dp, single scroller with sticky parent headers (≤ 3 stacked), tap-top handler (lists to the top; a hook the chat uses to step one turn), scroll ↓/↑ buttons, ghost icon button, chip, segmented row, select and 32 dp checkbox row; the prototype's smoke gates as Compose checks: CHROME-BUDGET, NESTED-SCROLL, DUP-CONTROL, MENU-ICON, HINGE | Each gate fails on a seeded violation (a second vertical scroller, 85 dp of sidebar chrome, two "+" buttons, a menu row without an icon, a button on the hinge) and passes on the stub screen | C, S | L | P |
+| TE-169 | Pane scaffold and list primitives (DEC-101, DEC-103): app bar (48 / 40 dp, fixed action order, ⋮ named "More actions"), one sub-bar ≤ 36 dp, single scroller with sticky parent headers (≤ 3 stacked), tap-top handler (lists to the top; a hook the chat uses to step one turn), scroll ↓/↑ buttons, ghost icon button, chip, segmented row, select and 32 dp checkbox row; the floating-bar scaffold of the session screen (US-176: a scroller whose content padding follows the measured height of the header and the dock, the Compose counterpart of the prototype's `floatInsets`); the prototype's smoke gates as Compose checks: CHROME-BUDGET, NESTED-SCROLL, DUP-CONTROL, MENU-ICON, HINGE | Each gate fails on a seeded violation (a second vertical scroller, 85 dp of sidebar chrome, two "+" buttons, a menu row without an icon, a button on the hinge) and passes on the stub screen | C, S | L | P |
 | TE-170 | Formatters (DEC-105) in `shared-core`: tokens, durations (`precise`, `compact`), bytes, ages, time and date-time in the device zone with the offset | Boundaries: 999 → "999", 1,000 → "1.0k", 999,949 → "999.9k", 999,950 → "1.0M"; null, NaN and −1 → "0"; 59m 59s vs 1h 0m; 23h 59m vs 1d 0h; zones UTC, +07:00, −03:30 and a DST change | U | S | P |
 
 ### E-03 SSH connection manager and host profiles (M1, order 2, 6.5 – 16.5 d)
@@ -739,10 +739,10 @@ LS-12, LS-16, LS-23, LS-26, LS-29, LS-30, LS-31. Stories: US-125 (project, compu
 | TE-175 | Tabletop linked viewports for screens without a dock (DEC-112, after SPK-47): one scroll state drives an upper and a lower viewport split at the fold | TE-155 tabletop goldens of Explorer, Settings, Computers and a viewer show content in both halves with no row lost or repeated at the fold; TalkBack reads each row once in order | C, E | M | P |
 | TE-148 | Keyboard shortcuts list (Ctrl+/ and Meta+/ via `onProvideKeyboardShortcuts`; LS-23), mouse extras (Ctrl+wheel zoom), in-app drag of a file into the composer as `@path` (LS-29); shortcuts never approve (LS-24) | Each shortcut and pointer action works on the tablet profile; the shortcut list shows no approve action | E, S | S | US-126, US-138 |
 
-### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 6.75 – 16.5 d)
+### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 7.25 – 18 d)
 Goal: one mental model across both products (principle P7): the gaps between this plan and the extension's 2.0 chat panel
 that the parity diff of 2026-12-22 marked adopt or adapt (G-01..G-18, G-10 unused). Built after E-36 and E-42 because it
-extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-175 (US-174, the composer's `!` shell mode, and US-175, detach with `/exit`, are owner requirements of 2026-12-22 that the
+extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-176 (US-174, the composer's `!` shell mode, US-175, detach with `/exit`, and US-176, the floating header and composer, are owner requirements of 2026-12-22 that the
 extension adopted first; it is not one of the parity diff's G-items).
 The size classes are the product designer's and are not yet verified by the tech lead (IS-06). Three items depend on something
 outside the epic: US-159 waits for SPK-50 (multi-attach, DEC-147) and uses SPK-53 (who holds a session, shared with

@@ -20,7 +20,7 @@
   ]);
 
   const els = {};
-  let state = { presetId: 'phone', w: 360, h: 800, theme: 'light', fontScale: 1, reducedMotion: false, focused: true, phoneLocked: false };
+  let state = { presetId: 'phone', w: 360, h: 800, theme: 'light', fontScale: 1, reducedMotion: false, focused: true, phoneLocked: false, keyboard: false };
   let scale = 1;
   let keyguardHandler = null;
 
@@ -45,14 +45,18 @@
     document.documentElement.style.fontSize = (16 * state.fontScale) + 'px';
     document.documentElement.dataset.reducedMotion = String(state.reducedMotion);
     els.app.style.setProperty('--fam-win-w', state.w + 'px');
-    els.app.style.setProperty('--fam-win-h', state.h + 'px');
+    const keyboardH = state.keyboard ? Fam.config.softKeyboardHeight : 0; // the window the app sees shrinks, as with adjustResize
+    const winH = state.h - keyboardH;
+    els.kbd.hidden = !state.keyboard;
+    els.kbd.style.height = keyboardH + 'px';
+    els.app.style.setProperty('--fam-win-h', winH + 'px');
     els.app.dataset.theme = effectiveTheme();
     els.app.dataset.fontScale = String(state.fontScale);
     els.app.dataset.reducedMotion = String(state.reducedMotion);
     els.app.dataset.focused = String(state.focused);
     els.device.dataset.focused = String(state.focused);
     Fam.layout.configure({
-      width: state.w, height: state.h, posture, hinge: hingeFor(posture, state.w, state.h),
+      width: state.w, height: winH, posture, hinge: hingeFor(posture, state.w, winH),
       fontScale: state.fontScale, theme: effectiveTheme(), reducedMotion: state.reducedMotion, focused: state.focused, glyph24: Fam.shell.isReady() ? Fam.shell.measureGlyphs() : 0,
     });
     fit();
@@ -81,7 +85,8 @@
     els.statusbar.addEventListener('click', (e) => { if (!e.target.closest('button, a, [role="button"]')) Fam.shell.tapTop(); });
     els.app = h('div', { class: 'fam-app', id: 'fam-app' });
     const handle = h('div', { class: 'fam-resize', role: 'separator', 'aria-label': 'Resize window (desktop preset)', title: 'Drag to resize' });
-    els.device = h('div', { class: 'fam-device' }, els.statusbar, els.app, handle);
+    els.kbd = h('div', { class: 'fam-kbd', 'aria-hidden': 'true', hidden: true });
+    els.device = h('div', { class: 'fam-device' }, els.statusbar, els.app, els.kbd, handle);
     els.wrap = h('div', { class: 'fam-device-wrap' }, els.device);
     stage.append(els.wrap);
     Fam.shell.setStatusbar(els.icons);
@@ -131,6 +136,8 @@
       pushLayout();
     },
     set(partial) { state = Object.assign({}, state, partial); pushLayout(); },
+    // The simulated on-screen keyboard: the window shrinks by Fam.config.softKeyboardHeight and the bars ride above it.
+    setKeyboard(open) { state = Object.assign({}, state, { keyboard: Boolean(open) }); pushLayout(); },
     // Fine pointer: the desktop window or an attached hardware keyboard. Everything else is touch-first.
     pointerFine() { return state.presetId === 'desktop' || Fam.store.get('ui.hardwareKeyboard') === true; },
     phoneLocked() { return state.phoneLocked; },
