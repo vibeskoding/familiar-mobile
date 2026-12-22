@@ -8,7 +8,6 @@ familiar-vscode spike SPK-cache, and `shellRecord` (the CLI's `!` shell-mode rec
 The decision digest (`digestParse`, `digestBlock`, `digestRows`: a reply's `familiar-digest` block or numbered "Decided for you" list to
 one-click rows) comes from familiar-vscode's `feat/digest-core` (spec, code and three fixtures, converted) plus the cases its review asked for.
 
-
 | Part | Where |
 |---|---|
 | Data format (read this first if you write a runner) | [FORMAT.md](FORMAT.md) |

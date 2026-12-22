@@ -6,7 +6,7 @@
 //
 // Text is untrusted and is only read. Complexity: every function is O(n) in the size of its input (digestRows: O(total text + items); the
 // id trie makes a prompt cost O(min(prompt, longest open id))); every regular expression is anchored or a single character class, with no
-// nested quantifier and no backreference. There is no cap on a block, id, label, text or count; the one structural safeguard is the JSON
+// nested quantifier and no backreference; a numbered line is read by a hand scan (itemText), because the pattern `\s+(.+)$` is quadratic. There is no cap on a block, id, label, text or count; the one structural safeguard is the JSON
 // nesting depth (digestJson.js).
 const { parseJson } = require('./digestJson');
 
@@ -155,7 +155,6 @@ function digestParse(text) {
 const OPEN_FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const CLOSE_FENCE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 const HEADING_RE = /^\s{0,3}(?:#{1,6}\s+|\*\*)?decided for you(?:\*\*)?:?\s*$/i;
-const NUMBERED_RE = /^\s*(?:#(\d{1,9})(?:[.):]|(?=\s))|(\d{1,9})[.):])\s+(.+)$/;
 /** The tag of an item read from the numbered list. */
 const SOURCE_TEXT = 'text';
 
@@ -187,16 +186,57 @@ function fences(lines) {
   return { found, inside };
 }
 
-/** Decided items of the first "Decided for you" list outside a fence, or []. The last line of a number wins (and takes its place); a number below 1 is skipped. O(lines). */
+const isLineSeparator = (c) => c === '\u2028' || c === '\u2029';
+const isSpaceChar = (c) => /\s/.test(c);
+
+/**
+ * The text of a numbered line after its marker: white space, then a text with no U+2028 or U+2029 (they count as white space, so the text
+ * may start inside the run but only after the last of them). Returns the trimmed text (`''` when blank) or null when the rest is no item.
+ * A linear scan: the regular expression `\s+(.+)$` backtracks quadratically on spaces followed by a separator. O(n).
+ */
+function itemText(rest) {
+  if (!rest.length || !isSpaceChar(rest[0])) return null;
+  let lastSeparator = -1;
+  for (let i = rest.length - 1; i >= 0; i -= 1) {
+    if (isLineSeparator(rest[i])) {
+      lastSeparator = i;
+      break;
+    }
+  }
+  const start = lastSeparator < 0 ? 1 : lastSeparator + 1;
+  if (start >= rest.length) return null;
+  for (let i = 0; i < start; i += 1) if (!isSpaceChar(rest[i])) return null;
+  return rest.slice(start).trim();
+}
+
+/** `{ n, text }` for a numbered line (`#N`, `N.`, `N)`, `N:`; N is 1 to 9 ASCII digits), else null. O(n). */
+function numberedLine(line) {
+  let at = 0;
+  while (at < line.length && isSpaceChar(line[at])) at += 1;
+  const hashed = line[at] === '#';
+  if (hashed) at += 1;
+  let end = at;
+  while (end < line.length && line.charCodeAt(end) >= 48 && line.charCodeAt(end) <= 57) end += 1;
+  const digits = end - at;
+  const mark = line[end];
+  let restStart = -1;
+  if (digits >= 1 && digits <= 9) {
+    if (mark === '.' || mark === ')' || mark === ':') restStart = end + 1;
+    else if (hashed && mark !== undefined && isSpaceChar(mark)) restStart = end;
+  }
+  const text = restStart < 0 ? null : itemText(line.slice(restStart));
+  return text === null ? null : { n: Number(line.slice(at, end)), text };
+}
+
+/** Decided items of the first "Decided for you" list outside a fence, or []. The last line of a number wins (and takes its place); a number below 1 or a blank text is skipped. O(lines). */
 function decidedList(lines, inside) {
   const items = new Map();
   for (let i = 0; i < lines.length; i += 1) {
     if (inside[i] || !HEADING_RE.test(lines[i])) continue;
     for (let j = i + 1; j < lines.length && !inside[j]; j += 1) {
-      const m = NUMBERED_RE.exec(lines[j]);
-      if (!m) break;
-      const n = Number(m[1] || m[2]);
-      const text = m[3].trim();
+      const numbered = numberedLine(lines[j]);
+      if (!numbered) break;
+      const { n, text } = numbered;
       if (n < 1 || !text) continue;
       items.delete(key.decision(n));
       items.set(key.decision(n), { kind: 'decision', key: key.decision(n), n, text, undoable: true, source: SOURCE_TEXT });
@@ -475,7 +515,8 @@ class DigestIndex {
  *  - `{ sent: { key, msg } }` records a click of this client still on its way (`msg`: the reply whose revision the user clicked); it is
  *    forgotten once a prompt for that key matched an open revision, whether it answered or was refused as stale;
  *  - `{ seen: [{ key, rev }] }` marks decisions Seen on this client (`rev`: the id of the reply, a row's `msg`).
- * Any other event is ignored. Timestamps are not part of a case.
+ * Any other event is ignored, and so is one whose required strings (`id` of a reply, `key` and `msg` of `sent`, `key` and `rev` of a `seen`
+ * entry) are not strings; an argument that is not an array is an empty session. Timestamps are not part of a case.
  */
 function digestRows(events) {
   const index = new DigestIndex();
@@ -483,10 +524,13 @@ function digestRows(events) {
   const sent = new Map();
   for (const event of Array.isArray(events) ? events : []) {
     if (!isObject(event)) continue;
-    if (Array.isArray(event.seen)) for (const s of event.seen) seen.add(`${s.key}@${s.rev}`);
-    else if (isObject(event.sent)) sent.set(event.sent.key, event.sent.msg);
-    else if (event.role === 'assistant') index.addAssistant(event);
-    else if (event.role === 'user') {
+    if (Array.isArray(event.seen)) {
+      for (const s of event.seen) if (isObject(s) && typeof s.key === 'string' && typeof s.rev === 'string') seen.add(`${s.key}@${s.rev}`);
+    } else if (isObject(event.sent)) {
+      if (typeof event.sent.key === 'string' && typeof event.sent.msg === 'string') sent.set(event.sent.key, event.sent.msg);
+    } else if (event.role === 'assistant') {
+      if (typeof event.id === 'string') index.addAssistant(event);
+    } else if (event.role === 'user') {
       const hit = index.match(event.text);
       const rev = index.addUser({ ...event, sentMsg: (k) => sent.get(k) });
       if (hit && (rev || index.stale.get(hit.rev.item.key) === hit.rev)) sent.delete(hit.rev.item.key);

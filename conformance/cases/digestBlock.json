@@ -3118,6 +3118,138 @@
           "source": "fence"
         }
       }
+    },
+    {
+      "id": "list-items-white-space-then-separator-then-text-starts-after-the-separator",
+      "description": "the shape of the quadratic case, small: spaces, U+2028, x: the text is x",
+      "input": [
+        "Decided for you\n1.   \u2028x"
+      ],
+      "expect": {
+        "ok": {
+          "items": [
+            {
+              "kind": "decision",
+              "key": "d:1",
+              "n": 1,
+              "text": "x",
+              "undoable": true,
+              "source": "text"
+            }
+          ],
+          "invalid": [],
+          "skipped": 0,
+          "notes": [],
+          "source": "text"
+        }
+      }
+    },
+    {
+      "id": "list-items-many-spaces-then-text-then-separator-ends-the-list",
+      "description": "2,000 spaces, x, U+2028: the dot cannot cross the separator and no split makes an item",
+      "input": [
+        "Decided for you\n1.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                x\u2028"
+      ],
+      "expect": {
+        "ok": {
+          "items": [],
+          "invalid": [],
+          "skipped": 0,
+          "notes": [],
+          "source": "text"
+        }
+      }
+    },
+    {
+      "id": "list-items-spaces-then-separator-only-is-not-an-item",
+      "description": "white space up to a final U+2029 and nothing after it",
+      "input": [
+        "Decided for you\n1. a\n2.   \u2029"
+      ],
+      "expect": {
+        "ok": {
+          "items": [
+            {
+              "kind": "decision",
+              "key": "d:1",
+              "n": 1,
+              "text": "a",
+              "undoable": true,
+              "source": "text"
+            }
+          ],
+          "invalid": [],
+          "skipped": 0,
+          "notes": [],
+          "source": "text"
+        }
+      }
+    },
+    {
+      "id": "list-items-paragraph-separator-inside-the-white-space",
+      "description": "spaces, U+2029, spaces, y: the text is y",
+      "input": [
+        "Decided for you\n1.  \u2029  y"
+      ],
+      "expect": {
+        "ok": {
+          "items": [
+            {
+              "kind": "decision",
+              "key": "d:1",
+              "n": 1,
+              "text": "y",
+              "undoable": true,
+              "source": "text"
+            }
+          ],
+          "invalid": [],
+          "skipped": 0,
+          "notes": [],
+          "source": "text"
+        }
+      }
+    },
+    {
+      "id": "list-items-text-before-a-separator-ends-the-list",
+      "description": "a character that is not white space before the last separator: not an item",
+      "input": [
+        "Decided for you\n1. a  \u2028x\n2. b"
+      ],
+      "expect": {
+        "ok": {
+          "items": [],
+          "invalid": [],
+          "skipped": 0,
+          "notes": [],
+          "source": "text"
+        }
+      }
+    },
+    {
+      "id": "list-items-two-separators-take-the-text-after-the-last",
+      "description": "only white space before the last separator",
+      "input": [
+        "Decided for you\n1. \u2028 \u2029z"
+      ],
+      "expect": {
+        "ok": {
+          "items": [
+            {
+              "kind": "decision",
+              "key": "d:1",
+              "n": 1,
+              "text": "z",
+              "undoable": true,
+              "source": "text"
+            }
+          ],
+          "invalid": [],
+          "skipped": 0,
+          "notes": [],
+          "source": "text"
+        }
+      }
     }
   ]
 }

@@ -20,7 +20,7 @@
     },
     {
       "path": "cases/digestBlock.json",
-      "sha256": "cdd52affb435552f334291b3df8c4be5e79657c48ae50549eafe127c16cce7ca"
+      "sha256": "e9854dc0fc572d3b6f2f62aa0a641c610ed9bb3859c9ec10caff84ce87e467f3"
     },
     {
       "path": "cases/digestParse.json",
@@ -63,5 +63,5 @@
       "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
     }
   ],
-  "corpusSha256": "2194340c82d507ba4ef4909a14d01be62edb8ed131bd15c49b61e2cdb129e7ac"
+  "corpusSha256": "475db32a5c3192f18c11a6de392cbbfed3217133f596686ee806b9cdc0a1149d"
 }

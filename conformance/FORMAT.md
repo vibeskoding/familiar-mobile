@@ -229,7 +229,9 @@ Events: `{ role: "assistant", id, text }` (a reply; `text` may be any JSON value
 text, own }` (a prompt; `own` is true only for the boolean `true`: this client sent it by a click); `{ sent: { key, msg } }` (a click of
 this client is on its way; `msg` is the reply whose revision the user clicked); `{ seen: [{ key, rev }] }` (decisions marked Seen on this
 client; `rev` is the id of the reply, a row's `msg`). An event that is not an object or has none of these shapes is ignored. Timestamps
-are not part of a case.
+are not part of a case. Malformed inputs of this kind are outside the corpus (no case has one), and both runners treat them the same way:
+an argument that is not an array is an empty session; an event whose required strings are not strings (`id` of a reply, `key` and `msg` of
+`sent`, `key` and `rev` of a `seen` entry) is ignored, as is a `seen` entry that is not an object. Nothing throws.
 - A reply with items makes the latest revision of each of its keys. A revision that is still open when a later reply carries the same key
   becomes `superseded`; one that was answered stays answered, and the later one is open again.
 - A prompt answers at most one item, the LATEST revision of a key and only while it is open. A **question** by `{id}:` at the start of the

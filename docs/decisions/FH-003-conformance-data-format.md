@@ -138,4 +138,3 @@ class, heuristic duplicates, the `@` mention rule).
   `internal`, only validates and builds no tree, and `shared-core` may not depend on the adapter. Unicode properties come from generated tables
   (`conformance/tools/unicode-tables.js`), not from the platform, so the three runtimes agree. Linear time, O(depth) stack.
 - The `vsc` adapter marks the three suites **pending** until familiar-vscode maps them (`FAMILIAR_VSC_DIGEST` runs them).
-
