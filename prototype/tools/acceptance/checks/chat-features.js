@@ -333,13 +333,13 @@ module.exports = [
     chat('Fix flaky login test'), ['tap', '=More actions'], ['tap', 'Details'], ['see', 'claude 2.4.1'], ['notsee', 'newer than tested']]),
 
   // ---------------------------------------------------------------- OF7: one Deny / Allow once pair, no icons
-  C('OF7-1', A, 'Owner feedback 2026-12-22 #7: the permission card (inline and the detail pane): Deny and Allow once have the same height, font size, weight, line height and radius, and neither has an icon', [], ['SC-24', 'SC-15'], OF, [
+  C('OF7-1', A, 'Owner feedback 2026-12-22 #7: the permission card (inline and the detail pane): Deny and Allow once have the same height, font size, weight, line height and radius, neither has an icon, and each is as wide as its label plus padding and at most 3 times its label (no equal width, DEC-163)', [], ['SC-24', 'SC-15'], OF, [
     chat('Add rate limiter'),
     ['assert', 'the inline pair matches and has no icon', (Fam, a, X) => {
       const pair = document.querySelector('.fam-card .fam-decision'); if (!pair) return 'no pair';
       const b = Array.from(pair.querySelectorAll('button')); const cs = b.map((x) => getComputedStyle(x)); const r = b.map((x) => x.getBoundingClientRect());
       const same = (k) => cs[0][k] === cs[1][k];
-      return (b.length === 2 && /^Deny$/.test(b[0].innerText.trim()) && /^Allow once$/.test(b[1].innerText.trim()) && same('fontSize') && same('fontWeight') && same('lineHeight') && same('borderRadius') && Math.abs(r[0].height - r[1].height) < 0.5 && Math.abs(r[0].width - r[1].width) < 1 && b.every((x) => !x.querySelector('svg, .fam-icon'))) || JSON.stringify([cs[0].fontSize, cs[1].fontSize, cs[0].fontWeight, cs[1].fontWeight, r[0].height, r[1].height, r[0].width, r[1].width]);
+      return (b.length === 2 && /^Deny$/.test(b[0].innerText.trim()) && /^Allow once$/.test(b[1].innerText.trim()) && same('fontSize') && same('fontWeight') && same('lineHeight') && same('borderRadius') && Math.abs(r[0].height - r[1].height) < 0.5 && b.every((x) => { const g = document.createRange(); g.selectNodeContents(x); const tw = Math.max(...Array.from(g.getClientRects()).map((q) => q.width)); const c = getComputedStyle(x); const extra = x.getBoundingClientRect().width - tw - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - parseFloat(c.borderLeftWidth) - parseFloat(c.borderRightWidth); return extra <= 2 && x.getBoundingClientRect().width <= 3 * tw; }) && b.every((x) => !x.querySelector('svg, .fam-icon'))) || JSON.stringify([cs[0].fontSize, cs[1].fontSize, cs[0].fontWeight, cs[1].fontWeight, r[0].height, r[1].height, r[0].width, r[1].width]);
     }],
     ['do', 'open the detail pane', (Fam) => { Fam.router.setSupport('SC-24', { sessionId: 's02', cardId: 'k-perm-1' }); }],
     ['assert', 'the pane pair matches too (all card pairs on screen are equal)', (Fam) => {

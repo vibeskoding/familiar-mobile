@@ -48,7 +48,7 @@ module.exports = [
     ['assert', 'the elapsed time changed', (Fam, a, X) => { const w = document.querySelector('#fam-app .fam-tx-working'); return (!!w && w.textContent !== window.__w) || 'unchanged: ' + (w && w.textContent); }],
     ['see', '/vitest/']]),
   C('C-024-1', A, 'Compaction divider, subagent chip, unknown item, large item', ['US-024', 'US-020'], ['SC-15'], 'P', [
-    chat('Long investigation'), EARLIER('Large item (1.2 MiB)'), ['scrollto', 'Large item (1.2 MiB)'], EARLIER('Unsupported item: telemetry_note'), ['scrollto', 'Unsupported item: telemetry_note'], EARLIER('Ran an agent'), ['scrollto', 'Ran an agent'], ['tap', 'Ran an agent'], ['assert', 'the subagent row shows its name and 7 steps or tools', (Fam, a, X) => (/Subagent/.test(X.text()) && /7 (steps|tools)/.test(X.text())) || 'no Subagent / 7 tools row'], EARLIER('Earlier messages were summarised'), ['scrollto', 'Earlier messages were summarised']]),
+    chat('Long investigation'), EARLIER('Large item (1.2 MiB)'), ['scrollto', 'Large item (1.2 MiB)'], EARLIER('Ran an agent'), ['notsee', 'Unsupported item'], ['notsee', 'telemetry_note'], ['scrollto', 'Ran an agent'], ['tap', 'Ran an agent'], ['assert', 'the subagent row shows its name and 7 steps or tools', (Fam, a, X) => (/Subagent/.test(X.text()) && /7 (steps|tools)/.test(X.text())) || 'no Subagent / 7 tools row'], EARLIER('Earlier messages were summarised'), ['scrollto', 'Earlier messages were summarised']]),
   C('C-027-1', A, 'Send: Sending then Sent; on-screen Enter is a newline', ['US-027'], ['SC-15'], 'CORE', [
     chat('Sketch onboarding copy'), ['type', 'field:Message', 'Draft the empty state'], ['tap', 'Send'], ['see', 'Sending'], ['adv', 500], ['see', 'Sent'], ['see', 'Draft the empty state']]),
   C('C-027-2', A, 'Hardware Enter sends, Shift+Enter is a newline', ['US-027', 'US-126'], ['SC-15'], 'P', [
@@ -192,14 +192,14 @@ module.exports = [
   C('C-053-1', A, 'Messages typed at the computer carry a from computer tag', ['US-053'], ['SC-15'], 'P', [chat('Update README badges'), ['scrollto', 'from computer']]),
   C('C-025-1', A, 'Chat image thumbnail opens the image viewer', ['US-025', 'US-063'], ['SC-15', 'SC-69'], 'N', [
     chat('Update README badges'), ['scrollto', 'badges-preview.png'], ['tap', 'badges-preview.png'], ['see', 'PNG']]),
-  C('C-103-1', A, 'Attach a photo: picker, upload with progress and Cancel, path added to the message; DEC-150: no size refusal, a 24 MiB photo is offered and uploaded', ['US-103'], ['SC-72'], 'P', [
+  C('C-103-1', A, 'Attach a photo: picker, upload with progress and Cancel, token [Image #N] added to the message with a chip (US-190); DEC-150: no size refusal, a 24 MiB photo is offered and uploaded', ['US-103'], ['SC-72'], 'P', [
     chat('Fix flaky login test'), ['tap', 'Add to message'], ['tap', 'Attach photo'], ['notsee', 'too large'], ['notsee', 'limit 20 MiB'],
     ['assert', 'the 24 MiB photo is enabled (TN: not refused)', (Fam, a, X) => { const e = X.find('whiteboard_scan.png'); return (!!e && !e.disabled) || 'disabled or missing'; }],
     ['tap', 'whiteboard_scan.png'], ['adv', 500], ['see', '/Uploading whiteboard_scan.png . \\d+ %/'], V('Cancel'),
     ['tap', 'Cancel'], ['see', 'IMG_0042.jpg'], COMPOSER_HAS('Cancel adds nothing to the message', '^$'),
-    ['tap', 'whiteboard_scan.png'], ['adv', 3000], COMPOSER_HAS('the upload path is added to the message', '/\\.cache/familiar/uploads/whiteboard_scan.png')]),
-  C('C-103-2', A, 'Attach a small photo: the upload ends by itself and the path is added', ['US-103'], ['SC-72'], 'P', [
-    chat('Fix flaky login test'), ['tap', 'Add to message'], ['tap', 'Attach photo'], ['tap', 'IMG_0042.jpg'], ['adv', 1000], COMPOSER_HAS('the upload path is added to the message', '/\\.cache/familiar/uploads/IMG_0042.jpg')]),
+    ['tap', 'whiteboard_scan.png'], ['adv', 3000], COMPOSER_HAS('the token of the photo is added to the message (US-190)', '^\\[Image #1\\]'), ['see', '[Image #1] whiteboard_scan.png']]),
+  C('C-103-2', A, 'Attach a small photo: the upload ends by itself and the token is added (US-190)', ['US-103'], ['SC-72'], 'P', [
+    chat('Fix flaky login test'), ['tap', 'Add to message'], ['tap', 'Attach photo'], ['tap', 'IMG_0042.jpg'], ['adv', 1000], COMPOSER_HAS('the token of the photo is added to the message (US-190)', '^\\[Image #1\\]'), ['see', '[Image #1] IMG_0042.jpg']]),
   C('C-137-1', A, 'Terminal beside the chat from 1200 dp; it replaces the chat below that, and always in book and tabletop (US-133.1)', ['US-137'], ['SC-16', 'SC-15'], 'CORE', [
     chat('Fix flaky login test'), ['tap', 'Terminal (Ctrl+'], ['adv', 1500], ['see', 'esc to interrupt'], F('Message', { when: 'large' })]),
   C('C-138-1', A, 'Drag a file from the Files pane into the prompt inserts @path', ['US-138'], ['SC-29', 'SC-15'], 'P', [

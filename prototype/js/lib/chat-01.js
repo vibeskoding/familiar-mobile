@@ -22,6 +22,7 @@
  *       openFile({path, line, sessionId, source}),   // file path tap or diff file-name tap -> SC-31 at the line
  *                                                    //   source: 'path' | 'diff' | 'tool'
  *       openImage(entry),                            // image thumbnail tap -> SC-69
+ *       openChatImage({sessionId, entryId, n}),               // a sent bubble's image tile -> SC-69 (US-190)
  *       openLink(url),                               // already validated http(s)/mailto URL
  *       openSession(sessionId),                      // "Rewound" row link
  *       openLarge(entry),                            // "Open" on a large item
@@ -644,8 +645,10 @@
 
   // Pure: entries -> display items. Every run of consecutive tool calls and agents becomes one {kind:'steps'} item
   // keyed `grp:<firstId>` (S1/S5); a lone call is a group of one.
-  function groupSteps(entries) {
+  function groupSteps(rawEntries) {
     const shell = Fam.lib.system && Fam.lib.system.shellMode;
+    const allow = Fam.lib.system && Fam.lib.system.transcriptAllow;
+    const entries = allow ? allow.project(rawEntries) : rawEntries;
     const items = [];
     let run = [];
     const flushRun = () => {
@@ -924,7 +927,7 @@
   // ===== Environment, defaults, small DOM helpers ===============================================================
   const FILE_ROUTE_QUERY = '?mode=preview';
   const COPIED_ANNOUNCE = 'Copied';
-  const SYSTEM_ICON = { info: 'info', attached: 'device-mobile', stopped: 'circle-slash', rewound: 'history', 'folder-added': 'new-folder' };
+  const SYSTEM_ICON = { moved: 'sync', cd: 'folder', note: 'info', info: 'info', attached: 'device-mobile', stopped: 'circle-slash', rewound: 'history', 'folder-added': 'new-folder' };
   const SEND_STATES = {
     sending: { icon: 'loading~spin', text: 'Sending' },
     queued: { icon: 'watch', text: 'Queued' },
@@ -949,6 +952,7 @@
       Fam.router.go('#/file/' + p.sessionId + '/' + Fam.b64.encode(p.path) + FILE_ROUTE_QUERY + line);
     },
     openImage() { toast('The image viewer opens here'); },
+    openChatImage() { toast('The image viewer opens here'); },
     openLink(url) { toast('Opens in the browser: ' + url); },
     messageMenu() { toast('Rewind, fork, edit and copy open here'); },
     openWorkflow(p) { if (Fam.ui && Fam.ui.open) Fam.ui.open('SC-98', p); },
@@ -1330,13 +1334,13 @@
 
   function mentionNodes(text, env) {
     const out = [];
-    const re = /(^|\s)@(\S+)/g;
+    const re = /(^|\s)@(?:"([^"\n]+)"|(\S+))/g; // @"path with spaces" (US-031.2) or @path
     let last = 0;
     let m = re.exec(text);
     while (m) {
       const start = m.index + m[1].length;
-      out.push(Fam.text.safe(text.slice(last, start + 1)), pathButton(m[2], env));
-      last = start + m[2].length + 1;
+      out.push(Fam.text.safe(text.slice(last, start + 1)), pathButton(m[2] !== undefined ? m[2] : m[3], env));
+      last = m.index + m[0].length;
       m = re.exec(text);
     }
     out.push(Fam.text.safe(text.slice(last)));
@@ -1347,6 +1351,18 @@
     ? h('div', { class: 'fam-tx-chips' }, entry.attachments.map((a, i) => h('span', { class: 'fam-tx-chip' }, Fam.icons.file(str(a.name || 'image.png'), { size: CHIP_ICON_SIZE }), Fam.text.safe(str(a.label || a.name || 'Image ' + (i + 1))))))
     : null);
 
+  // H-04 (US-190): a sent image is a 56 dp thumbnail and its file name; a tap opens the viewer. A token without a known picture draws nothing.
+  function imageTiles(entry, env) {
+    const images = Fam.lib.system && Fam.lib.system.images;
+    const items = images ? images.tiles(entry) : [];
+    if (!items.length) return null;
+    return h('div', { class: 'fam-tx-imgtiles' }, items.map((item) => h('button', {
+      type: 'button', class: 'fam-tx-imgtile', aria: { label: 'Open image ' + Fam.text.safe(item.name) + ', ' + images.tokenOf(item.n) },
+      on: { click: () => env.handlers.openChatImage({ sessionId: env.sessionId, entryId: entry.id, n: item.n }) },
+    }, h('img', { class: 'fam-tx-imgtile__thumb', src: images.thumbSrc(item), alt: '', width: 56, height: 56 }),
+    h('span', { class: 'fam-tx-imgtile__name' }, Fam.text.safe(item.name)))));
+  }
+
   // Right-aligned bubble (attachment chips inside, above the text), a muted undo button on its left that opens the
   // rewind/fork/edit/copy menu (handlers.messageMenu), and the time, tag and send state below the bubble.
   function renderUser(entry, env) {
@@ -1354,7 +1370,7 @@
       type: 'button', class: 'fam-tx-undo', aria: { label: 'Message actions', haspopup: 'menu' },
       on: { click: (ev) => env.handlers.messageMenu(entry, ev.currentTarget) },
     }, Fam.icon('discard'));
-    const bubble = h('div', { class: 'fam-tx-bubble' }, sr('You: '), attachmentChips(entry), mentionNodes(str(entry.text), env));
+    const bubble = h('div', { class: 'fam-tx-bubble' }, sr('You: '), attachmentChips(entry), imageTiles(entry, env), mentionNodes(Fam.lib.system.images.parse(entry).text, env));
     const meta = h('div', { class: 'fam-tx-meta' },
       entry.rewound ? h('span', { class: 'fam-tx-tag' }, Fam.icon('history'), 'Rewound') : null,
       entry.fromComputer ? h('span', { class: 'fam-tx-tag' }, Fam.icon('remote'), 'from computer') : null,
@@ -1414,6 +1430,12 @@
     return labelled('Output', node);
   }
 
+  // H-03 (US-189): a hidden-tag block of a tool result is never deleted; it stays reachable, collapsed, under its row.
+  const systemNote = (text, env, key) => collapsible(env, key, {
+    cls: 'fam-tx-note', lead: [Fam.icon('info', { size: CHIP_ICON_SIZE }), h('span', null, 'System note')], label: 'System note', toggleCls: 'fam-tx-notebtn',
+    build: () => h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0' }, Fam.text.safe(text)),
+  });
+
   const monoText = (text) => h('code', { class: 'fam-tx-ic fam-tx-wrapmono' }, Fam.text.safe(str(text)));
 
   // The verbatim input of a call, as labelled fields (labels are read by screen readers only).
@@ -1441,7 +1463,10 @@
     const kids = inputFields(entry, env, key);
     const diff = isDiffTool(entry) ? diffTextOf(entry) : '';
     if (diff) kids.push(renderDiff(diff, { path: toolInput(entry).path, hidePath: true, env, key: key + ':diff', allowSplit: env.splitDiff, split: env.splitDiff, maxLines: TOOL_OUTPUT_MAX_LINES }));
-    if (entry.output && !(isDiffTool(entry) && RE_COUNTS.test(entry.output))) kids.push(outputField(entry, env, key));
+    const split = Fam.lib.system.transcriptAllow.splitHidden(entry.output);
+    const shown = split.notes.length ? Object.assign({}, entry, { output: split.text }) : entry;
+    if (shown.output && !(isDiffTool(entry) && RE_COUNTS.test(shown.output))) kids.push(outputField(shown, env, key));
+    split.notes.forEach((note, i) => kids.push(systemNote(note, env, key + ':note' + i)));
     if (typeof entry.exitCode === 'number' && entry.exitCode !== 0) kids.push(h('div', { class: 'fam-tx-exit' }, 'Exit code ' + entry.exitCode));
     return kids.length ? h('div', { class: 'fam-tx-tdetail' }, kids) : null;
   }
@@ -1664,6 +1689,9 @@
     });
   }
 
+  // H-03 (US-188): a user or assistant record that cannot be read is one "Unsupported item" row (never collapsed with its neighbours).
+  const renderUnsupported = () => h('div', { class: 'fam-tx-system fam-tx-unknown', dataset: { kind: 'unsupported' } }, Fam.icon('question'), h('span', null, 'Unsupported item'));
+
   const renderUnknown = (entry) => h('div', { class: 'fam-tx-system fam-tx-unknown' }, Fam.icon('question'),
     h('span', null, 'Unsupported item: ' + Fam.text.safe(Fam.text.truncate(str(entry.recordType || entry.rawType || entry.type), UNKNOWN_TYPE_MAX_CHARS))));
 
@@ -1729,6 +1757,7 @@
       case 'large': return renderLarge(entry, env);
       case 'card': return renderCardSlot(entry, env);
       case 'workflow': return renderWorkflow(entry, env);
+      case 'unsupported': return renderUnsupported();
       default: return renderUnknown(entry);
     }
   }

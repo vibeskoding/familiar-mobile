@@ -1,1 +1,4 @@
 /* Lib styles system-19, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-19: the row of hidden records (H-03). Muted like every system row; nothing to tap. */
+.fam-tx-note .fam-tx-notebtn { display: inline-flex; align-items: center; gap: var(--fam-space-2); min-height: var(--fam-touch); background: none; border: 0; color: var(--fam-fg-muted); font-size: var(--fam-text-sm); cursor: pointer; }
+.fam-tx-system[data-kind="note"] { flex-wrap: nowrap; }

@@ -67,6 +67,16 @@
   // ---- Pure helpers (no DOM) ---------------------------------------------------------------------------------------
 
   /** Normalise line breaks to \n and drop control and bidi override characters. O(n). */
+  /**
+   * The `@` mention of a path (US-031.2, H-16): `@path`; a path with a space or tab is `@"path"` (the CLI reads it as one mention); a path that
+   * contains a double quote cannot be quoted, so it goes as the plain absolute path (`cwd` + `/` + path unless it is absolute already).
+   */
+  function mentionToken(path, cwd) {
+    const p = String(path);
+    if (p.indexOf('"') >= 0) return '@' + (p.charAt(0) === '/' || !cwd ? p : cwd.replace(/\/+$/, '') + '/' + p);
+    return /\s/.test(p) ? '@"' + p + '"' : '@' + p;
+  }
+
   function sanitize(text) {
     return String(text).replace(LINE_BREAK_RE, '\n').replace(CONTROL_RE, '');
   }
@@ -285,7 +295,7 @@
   }
 
   /** Text edits of the message field. Every edit goes through replaceRange so the draft and controls stay in sync. */
-  function createFieldEditor(field, onChange) {
+  function createFieldEditor(field, onChange, cwdOf) {
     function stripControlCharacters() {
       const raw = field.value;
       const clean = sanitize(raw);
@@ -310,7 +320,7 @@
     }
 
     function insertMention(path, triggerIndex) {
-      const token = '@' + sanitize(path) + ' ';
+      const token = mentionToken(sanitize(path), cwdOf()) + ' ';
       if (triggerIndex !== null && field.value[triggerIndex] === '@') replaceRange(triggerIndex, triggerIndex + 1, token);
       else insertAtCaret(token);
     }
@@ -418,7 +428,7 @@
     const scope = Fam.createScope();
     const view = buildView(opts);
     const { root, field } = view;
-    const state = { mode: 'normal', shell: false, shellRefusal: '', lastValue: '', picking: false, wasWorking: false, clockKey: null, layoutQueued: false };
+    const state = { mode: 'normal', shell: false, shellRefusal: '', lastValue: '', picking: false, wasWorking: false, clockKey: null, layoutQueued: false, shownImages: 0 };
     const paths = { draft: 'ui.drafts.' + sessionId, queue: 'ui.queue.' + sessionId, meta: 'ui.composer.' + sessionId, context: 'ui.context.' + sessionId, shell: 'ui.shell.' + sessionId };
     const shellLib = () => Fam.lib.system.shellMode;
 
@@ -431,6 +441,7 @@
     const isCompacting = () => Fam.lib.chat.turns.isCompacting(sessionId);
     const messageText = () => sanitize(field.value).trim();
     const attachments = () => Fam.store.get(paths.context) || [];
+    const images = () => Fam.lib.system.images;
     const hardwareKeyboard = () => Fam.store.get('ui.hardwareKeyboard') === true;
     const enterSends = () => {
       const setting = Fam.store.get('settings.enterSends');
@@ -496,10 +507,11 @@
     function commitField() {
       state.lastValue = field.value;
       Fam.store.set(paths.draft, field.value);
+      if (images().pending(sessionId, field.value).length !== state.shownImages) renderContext();
       syncControls();
     }
 
-    const editor = createFieldEditor(field, commitField);
+    const editor = createFieldEditor(field, commitField, () => (sessionOf(sessionId) || {}).cwd);
 
     /** Shell state (system-16). Entering is refused where Send is refused (read-only, offline); a waiting card still lets the command be typed, not sent. */
     function enterShell() {
@@ -565,12 +577,16 @@
       else field.focus();
     }
 
-    /** SC-72: "its path is added to your message" (SPEC), so the upload path goes into the text as a mention. */
+    /** SC-72 (US-190, H-04): the photo becomes the token `[Image #N]` in the text and a chip with its thumbnail; there is no cap on the number or the size. */
     async function openAttach() {
       const result = await pick('SC-72', root);
       if (scope.disposed) return;
-      if (result && result.path) editor.insertMention(result.path, null);
-      else field.focus();
+      if (result && result.photo) {
+        const image = images().attach(sessionId, Object.assign({}, result.photo, { path: result.path }));
+        editor.insertAtCaret(image.token + ' ');
+        renderContext();
+      }
+      field.focus();
     }
 
     async function attachProjectFile() {
@@ -631,6 +647,8 @@
     // -- context chips (attachments) and the mode button
     function renderContext() {
       const items = attachments();
+      const shots = images().pending(sessionId, field.value);
+      state.shownImages = shots.length;
       Fam.clear(view.context);
       items.forEach((item) => {
         view.context.append(Fam.ui.chip({
@@ -638,8 +656,14 @@
           onRemove: () => Fam.store.removeById(paths.context, item.id),
         }));
       });
-      view.context.append(h('span', { class: 'chat02-ctxcount' }, items.length + ' attached'));
-      view.context.hidden = items.length === 0;
+      shots.forEach((shot) => view.context.append(h('span', { class: 'chat02-imgchip' },
+        h('img', { class: 'chat02-imgchip__thumb', src: images().thumbSrc(shot), alt: '', width: 32, height: 32 }),
+        h('span', { class: 'chat02-imgchip__label' }, images().tokenOf(shot.n) + ' ' + Fam.text.safe(shot.name)),
+        h('button', { type: 'button', class: 'chat02-imgchip__remove', aria: { label: 'Remove ' + images().tokenOf(shot.n) },
+          on: { click: () => { field.value = images().remove(sessionId, shot.n, field.value); commitField(); renderContext(); field.focus(); } } }, Fam.icon('close', { size: 12 })))));
+      const count = items.length + shots.length;
+      view.context.append(h('span', { class: 'chat02-ctxcount' }, count + ' attached'));
+      view.context.hidden = count === 0;
     }
 
     const labelsShown = () => Fam.layout.get().width >= Fam.config.breakpoints.expanded;
@@ -849,7 +873,7 @@
     }
 
     // -- actions
-    const withAttachments = (text) => [text].concat(attachments().map((a) => '@' + a.path)).join('\n');
+    const withAttachments = (text) => [text].concat(attachments().map((a) => mentionToken(a.path, (sessionOf(sessionId) || {}).cwd))).join('\n');
 
     /** Exactly /exit or /quit detaches (DEC-150, US-175): the session keeps running, nothing is sent or queued, a system row says so. */
     function detach() {
@@ -872,7 +896,7 @@
         openSideQuestion(side.question);
         return;
       }
-      const text = withAttachments(messageText());
+      const text = images().compose(sessionId, withAttachments(messageText()));
       field.value = '';
       Fam.store.set(paths.context, []);
       commitField();
@@ -1144,6 +1168,7 @@
 
   Fam.lib.chat.composer = {
     mount,
+    mentionToken,
     DRAG_MIME,
     modeClass,
     modeIcon,

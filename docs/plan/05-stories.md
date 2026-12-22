@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-158; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-163; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -83,7 +83,7 @@ heights 400 dp and the device default.
 **Rules:**
 - (a) Layout follows the window size class, never the device type (LS-01).
 - (b) No letterboxing, and no orientation or resizability lock (LS-02).
-- (c) Chat and forms are capped at 720 dp wide and bottom sheets at 640 dp, centred. Buttons are never full width (LS-03).
+- (c) Chat and forms are capped at 720 dp wide and bottom sheets at 640 dp, centred. Buttons are never full width and are as wide as their label plus padding (LS-03, DEC-163).
 - (d) Navigation: the Sessions list is a permanent 320 dp sidebar from 840 dp (collapsible to a 64 dp icon rail with Ctrl+B)
   and the home screen below 840 dp, where it opens as a modal drawer inside a session by an edge swipe. There is no
   bottom bar and no rail of destinations at any width or height; Computers and Settings sit in the list header or its ⋮
@@ -641,9 +641,11 @@ Out of scope: stopping a single agent, agent transcripts and background tasks (U
 - US-024.2 Given sidechain (subagent) records, then each subagent is one row in its turn: agent type, task in one line,
   tool count, elapsed time, tokens when the record has them, and a state dot; a tap opens the agents panel at that agent's
   drill-down (formerly Later, now in scope by DEC-78).
-- US-024.3 Given an unknown record type or field, then it shows as "Unsupported item" with its type name, and no
-  exception occurs (corpus with 20 synthetic unknown shapes).
-- US-024.4 Given a `/cd` that moved the transcript, then the chat follows the new path from `agents --json` with no gap.
+- US-024.3 Given an unknown record type or field, then it draws no row and no exception occurs (corpus with 20
+  synthetic unknown shapes); a user or assistant record that cannot be read is one "Unsupported item" row (US-188,
+  DEC-159).
+- US-024.4 Given a `/cd` that moved the transcript, then the chat follows the new path from `agents --json` with no gap
+  (the screen, the row "Now in {folder}" and the offline case are US-191).
 - US-024.5 Given the agents panel (SC-85, opened from the agents chip, the working line's › or the command menu row
   "Agents"), then it is a centred modal (DEC-94, DEC-97; in tabletop it may fill the lower half below the composer,
   US-130.2) with one scroller: a header "N agents · M running", then the main session row and its subagents as a tree
@@ -850,7 +852,9 @@ Out of scope: attachments (US-103, M3).
   pinned filter, one-line 32 dp rows, 40 dp on touch, file-type icons; DEC-94) lists the session folder's recent files
   first and fuzzy-matches as I type; "No file matches" shows when nothing matches.
 - US-031.2 Given a selection, then the relative path is inserted as text after `@`; a path with spaces is inserted quoted
-  as the CLI expects.
+  as the CLI expects (`@"my docs/a b.txt"`); a path that contains a double quote has no quoting and is inserted as the plain
+  absolute path (familiar-vscode D-13, H-16; U: plain, space, tab, quote, already absolute, no folder; the bubble draws a
+  quoted mention as one path).
 - US-031.3 Given a project with 100,000 files, then the first results show within 1 s on LAN and the search can be
   cancelled (I).
 - US-031.4 Given a credential deny-list path (SR-19), then it never appears in the results.
@@ -1000,7 +1004,7 @@ As the owner, I want dialogs the app cannot show as cards to say so, so that I g
 Out of scope: imitating TUI dialogs.
 - US-039.1 Given `agents --json` reports a session as blocked and no hook event for it arrives within 10 s (Proposal
   P-05), then the chat shows "This needs the terminal" with Open Terminal. Cases: a network prompt, an MCP elicitation or
-  a trust dialog → the card shows (TP). A permission event arriving 6 s late → no terminal card; the permission card shows
+  a trust dialog → the card shows (TP), named for the step when it is one of the gates of US-192. A permission event arriving 6 s late → no terminal card; the permission card shows
   (TN). A blocked state that clears within 10 s → no card (FP guard) (I with the injected clock).
 - CAC: A11Y.
 
@@ -1096,7 +1100,7 @@ As the owner, I want the app to show me the real trust dialog in the terminal, s
 code without my decision.
 Out of scope: auto-answering any dialog.
 - US-043.1 Given a first session in an untrusted folder, then a sheet explains trust, and the Terminal opens on the real
-  dialog.
+  dialog; a session already waiting on it shows the card "Workspace trust is waiting on the computer" (US-192).
 - US-043.2 Given I accept in the terminal, then the app returns to Chat within 2 s. Given I decline, then the project
   shows "Nothing started".
 - US-043.3 Given a repository with a `.claude/settings.json` hook that writes a canary, then the canary is absent until I
@@ -2342,7 +2346,8 @@ Out of scope: launching a session with bypass allowed that was not allowed at th
 M2 | M | UX-41, RD-22 | SR-24 | US-020, US-063 | U, C, D
 As the owner, I want screenshots in the conversation shown as thumbnails, so that I see what the agent saw.
 Out of scope: attaching images (US-103, M3); zoom (US-117, M3).
-- US-025.1 Given an image entry, then a thumbnail decoded to screen width shows; a tap opens it full screen.
+- US-025.1 Given an image entry, then a thumbnail decoded to screen width shows; a tap opens it full screen. The images
+  of a user message are tiles with a 56 dp thumbnail and the name (US-190).
 - US-025.2 Given an image over 50 MP or a truncated image, then "Image too large" or "Cannot show image" shows, and PSS
   stays within NFR-R1.
 - CAC: A11Y (each image has a text label), BUDGET.
@@ -3248,6 +3253,87 @@ Out of scope: a Resume action on the row; changing what a mode does (US-102).
   changes, and modes that ask (Ask before edits, Edit automatically, Plan mode) show none (C, TN). VS Code also lists the accept-edits mode as prompt-less; mobile's own text for it says commands still ask, so it shows no line (DEC-157, open).
 - CAC: A11Y, STATES, TEXT.
 
+### US-188 Draw only what the transcript means, and count what it cannot draw
+M2 | M | VS Code parity H-03 (R-56, `feat/panel-polish`), DEC-159, P7 | SR-21 | US-020, US-024, TE-196 | U, C
+As the owner, I want the chat to show only the records that are part of the conversation, so that bookkeeping the CLI writes for itself never clutters it and a new CLI version never adds rows I cannot read.
+Out of scope: showing bookkeeping in a debug view; changing how a failure is drawn (US-157).
+- US-188.1 Given a transcript, then only user, assistant and compaction-boundary records are drawn (with the tool, agent, thinking, diff and image rows that belong to them). Every other record type (titles, file snapshots,
+  queue operations, API requests, cost state, hooks, modes, links, and any type a later CLI adds) draws **no row**, with or without a message field, and a sidechain record is never drawn (U: the 20 synthetic unknown shapes of
+  US-024.3 give 0 rows and no exception; TN: a user record is never skipped for looking like bookkeeping).
+- US-188.2 Given a user or assistant record whose content cannot be read, then it is **one muted "Unsupported item" row each**, never collapsed with its neighbours and never counted into a run; a run of skipped bookkeeping records
+  may stay collapsed (the prototype draws nothing for them) (C: three in a row give three rows, skipped records between them change nothing; TN: a failure row (US-157) is never hidden).
+- US-188.3 Given an assistant record, then its **first block** decides: text, thinking, redacted_thinking, tool_use, server_tool_use and mcp_tool_use are known; any other first-block type is "Unsupported item"; a record with no
+  block is skipped (U: each of the six, an image or document first, a known first block with an unknown second one, no block). A meta user record whose text is `[Image: source: <path>]` is not drawn.
+- US-188.4 Given the rule, then it is one function of the shared corpus, so both products draw the same rows from the same file (the corpus proposal is TE-196; the prototype shows it in the session "Explore caching"). These rules
+  are the ones familiar-vscode sent on 2026-12-22 (CONVERSATION_TYPES, assistantKind).
+- CAC: A11Y (the row is read as plain text), STATES, TEXT.
+
+### US-189 Never show text the CLI injected, and keep what a tool result hid
+M2 | S | VS Code parity H-03 (R-57, `feat/panel-polish`), DEC-159, P7 | SR-21 | US-188, TE-196 | U, C
+As the owner, I want text the CLI put into my turns to be cleaned up, so that I see my own words and a short line for what the CLI did, and I can still read a hidden note when I want to.
+Out of scope: editing or deleting a hidden block; HTML rendering of any of it (the text stays inert).
+- US-189.1 Given a prompt that holds a system reminder, a local-command caveat or editor-context blocks, then those blocks are cut from the bubble; a prompt that held nothing else draws no row (C, U).
+- US-189.2 Given a task notification, a slash-command record or a local command's output, then each is **one compact muted line**: "Background task: {summary}", "Ran /cmd args", and the first line of the output with " …" when it
+  has more (C: the three; U: a very long summary is clipped at 160 characters with an ellipsis, and the full text stays one tap away in the computer's session, not here).
+- US-189.3 Given a tool result that contains a hidden-tag block, then the block is never deleted: it leaves the output and stays under the row as a collapsed **System note** (a 48 dp toggle) that shows it whole as inert text
+  (C; TN: a result without one has no such row).
+- US-189.4 Given text that only names a tag, an unclosed tag, or a block outside the fixed tag list, then it stays exactly as written (U: false-positive guard).
+- CAC: A11Y, TEXT.
+
+### US-190 See and open the images of a message, and attach them with a token
+M2 | M | VS Code parity H-04 (R-46, `fix/image-preview`, `fix/image-viewer`), DEC-160, DEC-150, P7 | SR-24 | US-025, US-103, US-117, TE-197 | U, C, I
+As the owner, I want a sent image shown as a small picture with its name and opened full screen with a tap, and an image I attach to show as a token in my text, so that I know which picture a sentence is about.
+Out of scope: editing images; pasting from the clipboard (the system photo picker is the way in, US-103).
+- US-190.0 Given a message with pictures, then it is **one user record** whose content is the image blocks first, then the text; the tokens `[Image #N]` mean picture N, numbered from 1 (the image blocks, else the trailing `@path`
+  lines in order); the bubble drops the trailing image `@path` lines and the `<pasted_content ...>` wrapper lines, and the transcript itself is unchanged; a meta user record `[Image: source: <path>]` is not drawn (U, C).
+- US-190.1 Given a sent message with the token `[Image #N]` whose image is known, then the bubble shows a tile above the text: a **56 dp thumbnail and the file name** (one line, ellipsis), at least 48 dp tall, one tile per
+  number, in order of appearance; a token whose image is not known, or whose file is missing on the computer, draws **no tile** and stays in the text (C at 360 and 1,200 dp; TN: the missing one).
+- US-190.2 Given a tap on a tile, then the image opens full screen in the viewer of US-063 (the title is the file name; pinch zoom to 8× from US-117; Back closes it and returns to the same place); "Mention in chat" is not
+  offered for it (C).
+- US-190.3 Given Attach photo in the composer, then the photo puts `[Image #N]` at the caret (N counts in the draft from 1 and is not reused inside it, also after a removal) and a **chip with a 32 dp thumbnail** shows above the
+  box with "[Image #N] name" and a 48 dp remove button that removes the chip and the token; deleting the token by hand drops the chip; a chip never exists without its token (C; U for the counting).
+- US-190.4 Given any number of images of any size (DEC-150), then none is refused and each gets its token; a huge image is decoded for its thumbnail in tiles, never whole (I: 12 images including 24 MiB; PSS within NFR-R1).
+- US-190.5 Given Send, then the tokens are renumbered 1.. by first appearance and the app **appends one trailing line per picture, `@path` or `@"path with space"`** (the upload path of US-103.1); the CLI reads the lines, the
+  bubble draws its tiles from the record (TE-197; U: renumbering, the quoting, a token with no image left alone). A message taken mid-turn is recorded by the CLI as `attachment` / `queued_command`; its shape with pictures is
+  **not verified** (IS-12).
+- CAC: A11Y (the tile and chip have names and the token is part of them), ADAPTIVE, COMPACT, STATES, TEXT.
+
+### US-191 Follow the session when it is cleared or moved
+M2 | M | VS Code parity H-05 (R-09, `fix/e9-a`), DEC-161, P7 | — | US-024.4, US-099, US-141, TE-198 | I, C
+As the owner, I want the screen I am looking at to follow a session that the computer cleared or moved, so that I never keep reading a dead transcript.
+Out of scope: showing the earlier conversation of a cleared session (it stays on the computer); moving a session by hand (US-099).
+- US-191.1 Given `/clear` run at the computer or from the phone, then the open screen **stays** (same route, same sidebar row and place), the session continues with its new id, and its transcript starts with one muted row
+  **"Moved to the new session"**; the draft, the queued messages and the attachments of the box are kept (I with the fake host; C).
+- US-191.2 Given `/cd` run at the computer or from the phone, then the same session lists under the new folder: the open screen shows one muted row **"Now in {folder}"** (the last path segment), the subtitle and Details
+  follow, and the sidebar row moves to the group of that folder (a folder no project has is added as a project) (C, I).
+- US-191.3 Given the computer cannot be reached when either happens, then nothing is shown and nothing is guessed; at the next connection the change is applied once (two of the same kind count once) (I: offline, then
+  reconnect; TN: no row while offline).
+- US-191.4 Given another session, then it is not touched (TN), and each row is announced once, politely.
+- CAC: A11Y, STATES.
+
+### US-192 Name the step when a session waits for the terminal before it starts
+M2 | M | VS Code parity H-07 (N-01, `feat/e5b-hook`; owner orders O-2 and O-3 of familiar-vscode), DEC-162, P7 | SR-17 | US-039, US-043, US-041, TE-199 | I, C, S
+As the owner, I want a session that is stuck before it starts, or a page open on the computer, to say what it is, so that I know why nothing moves and go to the terminal with one tap.
+Out of scope: answering any prompt from the phone (pending the owner, DEC-162); sending a key; the install flow (US-013).
+- US-192.1 Given a gate that exists before a session does (workspace trust, first-run setup, a custom API key, sign-in), then the needs-terminal card is **named for the step**: "Workspace trust is waiting on the computer"
+  with the folder, "First-run setup is waiting on the computer", "The API key question is waiting on the computer" (never shows or reads the key), "Sign-in is waiting on the computer" (never handles sign-in) (C: the four).
+- US-192.2 Given such a card, then it has only **Open Terminal** and **Details**: Open Terminal opens the terminal view of that session; Details lists the step, the folder or page, "Nothing is sent from this phone for this
+  step." and why; no other button, no field (C; S: the app sends 0 keys for a gate).
+- US-192.3 Given an interactive page open on the computer (for example `/config`), then the card shows a **read-only copy** of its lines as plain monospace text that scrolls inside itself, with Open Terminal and Details and no
+  Close (C; U: markup and bidi characters in a line stay inert text). The copy comes from the terminal view when it already renders the page (spike, IS-12).
+- US-192.4 Given an ordinary needs-terminal card (US-039), then it is unchanged (TN).
+- US-192.5 **Owner decision pending (DEC-162): "Answer here" and the mirror's "Close".** Not built, not drawn. Options: A never; B recognised prompts only, by an explicit button that shows the real folder or server and asks the
+  biometric, one key from a closed table; C any prompt. Recommendation B. Until the owner decides, this story ships without it.
+- CAC: A11Y, STATES, TEXT.
+
+### US-193 See the git branch of a session
+M2 | S | VS Code parity H-14 (R-30, `feat/header-dir-git`), DEC-159, P7 | — | US-055, US-155, TE-200 | C
+As the owner, I want to see which branch a session works on, so that I do not mix up two sessions of one project.
+Out of scope: the pull-request chip (it needs `gh` on the computer); switching branches.
+- US-193.1 Given a session in a git repository whose branch is known, then Session ⋮ › Details has a **Branch** row after Folder, and from 600 dp the subtitle adds " · {branch}" (C at 599 and 600 dp).
+- US-193.2 Given a folder that is not a repository, a detached head or an unknown branch, then no Branch row and no subtitle part show, and the words "null" and "undefined" appear nowhere (TN).
+- CAC: A11Y, COMPACT, TEXT.
+
 ## E-24 Prompt attachments (M3)
 
 ### US-103 Attach a photo, screenshot or file to a prompt
@@ -3257,12 +3343,14 @@ see.
 Out of scope: uploading into the project folder.
 - US-103.0 Given the composer's `+` menu (Attach file, Attach photo, Mention @) or the command menu's Context › Attach
   file, then Attach photo opens the system photo picker and Attach file the system document picker; the picked item
-  shows as a chip on top of the composer box (a thumbnail for images, else the name) with its size, and after sending
+  shows as a chip on top of the composer box (a thumbnail for images, else the name) with its size; an image also puts
+  the token `[Image #N]` in the text (US-190.3), and after sending
   the chip sits inside the user bubble above the text (C). Files follow the same path, modes, name and size rules as
   images below.
 - US-103.1 Given an image picked with the system photo picker (no storage permission, SR-38), when I send, then it is
   uploaded over SFTP to `${XDG_CACHE_HOME:-~/.cache}/familiar/uploads/<sessionId>/<utc-ts>-<sanitised-name>`. The
-  directory mode is 0700 and the file mode 0600, and the message carries `@<absolute path>` (I: path, modes, bytes equal).
+  directory mode is 0700 and the file mode 0600, and the message carries `@<absolute path>` in place of its `[Image #N]`
+  token (I: path, modes, bytes equal; US-190.5).
 - US-103.2 Given a name with `$(…)`, `/`, newline or 255 bytes, then the sanitised name keeps only safe characters and the
   original extension, and no command runs (S: AC2).
 - US-103.3 Given an image or file of any size (DEC-150: no size limit; the CLI answers when its context cannot take it),
@@ -3525,9 +3613,9 @@ user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 80 stories = 21 S, 42 M, 17 L ≈ 88.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22);
-- M2, 81 stories = 27 S, 50 M, 4 L ≈ 69.8 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 88 stories = 30 S, 54 M, 4 L ≈ 75.0 d mid (recounted from `tools/sizes.py` on 2026-12-22) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
-  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13), sizes not yet verified by the tech lead, IS-06);
+  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14), sizes not yet verified by the tech lead, IS-06);
 - M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).

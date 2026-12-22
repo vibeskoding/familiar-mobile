@@ -36,7 +36,9 @@
     wide: true,
     render(ctx) {
       const k = kit();
-      const file = k.fileOf(ctx.params);
+      // A picture of the chat (US-190): param `chat` = "<sessionId>:<entryId>:<n>", never a project file; Mention in chat does not apply to it.
+      const chat = ctx.params.chat ? ctx.params.chat.split(':') : null;
+      const file = chat ? Fam.lib.system.images.fileOf(chat[0], chat[1], Number(chat[2])) : k.fileOf(ctx.params);
       if (!file) { ctx.body.append(k.missing()); return; }
       const meta = k.metaOf(file);
       const width = meta.width || DEFAULT_SIDE;
@@ -64,7 +66,9 @@
           { icon: 'zoom-out', label: 'Zoom out', onClick: viewer.commands.zoomOut },
           { icon: 'search', label: 'Actual size', onClick: viewer.commands.actual },
         ] : [];
-        ctx.setActions(lead.concat(k.screenActions(file, 'image/*', details)));
+        const actions = k.screenActions(file, 'image/*', details);
+        if (chat) actions[0].menu = actions[0].menu.filter((item) => item.label !== 'Mention in chat');
+        ctx.setActions(lead.concat(actions));
         if (viewer && wide) ctx.dock.append(viewer.controls);
       }
 

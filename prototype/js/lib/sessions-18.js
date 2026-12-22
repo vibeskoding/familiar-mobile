@@ -1,4 +1,86 @@
 (function (Fam) {
   'use strict';
-  // Unclaimed lib slot sessions-18. Claim it from proto-shell, then expose Fam.lib.sessions.<name>.
+  /*
+   * sessions-18: setup gates before a session and the mirror of interactive TUI pages (parity batch B, H-07, US-192, DEC-162). Exposes
+   * Fam.lib.sessions.gates. The card is the needs-terminal card (SC-28) named for the step; it has only the actions that need no keystroke:
+   * Open Terminal and Details. The app sends nothing to the computer for a gate. "Answer here" is NOT built: it waits for the owner (DEC-162, options A/B/C).
+   *
+   *   Card fields: {kind: 'needsTerminal', gate: 'trust'|'firstRun'|'apiKey'|'login'|'tui', where?: folder | page name, mirror?: string[]}
+   *   gates.is(card) -> boolean;  gates.copy(card) -> {title, lead, facts: [[label, value]]}  (pure; `where` is shown with Fam.text.safe)
+   *   gates.mirror(card) -> string[] | null   the read-only copy of a TUI page, drawn as plain text (never as HTML)
+   *   gates.template(gate, sessionId) -> a card to hand to cards.arrive (demo data)
+   * Scripts: IS-18 workspace trust, IS-18f first run, IS-18k custom API key, IS-18l sign-in, IS-18p a TUI page (/config) mirrored read-only.
+   * They act on the session on screen, or Tide UI prototype. Familiar never reads or shows a key or token (product rule).
+   * Complexity: O(1) per call; the mirror is O(lines).
+   */
+  Fam.lib = Fam.lib || {};
+  Fam.lib.sessions = Fam.lib.sessions || {};
+
+  const DEFAULT_SESSION = 's20';
+  const GATES = Object.freeze(['trust', 'firstRun', 'apiKey', 'login', 'tui']);
+  const NOTHING_SENT = 'Nothing is sent from this phone for this step.';
+  const WHY = 'A step before a session exists has no request that Familiar can check, so it opens the Terminal instead of answering for you.';
+  const TUI_LINES = Object.freeze([
+    'Config', '', '> Auto-compact              on', '  Theme                     Dark', '  Verbose output            off', '  Editor mode               normal', '', 'Enter to change · Esc to close',
+  ]);
+
+  const COPY = Object.freeze({
+    trust: (where) => ({
+      title: 'Workspace trust is waiting on the computer',
+      lead: 'The computer asks whether you trust ' + where + '. Answer it in the Terminal; you come back to the chat after.',
+      facts: [['Step', 'Workspace trust'], ['Folder', where]],
+    }),
+    firstRun: () => ({
+      title: 'First-run setup is waiting on the computer',
+      lead: 'This is the first start on that computer, and it asks a few setup questions. Answer them in the Terminal.',
+      facts: [['Step', 'First run']],
+    }),
+    apiKey: () => ({
+      title: 'The API key question is waiting on the computer',
+      lead: 'The computer asks whether to use an API key it found in its environment. Answer it in the Terminal. Familiar never reads or shows the key.',
+      facts: [['Step', 'Custom API key']],
+    }),
+    login: () => ({
+      title: 'Sign-in is waiting on the computer',
+      lead: 'The computer asks you to sign in. Finish it in the Terminal; Familiar never handles sign-in.',
+      facts: [['Step', 'Sign-in']],
+    }),
+    tui: (where) => ({
+      title: where + ' is open on the computer',
+      lead: 'This page is open in the terminal. The lines below are a read-only copy; use the Terminal to change anything.',
+      facts: [['Step', 'Interactive page'], ['Page', where]],
+    }),
+  });
+
+  const is = (card) => Boolean(card) && card.kind === 'needsTerminal' && GATES.indexOf(card.gate) >= 0;
+
+  function copy(card) {
+    const where = Fam.text.safe(String(card.where === undefined || card.where === null ? '' : card.where));
+    const c = COPY[card.gate](where);
+    c.facts = c.facts.concat([['What Familiar does', NOTHING_SENT], ['Why', WHY]]);
+    return c;
+  }
+
+  const mirror = (card) => (card.gate === 'tui' && Array.isArray(card.mirror) ? card.mirror.map((l) => Fam.text.safe(String(l))) : null);
+
+  function template(gate, sessionId) {
+    const session = (Fam.store.get('sessions') || []).find((s) => s.id === sessionId) || {};
+    const where = gate === 'trust' ? (session.cwd || '/home/dev/work') : gate === 'tui' ? 'The Config page' : undefined;
+    const card = { id: Fam.id('k-gate'), sessionId, kind: 'needsTerminal', gate, where };
+    if (gate === 'tui') card.mirror = TUI_LINES.slice();
+    card.title = copy(card).title;
+    return card;
+  }
+
+  Fam.lib.sessions.gates = { GATES, is, copy, mirror, template };
+
+  const target = () => Fam.router.selection().sessionId || DEFAULT_SESSION;
+  [['IS-18', 'trust', 'Workspace trust is waiting on the computer'], ['IS-18f', 'firstRun', 'First-run setup is waiting on the computer'],
+    ['IS-18k', 'apiKey', 'The API key question is waiting on the computer'], ['IS-18l', 'login', 'Sign-in is waiting on the computer'],
+    ['IS-18p', 'tui', 'An interactive page (Config) is open on the computer (read-only copy)']].forEach(([id, gate, title]) => {
+    Fam.scripts.register(id, {
+      title, description: 'A needs-terminal card named for the step, with Open Terminal and Details only; nothing is sent from the phone.',
+      run() { Fam.lib.chat.cards.arrive(template(gate, target())); },
+    });
+  });
 }(window.Fam = window.Fam || {}));

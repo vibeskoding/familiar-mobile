@@ -85,12 +85,20 @@
     return info && (info.stale || !info.writable) && info.updatedAt ? ' \u00b7 Updated ' + Fam.format.age(info.updatedAt) : '';
   }
 
-  function subtitleOf(session) {
+  // H-14 (US-193): the git branch of the session's folder, only where the project is a repository and the branch is known.
+  const branchOf = (session) => {
+    const project = byId('projects', session.projectId);
+    return project && project.git && project.branch ? project.branch : '';
+  };
+  const SUBTITLE_BRANCH_FROM_DP = 600;
+
+  function subtitleOf(session, width) {
     const project = byId('projects', session.projectId);
     const computer = byId('computers', session.computerId);
     const place = project ? (project.alias || Fam.path.basename(project.path)) : Fam.path.basename(session.cwd || '');
     const extra = Fam.lib.sessions && Fam.lib.sessions.folders ? Fam.lib.sessions.folders.of(session.id).count : 0;
-    return Fam.text.safe(place) + ' \u00b7 ' + Fam.text.safe(computer ? computer.name : 'Unknown computer') + stampOf(session) + (extra ? ' \u00b7 +' + Fam.format.count(extra, 'folder') : '');
+    return Fam.text.safe(place) + ' \u00b7 ' + Fam.text.safe(computer ? computer.name : 'Unknown computer') + stampOf(session) + (extra ? ' \u00b7 +' + Fam.format.count(extra, 'folder') : '')
+      + (branchOf(session) && width >= SUBTITLE_BRANCH_FROM_DP ? ' \u00b7 ' + Fam.text.safe(branchOf(session)) : '');
   }
 
   function drawSessionTitle(ctx, titleEl, sessionId) {
@@ -100,7 +108,7 @@
     const bullet = Fam.ui.stateBullet(session, { folders: Fam.model.workspaceFolders(session.computerId), size: BULLET_PX });
     bullet.classList.add('chat05-bullet');
     titleEl.prepend(bullet, ' ');
-    ctx.setSubtitle(subtitleOf(session));
+    ctx.setSubtitle(subtitleOf(session, ctx.layout.get().width));
   }
 
   // Version drift (addendum O3, moved by owner feedback 2026-12-22): no icon in the bar. The first row of the more menu, "Newer claude version"
@@ -151,6 +159,7 @@
       ['Project', project ? (project.alias || Fam.path.basename(project.path)) : '\u2014'],
       ['Computer', computer ? computer.name : '\u2014'],
       folders && folders.count ? ['Folders', foldersNode(folders)] : ['Folder', session.cwd || '\u2014'],
+      branchOf(session) ? ['Branch', branchOf(session)] : null,
       ['State', state.label],
       claude ? ['Version', claude] : null,
       ['Session id', session.sessionId || session.id],

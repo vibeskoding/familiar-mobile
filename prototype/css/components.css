@@ -3,6 +3,8 @@
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--fam-space-1); min-height: var(--fam-btn-h); min-width: 0;
   padding: 0 var(--fam-pad); border: 1px solid transparent; border-radius: var(--fam-radius-pill); font-size: var(--fam-text-md); font-weight: 600;
   background: transparent; color: var(--fam-accent); max-width: 100%;
+  /* Owner rule 2026-12-22: a button is its label plus padding. It never stretches to the row, the dialog or the sheet (a column container would stretch an auto-width item). */
+  width: fit-content; flex: 0 0 auto;
 }
 /* 32 dp visual, 48 dp hit area through an invisible extension. */
 .fam-btn::after { content: ""; position: absolute; left: -4px; right: -4px; top: calc((var(--fam-btn-h) - var(--fam-btn-hit)) / 2); bottom: calc((var(--fam-btn-h) - var(--fam-btn-hit)) / 2); }
