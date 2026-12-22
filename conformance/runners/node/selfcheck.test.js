@@ -186,6 +186,41 @@ test('mutants: a cache clock that counts subagent or failed turns, or ignores co
   assert.deepEqual(failedIds(noCompaction), ['cacheClock/c25', 'cacheClock/compaction-without-any-response-is-hidden', 'cacheClock/failed-turn-after-compaction-stays-hidden']);
 });
 
+const shellMutant = (mutate) => ({ ...reference, shellRecord: (content) => mutate(reference.shellRecord, content) });
+const withCommand = (record, change) => (record && record.kind === 'input' ? { ...record, command: change(record.command) } : record);
+
+test('mutants: a shell record reader that trims the command is caught by the exact-text cases', () => {
+  const oneSpace = shellMutant((read, content) => withCommand(read(content), (c) => (c.startsWith(' ') ? c.slice(1) : c)));
+  const caught = failedIds(oneSpace);
+  for (const id of ['input-simple', 'input-two-leading-spaces-are-kept', 'input-only-a-space-is-kept', 'input-trailing-space-is-kept']) assert.ok(caught.includes(`shellRecord/${id}`), id);
+  assert.ok(!caught.includes('shellRecord/input-without-a-space-after-the-bang'));
+  const trimmed = shellMutant((read, content) => withCommand(read(content), (c) => c.trim()));
+  assert.ok(failedIds(trimmed).includes('shellRecord/input-leading-tab-is-kept'));
+});
+
+test('mutants: a shell record reader that is looser than the contract is caught', () => {
+  const loose = shellMutant((read, content) => read(typeof content === 'string' ? content.trim() : content));
+  assert.deepEqual(failedIds(loose), [
+    'shellRecord/input-leading-space-before-the-tags-is-not-a-record',
+    'shellRecord/input-trailing-newline-is-not-a-record',
+    'shellRecord/output-trailing-newline-is-not-a-record',
+  ]);
+  const blocks = shellMutant((read, content) => read(Array.isArray(content) ? content.map((b) => b.text).join('') : content));
+  assert.deepEqual(failedIds(blocks), ['shellRecord/array-of-blocks-is-plain-text']);
+  const noStderr = shellMutant((read, content) => (/^<bash-stdout>[^]*<\/bash-stdout>$/.test(content) && !content.includes('<bash-stderr>') ? { kind: 'output', stdout: content.slice(13, -14), stderr: '' } : read(content)));
+  assert.deepEqual(failedIds(noStderr), ['shellRecord/output-stderr-tags-missing']);
+});
+
+test('mutants: a shell record reader that decodes entities is caught by the assumed cases', () => {
+  const decode = (s) => s.replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+  const decoder = shellMutant((read, content) => {
+    const r = read(content);
+    if (!r) return r;
+    return r.kind === 'input' ? { ...r, command: decode(r.command) } : { ...r, stdout: decode(r.stdout), stderr: decode(r.stderr) };
+  });
+  assert.deepEqual(failedIds(decoder), ['shellRecord/input-entities-are-kept-literal', 'shellRecord/output-entities-are-kept-literal']);
+});
+
 test('an error the corpus does not know is raised, not counted as a mismatch', () => {
   const mutant = { ...reference, parseAgents: (out) => JSON.parse(out) };
   assert.throws(() => failures(mutant, suites), SyntaxError);

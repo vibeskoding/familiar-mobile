@@ -12,8 +12,15 @@ const root = path.resolve(process.env.CONFORMANCE_ROOT || path.join(__dirname, '
 const adapterName = process.env.CONFORMANCE_ADAPTER || 'reference';
 if (!/^[a-z]+$/.test(adapterName)) throw new Error(`bad adapter name: ${adapterName}`);
 const adapter = require(`./adapters/${adapterName}`);
+// An adapter may declare an area it has not implemented yet in `pending` ({ function: reason }); that suite is reported as
+// skipped with the reason instead of failing. The reference adapter has none, so the shipped corpus never skips there.
+const pending = adapter.pending || {};
 
 for (const suite of loadCorpus(root)) {
+  if (typeof adapter[suite.function] !== 'function' && pending[suite.function]) {
+    test(`${adapterName}: ${suite.function}`, { skip: `pending: ${pending[suite.function]}` }, () => {});
+    continue;
+  }
   test(`${adapterName}: ${suite.function}`, async (t) => {
     assert.equal(typeof adapter[suite.function], 'function', `adapter ${adapterName} lacks ${suite.function}`);
     for (const c of suite.cases) {

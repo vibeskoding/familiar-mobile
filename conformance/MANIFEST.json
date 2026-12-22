@@ -39,6 +39,10 @@
       "sha256": "2dd0f5eb3baeaa125d1edc69405db32f2f546beac9615a64945db3603573abfd"
     },
     {
+      "path": "cases/shellRecord.json",
+      "sha256": "13f21d9768cd69ad3c2a5cfa1ff8aca87bdfe1a6c2ee70b7332721bf40089de4"
+    },
+    {
       "path": "cases/stateOf.json",
       "sha256": "423751441db429c5d7c23460ea986b2f5a85e7141b6c85ff9086903d13e62d33"
     },
@@ -47,5 +51,5 @@
       "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
     }
   ],
-  "corpusSha256": "56c8bf73439788f18576eb9e2ef2562bb58bf142215a2044385ecc84ed5ad7b1"
+  "corpusSha256": "cdac493857bb5d6447917684c8a3181c27cac2da9da9c32715678ce1c2fbd588"
 }

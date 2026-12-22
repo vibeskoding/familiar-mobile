@@ -94,3 +94,13 @@ familiar-vscode finished the spike SPK-cache and asked for its corpus as the are
   test adapter parses the case JSON into `TranscriptEntry`. The transcript parser of E-07 must apply the same reading rules.
 - Decided here, beyond the spike text: the busy rule hides with the reason `busy`; a record without a valid timestamp is skipped;
   only `Z` timestamps are accepted; the later record in file order wins a tie.
+
+## Shell records (2026-12-22)
+familiar-vscode asked for the CLI's `!` shell-mode records as the area `shellRecord` (`FORMAT.md`, "Shell records").
+- `shellRecord(content)` takes any JSON value as the content and returns an input record, an output record or `null`; the tags must
+  be the whole string, and nothing is trimmed or decoded (the CLI strips only the `!`, observed on 2.1.348: `!echo x`, `! echo x`
+  and `!  echo x` keep their spaces). Cases marked ASSUMED (entities) depend on facts not yet observed.
+- Kotlin: `adapter.cli.shellRecord` in `adapter-claudecode` (CLI-specific, O(n)), with the same 1 MiB cap as the agent list as a
+  runner policy outside the corpus.
+- The `vsc` adapter marks the area **pending** (skipped with a reason, `adapter.pending`) until familiar-vscode maps it; setting
+  `FAMILIAR_VSC_SHELL_RECORD` to a module that exports `shellRecord` runs the suite.

@@ -11,4 +11,10 @@ if (!modelPath) throw new Error('FAMILIAR_VSC_MODEL is not set: point it at fami
 const adapter = { ...require(path.resolve(modelPath)) };
 if (process.env.FAMILIAR_VSC_CACHE_CLOCK) Object.assign(adapter, { cacheClock: require(path.resolve(process.env.FAMILIAR_VSC_CACHE_CLOCK)).cacheClock });
 
+// familiar-vscode does not map the CLI shell records (`shellRecord`) yet: FAMILIAR_VSC_SHELL_RECORD optionally points at the module
+// that exports `shellRecord(content)`. Until one of them provides it, that area is marked pending (skipped with the reason),
+// not failed; once the function exists the suite runs and must pass.
+if (process.env.FAMILIAR_VSC_SHELL_RECORD) Object.assign(adapter, { shellRecord: require(path.resolve(process.env.FAMILIAR_VSC_SHELL_RECORD)).shellRecord });
+adapter.pending = { shellRecord: 'familiar-vscode has not mapped the shell-mode records yet (set FAMILIAR_VSC_SHELL_RECORD to a module exporting shellRecord)' };
+
 module.exports = adapter;

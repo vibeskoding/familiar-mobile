@@ -105,12 +105,42 @@ one session. Source: the familiar-vscode spike SPK-cache (MIT); its 28 cases kee
 - Not in the corpus: the 20% threshold is a presentation choice, and the host-side facts the spike left **[UNVERIFIED]** (idle
   compaction after one hour, a fork refreshing the parent's cache) are not rules here.
 
+## Shell records (`shellRecord`)
+
+`shellRecord(content)` classifies the `message.content` of a `type: "user"` transcript record written by the CLI's `!` shell mode.
+Source: familiar-vscode's spike panel-e4 (CLI 2.1.348, input `! echo famspike`). One command gives two records, neither with
+`tool_use` or `isMeta`: first `<bash-input> echo famspike</bash-input>`, then
+`<bash-stdout>famspike</bash-stdout><bash-stderr></bash-stderr>`. Both output tags are always present, even when empty, and the
+records carry no exit status.
+
+- Argument and result: `content` is **any JSON value** (an ordinary user turn has an array of blocks). The result is
+  `{ "kind": "input", "command": <text> }`, `{ "kind": "output", "stdout": <text>, "stderr": <text> }`, or `null` for plain user
+  text (expected as `{ "ok": null }`).
+- Only a string counts, and it must be exactly one record: the tags are the **whole** content. Text before or after them (a
+  newline included), a missing or repeated tag, nesting, a different tag order, a different case (`<BASH-INPUT>`) and an
+  attribute are all `null`.
+- Input: `<bash-input>` TEXT `</bash-input>`. TEXT may not contain `<bash-input>` or `</bash-input>` (a command that does is
+  `null`: it cannot be told from two records). `command` is **exactly TEXT, never trimmed**: the CLI strips only the `!` the user
+  typed and keeps the rest verbatim (CLI 2.1.348: `! echo famspike` gives `<bash-input> echo famspike</bash-input>`, `!echo nospace`
+  gives `<bash-input>echo nospace</bash-input>`, `!  echo two` gives `<bash-input>  echo two</bash-input>`). So a leading space,
+  two spaces, a tab and a trailing space all stay, and an empty command is `""`. The display layer may trim; the data may not.
+  Other tags inside TEXT, including the output tags, are text.
+- Output: `<bash-stdout>` OUT `</bash-stdout><bash-stderr>` ERR `</bash-stderr>`, stdout first, then stderr, both present and
+  nothing between. OUT and ERR may contain none of the four output tags (else `null`); `<` and `>` otherwise are text. Neither is
+  trimmed: leading and trailing whitespace and newlines are kept.
+- Text is verbatim: control characters, escape sequences, bidi controls, entities (`&lt;`, `&amp;`) and emoji pass through
+  unchanged and nothing is decoded; the display layer makes them visible. **ASSUMED:** whether the CLI escapes `<` and `&` in
+  the text is not observed, so the corpus keeps entities literal (cases `*-entities-are-kept-literal`).
+- Not in the corpus: the pairing of an input record with the output that follows it (a caller's job) and the size cap below.
+
 ## Runner policy outside the corpus
 
 A runner or adapter may enforce limits that the corpus cannot express, because no corpus error code names them and a fixture
 is at most 1 MiB. They are not part of the contract and no case may depend on them. Today: the Kotlin `parseAgents` refuses
 text longer than 1 MiB (1,048,576 UTF-16 code units) with its own `TooLarge` error, which a runner reports as `too-large`, a
 code that is not in the table above; the reference has no size bound. Input up to 1 MiB behaves the same in both.
+The Kotlin `shellRecord` applies the same 1 MiB cap and answers `null` above it (the content is then shown as plain text, and the
+display layer truncates it); the reference has no bound.
 
 The nesting limit is **not** a policy but a corpus rule (`parseAgents/nesting-at-the-limit-is-valid`, `.../nesting-beyond-the-limit-is-invalid-json`):
 256 nested arrays or objects are JSON, 257 are `invalid-json`, in every runner. A library's own stack limit (kotlinx stops at

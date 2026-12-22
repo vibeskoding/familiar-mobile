@@ -143,5 +143,6 @@ function jobStateOf(s) {
 }
 
 const { cacheClock } = require('./cacheClock');
+const { shellRecord } = require('./shellRecord');
 
-module.exports = { cacheClock, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
+module.exports = { cacheClock, shellRecord, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
