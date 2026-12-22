@@ -68,7 +68,7 @@ test('echo: the prompt reaches received.txt and the transcript untouched, and ev
   const box = createSandbox('echo');
   t.after(box.cleanup);
   const prompt = 'héllo 👋🏽 مرحبا\nsecond line';
-  const start = await box.run(['--bg', '--name', 'my job', '--', prompt], { env: { FAKE_CLAUDE_SCENARIO: 'echo' } });
+  const start = await box.run(['--bg', '--name=my job', '--', prompt], { env: { FAKE_CLAUDE_SCENARIO: 'echo' } });
   assert.match(start.stdout, /^backgrounded · [0-9a-f]{8} · my job\n {2}claude agents {13}list sessions\n/);
   const id = attachIdFrom(start.stdout);
   const row = await waitState(box, id, 'done');
@@ -280,7 +280,7 @@ test('/cd moves the transcript to the new folder and lists a new job there; the 
   t.after(box.cleanup);
   const target = path.join(box.root, 'other folder');
   fs.mkdirSync(target);
-  const id = await startJob(box, 'echo', 'hi', ['--name', 'mover']);
+  const id = await startJob(box, 'echo', 'hi', ['--name=mover']);
   await waitState(box, id, 'done');
   const sessionId = sessionIdOf(box, id);
   await box.run(['--resume', id, '--bg', '--', `/cd ${target}`]);

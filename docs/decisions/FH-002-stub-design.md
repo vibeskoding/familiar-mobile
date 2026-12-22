@@ -17,7 +17,7 @@ ssh session, writes a transcript, waits on hooks and dialogs, and answers `attac
 **Recommendation: A.** The point of the fake host is to have the same process lifecycle problems as the real one.
 
 ## Decision
-- **Verbs** (only the documented ones Familiar uses): `--version`, `agents [--json] [--all]`, `--bg [--name n] -- prompt`, `--resume <id> --bg [--name n] [-- prompt]`, `attach`, `logs`,
+- **Verbs** (only the documented ones Familiar uses): `--version`, `agents [--json] [--all]`, `--bg [--name=<n>] -- prompt`, `--resume <id> --bg [--name=<n>] [-- prompt]` (the name is one element; the value is everything after the first `=`), `attach`, `logs`,
   `stop`, `respawn`, `rm`. Output formats of `--version` and `--bg` are those recorded in SPK-12 (CLI 2.1.348).
 - **Worker.** `--bg` writes a job record and starts `claude __worker <id>` detached (own session, no stdio). It plays scenario turns, serves
   `attach` over a Unix socket, and ends on SIGTERM (`stop`), on a lifetime cap (`FAKE_CLAUDE_MAX_LIFETIME_S`, default 900 s), never on a client

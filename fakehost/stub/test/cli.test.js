@@ -38,9 +38,19 @@ test('a session id argument is a job id or a canonical UUID, nothing else of 36 
 });
 
 test('parseStart: text after -- is the prompt verbatim; missing values and unknown options are usage errors', () => {
-  assert.deepEqual(parseStart(['--bg', '--name', 'n', '--', 'a', 'b']), { bg: true, resume: undefined, name: 'n', prompt: 'a b' });
+  assert.deepEqual(parseStart(['--bg', '--name=n', '--', 'a', 'b']), { bg: true, resume: undefined, name: 'n', prompt: 'a b' });
   assert.deepEqual(parseStart(['--resume', 'x', '--bg']), { bg: true, resume: 'x', name: undefined, prompt: undefined });
-  assert.throws(() => parseStart(['--bg', '--name']), /needs a value/);
+  assert.throws(() => parseStart(['--bg', '--resume']), /needs a value/);
   assert.throws(() => parseStart(['--bg', '--nope']), /unknown option/);
+  assert.throws(() => parseStart(['--bg', '--name', 'n']), /unknown option: --name/, 'the two-element form is not the real CLI form');
   assert.throws(() => parseStart(['--', 'x']), /--bg/);
+});
+
+test('parseStart: --name=<value> is one element; the value is everything after the first =', () => {
+  const name = (value) => parseStart(['--bg', `--name=${value}`, '--', 'p']).name;
+  assert.equal(name('-x --bg'), '-x --bg', 'a leading dash is part of the name');
+  assert.equal(name('a=b=c'), 'a=b=c', 'only the first = splits');
+  assert.equal(name(''), '', 'an empty name is accepted');
+  assert.equal(name('x'.repeat(5000)).length, 5000, 'no length limit');
+  assert.equal(parseStart(['--resume', 'id', '--bg', '--name=n']).name, 'n');
 });
