@@ -48,7 +48,7 @@
  *
  * 2. The entry shapes the renderers accept (transcripts in the store; `id` must be unique and stable per session)
  *   common: {id, type, ts?}
- *   user        {text, fromComputer?: bool, send?: 'sending'|'queued'|'sent'|'failed'|'queued-offline'}
+ *   user        {text, fromComputer?: bool, (a text that is exactly `<bash-input>cmd</bash-input>`, or the two-tag output record, is a shell row: system-16) send?: 'sending'|'queued'|'sent'|'failed'|'queued-offline'}
  *   assistant   {text (markdown subset), streaming?: bool, error?: bool}   // error: plain-text API error item
  *   thinking    {text}                                                        // collapsed by default
  *   tool        {tool: 'Bash'|'Edit'|'Write'|'Read'|'Grep'|'Web'|<other>,
@@ -645,17 +645,27 @@
   // Pure: entries -> display items. Every run of consecutive tool calls and agents becomes one {kind:'steps'} item
   // keyed `grp:<firstId>` (S1/S5); a lone call is a group of one.
   function groupSteps(entries) {
+    const shell = Fam.lib.system && Fam.lib.system.shellMode;
     const items = [];
     let run = [];
     const flushRun = () => {
       if (run.length) items.push({ key: 'grp:' + entryKey(run[0]), kind: 'steps', entries: run });
       run = [];
     };
-    entries.forEach((entry) => {
-      if (isCall(entry)) { run.push(entry); return; }
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      if (isCall(entry)) { run.push(entry); continue; }
       flushRun();
-      items.push({ key: entryKey(entry), kind: 'entry', entry });
-    });
+      const isInput = shell && entry.type === 'user' && shell.parseInput(entry.text) !== null;
+      if (isInput || (shell && entry.type === 'user' && shell.parseOutput(entry.text))) {
+        const next = entries[i + 1];
+        const pair = isInput && next && next.type === 'user' && shell.parseOutput(next.text) ? [entry, next] : [entry];
+        items.push({ key: 'sh:' + entryKey(entry), kind: 'shell', entries: pair });
+        i += pair.length - 1;
+      } else {
+        items.push({ key: entryKey(entry), kind: 'entry', entry });
+      }
+    }
     flushRun();
     return items;
   }
@@ -846,11 +856,18 @@
 
   const STATUS_WORD = { running: 'running', failed: 'failed', error: 'failed' };
 
+  function shellSummary(entry, max) {
+    const shell = Fam.lib.system && Fam.lib.system.shellMode;
+    const cmd = shell ? shell.parseInput(entry.text) : null;
+    if (cmd !== null) return 'Shell: ' + clip(cmd, max);
+    return shell && shell.parseOutput(entry.text) ? 'Shell output' : '';
+  }
+
   // Pure: one-line plain text for a transcript entry (notifications, search hits, live-region announcements).
   function summarize(entry) {
     const max = SUMMARY_MAX_CHARS;
     switch (entry.type) {
-      case 'user': return 'You: ' + clip(entry.text, max);
+      case 'user': return shellSummary(entry, max) || 'You: ' + clip(entry.text, max);
       case 'assistant': return (entry.error ? 'Error: ' : 'Assistant: ') + clip(entry.text, max);
       case 'error': return 'Error: ' + clip(entry.text, max);
       case 'steps': return str(entry.label) || Fam.format.count(entry.count || 0, 'step');
@@ -1647,6 +1664,43 @@
     h('span', null, 'Large item (' + Fam.format.bytes(entry.bytes || 0) + ')'), textButton('Open', () => env.handlers.openLarge(entry)),
     entry.preview ? h('span', { class: 'fam-tx-preview' }, Fam.text.safe(Fam.text.truncate(oneLine(entry.preview), COMMAND_PREVIEW_CHARS))) : null);
 
+  // Owner requirement 2026-12-22 (via familiar-vscode): a shell command the user ran from the composer (system-16). The CLI records it as two user
+  // records, `<bash-input>cmd</bash-input>` and `<bash-stdout>..</bash-stdout><bash-stderr>..</bash-stderr>` (no exit status); groupSteps pairs them
+  // into one {kind:'shell'} item. Not a tool call: no timeline dot, no tool name. `$ cmd`, stdout and stderr as two parts each folded after
+  // SHELL_FOLD_LINES (stderr marked), and the origin only when the app knows it. Text is Fam.text.safe: escapes and bidi controls stay visible.
+  const SHELL_FOLD_LINES = 6;
+  const SHELL_ORIGIN = { phone: 'from phone', computer: 'from computer' };
+
+  function shellPart(label, text, tone, env, key) {
+    const lines = splitLines(Fam.text.safe(str(text).replace(/\n+$/, '')));
+    const paint = (limit) => {
+      const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: label } });
+      pre.textContent = lines.slice(0, limit).join('\n');
+      return pre;
+    };
+    return h('div', { class: 'fam-tx-shell__part', dataset: { tone } }, h('span', { class: 'fam-tx-shell__label' }, label),
+      truncated(env, key, lines.length, SHELL_FOLD_LINES, paint));
+  }
+
+  function renderShell(entries, env, key) {
+    const shell = Fam.lib.system.shellMode;
+    const input = shell.parseInput(entries[0].text);
+    const output = shell.parseOutput(entries[entries.length - 1].text);
+    const origin = SHELL_ORIGIN[entries[0].origin];
+    const parts = [];
+    if (output && output.stdout) parts.push(shellPart('stdout', output.stdout, 'out', env, key + ':stdout'));
+    if (output && output.stderr) parts.push(shellPart('stderr', output.stderr, 'err', env, key + ':stderr'));
+    const status = !output ? 'Running' : (parts.length ? null : 'No output');
+    return h('div', { class: 'fam-tx-shell', dataset: { state: output ? 'done' : 'running' } },
+      sr('Shell command: '),
+      input === null ? null : h('div', { class: 'fam-tx-shell__cmd' }, h('span', { class: 'fam-tx-shell__sym', 'aria-hidden': 'true' }, '$'), h('code', { class: 'fam-tx-shell__text' }, Fam.text.safe(input))),
+      parts,
+      status || origin || entries[0].ts ? h('div', { class: 'fam-tx-shell__foot' },
+        status ? h('span', { class: 'fam-tx-shell__status' }, status) : null,
+        origin ? h('span', { class: 'fam-tx-tag' }, Fam.icon(entries[0].origin === 'phone' ? 'device-mobile' : 'remote'), origin) : null,
+        entries[0].ts ? h('time', { class: 'fam-tx-time' }, timeOf(entries[0].ts)) : null) : null);
+  }
+
   function renderCardSlot(entry, env) {
     const node = env.handlers.renderCard(entry);
     return node || h('div', { class: 'fam-tx-system' }, Fam.icon('question'), h('span', null, 'This card is not available'));
@@ -1674,6 +1728,7 @@
 
   // One display item (an entry or a steps group) -> Node. Used by the transcript view and by subagent bodies.
   function buildItem(item, env) {
+    if (item.kind === 'shell') return renderShell(item.entries, env, item.key);
     return item.kind === 'steps' ? renderSteps(item.entries, env, item.key) : buildEntry(item.entry, env);
   }
 
@@ -1684,11 +1739,11 @@
 
   // ===== Transcript view =========================================================================================
   const isDiffEntry = (e) => e.type === 'diff' || (e.type === 'tool' && isDiffTool(e));
-  const itemHasDiff = (item) => (item.kind === 'steps' ? item.entries.some(isDiffEntry) : isDiffEntry(item.entry));
+  const itemHasDiff = (item) => (item.kind === 'steps' ? item.entries.some(isDiffEntry) : item.kind === 'entry' && isDiffEntry(item.entry));
   const isRunningWorkflow = (e) => e.type === 'workflow' && (workflowInfo(e) || {}).state === 'running';
-  const isGroupItem = (item) => item.kind === 'steps' || item.entry.type === 'workflow';
-  const isRewound = (item) => (item.kind === 'steps' ? item.entries.every((e) => e.rewound) : Boolean(item.entry.rewound));
-  const refOf = (item) => (item.kind === 'steps' ? item.entries : item.entry);
+  const isGroupItem = (item) => item.kind === 'steps' || (item.kind === 'entry' && item.entry.type === 'workflow');
+  const isRewound = (item) => (item.entries ? item.entries.every((e) => e.rewound) : Boolean(item.entry.rewound));
+  const refOf = (item) => (item.entries ? item.entries : item.entry);
 
   function sameRef(a, b) {
     if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => x === b[i]);
@@ -1736,7 +1791,7 @@
         if (rec && sameRef(rec.ref, ref)) {
           if (rec.li === cursor) cursor = cursor.nextSibling; else el.insertBefore(rec.li, cursor);
         } else {
-          const li = h('li', { class: 'fam-tx-item', dataset: { key: item.key, type: item.kind === 'steps' ? 'steps' : item.entry.type, rewound: isRewound(item) ? 'true' : null } }, buildItem(item, env));
+          const li = h('li', { class: 'fam-tx-item', dataset: { key: item.key, type: item.entries ? item.kind : item.entry.type, rewound: isRewound(item) ? 'true' : null } }, buildItem(item, env));
           if (rec) { if (rec.li === cursor) cursor = cursor.nextSibling; rec.li.remove(); }
           rec = { li, ref, hasDiff: itemHasDiff(item) };
           el.insertBefore(li, cursor);
@@ -1778,7 +1833,7 @@
         turn = [];
       };
       visible.forEach((it) => {
-        if (isGroupItem(it) || (it.entry.type === 'assistant' && !it.entry.error)) turn.push(it);
+        if (isGroupItem(it) || (it.kind === 'entry' && it.entry.type === 'assistant' && !it.entry.error)) turn.push(it);
         else { flush(); const rec = rendered.get(it.key); if (rec) delete rec.li.dataset.tl; }
       });
       flush();

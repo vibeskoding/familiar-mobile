@@ -1,7 +1,7 @@
 # Familiar for Mobile: product definition
 
 - Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code
-  2.0, DEC-138..DEC-148; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
+  2.0, DEC-138..DEC-149; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
   UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status:
   plan.
 - UX source of truth: the interactive HTML prototype in `prototype/` (`SPEC.md` screens SC-01..SC-98 (SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged; DEC-138), `ACCEPTANCE.md`,
@@ -160,7 +160,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | Open editors / preview | Preview any file by content | M1 | E-14 |
 | Markdown preview | Native renderer; Mermaid diagrams with a Source \| Preview switch proposed for M3 (US-154; DEC-143, OB-22) | M1 (Mermaid M3, proposed) | E-14, E-31 |
 | Integrated terminal | Terminal view, the fallback | M1 | E-10 |
-| Chat panel | Chat view from the transcript: tool-call timeline, agent rows and the read-only agents panel (US-022, US-024), turn stepping (US-140), composer with the mode inside and the live agent count (US-027); quote a selection, rewind and fork (US-139); context gauge and compaction (US-145); copy, bookmark and export responses (US-146); agent actions and background tasks (US-147); workflow runs (US-148); side question (US-151); add a folder for this session (US-152); the extension's 2.0 panel items: diff pill and changes view, find in session, thinking rows, task list, send to background, suggested prompt, prompt-cache clock (US-155-173; DEC-144) | M1, M2 (US-139, US-145..148, US-151, US-152, US-155..173) | E-07, E-08, E-39, E-42, E-44 |
+| Chat panel | Chat view from the transcript: tool-call timeline, agent rows and the read-only agents panel (US-022, US-024), turn stepping (US-140), composer with the mode inside and the live agent count (US-027); quote a selection, rewind and fork (US-139); context gauge and compaction (US-145); copy, bookmark and export responses (US-146); agent actions and background tasks (US-147); workflow runs (US-148); side question (US-151); add a folder for this session (US-152); the extension's 2.0 panel items: diff pill and changes view, find in session, thinking rows, task list, send to background, suggested prompt, prompt-cache clock (US-155-173; DEC-144), the composer's `!` shell mode (US-174; DEC-149) | M1, M2 (US-139, US-145..148, US-151, US-152, US-155..174) | E-07, E-08, E-39, E-42, E-44 |
 | Notifications | Local notifications | M1 | E-13 |
 | Settings UI, themes | Small settings screen; light and dark follow the system; a code theme picker of 16 families and 40 variants (US-153; DEC-139) | M1 (code themes M2) | E-18, E-39 |
 | Text editor | Plain-text editing, 256 KiB or less, with a conflict guard | M2 | E-20 |
@@ -222,8 +222,8 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
 | M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-05 | 2027-04-05 to 2027-11-15 |
-| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-09-28 | 2027-05-17 to 2028-04-10 |
-| M3 | Public Android beta | 2027-11-01 | 2027-06-08 to 2028-06-01 |
+| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-09-28 | 2027-05-17 to 2028-04-12 |
+| M3 | Public Android beta | 2027-11-02 | 2027-06-08 to 2028-06-05 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met

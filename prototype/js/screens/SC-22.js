@@ -4,7 +4,7 @@
  * Support. The filter also searches the session's slash commands, shown as a "Commands" section while filtering.
  *
  * Contract with the composer (chat-02 openPicker): ctx.close({command, opensTerminal, opensModel}) for a slash command (the composer
- * puts it in the box); every other row does its work here and closes with {handled: true} (or keeps the menu open: switches, slider).
+ * puts it in the box); ctx.close({shell: true}) for "Shell command" (the composer enters Shell state); every other row does its work here and closes with {handled: true} (or keeps the menu open: switches, slider).
  * A row that opens another screen (params.from = 'SC-22') hides this menu while that screen is open, then closes with {handled: true};
  * a screen that closes with {back: true} (its back button) shows this menu again instead.
  * Complexity: building the items is O(rows); each keystroke filters in O(rows) (core pickerBody) and re-adds the commands in O(commands).
@@ -84,7 +84,7 @@
   const withCommands = (env, base, query) => (query.trim() ? sideQuestionRow(env, query).concat(base, commandItems(env)) : base);
 
   function rewindItems(env, back) {
-    const entries = (Fam.store.get('transcripts.' + env.sessionId) || []).filter((e) => e.type === 'user' && !e.rewound);
+    const entries = (Fam.store.get('transcripts.' + env.sessionId) || []).filter((e) => e.type === 'user' && !e.rewound && !Fam.lib.system.shellMode.isRecord(e));
     const rows = entries.slice(-REWIND_LIMIT).reverse().map((e) => ({
       label: Fam.text.truncate(lib().bookmarks.firstLine(e.text) || 'Message', REWIND_LINE_CHARS),
       icon: 'history',
@@ -217,6 +217,17 @@
     else env.openOver('SC-85', { section: 'workflows' });
   }
 
+  // Owner requirement 2026-12-22 (via familiar-vscode): "Shell command" enters the composer's Shell state; disabled where Send is refused.
+  function shellRow(env) {
+    const shell = Fam.lib.system.shellMode;
+    const avail = shell.availability(env.sessionId);
+    const blocked = !avail.ok && avail.kind !== 'card';
+    return {
+      label: 'Shell command', icon: TERMINAL_ICON, keywords: 'shell bash run command bang exclamation', disabled: blocked,
+      hint: blocked ? avail.reason : '! runs a command on ' + shell.computerName(env.sessionId), onClick: () => env.ctx.close({ shell: true }),
+    };
+  }
+
   function sessionItems(env) {
     const busy = isBusy(env.sessionId);
     const compactHint = busy ? REFUSAL.working : contextHint(env.sessionId);
@@ -226,6 +237,7 @@
       { label: 'Bookmarks', icon: 'bookmark', hint: 'Saved responses', next: true, onClick: () => env.openOver('SC-86', {}) },
       { label: 'Export session', icon: 'export', hint: 'Copy or save as text', next: true, onClick: () => env.openOver('SC-87', {}) },
       { label: 'Side question', icon: SIDE_QUESTION_ICON, hint: '/btw, not added to the conversation', keywords: 'btw ask quick', next: true, onClick: () => env.openOver('SC-99', {}) },
+      shellRow(env),
       { label: 'Agents', icon: AGENT_ICON, hint: agentsHint(env.sessionId), keywords: 'subagents background tasks', next: true, onClick: () => env.openOver('SC-85', {}) },
       { label: 'Workflow runs', icon: 'merge', hint: workflowsHint(workflowRuns(env.sessionId)), keywords: 'workflow multi-agent', next: true, onClick: () => openWorkflowRuns(env) },
       { label: 'Compact conversation', icon: 'fold', hint: compactHint, disabled: busy, onClick: env.compact },

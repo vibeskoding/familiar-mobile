@@ -1,8 +1,8 @@
 # Familiar for Mobile prototype: acceptance checklist
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
-- Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (141 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **406 checks**, **813 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (165 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
+- Size: **417 checks**, **841 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -16,8 +16,8 @@
 | Scope | Items | Covered by a check |
 |---|---|---|
 | M1 stories | 80 | 80 |
-| M2 stories | 46 | 46 |
-| M3 stories | 15 | 15 |
+| M2 stories | 69 | 47 |
+| M3 stories | 16 | 15 |
 | familiar-vscode parity checks (commands, views, settings, colours, behaviours) | 79 | 79 |
 | Interaction scripts IS-01..IS-16 | 16 | 16 |
 
@@ -1487,6 +1487,248 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Type "@login" into field "field:Message"
 3. Advance the simulated clock 600 ms
 4. Assert: centred modal with a scrim; rows one line (at most 44 dp)
+
+### SH-1 Owner requirement 2026-12-22 (via familiar-vscode): a "!" typed in an empty composer enters Shell (the "!" is consumed, a $ Shell chip and "on <computer>" show, placeholder "Command to run…"); a "!" in a non-empty box or inside text is a normal character
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Assert: a field named "Message" is visible and editable
+4. Assert: the composer is not in Shell state
+5. Type "!" into field "field:Message"
+6. Assert: the composer is in Shell state
+7. Assert: the field holds ""
+8. Expect visible: "Shell"
+9. Expect visible: "on Studio desktop"
+10. Assert: a control named "=Shell mode. Leave shell mode" is visible
+11. Assert: the placeholder is "Command to run…" and the send button is named Run command
+12. Type "ls" into field "field:Message"
+13. Assert: the field holds "ls"
+14. Do: leave and reset
+15. Assert: the composer is not in Shell state
+16. Type "hi!" into field "field:Message"
+17. Assert: a "!" at the end of text is a normal character
+18. Assert: the field holds "hi!"
+19. Do: clear the box
+20. Type "a!b" into field "field:Message"
+21. Assert: a "!" inside text is a normal character
+22. Assert: the field holds "a!b"
+
+### SH-2 Owner requirement 2026-12-22: nothing programmatic enters Shell or leaves a leading "!": a quote of text that starts with "!" is "> !...", and the bus insert, insertText and prefill of "!cmd" into an empty box are refused (draft untouched, nothing sent)
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Do: select a sentence that starts with "!" inside an assistant block
+4. Expect visible: "Quote"
+5. Tap "Quote selection"
+6. Assert: the box holds the quote "> !echo..." and is NOT in Shell
+7. Do: clear the box
+8. Do: emit the "Mention in chat" bus insert with "!rm -rf x"
+9. Assert: refused: the box is empty and not in Shell
+10. Do: emit a bus insert of a mention, which is allowed
+11. Assert: the normal insert still works and does not enter Shell
+12. Assert: nothing was sent: no command record in the transcript
+
+### SH-3 Owner requirement 2026-12-22: Backspace on the empty box leaves Shell (with text it only deletes a character); Esc leaves it with a hardware keyboard and not without; a tap on the Shell chip leaves it and keeps the text
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Type "!" into field "field:Message"
+4. Assert: the composer is in Shell state
+5. Press key Backspace
+6. Assert: Backspace on the empty box left Shell
+7. Assert: the box stays empty
+8. Type "!" into field "field:Message"
+9. Type "ls" into field "field:Message"
+10. Press key Backspace
+11. Assert: Backspace with text only deleted a character
+12. Assert: the field holds "l"
+13. Press key Escape
+14. Assert: Esc without a hardware keyboard keeps Shell
+15. Do: a hardware keyboard is attached
+16. Tap "field:Message"
+17. Press key Escape
+18. Assert: Esc with a hardware keyboard left Shell
+19. Assert: the typed text stays as the draft
+20. Do: clear the box
+21. Type "!" into field "field:Message"
+22. Type "pwd" into field "field:Message"
+23. Assert: the composer is in Shell state
+24. Tap "Shell mode. Leave shell mode"
+25. Assert: the chip left Shell
+26. Assert: the chip keeps the text
+
+### SH-4 Owner requirement 2026-12-22: pasted text that starts with "!" enters Shell in an empty box only; a multi-line paste shows the warning that it runs as a shell command on <computer>; a single line shows none; control and bidi characters are dropped (same sanitiser)
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Do: paste "!echo a" and "echo b" as one two-line text
+4. Assert: the composer is in Shell state
+5. Assert: the field holds "echo a\necho b"
+6. Assert: the warning names the lines and the computer (warning tone)
+7. Do: leave and clear
+8. Do: paste one line "!ls"
+9. Assert: a one-line paste enters Shell
+10. Assert: the field holds "ls"
+11. Assert: no warning for one line
+12. Do: leave and clear
+13. Do: paste text with a bidi override and a null after "!"
+14. Assert: control and bidi characters are dropped
+15. Do: leave and clear
+16. Type "hello" into field "field:Message"
+17. Do: paste "!ls" into the non-empty box
+18. Assert: a paste into a non-empty box never enters Shell
+19. Assert: the field holds "hello!ls"
+
+### SH-5 Owner requirement 2026-12-22: sending runs the command through the same send path (sanitised, Run command, Enter): the transcript gets the recorded pair (<bash-input> then <bash-stdout><bash-stderr>), the model replies to the output, Shell ends and the draft clears; an empty command and 100 KiB + 1 are refused
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Do: a hardware keyboard is attached
+4. Type "!" into field "field:Message"
+5. Assert: Send is off
+6. Type "echo hi there" into field "field:Message"
+7. Assert: Send is on and named Run command
+8. Press key Enter
+9. Advance the simulated clock 1000 ms
+10. Expect visible: "echo hi there"
+11. Assert: Shell ended after the command
+12. Assert: the field holds ""
+13. Assert: the records are exactly the recorded shape: the input record, then the output record with both tags (stderr empty), no exit status
+14. Advance the simulated clock 3000 ms
+15. Expect visible: "This is a simulated reply."
+16. Type "!" into field "field:Message"
+17. Type "nosuchcmd" into field "field:Message"
+18. Press key Enter
+19. Advance the simulated clock 1000 ms
+20. Expect visible: "bash: nosuchcmd: command not found"
+21. Expect NOT visible: "Exit 127"
+22. Assert: the failed command has its text in the stderr part and no status word
+23. Do: wait for the reply
+24. Type "!" into field "field:Message"
+25. Do: type one byte more than the limit
+26. Assert: Send is off and the limit message shows
+27. Do: one byte less is fine
+28. Assert: Send is on at exactly the limit
+
+### SH-6 Owner requirement 2026-12-22: while the turn works the command is queued ("Runs when the turn ends", row "$ cmd", Queue command) and runs after the turn ends; it never runs while the turn works; a message is queued alongside as before
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Do: a hardware keyboard is attached
+4. Type "!" into field "field:Message"
+5. Type "echo later" into field "field:Message"
+6. Assert: the note reads "Runs when the turn ends" and Send is named Queue command
+7. Press key Enter
+8. Expect visible: "$ echo later"
+9. Assert: queued with shell: true, no command record yet, Shell ended
+10. Advance the simulated clock 2000 ms
+11. Assert: two seconds later it still waits (the turn still works)
+12. Do: the turn ends
+13. Advance the simulated clock 2500 ms
+14. Assert: the command ran once, from the phone, and the queue is empty
+
+### SH-7 Owner requirement 2026-12-22: strict records: text that only CONTAINS <bash-input> or lacks its closing tag is a plain user message, never a shell row; escapes and bidi characters inside the tags stay visible; no sandbox claim is made (it is not readable)
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Do: append look-alike messages and one real command with an escape and a bidi override
+4. Do: scroll to the end
+5. Assert: the look-alikes are plain user bubbles (type user), the real pair is one shell item
+6. Assert: the real pair shows the escape and the bidi override as visible text, not as control characters
+7. Assert: no sandbox claim anywhere in Shell: neither in the box nor in a row
+8. Type "!" into field "field:Message"
+9. Assert: and none in the Shell note either
+
+### SH-8 Owner requirement 2026-12-22: unavailable where Send is: read-only (no composer, Shell refused, rows disabled with the reason), offline ("!" stays text, Send off, never queued), a card waiting (typed, not sent)
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Assert: read-only: no message field, and the lib refuses with the read-only reason
+4. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+5. Do: install the composer readers
+6. Do: go offline
+7. Advance the simulated clock 400 ms
+8. Type "!" into field "field:Message"
+9. Assert: offline: "!" does not enter Shell
+10. Assert: the field holds "!"
+11. Assert: the reason shows and Send is off
+12. Do: clear and open the + menu
+13. Tap "Add to message"
+14. Assert: the + menu row Shell command is disabled with the reason
+15. Press key Escape
+16. Tap "Commands"
+17. Assert: the Command menu row Shell command is disabled too
+18. Press key Escape
+19. Do: back online
+20. Advance the simulated clock 400 ms
+21. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+22. Do: install the composer readers
+23. Type "!" into field "field:Message"
+24. Assert: a card waiting: the command can be typed
+25. Type "ls" into field "field:Message"
+26. Assert: but Send is off with the card reason, and nothing is sent
+
+### SH-9 Owner requirement 2026-12-22: "Shell command" in the Command menu and in the + menu enters Shell without putting "!" in the box; the typed "/" of the menu is removed
+
+- Stories: US-174 | Screens: SC-15, SC-22 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Tap "Commands"
+4. Assert: a control named "Shell command" is visible
+5. Tap "Shell command"
+6. Assert: the composer is in Shell state
+7. Assert: the field holds ""
+8. Do: leave
+9. Assert: the composer is not in Shell state
+10. Tap "Add to message"
+11. Assert: a control named "Shell command" is visible
+12. Tap "Shell command"
+13. Assert: the + menu row enters Shell
+14. Assert: the field holds ""
+15. Do: leave
+16. Type "/" into field "field:Message"
+17. Assert: a control named "Shell command" is visible
+18. Tap "Shell command"
+19. Assert: a typed "/" then the row enters Shell
+20. Assert: the typed "/" is gone
+
+### SH-10 Owner requirement 2026-12-22: the transcript shows a user-initiated shell row, never a tool call: $ cmd, stdout and stderr as two parts each folded after 6 lines (stderr marked), no exit status, "from phone" / "from computer" only when known
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Assert: the seeded commands are shell items (one item per pair) with no tool-call parts
+4. Do: scroll the failing row into view
+5. Assert: stdout (2 lines) and stderr (10 lines): stderr folds after 6, is labelled and tinted; no origin label; no status word
+6. Do: press Show all in the stderr part
+7. Assert: all 10 stderr lines show, and the button is gone
+8. Assert: the first row: "from phone", no stderr part, nothing folded
+9. Do: append: origin computer with empty output, and a command with no output yet
+10. Assert: computer origin shows "from computer" and "No output"; the command without output shows "Running"
+11. Assert: a shell record is not a prompt: no bubble, no message menu, and the one-line summary names the command
+
+### SH-11 Owner requirement 2026-12-22: OD-7 code sizes apply to Shell: the field and the transcript row sit at x-height 0.85-0.90 and pitch <= 0.80 of the text beside them; the normal field fails the same bands (negative probe)
+
+- Stories: US-174 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, phone:fs2
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the composer readers
+3. Do: install the measuring helper
+4. Do: remember the normal field as the reference (the text the composer sits beside)
+5. Assert: negative probe: the normal field against itself fails the bands
+6. Type "!" into field "field:Message"
+7. Type "ls" into field "field:Message"
+8. Assert: the Shell field is inside both bands against the normal field
+9. Do: measure the transcript text as the row reference
+10. Do: scroll a shell row into view
+11. Assert: the row command and both output parts are inside both bands against the chat text
 
 ### C-024-T1 Decision cards: the Deny / Allow once and Keep planning / Approve pairs have identical size and at least a 48 dp touch target, on the card screens and in the chat
 
@@ -5134,10 +5376,10 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 17. Expect NOT visible: "Code theme"
 
 
-## Latest results (merged 2026-12-21T21:39:21.464Z)
+## Latest results (merged 2026-12-22T06:17:28.633Z)
 
-- Runs: 792, pass 792, fail 0. Stories all green: 140 of 140 with a run.
-- Checks with no run in any report: 13 (listed as not run below).
+- Runs: 841, pass 841, fail 0. Stories all green: 142 of 142 with a run.
+- Checks with no run in any report: 0 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
 |---|---|---|---|
@@ -5478,6 +5720,17 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | CFG-150-5 | pass | phone, tablet-landscape |  |
 | CFG-150-6 | pass | phone, tablet-landscape |  |
 | CFG-145-4 | pass | phone, tablet-landscape |  |
+| SH-1 | pass | phone, fold-book, tablet-landscape |  |
+| SH-2 | pass | phone, tablet-landscape |  |
+| SH-3 | pass | phone, fold-book, tablet-landscape |  |
+| SH-4 | pass | phone, tablet-landscape |  |
+| SH-5 | pass | phone, tablet-landscape |  |
+| SH-6 | pass | phone, tablet-landscape |  |
+| SH-7 | pass | phone, tablet-landscape |  |
+| SH-8 | pass | phone, tablet-landscape |  |
+| SH-9 | pass | phone, fold-book, tablet-landscape |  |
+| SH-10 | pass | phone, fold-book, tablet-landscape |  |
+| SH-11 | pass | phone, fold-book, tablet-landscape, phone:fs2 |  |
 | Y-010-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | Y-001-1 | pass | phone, tablet-landscape |  |
 | Y-001-2 | pass | phone |  |
@@ -5495,56 +5748,56 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | Y-009-2 | pass | phone |  |
 | Y-011-1 | pass | phone, tablet-landscape |  |
 | Y-012-1 | pass | phone, tablet-landscape |  |
-| Y-013-1 | pass | phone |  |
-| Y-014-1 | not run |  |  |
+| Y-013-1 | pass | phone, tablet-landscape |  |
+| Y-014-1 | pass | phone, tablet-landscape |  |
 | Y-014-2 | pass | phone |  |
 | Y-111-1 | pass | phone |  |
 | Y-042-1 | pass | phone, tablet-landscape |  |
 | Y-042-2 | pass | phone |  |
 | Y-055-1 | pass | phone, tablet-landscape |  |
 | Y-057-1 | pass | phone |  |
-| Y-057-2 | not run |  |  |
-| Y-058-1 | not run |  |  |
+| Y-057-2 | pass | phone |  |
+| Y-058-1 | pass | phone, tablet-landscape |  |
 | Y-078-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | Y-078-2 | pass | phone |  |
 | Y-071-1 | pass | phone |  |
 | Y-072-1 | pass | phone |  |
 | Y-073-1 | pass | phone, tablet-landscape |  |
 | Y-074-1 | pass | phone, tablet-landscape |  |
-| Y-079-1 | not run |  |  |
-| Y-080-1 | not run |  |  |
+| Y-079-1 | pass | phone, tablet-landscape |  |
+| Y-080-1 | pass | phone |  |
 | Y-081-1 | pass | phone, tablet-landscape |  |
 | Y-082-1 | pass | phone, tablet-landscape |  |
 | Y-105-1 | pass | phone |  |
 | Y-109-1 | pass | phone |  |
 | Y-113-1 | pass | phone, tablet-landscape |  |
 | Y-104-1 | pass | phone, tablet-landscape |  |
-| Y-126-1 | not run |  |  |
-| Y-126-2 | not run |  |  |
+| Y-126-1 | pass | phone, tablet-landscape |  |
+| Y-126-2 | pass | phone, tablet-landscape |  |
 | Y-132-1 | pass | phone, tablet-landscape |  |
 | Y-131-1 | pass | phone |  |
 | Y-043-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | Y-043-2 | pass | phone |  |
 | Y-043-3 | pass | phone |  |
 | Y-040-1 | pass | phone, tablet-landscape |  |
-| Y-077-1 | not run |  |  |
-| Y-083-1 | not run |  |  |
+| Y-077-1 | pass | phone |  |
+| Y-083-1 | pass | phone, tablet-landscape |  |
 | C-024-T1 | pass | phone, fold-book, tablet-landscape |  |
 | F-CODE-T1 | pass | phone, fold-book, tablet-landscape, phone:fs2 |  |
 | F-CODE-T2 | pass | phone, fold-book, tablet-landscape, phone:fs2 |  |
 | F-CODE-T3 | pass | phone |  |
 | C-041-T1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-portrait, tablet-landscape, split |  |
 | C-041-T2 | pass | phone, tablet-landscape |  |
-| F-059-I1 | not run |  |  |
-| F-059-I2 | not run |  |  |
+| F-059-I1 | pass | phone |  |
+| F-059-I2 | pass | phone |  |
 | F-059-I3 | pass | phone |  |
 | Y-078-C1 | pass | phone, tablet-landscape |  |
 | Y-078-C2 | pass | phone |  |
 | Y-078-C3 | pass | phone |  |
 | Y-078-C4 | pass | phone |  |
 | Y-078-C5 | pass | phone |  |
-| F-062-M1 | not run |  |  |
-| F-062-M2 | not run |  |  |
+| F-062-M1 | pass | phone, tablet-landscape |  |
+| F-062-M2 | pass | phone |  |
 | F-062-M3 | pass | phone |  |
 | F-062-M4 | pass | phone, tablet-landscape |  |
 
