@@ -11,7 +11,11 @@
  *                               startedAt, endedAt, tokens, action, prompt, tools[], summary}. Agents with a `runId` belong to a
  *                               workflow run and are left out (SC-98 shows them).
  *   agents.tasks(sessionId)  -> [task] background shell tasks {id, command, status, startedAt, endedAt, output[]}
- *   agents.counts(sessionId) -> {total, running}; running equals sessions[].agentsRunning (kept in sync by syncCounts)
+ *   agents.live(sessionId)   -> boolean; the evidence that a "running" agent really runs (H-10): the session works and its computer is connected
+ *   agents.view(sessionId)   -> list() as the user may read it: a registry agent that claims 'running' without that evidence reads 'unknown'
+ *                               ("No result"), never Running; finished agents read "Done" (the panel's word). Read-only copy: the stop and
+ *                               settle paths use list().
+ *   agents.counts(sessionId) -> {total, running} over view(): the main agent is not counted; running only on evidence
  *   agents.elapsed(entry)    -> ms (running: now - startedAt)
  *   agents.stop(sessionId, agentId) / agents.stopTask(sessionId, taskId) -> boolean; mark Stopped and resync the chip count
  *   agents.settle(sessionId, status) running agents end as 'finished' (turn done) or 'stopped' (turn interrupted)
@@ -108,6 +112,14 @@
 
   // ---- Read ---------------------------------------------------------------------------------------------------------
 
+  // H-10 (VS Code fix/agents-state, 2026-12-22): Running needs a sign of life. Here that is a working session on a connected computer.
+  function live(sessionId) {
+    const session = sessionOf(sessionId);
+    if (!session || Fam.model.stateOf(session) !== 'working') return false;
+    const system = Fam.lib.system;
+    return !system || !system.connectionInfo || system.connectionInfo(session.computerId).writable !== false;
+  }
+
   const STATUS_OF_ENTRY = { done: 'finished', running: 'running', stopped: 'stopped', failed: 'failed', error: 'failed', finished: 'finished' };
 
   function fromEntry(e) {
@@ -115,7 +127,7 @@
     return {
       id: e.id, title: e.title || e.text || 'Agent', type: e.agentType || e.agent || 'general-purpose', model: 'Model A', background: false,
       status: STATUS_OF_ENTRY[e.status] || 'finished', startedAt: e.ts, endedAt: e.endedAt || null,
-      tokens: e.tokens || (e.toolCount || tools.length) * 1800, action: e.status === 'running' ? 'Working' : null, prompt: PROMPT(e.title || e.text || 'Task'),
+      tokens: e.tokens || (e.toolCount || tools.length) * 1800, action: null, prompt: PROMPT(e.title || e.text || 'Task'),
       tools, summary: e.summary || '', fromTranscript: true, runId: e.runId || null,
     };
   }
@@ -131,8 +143,13 @@
 
   const tasks = (sessionId) => registry(sessionId).tasks;
 
+  function view(sessionId) {
+    const evidence = live(sessionId);
+    return list(sessionId).map((a) => (a.status === 'running' && !evidence ? Object.assign({}, a, { status: 'unknown', action: null }) : a));
+  }
+
   function counts(sessionId) {
-    const all = list(sessionId);
+    const all = view(sessionId);
     return { total: all.length, running: all.filter((a) => a.status === 'running').length };
   }
 
@@ -188,5 +205,5 @@
     Fam.store.patchById(registryPath(sessionId) + '.tasks', taskId, { output: task.output.concat([line]).slice(-MAX_OUTPUT_LINES) });
   }
 
-  Fam.lib.chat.agents = { list, tasks, counts, elapsed, stop, stopTask, settle, syncCounts, appendTaskOutput };
+  Fam.lib.chat.agents = { list, view, live, tasks, counts, elapsed, stop, stopTask, settle, syncCounts, appendTaskOutput };
 }(window.Fam = window.Fam || {}));

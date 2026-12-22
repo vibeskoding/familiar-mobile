@@ -191,7 +191,7 @@
     ],
     s07: [user('-6h', 'Refactor the parser into smaller modules.'), tool('-5h', 'Bash', { command: 'npm test' }, '3 failed'), E('card', '-5h', { cardId: 'k-exp-1' }), E('error', '-5h', { text: 'API error: overloaded (529)' })],
     s08: [user('-30m', 'Explore options for caching the session list.'), asst('-8m', 'There are three options: memory, disk and a hybrid. I recommend a hybrid.')],
-    s11: [user('-6d', 'Rename the env vars to the new prefix.'), tool('-6d', 'Bash', { command: 'grep -rn OLD_ .' }, '14 matches'), E('system', '-6d', { text: 'You stopped this turn' })],
+    s11: [user('-6d', 'Rename the env vars to the new prefix.'), tool('-6d', 'Bash', { command: 'grep -rn OLD_ .' }, '14 matches'), E('system', '-6d', { kind: 'stopped', text: 'You stopped this turn.' })],
     s12: [user('-3d', 'Try a new router.'), asst('-3d', 'Here is a first version.'), E('system', '-3d', { text: 'Rewound: continued in "Try new router (fork)"', linkSessionId: 's13' })],
     s13: [user('-2d', 'Continue the router experiment with nested routes.'), asst('-2d', 'Nested routes work. See the tests.')],
   };
@@ -217,6 +217,16 @@
     }
     transcripts.s23 = list;
   }());
+
+  // Prompt-cache clock demos (sessions-16, DEC-146, DEC-156): ids are fixed and the entries come last, so no other entry id moves.
+  const reply = (id, ts, cache, extra) => Object.assign({ id: 'e-cc-' + id, type: 'assistant', ts: T(ts), text: 'Done.', cache }, extra);
+  transcripts.s01.forEach((e) => { if (e.type === 'assistant' && !e.cache) e.cache = { ttl: '5m', tokens: 24000 }; }); // working: the full 5 minutes, warm
+  transcripts.s05.push(reply('s05', '-3m', { ttl: '5m', tokens: 18000 }));      // 5-minute TTL, 3 minutes ago: 2m warm
+  transcripts.s10.push(reply('s10', '-4m', { ttl: '5m', tokens: 9000 }));       // 1 minute left: cooling
+  transcripts.s06.push(reply('s06', '-20m', { ttl: '1h', tokens: 52000 }));     // 1-hour TTL, 20 minutes ago: 40m warm
+  transcripts.s17.push(reply('s17', '-2h', { ttl: '5m', tokens: 7000 }));       // long past: cold
+  transcripts.s09.push(reply('s09', '-30m', { ttl: '5m', tokens: 7000 }), { id: 'e-cc-s09c', type: 'compaction', ts: T('-29m'), text: 'Conversation compacted' }); // a compaction after it: hidden
+  transcripts.s15.push(reply('s15', '-1m', { ttl: '5m', tokens: 6000 }, { error: true, text: 'API error: overloaded (529)' })); // an error reply never counts: nothing to show
 
   // ---- Files -----------------------------------------------------------------------------------------------------
   const csvRows = ['id,name,email,city,score'];

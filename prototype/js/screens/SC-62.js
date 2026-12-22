@@ -1,6 +1,8 @@
 (function (Fam) {
   'use strict';
-  // SC-62 Changes (git): read-only list of changed files with status letters and counts; a tap shows the diff.
+  // SC-62 Changes: read-only. First source (Q-1, DEC-155): the session's own Edit and Write lines from the transcript, per file, a tap shows the
+  // diff of its calls; it needs no repository. Second source, only when the folder is a git repository: "Git changes", the working-tree list with status
+  // letters and counts, a tap shows the diff.
   // Params: projectId, or sessionId (the project of that session). No stage, commit or push.
   const h = Fam.h;
   const files = () => Fam.lib.files;
@@ -48,9 +50,14 @@
       const projectId = ctx.params.projectId || (session && session.projectId);
       const project = (ctx.store.get('projects') || []).find((p) => p.id === projectId);
       const computer = project && (ctx.store.get('computers') || []).find((c) => c.id === project.computerId);
-      const listHost = h('div', { class: 'sc62-list' });
+      const sessionHost = h('div', { class: 'sc62-session' });
+      const gitHost = h('div', { class: 'sc62-gitlist' });
+      const listHost = h('div', { class: 'sc62-list' }, sessionHost, gitHost);
       const detailHost = h('div', { class: 'sc62-detail' });
       ctx.body.append(h('div', { class: 'sc62' }, listHost, detailHost));
+      const sessionEdits = Fam.lib.sessions.sessionEdits;
+      const SESSION_KEY = 's:';
+      const editsNow = () => (session ? sessionEdits.of(session.id) : { files: [], added: 0, removed: 0 });
       let handle = null;
 
       const selected = () => (ctx.store.get(SELECTED_PATH) || {})[projectId] || null;
@@ -76,9 +83,9 @@
       // The one-line state of the Explorer: icon, text, text buttons.
       function showLine(icon, text, actions, tooltip) {
         disposeDiff();
-        Fam.clear(listHost);
+        Fam.clear(gitHost);
         Fam.clear(detailHost);
-        listHost.append(files().fileOps.stateLine(icon, text, actions, tooltip));
+        gitHost.append(files().fileOps.stateLine(icon, text, actions, tooltip));
       }
 
       function rowOf(change) {
@@ -126,37 +133,81 @@
         const changes = changesNow();
         const open = changes.find((c) => c.path === selected()) || null;
         el.dataset.open = open ? 'true' : 'false';
-        Fam.clear(listHost);
-        if (stale) listHost.append(Fam.ui.banner({ tone: 'warning', title: 'Updated ' + Fam.format.age(Fam.clock.now() - STALE_DEMO_MS), text: 'The list may be out of date.', actions: [{ label: 'Refresh', onClick: () => paint() }] }));
-        listHost.append(Fam.ui.list({ ariaLabel: 'Changed files', items: changes.map(rowOf) }));
+        Fam.clear(gitHost);
+        if (stale) gitHost.append(Fam.ui.banner({ tone: 'warning', title: 'Updated ' + Fam.format.age(Fam.clock.now() - STALE_DEMO_MS), text: 'The list may be out of date.', actions: [{ label: 'Refresh', onClick: () => paint() }] }));
+        gitHost.append(Fam.ui.list({ ariaLabel: 'Changed files', items: changes.map(rowOf) }));
         renderDetail(open);
         const added = changes.reduce((n, c) => n + (c.additions || 0), 0);
         const removed = changes.reduce((n, c) => n + (c.deletions || 0), 0);
         const branch = (gitNow() || {}).branch;
-        listHost.prepend(h('p', { class: 'sc62-summary' }, Fam.icon('git-branch', { size: 14 }),
+        gitHost.prepend(h('p', { class: 'sc62-summary' }, Fam.icon('git-branch', { size: 14 }),
           [branch ? Fam.text.safe(branch) : '', Fam.format.count(changes.length, 'changed file'), '+' + added + ' ' + MINUS + removed].filter(Boolean).join(' \u00B7 ')));
       }
 
+      // The first source: one row per file the session edited, counted per call from the transcript.
+      function sessionRow(file) {
+        const dir = file.path.includes('/') ? Fam.path.dirname(file.path) : '';
+        const counts = { additions: file.added, deletions: file.removed };
+        return Fam.ui.listRow({
+          leading: Fam.icons.file(Fam.path.basename(file.path), { size: 16 }),
+          title: h('span', { class: 'sc62-name' }, Fam.text.safe(Fam.path.basename(file.path)), dir ? h('span', { class: 'sc62-dir' }, Fam.text.safe(dir)) : null),
+          meta: countsText(counts), selected: selected() === SESSION_KEY + file.path,
+          ariaLabel: [Fam.path.basename(file.path), countsLabel(counts)].filter(Boolean).join(', '), onClick: () => select(SESSION_KEY + file.path),
+        });
+      }
+
+      function renderSession(edits) {
+        Fam.clear(sessionHost);
+        if (!edits.files.length) return;
+        sessionHost.append(h('h3', { class: 'sc62-heading' }, 'Session edits'),
+          h('p', { class: 'sc62-summary' }, Fam.icon('edit', { size: 14 }), [Fam.format.count(edits.files.length, 'edited file'), '+' + edits.added + ' ' + MINUS + edits.removed].join(' \u00B7 ')),
+          Fam.ui.list({ ariaLabel: 'Files edited in this session', items: edits.files.map(sessionRow) }));
+      }
+
+      function renderSessionDetail(file) {
+        disposeDiff();
+        Fam.clear(detailHost);
+        detailHost.append(h('strong', { class: 'sc62-detail__name' }, Fam.text.safe(file.path)));
+        const patch = sessionEdits.patchOf(session.id, file.path);
+        const reg = files().registry;
+        const host = h('div', { class: 'sc62-diff' });
+        detailHost.append(host);
+        handle = reg.mount(ctx, host, { path: file.path + '.diff', name: Fam.path.basename(file.path) + '.diff', size: patch.length, mtime: Fam.clock.now(), content: patch },
+          { chrome: false, layout: ctx.layout.get(), forceViewer: reg.get('diff') ? 'diff' : undefined });
+        el.dataset.open = 'true';
+      }
+
       function paint() {
-        const state = stateNow();
+        const edits = editsNow();
+        renderSession(edits);
+        paintGit(stateNow(), edits.files.length > 0);
+        const open = (selected() || '').startsWith(SESSION_KEY) ? edits.files.find((f) => SESSION_KEY + f.path === selected()) : null;
+        if (open) renderSessionDetail(open);
+      }
+
+      // The second source. With session edits shown it exists only in a git repository ("Not a git repository" is then no error, it is simply absent).
+      function paintGit(state, hasEdits) {
         const name = computer ? computer.name : 'the computer';
         el.dataset.open = 'false';
-        if (state === 'content' || state === 'stale') { renderContent(state === 'stale'); return; }
+        if (hasEdits && state === 'noRepo') { disposeDiff(); Fam.clear(gitHost); Fam.clear(detailHost); return; }
+        if (state === 'content' || state === 'stale') { renderContent(state === 'stale'); if (hasEdits) gitHost.prepend(h('h3', { class: 'sc62-heading' }, 'Git changes')); return; }
         const lines = {
           offline: ['debug-disconnect', 'Not connected', [{ label: 'Connect', onClick: paint }], Fam.text.safe(name)],
           gitMissing: ['warning', 'git was not found on ' + Fam.text.safe(name) + '.', [{ label: 'Retry', onClick: paint }]],
           noRepo: ['repo', 'Not a git repository.'],
           empty: ['check', 'No changes.'],
         };
-        if (state === 'loading') { disposeDiff(); Fam.clear(listHost); Fam.clear(detailHost); listHost.append(Fam.ui.skeleton({ rows: 5 })); return; }
+        if (state === 'loading') { disposeDiff(); Fam.clear(gitHost); Fam.clear(detailHost); gitHost.append(Fam.ui.skeleton({ rows: 5 })); return; }
         showLine.apply(null, lines[state]);
+        if (hasEdits) gitHost.prepend(h('h3', { class: 'sc62-heading' }, 'Git changes'));
       }
 
       // Back (the app bar arrow) first returns from a diff to the list.
       ctx.guardBack(() => { if (el.dataset.open !== 'true') return true; select(null); return false; });
       ctx.setActions([{ icon: 'refresh', label: 'Refresh', onClick: () => { paint(); ctx.announce('Changes refreshed', 'polite'); } }]);
-      ctx.subscribe(SELECTED_PATH, () => { if (['content', 'stale'].indexOf(stateNow()) >= 0) renderContent(stateNow() === 'stale'); });
+      ctx.subscribe(SELECTED_PATH, paint);
       ctx.subscribe('ui.forceState', paint);
+      if (session) ctx.subscribe('transcripts.' + session.id, paint);
       ctx.onDispose(disposeDiff);
       paint();
     },

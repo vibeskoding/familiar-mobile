@@ -48,7 +48,6 @@
   const FIELD_MAX_VIEW_RATIO = 0.4;
   const FIELD_MIN_PX = 48; // never below one line with its padding, also with the phone keyboard open
   const CLOCK_TICK_MS = 60000;
-  const MS_PER_MINUTE = 60000;
   const DIGEST_COUNT_MAX = 99;
   const DEFAULT_MODEL = 'Sonnet 5.5';
   const DEFAULT_EFFORT = 'Medium';
@@ -335,17 +334,60 @@
       return Fam.text.truncate(Fam.text.safe(text.replace(/\s+/g, ' ')), QUEUE_PREVIEW_CHARS);
     }
 
+    /** Why Send now and Take back are off (H-06): the same reasons as Send. Null while both work. */
+    function gateReason() {
+      const gate = cfg.gate();
+      if (gate.ok) return null;
+      if (gate.kind === 'offline') return 'Not connected to ' + cfg.computerName() + '.';
+      if (gate.kind === 'card') return 'A card is waiting for your answer.';
+      return gate.reason;
+    }
+
+    /** One queued message: its text, "Queued", the remove cross, then Send now and Take back (48 dp each; disabled with the reason shown). */
+    function itemRow(item, reason) {
+      const kind = item.shell ? 'command' : 'message';
+      const remove = Fam.ui.iconButton({ icon: 'close', label: 'Remove queued ' + kind + ': ' + previewOf(item.text), onClick: () => Fam.store.removeById(cfg.path, item.id) });
+      const act = (label, onClick) => {
+        const button = Fam.ui.button({ label, variant: 'text', disabled: Boolean(reason), onClick });
+        button.classList.add('chat02-queue__act');
+        button.setAttribute('aria-label', label + ' queued ' + kind + ': ' + previewOf(item.text));
+        if (reason) button.title = reason;
+        return button;
+      };
+      const actions = h('div', { class: 'chat02-queue__actions' }, act('Send now', () => sendNow(item)), act('Take back', () => takeBack(item)),
+        reason ? h('span', { class: 'chat02-queue__why' }, reason) : null);
+      return h('li', { class: 'chat02-queue__item', dataset: { shell: item.shell ? 'true' : null } },
+        h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + previewOf(item.text)), h('span', { class: 'chat02-queue__tag' }, 'Queued'), remove, actions);
+    }
+
+    let drawn = '';
+
     function render() {
       const items = read();
+      const reason = gateReason();
+      const key = JSON.stringify([reason, cfg.isReadOnly(), items.map((i) => [i.id, i.text, Boolean(i.shell)])]);
+      if (key === drawn) return; // a store change that moves nothing here must not rebuild the rows under a focused button
+      drawn = key;
       Fam.clear(cfg.listEl);
-      items.forEach((item) => {
-        const remove = Fam.ui.iconButton({
-          icon: 'close', label: 'Remove queued ' + (item.shell ? 'command' : 'message') + ': ' + previewOf(item.text), onClick: () => Fam.store.removeById(cfg.path, item.id),
-        });
-        cfg.listEl.append(h('li', { class: 'chat02-queue__item', dataset: { shell: item.shell ? 'true' : null } },
-          h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + previewOf(item.text)), h('span', { class: 'chat02-queue__tag' }, 'Queued'), remove));
-      });
+      items.forEach((item) => cfg.listEl.append(itemRow(item, reason)));
       cfg.listEl.hidden = cfg.isReadOnly() || items.length === 0;
+    }
+
+    /** Send now: leaves the queue and goes out at once through the same guarded send path, without waiting for the turn to end. */
+    function sendNow(item) {
+      Fam.store.removeById(cfg.path, item.id);
+      ctx.announce('Sending now.', 'polite');
+      cfg.deliver(item.text, Boolean(item.shell), item.digest, { now: true });
+      cfg.focusField();
+    }
+
+    /** Take back: leaves the queue and returns to the message box (after a blank line when a draft stands, never replacing it). */
+    function takeBack(item) {
+      const put = cfg.put(item.text, Boolean(item.shell));
+      if (!put.ok) { ctx.announce(put.reason, 'assertive'); return; }
+      Fam.store.removeById(cfg.path, item.id);
+      ctx.announce('Taken back into the message box.', 'polite');
+      cfg.focusField();
     }
 
     function enqueue(text, shell) {
@@ -620,12 +662,12 @@
     const effortName = () => effortOf(sessionId);
     const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
-    /** {running, total}: total counts every agent the session ever ran (chat-10), running the live ones. */
+    /** {running, total} of the sub-agents (the main agent is not counted); running only on evidence (H-10, chat-17). */
     function agentCounts() {
-      const running = sessionNow().agentsRunning || 0;
       const activity = Fam.lib.chat.activity;
-      const total = activity && typeof activity.counts === 'function' ? activity.counts(sessionId).total : running;
-      return { running, total: Math.max(total, running) };
+      if (activity && typeof activity.counts === 'function') return activity.counts(sessionId);
+      const running = sessionNow().agentsRunning || 0;
+      return { running, total: running };
     }
 
     function renderModel() {
@@ -635,16 +677,19 @@
       layoutFooter();
     }
 
-    /** Glyph and number ("5"), plus the word from 840 dp ("5 agents"); brand colour while one runs, muted when all finished, hidden when none ever ran. */
+    /**
+     * Glyph and number on a phone (the live ones while any runs, else all), the sentence "{n} agents, {m} running" from 840 dp and in the name
+     * (H-10: the main agent is not counted, Running only on evidence); brand colour while one runs, muted otherwise, hidden when none ever ran.
+     */
     function renderAgents() {
       const { running, total } = agentCounts();
-      const shown = running || total;
+      const sentence = plural(total, 'agent') + ', ' + running + ' running';
       view.agents.hidden = total === 0;
       view.agents.dataset.running = String(running > 0);
       view.agents.dataset.labeled = String(labelsShown());
       Fam.clear(view.agents);
-      view.agents.append(Fam.icon('hubot', { size: 14 }), chipText('chat02-agents__count', String(shown)), chipText('chat02-agents__word', shown === 1 ? 'agent' : 'agents'));
-      view.agents.setAttribute('aria-label', (running ? plural(running, 'agent') + ' running' : plural(total, 'agent') + ', all finished') + '. Open');
+      view.agents.append(Fam.icon('hubot', { size: 14 }), chipText('chat02-agents__count', String(running || total)), chipText('chat02-agents__word', sentence));
+      view.agents.setAttribute('aria-label', sentence + '. Open');
       layoutFooter();
     }
 
@@ -662,24 +707,32 @@
       view.digest.dataset.labeled = String(labelsShown());
       Fam.clear(view.digest);
       view.digest.append(Fam.icon('checklist', { size: 14 }), chipText('chat02-digest__count', count > DIGEST_COUNT_MAX ? DIGEST_COUNT_MAX + '+' : String(count)),
-        chipText('chat02-digest__word', info.quiet ? 'decided' : 'waiting'), info.quiet ? null : h('span', { class: 'chat02-digest__dot', 'aria-hidden': 'true' }));
+        chipText('chat02-digest__word', info.quiet ? 'decided' : 'waiting'), ...(info.quiet ? [] : [h('span', { class: 'chat02-digest__dot', 'aria-hidden': 'true' })]));
       view.digest.setAttribute('aria-label', info.quiet ? plural(info.decided, 'decision') + ' decided. Open the list' : plural(info.waiting, 'decision') + ' waiting. Open the list');
       layoutFooter();
     }
 
-    /** The clock chip ("4m"). Its width changes with the text and its presence, so the footer is measured again then. */
+    /**
+     * The prompt-cache clock ("4m", DEC-146, DEC-156): sessions-16 decides state and minutes from the transcript (full lifetime while a turn works,
+     * then a countdown from the last real reply; hidden with nothing to show). Cooling is emphasised, cold shows a glyph and no number. Its width
+     * changes with the text and its presence, so the footer is measured again then.
+     */
     function renderClock() {
-      const since = sessionNow().workingSince;
-      const show = isWorking() && Boolean(since);
-      const minutes = show ? Math.max(0, Math.floor((Fam.clock.now() - since) / MS_PER_MINUTE)) : null;
-      const key = show ? String(minutes) : '';
+      const clock = Fam.lib.sessions.cacheClock;
+      const result = clock.compute(Fam.store.get('transcripts.' + sessionId), { now: Fam.clock.now(), working: isWorking() });
+      const key = result.state + ':' + result.minutes;
       if (key === state.clockKey) return;
       state.clockKey = key;
+      const show = result.state !== 'hidden';
       view.clock.hidden = !show;
+      view.clock.dataset.state = result.state;
       if (show) {
+        const label = clock.describe(result);
         Fam.clear(view.clock);
-        view.clock.append(Fam.icon('clockface', { size: 14 }), chipText('chat02-clock__text', minutes + 'm'));
-        view.clock.title = 'Working for ' + minutes + ' min';
+        view.clock.append(Fam.icon(result.state === 'cold' ? 'circle-slash' : 'clockface', { size: 14 }), ...(result.state === 'cold' ? [] : [chipText('chat02-clock__text', result.minutes + 'm')]));
+        view.clock.title = label;
+        view.clock.setAttribute('role', 'img');
+        view.clock.setAttribute('aria-label', label);
       }
       layoutFooter();
     }
@@ -762,12 +815,26 @@
       listEl: view.queueList,
       isReadOnly: () => state.mode === 'readonly',
       isBlocked: () => isWorking() || state.mode === 'readonly',
-      deliver: (text, shell, digest) => deliver(text, true, shell, digest),
+      deliver: (text, shell, digest, extra) => deliver(text, true, shell, digest, extra),
+      gate: () => shellLib().availability(sessionId),
+      computerName: () => shellLib().computerName(sessionId),
+      put: (text, shell) => (shell ? putShellCommand(text) : putDraft(text)),
+      focusField: () => field.focus(),
     });
 
+    /** A taken-back shell command re-enters Shell state; with a draft in the box it is refused, so nothing typed is lost. */
+    function putShellCommand(text) {
+      if (field.value.trim()) return { ok: false, reason: 'Clear the message box first, then take the command back.' };
+      if (!enterShell()) return { ok: false, reason: state.shellRefusal || SHELL_PUT_REFUSAL };
+      field.value = sanitize(text);
+      field.setSelectionRange(field.value.length, field.value.length);
+      commitField();
+      return { ok: true };
+    }
+
     /** Sends through onSend. Nothing compacts first: the CLI compacts at the start of a turn by itself (SPK-43). */
-    function deliver(text, fromQueue, shell, digest) {
-      const meta = { offline: state.mode === 'offline', fromQueue, shell: Boolean(shell), digest: digest || null };
+    function deliver(text, fromQueue, shell, digest, extra) {
+      const meta = Object.assign({ offline: state.mode === 'offline', fromQueue, shell: Boolean(shell), digest: digest || null }, extra);
       const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
       if (actions && typeof actions.touch === 'function') actions.touch(sessionId); // a send cancels a pending removal
       opts.onSend(text, meta);
@@ -938,8 +1005,11 @@
       scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { field.value = value || ''; state.lastValue = field.value; syncControls(); } });
       scope.subscribe(paths.queue, () => { queue.render(); syncControls(); });
       scope.subscribe(paths.meta, renderModeButton);
-      scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); });
+      scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); queue.render(); });
+      scope.subscribe('transcripts.' + sessionId, renderClock);
       scope.subscribe('agents.' + sessionId, renderAgents);
+      scope.subscribe('computers', () => { renderAgents(); queue.render(); });
+      scope.subscribe('ui.forceState', () => queue.render());
       scope.subscribe('transcripts.' + sessionId, renderDigest);
       scope.subscribe('ui.digest.seen.' + sessionId, renderDigest);
       scope.on('chat:composer:put', (event) => { if (event && event.sessionId === sessionId && !view.box.hidden) event.result = putDraft(event.text); });

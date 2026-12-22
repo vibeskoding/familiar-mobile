@@ -53,7 +53,7 @@ eq(parse(''), null, 'empty');
 eq(parse(null), null, 'null');
 eq(sideQuestion.MAX_CHARS, undefined, 'no question length limit (DEC-150)');
 eq(sideQuestion.SHOWN_EARLIER, 5, 'earlier questions shown');
-eq(sideQuestion.KEEP, 20, 'exchanges kept');
+eq(sideQuestion.KEEP, undefined, 'no retention cap (DEC-150)');
 
 // ---- sideQuestion.answerFor: only from transcript entries ------------------------------------------------------------------------------
 const log = [

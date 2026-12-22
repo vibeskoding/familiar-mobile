@@ -40,7 +40,6 @@
   const REVIEW_LABEL = 'Review';
   const ON_SCREEN_SHARE = 0.5;
   const ACTIVITY_SCREEN = 'SC-85';
-  const ESC_HINT = 'Esc to stop';
   const COMPACT_PHASE = 'compacting conversation';
   const COMPACT_VERB = 'Compacting conversation';
   const FALLBACK_SUMMARY = 'A card needs your answer';
@@ -105,8 +104,8 @@
     let agents = '';
     let live = {};
 
-    // S1 working line (chat-01): "Working... 1m 3s" with the dot pair, then the tool and agents; "Esc to stop" from 840 dp
-    // with a hardware keyboard.
+    // S1 working line (chat-01): "Working... 1m 3s" with the dot pair, then the tool and agents. No "Esc to stop" hint (H-15, owner taste
+    // "no extras"): the Stop button and Esc (US-126.2) work without it.
     // While the computer is not connected nothing is live: the line freezes to the last known state.
     const connected = (session) => !Fam.lib.system || !Fam.lib.system.connectionInfo || Fam.lib.system.connectionInfo(session.computerId).writable !== false;
 
@@ -117,11 +116,10 @@
         text.textContent = '';
         return;
       }
-      const hint = Fam.store.get('ui.hardwareKeyboard') && Fam.layout.get().width >= Fam.config.breakpoints.expanded ? ESC_HINT : null;
       const compacting = live.phase === COMPACT_PHASE;
       working.replaceChildren(Fam.lib.chat.workingLine({
         turnId: live.verbSeed || String(since), elapsedMs: Fam.clock.now() - since, phase: compacting ? null : phase,
-        verb: compacting ? COMPACT_VERB : undefined, tokens: live.tokens === undefined ? null : live.tokens, hint,
+        verb: compacting ? COMPACT_VERB : undefined, tokens: live.tokens === undefined ? null : live.tokens,
       }));
       text.textContent = agents ? '\u00b7 ' + agents : '';
       root.title = 'Session activity';
@@ -150,7 +148,6 @@
 
     ctx.subscribe('sessions', sync, { immediate: true });
     ctx.subscribe('transcripts.' + opts.sessionId, sync);
-    ctx.subscribe('ui.hardwareKeyboard', paint);
     ctx.subscribe('computers', paint);
     ctx.on('chat:agent:open', (p) => { if (p && p.sessionId === opts.sessionId) openActivity(opts.sessionId, p.agentId); });
     return root;

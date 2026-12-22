@@ -10,7 +10,7 @@
   `src/vscode/removal.js`, `src/vscode/deletion.js`, `docs/concepts.md`, `README.md:82-129` (bullet legend, actions).
 - Deliberate phone differences come from the plan (`docs/plan/05-stories.md` US-017.2, DEC-68) and `prototype/SPEC.md`
   §0.4, §A.2, §C. A row in §9 is **not** a defect; anything else that differs from §1-§8 is.
-- Item ids (`P-nn`) are used in defect reports. **Total: 137 parity items** (§1-§8, plus P-129..P-137 in §12) + **23 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E)
+- Item ids (`P-nn`) are used in defect reports. **Total: 152 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13 and P-142..P-152 in §14) + **30 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14)
   + **16 layout rules** (§10).
 
 ---
@@ -322,3 +322,36 @@ report to the orchestrator.
 | D-21 | Session screen layout: the extension keeps its header and composer in the layout (the transcript sits between them); mobile runs the transcript the **full height** and floats the app bar and the composer over it (semi-opaque, 12 dp gradient fade, no blur), with the scroll padding equal to each bar's height, updated in the same frame as any resize. **Intentional deviation**, decided by the owner 2026-12-22 (also in familiar-vscode): the chat is 100 % text area and the toolbar only floats | DEC-151, US-176, SPEC §0 "Sticky versus floating", checks FL-1..FL-8 |
 | P-141 | **Decision digest** (familiar-vscode, `docs/chat-panel/design/decision-digest.md`, branch feat/digest-core, owner request 2026-12-22): the assistant ends a reply with one `familiar-digest` fence (JSON v1: questions with options, decisions with choice, evidence, undo); the panel draws rows in place of the fence, a footer chip "{n} waiting" and a dialog; a click sends exactly `{id}: {label}` or `undo #{n}`; Seen is local; a numbered "Decided for you" list is read as decided items only | Same schema, parser, sent text, answer detection, revisions, sections and order, copy keys and Seen (port in lib `system-17`, corpus area `digest` shared with VS Code: suites digestBlock, digestParse, digestRows, DEC-154). Rows replace the fence in the transcript (card with "Open all"); the chip sits in the composer footer after the agents chip; the dialog is SC-102 | SPEC SC-15 "Decision digest", SC-102; DEC-152, DEC-153, DEC-154; checks DG-1..DG-24 |
 | D-22 | **Decision digest, mobile-only differences** (owner request 2026-12-22 via familiar-vscode; DEC-152, DEC-153): (1) the dialog is a bottom sheet below 840 dp and a centred modal from 840 dp; (2) Shift+click becomes a **long press** (with a one-time hint, a press preview showing the exact string, a haptic tick and TalkBack actions "Send" and "Put in composer"; Shift+click and right-click stay for a keyboard or mouse); (3) targets are 48 dp and the chip shows the count only below 840 dp; (4) **in bypass-permissions mode a tap puts the text in the composer as a draft instead of sending** (mobile only: no approval card can stand between a misleading label and an action); (5) Undo is two steps by putting `undo #{n}` in the composer, not an armed row; (6) a digest tap is never held in the offline outbox | DEC-152, DEC-153 |
+
+## 14. Parity batch A (2026-12-22): gaps closed after sweep 3, and the platform differences familiar-vscode accepted
+
+Source: `.cache/20261222_parity3/sweep.md` (H-01..H-13), the decisions received from familiar-vscode on 2026-12-22 (cache clock, header pill D-18,
+user-bubble actions, accepted platform differences) and the VS Code branches `fix/cache-clock`, `fix/agents-state`, `feat/approvals-icon`. The owner rule:
+mobile never lacks a feature that VS Code has; mobile may have more. Checks `PA-01..PA-23` in `tools/acceptance/checks/parity-a.js`.
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-142 | **Approvals watch indicator** (`feat/approvals-icon`): a header button that says whether approval cards can reach the panel | Session ⋮ › Details row **Approvals** (watching, not watching with **Set up approvals**, not checked yet); the warning dot on ⋮ only when not watching; no new icon (US-183, DEC-157, H-01) | SPEC SC-15 ⋮ menu, `sessions-13` |
+| P-143 | "No approvals needed in this mode" in the modes the CLI does not prompt in | A muted line above the composer in Auto and Bypass while nothing waits (US-187, DEC-157, H-13). Edit automatically still asks for commands on mobile, so it shows no line **[UNVERIFIED against VS Code, which lists acceptEdits too]** | SPEC SC-15 |
+| P-144 | Send now and Take back on a queued message | The same two actions as 48 dp text buttons on the queued row, disabled with the reason when Send is refused (US-184, H-06) | SPEC composer, `chat-02` |
+| P-145 | A row runs only on evidence; finished agents no longer read Running; header "{n} agents, {m} running" | Running only with a working session on a connected computer, "Done", "No result", the chip and header sentence, main agent not counted (US-185, H-10) | SPEC SC-85, `chat-17`, `chat-10` |
+| P-146 | Selection action on transcript text | Copy, Quote and **Ask about this** (opens SC-99 with the quote) in a touch selection menu (US-186, H-11) | SPEC SC-15, `chat-11` |
+| P-147 | A muted row at the interrupt marker | "You stopped this turn." muted, no action (US-187, H-12) | SPEC SC-15, s11 |
+| P-148 | Dock ceiling and scroll rules (Send snaps to the end, a row stays in place, a block fades in, a tall block is read from its first line) | Dock at most 60 % of the window height, the part above the box scrolls; the same four scroll rules (US-176, US-140, H-08, H-09) | SPEC composer, `sessions-14` |
+| P-149 | No "Esc to stop" hint (OD-14) | No hint; the Stop button and Esc stay (US-023, US-126.2, H-15) | `chat-08` |
+| P-150 | **Cache clock**: while a turn works the clock shows the full lifetime of the last real reply's TTL, warm; after the turn it counts from the last real reply (error replies do not count); hidden with nothing to show (workingClock, `fix/cache-clock` 9450310) | Built in the prototype: the footer chip replaces the elapsed run clock (`sessions-16`, checks PA-24..PA-28 with the 8 boundary cases); its corpus function `workingClock` is not part of this batch | DEC-156, US-164, SPEC composer table |
+| P-151 | **Header pill counts the session's own Edit and Write lines from the transcript** (D-18, final), not git | Same source for the pill and the Changes view; a git list stays as a second source in a repository (DEC-155, US-155, US-092, Q-1). Built in the prototype: the pill, the Changes row with counts and SC-62 "Session edits" then "Git changes" (`sessions-15`, checks PA-29..PA-32) | DEC-155, SPEC SC-62 |
+| P-152 | No retention cap on side questions (P2-396) | The newest-20 cap of `/btw` was not a technical safeguard: removed; older exchanges sit behind "Show N older" (DEC-142, DEC-150, US-151.5) | `chat-18`, SC-99 |
+
+Platform differences familiar-vscode accepted (INTENTIONAL, not defects):
+
+| Id | familiar-vscode | Mobile | Why |
+|---|---|---|---|
+| D-23 | Tab icon and the needs-you badge on the editor tab | None: a phone has no editor tabs; the Needs you bar, the bell and the notification carry it | Desktop concept |
+| D-24 | Status icons in the tree view | Row bullets and the state word (D-01..D-04, DEC-68) | Touch rows are not a tree view |
+| D-25 | Keyboard shortcuts for every command | Shortcuts only with a hardware keyboard (US-126); touch has buttons | Input class |
+| D-26 | Viewers open in editor tabs | Viewers are screens or support panes (SPEC §0.2) | No editor |
+| D-27 | Esc stops the turn | A **Stop button** on the composer; Esc also stops from 840 dp with a hardware keyboard, with no hint (P-149) | Touch needs a visible control |
+| D-28 | Answers by key (1, 2, 3 in the terminal prompt) | **Not offered**: a key answer is not signed (the approval rules require a signed answer and biometric) | Security rule |
+| D-29 | Familiar's amber is the activity colour | Blue for working, orange only for needs-you (SPEC colour tokens) | Palette |
+| D-30 | The user bubble has one action, Rewind (Edit and resend was removed, Fork is not built, Copy is on assistant responses) | Mobile keeps **Rewind, Fork, Edit and resend and Copy** on the user bubble. The owner rule only forbids mobile lacking what VS Code has; touch has no hover and fork and edit are real features the owner asked for (sweep Q-3, **owner to confirm**) | Mobile may have more |

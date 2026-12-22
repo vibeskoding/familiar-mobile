@@ -1,6 +1,6 @@
 /*
  * chat-10: the Agents panel (owner b09-chat-screen, addendum Y). Exposes Fam.lib.chat.activity; call at RENDER time.
- * One panel, one scroller: header ("Agents" + "14 agents · 3 running"), then Workflows, the tree (the main session row and the
+ * One panel, one scroller: header ("Agents" + "14 agents, 3 running"), then Workflows, the tree (the main session row and the
  * subagents under a thin rule, newest first, finished ones beyond 10 fold into "N earlier agents"), and Background tasks.
  * A row drills down inside the same panel (header gets a back button): an agent shows status, type, Prompt, "Tool calls (N of M)",
  * "Open transcript" (a read-only transcript of that agent, chat-01 renderers) and "Stop agent" (one confirmation); a shell task
@@ -27,9 +27,9 @@
   const TOOLS_SHOWN = 5;
   const OUTPUT_TAIL_LINES = 12;
   const PROMPT_PREVIEW_LINES = 12;
-  const STATUS_WORD = { running: 'Working', finished: 'Finished', stopped: 'Stopped', failed: 'Failed', queued: 'Queued' };
-  const TASK_WORD = { running: 'Running', finished: 'Finished', stopped: 'Stopped' };
-  const DOT = { running: 'loading~spin', finished: 'circle-filled', stopped: 'circle', failed: 'circle-filled', queued: 'circle' };
+  const STATUS_WORD = { running: 'Running', finished: 'Done', stopped: 'Stopped', failed: 'Failed', queued: 'Queued', unknown: 'No result' };
+  const TASK_WORD = { running: 'Running', finished: 'Done', stopped: 'Stopped' };
+  const DOT = { running: 'loading~spin', finished: 'circle-filled', stopped: 'circle', failed: 'circle-filled', queued: 'circle', unknown: 'circle' };
   const RUN_DOT = { running: 'running', done: 'finished', failed: 'failed', stopped: 'stopped' };
 
   const viewPath = (id) => 'ui.SC-85.view.' + id;
@@ -58,7 +58,7 @@
 
   function headerLine(sessionId) {
     const { total, running } = agentsApi().counts(sessionId);
-    return Fam.format.count(total, 'agent') + (running ? ' \u00b7 ' + running + ' running' : '');
+    return Fam.format.count(total, 'agent') + (running ? ', ' + running + ' running' : '');
   }
 
   function mainRow(sessionId) {
@@ -71,7 +71,7 @@
   }
 
   function agentRow(agent, open) {
-    const second = agent.status === 'running' ? (agent.action || 'Working') : STATUS_WORD[agent.status];
+    const second = agent.status === 'running' ? (agent.action || STATUS_WORD.running) : STATUS_WORD[agent.status];
     return h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-row', dataset: { agent: agent.id, status: agent.status }, on: { click: () => open({ agent: agent.id }) } },
       dot(agent.status),
       h('span', { class: 'chat10-row__text' },
@@ -109,7 +109,7 @@
 
   function listContent(sessionId, open) {
     const api = agentsApi();
-    const all = api.list(sessionId);
+    const all = api.view(sessionId);
     const running = all.filter((a) => a.status === 'running');
     const ended = all.filter((a) => a.status !== 'running');
     const showAll = Boolean(Fam.store.get(earlierPath(sessionId)));
@@ -141,7 +141,7 @@
 
   // An agent of this session's registry, or one of a workflow run (read only here: SC-98 owns its controls).
   function resolveAgent(sessionId, agentId) {
-    const own = agentsApi().list(sessionId).find((a) => a.id === agentId);
+    const own = agentsApi().view(sessionId).find((a) => a.id === agentId);
     if (own) return own;
     const wf = Fam.lib.chat.workflows;
     const external = wf && wf.agent ? wf.agent(sessionId, agentId) : null;
@@ -227,6 +227,7 @@
     function paint() {
       const view = Fam.store.get(viewPath(sessionId));
       const focused = root.contains(document.activeElement) ? (document.activeElement.dataset.agent || document.activeElement.dataset.task) : null;
+      const keepTop = scroll.scrollTop;
       cleanups.splice(0).forEach((fn) => fn());
       Fam.clear(scroll);
       back.hidden = !view;
@@ -236,6 +237,7 @@
       else if (view && view.task) { title.textContent = 'Background task'; count.textContent = ''; body = taskContent(sessionId, view.task); }
       else { title.textContent = 'Agents'; count.textContent = headerLine(sessionId); body = listContent(sessionId, api.open); }
       scroll.append(...body);
+      scroll.scrollTop = keepTop;
       const live = scroll.querySelector('[data-live]');
       if (live && !ticker) ticker = ctx.every(TICK_MS, tick);
       if (!live && ticker) { ticker.cancel(); ticker = null; }
@@ -247,7 +249,7 @@
       if (opts.section === 'workflows') { const anchor = scroll.querySelector('[data-section="workflows"]'); if (anchor) anchor.scrollIntoView({ block: 'start' }); }
     }
 
-    ['transcripts.' + sessionId, 'agents.' + sessionId, 'workflows.' + sessionId, 'ui.SC-85'].forEach((path) => offs.push(ctx.subscribe(path, paint)));
+    ['transcripts.' + sessionId, 'agents.' + sessionId, 'workflows.' + sessionId, 'ui.SC-85', 'sessions', 'computers'].forEach((path) => offs.push(ctx.subscribe(path, paint)));
     paint();
     return {
       destroy() {

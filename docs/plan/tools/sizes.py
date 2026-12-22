@@ -47,7 +47,8 @@ EPICS = {
     "E-36": ("M2", "US-125:M US-126:M US-130:M US-131:M US-132:M US-133:M US-137:M US-138:M", "TE-175:M"),
     "E-44": ("M2", "US-155:M US-156:S US-157:S US-158:S US-159:M US-160:M US-161:S US-162:S US-163:S US-164:S US-165:S "
                    "US-166:S US-167:M US-168:S US-169:S US-170:M US-171:S US-172:S US-173:S US-174:M US-175:S US-176:M "
-                   "US-177:M US-178:L US-179:S US-180:M US-181:M US-182:S", ""),
+                   "US-177:M US-178:L US-179:S US-180:M US-181:M US-182:S "
+                   "US-183:S US-184:M US-185:S US-186:S US-187:S", ""),
     "E-27": ("M3", "US-107:M US-108:S US-109:S US-110:M", "TE-98:S TE-100:M"),
     "E-28": ("M3", "", "TE-102:S TE-103:S TE-104:M TE-138:S TE-153:S"),
     "E-26": ("M3", "US-105:M US-106:M", ""),

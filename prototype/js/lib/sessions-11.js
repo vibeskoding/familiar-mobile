@@ -80,7 +80,7 @@
       needsHost.append(
         h('h3', { class: 'fam-hero__needs-title', id: titleId }, COPY.needsTitle),
         h('ul', { class: 'fam-hero__cards' }, cards.map(buildCard)),
-        more ? h('p', { class: 'fam-hero__more' }, COPY.more(more)) : null);
+        ...(more ? [h('p', { class: 'fam-hero__more' }, COPY.more(more))] : []));
     }
 
     ['sessions', 'cards', 'computers', 'store'].forEach((path) => ctx.subscribe(path, update));

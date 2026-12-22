@@ -3,8 +3,8 @@
  * answering only; the screen is SC-99. Behaviour follows the public documentation of the CLI's /btw command
  * (https://code.claude.com/docs/en/interactive-mode, "Side questions with /btw", read 2026-12-22): the question and its answer are NOT added
  * to the conversation, it works while a turn runs and does not interrupt it, it has no tool access (it answers from what the session
- * already holds), the answer is a single response, earlier side questions are kept (newest 20; the overlay shows the newest 5 and a count
- * of older ones), and the answer can be copied as raw Markdown.
+ * already holds), the answer is a single response, earlier side questions are all kept in memory (no count cap, DEC-150; never on disk); the
+ * overlay shows the newest 5 earlier ones and a "Show N older" button for the rest, and the answer can be copied as raw Markdown.
  *
  *   sideQuestion.parse(text)             -> null | {question}   "/btw" or "/btw <question>" (case-insensitive, must start the text)
  *   sideQuestion.availability(sessionId) -> {ok, kind: null | 'offline' | 'readonly' | 'gone', reason}
@@ -23,7 +23,6 @@
   Fam.lib.chat = Fam.lib.chat || {};
 
   const PATH = 'ui.btw.';
-  const KEEP = 20;
   const SHOWN_EARLIER = 5;
   const ANSWER_DELAY_MS = 1500;
   const COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
@@ -118,7 +117,7 @@
 
   // ---- Exchanges ---------------------------------------------------------------------------------------------------------------
 
-  const write = (sessionId, list) => Fam.store.set(pathOf(sessionId), list.slice(-KEEP));
+  const write = (sessionId, list) => Fam.store.set(pathOf(sessionId), list);
   const patch = (sessionId, id, fields) => write(sessionId, all(sessionId).map((x) => (x.id === id ? Object.assign({}, x, fields) : x)));
 
   function settle(sessionId, id) {
@@ -161,7 +160,7 @@
   }
 
   Fam.lib.chat.sideQuestion = {
-    KEEP, SHOWN_EARLIER, REASON, parse, availability, ask, retry, clear, answerFor,
+    SHOWN_EARLIER, REASON, parse, availability, ask, retry, clear, answerFor,
     list: all, restore: (sessionId, exchanges) => write(sessionId, exchanges.concat(all(sessionId))),
   };
 }(window.Fam = window.Fam || {}));

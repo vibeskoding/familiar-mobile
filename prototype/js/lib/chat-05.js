@@ -12,7 +12,8 @@
  *         subtitle is hidden (it lives in the more menu under Details).
  *       More menu, in order: [Newer claude version (warning tone, only on version drift),] [Files on compact widths,] Changes, Recent output,
  *         Approval history, Bookmarks, Details, Add folder..., [Move to current project,] Move to folder..., Session actions.... A small
- *         warning dot sits on the more button while the drift item is there (no icon in the bar). Add folder is disabled with its reason when
+ *         warning dot sits on the more button while the drift item is there, and while approvals are not watched (H-01: Details > Approvals
+ *         says why; no icon in the bar). Add folder is disabled with its reason when
  *         the session is not live here; the two Move items are the session menu's own (same names, same rules).
  *       menuItems: optional function returning the screen's own more-menu items (SC-16 keeps Paste, Page up, Page down and the text
  *         size there, not in the key row). They come first, then a rule.
@@ -161,13 +162,23 @@
     return h('ul', { class: 'chat05-folders' }, folders.all.map((path, i) => h('li', null, Fam.text.safe(path), i === 0 ? null : h('span', { class: 'chat05-folders__tag' }, ' added'))));
   }
 
+  // H-01: the "Approvals" row (watching, not watching with "Set up approvals", or not checked yet) sits after State.
+  function approvalsRow(sessionId, onSetUp) {
+    const approvals = Fam.lib.sessions && Fam.lib.sessions.approvals;
+    return approvals ? approvals.detailRow(sessionId, { onSetUp }) : null;
+  }
+
   function openDetails(sessionId) {
     const session = sessionOf(sessionId);
     if (!session) return;
-    const list = h('dl', { class: 'chat05-details' }, detailRows(session).map(([term, value]) => [
+    let handle = null;
+    const rows = detailRows(session);
+    const row = approvalsRow(sessionId, () => handle && handle.close());
+    if (row) rows.splice(rows.findIndex(([term]) => term === 'State') + 1, 0, row);
+    const list = h('dl', { class: 'chat05-details' }, rows.map(([term, value]) => [
       h('dt', null, term), h('dd', null, typeof value === 'string' ? Fam.text.safe(value) : value),
     ]));
-    Fam.ui.dialog({ title: DETAILS_LABEL, body: list, actions: [{ label: 'Close', variant: 'filled', autofocus: true }] });
+    handle = Fam.ui.dialog({ title: DETAILS_LABEL, body: list, actions: [{ label: 'Close', variant: 'filled', autofocus: true }] });
   }
 
   // The session menu's own Move items (same labels, rules and reasons as the list's long-press menu; they hide when they do not apply).
@@ -195,7 +206,10 @@
     const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label: MORE_LABEL, size: BAR_ICON_PX, onClick: () => openMoreMenu(sessionId, more, narrow, menuItems && menuItems()) });
     more.classList.add('chat05-toggle');
     more.dataset.view = 'more';
-    if (driftOf(sessionId)) more.dataset.attention = 'true';
+    const approvals = Fam.lib.sessions && Fam.lib.sessions.approvals;
+    const unwatched = Boolean(approvals && approvals.warns(sessionId));
+    if (driftOf(sessionId) || unwatched) more.dataset.attention = 'true';
+    if (unwatched) more.setAttribute('aria-description', 'Approvals are not being watched on this computer. Open Details.');
     return more;
   }
   // Pane header (the chat is beside it and has its own more menu): one overflow that holds only the pane screen's own items.
@@ -214,12 +228,24 @@
     const items = own && own.length ? own.concat([{ separator: true }]) : [];
     if (driftOf(sessionId)) items.push({ label: DRIFT_TITLE, icon: 'warning', tone: 'warning', onClick: () => openDriftNotice(sessionId, anchor) }, { separator: true });
     if (narrow) items.push({ label: VIEWS.files.label, icon: VIEWS.files.icon, shortcut: VIEWS.files.shortcut, onClick: () => toggleView(sessionId, 'files') });
-    MORE_SCREENS.forEach((m) => items.push({ label: m.label, icon: m.icon, onClick: () => Fam.router.setSupport(m.screen, { sessionId }) }));
+    const pill = narrow ? editPill(sessionId) : null;
+    MORE_SCREENS.forEach((m) => items.push({ label: m.screen === 'SC-62' && pill ? m.label + ' ' + pill.text : m.label, icon: m.icon, onClick: () => Fam.router.setSupport(m.screen, { sessionId }) }));
     items.push({ label: BOOKMARKS_LABEL, icon: 'bookmark', onClick: () => Fam.ui.open(BOOKMARKS_SCREEN, { sessionId }) });
     items.push({ label: DETAILS_LABEL, icon: 'info', onClick: () => openDetails(sessionId) });
     items.push(...addFolderItem(sessionId), ...moveItems(sessionId));
     if (sessions) items.push({ label: SESSION_ACTIONS_LABEL, icon: 'kebab-vertical', onClick: () => sessions.openSessionMenu(sessionId, { anchor, section: 'chat' }) });
     Fam.ui.menu({ anchor, title: MORE_LABEL, items });
+  }
+
+  // Q-1 (DEC-155, US-155): from 600 dp a text pill "+357 −77" of the session's OWN edit lines (transcript, not git) opens Changes; below 600 dp the
+  // Changes row of the more menu carries the counts. No edits, no pill.
+  function editPill(sessionId) {
+    const edits = Fam.lib.sessions && Fam.lib.sessions.sessionEdits;
+    const counts = edits ? edits.of(sessionId) : null;
+    if (!counts || !counts.files.length) return null;
+    const text = edits.pill(counts);
+    const button = h('button', { type: 'button', class: 'chat05-pill', title: Fam.format.count(counts.files.length, 'file') + ' edited: ' + counts.added + ' added, ' + counts.removed + ' removed', aria: { label: text.label }, on: { click: () => Fam.router.setSupport('SC-62', { sessionId }) } }, text.text);
+    return { button, text: text.text };
   }
 
   function drawActions(host, sessionId, menuItems) {
@@ -229,6 +255,8 @@
     const narrow = layout.sizeClass === 'compact';
     const more = moreButton(sessionId, narrow, menuItems);
     Fam.clear(host);
+    const pill = narrow ? null : editPill(sessionId);
+    if (pill) host.append(pill.button);
     host.append(toggleButton(sessionId, 'terminal', view === 'terminal'));
     if (!narrow) host.append(toggleButton(sessionId, 'files', view === 'files'));
     host.append(more);
@@ -272,6 +300,7 @@
     ctx.onLayout(draw);
     ctx.on('route:change', draw);
     ctx.subscribe('sessions', draw);
+    ctx.subscribe('transcripts.' + sessionId, draw);
     ctx.subscribe('computers', draw);
     bindShortcuts(ctx, sessionId, primary);
   }

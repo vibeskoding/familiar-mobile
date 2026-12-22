@@ -141,6 +141,7 @@
 .chat02-modebtn { cursor: pointer; }
 .chat02-agents__word { display: none; }
 .chat02-agents[data-labeled="true"] .chat02-agents__word { display: inline; }
+.chat02-agents[data-labeled="true"] .chat02-agents__count { display: none; }
 .chat02-agents[data-running="true"] svg { color: var(--fam-brand); }
 .chat02-agents[data-running="true"] { color: var(--fam-state-waiting-text); }
 /* One step darker on the hover background so the text keeps 4.5:1 (light 5.29:1, dark 4.86:1). */
@@ -148,6 +149,7 @@
 .chat02-model__effort { color: var(--fam-fg-muted); }
 .chat02-model__name + .chat02-model__effort::before { content: "· "; }
 .chat02-clock { color: var(--fam-fg-muted); }
+.chat02-clock[data-state="cooling"] { color: var(--fam-state-waiting-text); font-weight: 600; }
 
 .chat02-modebtn__label { overflow: hidden; text-overflow: ellipsis; }
 .chat02-modebtn[data-short="true"] .chat02-modebtn__label,
@@ -166,6 +168,7 @@
 }
 .chat02-queue__item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--fam-space-2);
   padding-inline-start: var(--fam-space-3);
@@ -173,8 +176,12 @@
   border-radius: var(--chat02-radius);
   font-size: var(--fam-text-md);
 }
-.chat02-queue__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.chat02-queue__text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .chat02-queue__tag { flex: none; font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
+/* H-06: Send now and Take back sit on their own line under the text, 48 dp tall, text only (no icon budget); a refusal reads in words. */
+.chat02-queue__actions { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1); padding-inline-end: var(--fam-space-2); }
+.chat02-queue__act { min-height: var(--fam-touch); min-width: var(--fam-touch); }
+.chat02-queue__why { flex: 1 1 auto; min-width: 0; font-size: var(--fam-text-xs); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
 
 .chat02-readonly {
   display: flex;

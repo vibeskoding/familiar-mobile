@@ -1521,7 +1521,7 @@
 
   // The live line: three 4 px brand dots in turn (static under reduced motion), our own cat-themed verb, then muted
   // "\u00b7 18s \u00b7 thinking \u00b7 893 tokens". The verb is picked by a hash of `turnId` and rotates every 8 s.
-  // opts: {turnId, elapsedMs, phase, tokens, hint (muted right side, e.g. "Esc to stop"), verb (fixed wording for a
+  // opts: {turnId, elapsedMs, phase, tokens, verb (fixed wording for a
   // special turn, e.g. "Compacting conversation"; replaces the cat verb)}. No rule joins it: the
   // timeline ends at the last block.
   function workingLine(opts) {
@@ -1534,8 +1534,7 @@
         h('span', { class: 'fam-tx-wverb' }, o.verb ? str(o.verb).replace(/\u2026?$/, '\u2026') : workingVerb(o.turnId, o.elapsedMs)),
         typeof o.elapsedMs === 'number' ? part('fam-tx-wtime', formatDuration(o.elapsedMs)) : null,
         o.phase ? part('fam-tx-wphase', Fam.text.safe(str(o.phase))) : null,
-        typeof o.tokens === 'number' ? part('fam-tx-wtok', formatTokens(o.tokens)) : null),
-      o.hint ? h('span', { class: 'fam-tx-whint' }, o.hint) : null);
+        typeof o.tokens === 'number' ? part('fam-tx-wtok', formatTokens(o.tokens)) : null));
   }
 
   // ----- T5: response actions ----------------------------------------------------------------------------------
@@ -1782,6 +1781,7 @@
     let rendered = new Map();
     const announced = new Set();
     let initialized = false;
+    let revealing = false; // older items being shown (Show earlier): they do not fade in
     const offs = [];
     let focusView = Boolean(Fam.store && Fam.store.get('ui.focusView'));
 
@@ -1796,12 +1796,14 @@
       visible.forEach((item) => {
         const ref = refOf(item);
         let rec = rendered.get(item.key);
+        const rec0 = rec;
         if (rec && sameRef(rec.ref, ref)) {
           if (rec.li === cursor) cursor = cursor.nextSibling; else el.insertBefore(rec.li, cursor);
         } else {
           const li = h('li', { class: 'fam-tx-item', dataset: { key: item.key, type: item.entries ? item.kind : item.entry.type, rewound: isRewound(item) ? 'true' : null } }, buildItem(item, env));
           if (rec) { if (rec.li === cursor) cursor = cursor.nextSibling; rec.li.remove(); }
           rec = { li, ref, hasDiff: itemHasDiff(item), digest: li.querySelector('[data-digest-card]') !== null };
+          if (initialized && !rec0 && !revealing) li.classList.add('fam-tx-arrive'); // H-09: a block that arrives live fades in (160 ms, none under reduced motion)
           el.insertBefore(li, cursor);
         }
         next.set(item.key, rec);
@@ -1903,7 +1905,9 @@
       firstKey = items[index].key;
       const scroller = o.scroller;
       const before = scroller ? scroller.scrollHeight : 0;
+      revealing = true;
       render();
+      revealing = false;
       if (scroller) scroller.scrollTop += scroller.scrollHeight - before;
     }
 
@@ -1978,4 +1982,6 @@
   }
 
   chat.createTranscript = createTranscript;
+  chat.copyText = copyText;
+  chat.editCounts = editCounts;
 }(window.Fam = window.Fam || {}));
