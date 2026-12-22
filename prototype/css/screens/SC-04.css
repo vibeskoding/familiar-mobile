@@ -1,0 +1,4 @@
+/* SC-04: every selector must start with [data-screen="SC-04"]. */
+[data-screen="SC-04"] .sc04-keyrow { display: flex; }
+[data-screen="SC-04"] .sc04-method .fam-segmented { width: 100%; }
+[data-screen="SC-04"] .sc04-panel { display: flex; flex-direction: column; gap: var(--fam-space-3); }

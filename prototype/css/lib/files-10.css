@@ -1,0 +1,46 @@
+/* files-10: ANSI log colours and diff rows. Prefix .files-ansi / .files-log / .files-line--diff */
+[data-viewer="log"] .files-lines { background: var(--fam-term-bg); color: var(--fam-term-fg); }
+[data-viewer="log"] .files-line__no { background: var(--fam-term-bg); }
+.files-ansi-bold { font-weight: 700; }
+.files-ansi-dim { opacity: 0.7; }
+.files-ansi-italic { font-style: italic; }
+.files-ansi-underline { text-decoration: underline; }
+.files-ansi-inverse { background: var(--fam-term-fg); color: var(--fam-term-bg); }
+.files-log-error { color: var(--fam-term-red); font-weight: 600; }
+.files-log-warn { color: var(--fam-term-yellow); font-weight: 600; }
+.files-line--diff-add { background: var(--fam-code-diff-add); }
+.files-line--diff-del { background: var(--fam-code-diff-remove); }
+.files-line--diff-hunk { background: var(--fam-code-hover, var(--fam-surface-2)); font-weight: 600; }
+.files-line--diff-add .files-tok-string, .files-line--diff-del .files-tok-keyword, .files-line--diff-hunk .files-tok-heading { color: var(--fam-code-punct); }
+.files-ansi-fg-0 { color: var(--fam-term-black); }
+.files-ansi-bg-0 { background: var(--fam-term-black); }
+.files-ansi-fg-1 { color: var(--fam-term-red); }
+.files-ansi-bg-1 { background: var(--fam-term-red); }
+.files-ansi-fg-2 { color: var(--fam-term-green); }
+.files-ansi-bg-2 { background: var(--fam-term-green); }
+.files-ansi-fg-3 { color: var(--fam-term-yellow); }
+.files-ansi-bg-3 { background: var(--fam-term-yellow); }
+.files-ansi-fg-4 { color: var(--fam-term-blue); }
+.files-ansi-bg-4 { background: var(--fam-term-blue); }
+.files-ansi-fg-5 { color: var(--fam-term-magenta); }
+.files-ansi-bg-5 { background: var(--fam-term-magenta); }
+.files-ansi-fg-6 { color: var(--fam-term-cyan); }
+.files-ansi-bg-6 { background: var(--fam-term-cyan); }
+.files-ansi-fg-7 { color: var(--fam-term-white); }
+.files-ansi-bg-7 { background: var(--fam-term-white); }
+.files-ansi-fg-8 { color: var(--fam-term-bright-black); }
+.files-ansi-bg-8 { background: var(--fam-term-bright-black); }
+.files-ansi-fg-9 { color: var(--fam-term-bright-red); }
+.files-ansi-bg-9 { background: var(--fam-term-bright-red); }
+.files-ansi-fg-10 { color: var(--fam-term-bright-green); }
+.files-ansi-bg-10 { background: var(--fam-term-bright-green); }
+.files-ansi-fg-11 { color: var(--fam-term-bright-yellow); }
+.files-ansi-bg-11 { background: var(--fam-term-bright-yellow); }
+.files-ansi-fg-12 { color: var(--fam-term-bright-blue); }
+.files-ansi-bg-12 { background: var(--fam-term-bright-blue); }
+.files-ansi-fg-13 { color: var(--fam-term-bright-magenta); }
+.files-ansi-bg-13 { background: var(--fam-term-bright-magenta); }
+.files-ansi-fg-14 { color: var(--fam-term-bright-cyan); }
+.files-ansi-bg-14 { background: var(--fam-term-bright-cyan); }
+.files-ansi-fg-15 { color: var(--fam-term-bright-white); }
+.files-ansi-bg-15 { background: var(--fam-term-bright-white); }

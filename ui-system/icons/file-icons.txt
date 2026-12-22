@@ -1,0 +1,17 @@
+# Material Icon Theme (MIT) names used by the file explorer in M1: the families the prototype distinguishes
+# (markdown, html, css, javascript, typescript, json, image, config) plus the defaults and the two views that M1 opens.
+console
+css
+file
+folder
+folder-open
+html
+image
+javascript
+json
+log
+markdown
+pdf
+toml
+typescript
+yaml

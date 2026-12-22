@@ -1,0 +1,30 @@
+/* files-11: explorer chrome (.fam-fx): the git line and the working-folder line (each 32 dp, scrolling with the tree). */
+.fam-fx__note:empty { display: none; }
+
+.fam-fx__cwd {
+  display: flex; align-items: center; gap: var(--fam-space-2); min-height: var(--fam-space-7); padding: 0 var(--fam-space-2);
+  font-size: var(--fam-text-sm); color: var(--fam-fg-muted); border-bottom: 1px solid var(--fam-border);
+}
+.fam-fx__cwd .fam-icon { flex: none; color: var(--fam-warning); }
+.fam-fx__cwdtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.fam-fx__git {
+  position: sticky; top: 0; z-index: calc(var(--fam-z-pane) + 1); background: var(--fam-bg);
+  box-sizing: border-box; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--fam-space-1); height: var(--fam-space-7);
+  padding: 0 var(--fam-space-2); font-size: var(--fam-text-sm); color: var(--fam-fg-muted); border-bottom: 1px solid var(--fam-border);
+}
+.fam-fx__gitbtn {
+  display: inline-flex; align-items: center; gap: var(--fam-space-1); min-height: var(--fam-space-7); padding: 0 var(--fam-space-1);
+  border: 0; border-radius: var(--fam-radius-sm); background: none; font: inherit; color: var(--fam-fg); cursor: pointer; white-space: nowrap;
+}
+.fam-fx__gitbtn:first-child { max-width: 50%; min-width: 0; }
+.fam-fx__gitname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fam-fx__gitbtn:hover { background: var(--fam-surface); }
+.fam-fx__gitsync { white-space: nowrap; }
+.fam-fx__facts { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--fam-space-1) var(--fam-space-3); font-size: var(--fam-text-md); }
+.fam-fx__facts dt { color: var(--fam-fg-muted); }
+.fam-fx__facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.fam-fx__ptr { height: var(--ptr-pull, 0px); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--fam-fg-muted); }
+
+.fam-fx__slot { display: contents; }

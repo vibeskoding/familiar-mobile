@@ -1,0 +1,5 @@
+/* SC-23 Model and effort: every selector starts with [data-screen="SC-23"]. The effort row is one line, like the model rows. */
+[data-screen="SC-23"] .sc23-effort { display: flex; flex: 1 1 auto; align-items: center; gap: var(--fam-space-2); min-width: 0; }
+[data-screen="SC-23"] .sc23-effort__label { flex: none; font-size: var(--fam-text-md); }
+[data-screen="SC-23"] .sc23-effort__range { flex: 1 1 auto; min-width: 80px; accent-color: var(--fam-accent); }
+[data-screen="SC-23"] .sc23-effort__name { flex: none; min-width: 5.5em; text-align: end; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); white-space: nowrap; }

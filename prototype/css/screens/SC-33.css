@@ -1,0 +1,5 @@
+/* SC-33: the grid is the one scroller, 32 dp rows like the CSV preview, with the one-line status under it (css/lib/files-03.css, prefix .fv-). */
+[data-screen="SC-33"] .fam-body { padding: 0 var(--fam-space-3); box-sizing: border-box; display: flex; flex-direction: column; }
+[data-screen="SC-33"] .fv-vt { min-height: 0; max-height: none; }
+[data-screen="SC-33"] .fv-root { flex: 1 1 auto; min-height: 0; }
+[data-screen="SC-33"] .fv-ed-source-host { flex: 1 1 0; min-height: 0; }

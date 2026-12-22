@@ -1,0 +1,351 @@
+/*
+ * chat-09: simulated turns (owner b09-chat-screen). Exposes Fam.lib.chat.turns; call at RENDER or script time.
+ * Everything runs on the simulated clock and writes only to the store, so it survives screen changes and is
+ * cancelled by app reset.
+ *
+ *   turns.send(sessionId, text, {offline})   append the user bubble (Sending, or "Will send when connected"), deliver
+ *                                            it, then run the reply. Returns the entry id.
+ *   turns.run(sessionId, steps, {schedule})  run a declarative timeline; steps: [{at, activity?, append?: entry[],
+ *                                            patch?: [{id, ...partial}], end?: true}]. `schedule(ms, fn)` defaults to a
+ *                                            private clock scope that interrupt() cancels; scripts pass api.at.
+ *                                            A step after interrupt (session no longer working or waiting) is skipped.
+ *   turns.resend(sessionId, entryId)         retry a user bubble whose send state is 'failed'.
+ *   turns.compact(sessionId, {auto}) -> Promise<{ok, reason?, before?, after?}>   T3: a ~4 s compaction turn ("compacting conversation",
+ *                                            tokens falling to ~11 % of the window), then a `compaction` transcript entry
+ *                                            {before, after, auto, summary}, context set to `after`. Refused while the session
+ *                                            works or is read-only. Typing /compact and sending runs it too.
+ *   turns.isCompacting(sessionId)            true while a compaction turn runs (the composer must not send; bus 'chat:compaction:start').
+ *   turns.interrupt(sessionId)               stop this turn: cancels the timeline, session -> done (idle), system row.
+ *   turns.isBusy(sessionId)                  working or waiting.
+ *   turns.append(sessionId, entry)           add a transcript entry (id and ts filled in) and return its id.
+ *   turns.defaultReply(sessionId)            the generic 3-step reply used for any Send and by IS-07.
+ *   turns.scenarios[sessionId]               {steps(), reset(sessionId)}: scripted timelines (s01 = IS-01).
+ * Complexity: each step is O(transcript) for the immutable append copy; timelines have a handful of steps.
+ */
+(function (Fam) {
+  'use strict';
+  Fam.lib = Fam.lib || {};
+  Fam.lib.chat = Fam.lib.chat || {};
+
+  const SENT_DELAY_MS = 400;
+  const THINK_MS = 1500;
+  const READ_MS = 3000;
+  const REPLY_MS = 6000;
+  const BUSY = new Set(['working', 'waiting']);
+  const COMPACT_MS = 4000;
+  const COMPACT_STEP_MS = 500;
+  const COMPACT_TARGET_SHARE = 0.11;
+  const DEFAULT_CONTEXT = Object.freeze({ used: 620000, limit: 1000000 });
+  const COMPACT_COMMAND = /^\/compact(\s|$)/;
+  const SUMMARY_LINE_MAX = 90;
+  const SUMMARY_FILES = 3;
+  const ATTACHED_TEXT = 'Attached from this phone';
+  const STOPPED_TEXT = 'You stopped this turn';
+  const SIMULATED_REPLY = 'This is a simulated reply. The prototype is not connected to any agent, so nothing ran on the computer.';
+
+  const active = new Map();
+  const IS01_PREFIX = 'is01-';
+  const IS01_DIFF = [
+    '@@ -14,4 +14,6 @@ describe(\'login\', () => {',
+    '   await page.fill(\'#password\', \'correct horse\');',
+    '   await page.click(\'#submit\');',
+    '-  await sleep(500);',
+    '+  await waitFor(() => page.isVisible(\'#home\'));',
+    '+  expect(page.url()).toContain(\'/home\');',
+    '+  expect(await page.title()).toBe(\'Home\');',
+    '   await page.screenshot();',
+  ].join('\n');
+  const IS01_REPLY = [
+    '## Why it was flaky', '',
+    'The test clicked **Sign in** and checked the page at once. On CI the redirect takes up to 2 s, so a fixed `sleep` lost the race.', '',
+    '- Replaced the fixed wait with `waitFor` on the home page.',
+    '- Ran `src/login.test.ts` 20 times: all passed.', '',
+    '```ts', 'await waitFor(() => page.isVisible(\'#home\'));', '```',
+  ].join('\n');
+
+  const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id);
+  const stateOf = (id) => (sessionOf(id) ? Fam.model.stateOf(sessionOf(id)) : 'saved');
+  const isBusy = (id) => BUSY.has(stateOf(id));
+  const pathOf = (id) => 'transcripts.' + id;
+
+  function append(sessionId, entry) {
+    const full = Object.assign({ id: Fam.id('e'), ts: Fam.clock.now() }, entry);
+    Fam.store.append(pathOf(sessionId), full);
+    return full.id;
+  }
+
+  function patchEntry(sessionId, id, partial) { Fam.store.patchById(pathOf(sessionId), id, partial); }
+
+  function patchSession(sessionId, partial) {
+    Fam.store.patchById('sessions', sessionId, Object.assign({ lastActivity: Fam.clock.now() }, partial));
+  }
+
+  // activityLive {phase, verbSeed, tokens} feeds the working line (chat-01 workingLine): the seed keeps the verb stable for the
+  // whole turn, the phase and token count move with the steps.
+  let turnSeq = 0;
+
+  function startWorking(sessionId, activity) {
+    const was = sessionOf(sessionId);
+    const continuing = Boolean(was) && Fam.model.stateOf(was) === 'working' && Boolean(was.workingSince);
+    const live = continuing && was.activityLive ? was.activityLive
+      : { phase: 'thinking', verbSeed: sessionId + '-v' + (turnSeq += 1), tokens: 0 };
+    patchSession(sessionId, { state: 'working', status: 'busy', hasProcess: true, activity, workingSince: continuing ? was.workingSince : Fam.clock.now(), activityLive: live });
+  }
+
+  function advanceLive(sessionId, step) {
+    const live = (sessionOf(sessionId) || {}).activityLive || { phase: 'thinking', verbSeed: sessionId + '-v' + (turnSeq += 1), tokens: 0 };
+    patchSession(sessionId, { activityLive: Object.assign({}, live, { phase: step.phase || live.phase, tokens: live.tokens + (step.tokens || 0) }) });
+  }
+
+  function finishTurn(sessionId) {
+    patchSession(sessionId, { state: 'done', status: 'idle', activity: null, workingSince: null, currentTool: null, activityLive: null });
+    if (Fam.lib.chat.agents) Fam.lib.chat.agents.settle(sessionId, 'finished');
+    active.delete(sessionId);
+    const session = sessionOf(sessionId);
+    const onScreen = Fam.router.current().stack.some((e) => e.screen === 'SC-15' && e.params.sessionId === sessionId && e.visible);
+    if (!onScreen && session) {
+      Fam.notify.post({
+        channel: 'finished', title: Fam.text.safe(session.name || session.title) + ' is done', text: 'Open to read the reply.',
+        onOpen: { route: Fam.router.link('SC-15', { sessionId }) },
+      });
+    }
+  }
+
+  // Patch fields may be a function of the current entry. A tool or agent leaving 'running' gets its duration.
+  function resolveFields(sessionId, p) {
+    const entry = (Fam.store.get(pathOf(sessionId)) || []).find((e) => e.id === p.id);
+    const fields = typeof p.fields === 'function' ? p.fields(entry) : p.fields;
+    if (!entry || !fields.status || fields.status === 'running' || entry.status !== 'running') return fields;
+    const now = Fam.clock.now();
+    return Object.assign({ durationMs: now - entry.ts, endedAt: now }, fields);
+  }
+
+  const syncAgents = (sessionId) => { if (Fam.lib.chat.agents) Fam.lib.chat.agents.syncCounts(sessionId); };
+
+  function applyStep(sessionId, step) {
+    if (step.at > 0 && !isBusy(sessionId)) return;
+    Fam.store.batch(() => {
+      if (step.activity) startWorking(sessionId, step.activity);
+      if (step.phase || step.tokens) advanceLive(sessionId, step);
+      (step.append || []).forEach((entry) => append(sessionId, entry));
+      (step.patch || []).forEach((p) => patchEntry(sessionId, p.id, resolveFields(sessionId, p)));
+      if ('current' in step) patchSession(sessionId, { currentTool: step.current });
+      if (step.end && stateOf(sessionId) === 'working') finishTurn(sessionId);
+      syncAgents(sessionId);
+    });
+  }
+
+  function privateSchedule(sessionId) {
+    const scope = Fam.clock.scope();
+    active.set(sessionId, scope);
+    return (ms, fn) => scope.after(ms, fn);
+  }
+
+  function run(sessionId, steps, opts) {
+    const schedule = (opts && opts.schedule) || privateSchedule(sessionId);
+    steps.forEach((step) => schedule(step.at, () => applyStep(sessionId, step)));
+  }
+
+  function attachNote(sessionId) {
+    const session = sessionOf(sessionId);
+    const seen = (Fam.store.get(pathOf(sessionId)) || []).some((e) => e.type === 'system' && e.kind === 'attached');
+    if (session && !Fam.model.hasProcess(session) && !seen) append(sessionId, { type: 'system', kind: 'attached', text: ATTACHED_TEXT });
+  }
+
+  function defaultReply(sessionId) {
+    const stamp = Fam.id('r');
+    const readId = stamp + '-read';
+    run(sessionId, [
+      { at: 0, activity: 'Thinking', phase: 'thinking', tokens: 60 },
+      { at: THINK_MS, activity: 'Reading README.md', phase: 'reading files', tokens: 110, append: [{ id: readId, type: 'tool', tool: 'Read', input: { path: 'README.md' }, status: 'running' }] },
+      { at: READ_MS, patch: [{ id: readId, fields: { status: 'ok' } }] },
+      { at: REPLY_MS, append: [{ type: 'assistant', text: SIMULATED_REPLY }], end: true },
+    ]);
+  }
+
+  function deliver(sessionId, entryId) {
+    Fam.clock.after(SENT_DELAY_MS, () => {
+      patchEntry(sessionId, entryId, { send: 'sent' });
+      const scenario = SCENARIOS[sessionId];
+      if (!scenario) { defaultReply(sessionId); return; }
+      scenario.reset(sessionId);
+      run(sessionId, scenario.steps());
+    });
+  }
+
+  // Typed "/compact": the bubble is sent, then the compaction turn runs instead of a reply.
+  function deliverCommand(sessionId, entryId) {
+    Fam.clock.after(SENT_DELAY_MS, () => {
+      patchEntry(sessionId, entryId, { send: 'sent' });
+      compact(sessionId, { auto: false });
+    });
+  }
+
+  function resend(sessionId, entryId) {
+    patchEntry(sessionId, entryId, { send: 'sending' });
+    deliver(sessionId, entryId);
+  }
+
+  function whenConnected(computerId, fn) {
+    const off = Fam.bus.on('system:connection:restored', (p) => {
+      if (p.computerId !== computerId) return;
+      off();
+      fn();
+    });
+  }
+
+  function send(sessionId, text, opts) {
+    // The first prompt of the first session asks for notification permission (SC-42); the helper is idempotent.
+    if (Fam.lib.system && Fam.lib.system.askNotificationsOnce) Fam.lib.system.askNotificationsOnce();
+    const offline = Boolean(opts && opts.offline);
+    const id = append(sessionId, { type: 'user', text, send: offline ? 'queued-offline' : 'sending' });
+    attachNote(sessionId);
+    if (!offline && COMPACT_COMMAND.test(text.trim())) { deliverCommand(sessionId, id); return id; }
+    if (!offline) { deliver(sessionId, id); return id; }
+    whenConnected(sessionOf(sessionId).computerId, () => {
+      patchEntry(sessionId, id, { send: 'sending' });
+      deliver(sessionId, id);
+    });
+    return id;
+  }
+
+  // ---- Compaction (T3) -------------------------------------------------------------------------------------------
+
+  const pendingCompactions = new Map();
+
+  function contextOf(sessionId) {
+    const api = Fam.lib.chat.context;
+    const value = api ? api.get(sessionId) : Fam.store.get('context.' + sessionId);
+    return { used: (value && value.used) || DEFAULT_CONTEXT.used, limit: (value && value.limit) || DEFAULT_CONTEXT.limit };
+  }
+
+  const clip = (text) => {
+    const line = String(text || '').split('\n')[0].trim();
+    return line.length > SUMMARY_LINE_MAX ? line.slice(0, SUMMARY_LINE_MAX - 1) + '\u2026' : line;
+  };
+
+  // 3 to 5 lines from the recent turns: the goal, the latest ask and reply, and what was touched. O(transcript).
+  function summarize(sessionId) {
+    const list = (Fam.store.get(pathOf(sessionId)) || []).filter((e) => !e.rewound);
+    const users = list.filter((e) => e.type === 'user');
+    const replies = list.filter((e) => e.type === 'assistant' && !e.error);
+    const tools = list.filter((e) => e.type === 'tool');
+    const files = Array.from(new Set(tools.map((t) => t.input && t.input.path).filter(Boolean))).slice(0, SUMMARY_FILES);
+    const lines = [];
+    if (users.length) lines.push('Goal: ' + clip(users[0].text));
+    if (users.length > 1) lines.push('Latest ask: ' + clip(users[users.length - 1].text));
+    if (replies.length) lines.push('Last reply: ' + clip(replies[replies.length - 1].text));
+    if (tools.length) lines.push(Fam.format.count(tools.length, 'tool call') + (files.length ? ', files: ' + files.join(', ') : ''));
+    lines.push('Earlier messages were summarised to free context.');
+    return lines.slice(0, 5).join('\n');
+  }
+
+  function refusal(sessionId) {
+    const session = sessionOf(sessionId);
+    if (!session) return 'missing';
+    if (isBusy(sessionId)) return 'working';
+    return Fam.lib.chat.readOnly && Fam.lib.chat.readOnly.kindOf(session) ? 'read-only' : null;
+  }
+
+  function compact(sessionId, opts) {
+    const reason = refusal(sessionId);
+    if (reason) return Promise.resolve({ ok: false, reason });
+    const auto = Boolean(opts && opts.auto);
+    const { used: before, limit } = contextOf(sessionId);
+    const after = Math.round(limit * COMPACT_TARGET_SHARE);
+    const scope = Fam.clock.scope();
+    active.set(sessionId, scope);
+    const seed = sessionId + '-c' + (turnSeq += 1);
+    startWorking(sessionId, 'Compacting conversation');
+    patchSession(sessionId, { activityLive: { phase: 'compacting conversation', verbSeed: seed, tokens: before } });
+    Fam.bus.emit('chat:compaction:start', { sessionId });
+    return new Promise((resolve) => {
+      pendingCompactions.set(sessionId, resolve);
+      const steps = COMPACT_MS / COMPACT_STEP_MS;
+      for (let i = 1; i < steps; i += 1) {
+        scope.after(i * COMPACT_STEP_MS, () => patchSession(sessionId, {
+          activityLive: { phase: 'compacting conversation', verbSeed: seed, tokens: Math.round(before - (before - after) * (i / steps)) },
+        }));
+      }
+      scope.after(COMPACT_MS, () => {
+        Fam.store.batch(() => {
+          append(sessionId, { type: 'compaction', before, after, auto, summary: summarize(sessionId) });
+          if (Fam.lib.chat.context) Fam.lib.chat.context.set(sessionId, after);
+          else Fam.store.set('context.' + sessionId, { used: after, limit });
+          patchSession(sessionId, { state: 'done', status: 'idle', activity: null, workingSince: null, activityLive: null });
+        });
+        active.delete(sessionId);
+        pendingCompactions.delete(sessionId);
+        resolve({ ok: true, before, after });
+      });
+    });
+  }
+
+  function interrupt(sessionId) {
+    if (!isBusy(sessionId)) return;
+    const scope = active.get(sessionId);
+    if (scope) scope.cancelAll();
+    active.delete(sessionId);
+    const compacting = pendingCompactions.get(sessionId);
+    if (compacting) { pendingCompactions.delete(sessionId); compacting({ ok: false, reason: 'stopped' }); }
+    Fam.store.batch(() => {
+      patchSession(sessionId, { state: 'done', status: 'idle', activity: null, workingSince: null, currentTool: null, activityLive: null });
+      if (Fam.lib.chat.agents) Fam.lib.chat.agents.settle(sessionId, 'stopped');
+      append(sessionId, { type: 'system', kind: 'stopped', text: STOPPED_TEXT });
+    });
+    Fam.a11y.announce(STOPPED_TEXT, 'polite');
+  }
+
+  // IS-01 timeline, in ms after the user bubble turned Sent (SPEC E: spec time minus 400), plus a subagent (K4).
+  function is01Steps() {
+    const id = (name) => IS01_PREFIX + name;
+    const tool = (name, tool, input, extra) => Object.assign({ id: id(name), type: 'tool', tool, input, status: 'running' }, extra);
+    const agentId = id('agent');
+    const addChild = (child) => (agent) => {
+      const tools = childrenOfAgent(agent).concat([Object.assign({ ts: Fam.clock.now() }, child)]);
+      return { tools, children: tools, steps: tools.length, toolCount: tools.length };
+    };
+    const finishChild = (childId) => (agent) => {
+      const now = Fam.clock.now();
+      const tools = childrenOfAgent(agent).map((t) => (t.id === childId ? Object.assign({}, t, { status: 'ok', durationMs: now - t.ts, endedAt: now }) : t));
+      return { tools, children: tools };
+    };
+    const finishAgent = (agent) => {
+      const now = Fam.clock.now();
+      return { status: 'done', durationMs: now - agent.ts, endedAt: now, summary: 'Wrote the waitFor fix.' };
+    };
+    return [
+      { at: 0, activity: 'Thinking', phase: 'thinking', tokens: 90 },
+      { at: 2100, activity: 'Reading src/login.test.ts', phase: 'reading files', tokens: 140, current: { tool: 'Read', summary: 'src/login.test.ts' },
+        append: [tool('read', 'Read', { path: 'src/login.test.ts' })] },
+      { at: 3600, activity: 'Editing src/login.test.ts', phase: 'editing login.test.ts', tokens: 210, current: { tool: 'Edit', summary: 'src/login.test.ts' },
+        patch: [{ id: id('read'), fields: { status: 'ok' } }],
+        append: [tool('edit', 'Edit', { path: 'src/login.test.ts' }), { id: id('diff'), type: 'diff', path: 'src/login.test.ts', diff: IS01_DIFF, added: 3, removed: 1 }] },
+      { at: 4200, append: [{ id: agentId, type: 'subagent', agent: 'general-purpose', agentType: 'general-purpose', title: 'Write the fix',
+        text: 'Write the fix', status: 'running', durationMs: null, steps: 0, toolCount: 0, tools: [], children: [] }] },
+      { at: 4800, patch: [{ id: agentId, fields: addChild({ id: id('a-grep'), type: 'tool', tool: 'Grep', input: { pattern: 'waitFor', path: 'src' }, status: 'running' }) }] },
+      { at: 5300, patch: [{ id: agentId, fields: finishChild(id('a-grep')) }] },
+      { at: 5600, activity: 'Running tests', phase: 'running a command', tokens: 300, current: { tool: 'Bash', summary: 'npx vitest run src/login.test.ts --repeat 20' },
+        patch: [{ id: id('edit'), fields: { status: 'ok' } }],
+        append: [tool('bash', 'Bash', { command: 'npx vitest run src/login.test.ts --repeat 20' })] },
+      { at: 6400, patch: [{ id: agentId, fields: addChild({ id: id('a-read'), type: 'tool', tool: 'Read', input: { path: 'src/auth/session.ts' }, status: 'running' }) }] },
+      { at: 6900, patch: [{ id: agentId, fields: finishChild(id('a-read')) }] },
+      { at: 7600, patch: [{ id: agentId, fields: finishAgent }] },
+      { at: 8600, activity: 'Thinking', phase: 'thinking', tokens: 120, current: null, patch: [{ id: id('bash'), fields: { status: 'ok', output: '20 passed', exitCode: 0 } }] },
+      { at: 10100, append: [{ id: id('reply'), type: 'assistant', text: IS01_REPLY }] },
+      { at: 10600, end: true },
+    ];
+  }
+
+  const childrenOfAgent = (agent) => (agent && (agent.children || agent.tools)) || [];
+
+  function resetIs01(sessionId) {
+    Fam.store.update(pathOf(sessionId), (list) => (list || []).filter((e) => e.id.indexOf(IS01_PREFIX) !== 0));
+  }
+
+  const SCENARIOS = { s01: { steps: is01Steps, reset: resetIs01 } };
+
+  Fam.bus.on('app:reset', () => active.clear());
+
+  Fam.lib.chat.turns = { send, resend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+}(window.Fam = window.Fam || {}));

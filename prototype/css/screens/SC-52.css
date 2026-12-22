@@ -1,0 +1,4 @@
+/* SC-52 Sort sessions (owner b05-background): the anchored menu uses the shell's .fam-menu styles; nothing of its own. */
+
+/* The check of the current choice sits at the end of the row. */
+[data-screen="SC-52"] .fam-menu__label { flex: 1 1 auto; }

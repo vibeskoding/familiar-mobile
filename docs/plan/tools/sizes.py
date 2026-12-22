@@ -26,7 +26,7 @@ EPICS = {
     "E-05": ("M1", "US-013:L US-014:M US-015:M US-016:M", "TE-24:L TE-25:M TE-26:M TE-29:M"),
     "E-06": ("M1", "US-017:L US-018:M US-019:S", "TE-30:M"),
     "E-11": ("M1", "US-044:M US-045:M US-046:S US-047:S", ""),
-    "E-07": ("M1", "US-020:L US-021:M US-022:L US-023:M US-024:L US-134:L US-140:S", "TE-33:L TE-35:M"),
+    "E-07": ("M1", "US-020:L US-021:M US-022:L US-023:M US-024:L US-134:L US-140:M", "TE-33:L TE-35:M"),
     "E-10": ("M1", "US-041:L US-042:M US-043:M", "TE-38:M TE-40:S"),
     "E-08": ("M1", "US-027:L US-028:M US-029:M US-030:M US-031:M", ""),
     "E-09": ("M1", "US-034:L US-035:L US-036:M US-037:M US-038:M US-039:S US-040:S US-129:S US-135:S", "TE-50:M"),
@@ -42,15 +42,17 @@ EPICS = {
     "E-23": ("M2", "US-093:S US-094:S US-095:M US-096:M US-097:M US-098:S US-099:M US-142:M US-149:M", ""),
     "E-25": ("M2", "US-002:M US-008:M US-100:M US-101:M", "TE-95:M"),
     "E-38": ("M2", "US-102:M", ""),
-    "E-39": ("M2", "US-025:M US-032:L US-033:S US-048:S US-069:M US-070:M US-139:L US-143:M US-144:S US-146:M US-150:M", "TE-176:L TE-177:L"),
+    "E-39": ("M2", "US-025:M US-032:L US-033:S US-048:S US-069:M US-070:M US-139:L US-143:M US-144:S US-146:M US-150:M US-151:M US-152:M US-153:M", "TE-176:L TE-177:L"),
     "E-42": ("M2", "US-145:M US-147:M US-148:M", "TE-178:M"),
     "E-36": ("M2", "US-125:M US-126:M US-130:M US-131:M US-132:M US-133:M US-137:M US-138:M", "TE-175:M"),
+    "E-44": ("M2", "US-155:M US-156:S US-157:S US-158:S US-159:M US-160:M US-161:S US-162:S US-163:S US-164:S US-165:S "
+                   "US-166:S US-167:M US-168:S US-169:S US-170:M US-171:S US-172:S US-173:S", ""),
     "E-27": ("M3", "US-107:M US-108:S US-109:S US-110:M", "TE-98:S TE-100:M"),
     "E-28": ("M3", "", "TE-102:S TE-103:S TE-104:M TE-138:S TE-153:S"),
     "E-26": ("M3", "US-105:M US-106:M", ""),
     "E-29": ("M3", "US-111:M US-112:L", ""),
     "E-30": ("M3", "US-113:S", ""),
-    "E-31": ("M3", "US-114:M US-115:M US-116:M US-117:S", ""),
+    "E-31": ("M3", "US-114:M US-115:M US-116:M US-117:S US-154:M", ""),
     "E-24": ("M3", "US-103:M", ""),
     "E-37": ("M3", "US-104:L", ""),
     "E-32": ("Later", "US-120:S US-121:S", ""),
@@ -60,7 +62,7 @@ EPICS = {
 }
 
 # Spike time boxes per milestone (06-spikes-raid.md section 1.1)
-SPIKES = {"M0": 10.75, "M1": 7.25, "M2": 6.5, "M3": 3.25}
+SPIKES = {"M0": 10.75, "M1": 7.25, "M2": 8.25, "M3": 3.75}
 # Owner-attention calendar adds in working days (04-epics.md section 6): acceptance demo 0.25 per milestone,
 # release gate 0.5 per release (M1-M3), device soaks 1.0 (M1), developer-verification wait 5 working days (M3)
 CAL_ADD = {"M0": 0.25, "M1": 1.75, "M2": 0.75, "M3": 5.75}

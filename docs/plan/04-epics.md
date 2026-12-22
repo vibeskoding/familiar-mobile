@@ -1,6 +1,6 @@
 # 04 Epic catalogue: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-21, round 8 (real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-186, DEC-138..DEC-148; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
 their acceptance criteria live in `05-stories.md` (owner `plan-pm`), grouped by the epic IDs below. Milestones,
 their scope, demo tests and dates: `03-milestones.md`. Architecture and
 the single budget table: `02-architecture.md` §12. Spikes and RAID: `06-spikes-raid.md` (SPK-nn). Decisions and the
@@ -14,15 +14,15 @@ is never reopened.
 | Milestone | Epics | Epic size, low – high (mid), ideal days | Spike boxes | Milestone total, low – high (mid) |
 |---|---|---|---|---|
 | M0 Foundation and spikes | 3: E-01, E-02, E-19 | 16.75 – 43 (30.3) | 10.75 (15 gate spikes) | 27.5 – 53.75 (41.05) |
-| M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 70.25 – 169 (120.35) | 7.25 (14 spikes) | 77.5 – 176.25 (127.6) |
-| M2 | 9: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42 | 28.75 – 77 (53.05) | 6.5 (12 spikes) | 35.25 – 83.5 (59.55) |
-| M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 10.75 – 27 (19.1) | 3.25 (6 spikes) | 14 – 30.25 (22.35) |
+| M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 70.5 – 170 (120.95) | 7.25 (14 spikes) | 77.75 – 177.25 (128.2) |
+| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 36.25 – 96 (66.65) | 8.25 (17 spikes) | 44.5 – 104.25 (74.9) |
+| M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 11.25 – 28.5 (20.1) | 3.75 (7 spikes) | 15 – 32.25 (23.85) |
 | M4 | 1: E-34 | top-down placeholder 25 – 45, **not summed** (§5, E-34) | — | — |
 | Later | 5: E-32, E-33, E-35, E-40, E-41 | 5.5 – 13 (9.3) without E-35 (placeholder 6 – 10, not summed) | — | 5.5 – 13 (9.3) |
-| **Total M0-M3** | 37 | | 27.75 (47 spikes) | **154.25 – 343.75 (250.55)** cumulative |
+| **Total M0-M3** | 38 | | 30 (53 spikes) | **164.75 – 367.5 (268)** cumulative |
 
-Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105 / 168.65 / 230 · M2 140.25 / 228.2 / 313.5 ·
-M3 154.25 / 250.55 / 343.75. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
+Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.25 / 169.25 / 231 · M2 149.75 / 244.15 / 335.25 ·
+M3 164.75 / 268 / 367.5. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
 the owner sets the milestone dates at M0 exit (deferred item OB-01). Overhead (§6) is outside these sums; its
 owner-attention part is added as calendar days (§2.1).
 
@@ -51,13 +51,13 @@ between forecasts; only T does.
 |---|---|---|---|
 | T before M0 exit | slow 1.0 / mid 1.25 / fast 1.5 | **Assumption** (no measurement exists for this stack) | T_M0 at M0 exit, measured by the tech lead from the accepted-unit log (TE-163) |
 | Calendar adds (working days, cumulative) | M0 0.25 · M1 2.0 · M2 2.75 · M3 8.5 | From §6: acceptance demo 0.25 per milestone; release gate 0.5 per release (M1-M3); device soaks 1.0 (M1); developer-verification wait 5 working days (M3, Google states up to 7 calendar days, DI-11). Counsel turnaround is unknown and not added | Actual durations, logged by the tech lead |
-| Composition factor F3 (M1 only) | 1.08 | Computed: security-critical epics E-05, E-09, E-15, E-16, E-17 are 27.1 % of M1 epic-mid days (32.65 of 120.35); the +30 % extra effort on them is an **assumption**. Not applied to M0 (M0 has no security-critical feature work) | Measured at the dogfood checkpoint (after E-03..E-09) by the tech lead: actual ÷ planned on those epics vs the rest |
+| Composition factor F3 (M1 only) | 1.08 | Computed: security-critical epics E-05, E-09, E-15, E-16, E-17 are 27.0 % of M1 epic-mid days (32.65 of 120.95); the +30 % extra effort on them is an **assumption**. Not applied to M0 (M0 has no security-critical feature work) | Measured at the dogfood checkpoint (after E-03..E-09) by the tech lead: actual ÷ planned on those epics vs the rest |
 | Formula | working day = ceil(cumulative ÷ T + calendar adds); day 1 = 2026-12-22; 2026-12-25 and 2027-01-01 off | `tools/sizes.py` | — |
-| Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 168.65 ÷ (27 − 2.0) ≈ 6.7 | Computed | If T_M0 > 6.7, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
+| Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 169.25 ÷ (27 − 2.0) ≈ 6.8 | Computed | If T_M0 > 6.8, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
 
 Forecast (slow / mid / fast T gives the slow / forecast / fast date): M0 2027-03-09 / 2027-02-09 / 2027-01-19 ·
-M1 2027-11-12 / 2027-07-02 / 2027-04-02 · M2 2028-03-10 / 2027-09-09 / 2027-05-07 · M3 2028-05-01 / 2027-10-12 /
-2027-05-28. These are assumption-based forecasts, not commitments.
+M1 2027-11-15 / 2027-07-05 / 2027-04-05 · M2 2028-04-10 / 2027-09-28 / 2027-05-17 · M3 2028-06-01 / 2027-11-01 /
+2027-06-08. The sizes of the 23 stories added on 2026-12-22 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
 
 **Re-baseline at M0 exit (tech lead, from the accepted-unit log):**
 1. T_M0 = Σ mid sizes of accepted M0 units ÷ working days elapsed in M0. Spikes count at their **recorded effort**,
@@ -87,11 +87,11 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-05 | Host package: hooks, spool, lease, signed decisions | M1 | 5 | E-04, E-15; SPK-01, SPK-04..SPK-07; owner's go at OB-19 before the first hook install on the owner's host | 6 – 15 (10.5) |
 | E-06 | Session list and states | M1 | 6 | E-05 | 2.75 – 6.5 (4.65) |
 | E-11 | Project directory picker and switching (incl. the SFTP listing) | M1 | 7 | E-06 | 1.5 – 4 (2.8) |
-| E-07 | Transcript parser, chat view, agents panel and Sessions sidebar + session list-detail | M1 | 8 | E-06, E-02; SPK-10 | 9.25 – 20 (14.65) |
+| E-07 | Transcript parser, chat view, agents panel and Sessions sidebar + session list-detail | M1 | 8 | E-06, E-02; SPK-10 | 9.5 – 21 (15.25) |
 | E-10 | Terminal view, PTY attach and input encoder | M1 | 9 | E-03; SPK-13, SPK-14 | 3.25 – 8 (5.65) |
 | E-08 | Composer and live session control | M1 | 10 | E-07, E-10, E-11; SPK-13 | 3.5 – 9 (6.25) |
 | E-09 | Dialog cards with signed answers | M1 | 11 | E-05, E-07, E-15; SPK-01 | 6 – 14 (10.1) |
-| E-12 | Background-session continuation and ownership | M1 | 12 | E-08, E-09; SPK-02 | 3.5 – 8.5 (6.05) |
+| E-12 | Background-session continuation and ownership | M1 | 12 | E-08, E-09; SPK-02; SPK-53 (US-053.1 labels only; shared with familiar-vscode, inactive until it reports) | 3.5 – 8.5 (6.05) |
 | E-13 | Local notifications and foreground service | M1 | 13 | E-09; SPK-08, SPK-38 | 4.5 – 10 (7.3) |
 | E-14 | File explorer, detection, isolated decoding and read-only preview | M1 | 14 | E-11, E-07; SPK-21..SPK-24, SPK-37 | 7.75 – 19.5 (13.7) |
 | E-17 | Release engineering and key ceremony | M1 | 15 | E-01; SPK-20, SPK-30, SPK-36; owner approval of the GitHub settings batch at E-17 start (OB-06.2) | 2.5 – 5.5 (4.05) |
@@ -100,18 +100,19 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-20 | Text editing with conflict guard | M2 | 1 | E-14; SPK-25, SPK-26 | 2.75 – 6.5 (4.65) |
 | E-21 | Rich formats: HTML static preview and source edit, CSV, JSON/XML | M2 | 2 | E-20; SPK-27 | 2.5 – 7.5 (5) |
 | E-22 | Changes view (read-only git diff) | M2 | 3 | E-14 | 0.5 – 1.5 (1) |
-| E-23 | Session organisation | M2 | 4 | E-06, E-11 | 3.75 – 10.5 (7.2) |
+| E-23 | Session organisation | M2 | 4 | E-06, E-11; SPK-49 (live move, US-099.4) | 3.75 – 10.5 (7.2) |
 | E-25 | Multi-host overview and computer import | M2 | 5 | E-03, E-13 | 2.5 – 7.5 (5) |
 | E-38 | Permission-mode switch | M2 | 6 | E-08, E-09; SPK-28 | 0.5 – 1.5 (1) |
-| E-39 | Chat, composer and explorer extras | M2 | 7 | E-07, E-08, E-11, E-14, E-20; SPK-41, SPK-42, SPK-46 | 9.75 – 22.5 (16.2) |
+| E-39 | Chat, composer and explorer extras | M2 | 7 | E-07, E-08, E-11, E-14, E-20; SPK-41, SPK-42, SPK-46, SPK-48, SPK-49 | 11.25 – 27 (19.2) |
 | E-42 | Agents, context and workflow visibility | M2 | 9 | E-07, E-08, E-39 (US-032, TE-176); SPK-43, SPK-44, SPK-45 | 2 – 6 (4) |
 | E-36 | Adaptive layouts: supporting panes, fold postures, keyboard and mouse extras | M2 | 8 | E-01 (TE-154, TE-156..TE-158), E-02 (TE-155), E-43, every M1 UI epic; SPK-39, SPK-47 | 4.5 – 13.5 (9) |
+| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53 | 6 – 14.5 (10.6) |
 | E-27 | Public Android distribution | M3 | 1 | E-16, E-17; SPK-29, SPK-31, SPK-32 | 2.25 – 6 (4.2) |
 | E-28 | Compliance and OSS governance | M3 | 2 | E-17, E-27 | 1.5 – 3.5 (2.6) |
 | E-26 | Accessibility and internationalisation audit | M3 | 3 | all M1/M2 UI epics | 1 – 3 (2) |
 | E-29 | Host OS expansion: macOS, Windows | M3 | 4 | E-05; SPK-33 | 2 – 4.5 (3.25) |
 | E-30 | Target SDK 37 and local-network permission | M3 | 5 | E-03; SPK-34 | 0.25 – 0.5 (0.4) |
-| E-31 | Extra previews: PDF, media, notebooks, image zoom | M3 | 6 | E-14 (provides SR-45 isolated decoding); SPK-35 | 1.75 – 5 (3.4) |
+| E-31 | Extra previews: PDF, media, notebooks, image zoom, Mermaid diagrams | M3 | 6 | E-14 (provides SR-45 isolated decoding); SPK-35, SPK-52 | 2.25 – 6.5 (4.4) |
 | E-24 | Prompt attachments | M3 | 7 | E-08, E-14 | 0.5 – 1.5 (1) |
 | E-37 | Full-text transcript search | M3 | 8 | E-07, E-23 | 1.5 – 3 (2.25) |
 | E-34 | iOS port | M4 | 1 | M3 accepted; DEC-62 limitation; deferred item OB-11 | placeholder 25 – 45, not summed |
@@ -179,6 +180,12 @@ flowchart LR
   E07 --> E42[E-42 Agents and workflows]
   E08 --> E42
   E39 --> E42
+  E36 --> E44[E-44 VS Code parity]
+  E39 --> E44
+  E42 --> E44
+  E22 --> E44
+  E23 --> E44
+  E38 --> E44
   UI1[M1 UI epics] --> E36[E-36 Adaptive layouts]
   E43[E-43 Design system] --> E36
 ```
@@ -223,7 +230,7 @@ SR: SR-38, SR-41.
 |---|---|---|---|---|---|
 | TE-01 | Gradle modules `shared-core`, `shared-host`, `adapter-claudecode`, `androidApp`; version catalog; dependency verification metadata; code shrinking and baseline-profile plumbing in release | Build passes; a `java.*` import in `shared-core` fails compilation; verification metadata enforced | S | M | P |
 | TE-02 | Architecture test: layer direction UI → presentation → domain → data → adapters, `shared-*` never depends on `androidApp` (tool via `dependency-evaluation`) | A test diff that adds an inward-to-outward import fails CI | S | S | P |
-| TE-03 | `AgentHost` port + capability set (AR-50). Identifier rule: no agent name in module, package, class or resource **ids**; user-visible "works with" copy comes from adapter-supplied strings (LC-29) | CI check over ids passes; copy strings live only in `adapter-claudecode` | S, U | S | P |
+| TE-03 | `AgentHost` port + capability set (AR-50). Identifier rule: no agent name in **shipped** ids (package, class, resource and manifest ids, and the release APK and its mapping); the build-time Gradle module directory `adapter-claudecode` named in §3 is the one recorded exemption (2026-12-21, foundation review); user-visible "works with" copy comes from adapter-supplied strings (LC-29) | CI check over ids passes; copy strings live only in `adapter-claudecode` | S, U | S | P |
 | TE-04 | `iosArm64` + `iosSimulatorArm64` compile job for shared modules (SPK-17) | Job green on `macos-latest` | S | S | P |
 | TE-05 | Design tokens and themes (light, dark), contrast-checked; brand guard | Text contrast ≥ 4.5:1; brand guard rejects `#D97757`; lint forbids hard-coded colours and dimensions in Compose | S, U | M | P |
 | TE-06 | Local store: library by `dependency-evaluation` (Room KMP vs SQLDelight); schema via `schema-design`, reviewed by `database-engineer`: 3NF, primary key per table, foreign keys on, `NOT NULL`/`CHECK` invariants, WAL; no secrets in SQLite | Decision record written; schema review recorded; `PRAGMA foreign_keys` = 1 asserted in tests | U | M | P |
@@ -236,7 +243,7 @@ SR: SR-38, SR-41.
 | TE-156 | Fold and hinge handling via Jetpack WindowManager: posture (flat, tabletop, book) and folding-feature bounds as state; when a fold `isSeparating`, the pane divider aligns to its bounds and no control lies in the fold area (LS-10); single-pane screens avoid the hinge | Component part (E-01): posture and hinge bounds mapped to `WindowInfo` in unit tests with injected folding features. End-to-end part: verified on screens in US-136 (E-12) and US-130 (E-36) | C, E | S | P |
 | TE-157 | Continuity (AR-53, LS-13, LS-14, LS-15): one activity handles `screenSize, smallestScreenSize, screenLayout, orientation, density, keyboard, keyboardHidden, navigation` itself; destination, selected session, open pane, composer draft with cursor and IME state, scroll anchor by message key, open file and unsaved edit live in state holders plus SavedState; connection and PTY live in the service scope; terminal columns/rows recomputed on every size change, SSH `window-change` sent only when they change, 150 ms after the last change | Component part (E-01): saved-state round trip and configuration-change handling tested on a stub screen; the `window-change` debounce tested with an injected clock (one request 150 ms after the last of 10 changes). End-to-end part: US-136 (E-12) runs rotate, fold/unfold, split-screen, drag-resize and process death on chat, terminal and composer; LR-2 (TUI redraw ≤ 500 ms after 10 resizes in 5 s) and LR-3 (scroll anchor ± 1 item) are checked there | U, E | M | P |
 | TE-158 | Keyboard and pointer primitives in the design system (DEC-64): hardware Enter sends and Shift+Enter inserts a newline, swappable in settings; on-screen keyboard Enter inserts a newline; extra-keys row hides when a hardware keyboard is attached (LS-21); defined focus order and a 3:1 focus ring (LS-22); terminal focus sends every key to the PTY except Ctrl+Shift app shortcuts, Esc to the PTY (LS-25); hover, tooltips, right-click opens the long-press menu (LS-26); 48 dp touch targets at every size (LS-27); **no shortcut ever approves a card**, card actions only by Tab and Enter, Esc never approves (LS-24) | Component part (E-01): key-event tests on the design-system text field (Enter/Shift+Enter, both settings), registry check that no approve shortcut exists, focus-ring contrast. End-to-end part: US-027 (composer), US-041 (terminal capture), US-035 (card keys), US-126 (E-36); pointer journeys (US-132) run in TE-155 | U, C, S | M | P |
-| TE-165 | Icons and code palette in the design system (DEC-84, DEC-85, DEC-86): Material Symbols (Outlined, weight 400, Apache-2.0) and a Material Icon Theme subset (MIT) vendored as vector drawables, no runtime icon library; one action-to-icon map used by every menu, settings row, option row and sheet action; one file-icon helper; one `code` colour token set with the VS Code Light+ and Dark+ values used by every highlighter; NOTICE lists both icon licences | Lint fails a visible menu item, settings row or option row without an icon; brand guard rejects sparkle and star glyphs; APK size delta of the vendored subset reported against the CAC-BUDGET gate; code tokens pass contrast in both themes | S, U, C | M | P |
+| TE-165 | Icons and code palette in the design system (DEC-84, DEC-85, DEC-86): Material Symbols (Outlined, weight 400, Apache-2.0) and a Material Icon Theme subset (MIT) vendored as vector drawables, no runtime icon library; one action-to-icon map used by every menu, settings row, option row and sheet action; one file-icon helper; one `code` colour token set with the VS Code Light+ and Dark+ values used by every highlighter; NOTICE lists both icon licences | Lint fails a visible menu item, settings row or option row without an icon; brand guard rejects sparkle and star glyphs; APK size delta of the vendored subset reported against the CAC-BUDGET gate; code tokens pass contrast in both themes; the file icons are the theme's own unmodified SVGs (a subset of 288 files, `material-icon-theme` 5.41.0, checked by hash; owner feedback 2026-12-22, DEC-139), and the brand guard (TE-103) finds none that names or draws "Claude", "Claude Code" or "Anthropic" or a spark or asterisk shape (RK-33); the code typography check of CAC-CODE (DEC-148): a glyph-box measurement on the golden screenshots fails a code surface whose x-height is outside 0.85 to 0.90 of the body x-height or whose line pitch is above 0.80 of the body pitch, chips included | S, U, C | M | P |
 
 ### E-02 Test harness: fake host, corpora, instruments, demo kit, CI, measurement (M0, order 2, 10 – 25 d)
 Goal: every later epic can prove every acceptance criterion with an observable oracle, without a real login or a
@@ -392,11 +399,11 @@ UX-27, UX-29, AR-30, PM-21. Stories: US-044, US-045, US-046, US-047.
 | TE-44 | Project sources: agent list cwd + transcript dirs + recent; ranking | Corpus cases for encoded dirs incl. Unicode and spaces | U | S | US-044 |
 | TE-45 | The SFTP listing (TE-61 merged here): `git ls-files -co --exclude-standard` with readdir fallback, 500 per page, symlink loop guard, permission and missing-folder errors, paging O(page) memory | 100k entries listed without OOM; loop terminates; denied dir shown locked | I | M | US-045 |
 
-### E-07 Transcript parser, chat view, agents panel and Sessions sidebar + session list-detail (M1, order 8, 9.25 – 20 d)
+### E-07 Transcript parser, chat view, agents panel and Sessions sidebar + session list-detail (M1, order 8, 9.5 – 21 d)
 Goal: readable, live chat from the transcript, never from TUI scraping. Aspects: AR-05, AR-24..AR-26, F1, F11, QA-25,
 UX-37..UX-40, UX-42, SEC-33, PM-10, LS-05, LS-06. SR: SR-23, SR-27, SR-44. Stories: US-020 … US-024 (US-024 now
 includes subagent drill-down and the SC-85 Agents panel, DEC-97; TE-171 builds its registry), US-134 (Sessions sidebar + session side by side,
-placed here because it needs the chat; DEC-69), US-140 (scroll buttons and tap-top, DEC-87).
+placed here because it needs the chat; DEC-69), US-140 (scroll buttons, tap-top and the sticky prompt of the turn in view, DEC-87, DEC-138; grew from S to M on 2026-12-22).
 
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
@@ -551,7 +558,7 @@ Goal: see what the agent changed. Aspects: PM-33, UX-40, AR-31. Stories: US-092.
 Goal: Familiar VS Code parity for organising sessions, baseline familiar-vscode 0.1.7 @ 9f7bd48 (DEC-88;
 `prototype/PARITY.md` P-01..P-137 and the deliberate differences DD-R1, DD-R1E, DD-I, DD-J). Aspects: PM-21, PM-24,
 UX-28, UX-49, UX-50 (filter), AR-35. Stories: US-093 … US-099, US-142 (delete, swipe-revealed row buttons, group batch
-actions), US-149 (restore a deleted session from the trash, SC-57; DEC-114).
+actions), US-149 (restore a deleted session from the trash, SC-57; DEC-114). US-099 gained the live `/cd` move and the session-menu entries on 2026-12-22 (US-099.4, US-099.5; DEC-141; SPK-49), with no change of size.
 
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
@@ -577,11 +584,11 @@ Stories: US-102.
 |---|---|---|---|---|---|
 | TE-97 | Mechanism chosen by SPK-28, which also reports each session's `permissionModes`; the menu lists exactly those modes, including `bypassPermissions` when the session allows it (DEC-73, superseding the former "never offered"); `acceptEdits`, `auto` and `bypassPermissions` need one confirmation and no biometric; if SPK-28 picks a hook route, a recorded decision narrows SR-13 first (DEC-39) | Hook `permission_mode` confirms ≤ 2 s, 10/10; a session without bypass never lists it (TN), one with it lists it (TP); no keystroke reaches a dialog | I | M | US-102 |
 
-### E-39 Chat, composer and explorer extras (M2, order 7, 9.75 – 22.5 d)
+### E-39 Chat, composer and explorer extras (M2, order 7, 11.25 – 27 d)
 Goal: the M2 conveniences that complete the "VS Code for prompting" map. Aspects: UX-41, UX-44, UX-45 (model),
 UX-25, UX-66, RD-29. Stories: US-025, US-032, US-033, US-048, US-069, US-070, US-139 (quote, fork and rewind,
 DEC-87; SPK-41), US-143 and US-144 (setup, usage and status in the command menu, DEC-89; SPK-42), US-150 (setup controls, DEC-108; SPK-46; its settings-file edit needs E-20), US-146
-(response copy, bookmark, time and export, DEC-92, DEC-109). US-032 is the command menu (DEC-89, DEC-94) built on the command registry TE-173; the setup controls of DEC-108 ride on TE-174 after SPK-46. TE-176 (guarded PTY driver) and TE-177 (host read helper) are platform work from the real-CLI spikes (DEC-127, DEC-128) that E-42 reuses.
+(response copy, bookmark, time and export, DEC-92, DEC-109), and from the owner feedback of 2026-12-22 US-151 (side question, DEC-142; SPK-48), US-152 (add folder, DEC-140; SPK-49) and US-153 (code theme picker, DEC-139). US-032 is the command menu (DEC-89, DEC-94) built on the command registry TE-173; the setup controls of DEC-108 ride on TE-174 after SPK-46. TE-176 (guarded PTY driver) and TE-177 (host read helper) are platform work from the real-CLI spikes (DEC-127, DEC-128) that E-42 reuses.
 
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
@@ -590,6 +597,9 @@ DEC-87; SPK-41), US-143 and US-144 (setup, usage and status in the command menu,
 | TE-137 | Archive listing (zip, tar, gz) with entry-name sanitising and bomb caps (moved from TE-112) | Zip-slip and bomb fixtures refused | U | M | US-070 |
 | TE-173 | Command registry (DEC-107): sections, the session's slash commands, icons from TE-165, enabled state from the capability set; one registry for `/`, `/` typed at the start, Ctrl/Cmd+K in the message box and the composer ⋮ | Every entry point lists the same entries; a missing capability disables its row with a reason (TN); no registry entry sends a prompt (S check) | U, C | M | US-032 |
 | TE-174 | Setup reader and writer (DEC-108, DEC-129..DEC-131, DEC-134, DEC-135): reads from files, `claude plugin list --json`, `claude mcp get/list`, init fields, the helper TE-177 and the warm session; controls: MCP enable/disable/reconnect through `/mcp` (state in the CLI's `~/.claude.json`, fallback `disabledMcpjsonServers`), plugin `--scope local`, output style ("this project (local)"; `--settings` for phone-started sessions), sandbox `sandbox.enabled` in the project's local settings, shown only when a capability probe finds bubblewrap, socat and an AppArmor profile that allows them (else hidden), settings-file edit through E-20; no per-hook switch, no MCP tool count, no Workflows switch; secret-shaped values never fetched | On the fake host each control changes exactly the expected entry and the reverse action restores it (for MCP the reverse `/mcp enable`, since the TE-28 backup does not cover `~/.claude.json`); hooks show no switch and Familiar's row shows the lock (TN); no permission-rule write path exists (S); TE-11 records no credential path; the warm session ends ≤ 5 min after the last read with 0 leftover (TE-132); `/mcp enable` through the warm session is tested here (an assumption in SPK-46); a host without bubblewrap, socat or the AppArmor allowance shows no sandbox switch (TN) and one with them shows it (TP) | U, I, S | M | US-143, US-150 |
+| TE-179 | Side-question route (DEC-142, after SPK-48): `/btw <question>` typed as plain text through the composer's raw-text path, the answer read from the source SPK-48 found, kept in memory only (`ui.btw.<session>`), one question in flight per session, 1 to 2,000 characters | After 20 questions on the fake host the session transcript is byte-identical (TN); text that starts with `/btw ` is never sent to the conversation or queued, a message that is only "btw" is sent normally (TN, TP); 1 and 2,000 characters accepted, 0 and 2,001 refused; a second question while one is open is refused as busy; nothing written to disk (S) | U, I, S | S | US-151 |
+| TE-180 | Add-folder route (DEC-140, after SPK-49): `/add-dir <absolute path>` typed into the live session; the "Add directory to workspace" prompt answered "Yes, for this session" by label through TE-176, never the remembering option; the folder list read back from the transcript's folder records | On the fake host the user, project and local settings files are byte-identical before and after (TN); a shifted option order still picks the session-only option (TP); a screen with a permission or question dialog gets no key (TN); the root and an already added folder are refused; 0 leftover processes; `secure-code-review` | U, I, S | M | US-152 |
+| TE-181 | Code theme data and gate (DEC-139, DEC-85): 16 families and 40 variants reduced to the `code` token roles; "follow app light and dark" picks a family's first variant of the app's mode; a contrast rule lifts a role below 4.5:1 on the theme's background and records the change; a licence record per family (`license-compliance`, MIT, BSD or Apache-2.0 only) and NOTICE entries | All 40 variants reach 4.5:1 on every role in both app modes (TP); a seeded 4.4:1 role fails the build (TN); a seeded family with a non-allowed licence fails CI (TN); a single-mode family keeps its mode when following the app | U, S | M | US-153 |
 | TE-176 | Guarded PTY driver core and conversation flows (DEC-127): a screen model of the CLI's modal menus, option choice by label only, version gate against a known-good set built from recorded screens, refusal while a permission or question dialog shows, degrade to hidden; flows for rewind (conversation, code, both), fork from an older message and edit and resend | Recorded-screen tests from the SPK-41 runs: every flow picks the right option 20/20; a shifted option order still picks by label (TP); a screen with a permission dialog or an unknown version ⇒ no key sent (TN); 0 leftover processes; `secure-code-review` | U, I, S | L | P |
 | TE-177 | Host read helper `familiar-read` (DEC-128), part of the hook bundle and the drift check: user-scope settings through a key allowlist; transcript reads with an attachment allowlist that keeps original offsets; size caps and a timeout; the phone parser repeats the allowlist | Canary `env`, `apiKeyHelper` and token-shaped values: 0 hits in the output (TP and TN with a plain value); a canary `instructions` and `prompt_snapshot` attachment never leaves the host; offsets after filtering equal the original file's; a changed helper blocks signatures (drift); `secure-code-review` | U, I, S | L | P |
 
@@ -644,15 +654,16 @@ Aspects: AR-10, DI-05, LC-16, QA-18. Stories: US-113.
 |---|---|---|---|---|---|
 | TE-109 | `ACCESS_LOCAL_NETWORK` rationale and denial handling per profile (SPK-34) | Denied: LAN profile shows the fix; Tailscale works if SPK-34 says so | E | M | US-113 |
 
-### E-31 Extra previews (M3, order 6, 1.75 – 5 d)
+### E-31 Extra previews (M3, order 6, 2.25 – 6.5 d)
 Goal: PDF, media, notebooks and zoomable images, all decoded in the E-14 isolated decoder (TE-140, a dependency, not a
-TE here). Aspects: RD-22, RD-26, RD-27, RD-30, SEC-28. SR: SR-45 (from E-14), SR-24. Stories: US-114 … US-117.
+TE here), and Mermaid diagrams drawn by a bundled renderer in its own isolated view (TE-182; proposed, waiting for SPK-52 and the owner's risk call OB-22). Aspects: RD-17, RD-22, RD-26, RD-27, RD-30, SEC-28. SR: SR-45 (from E-14), SR-24, SR-22 (kept: the HTML preview stays JavaScript-free). Stories: US-114 … US-117, US-154.
 
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
 | TE-110 | PDF via `PdfRenderer` inside TE-140 (≤ 3 pages of bitmaps), 100 MB cap with confirm | 500-page PDF within NFR-R1 | D | M | US-114 |
 | TE-111 | Media over SFTP (SPK-35) | Start ≤ 3 s LAN; seek ≤ 2 s | D | M | US-115 |
 | TE-112 | Notebook view (read-only; outputs text and PNG through TE-140) | No HTML or JS output rendered | U | S | US-116 |
+| TE-182 | Mermaid diagram view (DEC-143, after SPK-52 and OB-22): the renderer bundled in the app and loaded once, run only in its own isolated view with strict security, SVG labels, no network, no bridge and no navigation, never in the HTML preview's WebView; gate above 200 nodes or after a draw slower than 500 ms; one draw at a time; the view is released within 30 s after the last diagram | A hostile corpus (script in a label, HTML labels, `click` callbacks, remote images, `javascript:` links) against a LAN canary: 0 requests, 0 scripts executed, 0 intents, 0 navigations (S); 200 nodes is drawn and 201 is gated (limit ± 1); an unparsable source gives Source with a one-line error and no preview (TN); 0 leftover processes and the view's memory returns to its idle value 30 s after the last diagram; the APK delta is reported against NFR-R7; `secure-code-review` | U, I, S | M | US-154 |
 
 ### E-24 Prompt attachments (M3, order 7, 0.5 – 1.5 d)
 Aspects: AR-46, PM-30. Stories: US-103.
@@ -728,6 +739,23 @@ LS-12, LS-16, LS-23, LS-26, LS-29, LS-30, LS-31. Stories: US-125 (project, compu
 | TE-175 | Tabletop linked viewports for screens without a dock (DEC-112, after SPK-47): one scroll state drives an upper and a lower viewport split at the fold | TE-155 tabletop goldens of Explorer, Settings, Computers and a viewer show content in both halves with no row lost or repeated at the fold; TalkBack reads each row once in order | C, E | M | P |
 | TE-148 | Keyboard shortcuts list (Ctrl+/ and Meta+/ via `onProvideKeyboardShortcuts`; LS-23), mouse extras (Ctrl+wheel zoom), in-app drag of a file into the composer as `@path` (LS-29); shortcuts never approve (LS-24) | Each shortcut and pointer action works on the tablet profile; the shortcut list shows no approve action | E, S | S | US-126, US-138 |
 
+### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 6 – 14.5 d)
+Goal: one mental model across both products (principle P7): the gaps between this plan and the extension's 2.0 chat panel
+that the parity diff of 2026-12-22 marked adopt or adapt (G-01..G-18, G-10 unused). Built after E-36 and E-42 because it
+extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-173.
+The size classes are the product designer's and are not yet verified by the tech lead (IS-06). Three items depend on something
+outside the epic: US-159 waits for SPK-50 (multi-attach, DEC-147) and uses SPK-53 (who holds a session, shared with
+familiar-vscode); US-164 is unblocked, since SPK-51 (the prompt-cache clock, shared with familiar-vscode) passed on
+2026-12-22 (DEC-146; TE-184, TE-186); and, through E-39, US-160 and US-170 need the guarded driver (TE-176, DEC-127;
+US-170 also needs its screens recorded first, TE-185).
+
+| TE | Item | Pass/fail check | Levels | Size | Counted in |
+|---|---|---|---|---|---|
+| TE-183 | Attach arbitration (DEC-147, after SPK-50): holder classification (terminal attach, Familiar 2.0 panel, the other vendor's chat panel, stale after a 10 min heartbeat, PP-24); the shared draft is kept and a "typed elsewhere" notice shows, and Ctrl+U is sent before a paste only when the last user record has no reply and no interrupt marker (PP-25; SPK-50 records both this variant and Ctrl+U before every paste); no continue prompt for a session the Familiar 2.0 panel holds | On the fake host with 3 attached clients 20 rotating sends each land once with 0 forks; a draft typed at another client is never wiped (TN); Ctrl+U then paste gives the exact text when the last user record has no reply and no interrupt marker (TP); the other vendor's panel and, with SPK-50 failed, the Familiar panel stay read-only (TN); a stale holder asks before Continue here; 0 leftover processes | U, I | M | US-159 |
+| TE-184 | Prompt-cache clock reader (DEC-146, SPK-51 passed): one backward scan of the transcript tail from the end, widened until a qualifying record is found (O(n) time, O(1) space); the TTL per record from the `cache_creation` split, `ceil` minutes, the states hidden, warm, cooling (20 %) and cold; hidden after `compact_boundary` and while busy; subagent files never read; "now" is the computer's clock through an offset measured once per connection over the open SSH channel (midpoint of the round trip) | The shared corpus passes (TE-186); a phone clock 5 min ahead or behind gives the same minutes; a record 30 s in the future clamps to elapsed 0; no subagent file is opened (TN) | U | S | US-164 |
+| TE-186 | `cacheClock` area of the conformance corpus and its Kotlin port (DEC-146, IS-05): the 28 shared cases of familiar-vscode's cache spike are taken into `conformance/` as a pinned, hash-checked copy (the way DP-05 describes for other shared files) and the Kotlin reader of TE-184 passes them in node and Kotlin; one real-CLI check of the busy mapping on a `--bg` session under OB-18 rules | 28 of 28 cases in node and in Kotlin; a seeded wrong TTL, a missing compaction rule and a changed `ceil` each fail; the hash of the copy is checked; the busy mapping is recorded for a background session or the clock stays hidden while the tail is a user record (IS-05) | U, I | S | US-164 |
+| TE-185 | Send-to-background flow on the TE-176 driver (DEC-127, extended by DEC-144; no spike has run this flow, so the screens are recorded on the real CLI under OB-18 rules before any code and the control stays hidden until they exist): the focused row read from the screen before any key; the option picked by label; version gate; refusal while a permission or question dialog shows | Recorded-screen tests: the right row goes to the background 20 of 20 and the others keep running; a focus on the main row sends no key (TN); 0 leftover processes; `secure-code-review` | U, I, S | M | US-170 |
+
 ### E-40 Faster approvals (Later, 1 – 3 d)
 Aspects: SEC-14 B, SEC-16 B, UX-58 B. Stories: US-118, US-119. Gates: DEC-45, counsel L-03, UX R-01 usability pass,
 and a security decision that narrows SR-13 (session-scoped rule only) before any code.
@@ -744,7 +772,7 @@ Aspects: UX-08 C, SEC-04 B, SEC-09 B. Stories: US-127, US-128. Gate: security re
 | TE-150 | QR pairing payload with the host fingerprint | Fingerprint in QR equals `ssh-keygen -lf`; tampered QR refused | U | S | US-127 |
 | TE-151 | Imported key wrapped by a Keystore key, never exportable, with a warning | Export attempt fails; warning shown | U | S | US-128 |
 
-Retired or unused TE IDs: TE-61 (merged into TE-45); TE-139 (not allocated). TE count: 176 (TE-01 … TE-178; TE-166..TE-175 added at prototype acceptance, DEC-113; TE-176..TE-178 from the real-CLI spikes, DEC-127, DEC-128).
+Retired or unused TE IDs: TE-61 (merged into TE-45); TE-139 (not allocated). TE count: 184 (TE-01 … TE-186; TE-166..TE-175 added at prototype acceptance, DEC-113; TE-176..TE-178 from the real-CLI spikes, DEC-127, DEC-128; TE-179..TE-186 on 2026-12-22 from the owner feedback batch and the parity diff, all counted inside their stories).
 
 ## 6. Overhead (not in the sizes above)
 

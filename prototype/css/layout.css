@@ -1,0 +1,182 @@
+/* Adaptive scaffold inside the device frame. The window is .fam-app; its size is the device preset. */
+.fam-app {
+  position: relative;
+  overflow: hidden;
+  width: var(--fam-win-w);
+  height: var(--fam-win-h);
+}
+/* Panes region: everything right of the rail and above the bar. */
+.fam-panes {
+  position: absolute; inset: 0;
+}
+.fam-dest { position: absolute; inset: 0; }
+.fam-dest[hidden] { display: none; }
+.fam-pane {
+  position: absolute; top: 0; bottom: 0; overflow: hidden;
+  background: var(--fam-bg); display: none; z-index: var(--fam-z-pane);
+}
+.fam-pane[data-shown="true"] { display: block; left: var(--pane-x); width: var(--pane-w); }
+.fam-pane[data-slot="L"][data-divider="true"] { border-right: 1px solid var(--fam-border); }
+.fam-pane[data-slot="S"][data-divider="true"] { border-left: 1px solid var(--fam-border); }
+.fam-pane[data-sheet="true"] { box-shadow: var(--fam-elevation-3); z-index: calc(var(--fam-z-pane) + 1); }
+.fam-pane[data-slot="L"] { background: var(--fam-sidebar-bg); }
+.fam-pane[data-slot="L"][data-mode="home"] { background: var(--fam-bg); }
+.fam-pane[data-shown="true"][data-mode="drawer"] {
+  left: 0; width: min(calc(var(--fam-win-w) * var(--fam-drawer-share)), var(--fam-drawer-max)); z-index: var(--fam-z-drawer);
+  box-shadow: var(--fam-elev-2); border-right: 1px solid var(--fam-border);
+  animation: fam-drawer-in var(--fam-dur-med) var(--fam-ease);
+}
+@keyframes fam-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+.fam-drawer-scrim { position: absolute; inset: 0; background: var(--fam-scrim); z-index: var(--fam-z-drawer-scrim); }
+.fam-main-empty { position: absolute; inset: 0; overflow: auto; display: grid; place-items: center; background: var(--fam-bg); }
+.fam-main-empty[hidden] { display: none; }
+
+/* Screens */
+.fam-screen { display: none; flex-direction: column; height: 100%; min-width: 0; position: relative; }
+.fam-screen[data-chrome="none"] { --fam-appbar-actual: 0px; }
+.fam-screen[data-active="true"] { display: flex; }
+.fam-appbar {
+  display: flex; align-items: center; gap: var(--fam-space-2); min-height: var(--fam-appbar-h);
+  padding: 0 var(--fam-space-1); border-bottom: 1px solid var(--fam-border); background: var(--fam-bg); flex: none;
+}
+.fam-appbar__lead { display: inline-flex; }
+.fam-appbar__text { flex: 1; min-width: 0; padding: var(--fam-space-1) var(--fam-space-2); }
+.fam-appbar__title {
+  font-size: var(--fam-text-xl); font-weight: 600; overflow-wrap: normal; word-break: normal; outline-offset: 0;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; text-overflow: ellipsis;
+}
+.fam-app[data-font-scale="1.3"] .fam-appbar__title, .fam-app[data-font-scale="2"] .fam-appbar__title { -webkit-line-clamp: 2; line-clamp: 2; }
+.fam-appbar__subtitle { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+.fam-appbar__actions { display: flex; gap: var(--fam-space-1); }
+.fam-subbar { flex: none; }
+.fam-subbar:empty { display: none; }
+.fam-body { flex: 1 1 auto; overflow: auto; min-height: 0; width: 100%; margin-inline: auto; max-width: var(--fam-cap-content); }
+.fam-screen[data-wide="true"] .fam-body { max-width: none; }
+.fam-dock { flex: none; width: 100%; margin-inline: auto; max-width: var(--fam-cap-content); }
+.fam-dock:empty { display: none; }
+.fam-screen[data-wide="true"] .fam-dock { max-width: none; }
+.fam-appbar, .fam-subbar { width: 100%; }
+
+.fam-screen[data-chrome="none"] > .fam-appbar { display: none; }
+.fam-app[data-height="compact"] .fam-appbar { min-height: 40px; }
+.fam-app[data-height="compact"] .fam-appbar__title { font-size: var(--fam-text-lg); }
+.fam-app[data-height="compact"] .fam-dock { max-height: 40%; overflow: auto; }
+
+/* Single pane on a vertical hinge uses the right side only (the pane gets x and w from the layout engine). */
+/* Tabletop: appbar and body in the upper half, dock in the lower half, nothing across the hinge. */
+.fam-app[data-posture="tabletop"] .fam-screen[data-active="true"] { position: relative; }
+.fam-app[data-posture="tabletop"] .fam-body[data-half] { }
+.fam-app[data-posture="tabletop"] .fam-screen:not([data-tabletop="upper"]) .fam-dock {
+  position: absolute; left: 0; right: 0; bottom: 0; max-width: none;
+  top: calc(var(--fam-hinge-y) + var(--fam-hinge-h) + var(--fam-hinge-clear, 24px));
+  overflow: auto; margin: 0 auto; width: 100%;
+}
+.fam-app[data-posture="tabletop"] .fam-screen .fam-body {
+  flex: none; height: calc(var(--fam-hinge-y) - var(--fam-hinge-clear, 24px) - var(--fam-appbar-actual, 56px) - var(--fam-subbar-h, 0px));
+}
+.fam-app[data-posture="tabletop"] .fam-screen[data-tabletop="upper"] .fam-body { flex: 1 1 auto; height: auto; }
+.fam-app[data-posture="tabletop"] .fam-screen[data-tabletop="upper"] .fam-dock { position: static; }
+.fam-hinge {
+  position: absolute; pointer-events: none; z-index: calc(var(--fam-z-lock) + 1); display: none;
+  background: repeating-linear-gradient(135deg, var(--fam-surface-2), var(--fam-surface-2) 4px, var(--fam-border) 4px, var(--fam-border) 5px);
+  border: 1px solid var(--fam-border);
+}
+.fam-app[data-hinge="vertical"] .fam-hinge { display: block; top: 0; bottom: 0; left: var(--fam-hinge-x); width: var(--fam-hinge-w); }
+.fam-app[data-hinge="horizontal"] .fam-hinge { display: block; left: 0; right: 0; top: var(--fam-hinge-y); height: var(--fam-hinge-h); }
+
+/* Sheets and overlays */
+.fam-overlays { position: absolute; inset: 0; z-index: var(--fam-z-scrim); pointer-events: none; }
+.fam-scrim { position: absolute; inset: 0; background: var(--fam-scrim); pointer-events: auto; }
+.fam-sheet {
+  position: absolute; pointer-events: auto; background: var(--fam-bg); color: var(--fam-fg); display: flex; flex-direction: column;
+  box-shadow: var(--fam-elevation-3); max-height: 90%; z-index: var(--fam-z-sheet); border: 1px solid var(--fam-border);
+}
+.fam-app[data-size="compact"] .fam-sheet { box-shadow: none; }
+.fam-sheet[data-presentation="bottom-sheet"] {
+  left: 0; right: 0; bottom: 0; margin-inline: auto; width: 100%; max-width: var(--fam-cap-sheet);
+  border-radius: var(--fam-radius-m) var(--fam-radius-m) 0 0;
+}
+.fam-sheet[data-presentation="dialog"] {
+  left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 2 * var(--fam-space-4));
+  max-width: var(--fam-sheet-cap, var(--fam-cap-dialog)); border-radius: var(--fam-radius-m);
+}
+.fam-sheet[data-presentation="side-sheet"] {
+  right: 0; top: 0; bottom: 0; width: min(100%, 420px); max-height: none; border-radius: var(--fam-radius-lg) 0 0 var(--fam-radius-lg);
+}
+.fam-sheet[data-presentation="popover"] { width: min(calc(100% - 2 * var(--fam-space-2)), 280px); max-height: 70%; border-radius: var(--fam-radius-md); }
+.fam-sheet[data-menu="true"] .fam-sheet__body { padding: 0; }
+.fam-sheet[data-menu="true"][data-presentation="popover"] + * { }
+.fam-scrim:has(+ .fam-sheet[data-menu="true"][data-presentation="popover"]) { background: transparent; }
+.fam-sheet[data-presentation="fullscreen"] { inset: 0; max-height: none; border-radius: 0; }
+.fam-sheet__head { display: flex; align-items: center; gap: var(--fam-space-2); min-height: 44px; padding: 0 var(--fam-space-1) 0 var(--fam-pad); flex: none; --fam-ibtn: 32px; --fam-ibtn-hit: 44px; }
+.fam-sheet__title { flex: 1; min-width: 0; font-size: 0.9375rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fam-sheet__body { overflow: auto; padding: 0 var(--fam-pad) var(--fam-pad); min-height: 0; font-size: var(--fam-text-md); }
+/* One start inset for title, body and actions: screens rendered into a sheet pad their own root, so their horizontal padding is dropped. */
+.fam-sheet[data-screen]:not([data-picker="true"]):not([data-menu="true"]) .fam-sheet__body > * { padding-inline: 0; }
+/* The body owns the one inset, whatever a screen's own CSS sets on it (wizard steps reset it to 0 and rely on their frame, which the rule above strips). */
+.fam-sheet[data-screen]:not([data-picker="true"]):not([data-menu="true"]) .fam-sheet__body { padding-inline: var(--fam-pad); }
+.fam-sheet__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-space-1); padding: var(--fam-space-1) var(--fam-pad); border-top: 1px solid var(--fam-border); flex: none; }
+.fam-sheet__foot:empty { display: none; }
+
+.fam-system { position: absolute; inset: 0; pointer-events: none; z-index: var(--fam-z-system); }
+.fam-system > * { pointer-events: auto; }
+.fam-lock { position: absolute; inset: 0; z-index: var(--fam-z-lock); background: var(--fam-bg); display: none; }
+.fam-lock[data-open="true"] { display: block; }
+.fam-app[data-height="compact"] .fam-sheet[data-top-aligned="true"][data-presentation="dialog"],
+.fam-app[data-height="compact"] .fam-sheet[data-top-aligned="true"][data-presentation="bottom-sheet"] {
+  top: var(--fam-space-2); bottom: auto; transform: translateX(-50%); left: 50%; border-radius: var(--fam-radius-lg);
+}
+
+.fam-appbar__title:focus:not(:focus-visible) { outline: none; }
+.fam-main-empty:has(> :not(.fam-main-empty__fallback)) > .fam-main-empty__fallback { display: none; }
+
+/* Proportion scale: one set of values for every size class (defaults in tokens.css). Hit areas follow the input: touch keeps 48 dp, a fine pointer gets 40 dp. */
+.fam-app[data-pointer="fine"][data-size="expanded"], .fam-app[data-pointer="fine"][data-size="large"] { --fam-ibtn-hit: 40px; }
+.fam-appbar { min-height: var(--fam-appbar-h); padding: 0 var(--fam-space-1); }
+.fam-app[data-height="compact"] { --fam-appbar-h: 40px; }
+
+/* Scrollbars are hidden inside the device frame; the control panel keeps its own. */
+.fam-app, .fam-app * { scrollbar-width: none; -ms-overflow-style: none; }
+.fam-app *::-webkit-scrollbar, .fam-app::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+
+/* ctx.setScroller(el): one vertical scroller per pane. */
+.fam-body--own-scroll { overflow: hidden; display: flex; flex-direction: column; }
+.fam-body--own-scroll .fam-scroll-chain { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.fam-body--own-scroll .fam-scroller { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+/* App bar: exactly --fam-appbar-h (border included) at 100 % text; it grows only with the font scale. */
+.fam-appbar { height: var(--fam-appbar-h); min-height: 0; box-sizing: border-box; }
+.fam-app[data-font-scale="1.3"] .fam-appbar, .fam-app[data-font-scale="2"] .fam-appbar { height: auto; min-height: var(--fam-appbar-h); }
+.fam-appbar__text { padding: 0 var(--fam-space-2); }
+.fam-appbar__title { line-height: 1.2; }
+.fam-appbar__subtitle { line-height: 1.25; }
+
+/* Tabletop home: hero (main) in the upper half, session list in the lower half, both 24 dp from the fold. */
+.fam-app[data-posture="tabletop"] .fam-pane[data-shown="true"][data-tt="upper"] { top: 0; bottom: auto; height: calc(var(--fam-hinge-y) - var(--fam-hinge-clear, 24px)); }
+.fam-app[data-posture="tabletop"] .fam-pane[data-shown="true"][data-tt="lower"] { top: calc(var(--fam-hinge-y) + var(--fam-hinge-h) + var(--fam-hinge-clear, 24px)); bottom: 0; }
+.fam-app[data-posture="tabletop"] .fam-pane[data-tt] .fam-screen .fam-body { height: auto; flex: 1 1 auto; }
+.fam-app[data-posture="tabletop"] .fam-pane[data-tt] .fam-screen:not([data-tabletop="upper"]) .fam-dock { position: static; top: auto; max-width: var(--fam-cap-content); }
+.fam-app[data-posture="tabletop"] .fam-pane[data-tt] .fam-main-empty { height: auto; bottom: 0; }
+
+/* Sheets and dialogs close with their own buttons, the scrim, Esc or Back: the title-bar x exists only on full-screen and side sheets. */
+.fam-sheet:not([data-presentation="fullscreen"]):not([data-presentation="side-sheet"]) .fam-sheet__head [data-close] { display: none; }
+.fam-sheet:focus { outline: none; }
+.fam-sheet .fam-iconbtn:focus-visible { outline-offset: -2px; }
+
+/* App bar title: 15 px, one line; no subtitle on compact (it moves to the screen's details), inline after the title from 600 dp. */
+.fam-appbar__title { font-size: calc(15px * min(var(--fam-font-scale, 1), 1.5)); }
+.fam-app[data-size="compact"] .fam-appbar__subtitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.fam-app:not([data-size="compact"]) .fam-appbar__text { display: flex; align-items: baseline; gap: var(--fam-space-2); min-width: 0; }
+.fam-app:not([data-size="compact"]) .fam-appbar__subtitle { color: var(--fam-fg-muted); font-size: var(--fam-text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* P4: tabletop inside a session. The dock is the lower half: composer first (docked 24 dp below the fold), then `.fam-dock__fill`
+   (the live activity) fills the rest as the single scroller of that half. */
+.fam-app[data-posture="tabletop"] .fam-screen:not([data-tabletop="upper"]) .fam-dock { display: flex; flex-direction: column; gap: var(--fam-space-2); padding: 0 var(--fam-pad); overflow: hidden; }
+.fam-dock__fill { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+
+/* R2: parent sections never scroll away. A section or group header inside a content scroller pins to its top with the pane
+   background and a 1 px divider; the next header replaces it. Use it for section and group headers, the Explorer git line,
+   open tree folders (stack them with `top` offsets), settings groups and the Titles | Messages switch. */
+.fam-sticky { position: sticky; top: 0; z-index: var(--fam-z-sticky); background: var(--fam-bg); border-bottom: 1px solid var(--fam-border); }
+.fam-pane[data-slot="L"] .fam-sticky { background: var(--fam-sidebar-bg); }

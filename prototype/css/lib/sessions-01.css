@@ -1,0 +1,319 @@
+/* Lib styles sessions-01 (owner b01-sess-lib): session row (.fam-srow), folder node (.fam-frow), Details list.
+   Tokens only. Layout follows the frame (data-size, data-font-scale), never the browser viewport; rem units so that 200 %
+   font scale reflows (no fixed heights, text wraps). */
+
+.fam-row.fam-srow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0; /* list rows are square (owner, 04:38) */
+  background: transparent;
+  color: var(--fam-fg);
+  transition: background-color var(--fam-dur-fast) var(--fam-ease);
+}
+
+.fam-row.fam-srow:hover { background: var(--fam-surface-2); }
+.fam-srow.is-checked { background: var(--fam-surface); }
+
+/* Current row: accent tint and a 3 px accent bar on the start edge. */
+.fam-row.fam-srow.is-selected {
+  background: var(--fam-tint-accent);
+  box-shadow: inset 3px 0 0 var(--fam-accent);
+  border-radius: 0;
+}
+
+/* Just restored (SC-57): a static tint and outline for a moment (the fade follows the motion tokens, 0 under reduced motion). */
+.fam-srow.is-restored {
+  background: var(--fam-surface-2);
+  outline: 2px solid var(--fam-focus);
+  outline-offset: -2px;
+}
+
+/* Offline computer: the text dims, the bullet keeps its state colour. */
+.fam-srow.is-dimmed .fam-srow__title,
+.fam-srow.is-dimmed .fam-srow__extra,
+.fam-srow.is-dimmed .fam-srow__age { color: var(--fam-fg-muted); }
+
+.fam-row.fam-srow .fam-srow__main {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: flex-start;
+  gap: var(--fam-space-2);
+  box-sizing: border-box;
+  min-height: var(--fam-row-2);
+  padding: var(--fam-space-1) var(--fam-space-3) var(--fam-space-1) var(--fam-space-5);
+  cursor: pointer;
+  text-align: start;
+}
+
+.fam-srow[data-lines="3"] .fam-srow__main { min-height: var(--fam-row-3); }
+
+.fam-srow__main:focus-visible,
+.fam-frow__head:focus-visible {
+  outline: 2px solid var(--fam-focus);
+  outline-offset: -2px;
+}
+
+/* The bullet column is 16 dp wide (the section icons use the same column) and as tall as the title line, so the dot is centred
+   on the first line, not on the whole row. */
+.fam-srow__bullet {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: calc(var(--fam-fs-row) * 1.4);
+}
+
+.fam-srow__body {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--fam-space-1);
+}
+
+.fam-srow__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--fam-space-3);
+}
+
+.fam-srow__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fam-fs-row);
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fam-srow__subpath { color: var(--fam-fg-muted); }
+
+.fam-srow__age {
+  flex: 0 0 auto;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Background session: the layers glyph (the same one as the Background only filter), muted, same size as other row glyphs. */
+.fam-srow__bg {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: var(--fam-fg-muted);
+}
+
+.fam-srow__line {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-fs-meta);
+  line-height: var(--fam-leading);
+}
+
+.fam-srow__state.is-attention { font-weight: 600; }
+.fam-srow__state[data-state="waiting"] { color: var(--fam-state-waiting-text); }
+.fam-srow__state[data-state="failed"] { color: var(--fam-danger); }
+.fam-srow__state[data-state="interrupted"],
+.fam-srow__state[data-state="rewound"] { color: var(--fam-fg); }
+
+.fam-srow__line > * { flex: 0 0 auto; }
+.fam-srow__sep { white-space: pre; }
+.fam-srow__line > .fam-srow__project,
+.fam-srow__line > .fam-srow__computer { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.fam-srow__bypass {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--fam-space-1);
+  color: var(--fam-warning);
+  font-weight: 500;
+}
+
+.fam-srow__extra {
+  overflow: hidden;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-fs-meta);
+  line-height: var(--fam-leading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Multi-select box (SC-19 batch, SC-59). */
+.fam-srow__check {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--fam-fg-muted);
+  border-radius: var(--fam-radius-sm);
+}
+
+.fam-srow__check.is-checked {
+  border-color: var(--fam-accent);
+  background: var(--fam-accent);
+  color: var(--fam-on-accent);
+}
+
+.fam-srow__review {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-end;
+  padding: var(--fam-space-2) var(--fam-space-3) var(--fam-space-2) 0;
+}
+
+/* Narrow list (the 320 dp sidebar) or large type: Review drops under the ask so the title keeps its room. */
+@container (max-width: 21rem) {
+  .fam-srow__review { flex: 1 0 100%; padding: 0 var(--fam-space-3) var(--fam-space-2) var(--fam-space-5); }
+}
+
+.fam-app[data-font-scale="2"] .fam-srow__review { flex: 1 0 100%; padding: 0 var(--fam-space-3) var(--fam-space-2) var(--fam-space-5); }
+
+.fam-srow__trailing {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding-inline-end: var(--fam-space-3);
+}
+
+/* 200 % font scale: the title wraps instead of clipping. */
+
+/* Folder node of a tree. */
+.fam-frow { list-style: none; margin: 0; padding: 0; }
+
+.fam-frow__head {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  box-sizing: border-box;
+  min-height: var(--fam-row-1);
+  padding: var(--fam-space-2) var(--fam-space-4);
+  background: var(--fam-surface);
+  color: var(--fam-fg);
+  cursor: pointer;
+}
+
+.fam-frow[data-depth="1"] > .fam-frow__head { padding-inline-start: calc(var(--fam-space-4) + var(--fam-space-5)); }
+.fam-frow[data-depth="2"] > .fam-frow__head { padding-inline-start: calc(var(--fam-space-4) + var(--fam-space-5) * 2); }
+.fam-frow[data-depth="3"] > .fam-frow__head { padding-inline-start: calc(var(--fam-space-4) + var(--fam-space-5) * 3); }
+
+.fam-frow__chevron,
+.fam-frow__icon { display: inline-flex; flex: 0 0 auto; align-items: center; }
+
+.fam-frow__icon { color: var(--fam-fg-muted); }
+
+.fam-frow__text {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.fam-frow__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fam-space-2);
+  font-size: var(--fam-text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fam-frow__tag {
+  padding: 0 var(--fam-space-2);
+  border-radius: var(--fam-radius-pill);
+  background: var(--fam-surface-2);
+  font-size: var(--fam-text-xs);
+  font-weight: 600;
+}
+
+.fam-frow__path {
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.fam-frow__count {
+  flex: 0 0 auto;
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.fam-frow__group { list-style: none; margin: 0; padding: 0; }
+.fam-frow__group[hidden] { display: none; }
+
+/* Details list (SC-19 Details, read only). */
+.fam-srow-details {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--fam-space-1) var(--fam-space-4);
+  margin: 0;
+  font-size: var(--fam-text-sm);
+}
+
+.fam-srow-details dt { color: var(--fam-fg-muted); }
+.fam-srow-details dd { margin: 0; overflow-wrap: anywhere; }
+
+/* Narrow frames and 200 % font scale: label above value. */
+.fam-app[data-size="compact"] .fam-srow-details,
+.fam-app[data-font-scale="2"] .fam-srow-details { grid-template-columns: minmax(0, 1fr); }
+
+/* Row actions (P-129): ghost icons, no boxes. Touch: a swipe left slides the row text away and shows them at the end of the row.
+   Fine pointer: they appear over the end of the row on hover or focus. */
+.fam-row.fam-srow { position: relative; }
+
+.fam-srow__actions {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: none;
+  align-items: center;
+  padding-inline: var(--fam-space-1);
+}
+
+.fam-srow__act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--fam-radius-pill);
+  background: transparent;
+  color: var(--fam-fg-muted);
+  cursor: pointer;
+}
+
+.fam-srow__act:hover, .fam-srow__act:focus-visible { background: var(--fam-surface-2); color: var(--fam-fg); }
+.fam-srow__act.is-danger:hover, .fam-srow__act.is-danger:focus-visible { color: var(--fam-danger); }
+.fam-srow__act:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+
+.fam-row.fam-srow .fam-srow__main { touch-action: pan-y; transition: transform var(--fam-dur-med) var(--fam-ease); }
+.fam-srow.is-revealed .fam-srow__main { transform: translateX(calc(var(--fam-srow-actions-w, 0px) * -1)); }
+.fam-srow.is-revealed .fam-srow__actions { display: flex; }
+
+.fam-app[data-pointer="fine"] .fam-srow:hover .fam-srow__actions,
+.fam-app[data-pointer="fine"] .fam-srow:focus-within .fam-srow__actions { display: flex; background: var(--fam-surface-2); }
+
+@media (hover: hover) and (pointer: fine) {
+  .fam-srow:hover .fam-srow__actions,
+  .fam-srow:focus-within .fam-srow__actions { display: flex; background: var(--fam-surface-2); }
+}

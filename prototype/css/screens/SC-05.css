@@ -1,0 +1,6 @@
+/* SC-05: every selector must start with [data-screen="SC-05"]. */
+[data-screen="SC-05"] .sc05-body > .fam-btn, [data-screen="SC-05"] .sc05-body .fam-onb-section > .fam-btn { align-self: flex-start; }
+[data-screen="SC-05"] .fam-onb-fp { font-size: var(--fam-text-lg); }
+[data-screen="SC-05"][data-height="compact"] .sc05-body { gap: var(--fam-space-3); }
+/* Full screen: no sheet border, so the wizard inset is exactly the frame inset. */
+[data-screen="SC-05"][data-presentation="fullscreen"] { border: 0; }

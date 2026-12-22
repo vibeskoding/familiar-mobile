@@ -1,0 +1,22 @@
+/* Control panel: plain px units so the font scale of the app never changes it. */
+.fam-panel { padding: 12px; font: 13px/1.4 system-ui, sans-serif; color: var(--fam-fg); }
+.fam-panel__title { font-size: 16px; margin: 0 0 4px; }
+.fam-panel__hint { color: var(--fam-fg-muted); font-size: 12px; margin: 0 0 8px; }
+.fam-panel__group { border: 1px solid var(--fam-border); border-radius: 8px; margin: 0 0 10px; padding: 8px; min-width: 0; }
+.fam-panel__group legend { padding: 0 4px; font-weight: 600; }
+.fam-panel__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.fam-panel__btn { min-height: 32px; padding: 4px 8px; border: 1px solid var(--fam-border); border-radius: 6px; background: var(--fam-surface); font-size: 12px; text-align: left; }
+.fam-panel__btn[aria-pressed="true"] { background: var(--fam-accent); color: var(--fam-on-accent); border-color: var(--fam-accent); }
+.fam-panel__btn.is-running { outline: 2px solid var(--fam-success); }
+.fam-panel__row { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.fam-panel__size { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.fam-panel__num { width: 64px; min-height: 28px; }
+.fam-panel__field, .fam-panel__check { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.fam-panel__field select { min-height: 28px; max-width: 60%; }
+.fam-panel__scripts { display: flex; flex-direction: column; gap: 4px; }
+.fam-panel__scripts .fam-panel__btn { width: 100%; }
+.fam-panel__clock { display: block; font-family: ui-monospace, monospace; font-size: 12px; margin: 4px 0; }
+.fam-panel__say { font-size: 12px; color: var(--fam-fg-muted); min-height: 16px; }
+
+.fam-panel input, .fam-panel select { background: var(--fam-bg); color: var(--fam-fg); border: 1px solid var(--fam-border); border-radius: 4px; padding: 2px 4px; }
+.fam-panel__btn { color: var(--fam-fg); }

@@ -1,0 +1,2 @@
+[data-screen="SC-58"] .sc58-text { margin: 0; padding: var(--fam-space-2) var(--fam-space-4); font-size: var(--fam-text-md); color: var(--fam-fg); overflow-wrap: anywhere; }
+[data-screen="SC-58"] .sc58-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-space-2); padding: var(--fam-space-2) var(--fam-space-4); }

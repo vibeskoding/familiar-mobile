@@ -1,0 +1,7 @@
+/* SC-74 Remove computer. Every selector starts with [data-screen="SC-74"]. */
+[data-screen="SC-74"] .sc74-body { display: flex; flex-direction: column; gap: var(--fam-gap-block); padding: var(--fam-pad); }
+[data-screen="SC-74"] .sc74-text { color: var(--fam-fg); }
+[data-screen="SC-74"] .sc74-actions {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-gap-block);
+  padding: var(--fam-gap-block) var(--fam-pad) var(--fam-pad);
+}

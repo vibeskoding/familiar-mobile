@@ -1,0 +1,2 @@
+/* SC-27: every selector must start with [data-screen="SC-27"]. The shared card frame lives in css/lib/chat-03.css. */
+[data-screen="SC-27"] .fam-card__plan { max-height: none; }

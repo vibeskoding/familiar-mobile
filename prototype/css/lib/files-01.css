@@ -1,0 +1,12 @@
+/* files-01: viewer shell (toolbar, body, notices). Prefix .files-viewer */
+.files-viewer { display: flex; flex-direction: column; min-width: 0; }
+/* Virtualised line views page by scroll position, so they scroll themselves inside a bounded viewer; every other viewer grows and the host scrolls (one vertical scroller per pane). */
+.files-viewer:has(.files-lines) { height: 100%; min-height: 0; }
+.files-viewer__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1); padding: var(--fam-space-1) var(--fam-space-3); border-bottom: 1px solid var(--fam-border); background: var(--fam-surface); }
+.files-viewer__views { flex: 0 1 auto; }
+.files-viewer__group { display: flex; align-items: center; gap: var(--fam-space-1); flex: 1 1 12rem; min-width: 0; }
+.files-viewer__find { flex: 1 1 6rem; min-width: 0; min-height: 2.25rem; padding: 0 var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-bg); font-size: var(--fam-text-md); }
+.files-viewer__count { min-width: 5em; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+.files-viewer__body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
+.files-viewer__group--goto { flex: 0 0 auto; }
+.files-viewer__goto { width: 6rem; min-height: var(--fam-touch); padding: 0 var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); background: var(--fam-bg); font-size: var(--fam-text-md); }

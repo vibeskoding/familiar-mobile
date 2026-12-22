@@ -1,0 +1,71 @@
+package com.vibeskoding.familiar.core.seed
+
+/** Seeded violation: a function longer than the 60-line limit (LongMethod). */
+public fun seededLongFunction(): Int {
+    var count = 0
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    count += 1
+    return count
+}

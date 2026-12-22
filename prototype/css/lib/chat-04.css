@@ -1,0 +1,12 @@
+/* chat-04: one-line banners (redesign addendum O2). 32 dp, neutral surface, 1 px bottom border, no side bar, coloured 16 px
+   icon, 12.5 px regular text cut with an ellipsis. Owner b09-chat-screen. Tokens only. */
+.chat04-banner {
+  display: flex; align-items: center; gap: var(--fam-space-2); min-height: 2rem; box-sizing: border-box;
+  padding: 0 var(--fam-space-3); background: var(--fam-surface); color: var(--fam-fg);
+  border-bottom: 1px solid var(--fam-border); font-size: 0.78125rem; font-weight: 400;
+}
+.chat04-banner[hidden] { display: none; }
+.chat04-banner > .fam-icon { color: var(--fam-accent); }
+.chat04-banner[data-kind="resumed"] > .fam-icon { color: var(--fam-success); }
+.chat04-banner__text { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat04-banner .fam-iconbtn { width: 2rem; height: 2rem; flex: none; }

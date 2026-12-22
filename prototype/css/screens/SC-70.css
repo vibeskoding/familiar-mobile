@@ -1,0 +1,5 @@
+/* SC-70: the tree table is full-bleed (no box) with the status line under it; shared viewer blocks are css/lib/files-0*.css (prefix .fv-). */
+[data-screen="SC-70"] .fam-body { padding: 0; box-sizing: border-box; display: flex; flex-direction: column; }
+[data-screen="SC-70"] .fv-vt { min-height: 0; max-height: none; border: 0; border-radius: 0; }
+[data-screen="SC-70"] .fv-root { flex: 1 1 auto; min-height: 0; }
+[data-screen="SC-70"] .fv-status { padding-inline: var(--fam-space-3); }

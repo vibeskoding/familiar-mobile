@@ -1,0 +1,2 @@
+# R8 keep rules for the release build (AGP 9.3+ keepRules source set). The manifest entry points are kept by R8 itself;
+# add a rule here only with a comment that names the reflective access it protects.

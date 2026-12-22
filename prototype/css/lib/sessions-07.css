@@ -1,0 +1,25 @@
+/* Lib styles sessions-07 (project rows). Prefix .fam-proj. Tokens only. */
+.fam-proj .fam-row__press { flex-wrap: wrap; row-gap: 0; }
+.fam-proj .fam-row__title { overflow-wrap: normal; }
+.fam-proj__icon { display: inline-flex; color: var(--fam-fg-muted); }
+.fam-proj__title { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--fam-space-2); min-width: 0; }
+.fam-proj__label { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fam-proj__title > .fam-icon, .fam-proj__tag { flex: none; }
+.fam-proj__path {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal;
+  direction: rtl; text-align: left;
+  font-family: var(--fam-font-mono); font-size: var(--fam-text-xs);
+}
+.fam-proj__path bdi { direction: ltr; unicode-bidi: isolate; }
+.fam-proj__counts { flex: 1 1 100%; margin-inline-start: calc(var(--fam-space-3) + 1rem); color: var(--fam-fg-muted); font-size: var(--fam-text-xs); }
+.fam-proj__tag {
+  display: inline-block;
+  padding: 0 var(--fam-space-2);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-pill);
+  color: var(--fam-fg-muted);
+  font-size: var(--fam-text-xs); font-weight: 400;
+  white-space: nowrap;
+}
+.fam-proj[data-reachable="false"] .fam-proj__label,
+.fam-proj[data-reachable="false"] .fam-proj__icon { color: var(--fam-fg-muted); }

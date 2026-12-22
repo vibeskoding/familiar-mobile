@@ -1,0 +1,72 @@
+/* sessions-11: main-area hero (owner b03-inbox). Prefix .fam-hero. Tokens only. */
+.fam-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--fam-space-2);
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: var(--fam-space-6) var(--fam-space-4);
+  color: var(--fam-fg-muted);
+  text-align: center;
+}
+.fam-hero__title { margin: 0; color: var(--fam-fg); font-size: var(--fam-text-xl); font-weight: 600; line-height: 1.4; }
+.fam-hero__text { margin: 0; font-size: var(--fam-text-md); }
+
+.fam-hero__needs { width: 100%; margin-top: var(--fam-space-3); text-align: start; }
+.fam-hero__needs[hidden] { display: none; }
+.fam-hero__needs-title {
+  margin: 0 0 var(--fam-space-2);
+  color: var(--fam-state-waiting-text, var(--fam-warning));
+  font-size: var(--fam-text-sm);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fam-hero__cards { display: flex; flex-direction: column; gap: var(--fam-space-2); margin: 0; padding: 0; list-style: none; }
+.fam-hero__card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fam-space-2) var(--fam-space-3);
+  padding: var(--fam-space-2) var(--fam-space-3);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-md);
+  background: var(--fam-surface);
+  color: var(--fam-fg);
+}
+.fam-hero__main { flex: 1 1 12rem; min-width: 0; }
+.fam-hero__main p { margin: 0; overflow-wrap: anywhere; }
+.fam-hero__name { font-size: var(--fam-text-md); font-weight: 600; }
+.fam-hero__ask { font-size: var(--fam-text-sm); }
+.fam-hero__code { font-family: var(--fam-font-mono); }
+.fam-hero__meta { color: var(--fam-fg-muted); font-size: var(--fam-text-sm); font-variant-numeric: tabular-nums; }
+.fam-hero__more { margin: var(--fam-space-2) 0 0; color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
+
+.fam-hero__hints {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--fam-space-2) var(--fam-space-4);
+  margin: var(--fam-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fam-text-sm);
+}
+.fam-hero__kbd {
+  padding: 0 var(--fam-space-2);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-sm);
+  background: var(--fam-surface-2);
+  color: var(--fam-fg);
+  font-family: var(--fam-font-mono);
+  font-size: var(--fam-text-sm);
+}
+
+.fam-hero__summary { margin: 0; color: var(--fam-fg); font-size: var(--fam-text-md); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fam-hero__summary[hidden] { display: none; }
+
+/* Tabletop: the host is only the upper half, so keep it to the title, the summary line and one row of hints. */
+.fam-hero[data-compact="true"] { gap: var(--fam-space-1); padding-block: var(--fam-space-3); }
+.fam-hero[data-compact="true"] .fam-hero__text { display: none; }
+.fam-hero[data-compact="true"] .fam-hero__hints { flex-wrap: nowrap; margin-top: var(--fam-space-2); }

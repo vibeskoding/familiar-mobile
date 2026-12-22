@@ -1,0 +1,4 @@
+/* SC-87: every selector must start with [data-screen="SC-87"]. */
+[data-screen="SC-87"] .sc87__summary { margin: 0; padding: 0 var(--fam-pad) var(--fam-space-2); color: var(--fam-fg-muted); font-size: var(--fam-text-sm); overflow-wrap: anywhere; }
+[data-screen="SC-87"] .fam-menu { padding: 0; }
+[data-screen="SC-87"] .fam-menu__item { padding-inline: var(--fam-pad); }
