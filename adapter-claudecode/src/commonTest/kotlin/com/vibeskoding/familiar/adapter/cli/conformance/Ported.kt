@@ -98,6 +98,7 @@ internal object Ported {
         is Outcome.Failure -> Observation.Error(
             when (outcome.error) {
                 ArgvError.InvalidSessionId -> "invalid-session-id"
+                ArgvError.EmptyName -> "empty-name"
             },
         )
     }

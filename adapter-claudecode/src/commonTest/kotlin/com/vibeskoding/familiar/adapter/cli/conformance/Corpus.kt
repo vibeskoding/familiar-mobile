@@ -35,7 +35,7 @@ private const val CASES_DIRECTORY = "cases"
 private const val FILE_DIRECTIVE = "\$file"
 private const val JSON_DIRECTIVE = "\$json"
 private val DIRECTIVES = setOf(FILE_DIRECTIVE, JSON_DIRECTIVE)
-private val ERROR_CODES = setOf("invalid-json", "not-array", "invalid-session-id")
+private val ERROR_CODES = setOf("invalid-json", "not-array", "invalid-session-id", "empty-name")
 private val CASE_ID = Regex("[a-z0-9][a-z0-9-]*")
 private val FUNCTION_NAME = Regex("[A-Za-z][A-Za-z0-9]*")
 

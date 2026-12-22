@@ -18,7 +18,7 @@ and the Kotlin side is written by another agent in a Gradle module that does not
 
 ## Decision
 - Suite per function: `cases/<function>.json`, schema 1, cases `{id, input[], expect{ok|error}}`; `null` means "no value".
-- Errors are language-neutral codes (`invalid-json`, `not-array`, `invalid-session-id`; `name-starts-with-dash` until 2026-12-22), mapped per runner.
+- Errors are language-neutral codes (`invalid-json`, `not-array`, `invalid-session-id`, `empty-name`; `name-starts-with-dash` until 2026-12-22), mapped per runner.
 - Two directives, `$file` (text) and `$json` (parsed), for large fixtures; the loader refuses traversal, absolute paths,
   directories and files over 1 MiB.
 - `MANIFEST.json`: SHA-256 per file under `cases/` and `fixtures/`, plus one `corpusSha256`; `.gitattributes` turns off newline
@@ -100,8 +100,8 @@ familiar-vscode asked for the CLI's `!` shell-mode records as the area `shellRec
 - `shellRecord(content)` takes any JSON value as the content and returns an input record, an output record or `null`; the tags must
   be the whole string, and nothing is trimmed or decoded (the CLI strips only the `!`, observed on 2.1.348: `!echo x`, `! echo x`
   and `!  echo x` keep their spaces). Cases marked ASSUMED (entities) depend on facts not yet observed.
-- Kotlin: `adapter.cli.shellRecord` in `adapter-claudecode` (CLI-specific, O(n)), with the same 1 MiB cap as the agent list as a
-  runner policy outside the corpus.
+- Kotlin: `adapter.cli.shellRecord` in `adapter-claudecode` (CLI-specific, O(n)), with no size cap (owner rule 2026-12-22: no
+  artificial limits); an oversized output still parses.
 - The `vsc` adapter marks the area **pending** (skipped with a reason, `adapter.pending`) until familiar-vscode maps it; setting
   `FAMILIAR_VSC_SHELL_RECORD` to a module that exports `shellRecord` runs the suite.
 
@@ -114,6 +114,10 @@ intact even when it starts with `-`, and a 300-character name is accepted (the C
   and `ArgvError.NameStartsWithDash` no longer exist, and the Kotlin `newSessionArgs` now returns a plain list (it cannot fail).
 - `renameArgs` sends `/rename <name>` as a prompt after `--`, so it has no flag to protect; it only loses the cap. Whether the CLI's
   `/rename` accepts a very long name was not checked here.
+- `renameArgs` with a name that is empty after cleaning fails with the code `empty-name` (review finding 5, decided 2026-12-22).
+  Options: pass `/rename ` through (what the code did; the CLI's reaction is unobserved, so a UI bug could send a no-op or a
+  malformed command), refuse with a typed error, or fall back to a default name. **Chosen: the typed error**, because it makes the
+  empty case impossible to send from any caller and costs one corpus code; `familiar-vscode` still passes it through until it adopts the rule.
 - The cases that asserted the cap, the cut and the refusal are replaced (`cleanName/length-*`, `newSessionArgs/name-dash-is-kept`, ...).
   familiar-vscode's own functions still cap and refuse, so the `vsc` adapter fails those cases until it adopts the rule.
 - Mobile UI follows separately: no length validation on rename; the display may truncate.

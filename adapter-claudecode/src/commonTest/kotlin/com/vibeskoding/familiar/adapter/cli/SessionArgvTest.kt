@@ -101,7 +101,14 @@ class SessionArgvTest {
         )
         val unicode = "日本語 \uD83D\uDE00"
         assertEquals(ok("--resume", id, "--bg", "--", "/rename $unicode"), renameArgs(id, unicode))
-        assertEquals(ok("--resume", id, "--bg", "--", "/rename "), renameArgs(id, null))
+    }
+
+    @Test
+    fun renameRefusesAnEmptyNameAfterTheIdCheck() {
+        for (blank in listOf(null, "", "  ", "\n\t", "\u202E\u200B")) {
+            assertEquals(failure(ArgvError.EmptyName), renameArgs(id, blank), "name=$blank")
+        }
+        assertEquals(failure(ArgvError.InvalidSessionId), renameArgs("u", ""))
     }
 
     @Test

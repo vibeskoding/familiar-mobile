@@ -8,7 +8,7 @@ const SCHEMA_VERSION = 1;
 const MAX_FILE_BYTES = 1024 * 1024;
 const CASE_ID = /^[a-z0-9][a-z0-9-]*$/;
 const FUNCTION_NAME = /^[A-Za-z][A-Za-z0-9]*$/;
-const ERROR_CODES = new Set(['invalid-json', 'not-array', 'invalid-session-id']);
+const ERROR_CODES = new Set(['invalid-json', 'not-array', 'invalid-session-id', 'empty-name']);
 const DIRECTIVES = new Set(['$file', '$json']);
 
 class CorpusError extends Error {}

@@ -82,7 +82,10 @@ function requireSessionId(sessionId) {
  * The name flag as ONE argv element, `--name=<clean name>`: the CLI splits at the first `=` only, so a name that starts with `-`
  * or holds `=` reaches it intact and cannot be read as another flag. No element at all for an empty name.
  */
-const nameFlag = (name) => (cleanName(name) ? [`--name=${cleanName(name)}`] : []);
+const nameFlag = (name) => {
+  const clean = cleanName(name);
+  return clean ? [`--name=${clean}`] : [];
+};
 
 /** argv that starts a background session. */
 function newSessionArgs(prompt, name) {
@@ -100,9 +103,15 @@ function moveToBackgroundArgs(s, prompt) {
   return args;
 }
 
-/** argv that renames a background session in place. */
+/**
+ * argv that renames a background session in place. A name that is empty once cleaned is an error: `/rename ` with nothing after
+ * it is not a rename, and the CLI's answer to it was not observed, so no caller is allowed to send it.
+ */
 function renameArgs(sessionId, name) {
-  return ['--resume', requireSessionId(sessionId), '--bg', '--', `/rename ${cleanName(name)}`];
+  const id = requireSessionId(sessionId);
+  const clean = cleanName(name);
+  if (!clean) throw new Error('A session name cannot be empty');
+  return ['--resume', id, '--bg', '--', `/rename ${clean}`];
 }
 
 /** Short id from `claude --bg` output, else undefined. */

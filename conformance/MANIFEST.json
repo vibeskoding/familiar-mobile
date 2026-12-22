@@ -36,11 +36,11 @@
     },
     {
       "path": "cases/renameArgs.json",
-      "sha256": "dd74828622db339dbd66533f071d0b20c6ab769406ecb0b40173c82384ef422e"
+      "sha256": "1ac78f37409e3cbe30ed58eaf8eb17543ed456540a80d92b20495bd5dc9f7244"
     },
     {
       "path": "cases/shellRecord.json",
-      "sha256": "13f21d9768cd69ad3c2a5cfa1ff8aca87bdfe1a6c2ee70b7332721bf40089de4"
+      "sha256": "5e190cbe7a9531b0b9da07ee76fe7df315a11f652e00fd442146ef8bef498fa6"
     },
     {
       "path": "cases/stateOf.json",
@@ -51,5 +51,5 @@
       "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
     }
   ],
-  "corpusSha256": "fc1ac54c31cdc9c8df51872884001b9b6137d7ba47963ce7d2a69ead71c75549"
+  "corpusSha256": "577362acde8e9d61f85c419318209a81e80f8a0b5507964da37d501acfb65cd5"
 }

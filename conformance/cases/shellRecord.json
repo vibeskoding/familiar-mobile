@@ -675,6 +675,61 @@
       "expect": {
         "ok": null
       }
+    },
+    {
+      "id": "input-holding-only-an-opening-input-tag",
+      "description": "a second opening tag is nesting even with no second closing tag",
+      "input": [
+        "<bash-input> a <bash-input> b</bash-input>"
+      ],
+      "expect": {
+        "ok": null
+      }
+    },
+    {
+      "id": "output-stderr-holding-its-own-opening-tag",
+      "input": [
+        "<bash-stdout></bash-stdout><bash-stderr><bash-stderr></bash-stderr>"
+      ],
+      "expect": {
+        "ok": null
+      }
+    },
+    {
+      "id": "input-keeps-crlf-inside",
+      "description": "a carriage return is text: nothing is normalised",
+      "input": [
+        "<bash-input>echo a\r\necho b</bash-input>"
+      ],
+      "expect": {
+        "ok": {
+          "kind": "input",
+          "command": "echo a\r\necho b"
+        }
+      }
+    },
+    {
+      "id": "output-keeps-crlf-inside",
+      "input": [
+        "<bash-stdout>a\r\nb\r\n</bash-stdout><bash-stderr>e\r\n</bash-stderr>"
+      ],
+      "expect": {
+        "ok": {
+          "kind": "output",
+          "stdout": "a\r\nb\r\n",
+          "stderr": "e\r\n"
+        }
+      }
+    },
+    {
+      "id": "output-trailing-crlf-is-not-a-record",
+      "description": "the tags must be the whole content; CRLF is not trimmed either",
+      "input": [
+        "<bash-stdout>a</bash-stdout><bash-stderr></bash-stderr>\r\n"
+      ],
+      "expect": {
+        "ok": null
+      }
     }
   ]
 }

@@ -3,7 +3,6 @@ package com.vibeskoding.familiar.adapter.cli
 import com.vibeskoding.familiar.core.model.isSessionUuid
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
-import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.text.cleanName
 
@@ -45,10 +44,15 @@ public fun moveToBackgroundArgs(row: SessionRow, prompt: String? = null): Outcom
 
 /**
  * The arguments that rename a background session in place by sending `/rename <name>` as its next prompt. The cleaned
- * name travels after `--` as prompt text, so a leading dash is safe here, and it is not cut. O(n) in the length of
- * [name].
+ * name travels after `--` as prompt text, so a leading dash is safe here, and it is not cut. A name that is empty once
+ * cleaned fails with [ArgvError.EmptyName] (the id is checked first). O(n) in the length of [name].
  */
 public fun renameArgs(sessionId: String?, name: String?): Outcome<List<String>, ArgvError> =
-    validSessionId(sessionId).map { id ->
-        listOf(FLAG_RESUME, id, FLAG_BACKGROUND, END_OF_OPTIONS, "/rename ${cleanName(name)}")
+    validSessionId(sessionId).flatMap { id ->
+        val clean = cleanName(name)
+        if (clean.isEmpty()) {
+            Outcome.Failure(ArgvError.EmptyName)
+        } else {
+            Outcome.Success(listOf(FLAG_RESUME, id, FLAG_BACKGROUND, END_OF_OPTIONS, "/rename $clean"))
+        }
     }

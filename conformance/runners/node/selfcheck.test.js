@@ -93,7 +93,7 @@ test('mutant: pid 0 counted as a process is caught', () => {
 
 test('mutant: a session id whose dashes are not checked is caught', () => {
   const lax = (id) => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
-  const mutant = { ...reference, renameArgs: (id, name) => (lax(id) ? ['--resume', id, '--bg', '--', `/rename ${reference.cleanName(name)}`] : reference.renameArgs(id, name)) };
+  const mutant = { ...reference, renameArgs: (id, name) => (lax(id) && reference.cleanName(name) ? ['--resume', id, '--bg', '--', `/rename ${reference.cleanName(name)}`] : reference.renameArgs(id, name)) };
   assert.deepEqual(failedIds(mutant), ['renameArgs/bad-id-dashes-shifted', 'renameArgs/bad-id-hex-in-dash-position']);
 });
 
@@ -204,6 +204,7 @@ test('mutants: a shell record reader that is looser than the contract is caught'
   assert.deepEqual(failedIds(loose), [
     'shellRecord/input-leading-space-before-the-tags-is-not-a-record',
     'shellRecord/input-trailing-newline-is-not-a-record',
+    'shellRecord/output-trailing-crlf-is-not-a-record',
     'shellRecord/output-trailing-newline-is-not-a-record',
   ]);
   const blocks = shellMutant((read, content) => read(Array.isArray(content) ? content.map((b) => b.text).join('') : content));
@@ -225,4 +226,29 @@ test('mutants: a shell record reader that decodes entities is caught by the assu
 test('an error the corpus does not know is raised, not counted as a mismatch', () => {
   const mutant = { ...reference, parseAgents: (out) => JSON.parse(out) };
   assert.throws(() => failures(mutant, suites), SyntaxError);
+});
+
+test('mutants: a nested input tag without its closing tag, a stderr holding its own opening tag and a CRLF rewrite are caught', () => {
+  const noOpenCheck = shellMutant((read, content) => {
+    const record = read(content);
+    if (record) return record;
+    const m = /^<bash-input>([^]*)<\/bash-input>$/.exec(typeof content === 'string' ? content : '');
+    return m && !m[1].includes('</bash-input>') ? { kind: 'input', command: m[1] } : null;
+  });
+  assert.deepEqual(failedIds(noOpenCheck), ['shellRecord/input-holding-only-an-opening-input-tag']);
+  const looseStderr = shellMutant((read, content) => {
+    const record = read(content);
+    if (record) return record;
+    const m = /^<bash-stdout>([^]*?)<\/bash-stdout><bash-stderr>([^]*)<\/bash-stderr>$/.exec(typeof content === 'string' ? content : '');
+    return m && !m[1].includes('<bash-std') && !m[2].includes('</bash-stderr>') && !m[2].includes('<bash-stdout>') ? { kind: 'output', stdout: m[1], stderr: m[2] } : null;
+  });
+  assert.ok(failedIds(looseStderr).includes('shellRecord/output-stderr-holding-its-own-opening-tag'));
+  const lf = shellMutant((read, content) => read(typeof content === 'string' ? content.replace(/\r\n/g, '\n') : content));
+  assert.deepEqual(failedIds(lf), ['shellRecord/input-keeps-crlf-inside', 'shellRecord/output-keeps-crlf-inside']);
+});
+
+test('mutant: a rename that sends an empty name is caught by the empty-name cases', () => {
+  const pass = { ...reference, renameArgs: (id, name) => ['--resume', reference.renameArgs(id, 'x')[1], '--bg', '--', `/rename ${reference.cleanName(name)}`] };
+  const caught = failedIds(pass);
+  for (const id of ['empty-name-is-refused', 'blank-name-is-refused', 'whitespace-controls-name-is-refused', 'hidden-characters-only-name-is-refused', 'null-name-is-refused']) assert.ok(caught.includes(`renameArgs/${id}`), id);
 });

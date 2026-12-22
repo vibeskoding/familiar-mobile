@@ -32,6 +32,7 @@ with each case's `input`, and compares the result with `expect`. The node runner
 | `invalid-json` | the text is not JSON by RFC 8259 (a bare word, `01`, `0x10`, a raw control character in a string, a trailing comma, a comment, content after the value, or nesting deeper than 256 arrays and objects is not) |
 | `not-array` | the JSON is not an array |
 | `invalid-session-id` | a session id is not a canonical UUID |
+| `empty-name` | `renameArgs` gets a name that is empty after `cleanName` (null, blank, only control or bidi characters); the session id is checked first |
 
 ## Directives
 
@@ -65,7 +66,8 @@ No artificial limits (owner rule, 2026-12-22; behaviour verified on the real CLI
   The CLI splits at the first `=` only, so a name that starts with `-` (`--name=-x`) or holds `=` (`--name=a=b=c`) reaches it
   intact and cannot be read as another flag. These builders never fail on a name; only a bad session id is an error.
 - `renameArgs` builds no name flag: it sends `/rename <clean name>` as the prompt after `--`. A leading `-` was always safe there;
-  it now also keeps the whole name.
+  it now also keeps the whole name. A name that is empty once cleaned is the error `empty-name` (2026-12-22): `/rename ` with nothing
+  after it is not a rename, so the builder refuses it instead of leaving each caller to remember (the display layer shows "Enter a name").
 - A display layer may truncate a name; the data never is.
 
 ## Wrong types
@@ -144,7 +146,7 @@ records carry no exit status.
 - Text is verbatim: control characters, escape sequences, bidi controls, entities (`&lt;`, `&amp;`) and emoji pass through
   unchanged and nothing is decoded; the display layer makes them visible. **ASSUMED:** whether the CLI escapes `<` and `&` in
   the text is not observed, so the corpus keeps entities literal (cases `*-entities-are-kept-literal`).
-- Not in the corpus: the pairing of an input record with the output that follows it (a caller's job) and the size cap below.
+- Not in the corpus: the pairing of an input record with the output that follows it (a caller's job) and the `parseAgents` size cap below.
 
 ## Runner policy outside the corpus
 
@@ -152,8 +154,7 @@ A runner or adapter may enforce limits that the corpus cannot express, because n
 is at most 1 MiB. They are not part of the contract and no case may depend on them. Today: the Kotlin `parseAgents` refuses
 text longer than 1 MiB (1,048,576 UTF-16 code units) with its own `TooLarge` error, which a runner reports as `too-large`, a
 code that is not in the table above; the reference has no size bound. Input up to 1 MiB behaves the same in both.
-The Kotlin `shellRecord` applies the same 1 MiB cap and answers `null` above it (the content is then shown as plain text, and the
-display layer truncates it); the reference has no bound.
+`shellRecord` has no size bound in any runner: an oversized shell output still parses (O(n)); a line-length limit belongs to the transcript reader.
 
 The nesting limit is **not** a policy but a corpus rule (`parseAgents/nesting-at-the-limit-is-valid`, `.../nesting-beyond-the-limit-is-invalid-json`):
 256 nested arrays or objects are JSON, 257 are `invalid-json`, in every runner. A library's own stack limit (kotlinx stops at
