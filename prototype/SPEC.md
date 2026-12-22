@@ -246,7 +246,7 @@ The layout panel has a **Force state** selector (`auto`, `empty`, `loading`, `er
 - **Code palette (brief §23 R3)**: every highlighter (chat code blocks, file viewers, editors, diffs) uses only the
   `--fam-code-*` tokens in §D.1, taken from the VS Code default themes (MIT).
 - **Buttons fit their text (owner rule 2026-12-22, DEC-163; checks PB-19..PB-22)**: every button, in cards (the decision pair, question, plan, trust and setup cards), the digest rows, sheets, dialogs, empty states, banners, the queue actions
-  (**Send now**, **Take back**) and settings, takes the width of its label (and icon) plus its padding: `width: fit-content`, never `flex: 1`, never `width: 100%`, and no equal width inside a pair. The touch target stays 48 dp through
+  (**Send now**, **Edit**, **Remove**) and settings, takes the width of its label (and icon) plus its padding: `width: fit-content`, never `flex: 1`, never `width: 100%`, and no equal width inside a pair. The touch target stays 48 dp through
   the padding or the invisible hit extension (32 dp visual, 48 dp hit; 48 dp minimum width for an icon-only button). A group is aligned left or right by the rule of its own place (cards, sheets and dialogs: right; empty states: centred;
   the digest and queue rows: left), with one 8 px gap, and **wraps to a second row** on a narrow width or at 200 % font instead of shrinking a button below its label. **Exceptions that stay full width** (a row that is itself the tap target, not a button):
   a list row (session, file, picker, digest option or line, setting row, group header), the composer's text field, and the sheet/dialog bodies. A primary action in a bottom sheet on a compact phone is **not** an exception: no SPEC rule defines
@@ -1033,8 +1033,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   … clock, mode, Stop / Send:
   ```
   ╭─────────────────────────────────────────────────────────────────╮
-  │ Queue another message…                                            │
-  │ [+] [/] [·•· 2 agents] [Model · Effort]      [⏱ 4m] [🛡 Mode] [■] │
+  │ Queue a message…                                                  │
+  │ [+] [/] [·•· 2 agents] [Model · Effort]   [⏱ 4m] [🛡 Mode] [■] [⏲] [➤] │
   ╰─────────────────────────────────────────────────────────────────╯
   ```
   | Item | Behaviour |
@@ -1047,7 +1047,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
   | clock | **The prompt-cache clock** (H-02, US-164, DEC-146, DEC-156; sessions-16, demos s01, s05, s06, s09, s10, s15, s17); it replaces the elapsed run clock (the elapsed time stays in the working line). Chip: clock glyph and "4m"; cooling is emphasised; cold shows the glyph `circle-slash` and no number; accessible name "Prompt cache: 4 minutes left" / "Prompt cache: cold"; it is the first item to overflow. While a turn works it shows the full lifetime of the last real reply's TTL ("60m" or "5m"; five minutes when unknown), warm, never cooling or cold; after the turn ends it counts down from the timestamp of the last real reply (an error reply of a failed or stopped turn does not count: the last real reply before it does); between turns as before; hidden when there is nothing to show (no counting reply, no cache tokens, a compaction, only error replies); cooling in the last fifth of the TTL, cold at 0. Entries carry `cache: {ttl: '1h'|'5m', tokens}` on real replies; a reply from a simulated turn gets a 5-minute one; error replies carry `error: true` and never count; the minutes refresh once a simulated minute and on every transcript change. |
   | mode | icon, plus the mode name only from 840 dp (#59); opens SC-64; Shift+Tab cycles the session's modes |
-  | Send / Stop | Send is ghost and muted when disabled, filled accent when the draft has text; Stop is a filled danger square glyph in a ghost 32 dp button while working with an empty draft; with text, Queue ➤ and Stop both show |
+  | Send / Stop | Send is ghost and muted when disabled, filled accent when the draft has text; Stop is a filled danger square glyph in a ghost 32 dp button while working with an empty draft; with text, **Stop**, **Queue** and **Send** show. **Send** (and hardware Enter) writes into the running turn at once (DEC-164); **Queue** (outline button, clock glyph, name "Queue message", never in the ⋮; while it shows, `/` is the first item to overflow) holds the message and no key does. When nothing may be written into the session (a card waits, the session is starting, a compaction runs) Send is replaced by Queue and Enter holds |
   | box border | danger colour in bypass, accent colour in acceptEdits or auto, neutral otherwise |
   - Overflow (brief §25 T4, owner: the ⋮ "ada di textarea input user toolbar"): from 600 dp every item shows (values fit;
     labels only from 840 dp). When something does not fit, priority overflow moves, lowest priority first, **clock → model ·
@@ -1055,12 +1055,21 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     "More actions"); the **agents chip never overflows**. Always visible: `+`, the agents chip (when present), mode (icon
     only when short), Send / Stop. The ⋮ menu lists the moved items with icons and their live values and appears only when
     something overflowed. The app-bar ⋮ is unrelated. Measured on mount and on resize (O(n), no per-frame work).
-  - **Queued messages** (H-06, US-184): each queued message is a row above the box: its text (preview), "Queued", a remove cross and, on their own
-    line, **Send now** and **Take back** (text buttons, 48 dp tall). Send now removes it from the queue and sends it at once through the same guarded
-    send path while the turn keeps working (no second turn starts; the bubble reads Sent); Take back removes it and puts the text in the box (after a
-    blank line when a draft stands, never replacing it; a queued shell command re-enters Shell state only when the box is empty, else it stays queued
-    and the reason is announced). Both are disabled with the reason in words under them when Send is refused: "Not connected to <computer>.", "A card
-    is waiting for your answer.", or the read-only reason. The rows scroll inside the dock (H-08).
+  - **Held messages** (DEC-164, US-184, US-194): they are the **last blocks of the transcript** (after the working line, never in the dock), right-aligned,
+    dashed outline, oldest first, the full text, folded after 6 lines with **Show more / Show less**. Under each: "Queued" and three text buttons (48 dp),
+    **Send now**, **Edit**, **Remove**. A screen reader hears "Queued message 1 of 2: <text>" and, on holding, "Message queued.".
+    | State | What shows |
+    |---|---|
+    | queued | the block, "Queued" |
+    | sent | the block leaves and the bubble arrives in one change (no fade, never both); the bubble reads Sending, then Sent; a failure "Not sent" + Retry |
+    | flush | the oldest goes by itself once whatever held it is gone (turn over, card answered, session started, compaction ended or failed, reconnected); the next waits for the next turn |
+    | offline | "Will send when connected"; Send now off with "Not connected to <computer>."; Edit and Remove work |
+    | card waiting | all three off, "Answer the card first." |
+    | starting / compacting | Send now off with "Starting the session..." / "Compacting the conversation." |
+    | read-only | no queue |
+    **Edit** opens a dialog "Edit queued message" (field, **Save**, **Cancel**; Save off for blank text). If the message goes out meanwhile: "This message
+    was already sent.", no Save, the text stays selectable and copyable, the button reads **Close**. The composer draft is never touched. A `/compact` sent
+    into a running turn is held like the Queue button. One record that joins several messages marks each delivered (host rule, US-194.4; not simulated).
   - Height: the text area and footer of the bullet above. Margins 8 px. Buttons follow §0.6. No status line except connection
     and Shell warnings; the queued hint is the working line. (The old "at most 84 dp idle" limit is dropped: §32 makes the
     box about 100 dp.)
@@ -1099,7 +1108,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   "120 × 32" size badge for 1 s on resize), scrollback, **extra-keys row** (owner feedback 2026-12-22: 8 text keys that fit one row without
   scrolling: Esc, Tab, ⇧Tab, Ctrl, ↑ ↓ ← →; 28 dp buttons in a 29 dp row with the 48 dp hit area, no icons; hidden when the panel's "Hardware
   keyboard" toggle is on, LS-21); "Back to chat" chip when the switch was automatic.
-  **Icon budget (owner feedback 2026-12-22 "masih terlalu boros"; asserted per preset by C-041-T1): at most three icon buttons plus one overflow ⋮
+  **The header's edit-count pill is not drawn in the terminal view's own bar; its counts sit on the Changes row of the menu (DEC-164).
+  Icon budget (owner feedback 2026-12-22 "masih terlalu boros"; asserted per preset by C-041-T1): at most three icon buttons plus one overflow ⋮
   in the terminal view's chrome at every size** (compact: Back, Terminal toggle, ⋮; medium: Back, Terminal, Files, ⋮; from 840 dp the pane header:
   close ×, ⋮). The keys that left the row (Paste, Page up, Page down, Larger text Ctrl+=, Smaller text Ctrl+-) are the first items of that ⋮ menu
   (from 840 dp the pane's own ⋮, named "Terminal options", holds only them); the old zoom icons and the PgUp, PgDn and Paste keys are gone from the row.

@@ -10,7 +10,7 @@
   `src/vscode/removal.js`, `src/vscode/deletion.js`, `docs/concepts.md`, `README.md:82-129` (bullet legend, actions).
 - Deliberate phone differences come from the plan (`docs/plan/05-stories.md` US-017.2, DEC-68) and `prototype/SPEC.md`
   §0.4, §A.2, §C. A row in §9 is **not** a defect; anything else that differs from §1-§8 is.
-- Item ids (`P-nn`) are used in defect reports. **Total: 159 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14 and P-153..P-159 in §15) + **31 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
+- Item ids (`P-nn`) are used in defect reports. **Total: 161 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14 and P-153..P-161 in §15) + **31 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
   + **16 layout rules** (§10).
 
 ---
@@ -333,7 +333,7 @@ mobile never lacks a feature that VS Code has; mobile may have more. Checks `PA-
 |---|---|---|---|
 | P-142 | **Approvals watch indicator** (`feat/approvals-icon`): a header button that says whether approval cards can reach the panel | Session ⋮ › Details row **Approvals** (watching, not watching with **Set up approvals**, not checked yet); the warning dot on ⋮ only when not watching; no new icon (US-183, DEC-157, H-01) | SPEC SC-15 ⋮ menu, `sessions-13` |
 | P-143 | "No approvals needed in this mode" in the modes the CLI does not prompt in | A muted line above the composer in Auto and Bypass while nothing waits (US-187, DEC-157, H-13). Edit automatically still asks for commands on mobile, so it shows no line **[UNVERIFIED against VS Code, which lists acceptEdits too]** | SPEC SC-15 |
-| P-144 | Send now and Take back on a queued message | The same two actions as 48 dp text buttons on the queued row, disabled with the reason when Send is refused (US-184, H-06) | SPEC composer, `chat-02` |
+| P-144 | Actions on a queued message (F-080) | Send now, Edit (dialog) and Remove as 48 dp text buttons under the held block at the end of the chat, disabled with the reason when they cannot run (US-184, DEC-164) | SPEC composer, `chat-02` |
 | P-145 | A row runs only on evidence; finished agents no longer read Running; header "{n} agents, {m} running" | Running only with a working session on a connected computer, "Done", "No result", the chip and header sentence, main agent not counted (US-185, H-10) | SPEC SC-85, `chat-17`, `chat-10` |
 | P-146 | Selection action on transcript text | Copy, Quote and **Ask about this** (opens SC-99 with the quote) in a touch selection menu (US-186, H-11) | SPEC SC-15, `chat-11` |
 | P-147 | A muted row at the interrupt marker | "You stopped this turn." muted, no action (US-187, H-12) | SPEC SC-15, s11 |
@@ -369,6 +369,8 @@ Source: `.cache/20261222_parity3/sweep.md` (H-03, H-04, H-05, H-07, H-14, H-16),
 | P-157 | Setup card for a gate that exists before a session (workspace trust, first run, custom API key, `/login`) and a read-only mirror of interactive pages (D-9b O-2, O-3; `feat/e5b-hook`) | Needs-terminal card named for the step with Open Terminal and Details only; the page mirror is read-only text without Close; "Answer here" is **not built, pending the owner** (US-192, DEC-162, OB-23, H-07); scripts IS-18, IS-18f, IS-18k, IS-18l, IS-18p | SPEC SC-28, `sessions-18` |
 | P-158 | The header shows the directory and git tags (branch) (F-082, F-083) | Details row **Branch**, and the subtitle adds it from 600 dp (US-193, DEC-159, H-14) | SPEC SC-15 Details, `chat-05` |
 | P-159 | A path with a space is read as `@"path"`; a path with a double quote has no quoting and goes as the plain absolute path (D-13) | The same in the `@` picker and in the sent bubble (US-031.2, H-16) | SPEC SC-21, `chat-02` |
+| P-160 | Enter sends at once, only Queue holds (F-093, F-094) | Send and hardware Enter go into the running turn; the Queue button (clock glyph) holds; a card, a starting session or a compaction holds even a Send. Shell commands still wait for the turn (DEC-164, US-027) | SPEC composer, `chat-02` |
+| P-161 | Held messages are the last content of the chat and send by themselves (F-080, F-095..F-098) | Dashed right-aligned blocks with full text, one per turn, one-step swap into the bubble (US-194). The joined-record match and the held items of a new-session draft are host rules, not simulated (the prototype has no starting screen) | SPEC composer, `chat-02` |
 
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|

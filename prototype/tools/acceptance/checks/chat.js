@@ -74,7 +74,7 @@ module.exports = [
     ['type', 'field:Message', '/quit'], ['tap', 'Send'], ['assert', 'a second row for /quit', () => Array.from(document.querySelectorAll('.fam-tx-system')).filter((e) => e.innerText.includes('Detached. The session keeps running.')).length === 2 || 'rows ' + Array.from(document.querySelectorAll('.fam-tx-system')).filter((e) => e.innerText.includes('Detached. The session keeps running.')).length],
     ['type', 'field:Message', '/exit now'], ['tap', 'Send'], ['see', 'Sending'], ['see', '/exit now']]),
   C('C-027-7', A, 'DEC-150: /exit detaches also while the agent works: nothing is queued', ['US-175', 'US-027'], ['SC-15'], 'N', [
-    chat('Fix flaky login test'), ['type', 'field:Message', '/exit'], ['tap', 'Queue message'], ['see', 'Detached. The session keeps running.'], ['notsee', 'Queued']]),
+    chat('Fix flaky login test'), ['type', 'field:Message', '/exit'], ['tap', '=Send'], ['see', 'Detached. The session keeps running.'], ['notsee', 'Queued']]),
   C('C-041-3', A, 'DEC-150, US-175: Terminal: an unknown slash command is sent as typed and answered by the program (TP), never "Unknown command" (TN)', ['US-041', 'US-175'], ['SC-16'], 'N', [
     ['go', '#/session/{Fix flaky login test}/terminal'], ['adv', 1500], ['see', 'esc to interrupt'], ['do', 'focus the terminal input', () => { const e = document.querySelector('textarea[aria-label="Terminal input"]'); if (e) e.focus(); }],
     ['press', '/'], ['press', 'f'], ['press', 'o'], ['press', 'o'], ['press', 'Enter'], ['adv', 1500], ['notsee', 'Unknown command'], ['see', '/foo'], ['see', 'Noted.']]),

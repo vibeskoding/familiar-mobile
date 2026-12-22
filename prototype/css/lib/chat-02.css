@@ -158,30 +158,63 @@
 .chat02-modebtn.chat02-mode--auto { color: var(--fam-warning); }
 .chat02-modebtn.chat02-mode--bypassPermissions { color: var(--fam-warning); }
 
+/* Held messages: the last blocks of the transcript, right-aligned like the sent bubbles, told apart by a dashed outline. */
 .chat02-queue {
   display: flex;
   flex-direction: column;
-  gap: var(--fam-space-1);
-  margin: 0;
-  padding: 0;
+  gap: var(--fam-space-3);
+  width: 100%;
+  max-width: var(--fam-transcript-max, var(--fam-cap-content));
+  margin: 0 auto;
+  padding: var(--fam-space-1) var(--fam-space-3) var(--fam-space-3);
   list-style: none;
 }
-.chat02-queue__item {
+.chat02-queue__item { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; }
+.chat02-queue__bubble {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--fam-space-2);
-  padding-inline-start: var(--fam-space-3);
-  background: var(--fam-surface-2);
-  border-radius: var(--chat02-radius);
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 85%;
+  padding: var(--fam-space-2) var(--fam-space-3);
+  border: 1px dashed var(--fam-fg-muted);
+  border-radius: var(--chat02-queue-radius, 8px);
   font-size: var(--fam-text-md);
 }
-.chat02-queue__text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
-.chat02-queue__tag { flex: none; font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
-/* H-06: Send now and Take back sit on their own line under the text, 48 dp tall, text only (no icon budget); a refusal reads in words. */
-.chat02-queue__actions { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1); padding-inline-end: var(--fam-space-2); }
+.chat02-queue__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat02-queue__text[data-open="true"] { display: block; overflow: visible; }
+.chat02-queue__more { min-height: var(--fam-touch); padding: 0; font: inherit; color: var(--fam-accent); background: transparent; border: 0; cursor: pointer; }
+.chat02-queue__more[hidden] { display: none; }
+.chat02-queue__tag { font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
+.chat02-queue__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-space-1); }
 .chat02-queue__act { min-height: var(--fam-touch); min-width: var(--fam-touch); }
-.chat02-queue__why { flex: 1 1 auto; min-width: 0; font-size: var(--fam-text-xs); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+.chat02-queue__why { font-size: var(--fam-text-xs); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+
+.chat02-edit { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+.chat02-edit__field {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 7lh;
+  padding: var(--fam-space-2);
+  resize: vertical;
+  font: inherit;
+  color: var(--fam-fg);
+  background: var(--fam-surface);
+  border: 1px solid var(--fam-border);
+  border-radius: 8px;
+}
+.chat02-edit__gone { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+.chat02-edit__gone:empty { display: none; }
+.chat02-edit__buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-space-2); }
+.chat02-btn--queue { border: 1px solid var(--fam-border); }
 
 .chat02-readonly {
   display: flex;
@@ -217,7 +250,6 @@
 .fam-app[data-height="compact"] .chat02-field { max-height: calc(2lh + 2 * var(--fam-space-3)); }
 .fam-app[data-height="compact"] .chat02-context .fam-chip { display: none; }
 .fam-app[data-height="compact"] .chat02-ctxcount { display: inline; }
-.fam-app[data-height="compact"] .chat02-queue { max-height: calc(var(--fam-touch) + var(--fam-space-2)); overflow-y: auto; }
 
 /* Picker (SC-21): a popup-modal body that reuses the core picker styles (.fam-picker, .fam-menu__item); only the combobox state is here. */
 .chat02-picker__status[data-tone="error"] { color: var(--fam-danger); }

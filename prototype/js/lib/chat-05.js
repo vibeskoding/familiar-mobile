@@ -211,8 +211,8 @@
     }];
   }
 
-  function moreButton(sessionId, narrow, menuItems) {
-    const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label: MORE_LABEL, size: BAR_ICON_PX, onClick: () => openMoreMenu(sessionId, more, narrow, menuItems && menuItems()) });
+  function moreButton(sessionId, narrow, menuItems, noPill) {
+    const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label: MORE_LABEL, size: BAR_ICON_PX, onClick: () => openMoreMenu(sessionId, more, narrow, menuItems && menuItems(), noPill) });
     more.classList.add('chat05-toggle');
     more.dataset.view = 'more';
     const approvals = Fam.lib.sessions && Fam.lib.sessions.approvals;
@@ -232,12 +232,12 @@
   // Exactly: [the open screen's own items, rule,] [Newer claude version,] [Files when the bar is narrow,] Changes, Recent output,
   // Approval history, Bookmarks, Details, Add folder..., [Move to current project,] Move to folder..., Session actions...
   // `own` are the open screen's own items (SC-16: Paste, Page up, Page down, text size); they come first, then a rule.
-  function openMoreMenu(sessionId, anchor, narrow, own) {
+  function openMoreMenu(sessionId, anchor, narrow, own, noPill) {
     const sessions = Fam.lib.sessions && Fam.lib.sessions.actions;
     const items = own && own.length ? own.concat([{ separator: true }]) : [];
     if (driftOf(sessionId)) items.push({ label: DRIFT_TITLE, icon: 'warning', tone: 'warning', onClick: () => openDriftNotice(sessionId, anchor) }, { separator: true });
     if (narrow) items.push({ label: VIEWS.files.label, icon: VIEWS.files.icon, shortcut: VIEWS.files.shortcut, onClick: () => toggleView(sessionId, 'files') });
-    const pill = narrow ? editPill(sessionId) : null;
+    const pill = noPill ? editPill(sessionId) : null;
     MORE_SCREENS.forEach((m) => items.push({ label: m.screen === 'SC-62' && pill ? m.label + ' ' + pill.text : m.label, icon: m.icon, onClick: () => Fam.router.setSupport(m.screen, { sessionId }) }));
     items.push({ label: BOOKMARKS_LABEL, icon: 'bookmark', onClick: () => Fam.ui.open(BOOKMARKS_SCREEN, { sessionId }) });
     items.push({ label: DETAILS_LABEL, icon: 'info', onClick: () => openDetails(sessionId) });
@@ -257,14 +257,16 @@
     return { button, text: text.text };
   }
 
-  function drawActions(host, sessionId, menuItems) {
+  function drawActions(host, sessionId, menuItems, inTerminal) {
     const focused = host.contains(document.activeElement) ? document.activeElement.dataset.view || 'more' : null;
     const view = viewOf();
     const layout = Fam.layout.get();
     const narrow = layout.sizeClass === 'compact';
-    const more = moreButton(sessionId, narrow, menuItems);
+    // The terminal's own bar keeps to three icons (C-041-T1): there the edit counts sit on the Changes row of the menu, as on a phone.
+    const noPill = narrow || inTerminal;
+    const more = moreButton(sessionId, narrow, menuItems, noPill);
     Fam.clear(host);
-    const pill = narrow ? null : editPill(sessionId);
+    const pill = noPill ? null : editPill(sessionId);
     if (pill) host.append(pill.button);
     host.append(toggleButton(sessionId, 'terminal', view === 'terminal'));
     if (!narrow) host.append(toggleButton(sessionId, 'files', view === 'files'));
@@ -303,7 +305,7 @@
       ctx.appbar.classList.toggle('chat05-bar--large-font', layout.fontScale >= LARGE_FONT_SCALE);
       if (pane) { drawPaneTitle(ctx, titleEl, opts); Fam.clear(actionsEl); if (opts.menuItems) actionsEl.append(paneMoreButton(opts.menuItems, opts.menuLabel || MORE_LABEL)); return; }
       drawSessionTitle(ctx, titleEl, sessionId);
-      drawActions(actionsEl, sessionId, opts.menuItems);
+      drawActions(actionsEl, sessionId, opts.menuItems, opts.active === 'terminal');
     }
 
     ctx.onLayout(draw);

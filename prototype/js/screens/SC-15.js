@@ -302,7 +302,8 @@
     // A page is the visible band, not the scroller: the part under the bars is not read.
     const page = () => (scroller.clientHeight - insets.top() - insets.bottom()) * PAGE_FRACTION;
     Fam.lib.sessions.scrollHold.mount(ctx, { scroller, root: view.el, onChange: (on) => { holding = on; if (!on) { following = atTail(); updateButtons(); } } });
-    return { toTail, snapToEnd, stepUp, scrollBy: (dir) => scroller.scrollBy({ top: dir * page() }) };
+    const followTail = () => { if (following && ctx.isVisible()) toTail(); };
+    return { toTail, snapToEnd, followTail, stepUp, scrollBy: (dir) => scroller.scrollBy({ top: dir * page() }) };
   }
 
   // ---- Banners ---------------------------------------------------------------------------------------------------
@@ -328,11 +329,13 @@
     const sessionId = session.id;
     const composer = chat().composer.mount(ctx, host, {
       sessionId,
+      queueHost: scroll.queueHost,
+      onQueued: () => scroll.snapToEnd(),
       placeholder: 'Message ' + Fam.text.safe(Fam.path.basename(session.cwd || 'session')) + '\u2026',
       onSend: (text, meta) => {
         if (!meta.fromQueue || meta.now) scroll.snapToEnd(); // H-09: a send from this phone shows the end; a held message that flushes later does not move the view
         if (meta.shell) return Fam.lib.system.shellMode.send(sessionId, text);
-        const id = chat().turns.send(sessionId, text, { offline: meta.offline, now: meta.now });
+        const id = chat().turns.send(sessionId, text, { offline: meta.offline, now: meta.now, fromQueue: meta.fromQueue });
         if (meta.digest) Fam.store.patchById('transcripts.' + sessionId, id, { digest: meta.digest }); // a queued digest tap keeps the revision it was bound to
         return id;
       },
@@ -422,6 +425,7 @@
       top: h('div', { class: 'sc15-top' }),
       state: h('div', { class: 'sc15-state' }),
       list: h('div', { class: 'sc15-list' }),
+      queue: h('div', { class: 'sc15-queue' }),
       cardDock: h('div', { class: 'sc15-card-dock' }),
     };
     parts.activity = chat().overlays.activityRow(ctx, { sessionId });
@@ -432,14 +436,15 @@
     // DEC-151: the app bar, the sub-bar and the banner line form one floating header stack over the full-height transcript.
     parts.top.append(ctx.appbar, ctx.subbar, parts.banners);
     el.prepend(parts.top);
-    ctx.body.append(parts.state, parts.list, parts.activity, parts.scrollButtons.el);
+    ctx.body.append(parts.state, parts.list, parts.activity, parts.queue, parts.scrollButtons.el);
     const approvals = Fam.lib.sessions && Fam.lib.sessions.approvals;
     ctx.dock.append(parts.cardDock, parts.needs.el, ...(approvals ? [approvals.note(ctx, sessionId)] : []), composerHost);
     mountBanners(ctx, session, watcher, parts.banners);
     const scroll = mountTranscript(ctx, sessionId, parts);
     parts.watcher = watcher;
-    const composer = mountComposer(ctx, session, watcher, composerHost, scroll);
+    const composer = mountComposer(ctx, session, watcher, composerHost, Object.assign({ queueHost: parts.queue }, scroll));
     parts.composer = composer;
+    scroll.followTail();
     bindKeys(ctx, sessionId, scroll);
     dockActivityInTabletop(ctx, sessionId);
 

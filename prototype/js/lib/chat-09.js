@@ -3,7 +3,7 @@
  * Everything runs on the simulated clock and writes only to the store, so it survives screen changes and is
  * cancelled by app reset.
  *
- *   turns.send(sessionId, text, {offline, now})   append the user bubble (Sending, or "Will send when connected"), deliver (now: a queued
+ *   turns.send(sessionId, text, {offline, now, fromQueue})   append the user bubble (Sending, or "Will send when connected"), deliver (now: a queued
  *                                            message sent at once while a turn works, no second turn)
  *                                            it, then run the reply. Returns the entry id.
  *   turns.run(sessionId, steps, {schedule})  run a declarative timeline; steps: [{at, activity?, append?: entry[],
@@ -248,7 +248,7 @@
     // The first prompt of the first session asks for notification permission (SC-42); the helper is idempotent.
     if (Fam.lib.system && Fam.lib.system.askNotificationsOnce) Fam.lib.system.askNotificationsOnce();
     const offline = Boolean(opts && opts.offline);
-    const id = append(sessionId, { type: 'user', text, send: offline ? 'queued-offline' : 'sending' });
+    const id = append(sessionId, { type: 'user', text, send: offline ? 'queued-offline' : 'sending', fromQueue: Boolean(opts && opts.fromQueue) });
     attachNote(sessionId);
     if (!offline && opts && opts.now && isBusy(sessionId)) { deliverNow(sessionId, id); return id; }
     if (!offline && COMPACT_COMMAND.test(text.trim())) { deliverCommand(sessionId, id); return id; }
@@ -398,5 +398,5 @@
 
   Fam.bus.on('app:reset', () => active.clear());
 
-  Fam.lib.chat.turns = { send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+  Fam.lib.chat.turns = { isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

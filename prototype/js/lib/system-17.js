@@ -695,7 +695,7 @@
 
   function enqueue(sid, row, text) {
     Fam.store.append('ui.queue.' + sid, { id: Fam.id('chat02-q'), text, digest: { key: row.key, msg: row.msg } });
-    Fam.a11y.announce('Message queued. It is sent when the agent is idle.', 'polite');
+    Fam.a11y.announce('Message queued.', 'polite');
   }
 
   /**
