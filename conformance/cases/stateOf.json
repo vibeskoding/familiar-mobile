@@ -1,11 +1,12 @@
 {
   "schema": 1,
   "function": "stateOf",
-  "description": "The state key of a session row: panel, waiting, working, done, stopped, saved, interrupted or rewound. Rows are as listed by `claude agents --json` plus Familiar annotations (inPanel, inOtherWindow, endState, rewoundTo).",
+  "description": "The state key of a session row: panel, waiting, working, done, stopped, saved, interrupted or rewound. Rows are as listed by `claude agents --json` plus Familiar annotations (inPanel, inOtherWindow, endState, rewoundTo, continued).",
   "source": [
     "familiar-vscode (MIT) at 7e25a67 test/core/model.test.js \"stateOf covers panel, every background state, saved and broken input\"",
     "familiar-vscode (MIT) at 7e25a67 test/core/model.test.js (end states, rewound)",
-    "SPK-12 observation F5 and F6 (real CLI 2.1.348; values invented)"
+    "SPK-12 observation F5 and F6 (real CLI 2.1.348; values invented)",
+    "familiar-vscode (MIT) at d542bb0 src/core/model.js stateOf and test/core/continuation.test.js (a conversation continued after compaction)"
   ],
   "cases": [
     {
@@ -255,6 +256,188 @@
           "cwd": "/w/repo",
           "startedAt": 1796119200000,
           "state": "stopped"
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "raw-failed-with-pid",
+      "description": "raw state `failed` shows as stopped even when the row still names a process id",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "failed",
+          "pid": 7
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "raw-stopped-with-pid",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "stopped",
+          "pid": 7
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      },
+      "description": "raw state `stopped` shows as stopped even when the row still names a process id"
+    },
+    {
+      "id": "pid-zero-is-no-process",
+      "description": "pid 0 is no process: an unknown state without one is stopped",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "pid": 0
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-in-panel-flag-is-absent",
+      "description": "only JSON true marks a row as in a panel; the number 1 does not",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "done",
+          "inPanel": 1
+        }
+      ],
+      "expect": {
+        "ok": "done"
+      }
+    },
+    {
+      "id": "wrong-type-in-other-window-flag-is-absent",
+      "input": [
+        {
+          "kind": "interactive",
+          "sessionId": "x",
+          "endState": "done",
+          "inOtherWindow": "yes"
+        }
+      ],
+      "expect": {
+        "ok": "done"
+      }
+    },
+    {
+      "id": "wrong-type-waiting-for-is-absent",
+      "description": "waitingFor counts only as a non-empty string; true and an object do not",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "done",
+          "waitingFor": true
+        }
+      ],
+      "expect": {
+        "ok": "done"
+      }
+    },
+    {
+      "id": "wrong-type-waiting-for-object-is-absent",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "done",
+          "waitingFor": {
+            "k": 1
+          }
+        }
+      ],
+      "expect": {
+        "ok": "done"
+      }
+    },
+    {
+      "id": "wrong-type-pid-string-is-no-process",
+      "description": "pid counts only as a non-zero integer: a string is no process",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "pid": "123"
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-pid-fractional-is-no-process",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "pid": 0.5
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-pid-boolean-is-no-process",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "abc12345-u",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "pid": true
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-rewound-to-is-absent",
+      "description": "rewoundTo marks a rewound conversation only as a non-empty string",
+      "input": [
+        {
+          "sessionId": "x",
+          "endState": "failed",
+          "rewoundTo": true
         }
       ],
       "expect": {
@@ -743,6 +926,351 @@
       ],
       "expect": {
         "ok": "saved"
+      }
+    },
+    {
+      "id": "continued-stopped-job-is-rewound",
+      "description": "the host moved the conversation to a new session after compaction: the old stopped job record reads as rewound",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "stopped"
+        }
+      ],
+      "expect": {
+        "ok": "rewound"
+      }
+    },
+    {
+      "id": "continued-failed-job-is-rewound",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "failed"
+        }
+      ],
+      "expect": {
+        "ok": "rewound"
+      }
+    },
+    {
+      "id": "continued-done-job-is-rewound",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "done"
+        }
+      ],
+      "expect": {
+        "ok": "rewound"
+      }
+    },
+    {
+      "id": "continued-job-without-state-or-process-is-rewound",
+      "description": "no state and no process: the default would be stopped",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true
+        }
+      ],
+      "expect": {
+        "ok": "rewound"
+      }
+    },
+    {
+      "id": "continued-job-with-pid-zero-is-rewound",
+      "description": "pid 0 is no process",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "stopped",
+          "pid": 0
+        }
+      ],
+      "expect": {
+        "ok": "rewound"
+      }
+    },
+    {
+      "id": "continued-job-with-process-stays-stopped",
+      "description": "a record that still names a process is not superseded",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "stopped",
+          "pid": 4242
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "continued-job-working-stays-working",
+      "description": "a running job is never greyed out",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "working"
+        }
+      ],
+      "expect": {
+        "ok": "working"
+      }
+    },
+    {
+      "id": "continued-job-busy-stays-working",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "status": "busy"
+        }
+      ],
+      "expect": {
+        "ok": "working"
+      }
+    },
+    {
+      "id": "continued-job-waiting-stays-waiting",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "stopped",
+          "status": "waiting"
+        }
+      ],
+      "expect": {
+        "ok": "waiting"
+      }
+    },
+    {
+      "id": "continued-job-blocked-stays-waiting",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "blocked"
+        }
+      ],
+      "expect": {
+        "ok": "waiting"
+      }
+    },
+    {
+      "id": "continued-job-waiting-for-stays-waiting",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "stopped",
+          "waitingFor": "dialog"
+        }
+      ],
+      "expect": {
+        "ok": "waiting"
+      }
+    },
+    {
+      "id": "continued-job-needs-rewound-to",
+      "description": "continued without a target session is not a link",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "stopped",
+          "continued": true
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "continued-job-empty-rewound-to-is-no-target",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "stopped",
+          "rewoundTo": "",
+          "continued": true
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "continued-false-job-keeps-state",
+      "description": "rewoundTo alone does not supersede a job record",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "state": "stopped",
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": false
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "panel-beats-continued",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true,
+          "state": "stopped",
+          "inPanel": true
+        }
+      ],
+      "expect": {
+        "ok": "panel"
+      }
+    },
+    {
+      "id": "continued-saved-row-is-rewound",
+      "description": "a saved conversation is rewound by rewoundTo alone; continued changes nothing",
+      "input": [
+        {
+          "sessionId": "x",
+          "endState": "failed",
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": true
+        }
+      ],
+      "expect": {
+        "ok": "rewound"
+      }
+    },
+    {
+      "id": "continued-saved-row-without-target-keeps-end-state",
+      "input": [
+        {
+          "sessionId": "x",
+          "endState": "failed",
+          "continued": true
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-continued-number-is-absent",
+      "description": "continued counts only as JSON true",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": 1,
+          "state": "stopped"
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
+      }
+    },
+    {
+      "id": "wrong-type-continued-string-is-absent",
+      "input": [
+        {
+          "kind": "background",
+          "id": "abc12345",
+          "sessionId": "11111111-2222-4333-8444-555555555555",
+          "cwd": "/w/repo",
+          "startedAt": 1796119200000,
+          "rewoundTo": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "continued": "true",
+          "state": "stopped"
+        }
+      ],
+      "expect": {
+        "ok": "stopped"
       }
     }
   ]

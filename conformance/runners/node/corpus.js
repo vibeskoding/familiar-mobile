@@ -67,7 +67,10 @@ function loadSuite(root, file) {
 /** Every suite of `<root>/cases/`, sorted by function name. */
 function loadCorpus(root) {
   const dir = path.join(root, 'cases');
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => loadSuite(root, `cases/${f}`));
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const folder = entries.find((e) => e.isDirectory());
+  if (folder) throw new CorpusError(`cases/${folder.name} is a subfolder; suites are files directly in cases/`);
+  return entries.map((e) => e.name).filter((f) => f.endsWith('.json')).sort().map((f) => loadSuite(root, `cases/${f}`));
 }
 
 module.exports = { CorpusError, ERROR_CODES, SCHEMA_VERSION, MAX_FILE_BYTES, loadCorpus, loadSuite, resolveDirectives, fixturePath };

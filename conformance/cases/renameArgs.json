@@ -99,6 +99,28 @@
       }
     },
     {
+      "id": "bad-id-hex-in-dash-position",
+      "description": "36 characters, a hex digit where the first dash belongs",
+      "input": [
+        "0b3f1c52a8d4e-4a67-9c21-5e7a1d9f3b48",
+        "n"
+      ],
+      "expect": {
+        "error": "invalid-session-id"
+      }
+    },
+    {
+      "id": "bad-id-dashes-shifted",
+      "description": "four dashes and 32 hex digits, but not in the 8-4-4-4-12 grouping",
+      "input": [
+        "0b3f1c5-28d4e-4a67-9c21-5e7a1d9f3b48",
+        "n"
+      ],
+      "expect": {
+        "error": "invalid-session-id"
+      }
+    },
+    {
       "id": "null-id",
       "input": [
         null,

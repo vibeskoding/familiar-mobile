@@ -25,6 +25,23 @@
       }
     },
     {
+      "id": "wrong-type-name-is-absent",
+      "description": "a name that is not a string is absent: no --name, no error",
+      "input": [
+        {
+          "sessionId": "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "name": 5
+        }
+      ],
+      "expect": {
+        "ok": [
+          "--resume",
+          "0b3f1c52-8d4e-4a67-9c21-5e7a1d9f3b48",
+          "--bg"
+        ]
+      }
+    },
+    {
       "id": "with-prompt",
       "input": [
         {

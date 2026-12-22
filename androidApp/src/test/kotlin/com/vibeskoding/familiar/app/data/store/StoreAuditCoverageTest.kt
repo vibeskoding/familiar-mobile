@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.app.data.store.harness.AuditingSqlDriver
 import com.vibeskoding.familiar.app.data.store.harness.StoreDiscovery
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
+import com.vibeskoding.familiar.core.session.SessionState
 import java.io.File
 import java.util.jar.JarFile
 import kotlin.test.AfterTest

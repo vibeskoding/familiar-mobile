@@ -148,6 +148,20 @@
       "expect": {
         "ok": null
       }
+    },
+    {
+      "id": "wrong-type-fold-is-false",
+      "description": "only JSON true folds case; the number 1 does not",
+      "input": [
+        "-w-repo",
+        [
+          "/W/Repo"
+        ],
+        1
+      ],
+      "expect": {
+        "ok": null
+      }
     }
   ]
 }

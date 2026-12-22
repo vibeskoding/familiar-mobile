@@ -31,7 +31,95 @@ test('mutant: ASCII-only whitespace in cleanName is caught by the Unicode whites
 
 test('mutant: a raw failed state mapped to working is caught', () => {
   const mutant = { ...reference, stateOf: (s) => (s && s.state === 'failed' ? 'working' : reference.stateOf(s)) };
-  assert.deepEqual(failedIds(mutant), ['stateOf/raw-failed', 'stateOf/rewound-ignored-for-background']);
+  assert.deepEqual(failedIds(mutant), [
+    'stateOf/continued-failed-job-is-rewound',
+    'stateOf/raw-failed',
+    'stateOf/raw-failed-with-pid',
+    'stateOf/rewound-ignored-for-background',
+  ]);
+});
+
+test('mutant: a raw failed or stopped state overruled by the process id is caught', () => {
+  const overruled = (s) => s && s.kind === 'background' && (s.state === 'failed' || s.state === 'stopped') && s.pid;
+  const mutant = { ...reference, stateOf: (s) => (overruled(s) ? 'working' : reference.stateOf(s)) };
+  assert.deepEqual(failedIds(mutant), ['stateOf/continued-job-with-process-stays-stopped', 'stateOf/raw-failed-with-pid', 'stateOf/raw-stopped-with-pid']);
+});
+
+test('mutant: a continued job record that overrides a waiting or working state is caught', () => {
+  const eager = (s) => (s && s.kind === 'background' && s.continued === true && s.rewoundTo && !s.pid ? 'rewound' : reference.stateOf(s));
+  assert.deepEqual(failedIds({ ...reference, stateOf: eager }), [
+    'stateOf/continued-job-blocked-stays-waiting',
+    'stateOf/continued-job-busy-stays-working',
+    'stateOf/continued-job-waiting-for-stays-waiting',
+    'stateOf/continued-job-waiting-stays-waiting',
+    'stateOf/continued-job-working-stays-working',
+    'stateOf/panel-beats-continued',
+  ]);
+});
+
+test('mutant: a Unicode-aware word boundary after the attach id is caught', () => {
+  const mutant = { ...reference, attachIdFrom: (text) => (/claude attach ([0-9a-f]{6,64})(?![\p{L}\p{N}_])/u.exec(String(text || '')) || [])[1] };
+  assert.deepEqual(failedIds(mutant), ['attachIdFrom/non-ascii-letter-after-id-ends-it']);
+});
+
+test('mutant: no trim after the cut at 200 code units is caught', () => {
+  const invisible = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u{e0000}-\u{e007f}]/gu;
+  const clean = (name) => String(name ?? '').replace(/\s+/g, ' ').replace(invisible, '').replace(/ {2,}/g, ' ').trim();
+  const mutant = {
+    ...reference,
+    cleanName: (name) => {
+      const line = clean(name);
+      const cut = line.slice(0, 200);
+      return cut.length < line.length ? cut.replace(/[\ud800-\udbff]$/, '') : cut;
+    },
+  };
+  assert.deepEqual(failedIds(mutant), ['cleanName/cut-lands-on-space']);
+});
+
+test('mutant: pid 0 counted as a process is caught', () => {
+  const mutant = { ...reference, stateOf: (s) => (s && s.kind === 'background' && s.pid === 0 && !s.state && !s.status ? 'working' : reference.stateOf(s)) };
+  assert.deepEqual(failedIds(mutant), ['stateOf/pid-zero-is-no-process']);
+});
+
+test('mutant: a session id whose dashes are not checked is caught', () => {
+  const lax = (id) => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
+  const mutant = { ...reference, renameArgs: (id, name) => (lax(id) ? ['--resume', id, '--bg', '--', `/rename ${reference.cleanName(name)}`] : reference.renameArgs(id, name)) };
+  assert.deepEqual(failedIds(mutant), ['renameArgs/bad-id-dashes-shifted', 'renameArgs/bad-id-hex-in-dash-position']);
+});
+
+test('mutant: truthiness instead of types in stateOf is caught by the wrong-type cases', () => {
+  const truthy = (s) => {
+    if (!s) return 'saved';
+    if (s.inPanel || s.inOtherWindow) return 'panel';
+    if (s.kind !== 'background') return s.rewoundTo ? 'rewound' : new Map([['done', 'done'], ['failed', 'stopped'], ['waiting', 'waiting'], ['interrupted', 'interrupted']]).get(s.endState) || 'saved';
+    const state = (() => {
+      if (s.status === 'waiting' || s.waitingFor || s.state === 'blocked') return 'waiting';
+      if (s.state === 'working' || s.status === 'busy') return 'working';
+      if (s.state === 'failed' || s.state === 'stopped') return 'stopped';
+      if (s.state === 'done') return 'done';
+      return s.pid ? 'working' : 'stopped';
+    })();
+    return s.continued && s.rewoundTo && !s.pid && state !== 'working' && state !== 'waiting' ? 'rewound' : state;
+  };
+  assert.deepEqual(failedIds({ ...reference, stateOf: truthy }), [
+    'stateOf/wrong-type-continued-number-is-absent',
+    'stateOf/wrong-type-continued-string-is-absent',
+    'stateOf/wrong-type-in-other-window-flag-is-absent',
+    'stateOf/wrong-type-in-panel-flag-is-absent',
+    'stateOf/wrong-type-pid-boolean-is-no-process',
+    'stateOf/wrong-type-pid-fractional-is-no-process',
+    'stateOf/wrong-type-pid-string-is-no-process',
+    'stateOf/wrong-type-rewound-to-is-absent',
+    'stateOf/wrong-type-waiting-for-is-absent',
+    'stateOf/wrong-type-waiting-for-object-is-absent',
+  ]);
+});
+
+test('mutant: a truthy fold and a stringified row name are caught by the wrong-type cases', () => {
+  const folded = (dirName, cwds, fold) => reference.cwdForProjectDir(dirName, cwds, Boolean(fold));
+  assert.deepEqual(failedIds({ ...reference, cwdForProjectDir: folded }), ['cwdForProjectDir/wrong-type-fold-is-false']);
+  const named = (s, prompt) => reference.moveToBackgroundArgs({ ...s, name: s.name === undefined ? s.name : `${s.name}` }, prompt);
+  assert.deepEqual(failedIds({ ...reference, moveToBackgroundArgs: named }), ['moveToBackgroundArgs/wrong-type-name-is-absent']);
 });
 
 test('mutant: an unbounded attach id is caught at 65 digits', () => {
@@ -46,7 +134,41 @@ test('mutant: a name that may start with a dash is caught by the flag cases', ()
 
 test('mutant: parseAgents that keeps non-object entries is caught', () => {
   const mutant = { ...reference, parseAgents: (out) => (reference.parseAgents(out), JSON.parse(out)) };
-  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-non-objects']);
+  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-array-entries', 'parseAgents/drops-non-objects', 'parseAgents/nesting-at-the-limit-is-valid']);
+});
+
+test('mutant: parseAgents that keeps nested arrays as entries is caught', () => {
+  const mutant = { ...reference, parseAgents: (out) => (reference.parseAgents(out), JSON.parse(out).filter((e) => e && typeof e === 'object')) };
+  assert.deepEqual(failedIds(mutant), ['parseAgents/drops-array-entries', 'parseAgents/nesting-at-the-limit-is-valid']);
+});
+
+const clockMutant = (mutate) => ({ ...reference, cacheClock: (records, now, context) => mutate(reference.cacheClock, records, now, context) });
+const unmarked = (records, flag, fix) => records.map((r) => (r && r[flag] === true ? { ...r, ...fix(r) } : r));
+
+test('mutants: a cache clock that ignores the host offset or the busy state is caught', () => {
+  const noOffset = clockMutant((clock, records, now, context) => clock(records, now, { ...context, hostOffsetMs: 0 }));
+  assert.deepEqual(failedIds(noOffset), [
+    'cacheClock/host-offset-can-make-the-cache-cold',
+    'cacheClock/host-offset-moves-now-forward',
+    'cacheClock/host-offset-negative-clamps-at-zero',
+  ]);
+  const noBusy = clockMutant((clock, records, now, context) => clock(records, now, { ...context, sessionState: undefined }));
+  assert.deepEqual(failedIds(noBusy), ['cacheClock/busy-beats-compaction', 'cacheClock/busy-beats-no-usage', 'cacheClock/busy-session-is-hidden']);
+});
+
+test('mutants: a cache clock that counts subagent or failed turns, or ignores compaction, is caught', () => {
+  const sidechain = clockMutant((clock, records, now, context) => clock(unmarked(records, 'isSidechain', () => ({ isSidechain: false })), now, context));
+  assert.deepEqual(failedIds(sidechain), ['cacheClock/c24', 'cacheClock/sidechain-only-is-no-usage']);
+  const failedTurn = clockMutant((clock, records, now, context) => clock(unmarked(records, 'isApiErrorMessage', (r) => ({ isApiErrorMessage: false, message: { ...r.message, model: 'm' } })), now, context));
+  assert.deepEqual(failedIds(failedTurn), [
+    'cacheClock/c22',
+    'cacheClock/c23',
+    'cacheClock/error-flag-with-real-model-is-skipped',
+    'cacheClock/failed-turn-after-compaction-stays-hidden',
+    'cacheClock/tie-with-failed-turn-keeps-the-good-record',
+  ]);
+  const noCompaction = clockMutant((clock, records, now, context) => clock(records.filter((r) => !(r && r.subtype === 'compact_boundary')), now, context));
+  assert.deepEqual(failedIds(noCompaction), ['cacheClock/c25', 'cacheClock/compaction-without-any-response-is-hidden', 'cacheClock/failed-turn-after-compaction-stays-hidden']);
 });
 
 test('an error the corpus does not know is raised, not counted as a mismatch', () => {

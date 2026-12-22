@@ -47,8 +47,10 @@ function buildManifest(root) {
 function verifyManifest(root) {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, MANIFEST), 'utf8'));
   if (manifest.schema !== MANIFEST_SCHEMA || manifest.algorithm !== 'sha256' || !Array.isArray(manifest.files)) throw new Error('unsupported manifest');
+  const listedPaths = manifest.files.map((f) => f.path);
+  if (new Set(listedPaths).size !== listedPaths.length) throw new Error('unsupported manifest: a path is listed twice');
   const present = new Set(listCovered(root));
-  const listed = new Set(manifest.files.map((f) => f.path));
+  const listed = new Set(listedPaths);
   const changed = [];
   const missing = [];
   for (const f of manifest.files) {

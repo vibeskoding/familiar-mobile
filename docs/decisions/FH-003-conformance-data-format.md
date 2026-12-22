@@ -40,6 +40,57 @@ and the Kotlin side is written by another agent in a Gradle module that does not
   seven cases (`constructor`, `toString`, `__proto__`, `hasOwnProperty`, empty, wrong case, null) that must map to `saved`, and the reference uses a
   `Map`. The adapter `vsc` passes all 161 cases on the fixed checkout and fails these 5 on the 7e25a67 release.
 
-## Remaining
-Kotlin runner and adapter (Gradle `shared-core` `commonTest`): load `cases/*.json`, implement the two directives and the
-error mapping in `FORMAT.md`, run each case. Tracked as the Kotlin half of TE-08.
+## Kotlin runner (2026-12-22)
+Written by the backend-engineer. Ratified by tech-lead review, 2026-12-22 (`.cache/20261222_corpus-review.md`).
+- Where: `adapter-claudecode` `commonTest` (loader, directives, manifest verifier, dispatch, runner) and `jvmTest` (folder
+  reader and `MessageDigest` SHA-256). Common Kotlin has neither file access nor SHA-256, and iOS cannot run the corpus
+  on this host anyway, so the platform binding is the only JVM code; the corpus folder reaches the test as the system
+  property `familiar.conformance.dir`, set by Gradle from the project, and its files are task inputs.
+- The manifest check is a **consistency check**: it proves that `MANIFEST.json` and the files agree (changed, missing and unlisted
+  files, a path listed twice, a wrong `corpusSha256`). It does not pin the corpus: if a file and the manifest are both rebuilt it
+  passes. The pin is the `corpusSha256` that familiar-vscode records for its copy (TE-08).
+- Wrong types (FORMAT.md, "Wrong types", 2026-12-22): a field of the wrong JSON type reads as absent in both runners; the
+  reference no longer uses truthiness and the corpus has a case per rule. The `vsc` adapter (the real familiar-vscode functions,
+  which use truthiness) fails these cases until familiar-vscode adopts the rule.
+- JSON: a strict test-only reader (`Json.kt`, covered by `JsonReaderTest`), because the plan has no JSON library yet.
+- A corpus function without a port must be listed in `Ported.NOT_PORTED`; otherwise every case fails. Skipped cases show as
+  skipped in the test report.
+- Ported: `stateOf` and the row model (`shared-core`, `core.session`), `cleanName` (`shared-core`, `core.text`),
+  `encodeProjectDir`, `cwdForProjectDir`, `attachIdFrom` and the three argv builders (`adapter-claudecode`, `adapter.cli`).
+- `parseAgents` (`adapter-claudecode`, `internal`, typed `AgentsError`) uses kotlinx-serialization-json: see
+  `dep-kotlinx-serialization-json.md`. The corpus runs with 0 skipped cases; `Ported.NOT_PORTED` stays as the mechanism.
+- Grammar (review delta D1, 2026-12-22): the library's tree reader accepts bare words and raw control characters, so `parseAgents`
+  first runs `StrictJsonScanner`, an O(n) RFC 8259 check, and answers `invalid-json` exactly where `JSON.parse` throws. The corpus has
+  a case for each class (leading zero, hex, truncated literal, raw control character, bare word, trailing comma, comment, BOM, bad
+  escape) and for the valid forms that a too-strict scanner would refuse (number forms, escapes, white space). A differential fuzz
+  of 39,782 distinct inputs against the reference went from 8,055 mismatches to 0.
+- Depth on the text (D8): the reference first counted the depth of the parsed value, which a duplicate key can hide; it now counts open
+  brackets outside strings, as the Kotlin scanner does.
+- Split object (D9, cacheClock): a `cache_creation` object with any key, known or not, ignores the aggregate, as the spike's
+  `cache_clock.py` does; only an absent, non-object or empty one counts the aggregate as a 5m write. familiar-vscode pins the
+  spike's behaviour, so the corpus follows it.
+- Entries (D2): an array is not an object entry in either runner; the reference filters it (`parseAgents/drops-array-entries`).
+  The real familiar-vscode `parseAgents` keeps nested arrays until it adopts the rule, like the other fixes recorded here.
+- Size cap (D3, D5): the 1 MiB cap on `parseAgents` is a runner policy outside the corpus (`FORMAT.md`, "Runner policy outside the
+  corpus"); no corpus error code was added, because a fixture cannot exceed 1 MiB, so no case could state it. The memory bound
+  belongs to the exec-channel reader that feeds `parseAgents` (TE-30, the host-side feed loop): it must cap the bytes it reads
+  before a `String` exists, and this check stays as the second line of defence.
+- Continued sessions (2026-12-22): familiar-vscode 1.0.1 (`d542bb0`, `src/core/model.js` `stateOf`) shows a conversation that
+  Claude Code continued in a new session after a compaction once. The old row carries `rewoundTo` (the new session) and
+  `continued: true`; a background job record of it with no process reads as `rewound` unless it is waiting or working. The row
+  gets `continued` from the host-side link (the new transcript opens with a copy of the old one's `compact_boundary` record, same
+  `uuid`), which is not a corpus function. `SessionRow.continued` is a Boolean, read as JSON `true` only (FORMAT.md, "Wrong
+  types"); 19 `stateOf` cases pin the rule, including the live states, the pid, the panel and a saved row. On d542bb0 the `vsc`
+  adapter passes all of them except the two `wrong-type-continued-*` cases (it uses truthiness) and `parseAgents/drops-array-entries`.
+
+## Prompt-cache clock (2026-12-22)
+familiar-vscode finished the spike SPK-cache and asked for its corpus as the area `cacheClock` (`FORMAT.md`, "Prompt-cache clock").
+- Seeded with its 28 cases (ids `c01` to `c28` kept, `reference/corpus.json` version 1) plus edge cases for clock skew and the host
+  offset, ties, TTL switches, failed turns, a busy session, the cooling boundary, timestamps and wrong types.
+- The function takes the parsed transcript lines, `now` and an optional context (`sessionState`, `hostOffsetMs`), so it stays a
+  pure function and the corpus can state the offset and the busy rule. The reference works in whole milliseconds (the spike
+  reference used floats, with the same results on the 28 cases) and reads untrusted lines by the "Wrong types" rule.
+- Kotlin: `shared-core` `core.cache` (`cacheClock`, `TranscriptEntry`, `IsoUtc`), with `now` and the host offset injected; the
+  test adapter parses the case JSON into `TranscriptEntry`. The transcript parser of E-07 must apply the same reading rules.
+- Decided here, beyond the spike text: the busy rule hides with the reason `busy`; a record without a valid timestamp is skipped;
+  only `Z` timestamps are accepted; the later record in file order wins a tie.

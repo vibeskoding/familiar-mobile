@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
+import com.vibeskoding.familiar.core.session.SessionState
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,11 +68,31 @@ class StoreEnumsTest {
     }
 
     @Test
+    fun everyStateOfSharedCoreRoundTripsThroughTheColumnAdapterAndTheCheckList() {
+        val adapter = CodedAdapter(SessionState.entries) { it.key }
+        SessionState.entries.forEach { state ->
+            assertEquals(state, adapter.decode(adapter.encode(state)), state.name)
+            // The CHECK list of session_cache.state accepts the key as it is, so the two lists cannot drift apart.
+            TestStore.execute(
+                store.driver,
+                "INSERT INTO session_cache VALUES ($computerId, 'raw-${state.key}', 't', '${state.key}', 'f', 0, 0)",
+            )
+        }
+        assertEquals(
+            SessionState.entries.size.toLong(),
+            TestStore.scalar(store.driver, "SELECT count(*) FROM session_cache"),
+        )
+    }
+
+    @Test
     fun codesAreUniqueAndNeverEmpty() {
-        val sets: List<List<Coded>> =
-            listOf(SessionState.entries, ApprovalDecision.entries, AuthMethod.entries, NotificationKind.entries)
-        sets.forEach { entries ->
-            val codes = entries.map { it.code }
+        val sets: List<List<String>> = listOf(
+            SessionState.entries.map { it.key },
+            ApprovalDecision.entries.map { it.code },
+            AuthMethod.entries.map { it.code },
+            NotificationKind.entries.map { it.code },
+        )
+        sets.forEach { codes ->
             assertEquals(codes.size, codes.toSet().size)
             assertEquals(emptyList(), codes.filter { it.isBlank() })
         }
@@ -79,10 +100,11 @@ class StoreEnumsTest {
 
     @Test
     fun aCodeThatNoEntryHasFailsLoudly() {
-        val adapter = CodedAdapter(SessionState.entries)
+        val adapter = CodedAdapter(SessionState.entries) { it.key }
         assertEquals(SessionState.Done, adapter.decode("done"))
         assertEquals("rewound", adapter.encode(SessionState.Rewound))
         assertFailsWith<IllegalStateException> { adapter.decode("Done") }
         assertFailsWith<IllegalStateException> { adapter.decode("") }
+        assertFailsWith<IllegalStateException> { adapter.decode("blocked") }
     }
 }

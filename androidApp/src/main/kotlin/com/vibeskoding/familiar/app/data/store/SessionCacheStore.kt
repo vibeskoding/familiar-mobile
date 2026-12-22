@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import com.vibeskoding.familiar.app.data.store.db.Session_cache
+import com.vibeskoding.familiar.core.session.SessionState
 
 /** One row of the cached Sessions list: list metadata only, never message text (SR-44). */
 internal data class CachedSession(

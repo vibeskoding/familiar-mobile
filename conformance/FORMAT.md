@@ -29,7 +29,7 @@ with each case's `input`, and compares the result with `expect`. The node runner
 
 | Error code | Raised when |
 |---|---|
-| `invalid-json` | the text is not JSON |
+| `invalid-json` | the text is not JSON by RFC 8259 (a bare word, `01`, `0x10`, a raw control character in a string, a trailing comma, a comment, content after the value, or nesting deeper than 256 arrays and objects is not) |
 | `not-array` | the JSON is not an array |
 | `name-starts-with-dash` | a cleaned session name starts with `-` |
 | `invalid-session-id` | a session id is not a canonical UUID |
@@ -54,6 +54,69 @@ most 1 MiB. Any other `$` key, or a directive mixed with other keys, is a corpus
 - Whitespace in `cleanName` is the JavaScript `\s` set (includes U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F,
   U+205F, U+3000, U+FEFF), not the ASCII set that a default Java `\s` matches.
 - Numbers in fixtures are integers below 2^53.
+
+## Wrong types
+
+A field whose JSON type is not the one a function reads counts as absent; JavaScript truthiness does not apply. A runner with
+typed rows (Kotlin) and one with plain objects (JavaScript) must agree, and the corpus has a case per rule:
+
+| Field | Counts only as |
+|---|---|
+| `inPanel`, `inOtherWindow`, `continued`, and the third argument (`fold`) of `cwdForProjectDir` | JSON `true`; the number 1, a string and an object are `false` |
+| `waitingFor`, `rewoundTo` | a non-empty string; `true`, an object, a number and `""` are absent |
+| `pid` | a non-zero integer; a string, a fraction, a boolean and `0` are no process |
+| `kind`, `state`, `status`, `endState`, `sessionId`, `name` (a row's, not an argument) | a string; any other type is absent |
+| `isSidechain`, `isApiErrorMessage` of a transcript record (`cacheClock`) | JSON `true` |
+| Token counts of a transcript record's usage (`cacheClock`) | a non-negative integer; any other value counts as 0 |
+| `promptCacheRequested` of a transcript record | the string `5m` or `1h`; anything else is absent |
+| `sessionState` and `hostOffsetMs` of the `cacheClock` context | a string equal to a `stateOf` key; an integer. Compared exactly (`Working` is not `working`) |
+
+The other positional arguments always have the documented type; a case never passes a wrong-typed one.
+
+## Prompt-cache clock (`cacheClock`)
+
+`cacheClock(records, now, context?)` returns `{ "state", "reason", "ttl", "minutes" }`: the clock of the host's prompt cache for
+one session. Source: the familiar-vscode spike SPK-cache (MIT); its 28 cases keep their ids (`c01` to `c28`). The reading rules:
+
+- Input: `records` are the parsed lines of the **main** transcript in file order (a runner never passes subagent files); a
+  non-object line is ignored. `now` is an ISO 8601 UTC timestamp on the caller's clock. `context` is optional:
+  `sessionState` (a `stateOf` key) and `hostOffsetMs` (host clock minus caller clock, whole milliseconds, default 0), so the
+  host's "now" is `now + hostOffsetMs`.
+- A timestamp is `YYYY-MM-DDTHH:MM:SS[.f]Z` with 1 to 9 fraction digits (cut to milliseconds, never rounded). An offset instead
+  of `Z`, a number, an impossible date or time (February 30, second 60) is not a timestamp, and a record without one cannot
+  set the clock.
+- A qualifying record has `type` `assistant`, is not a sidechain, is not a failed turn (`isApiErrorMessage` true, or
+  `message.model` equal to `<synthetic>`), and has a timestamp. `t_last` is the latest qualifying record **in file order**
+  (a tie in time goes to the later record).
+- Tokens of a record: `cache_read_input_tokens` plus the two writes `cache_creation.ephemeral_5m_input_tokens` and
+  `ephemeral_1h_input_tokens`. Only a record whose `cache_creation` is absent, not an object, or an empty object (older shape)
+  counts `cache_creation_input_tokens` as a 5m write. A `cache_creation` object with any key is the split, even when neither key
+  is known (a bucket added by a newer CLI): the aggregate is ignored and the record has only its reads, so it is hidden
+  (`no_cache_tokens`) when it has none. This follows the spike's `cache_clock.py`, which familiar-vscode pins (cases
+  `split-object-with-only-unknown-keys-*`, `empty-split-object-uses-the-aggregate`).
+- `ttl`: both or only 5m written gives `5m`; only 1h written gives `1h`; a read-only record uses `promptCacheRequested`, else
+  the nearest earlier qualifying record that wrote, else `5m`.
+- `remaining = ttl - max(0, host_now - t_last)`, in whole milliseconds. `minutes` is `remaining` in minutes rounded up.
+  `cold` at `remaining <= 0` (minutes 0); `cooling` at `remaining <= 20%` of the ttl; else `warm`.
+- `hidden` (ttl and minutes `null`), by precedence: `busy` (`sessionState` is `working`: the request in flight has refreshed
+  the cache but the transcript has no record yet); `compacted` (of the qualifying records and the `system` records with subtype
+  `compact_boundary`, the last in file order is a boundary, even when no qualifying record precedes it); `no_usage` (no qualifying record);
+  `no_cache_tokens` (the latest qualifying record has 0 tokens).
+- Not in the corpus: the 20% threshold is a presentation choice, and the host-side facts the spike left **[UNVERIFIED]** (idle
+  compaction after one hour, a fork refreshing the parent's cache) are not rules here.
+
+## Runner policy outside the corpus
+
+A runner or adapter may enforce limits that the corpus cannot express, because no corpus error code names them and a fixture
+is at most 1 MiB. They are not part of the contract and no case may depend on them. Today: the Kotlin `parseAgents` refuses
+text longer than 1 MiB (1,048,576 UTF-16 code units) with its own `TooLarge` error, which a runner reports as `too-large`, a
+code that is not in the table above; the reference has no size bound. Input up to 1 MiB behaves the same in both.
+
+The nesting limit is **not** a policy but a corpus rule (`parseAgents/nesting-at-the-limit-is-valid`, `.../nesting-beyond-the-limit-is-invalid-json`):
+256 nested arrays or objects are JSON, 257 are `invalid-json`, in every runner. A library's own stack limit (kotlinx stops at
+about 400, node has none) must never decide the answer, so a runner checks the depth itself. Depth is counted **on the text**:
+the number of `[` and `{` open at once outside strings, not the depth of the parsed value, so a deep value that a duplicate key
+discards still counts (`parseAgents/nesting-hidden-by-duplicate-key-is-invalid-json`).
 
 ## Running
 

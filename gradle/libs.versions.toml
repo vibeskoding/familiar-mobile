@@ -9,6 +9,7 @@ minSdk = "33"
 agp = "9.5.3"
 kotlin = "2.5.0"
 coroutines = "1.11.0"
+serializationJson = "1.13.0"
 composeBom = "2026.12.00"
 activityCompose = "1.13.1"
 profileinstaller = "1.4.1"
@@ -36,6 +37,8 @@ sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", versi
 
 # Shared code
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+# JSON tree reader only (`Json.parseToJsonElement`); no compiler plugin, no `@Serializable` classes. See docs/decisions/dep-kotlinx-serialization-json.md
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serializationJson" }
 
 # Android UI (versions come from the Compose BOM)
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }

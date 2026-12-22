@@ -20,23 +20,51 @@ function encodeProjectDir(dir) {
   return String(dir).replace(/[^A-Za-z0-9]/g, '-');
 }
 
-/** The cwd among `cwds` whose encoding is `dirName` (case-insensitively when `fold`), else undefined. O(cwds). */
+/** The cwd among `cwds` whose encoding is `dirName` (case-insensitively when `fold` is exactly `true`), else undefined. O(cwds). */
 function cwdForProjectDir(dirName, cwds, fold = false) {
-  const key = (n) => (fold ? n.toLowerCase() : n);
+  const key = (n) => (fold === true ? n.toLowerCase() : n);
   const want = key(dirName);
   return cwds.find((c) => key(encodeProjectDir(c)) === want);
+}
+
+const MAX_JSON_DEPTH = 256; // FORMAT.md: 256 nested arrays or objects parse, the 257th makes the text invalid
+
+/**
+ * Deepest nesting of `[` and `{` in the text itself, outside strings (a bracket inside a string never counts). Counted on the
+ * text, not on the parsed value, because a duplicate key can hide a deep value from the parsed result. One pass, O(n) time, O(1)
+ * space. On text that is not JSON the number means nothing, and the caller's parse rejects it anyway.
+ */
+function textDepth(text) {
+  let depth = 0;
+  let deepest = 0;
+  let inString = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inString) {
+      if (c === '\\') i++;
+      else if (c === '"') inString = false;
+    } else if (c === '"') {
+      inString = true;
+    } else if (c === '[' || c === '{') {
+      deepest = Math.max(deepest, ++depth);
+    } else if (c === ']' || c === '}') {
+      depth--;
+    }
+  }
+  return deepest;
 }
 
 /** The object entries of `claude agents --json` output; anything but a JSON array is an error. */
 function parseAgents(stdout) {
   let data;
   try {
+    if (textDepth(stdout) > MAX_JSON_DEPTH) throw new RangeError('nesting too deep');
     data = JSON.parse(stdout);
   } catch {
     throw new Error('claude agents --json did not return valid JSON');
   }
   if (!Array.isArray(data)) throw new Error('claude agents --json did not return an array');
-  return data.filter((s) => s && typeof s === 'object');
+  return data.filter((s) => s && typeof s === 'object' && !Array.isArray(s));
 }
 
 /** One clean line: whitespace collapsed, controls and bidi overrides removed, at most 200 code units, no cut surrogate pair. */
@@ -71,7 +99,8 @@ function newSessionArgs(prompt, name) {
 /** argv that continues a saved conversation as a background session under the same id. */
 function moveToBackgroundArgs(s, prompt) {
   const args = ['--resume', requireSessionId(s.sessionId), '--bg'];
-  if (cleanName(s.name)) args.push('--name', flagSafeName(s.name));
+  const name = typeof s.name === 'string' ? s.name : undefined; // a wrong type reads as absent (FORMAT.md, "Wrong types")
+  if (cleanName(name)) args.push('--name', flagSafeName(name));
   if (prompt) args.push('--', prompt);
   return args;
 }
@@ -87,16 +116,32 @@ function attachIdFrom(text) {
   return m ? m[1] : undefined;
 }
 
+// A field of the wrong JSON type reads as absent (FORMAT.md, "Wrong types"): no truthiness, so `inPanel: 1`, `waitingFor: true`
+// and `pid: "123"` mean what a typed row (the Kotlin port) means.
+const isFlag = (v) => v === true;
+const isText = (v) => typeof v === 'string' && v !== '';
+const isProcessId = (v) => Number.isInteger(v) && v !== 0;
+
 /** State key of a session row. */
 function stateOf(s) {
   if (!s) return 'saved';
-  if (s.inPanel || s.inOtherWindow) return 'panel';
-  if (s.kind !== 'background') return s.rewoundTo ? 'rewound' : END_STATE.get(s.endState) || 'saved';
-  if (s.status === 'waiting' || s.waitingFor || s.state === 'blocked') return 'waiting';
+  if (isFlag(s.inPanel) || isFlag(s.inOtherWindow)) return 'panel';
+  if (s.kind !== 'background') return isText(s.rewoundTo) ? 'rewound' : END_STATE.get(s.endState) || 'saved';
+  const state = jobStateOf(s);
+  // The conversation was continued in a newer session after a compaction: its stopped or done job record is superseded.
+  const superseded = isFlag(s.continued) && isText(s.rewoundTo) && !isProcessId(s.pid);
+  return superseded && state !== 'working' && state !== 'waiting' ? 'rewound' : state;
+}
+
+/** State of a background job record from what the agent list says about it. */
+function jobStateOf(s) {
+  if (s.status === 'waiting' || isText(s.waitingFor) || s.state === 'blocked') return 'waiting';
   if (s.state === 'working' || s.status === 'busy') return 'working';
   if (s.state === 'failed' || s.state === 'stopped') return 'stopped';
   if (s.state === 'done') return 'done';
-  return s.pid ? 'working' : 'stopped';
+  return isProcessId(s.pid) ? 'working' : 'stopped';
 }
 
-module.exports = { encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
+const { cacheClock } = require('./cacheClock');
+
+module.exports = { cacheClock, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
