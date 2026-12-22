@@ -191,7 +191,7 @@
     ],
     s07: [user('-6h', 'Refactor the parser into smaller modules.'), tool('-5h', 'Bash', { command: 'npm test' }, '3 failed'), E('card', '-5h', { cardId: 'k-exp-1' }), E('error', '-5h', { text: 'API error: overloaded (529)' })],
     s08: [user('-30m', 'Explore options for caching the session list.'), asst('-8m', 'There are three options: memory, disk and a hybrid. I recommend a hybrid.')],
-    s11: [user('-6d', 'Rename the env vars to the new prefix.'), tool('-6d', 'Bash', { command: 'grep -rn OLD_ .' }, '14 matches'), E('system', '-6d', { text: 'You stopped this turn' })],
+    s11: [user('-6d', 'Rename the env vars to the new prefix.'), tool('-6d', 'Bash', { command: 'grep -rn OLD_ .' }, '14 matches'), E('system', '-6d', { kind: 'stopped', text: 'You stopped this turn.' })],
     s12: [user('-3d', 'Try a new router.'), asst('-3d', 'Here is a first version.'), E('system', '-3d', { text: 'Rewound: continued in "Try new router (fork)"', linkSessionId: 's13' })],
     s13: [user('-2d', 'Continue the router experiment with nested routes.'), asst('-2d', 'Nested routes work. See the tests.')],
   };

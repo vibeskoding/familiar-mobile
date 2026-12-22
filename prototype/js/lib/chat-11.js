@@ -2,10 +2,12 @@
  * chat-11: transcript interactions (owner b09-chat-screen). Exposes Fam.lib.chat.quote and Fam.lib.chat.messageMenu.
  * Call at RENDER time; every listener goes through ctx.
  *
- *   quote.mount(ctx, {root, scope, onQuote(text)})
- *       Selecting text inside `scope` (the transcript list) shows a floating "Quote" chip next to the selection (touch
- *       long-press selection triggers the same selectionchange). Tapping the chip calls onQuote(text) and clears the
- *       selection. `root` is the positioned screen root the chip lives in.
+ *   quote.mount(ctx, {root, scope, onQuote(text), onAsk(text)})
+ *       Selecting text inside `scope` (the transcript list) shows a floating selection menu next to the selection (touch
+ *       long-press selection triggers the same selectionchange): Copy, Quote and "Ask about this" (H-11). Copy copies the
+ *       selection; Quote calls onQuote(text); Ask calls onAsk(text) (SC-99 with the quote). Quote and Ask clear the selection, Copy
+ *       too. The selection survives live updates of the transcript (the menu only follows it). `root` is the positioned screen root
+ *       the menu lives in.
  *   messageMenu.open({sessionId, entry, anchor, composer, readOnly})
  *       The user-message menu: Rewind to here, Fork from here, Edit and resend, Copy. Rewind and Edit confirm first
  *       (Cancel has focus); both pre-fill the composer with the message text; Fork opens the new session with the text
@@ -21,6 +23,9 @@
   Fam.lib.chat = Fam.lib.chat || {};
 
   const QUOTE_LABEL = 'Quote';
+  const COPY_LABEL = 'Copy';
+  const ASK_LABEL = 'Ask about this';
+  const MENU_LABEL = 'Selection actions';
   const CHIP_GAP_PX = 6;
   const BUBBLE = '.fam-tx-bubble';
   // chat-01 adds a visually hidden speaker label to every message; it is not part of a quote.
@@ -29,8 +34,22 @@
   // ---- Quote chip ------------------------------------------------------------------------------------------------
 
   function mountQuote(ctx, opts) {
-    const chip = h('button', { type: 'button', class: 'chat11-quote', hidden: true, 'aria-label': 'Quote selection in the message' },
-      Fam.icon('format_quote', { size: 16 }), h('span', null, QUOTE_LABEL));
+    const action = (icon, label, name, onClick) => {
+      const button = h('button', { type: 'button', class: 'chat11-quote__act', aria: { label: name } }, Fam.icon(icon, { size: 16 }), h('span', null, label));
+      button.addEventListener('click', () => {
+        const value = text;
+        document.getSelection().removeAllRanges();
+        hide();
+        if (value) onClick(value);
+      });
+      return button;
+    };
+    const copy = action('copy', COPY_LABEL, 'Copy selection', (value) => {
+      Fam.lib.chat.copyText(value).then((ok) => { Fam.ui.toast({ text: ok ? 'Copied' : 'Could not copy' }); if (ok) ctx.announce('Copied', 'polite'); });
+    });
+    const chip = h('div', { class: 'chat11-quote', role: 'toolbar', hidden: true, aria: { label: MENU_LABEL } },
+      copy, action('format_quote', QUOTE_LABEL, 'Quote selection in the message', opts.onQuote),
+      opts.onAsk ? action('comment-discussion', ASK_LABEL, 'Ask about this selection', opts.onAsk) : null);
     opts.root.append(chip);
     let text = '';
 
@@ -69,12 +88,6 @@
 
     // Keep the selection while the chip is pressed.
     chip.addEventListener('pointerdown', (e) => e.preventDefault());
-    chip.addEventListener('click', () => {
-      const value = text;
-      document.getSelection().removeAllRanges();
-      hide();
-      if (value) opts.onQuote(value);
-    });
     ctx.listen(document, 'selectionchange', onSelection);
     ctx.listen(opts.root, 'scroll', hide, { capture: true, passive: true });
     ctx.onDispose(() => chip.remove());

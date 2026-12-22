@@ -4,18 +4,20 @@
  * dialog only (never in the transcript), it works while a turn runs and does not interrupt it, it uses no tools, and the dialog can be
  * dismissed at any time (Esc, scrim, Back); an answer in progress keeps running and is there when the dialog is opened again.
  *
- * Params: sessionId, question? (ask at once; "/btw <question>" in the composer or the Command menu), from? ('SC-22' adds a back button).
+ * Params: sessionId, quote? ("Ask about this": the input starts with the selected text, the user adds the question), question? (ask at once; "/btw <question>" in the composer or the Command menu), from? ('SC-22' adds a back button).
  * Entry points: composer + menu > Side question, typing "/btw <question>" in the composer, Command menu > Session > Side question.
  * Layout: title row (icon, "Side question", muted "/btw", Clear) > ONE scroller (earlier questions dimmed, the current question and its
  * state) > a pinned question row (input + Ask). States: empty (hint + three example questions), asking (working dots), answer (Markdown,
  * Copy as raw Markdown), error (cause + Retry), offline or read-only (reason, input disabled; earlier answers stay readable).
- * Keyboard: Enter asks, Esc closes; earlier rows are buttons. Complexity: O(exchanges) per redraw (at most 20).
+ * Keyboard: Enter asks, Esc closes; earlier rows are buttons. Complexity: O(exchanges) per redraw; none are dropped (DEC-150), the older ones sit behind "Show N older".
  */
 (function (Fam) {
   'use strict';
   const h = Fam.h;
 
   const SESSION_FILE_SCREEN = 'SC-31';
+  const QUOTE_PREFIX = 'About \u201c';
+  const QUOTE_SUFFIX = '\u201d: ';
   const COPIED = 'Answer copied';
   const COPY = Object.freeze({
     title: 'Side question',
@@ -65,14 +67,14 @@
     return h('div', { class: 'sc99__q' }, Fam.icon('comment', { size: 16 }), h('p', { class: 'sc99__qtext' }, Fam.text.safe(exchange.question)));
   }
 
-  function earlierRows(earlier, onPick) {
+  function earlierRows(earlier, onPick, olderShown, onShowOlder) {
     const newest = earlier.slice().reverse();
-    const shown = newest.slice(0, sq().SHOWN_EARLIER);
+    const shown = olderShown ? newest : newest.slice(0, sq().SHOWN_EARLIER);
     const older = newest.length - shown.length;
     return h('div', { class: 'sc99__earlier', role: 'group', aria: { label: 'Earlier side questions' } },
       shown.map((x) => h('button', { type: 'button', class: 'sc99__prev', on: { click: () => onPick(x.id) } },
         h('span', { class: 'sc99__prevq' }, oneLine(x.question)), h('span', { class: 'sc99__preva' }, x.status === 'answered' ? oneLine(x.answer) : (x.status === 'asking' ? 'Answering\u2026' : 'No answer')))),
-      older > 0 ? h('div', { class: 'sc99__older' }, older + ' older') : null);
+      older > 0 ? h('button', { type: 'button', class: 'sc99__older', on: { click: onShowOlder } }, 'Show ' + older + ' older') : null);
   }
 
   function render(ctx) {
@@ -82,6 +84,7 @@
       return;
     }
     let viewId = null;
+    let olderShown = false;
     const seen = new Map();
     const clear = Fam.ui.iconButton({ icon: 'clear-all', label: 'Clear side questions', size: 16, onClick: () => {
       const removed = sq().clear(sessionId);
@@ -95,7 +98,7 @@
 
     const input = h('input', {
       type: 'text', class: 'sc99__input', placeholder: COPY.placeholder, 'aria-label': COPY.title, autocomplete: 'off', spellcheck: 'false',
-      dataset: Fam.device.pointerFine() || Fam.shell.keyboardActive() ? { autofocus: '' } : { noAutofocus: '' },
+      dataset: Fam.device.pointerFine() || Fam.shell.keyboardActive() || ctx.params.quote ? { autofocus: '' } : { noAutofocus: '' },
     });
     const send = Fam.ui.iconButton({ icon: 'send', label: 'Ask', size: 16, onClick: () => submit(input.value) });
     const row = h('form', { class: 'sc99__ask', on: { submit: (e) => { e.preventDefault(); submit(input.value); } } }, input, send);
@@ -144,7 +147,7 @@
         const block = h('section', { class: 'sc99__current', tabindex: '-1', aria: { label: 'Current side question' } }, questionNode(current),
           stateNode(ctx, sessionId, current, { enabled: gate.ok, run: () => sq().retry(sessionId, current.id) }));
         const parts = [];
-        if (earlier.length) parts.push(earlierRows(earlier, (id) => { viewId = id; draw(); host.querySelector('.sc99__current').focus(); }));
+        if (earlier.length) parts.push(earlierRows(earlier, (id) => { viewId = id; draw(); host.querySelector('.sc99__current').focus(); }, olderShown, () => { olderShown = true; draw(); }));
         if (!gate.ok) parts.push(empty(gate));
         host.append(...parts, block);
         host.scrollTop = host.scrollHeight;
@@ -158,6 +161,13 @@
     ctx.subscribe('computers', draw);
     ctx.subscribe('ui.forceState', draw);
     draw();
+    const quoted = (ctx.params.quote || '').replace(/\s+/g, ' ').trim();
+    if (quoted) {
+      input.value = QUOTE_PREFIX + quoted + QUOTE_SUFFIX; // "Ask about this" (H-11): the selection leads, the user types the question after it
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(input.value.length, input.value.length);
+      syncControls();
+    }
     const initial = (ctx.params.question || '').trim();
     if (initial) submit(initial);
   }

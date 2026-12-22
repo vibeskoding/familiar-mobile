@@ -110,6 +110,8 @@
 
     const saved = Fam.store.get(uiPath('scroll', sessionId)) || { following: true, top: 0 };
     let following = saved.following;
+    let holding = false; // H-09: a row was just opened or closed; the tail does not pull the view away while it is held
+    let lastKey = null;
     let seen = 0;
     let count = 0;
     let lastSavedTop = saved.top;
@@ -153,7 +155,7 @@
     // DEC-151: the header stack and the dock float over this scroller; their overlap is its padding (kept to the frame of any resize).
     let sticky = null;
     const insets = chat().overlays.floatInsets(ctx, {
-      scroller, top: parts.top, dock: ctx.dock, pinned: () => following && ctx.isVisible(), toTail,
+      scroller, top: parts.top, dock: ctx.dock, pinned: () => following && !holding && ctx.isVisible(), toTail,
       onChange: () => { updateButtons(); parts.needs.refresh(); if (sticky) sticky.refresh(); },
     });
 
@@ -166,10 +168,35 @@
       view.el.hidden = Boolean(kind);
       view.sync(kind ? [] : list);
       if (sticky) sticky.refresh();
-      if (following && ctx.isVisible()) toTail();
-      else updateButtons();
+      const arrived = noteLastItem();
+      if (following && !holding && ctx.isVisible()) {
+        if (arrived && startsTallBlock(arrived)) { following = false; seen = count; updateButtons(); } else toTail();
+      } else updateButtons();
       parts.needs.refresh();
     }
+
+    // H-09: the last item of the list, when it is new since the previous sync (null otherwise).
+    function noteLastItem() {
+      const items = view.el.querySelectorAll(':scope > .fam-tx-item');
+      const li = items[items.length - 1];
+      const key = li ? li.dataset.key : null;
+      const fresh = lastKey !== null && key !== null && key !== lastKey;
+      lastKey = key;
+      return fresh ? li : null;
+    }
+
+    // H-09: a finished block taller than the visible band is read from its first line: the view stops at its top instead of jumping to its end.
+    function startsTallBlock(li) {
+      if (li.dataset.type === 'user') return false;
+      const band = chat().overlays.band(scroller);
+      const rect = li.getBoundingClientRect();
+      if (rect.height <= band.bottom - band.top) return false;
+      scroller.scrollTop += (rect.top - band.top) / Fam.device.scale();
+      return true;
+    }
+
+    // H-09: Send snaps to the end at once (so also under reduced motion) and follows the tail again.
+    function snapToEnd() { toTail(); }
 
     // A message-search hit (US-104.4): scroll to the entry, highlight it briefly and stop following the tail.
     let pendingJump = null;
@@ -244,7 +271,8 @@
     });
     ctx.body.prepend(sticky.el);
     sticky.refresh();
-    chat().quote.mount(ctx, { root: scroller.closest('.fam-screen'), scope: view.el, onQuote: (text) => parts.composer && parts.composer.insertQuote(text) });
+    chat().quote.mount(ctx, { root: scroller.closest('.fam-screen'), scope: view.el, onQuote: (text) => parts.composer && parts.composer.insertQuote(text),
+      onAsk: (text) => Fam.ui.open('SC-99', { sessionId, quote: text }) });
     chat().messageMenu.bindLongPress(ctx, view.el, (entryId, bubble) => {
       const entry = (Fam.store.get('transcripts.' + sessionId) || []).find((e) => e.id === entryId);
       if (entry) openMessageMenu(sessionId, entry, bubble, parts);
@@ -272,7 +300,8 @@
     if (ctx.onTapTop) ctx.onTapTop(stepUp);
     // A page is the visible band, not the scroller: the part under the bars is not read.
     const page = () => (scroller.clientHeight - insets.top() - insets.bottom()) * PAGE_FRACTION;
-    return { toTail, stepUp, scrollBy: (dir) => scroller.scrollBy({ top: dir * page() }) };
+    Fam.lib.sessions.scrollHold.mount(ctx, { scroller, root: view.el, onChange: (on) => { holding = on; if (!on) { following = atTail(); updateButtons(); } } });
+    return { toTail, snapToEnd, stepUp, scrollBy: (dir) => scroller.scrollBy({ top: dir * page() }) };
   }
 
   // ---- Banners ---------------------------------------------------------------------------------------------------
@@ -294,14 +323,15 @@
     return info ? info(computerId).writable : true;
   }
 
-  function mountComposer(ctx, session, watcher, host) {
+  function mountComposer(ctx, session, watcher, host, scroll) {
     const sessionId = session.id;
     const composer = chat().composer.mount(ctx, host, {
       sessionId,
       placeholder: 'Message ' + Fam.text.safe(Fam.path.basename(session.cwd || 'session')) + '\u2026',
       onSend: (text, meta) => {
+        if (!meta.fromQueue || meta.now) scroll.snapToEnd(); // H-09: a send from this phone shows the end; a held message that flushes later does not move the view
         if (meta.shell) return Fam.lib.system.shellMode.send(sessionId, text);
-        const id = chat().turns.send(sessionId, text, { offline: meta.offline });
+        const id = chat().turns.send(sessionId, text, { offline: meta.offline, now: meta.now });
         if (meta.digest) Fam.store.patchById('transcripts.' + sessionId, id, { digest: meta.digest }); // a queued digest tap keeps the revision it was bound to
         return id;
       },
@@ -402,11 +432,12 @@
     parts.top.append(ctx.appbar, ctx.subbar, parts.banners);
     el.prepend(parts.top);
     ctx.body.append(parts.state, parts.list, parts.activity, parts.scrollButtons.el);
-    ctx.dock.append(parts.cardDock, parts.needs.el, composerHost);
+    const approvals = Fam.lib.sessions && Fam.lib.sessions.approvals;
+    ctx.dock.append(parts.cardDock, parts.needs.el, ...(approvals ? [approvals.note(ctx, sessionId)] : []), composerHost);
     mountBanners(ctx, session, watcher, parts.banners);
     const scroll = mountTranscript(ctx, sessionId, parts);
     parts.watcher = watcher;
-    const composer = mountComposer(ctx, session, watcher, composerHost);
+    const composer = mountComposer(ctx, session, watcher, composerHost, scroll);
     parts.composer = composer;
     bindKeys(ctx, sessionId, scroll);
     dockActivityInTabletop(ctx, sessionId);

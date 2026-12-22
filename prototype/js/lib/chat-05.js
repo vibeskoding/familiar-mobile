@@ -12,7 +12,8 @@
  *         subtitle is hidden (it lives in the more menu under Details).
  *       More menu, in order: [Newer claude version (warning tone, only on version drift),] [Files on compact widths,] Changes, Recent output,
  *         Approval history, Bookmarks, Details, Add folder..., [Move to current project,] Move to folder..., Session actions.... A small
- *         warning dot sits on the more button while the drift item is there (no icon in the bar). Add folder is disabled with its reason when
+ *         warning dot sits on the more button while the drift item is there, and while approvals are not watched (H-01: Details > Approvals
+ *         says why; no icon in the bar). Add folder is disabled with its reason when
  *         the session is not live here; the two Move items are the session menu's own (same names, same rules).
  *       menuItems: optional function returning the screen's own more-menu items (SC-16 keeps Paste, Page up, Page down and the text
  *         size there, not in the key row). They come first, then a rule.
@@ -161,13 +162,23 @@
     return h('ul', { class: 'chat05-folders' }, folders.all.map((path, i) => h('li', null, Fam.text.safe(path), i === 0 ? null : h('span', { class: 'chat05-folders__tag' }, ' added'))));
   }
 
+  // H-01: the "Approvals" row (watching, not watching with "Set up approvals", or not checked yet) sits after State.
+  function approvalsRow(sessionId, onSetUp) {
+    const approvals = Fam.lib.sessions && Fam.lib.sessions.approvals;
+    return approvals ? approvals.detailRow(sessionId, { onSetUp }) : null;
+  }
+
   function openDetails(sessionId) {
     const session = sessionOf(sessionId);
     if (!session) return;
-    const list = h('dl', { class: 'chat05-details' }, detailRows(session).map(([term, value]) => [
+    let handle = null;
+    const rows = detailRows(session);
+    const row = approvalsRow(sessionId, () => handle && handle.close());
+    if (row) rows.splice(rows.findIndex(([term]) => term === 'State') + 1, 0, row);
+    const list = h('dl', { class: 'chat05-details' }, rows.map(([term, value]) => [
       h('dt', null, term), h('dd', null, typeof value === 'string' ? Fam.text.safe(value) : value),
     ]));
-    Fam.ui.dialog({ title: DETAILS_LABEL, body: list, actions: [{ label: 'Close', variant: 'filled', autofocus: true }] });
+    handle = Fam.ui.dialog({ title: DETAILS_LABEL, body: list, actions: [{ label: 'Close', variant: 'filled', autofocus: true }] });
   }
 
   // The session menu's own Move items (same labels, rules and reasons as the list's long-press menu; they hide when they do not apply).
@@ -195,7 +206,10 @@
     const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label: MORE_LABEL, size: BAR_ICON_PX, onClick: () => openMoreMenu(sessionId, more, narrow, menuItems && menuItems()) });
     more.classList.add('chat05-toggle');
     more.dataset.view = 'more';
-    if (driftOf(sessionId)) more.dataset.attention = 'true';
+    const approvals = Fam.lib.sessions && Fam.lib.sessions.approvals;
+    const unwatched = Boolean(approvals && approvals.warns(sessionId));
+    if (driftOf(sessionId) || unwatched) more.dataset.attention = 'true';
+    if (unwatched) more.setAttribute('aria-description', 'Approvals are not being watched on this computer. Open Details.');
     return more;
   }
   // Pane header (the chat is beside it and has its own more menu): one overflow that holds only the pane screen's own items.

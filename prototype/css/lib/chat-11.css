@@ -1,7 +1,13 @@
 /* chat-11: floating Quote chip (owner b09-chat-screen). Tokens only; radius is the 4 px token. */
 .chat11-quote {
   position: absolute; z-index: var(--fam-z-sheet); display: inline-flex; align-items: center; gap: var(--fam-space-1);
-  height: 2rem; padding: 0 var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm);
-  background: var(--fam-surface); color: var(--fam-fg); box-shadow: var(--fam-elevation-2); font: inherit; font-size: var(--fam-text-md); cursor: pointer;
+  max-width: 100%; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm);
+  background: var(--fam-surface); color: var(--fam-fg); box-shadow: var(--fam-elevation-2); font: inherit; font-size: var(--fam-text-md);
+}
+/* H-11: three text actions, each at least 44 dp tall (the hit area, not the look); they wrap on a narrow phone. */
+.chat11-quote { flex-wrap: wrap; }
+.chat11-quote__act {
+  display: inline-flex; align-items: center; gap: var(--fam-space-1); min-height: 2.75rem; padding: 0 var(--fam-space-3);
+  border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
 .chat11-quote[hidden] { display: none; }

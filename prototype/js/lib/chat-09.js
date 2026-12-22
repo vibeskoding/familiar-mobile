@@ -3,7 +3,8 @@
  * Everything runs on the simulated clock and writes only to the store, so it survives screen changes and is
  * cancelled by app reset.
  *
- *   turns.send(sessionId, text, {offline})   append the user bubble (Sending, or "Will send when connected"), deliver
+ *   turns.send(sessionId, text, {offline, now})   append the user bubble (Sending, or "Will send when connected"), deliver (now: a queued
+ *                                            message sent at once while a turn works, no second turn)
  *                                            it, then run the reply. Returns the entry id.
  *   turns.run(sessionId, steps, {schedule})  run a declarative timeline; steps: [{at, activity?, append?: entry[],
  *                                            patch?: [{id, ...partial}], end?: true}]. `schedule(ms, fn)` defaults to a
@@ -46,7 +47,7 @@
   const SUMMARY_LINE_MAX = 90;
   const SUMMARY_FILES = 3;
   const ATTACHED_TEXT = 'Attached from this phone';
-  const STOPPED_TEXT = 'You stopped this turn';
+  const STOPPED_TEXT = 'You stopped this turn.';
   const SIMULATED_REPLY = 'This is a simulated reply. The prototype is not connected to any agent, so nothing ran on the computer.';
 
   const active = new Map();
@@ -212,6 +213,14 @@
     });
   }
 
+  // "Send now" (H-06) while a turn works: the message reaches the session at once and the running turn goes on and reads it at its next step;
+  // no second turn starts. A very large one still goes in chunks (deliver).
+  function deliverNow(sessionId, entryId) {
+    const entry = entryOf(sessionId, entryId);
+    if (entry && utf8Length(String(entry.text || '')) > PROGRESS_FROM_BYTES) { deliver(sessionId, entryId); return; }
+    Fam.clock.after(SENT_DELAY_MS, () => patchEntry(sessionId, entryId, { send: 'sent' }));
+  }
+
   // Typed "/compact": the bubble is sent, then the compaction turn runs instead of a reply.
   function deliverCommand(sessionId, entryId) {
     Fam.clock.after(SENT_DELAY_MS, () => {
@@ -239,6 +248,7 @@
     const offline = Boolean(opts && opts.offline);
     const id = append(sessionId, { type: 'user', text, send: offline ? 'queued-offline' : 'sending' });
     attachNote(sessionId);
+    if (!offline && opts && opts.now && isBusy(sessionId)) { deliverNow(sessionId, id); return id; }
     if (!offline && COMPACT_COMMAND.test(text.trim())) { deliverCommand(sessionId, id); return id; }
     if (!offline) { deliver(sessionId, id); return id; }
     whenConnected(sessionOf(sessionId).computerId, () => {

@@ -11,7 +11,7 @@
 }
 [data-screen="SC-15"] > .fam-body {
   position: absolute; inset: 0; z-index: 0; margin-inline: auto; box-sizing: border-box;
-  padding-block: var(--sc15-top-h, 0px) var(--sc15-bottom-h, 0px);
+  padding-block: var(--sc15-top-h, 0px) calc(var(--sc15-bottom-h, 0px) + var(--sc15-hold-pad, 0px));
   scroll-padding-block: var(--sc15-top-h, 0px) var(--sc15-bottom-h, 0px);
 }
 [data-screen="SC-15"] > .sc15-top {
@@ -72,3 +72,16 @@
 [data-screen="SC-15"] .sc15-list:has(+ .chat08-activity:not([hidden])) { padding-bottom: 0; }
 [data-screen="SC-15"] .sc15-list:has(+ .chat08-activity:not([hidden])) .fam-tx-list { padding-bottom: var(--fam-space-1); }
 [data-screen="SC-15"] .fam-tx-undo:focus:not(:focus-visible) { outline: none; }
+
+/* H-08 dock ceiling: the cards, the task and status rows, the queue and the box together take at most 60 % of the window height, so the transcript
+   keeps at least 40 % (a landscape phone, the on-screen keyboard). The part above the box scrolls inside itself; the box never shrinks. Not in
+   tabletop, where the dock is the fixed lower half. */
+.fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] > .fam-dock {
+  display: flex; flex-direction: column; max-height: 60%; overflow: hidden;
+}
+.fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] > .fam-dock > * { flex: none; min-height: 0; }
+.fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] > .fam-dock > .sc15-card-dock { flex: 0 1 auto; overflow-y: auto; }
+.fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] > .fam-dock > .sc15-composer { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] .sc15-composer > .chat02 { flex: 1 1 auto; min-height: 0; }
+.fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] .chat02-queue { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] .chat02-box { flex: none; }
