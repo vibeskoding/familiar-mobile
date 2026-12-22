@@ -24,7 +24,7 @@ EPICS = {
     "E-04": ("M1", "US-010:M US-011:L US-012:S", "TE-20:M TE-23:S"),
     "E-15": ("M1", "US-071:M US-072:S", "TE-46:M TE-49:M"),
     "E-05": ("M1", "US-013:L US-014:M US-015:M US-016:M", "TE-24:L TE-25:M TE-26:M TE-29:M"),
-    "E-06": ("M1", "US-017:L US-018:M US-019:S", "TE-30:M"),
+    "E-06": ("M1", "US-017:L US-018:M US-019:S US-195:M", "TE-30:M"),
     "E-11": ("M1", "US-044:M US-045:M US-046:S US-047:S", ""),
     "E-07": ("M1", "US-020:L US-021:M US-022:L US-023:M US-024:L US-134:L US-140:M", "TE-33:L TE-35:M"),
     "E-10": ("M1", "US-041:L US-042:M US-043:M", "TE-38:M TE-40:S"),
@@ -49,7 +49,7 @@ EPICS = {
                    "US-166:S US-167:M US-168:S US-169:S US-170:M US-171:S US-172:S US-173:S US-174:M US-175:S US-176:M "
                    "US-177:M US-178:L US-179:S US-180:M US-181:M US-182:S "
                    "US-183:S US-184:M US-185:S US-186:S US-187:S "
-                   "US-188:M US-189:S US-190:M US-191:M US-192:M US-193:S US-194:M", ""),
+                   "US-188:M US-189:S US-190:M US-191:M US-192:M US-193:S US-194:M US-196:M US-197:S", ""),
     "E-27": ("M3", "US-107:M US-108:S US-109:S US-110:M", "TE-98:S TE-100:M"),
     "E-28": ("M3", "", "TE-102:S TE-103:S TE-104:M TE-138:S TE-153:S"),
     "E-26": ("M3", "US-105:M US-106:M", ""),

@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-163; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-167; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -455,7 +455,7 @@ who needs me.
 Out of scope: several computers in one list (US-100, M2); search, filters and Group by Project (US-095, US-096, M2);
 archiving (US-094, M2).
 - US-017.1 Given `agents --json` plus transcripts, then each row shows title, project alias or folder, computer monogram,
-  state word + shape + colour, relative last activity (tabular numerals) and one line of "waiting for" or current
+  state word + status icon (US-195), relative last activity (tabular numerals) and one line of "waiting for" or current
   activity ("Bash npm test"), plus "· N agents" while agents run (DEC-78). A background session carries one muted `layers` icon on
   its title line (accessible name "Background session"; no letter badge, DEC-99), and a session in bypass shows `lock_open` + "Bypass" on line 2 and in its accessible name (DEC-73).
 - US-017.2 Given each raw host state and Familiar state, then the row word, shape and notification channel are as in the
@@ -465,29 +465,23 @@ archiving (US-094, M2).
 
   | Input (raw `agents --json` state or Familiar state) | Familiar state | Word | Shape | Colour family | Notification channel (US-055) |
   |---|---|---|---|---|---|
-  | open in a Visual Studio Code panel | panel | In Visual Studio Code | dot, or ring by the ring rule | blue | none |
-  | `blocked` (any `waitingFor`) | waiting | Needs you | dot, or ring by the ring rule | orange (DEC-77) | Needs you |
-  | `working` | working | Working | spinner | blue | none |
-  | `done` | done | Done | dot, or ring by the ring rule | green | Finished |
-  | `failed` | stopped | Stopped or failed | dot, or ring by the ring rule | red | Failed or stopped |
-  | `stopped` | stopped | Stopped or failed | dot, or ring by the ring rule | red | Failed or stopped |
-  | saved conversation, no job | saved | Saved | dot, or ring by the ring rule | foreground | none |
-  | interrupted | interrupted | Interrupted | dot, or ring by the ring rule | foreground | none |
-  | rewound | rewound | Rewound | dot, or ring by the ring rule | grey | none |
-  | unknown `new-thing` with a pid | working | Working | spinner | blue | none |
-  | unknown `new-thing` without a pid | stopped | Stopped or failed | dot, or ring by the ring rule | red | none |
+  | open in a Visual Studio Code panel | panel | In Visual Studio Code | DEC-165 (US-195) | by what its process does | none |
+  | `blocked` (any `waitingFor`) | waiting | Needs you | DEC-165 | input yellow | Needs you |
+  | `working` | working | Working | turning arc | running orange | none |
+  | `done` | done | Done | DEC-165 | done green | Finished |
+  | `failed` | stopped | Stopped or failed | DEC-165 | killed red | Failed or stopped |
+  | `stopped` | stopped | Stopped or failed | DEC-165 | killed red | Failed or stopped |
+  | saved conversation, no job | saved | Saved | DEC-165 | idle purple | none |
+  | interrupted | interrupted | Interrupted | DEC-165 | idle purple | none |
+  | rewound | rewound | Rewound | DEC-165 | archived grey | none |
+  | unknown `new-thing` with a pid | working | Working | turning arc | running orange | none |
+  | unknown `new-thing` without a pid | stopped | Stopped or failed | DEC-165 | killed red | none |
 
-  Shape and colour family come from `familiar-vscode/src/core/model.js:16-30`: `circle-filled` = dot, `loading~spin` =
-  spinner, `circle-outline` = ring. Colours are `charts.blue`, `charts.green`, `familiar.failed` (bright red),
-  `foreground` and `disabledForeground` (grey), as in familiar-vscode 0.1.7 (DEC-88); waiting is the phone's own orange
-  (light `#E86A00` with the 1 dp state outline, dark `#FF9A1F`; text token light `#B54B00`) instead of the extension's
-  `terminal.ansiBrightYellow`, and relation colours (purple, orange) are not used on the phone (DEC-77). Ring rule: a dot becomes a ring when the
-  session has no process (no pid) and is a background session or has an end state (`model.js:65-67`); the spinner never
-  becomes a ring. The phone draws each family from its own token set (UX-82).
-- US-017.2b Given each row of the table above, rendered in light and dark themes, then the row's state indicator has
-  this shape: spinner for working; otherwise a ring when the ring rule holds, else a dot. Its colour comes from the
-  table's colour family. Cases (C): one per row, plus a no-pid background `done` session, which expects a green ring, and
-  a live `done` session (with a pid), which expects a green dot.
+  The state keys come from `familiar-vscode` (`src/core/model.js`). The icon is the familiar-vscode status matrix (DEC-165, US-195): its colour is the status
+  and its shape is the folder's place and the fork; the ring rule of 0.1.7 and the phone's orange for "Needs you" (DEC-77) are superseded. Relation
+  colours stay unused. The phone draws each status from its own token set (UX-82).
+- US-017.2b Given each row of the table above, rendered in light and dark themes, then the row's icon has the status colour of the table and the shape of
+  US-195.2; a working row has the turning arc (C: one case per row).
 
 - US-017.3 Given sessions in several states, then the list shows the sections Needs you (oldest wait first), Working and
   Recent (every other non-archived state, by last activity, newest first), each with its icon (`notifications`, `sync`,
@@ -500,7 +494,7 @@ archiving (US-094, M2).
   Refresh, Computers, Settings, each item present once its story ships); from 840 dp the sidebar header is 48 dp plus a
   36 dp search row (DEC-75, DEC-85; C: chrome height ≤ 48 dp at 360 dp, ≤ 84 dp at 840 dp).
 - US-017.7 Given a Needs-you row, then a tap opens the session at its pending card. The row has no Review button, no tint
-  and no left bar; the orange dot, the state word and the section carry the meaning (DEC-77; TN: no row background).
+  and no left bar; the yellow icon, the state word and the section carry the meaning (DEC-165; TN: no row background).
 - US-017.8 Given New session, then it is one "+" icon button in the header at every size (the 48 dp home header below
   840 dp, the sidebar header from 840 dp), and there is no floating action button; exactly one New-session entry point
   per layout (DEC-96; US-030; TN: no FAB at 360 dp).
@@ -1988,8 +1982,8 @@ Out of scope: sharing groups with Visual Studio Code (US-122, Later).
 - US-096.1 Given Group (a Status | Project segmented row in the ⋮ View menu), then Status (default) shows the sections
   of US-017.3, and Project shows one collapsible group per project folder (the familiar-vscode Projects view; the
   current project uses `root-folder`), each sorted by state then age, with its own ⋯ menu (New session here, Open
-  folder…, and the batch actions of US-142.2). Archived stays one collapsed group at the bottom. Both groupings use state
-  colours only (DEC-77). Group headers are sticky (DEC-85).
+  folder…, and the batch actions of US-142.2). Archived stays one collapsed group at the bottom. Both groupings use the status
+  icon (DEC-165); relation colours are not used. Group headers are sticky (DEC-85).
 - US-096.2 Given "Groups…", then custom groups (`layers` icon) can be created, renamed and deleted; deleting one moves its
   sessions back to ungrouped (no confirmation; the snackbar "Group deleted. Its n sessions are now ungrouped." offers
   Undo). Until the owner decides how custom groups show, they appear as extra groups in Project grouping with the
@@ -2656,9 +2650,8 @@ M2 | M | UX-37, AR-05, DEC-90 | — | US-027, US-024, SPK-43 | U, I, C
 As the owner, I want to see how full the context window is and compact it, so that a long session never stalls by
 surprise.
 Out of scope: choosing the auto-compaction threshold (the CLI's own).
-- US-145.1 Given token counts from the SPK-43 source, then a 16 px ring in the composer footer fills with used ÷ limit:
-  neutral below 80 %, orange from 80 %, red from 95 % (limits: 79 % neutral, 80 % orange, 94 % orange, 95 % red);
-  accessible name "{pct}% of context used" (shared wording, DEC-145; the number follows the locale). Without counts the ring is hidden (TN).
+- US-145.1 Given token counts from the SPK-43 source, then the composer footer shows the context share as the pie of US-197;
+  accessible name "{pct}% of context used" (shared wording, DEC-145; the number follows the locale). Without counts it is hidden (TN).
 - US-145.2 Given a tap on the ring, then a small popover shows "{pct}% of context used · used of limit tokens", a thin bar,
   the CLI's auto-compact window for the session's model (read from the CLI, not a fixed 95 %; DEC-135) and "Compact
   now"; the command menu row "Compact conversation" shows the same value.
@@ -2823,7 +2816,7 @@ Out of scope: undoing a rewind forward (the CLI cannot, DEC-136).
 M2 | S | VS Code parity G-07 (P2-079), UX-37 | — | US-145 | U, C
 As the owner, I want the context ring to appear once the window is filling, so that the footer keeps its room for
 things I use all the time.
-- US-161.1 Given the setting "Show context use from" (0 to 90 %, default 50 %, 0 = always; PP-22), then the ring is hidden
+- US-161.1 Given the setting "Show context use from" (0 to 90 %, default 0 % = at every level, DEC-167; PP-22), then the ring is hidden
   below the value and shown at or above it (U: 49 % and 50 % at 50; 0 % at 0).
 - US-161.2 Given a tap on the ring, then SC-88 shows the figure line and "Compact conversation", disabled with its reason
   while the session works or is read-only. The ring colours stay as in US-145.1. The command menu's "Compact
@@ -3336,9 +3329,9 @@ Out of scope: answering any prompt from the phone (pending the owner, DEC-162); 
 ### US-193 See the git branch of a session
 M2 | S | VS Code parity H-14 (R-30, `feat/header-dir-git`), DEC-159, P7 | — | US-055, US-155, TE-200 | C
 As the owner, I want to see which branch a session works on, so that I do not mix up two sessions of one project.
-Out of scope: the pull-request chip (it needs `gh` on the computer); switching branches.
-- US-193.1 Given a session in a git repository whose branch is known, then Session ⋮ › Details has a **Branch** row after Folder, and from 600 dp the subtitle adds " · {branch}" (C at 599 and 600 dp).
-- US-193.2 Given a folder that is not a repository, a detached head or an unknown branch, then no Branch row and no subtitle part show, and the words "null" and "undefined" appear nowhere (TN).
+Out of scope: the pull-request tag (US-196); switching branches.
+- US-193.1 Given a session in a git repository whose branch is known, then Session ⋮ › Details has a **Branch** row after Folder, and the line under the title shows it at every width (US-196, DEC-166).
+- US-193.2 Given a folder that is not a repository, a detached head or an unknown branch, then no Branch row and no branch tag show, and the words "null" and "undefined" appear nowhere (TN).
 - CAC: A11Y, COMPACT, TEXT.
 
 ### US-194 See held messages at the end of the chat and have them sent by themselves
@@ -3355,6 +3348,48 @@ Out of scope: a starting state for new sessions on screen; holding a message acr
   notification marks nothing).
 - US-194.5 Given any number of held messages of any size (DEC-150), then none is refused and the dock keeps its height (C with 12).
 - CAC: A11Y, ADAPTIVE, STATES, TEXT.
+
+### US-195 See a session's state and place in one status icon
+M1 | M | VS Code parity status matrix (familiar-vscode `docs/status-icons.md`, owner decision 2026-12-22), DEC-165, P7 | — | US-017, TE-31, TE-202 | U, C
+As the owner, I want one icon that says what a session is doing and where it lives, so that I read the list the same way on the phone as in Visual Studio Code.
+Out of scope: a session status in the decision digest (it shows none); the tab-title dot (a phone has no editor tabs).
+- US-195.1 Given a session, then its icon's colour is its status: idle purple (saved, interrupted, or a live process with nothing pending), working orange, needs
+  you yellow, done green, stopped or failed red, archived grey (archived or superseded). A session that needs you stays yellow when archived (U: truth table;
+  TN: an unfinished turn of a live process that has not reported idle is not red).
+- US-195.2 Given the current project of the session's computer, then the shape is a disc for that folder, a ring with its lower left half filled for a folder
+  below it, and a hollow ring for anything else (a parent folder and no current project included); a forked conversation adds a diagonal gap or two breaks;
+  working is one turning arc for every place, still under reduced motion (U, C: all 36 cells; TN: "/w-old" is not inside "/w").
+- US-195.3 Given any icon, then it has the accessible name "<status>[, <state word>], <place>[, forked]" and the same tooltip, and the list still shows the
+  state word or its section header, so colour and shape are never the only carriers (C).
+- US-195.4 Given light and dark themes, then each colour is at least 3:1 against every surface it sits on and none is blue (C).
+- US-195.5 Given the session header, the Agents panel, the Needs you section and a waiting card, then they use the same colours and icons (C).
+- CAC: A11Y, TEXT.
+
+### US-196 See the folder, worktree, branch, changes and pull request under the title
+M2 | M | VS Code parity F-082, F-083 (`fix/header-groups`), DEC-166, P7 | SR-17 | US-193, US-155, TE-203 | U, I, C
+As the owner, I want to see where a session works and what it changed without opening anything, so that I do not send to the wrong branch.
+Out of scope: switching branches; tags that act on a tap (reveal the folder, copy the branch); opening the pull request (the web-link sheet of a later batch).
+- US-196.1 Given a session, then one line under the title, at every width, shows in order: folder, "wtree" (a linked worktree only), branch, "+N −M" of the
+  session's own edits (opens Changes) and the pull request "#n" with a glyph and colour for its status (open, draft, review required, approved, changes
+  requested, merged, closed) and the status words in its name (C: 7 of 7).
+- US-196.2 Given a folder that is not a repository, an unknown branch, no `gh`, an untrusted folder or no pull request, then no branch, worktree or pull request
+  tag shows and nothing reads "null" (TN).
+- US-196.3 Given too little width, then the pull request goes first, then "wtree", then the branch keeps its glyph; the folder is cut and the diff stays; the
+  bar stays 48 dp (C at 320 and 360 dp).
+- US-196.4 Given the header of familiar-vscode, then the app bar keeps Terminal, Files and ⋮ only, ⋮ holds Decisions, Bookmarks, Approval history and New
+  session here, and no context figure shows in the header (C).
+- US-196.5 Given text at 200 %, then the line is hidden, Details lists Worktree, Branch and Pull request, and the Changes row carries the counts (C).
+- CAC: A11Y, ADAPTIVE, TEXT.
+
+### US-197 See the context share as a pie at every level
+M2 | S | VS Code parity FC-CMP-07 and FC-CMP-14 (`fix/context-pie`), DEC-167, P7 | — | US-145, US-161 | U, C
+As the owner, I want to read the context share at a glance, from the first turn on, so that I never wonder whether it is filling.
+- US-197.1 Given token counts, then the footer shows a 16 px pie at every level: a 2 px purple ring (`#8B6CF0` dark, `#6A45D9` light) and the same purple at
+  40 % clockwise from 12 o'clock; orange from 80 %, red from 95 % (U, C: 0, 1, 79, 80, 94, 95, 100).
+- US-197.2 Given a value between 0 and 100 %, then the drawn wedge stays within 4 to 96 %; 0 % draws no wedge and 100 % a full one; the name and the popover
+  give the exact figure (TN).
+- US-197.3 Given light and dark themes, then ring and wedge colour are at least 3:1 against the composer (C).
+- CAC: A11Y.
 
 ## E-24 Prompt attachments (M3)
 
@@ -3634,10 +3669,10 @@ Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-e
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
-- M1, 80 stories = 21 S, 42 M, 17 L ≈ 88.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22);
-- M2, 89 stories = 30 S, 55 M, 4 L ≈ 76.0 d mid (recounted from `tools/sizes.py` on 2026-12-22) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M1, 81 stories = 21 S, 43 M, 17 L ≈ 89.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23);
+- M2, 91 stories = 31 S, 56 M, 4 L ≈ 77.4 d mid (recounted from `tools/sizes.py` on 2026-12-22) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
-  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164), sizes not yet verified by the tech lead, IS-06);
+  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167), sizes not yet verified by the tech lead, IS-06);
 - M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).

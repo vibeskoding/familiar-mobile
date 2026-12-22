@@ -100,8 +100,8 @@ people with no computer that stays on; team admins who want central management; 
 main product.** Familiar for Visual Studio Code is its companion on the computer: it shares the session model and state
 words (P7) and is where a session started at the desk lives. There is no separate shared-library or web product; shared
 Kotlin code lives inside `familiar-mobile`. The parity baseline is `familiar-vscode` 0.1.7 (DEC-88); the phone keeps its session
-menu, states and shapes, with recorded deliberate differences (one Sessions list instead of separate views, orange for
-"Needs you", no folder-relation colours) (DEC-69, DEC-77).
+menu, states and status icons (DEC-165), with recorded deliberate differences (one Sessions list instead of separate views,
+no folder-relation colours) (DEC-69, DEC-165).
 
 **The phone is a remote (owner decision, 2026-12-21, DEC-73).** It offers what the session itself allows and adds
 no restriction of its own on the session's settings: "it depends on the session; mobile is the remote version, so no
@@ -142,7 +142,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | P4 | Your own computer, your own `claude` | No login UI; the host-command audit shows no credential path touched (SR-19, QA-11) | PM-13, PM-14, LC-26 |
 | P5 | Never lose work | 20 abrupt disconnects during working sessions: 0 lost, 0 new session ids (R2); disconnect = detach | PM-15 |
 | P6 | Terminal is the 100 % fallback | Every state the chat cannot handle shows "Open in Terminal" | PM-16, UX-56 |
-| P7 | One mental model with Familiar for Visual Studio Code | Same 8 state keys and the same state mapping as `familiar-vscode` (`src/core/model.js:20-50`, checked in the shared state corpus, TE-08). Same colour family per state, except one deliberate difference: waiting ("Needs you") is orange on the phone, and folder-relation colours are not used (DEC-77). Same shape rule (a full dot while the process runs, a ring once it stopped). Labels are per surface: the phone says "Needs you" and "In Visual Studio Code" where the extension says "Needs input" and "In chat panel" (DEC-68, agreed with ux-aspects) | PM-17, UX-31 |
+| P7 | One mental model with Familiar for Visual Studio Code | Same 8 state keys and the same state mapping as `familiar-vscode` (`src/core/model.js:20-50`, checked in the shared state corpus, TE-08). Same status icon matrix: colour is the status, shape is the folder's place and the fork, with the phone's current project standing for the open folders (DEC-165); folder-relation colours are not used. Labels are per surface: the phone says "Needs you" and "In Visual Studio Code" where the extension says "Needs input" and "In chat panel" (DEC-68, agreed with ux-aspects) | PM-17, UX-31 |
 | P8 | Honest about preview dependencies | A CLI outside the tested range shows the version warning (the first row of the session's ⋮ menu, with a dot on the ⋮ button, that opens the tested range and "Open Terminal"; no banner and no icon in the app bar, DEC-138); the terminal still works | PM-18, PM-53, UX-88 |
 | P9 | A human sees exactly what the phone asks them to approve | Cards show the full verbatim input and need a biometric for every approval; notifications cannot approve. The mode menu offers exactly the session's own permission modes, bypass only when the session allows it; switching to Edit freely, Auto or Bypass takes one confirmation that names the effect and no biometric. In bypass no cards appear, by the session's own setting; the owner accepted that risk (DEC-73) | PM-19, SEC-14..16, SEC-23 |
 | P10 | Nothing leaves the app silently | Files leave only through "Save a copy" (system picker); no implicit share or open-with intent, except the one text share of DEC-116 (public key line and install command, as `text/plain`) | DEC-14, DEC-116 |
@@ -221,9 +221,9 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 | Milestone | Outcome | Forecast | Range (fast to slow) |
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
-| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-05 | 2027-04-05 to 2027-11-15 |
-| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-10-15 | 2027-05-26 to 2028-05-15 |
-| M3 | Public Android beta | 2027-11-19 | 2027-06-16 to 2028-07-06 |
+| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-06 | 2027-04-05 to 2027-11-17 |
+| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-10-19 | 2027-05-26 to 2028-05-18 |
+| M3 | Public Android beta | 2027-11-23 | 2027-06-17 to 2028-07-11 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met
