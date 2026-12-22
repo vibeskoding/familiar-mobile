@@ -121,3 +121,21 @@ intact even when it starts with `-`, and a 300-character name is accepted (the C
 - The cases that asserted the cap, the cut and the refusal are replaced (`cleanName/length-*`, `newSessionArgs/name-dash-is-kept`, ...).
   familiar-vscode's own functions still cap and refuse, so the `vsc` adapter fails those cases until it adopts the rule.
 - Mobile UI follows separately: no length validation on rename; the display may truncate.
+
+## Decision digest (2026-12-22)
+familiar-vscode and mobile run the same cases for the decision digest (`FORMAT.md`, "Decision digest"): three suites, `digestBlock` (a reply to its
+blocks and numbered list), `digestParse` (the JSON text of one block to items or "not a digest") and `digestRows` (replies and prompts in, the rows
+out). The three familiar-vscode fixtures (`feat/digest-core` b1ea243) are converted with their names as descriptions; new cases cover the
+reviewer's list (duplicate keys, `7.0` and `1e1`, Unicode white space, fences in lists and quotes, the whole `Default_Ignorable_Code_Point`
+class, heuristic duplicates, the `@` mention rule).
+- **Duplicate member names reject the whole block** (`invalid`), where `JSON.parse` keeps the last. Options: keep the last (what familiar-vscode
+  does), keep the first, reject. **Chosen: reject**, because any other choice lets a reply show a reviewer one value and the app another;
+  it costs one converted fixture (`duplicate JSON object key`) that changes from "last wins" to `invalid`, and a small strict reader in each client.
+- **Routing is pinned as data**: each question row has `draft[]` (`needsReview` in familiar-vscode): a label over 200 code units, with a line feed,
+  an `@` mention token, `[Image #n]`, or a leading `/` or `!` goes to the composer, never sent at once.
+- `rev` (the id of a revision) is client-local and not pinned; no size cap is pinned (owner rule); the 256 nesting limit is.
+- Kotlin: `shared-core` `core.digest` (commonMain, no JVM import), with its own strict JSON reader: the scanner in `adapter-claudecode` is
+  `internal`, only validates and builds no tree, and `shared-core` may not depend on the adapter. Unicode properties come from generated tables
+  (`conformance/tools/unicode-tables.js`), not from the platform, so the three runtimes agree. Linear time, O(depth) stack.
+- The `vsc` adapter marks the three suites **pending** until familiar-vscode maps them (`FAMILIAR_VSC_DIGEST` runs them).
+

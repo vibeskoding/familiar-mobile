@@ -5,6 +5,9 @@ Golden corpus shared by Familiar for Mobile and familiar-vscode (DEC-65). Seeded
 `moveToBackgroundArgs`, `renameArgs`), `attachIdFrom`, `cleanName` and `stateOf`, including the raw `failed` and
 `blocked` states and values observed on the real CLI in SPK-12. `cacheClock` (the prompt-cache clock) comes from the
 familiar-vscode spike SPK-cache, and `shellRecord` (the CLI's `!` shell-mode records) from its spike panel-e4.
+The decision digest (`digestParse`, `digestBlock`, `digestRows`: a reply's `familiar-digest` block or numbered "Decided for you" list to
+one-click rows) comes from familiar-vscode's `feat/digest-core` (spec, code and three fixtures, converted) plus the cases its review asked for.
+
 
 | Part | Where |
 |---|---|
@@ -12,13 +15,14 @@ familiar-vscode spike SPK-cache, and `shellRecord` (the CLI's `!` shell-mode rec
 | Cases and fixtures | `cases/`, `fixtures/` |
 | Manifest for the pinned copy in familiar-vscode | `MANIFEST.json` |
 | Node runner, loader, manifest tool, mutation self-checks | `runners/node/` |
-| Reference implementation | `reference/model.js` |
+| Reference implementation | `reference/model.js` (re-exports `cacheClock.js`, `shellRecord.js`, `digest.js`) |
 
 ```
 node --test "conformance/runners/node/**/*.test.js"
 ```
 
-Needs Node 22 or newer and no package install.
+Needs Node 22 or newer and no package install. `node conformance/tools/unicode-tables.js` regenerates the Unicode tables of the Kotlin digest port
+(`shared-core` `core/digest/UnicodeTables.kt`) from the Unicode data of the Node that runs it.
 
 The Kotlin runner lives in the Gradle module `adapter-claudecode` (`src/commonTest/.../conformance/`; the folder and SHA-256
 binding is `src/jvmTest/`), because it needs both `shared-core` and the adapter. It loads every case, checks `MANIFEST.json`,

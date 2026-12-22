@@ -15,6 +15,20 @@ if (process.env.FAMILIAR_VSC_CACHE_CLOCK) Object.assign(adapter, { cacheClock: r
 // that exports `shellRecord(content)`. Until one of them provides it, that area is marked pending (skipped with the reason),
 // not failed; once the function exists the suite runs and must pass.
 if (process.env.FAMILIAR_VSC_SHELL_RECORD) Object.assign(adapter, { shellRecord: require(path.resolve(process.env.FAMILIAR_VSC_SHELL_RECORD)).shellRecord });
-adapter.pending = { shellRecord: 'familiar-vscode has not mapped the shell-mode records yet (set FAMILIAR_VSC_SHELL_RECORD to a module exporting shellRecord)' };
+
+// familiar-vscode has not mapped the decision digest to the three corpus functions yet (its validateBlock, parseMessage and
+// DigestIndex differ in shape and, for duplicate member names, in behaviour): FAMILIAR_VSC_DIGEST optionally points at a module
+// that exports `digestParse(text)`, `digestBlock(text)` and `digestRows(events)`. Until it does, the area is pending.
+if (process.env.FAMILIAR_VSC_DIGEST) {
+  const digest = require(path.resolve(process.env.FAMILIAR_VSC_DIGEST));
+  Object.assign(adapter, { digestParse: digest.digestParse, digestBlock: digest.digestBlock, digestRows: digest.digestRows });
+}
+const DIGEST_PENDING = 'familiar-vscode has not mapped the decision digest yet (set FAMILIAR_VSC_DIGEST to a module exporting digestParse, digestBlock and digestRows)';
+adapter.pending = {
+  shellRecord: 'familiar-vscode has not mapped the shell-mode records yet (set FAMILIAR_VSC_SHELL_RECORD to a module exporting shellRecord)',
+  digestParse: DIGEST_PENDING,
+  digestBlock: DIGEST_PENDING,
+  digestRows: DIGEST_PENDING,
+};
 
 module.exports = adapter;
