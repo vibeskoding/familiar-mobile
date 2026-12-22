@@ -4,6 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+/** More than the 1 MiB the agent list is limited to: shell output has no limit. */
+private const val OVERSIZED_CHARS: Int = 1024 * 1024 + 1
+
 class ShellRecordTest {
     private fun input(command: String) = ShellRecord.Input(command)
 
@@ -55,17 +58,18 @@ class ShellRecordTest {
     }
 
     @Test
-    fun theSizeCapIsExact() {
-        val filler = "x".repeat(MAX_SHELL_RECORD_CHARS - "<bash-input></bash-input>".length)
-        val atCap = "<bash-input>$filler</bash-input>"
-        assertEquals(MAX_SHELL_RECORD_CHARS, atCap.length)
-        assertEquals(input(filler), shellRecord(atCap))
-        assertNull(shellRecord("<bash-input>${filler}y</bash-input>"))
+    fun anOversizedRecordStillParses() {
+        val filler = "x".repeat(OVERSIZED_CHARS)
+        assertEquals(input(filler), shellRecord("<bash-input>$filler</bash-input>"))
+        assertEquals(
+            ShellRecord.Output(filler, filler),
+            shellRecord("<bash-stdout>$filler</bash-stdout><bash-stderr>$filler</bash-stderr>"),
+        )
     }
 
     @Test
-    fun aLargeContentThatIsNotARecordIsPlainText() {
-        val almost = "<bash-stdout>" + "<".repeat(MAX_SHELL_RECORD_CHARS / 2) + "</bash-stdout>"
+    fun aLargeContentThatIsNotARecordIsStillPlainText() {
+        val almost = "<bash-stdout>" + "<".repeat(OVERSIZED_CHARS / 2) + "</bash-stdout>"
         assertNull(shellRecord(almost))
     }
 }
