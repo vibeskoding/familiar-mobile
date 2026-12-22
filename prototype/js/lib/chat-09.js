@@ -319,14 +319,15 @@
         }));
       }
       scope.after(COMPACT_MS, () => {
+        // Over before the store says so: whoever reacts to the idle session must not still see a compaction.
+        active.delete(sessionId);
+        pendingCompactions.delete(sessionId);
         Fam.store.batch(() => {
           append(sessionId, { type: 'compaction', before, after, auto, summary: summarize(sessionId) });
           if (Fam.lib.chat.context) Fam.lib.chat.context.set(sessionId, after);
           else Fam.store.set('context.' + sessionId, { used: after, limit });
           patchSession(sessionId, { state: 'done', status: 'idle', activity: null, workingSince: null, activityLive: null });
         });
-        active.delete(sessionId);
-        pendingCompactions.delete(sessionId);
         resolve({ ok: true, before, after });
       });
     });
@@ -396,7 +397,70 @@
 
   const SCENARIOS = { s01: { steps: is01Steps, reset: resetIs01 } };
 
-  Fam.bus.on('app:reset', () => active.clear());
+  // ---- Held messages (DEC-164) -------------------------------------------------------------------------------------
+  // Released here, not by the composer, so they go out while another screen is shown. One head per blocked-to-free edge.
+  // Time per store change: O(q) for the q sessions that ever held a message.
 
-  Fam.lib.chat.turns = { isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+  const FLUSH_DELAY_MS = 500;
+  const free = new Set();
+  const flushTimers = new Map();
+
+  /** Why nothing may be written into the session now, {kind, reason}, or null. A send made then is held, never typed into a card or a compaction. */
+  function holdOf(sessionId) {
+    const session = sessionOf(sessionId);
+    if (!session) return null;
+    if (session.starting) return { kind: 'starting', reason: 'Starting the session...' };
+    if (Fam.model.stateOf(session) === 'waiting') return { kind: 'card', reason: 'Answer the card first.' };
+    return pendingCompactions.has(sessionId) ? { kind: 'compacting', reason: 'Compacting the conversation.' } : null;
+  }
+
+  /** The one way a composed message or a held one reaches the session: a shell command runs, anything else is a turn. */
+  function dispatch(sessionId, text, meta) {
+    const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
+    if (actions && typeof actions.touch === 'function') actions.touch(sessionId); // a send cancels a pending removal
+    if (meta.shell) return Fam.lib.system.shellMode.send(sessionId, text);
+    const id = send(sessionId, text, meta);
+    if (meta.digest) patchEntry(sessionId, id, { digest: meta.digest }); // a held digest tap keeps the revision it was bound to
+    return id;
+  }
+
+  const heldOf = (sessionId) => Fam.store.get('ui.queue.' + sessionId) || [];
+
+  function isBlocked(sessionId) {
+    const session = sessionOf(sessionId);
+    if (!session || Fam.model.stateOf(session) === 'working' || holdOf(sessionId)) return true;
+    if (Fam.lib.chat.readOnly.kindOf(session)) return true;
+    const info = Fam.lib.system.connectionInfo;
+    return Boolean(info) && !info(session.computerId).writable;
+  }
+
+  function flushHead(sessionId) {
+    flushTimers.delete(sessionId);
+    const head = heldOf(sessionId)[0];
+    if (!head || isBlocked(sessionId)) return;
+    Fam.a11y.announce('Sending a queued message.', 'polite');
+    Fam.store.batch(() => { // the block leaves and the bubble arrives in one change, so nothing shows twice or flashes
+      Fam.store.removeById('ui.queue.' + sessionId, head.id);
+      dispatch(sessionId, head.text, { shell: Boolean(head.shell), digest: head.digest, fromQueue: true });
+    });
+  }
+
+  function pump(sessionId) {
+    if (isBlocked(sessionId)) {
+      free.delete(sessionId);
+      const timer = flushTimers.get(sessionId);
+      if (timer) { timer.cancel(); flushTimers.delete(sessionId); }
+      return;
+    }
+    if (free.has(sessionId)) return;
+    free.add(sessionId);
+    if (heldOf(sessionId).length && !flushTimers.has(sessionId)) flushTimers.set(sessionId, Fam.clock.after(FLUSH_DELAY_MS, () => flushHead(sessionId)));
+  }
+
+  const pumpAll = () => Object.keys(Fam.store.get('ui.queue') || {}).forEach(pump);
+
+  Fam.onBoot(() => ['sessions', 'computers', 'ui.forceState', 'ui.queue'].forEach((path) => Fam.store.subscribe(path, pumpAll)));
+  Fam.bus.on('app:reset', () => { active.clear(); free.clear(); flushTimers.clear(); });
+
+  Fam.lib.chat.turns = { dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

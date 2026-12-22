@@ -624,7 +624,7 @@
     let send = { ok: true, kind: null, reason: '' };
     if (!info.writable) send = { ok: false, kind: 'offline', reason: 'Not connected to ' + computerName(sid) + '. You can put the answer in the composer.' };
     else if (state === 'waiting') send = { ok: false, kind: 'card', reason: COPY.waiting };
-    return { send, draft, working: state === 'working', bypass: bypassOn(sid), shell, readonly: false };
+    return { send, draft, working: state === 'working' || Boolean(session.starting), bypass: bypassOn(sid), shell, readonly: false };
   }
 
   const answerSends = () => { const v = Fam.store.get(STORE.send); return v === undefined ? true : Boolean(v); };

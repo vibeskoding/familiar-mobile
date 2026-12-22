@@ -63,13 +63,16 @@ module.exports = [
     chat(BUSY), PROBE, ...QUEUE('goes first'), ['tap', 'Edit queued message'], END_TURN, ['adv', 700],
     ['see', 'This message was already sent.'],
     ['assert', 'the text is there, read-only, no Save', () => { const f = document.querySelector('.chat02-edit__field'); const s = Array.from(document.querySelectorAll('.chat02-edit button')).find((b) => b.textContent === 'Save'); return (f.value === 'goes first' && f.readOnly && s.hidden && window.__sq.sent('goes first').length === 1) || f.value; }]]),
-  C('SQ-07', A, 'A card waits: Send is replaced by Queue, Enter holds, nothing is written into the session, the actions are off with "Answer the card first."; answered, it goes once', US, ['SC-15'], 'N', [
+  C('SQ-07', A, 'A card waits: Send is replaced by Queue, Enter holds, nothing is written; only Send now is off ("Answer the card first."), Edit and Remove work; answered, the edited text goes once', US, ['SC-15'], 'N', [
     chat(BUSY), PROBE, ['do', 'a card waits', (Fam) => { Fam.store.patchById('sessions', 's01', { state: 'waiting' }); }], ['toggle', 'Hardware keyboard attached', true], TYPE('after the card'),
     ['assert', 'no Send, a Queue button', () => (!window.__sq.shown('.chat02-btn--send') && window.__sq.shown('.chat02-btn--queue')) || 'buttons'],
     ['press', 'Enter'], ['see', 'Answer the card first.'], ['adv', 2000],
-    ['assert', 'held, not written, all three actions disabled', () => (window.__sq.held().join() === 'after the card' && window.__sq.sent('after the card').length === 0 && ['Send now', 'Edit', 'Remove'].every((l) => window.__sq.act(l)[0].disabled)) || JSON.stringify(window.__sq.held())],
+    ['assert', 'held and not written; Send now off, Edit and Remove on', () => (window.__sq.held().join() === 'after the card' && window.__sq.sent('after the card').length === 0 && window.__sq.act('Send now')[0].disabled && !window.__sq.act('Edit')[0].disabled && !window.__sq.act('Remove')[0].disabled) || JSON.stringify(window.__sq.held())],
+    ['tap', 'Edit queued message'], TYPE_EDIT('after the card, edited'), ['tap', '=Save'],
+    ...QUEUE('to be removed'), ['tap', 'Remove queued message: to be removed'],
+    ['assert', 'edited and removed while the card waits', () => window.__sq.held().join() === 'after the card, edited' || window.__sq.held().join()],
     END_TURN, ['adv', 700],
-    ['assert', 'sent once', () => (window.__sq.sent('after the card').length === 1 && window.__sq.held().length === 0) || JSON.stringify(window.__sq.held())]]),
+    ['assert', 'sent once', () => (window.__sq.sent('after the card, edited').length === 1 && window.__sq.held().length === 0) || JSON.stringify(window.__sq.held())]]),
   C('SQ-08', A, 'Offline the block reads "Will send when connected"; Send now is off, Edit and Remove work; back online with the turn over it goes once', US, ['SC-15'], 'N', [
     chat(BUSY), PROBE, ...QUEUE('offline one'), ['do', 'go offline', (Fam) => { Fam.store.set('ui.forceState', 'offline'); }], ['adv', 300], END_TURN, ['adv', 2000],
     ['see', 'Will send when connected'],
@@ -91,4 +94,27 @@ module.exports = [
     ['assert', 'empty box while working: Stop, no Send, no Queue', () => (window.__sq.shown('.chat02-btn--stop') && !window.__sq.shown('.chat02-btn--send') && !window.__sq.shown('.chat02-btn--queue')) || 'buttons'],
     TYPE('text'), ['adv', 100],
     ['assert', 'Stop, Queue and Send fit', () => { const f = document.querySelector('.chat02-footer'); return (['stop', 'queue', 'send'].every((n) => window.__sq.shown('.chat02-btn--' + n)) && f.scrollWidth <= f.clientWidth) || 'overflow ' + f.scrollWidth + '/' + f.clientWidth; }]]),
+  C('SQ-11', A, 'A compaction that ends normally releases the queue once', US, ['SC-15'], 'N', [
+    chat(BUSY), PROBE, END_TURN, ['do', 'compact', (Fam) => { Fam.lib.chat.turns.compact('s01'); }], ['adv', 600], ...QUEUE('held over compaction'),
+    ['assert', 'held while compacting', () => window.__sq.sent('held over compaction').length === 0 || 'sent'],
+    ['adv', 6000],
+    ['assert', 'sent once, queue empty', () => (window.__sq.sent('held over compaction').length === 1 && window.__sq.held().length === 0) || JSON.stringify(window.__sq.held())]]),
+  C('SQ-12', A, 'Long held messages: the snap to the end counts "Show more", so the last one is whole above the composer', US, ['SC-15'], ['phone', 'tablet-portrait'], [
+    chat(BUSY), PROBE, ...QUEUE('1\n2\n3\n4\n5\n6\n7'), ...QUEUE('1\n2\n3\n4\n5\n6\n7\n8'), ...QUEUE('1\n2\n3\n4\n5\n6\n7\n8\n9'), ['adv', 500],
+    ['assert', 'at the end, the last block above the dock', () => { const scr = Array.from(document.querySelectorAll('[data-screen="SC-15"]')).find((e) => e.getBoundingClientRect().width); const b = scr.querySelector(':scope > .fam-body'); const gap = b.scrollHeight - b.scrollTop - b.clientHeight; const last = window.__sq.blocks().pop().getBoundingClientRect().bottom; const dock = scr.querySelector(':scope > .fam-dock').getBoundingClientRect().top; return (gap <= 1 && last <= dock + 1) || 'gap ' + gap + ', last ' + last + ', dock ' + dock; }]]),
+  C('SQ-13', A, 'With a draft in a working turn the footer never overflows, at 100 % and 200 % font: the agents sentence shortens first', US, ['SC-15'], ['phone', 'fold-book', 'tablet-landscape', 'split'], [
+    chat(BUSY), PROBE, TYPE('draft'), ['adv', 300],
+    ['assert', 'no overflow at 100 %', () => { const f = Array.from(document.querySelectorAll('.chat02-footer')).find((e) => e.getBoundingClientRect().width); return f.scrollWidth <= f.clientWidth || 'over ' + (f.scrollWidth - f.clientWidth); }],
+    ['do', '200 % font', (Fam) => { Fam.device.set({ fontScale: 2 }); }], ['adv', 500],
+    ['assert', 'no overflow at 200 %', () => { const f = Array.from(document.querySelectorAll('.chat02-footer')).find((e) => e.getBoundingClientRect().width); return f.scrollWidth <= f.clientWidth || 'over ' + (f.scrollWidth - f.clientWidth); }]]),
+  C('SQ-14', A, 'A starting session holds a shell command too, and a digest tap would be held', US, ['SC-15'], 'N', [
+    chat(BUSY), PROBE, END_TURN, ['do', 'the session is starting', (Fam) => { Fam.store.patchById('sessions', 's01', { starting: true }); }], ['toggle', 'Hardware keyboard attached', true],
+    ['type', 'field:Message', '!'], ['type', 'field:Message', 'ls'], ['press', 'Enter'], ['adv', 1500],
+    ['assert', 'the command is held and did not run', () => { const q = Fam.store.get('ui.queue.s01') || []; return (q.length === 1 && q[0].shell === true && !Fam.store.get('transcripts.s01').some((e) => String(e.text).includes('<bash-input>ls<'))) || JSON.stringify(q); }],
+    ['assert', 'the digest gate queues', () => Fam.lib.system.digest.gate('s01').working === true || 'sends'],
+    ['do', 'started', (Fam) => { Fam.store.patchById('sessions', 's01', { starting: false }); }], ['adv', 900],
+    ['assert', 'ran once', () => (Fam.store.get('transcripts.s01').filter((e) => String(e.text).includes('<bash-input>ls<')).length === 1 && window.__sq.held().length === 0) || JSON.stringify(window.__sq.held())]]),
+  C('SQ-15', A, 'Held messages go out while another screen is shown', US, ['SC-15'], 'N', [
+    chat(BUSY), PROBE, ...QUEUE('sent while away'), ['go', '#/inbox'], ['adv', 300], END_TURN, ['adv', 900],
+    ['assert', 'sent once without returning to the chat', () => (window.__sq.sent('sent while away').length === 1 && window.__sq.held().length === 0) || JSON.stringify(window.__sq.held())]]),
 ];

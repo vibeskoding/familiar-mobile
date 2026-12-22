@@ -5,14 +5,14 @@
   // Public API (owner b07-composer):
   //   Fam.lib.chat.composer.mount(ctx, container, opts) -> {el, focus(), setMode(mode), setReadOnlyReason(text, {label, onClick}?),
   //                                                         insertText(text), insertQuote(text) -> boolean, prefill(text) -> boolean, destroy()}
-  //     opts: {sessionId (required), onSend(text, {offline, fromQueue, now}) (required), queueHost, onQueued(), onInterrupt(), onOpenTerminal(command),
+  //     opts: {sessionId (required), onSend(text, {offline, fromQueue, now, shell, digest}) (required), queueHost, onQueued(), onQueueResized(), onInterrupt(), onOpenTerminal(command),
   //            placeholder}
   //     One box: the field, then a footer `+ / ring agents model·effort ... clock mode Stop Queue Send` (addendum T4, DEC-164). Held messages are drawn
   //     into opts.queueHost (the end of the transcript). "+" opens a menu
   //     (attach file, attach photo, mention, side question). Sending "/btw <question>" opens SC-99 instead of sending (never queued). The ring (chat-13, SC-88) shows the context window share. The mode
   //     button shows its full label from 840 dp of window width (icon and chevron below) and opens SC-64; Shift+Tab cycles
   //     modes with a hardware keyboard. When the footer does not fit, items move into a vertical ⋮ menu in the order
-  //     clock, model, ring, then the mode word shortens, then "/" ("/" first while Queue shows); the agents chip and Queue never move.
+  //     clock, model, ring, then the mode word and the agents sentence shorten, then "/" ("/" first while Queue shows); the agents chip and Queue never move.
   //     mode: 'normal' | 'working' | 'readonly' | 'offline'. "Working" is also derived from sessions[id] in the store.
   //     Store: draft `ui.drafts.<sessionId>` (string), queue `ui.queue.<sessionId>` ([{id, text}]),
   //            `ui.composer.<sessionId>` {model, mode, modeId} (SC-23, requestMode), attachments `ui.context.<sessionId>`.
@@ -31,7 +31,6 @@
   Fam.lib.chat = Fam.lib.chat || {};
 
   const DRAG_MIME = 'application/x-familiar-path';
-  const QUEUE_FLUSH_DELAY_MS = 500;
   const QUEUE_PREVIEW_CHARS = 60;
   const PICKER_RESULT_CAP = 100;
   const COMPOSER_MODES = ['normal', 'working', 'readonly', 'offline'];
@@ -56,7 +55,7 @@
   const FOOTER_OVERFLOW_ORDER = ['clock', 'model', 'ring', 'digest', 'slash'];
   // What gives way, in order, when the footer is too narrow: the ring percentage, then the items that move into the ⋮ menu,
   // the mode word before "/". Anything that still fits afterwards comes back (layoutFooter).
-  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'digest', 'slash'];
+  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'agents', 'digest', 'slash'];
   // Addendum AB (#59): labels (the mode name, the word "agents") show from Fam.config.breakpoints.expanded (840 dp); values (ring %, clock, model) whenever they fit.
   const FUZZY = { match: 1, consecutive: 5, boundary: 8, basename: 10, gapCap: 3, lengthPenalty: 0.01 };
   const WORD_BOUNDARY = '/._- ';
@@ -376,14 +375,12 @@
   }
 
   /**
-   * Messages held by the Queue button (or because nothing may be written to the session yet): kept in the store, drawn as the last blocks of the
-   * transcript, sent one per turn by themselves and then gone from the queue. O(n) per redraw in the number of held messages.
+   * Messages held by the Queue button (or because nothing may be written to the session yet): kept in the store and drawn as the last blocks of the
+   * transcript. chat-09 sends them by themselves. O(n) per redraw in the number of held messages.
    */
   function createQueue(ctx, scope, cfg) {
     const read = () => Fam.store.get(cfg.path) || [];
     const expanded = new Set();
-    let flushTimer = null;
-    let wasBlocked = true;
     let drawn = '';
 
     const previewOf = (text) => Fam.text.truncate(Fam.text.safe(text.replace(/\s+/g, ' ')), QUEUE_PREVIEW_CHARS);
@@ -401,13 +398,17 @@
       more.hidden = !open && text.scrollHeight <= text.clientHeight + 1;
     }
 
-    const sizes = new ResizeObserver((entries) => entries.forEach((e) => fold(e.target, e.target.nextElementSibling, e.target.closest('li').dataset.id)));
+    const sizes = new ResizeObserver((entries) => entries.forEach((e) => {
+      const more = e.target.nextElementSibling;
+      const was = more.hidden;
+      fold(e.target, more, e.target.closest('li').dataset.id);
+      if (more.hidden !== was) cfg.onResized();
+    }));
     scope.onDispose(() => sizes.disconnect());
 
     function itemBlock(item, index, total, reason) {
       const kind = item.shell ? 'command' : 'message';
-      const waitsForCard = cfg.holdKind() === 'card';
-      const act = (label, disabled, onClick) => {
+      const act = (label, onClick, disabled = false) => {
         const button = Fam.ui.button({ label, variant: 'text', disabled, onClick });
         button.classList.add('chat02-queue__act');
         button.dataset.act = label;
@@ -427,9 +428,9 @@
         h('div', { class: 'chat02-queue__bubble' }, h('span', { class: 'fam-sr-only' }, 'Queued ' + kind + ' ' + (index + 1) + ' of ' + total + ': '), text, more),
         h('span', { class: 'chat02-queue__tag' }, cfg.isOffline() ? 'Will send when connected' : 'Queued'),
         h('div', { class: 'chat02-queue__actions' },
-          act('Send now', Boolean(reason), () => sendNow(item)),
-          act('Edit', waitsForCard, () => openQueueEdit(cfg, item, () => focusAction(item.id, 'Edit'))),
-          act('Remove', waitsForCard, () => { Fam.store.removeById(cfg.path, item.id); ctx.announce('Queued ' + kind + ' removed.', 'polite'); cfg.focusField(); })),
+          act('Send now', () => sendNow(item), Boolean(reason)),
+          act('Edit', () => openQueueEdit(cfg, item, () => focusAction(item.id, 'Edit'))),
+          act('Remove', () => { Fam.store.removeById(cfg.path, item.id); ctx.announce('Queued ' + kind + ' removed.', 'polite'); cfg.focusField(); })),
         reason ? h('span', { class: 'chat02-queue__why' }, reason) : null);
       return { li, text };
     }
@@ -448,12 +449,14 @@
       drawn = key;
       sizes.disconnect();
       Fam.clear(cfg.listEl);
+      cfg.listEl.hidden = cfg.isReadOnly() || items.length === 0;
       items.forEach((item, index) => {
         const block = itemBlock(item, index, items.length, reason);
         cfg.listEl.append(block.li);
+        // Folded now, not on the next frame: a snap to the end that follows must already count "Show more".
+        fold(block.text, block.text.nextElementSibling, item.id);
         sizes.observe(block.text);
       });
-      cfg.listEl.hidden = cfg.isReadOnly() || items.length === 0;
     }
 
     /** The block leaves and the bubble arrives in one store change, so nothing shows twice or flashes. */
@@ -479,27 +482,7 @@
       cfg.onQueued();
     }
 
-    function flushHead() {
-      flushTimer = null;
-      const head = read()[0];
-      if (!head || cfg.isBlocked()) return;
-      ctx.announce('Sending a queued message.', 'polite');
-      release(head);
-    }
-
-    /** Call on every state change. Once whatever held the queue is gone (turn over, card answered, reconnected) the head is sent. */
-    function pump() {
-      render();
-      if (cfg.isBlocked()) {
-        wasBlocked = true;
-        if (flushTimer) { flushTimer.cancel(); flushTimer = null; }
-        return;
-      }
-      if (wasBlocked && read().length && !flushTimer) flushTimer = scope.after(QUEUE_FLUSH_DELAY_MS, flushHead);
-      wasBlocked = false;
-    }
-
-    return { render, enqueue, pump };
+    return { render, enqueue };
   }
 
   function createComposer(ctx, container, opts) {
@@ -516,16 +499,8 @@
       return Boolean(session) && Fam.model.stateOf(session) === 'working';
     };
     const isWorking = () => state.mode === 'working' || storeWorking();
-    /** A compaction turn runs (started here or elsewhere): Send is off and nothing is queued behind it (T3). */
-    const isCompacting = () => Fam.lib.chat.turns.isCompacting(sessionId);
     const messageText = () => sanitize(field.value).trim();
-    /** Why nothing may be written into the session now, {kind, reason}, or null. A send made then is held, never typed into a card or a compaction. */
-    function hold() {
-      const session = sessionOf(sessionId) || {};
-      if (session.starting) return { kind: 'starting', reason: 'Starting the session...' };
-      if (session.id && Fam.model.stateOf(session) === 'waiting') return { kind: 'card', reason: 'Answer the card first.' };
-      return isCompacting() ? { kind: 'compacting', reason: 'Compacting the conversation.' } : null;
-    }
+    const hold = () => Fam.lib.chat.turns.holdOf(sessionId);
     const attachments = () => Fam.store.get(paths.context) || [];
     const images = () => Fam.lib.system.images;
     const hardwareKeyboard = () => Fam.store.get('ui.hardwareKeyboard') === true;
@@ -549,7 +524,7 @@
       view.send.hidden = text ? held : working;
       view.queueBtn.hidden = shell || bang || !text || !(working || held);
       view.stop.hidden = !working;
-      labelButton(view.send, shell ? (working ? 'Queue command' : 'Run command') : 'Send');
+      labelButton(view.send, shell ? (working || hold() ? 'Queue command' : 'Run command') : 'Send');
       const hint = shellHint({ shell, bang, avail, text });
       renderShell(working);
       view.hint.hidden = !hint;
@@ -865,11 +840,16 @@
     const movable = { clock: view.clock, model: view.model, ring: view.ring, digest: view.digest, slash: view.slash };
     const moved = new Set();
 
-    const stepPresent = (step) => (step === 'percent' ? true : step === 'mode' ? labelsShown() : !movable[step].hidden);
+    const stepPresent = (step) => {
+      if (step === 'percent') return true;
+      if (step === 'mode') return labelsShown();
+      return step === 'agents' ? labelsShown() && !view.agents.hidden : !movable[step].hidden;
+    };
 
     function setStep(step, on) {
       if (step === 'percent') view.ring.dataset.labeled = String(!on);
       else if (step === 'mode') view.modeBtn.dataset.short = String(on);
+      else if (step === 'agents') view.agents.dataset.labeled = String(!on && labelsShown());
       else if (on) { movable[step].dataset.overflow = 'true'; moved.add(step); }
       else { delete movable[step].dataset.overflow; moved.delete(step); }
       view.more.hidden = moved.size === 0;
@@ -930,19 +910,16 @@
       isReadOnly: () => state.mode === 'readonly',
       isOffline: () => shellLib().availability(sessionId).kind === 'offline',
       holdReason: () => (hold() || {}).reason,
-      holdKind: () => (hold() || {}).kind,
-      isBlocked: () => isWorking() || state.mode === 'readonly' || state.mode === 'offline' || shellLib().availability(sessionId).kind === 'offline' || Boolean(hold()),
       deliver: (text, shell, digest, extra) => deliver(text, true, shell, digest, extra),
       computerName: () => shellLib().computerName(sessionId),
       onQueued: () => { if (opts.onQueued) opts.onQueued(); },
+      onResized: () => { if (opts.onQueueResized) opts.onQueueResized(); },
       focusField: () => field.focus(),
     });
 
     /** Sends through onSend. Nothing compacts first: the CLI compacts at the start of a turn by itself (SPK-43). */
     function deliver(text, fromQueue, shell, digest, extra) {
       const meta = Object.assign({ offline: state.mode === 'offline', fromQueue, shell: Boolean(shell), digest: digest || null }, extra);
-      const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
-      if (actions && typeof actions.touch === 'function') actions.touch(sessionId); // a send cancels a pending removal
       opts.onSend(text, meta);
     }
 
@@ -952,7 +929,7 @@
         state.wasWorking = working;
         syncControls();
       }
-      queue.pump();
+      queue.render();
     }
 
     // -- actions
@@ -1009,9 +986,9 @@
       if (!command || !shellLib().availability(sessionId).ok) return;
       field.value = '';
       commitField();
-      const working = isWorking();
+      const waits = isWorking() || Boolean(hold());
       leaveShell();
-      if (working) queue.enqueue(command, true);
+      if (waits) queue.enqueue(command, true);
       else deliver(command, false, true);
       field.focus();
     }

@@ -331,13 +331,11 @@
       sessionId,
       queueHost: scroll.queueHost,
       onQueued: () => scroll.snapToEnd(),
+      onQueueResized: () => scroll.followTail(),
       placeholder: 'Message ' + Fam.text.safe(Fam.path.basename(session.cwd || 'session')) + '\u2026',
       onSend: (text, meta) => {
         if (!meta.fromQueue || meta.now) scroll.snapToEnd(); // H-09: a send from this phone shows the end; a held message that flushes later does not move the view
-        if (meta.shell) return Fam.lib.system.shellMode.send(sessionId, text);
-        const id = chat().turns.send(sessionId, text, { offline: meta.offline, now: meta.now, fromQueue: meta.fromQueue });
-        if (meta.digest) Fam.store.patchById('transcripts.' + sessionId, id, { digest: meta.digest }); // a queued digest tap keeps the revision it was bound to
-        return id;
+        return chat().turns.dispatch(sessionId, text, meta);
       },
       onInterrupt: () => chat().turns.interrupt(sessionId),
     });
