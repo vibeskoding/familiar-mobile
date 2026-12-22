@@ -748,12 +748,15 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
   Enter, keeps the text ("Not sent" and Retry); Retry sends it whole (I over the fake host: a 1 MiB message arrives
   byte-identical, SHA-256 equal; TP 102,401 bytes and 1 MiB sent; TN 0 bytes and whitespace only stay disabled; TN a
   cancel at 50 % leaves no Enter in the PTY and the draft intact).
+- US-027.15 Given a working session, then Send (and hardware Enter or Ctrl/Cmd+Enter) sends at once into the running turn: one bubble, no
+  second turn, the box emptied in the same frame so a second press sends nothing; **Queue** (icon button "Queue message", never in the ⋮)
+  holds the message instead and no key holds it (TN). A `/compact` sent then waits for the turn to end (DEC-164).
 - US-027.5 Given Enter on the on-screen keyboard, then a newline is inserted, and the Send button sends. On a hardware
   keyboard, Enter sends and Shift+Enter inserts a newline. Settings › Keyboard › "Enter sends" (on by default) swaps them when off
   (LS-20, DEC-64). The composer stays above the keyboard (it floats over the transcript, whose last line stays visible, US-176.2) and uses no personalised learning (SR-34).
   Neither Enter mapping can ever answer a card (TN, US-035.7).
-- US-027.6 Given the session is not at its input prompt, then the message is held as Queued and typed only when the
-  prompt returns. Prompt state comes from the host state (`agents --json` working vs idle) plus the absence of a pending
+- US-027.6 Given the session cannot take text (a permission or question card, a starting session, a running compaction), then Send is
+  replaced by Queue, the message is held (US-194) and typed only when the prompt returns. Prompt state comes from the host state (`agents --json` working vs idle) plus the absence of a pending
   dialog event. Truth table (I on the fake TUI): idle, no dialog → type (TP). Tool running → hold (TN). Permission dialog
   open → hold (TN; typing would answer it). State unknown for 10 s → hold and show "Waiting for the session" (no FP).
 - US-027.7 Given the connection breaks at 3 points (before the first byte, mid-paste, after Enter), 20 runs each (I,
@@ -780,8 +783,8 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
   live values. `+`, the agents chip (DEC-97), the mode button and Send or Stop never move or wrap; ⋮ shows only when
   something overflowed (TN at 600 dp and wider: no ⋮). Layout is
   measured on mount and on resize: O(n) in footer items, no per-frame work (C at 300, 360, 600 and 840 dp).
-- US-027.11 Given the agent works with an empty draft, then Send is replaced by Stop (US-029); with a draft, Queue and
-  Stop both show. The box border is neutral, accent in acceptEdits or auto, and danger in bypassPermissions (DEC-79).
+- US-027.11 Given the agent works with an empty draft, then Send is replaced by Stop (US-029); with a draft, Stop, Queue
+  and Send show (DEC-164). The box border is neutral, accent in acceptEdits or auto, and danger in bypassPermissions (DEC-79).
   The only status line in the box is a connection warning (and the Shell warnings of US-174).
 - US-027.12 Given the phone had to stop a working session to continue it here (US-049, US-051), then the composer is
   pre-filled, not sent: "Familiar: this session was stopped so it could continue here while it was working. Continue
@@ -3207,18 +3210,21 @@ Out of scope: the install itself (US-013); a new icon in the app bar (no icon bu
 - US-183.3 Given a request waits, then the existing Needs you bar and card show (US-135); this story adds no second indicator (TN).
 - CAC: A11Y, STATES, TEXT.
 
-### US-184 Send a queued message now or take it back
-M2 | M | VS Code parity H-06 (R-67), DEC-158, P7 | — | US-027, US-176, TE-176, TE-195 | U, I, C
-As the owner, I want to send a message I queued while the agent works right away, or take it back into the box, so that the queue is not write-only.
-Out of scope: reordering the queue; editing a queued message in place (take it back, edit, queue again).
-- US-184.1 Given a message queued while a turn runs, then its row shows the text, "Queued", the remove cross and two text buttons, **Send now** and **Take back**, each at least 48 dp tall, with
+### US-184 Send a held message now, edit it or remove it
+M2 | M | VS Code parity H-06 (R-67), F-080, DEC-158, DEC-164, P7 | — | US-027, US-194, TE-176, TE-195 | U, I, C
+As the owner, I want to send a message I held while the agent works right away, correct it or drop it, so that the queue is not write-only.
+Out of scope: reordering the queue.
+- US-184.1 Given a held message, then its block shows the text, "Queued" and three text buttons, **Send now**, **Edit** and **Remove**, each at least 48 dp tall, with
   accessible names that name the message (C).
 - US-184.2 Given Send now, then the message leaves the queue and goes through the guarded driver at once (TE-176): the turn keeps running, the phone starts no second turn, the bubble reads Sending then Sent,
-  and a failure reads "Not sent" with Retry (I on the fake host: only the text and Enter are sent, no interrupt key; TN no stray key).
-- US-184.3 Given Take back, then the text returns to the box after a blank line when a draft stands (the draft is never replaced), a queued shell command re-enters Shell state only when the box is empty
-  (else it stays queued and the reason is announced), and the CLI's own queued copy is withdrawn through the guarded driver (TE-195); when that cannot be confirmed the row stays and says why (U, I).
-- US-184.4 Given the computer is offline, the session is read-only or a card waits, then both buttons are disabled and the reason is written under them ("Not connected to <computer>.", "A card is waiting for your answer.", the read-only reason), not only dimmed; a tap changes nothing (C, TN).
-- US-184.5 Given twelve queued messages, then the rows scroll inside the dock (US-176.10) and both buttons keep 48 dp (C).
+  and a failure reads "Not sent" with Retry; a second tap sends nothing (I on the fake host: only the text and Enter are sent, no interrupt key).
+- US-184.3 Given Edit, then a dialog "Edit queued message" opens with the text, **Save** and **Cancel**: Save is disabled for empty or blank text, Cancel keeps the old text,
+  and a shell command stays a shell command. Given the message was sent while the dialog is open, then the dialog says "This message was already sent.", cannot save
+  and keeps the text copyable (U, C). The draft in the composer is never touched.
+- US-184.4 Given a card waits, then all three buttons are disabled and "Answer the card first." is written under them; given the computer is offline, Send now is disabled
+  with "Not connected to <computer>." and the block reads "Will send when connected", while Edit and Remove work; a read-only session shows no queue (C, TN).
+- US-184.5 Given a queued command line the CLI already holds (TE-195), then Edit and Remove withdraw it through the guarded driver first; when that cannot be confirmed the
+  message stays and says why (U, I).
 - CAC: A11Y, ADAPTIVE, STATES, TEXT.
 
 ### US-185 Say Running only when it is true
@@ -3333,6 +3339,20 @@ Out of scope: the pull-request chip (it needs `gh` on the computer); switching b
 - US-193.1 Given a session in a git repository whose branch is known, then Session ⋮ › Details has a **Branch** row after Folder, and from 600 dp the subtitle adds " · {branch}" (C at 599 and 600 dp).
 - US-193.2 Given a folder that is not a repository, a detached head or an unknown branch, then no Branch row and no subtitle part show, and the words "null" and "undefined" appear nowhere (TN).
 - CAC: A11Y, COMPACT, TEXT.
+
+### US-194 See held messages at the end of the chat and have them sent by themselves
+M2 | M | VS Code parity F-080, F-093..F-098 (parity batch B1), DEC-164, P7 | — | US-027, US-028, US-176, TE-176, TE-201 | U, I, C
+As the owner, I want a held message to sit where it will appear and to go out by itself, so that I can read the chat and forget about it.
+Out of scope: a starting state for new sessions on screen; holding a message across an app restart beyond US-028.4.
+- US-194.1 Given held messages, then they are the last blocks of the transcript (never part of the dock), right-aligned with a dashed outline, oldest first, the full
+  text, folded after 6 lines with "Show more" (TP 7 lines, TN 6 lines); a screen reader hears "Queued message 1 of 2: <text>" and, on holding, "Message queued." (C).
+- US-194.2 Given the turn ends, the card is answered, the session has started, a compaction ends or fails, or the connection returns, then the oldest held message is
+  sent once; the next one waits for the next turn; while anything blocks, none is sent (TN, 20 runs each, I).
+- US-194.3 Given a held message is sent, then its block becomes the bubble in one step: never both, no fade and no jump (C).
+- US-194.4 Given one transcript record that joins several held or mid-turn messages, then each of them is marked delivered and none is sent again (U: TN a task
+  notification marks nothing).
+- US-194.5 Given any number of held messages of any size (DEC-150), then none is refused and the dock keeps its height (C with 12).
+- CAC: A11Y, ADAPTIVE, STATES, TEXT.
 
 ## E-24 Prompt attachments (M3)
 
@@ -3613,9 +3633,9 @@ user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 80 stories = 21 S, 42 M, 17 L ≈ 88.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22);
-- M2, 88 stories = 30 S, 54 M, 4 L ≈ 75.0 d mid (recounted from `tools/sizes.py` on 2026-12-22) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 89 stories = 30 S, 55 M, 4 L ≈ 76.0 d mid (recounted from `tools/sizes.py` on 2026-12-22) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
-  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14), sizes not yet verified by the tech lead, IS-06);
+  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164), sizes not yet verified by the tech lead, IS-06);
 - M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).

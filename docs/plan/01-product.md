@@ -222,8 +222,8 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
 | M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-05 | 2027-04-05 to 2027-11-15 |
-| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-10-15 | 2027-05-25 to 2028-05-11 |
-| M3 | Public Android beta | 2027-11-18 | 2027-06-16 to 2028-07-04 |
+| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-10-15 | 2027-05-26 to 2028-05-15 |
+| M3 | Public Android beta | 2027-11-19 | 2027-06-16 to 2028-07-06 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met
