@@ -2,7 +2,7 @@
 .chat08-activity {
   position: relative; display: flex; align-items: center; gap: 0; width: 100%; min-height: 1.5rem; box-sizing: border-box;
   padding: 0 var(--fam-space-3) 0 var(--fam-space-4); line-height: 1.25; border: 0; background: none; font: inherit; text-align: start; cursor: pointer;
-  color: var(--fam-state-working); font-size: var(--fam-text-md);
+  color: var(--fam-status-running-text); font-size: var(--fam-text-md);
 }
 .chat08-activity:hover { background: var(--fam-surface-2); }
 .chat08-activity[hidden] { display: none; }
@@ -44,7 +44,7 @@
 .chat08-more[hidden] { display: none; }
 
 .chat08-jump::after { content: ""; position: absolute; inset: -0.5rem 0; }
-.chat08-needs > .fam-icon { color: var(--fam-state-waiting); }
+.chat08-needs > .fam-icon { color: var(--fam-status-input); }
 
 .chat08-activity__working { flex: 0 1 auto; min-width: 0; display: inline-flex; margin-inline-end: 0; }
 

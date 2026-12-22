@@ -171,9 +171,9 @@ module.exports = [
     ['assert', 'the ordinary card is unchanged', () => /This question can only be answered in the Terminal\./.test(document.body.innerText) || 'sentence changed']]),
 
   // ---------------------------------------------------------------- H-14 and H-16
-  C('PB-17', A, 'H-14, US-193: Details shows "Branch" for a repository project and the subtitle adds it from 600 dp (TP); a project that is not a repository, or whose branch is unknown, shows none (TN)', ['US-193'], ['SC-15'], 'N', [
+  C('PB-17', A, 'H-14, US-193, DEC-166: Details shows "Branch" for a repository project and the line under the title shows it at every width (TP); a project that is not a repository, or whose branch is unknown, shows none (TN)', ['US-193'], ['SC-15'], 'N', [
     chat('Add rate limiter'), MORE, ['tap', 'Details'], ['see', 'Branch'], ['see', 'feat/rate-limit'], ['press', 'Escape'],
-    ['assert', 'the subtitle carries the branch exactly when the window is 600 dp or wider', (Fam, a, X) => { const t = document.querySelector('[data-screen="SC-15"] .fam-appbar__subtitle, [data-screen="SC-15"] [class*="subtitle"]'); const w = Fam.layout.get().width; return (!!t && (/feat\/rate-limit/.test(t.innerText) === (w >= 600))) || (t ? t.innerText : 'no subtitle'); }],
+    ['assert', 'the line under the title carries the branch, the subtitle does not', () => { const l = document.querySelector('[data-screen="SC-15"] .chat05-tag--branch'); const s = document.querySelector('[data-screen="SC-15"] .fam-appbar__subtitle'); return (!!l && /feat\/rate-limit/.test(l.textContent) && !/feat\/rate-limit/.test(s.textContent)) || (l ? l.textContent : 'no branch tag'); }],
     ['do', 'the project is not a repository', (Fam) => { Fam.store.patchById('projects', 'p-atlas-api', { git: false, branch: null }); }],
     MORE, ['tap', 'Details'], ['notsee', 'Branch'], ['notsee', 'null'], ['notsee', 'undefined']]),
   C('PB-18', A, 'H-16, US-031.2: a path with a space is inserted as @"path", a path with a double quote as the plain absolute path; the bubble draws @"a b" as one path (TP, TN)', ['US-031'], ['SC-15'], 'N', [

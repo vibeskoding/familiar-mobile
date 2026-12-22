@@ -23,12 +23,6 @@
 .chat10-row__action { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat10-time { flex: none; color: var(--fam-fg-muted); font-size: var(--fam-text-sm); font-variant-numeric: tabular-nums; }
 .chat10-mono { font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); }
-.chat10-dot { flex: none; display: inline-flex; }
-.chat10-dot[data-status="running"] { color: var(--fam-brand); }
-.chat10-dot[data-status="finished"] { color: var(--fam-success); }
-.chat10-dot[data-status="stopped"] { color: var(--fam-fg-muted); }
-.chat10-dot[data-status="failed"] { color: var(--fam-danger); }
-.chat10-dot[data-status="unknown"] { color: var(--fam-fg-muted); }
 /* H-10: a finished agent and one with no result read quietly; only a running row keeps the full colour. */
 .chat10-row[data-status="finished"] .chat10-row__title, .chat10-row[data-status="unknown"] .chat10-row__title { color: var(--fam-fg-muted); }
 .chat10-fold, .chat10-disclosure { display: inline-flex; align-items: center; gap: var(--fam-space-1); min-height: 2rem; padding: 0 var(--fam-space-1); background: none; border: 0; color: var(--fam-fg-muted); font: inherit; font-size: var(--fam-text-sm); cursor: pointer; }

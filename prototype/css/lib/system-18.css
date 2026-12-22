@@ -18,7 +18,7 @@
 .dig-meta, .dig-hint, .dig-tag, .dig-state { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
 .dig-tag { align-self: flex-start; padding: 0 var(--fam-space-2); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-pill); }
 .dig-state--warn { color: var(--fam-warning); }
-.dig-hid { font-family: var(--fam-font-mono); font-size: var(--fam-text-xs); padding: 0 var(--fam-space-1); color: var(--fam-fg); background: var(--fam-tint-waiting); border: 1px solid var(--fam-warning); border-radius: var(--fam-radius-sm); }
+.dig-hid { font-family: var(--fam-font-mono); font-size: var(--fam-text-xs); padding: 0 var(--fam-space-1); color: var(--fam-fg); background: var(--fam-tint-warning); border: 1px solid var(--fam-warning); border-radius: var(--fam-radius-sm); }
 .dig-link {
   align-self: flex-start; min-height: var(--fam-touch); padding: 0 var(--fam-space-2); font: inherit; font-size: var(--fam-text-sm); color: var(--fam-accent);
   background: transparent; border: 0; cursor: pointer; text-decoration: underline;

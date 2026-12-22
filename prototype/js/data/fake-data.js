@@ -28,10 +28,11 @@
       status: 'unreachable', attempt: 3, lastUpdated: T('-3h'), home: '/Users/dev', claudeVersion: '2.4.0', hook: 'missing', currentProjectId: 'p-tide' },
   ];
 
-  const P = (id, computerId, path, alias, pinned, recent, git, branch) => ({ id, computerId, path, alias, pinned, recentAt: T(recent), git, branch: git ? branch || 'main' : null });
+  // `pr` is the pull request of the branch (DEC-166): {number, status}, or none.
+  const P = (id, computerId, path, alias, pinned, recent, git, branch, pr) => ({ id, computerId, path, alias, pinned, recentAt: T(recent), git, branch: git ? branch || 'main' : null, pr: pr || null });
   const projects = [
     P('p-atlas-web', 'c-studio', '/home/dev/work/atlas-web', 'Atlas web', true, '-10m', true),
-    P('p-atlas-api', 'c-studio', '/home/dev/work/atlas-api', 'Atlas API', true, '-40m', true, 'feat/rate-limit'),
+    P('p-atlas-api', 'c-studio', '/home/dev/work/atlas-api', 'Atlas API', true, '-40m', true, 'feat/rate-limit', { number: 42, status: 'review' }),
     P('p-work', 'c-studio', '/home/dev/work', null, false, '-2d', false),
     P('p-kite', 'c-studio', '/home/dev/labs/kite-cli', 'Kite CLI', false, '-1d', true),
     P('p-garden', 'c-studio', '/home/dev/notes/garden', null, false, '-5d', true),
@@ -62,7 +63,7 @@
     [18, 'Logo experiments', 'c-studio', 'p-atlas-web', 'done', 'background', false, null, '-4d', { archivedAt: T('-2d'), jobId: '5c2e0aed' }],
     [19, 'Nightly ETL watch', 'c-build', 'p-ledger', 'working', 'background', true, null, '0m', { status: 'busy', activity: 'Watching job queue', attachedElsewhere: true, jobId: '6d3f1bfe' }],
     [20, 'Tide UI prototype', 'c-travel', 'p-tide', 'working', 'background', true, null, '-3h', { status: 'busy', activity: 'Editing Canvas.tsx', jobId: '7e402c0f' }],
-    [21, 'Split auth module', 'c-studio', 'p-atlas-web', 'done', 'background', false, null, '-1d', { worktree: true, cwdOverride: '/home/dev/work/atlas-web/.worktrees/split-auth', jobId: '8f513d10' }],
+    [21, 'Split auth module', 'c-studio', 'p-atlas-web', 'done', 'background', false, null, '-1d', { worktree: true, cwdOverride: '/home/dev/work/atlas-web/.worktrees/split-auth', jobId: '8f513d10', worktreeName: 'split-auth', branch: 'feat/split-auth', pr: { number: 51, status: 'draft' } }],
     [22, 'Docs sweep', 'c-studio', 'p-atlas-web', 'done', 'background', true, null, '-30m', { cwdOverride: '/home/dev/work/atlas-web/docs', jobId: '90624e21' }],
     [23, 'Long investigation', 'c-studio', 'p-atlas-api', 'saved', 'saved', false, null, '-7d', {}],
     [24, 'Waiting archived', 'c-studio', 'p-atlas-web', 'waiting', 'background', true, null, '-6m', { status: 'waiting', waitingFor: 'permission', archivedAt: T('-1d'), jobId: 'a1735f32' }],
@@ -92,7 +93,7 @@
     const LIVE = { 1: { phase: 'thinking', verbSeed: 's01-v1', tokens: 893 }, 14: { phase: 'running a command', verbSeed: 's14-v1', tokens: 4120 } };
     if (LIVE[n]) s.activityLive = LIVE[n];
     s.agentsRunning = n === 1 || n === 14 ? 1 : 0;
-    ['status', 'activity', 'workingSince', 'jobId', 'forkedFrom'].forEach((k) => { if (o[k] !== undefined) s[k] = o[k]; });
+    ['status', 'activity', 'workingSince', 'jobId', 'forkedFrom', 'worktreeName', 'branch', 'pr'].forEach((k) => { if (o[k] !== undefined) s[k] = o[k]; });
     return s;
   });
 

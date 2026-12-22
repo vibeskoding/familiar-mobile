@@ -2,7 +2,7 @@
   'use strict';
   // Writes the script and style tags in dependency order (synchronous document.write works from file://).
   // Nobody edits a list: screens and lib slots are generated from the id ranges in screen-catalog.js.
-  const CORE = ['kernel', 'bus', 'clock', 'store', 'scope', 'icons-data', 'file-icons-data', 'icons', 'model', 'layout', 'ui-basic', 'ui-overlay', 'notify',
+  const CORE = ['kernel', 'bus', 'clock', 'store', 'scope', 'icons-data', 'file-icons-data', 'icons', 'model', 'status-icon', 'layout', 'ui-basic', 'ui-overlay', 'notify',
     'biometric', 'lock', 'scripts', 'routes', 'router', 'shell', 'device', 'panel', 'debug'];
   const CSS_CORE = ['tokens', 'base', 'layout', 'components', 'shell', 'panel'];
   const pad = (n) => String(n).padStart(2, '0');

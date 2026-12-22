@@ -34,7 +34,7 @@
     const computer = lib.computerOf(session);
     const open = () => Fam.router.go(Fam.router.link(review.screen, review.params));
     return h('li', { class: 'fam-hero__card' },
-      Fam.ui.stateBullet(session, { folders: [] }),
+      Fam.ui.stateBullet(session),
       h('div', { class: 'fam-hero__main' },
         h('p', { class: 'fam-hero__name' }, lib.labelOf(session)),
         h('p', { class: 'fam-hero__ask' }, parts.lead, parts.code ? h('code', { class: 'fam-hero__code' }, parts.code) : null),

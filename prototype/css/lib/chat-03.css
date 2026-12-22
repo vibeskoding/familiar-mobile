@@ -38,8 +38,8 @@
 .fam-card__head { display: flex; align-items: flex-start; gap: var(--fam-space-2); }
 .fam-card__head-slot { min-width: 0; }
 .fam-card__icon { display: inline-flex; flex: none; margin-top: 0.1875rem; color: var(--fam-fg-muted); }
-.fam-card[data-status="pending"] .fam-card__icon { color: var(--fam-state-waiting); }
-.fam-card[data-status="failed"] .fam-card__icon { color: var(--fam-state-stopped); }
+.fam-card[data-status="pending"] .fam-card__icon { color: var(--fam-status-input); }
+.fam-card[data-status="failed"] .fam-card__icon { color: var(--fam-danger); }
 .fam-card__heading { flex: 1 1 auto; min-width: 0; }
 .fam-card__title { margin: 0; font-size: var(--fam-card-text); font-weight: 600; overflow-wrap: anywhere; }
 .fam-card[data-card-kind="permission"] .fam-card__title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -72,7 +72,7 @@
   display: inline-block; padding-inline: var(--fam-space-1); font-weight: 700;
   outline: 1px solid var(--fam-fg-muted); outline-offset: -1px; border-radius: var(--fam-radius-sm);
 }
-.fam-card[data-status="pending"] .fam-card__esc { outline-color: var(--fam-state-waiting); }
+.fam-card[data-status="pending"] .fam-card__esc { outline-color: var(--fam-status-input); }
 .fam-card__warn, .fam-card__note {
   display: flex; align-items: center; gap: var(--fam-space-2); margin: 0; font-size: var(--fam-card-text-sm); color: var(--fam-fg);
 }
@@ -86,7 +86,7 @@
 .fam-card__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1) var(--fam-space-2); font-size: var(--fam-card-text-sm); }
 .fam-card__status:empty { display: none; }
 .fam-card__outcome-text { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
-.fam-card[data-status="failed"] .fam-card__status .fam-icon { color: var(--fam-state-stopped); }
+.fam-card[data-status="failed"] .fam-card__status .fam-icon { color: var(--fam-danger); }
 
 .fam-card__actions { display: flex; flex-direction: column; gap: var(--fam-space-2); min-width: 0; }
 .fam-card > .fam-card__actions { padding: 0; }

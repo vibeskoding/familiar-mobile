@@ -248,11 +248,11 @@ module.exports = [
     ['assert', 'the pill and its name', () => { const p = document.querySelector('[data-screen="SC-15"] .chat05-pill'); return (!!p && p.innerText === '+1 −1' && p.getAttribute('aria-label') === '1 line added, 1 line removed. Open changes') || (p && p.innerText); }],
     ['tap', '1 line added, 1 line removed. Open changes'], ['see', 'Session edits'], ['see', 'Git changes'], ['see', 'login.test.ts'],
     ['assert', 'the session list comes before the git list', () => { const s = document.querySelector('[data-screen="SC-62"] .sc62-session'); const g = document.querySelector('[data-screen="SC-62"] .sc62-gitlist'); return (!!s && !!g && (s.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) || 'order'; }]]),
-  C('PA-31', A, 'Q-1, DEC-155: below 600 dp there is no pill and the Changes row of the ⋮ menu carries the counts "Changes +1 −1" (TP); a session with no edits has neither the pill nor the counts (TN)', ['US-155'], ['SC-15'], ['phone'], [
-    chat('Fix flaky login test'), ['assert', 'no pill on a phone', () => !document.querySelector('[data-screen="SC-15"] .chat05-pill') || 'pill shown'],
-    MORE, V('Changes +1 −1'), ['press', 'Escape'],
-    chat('Update README badges'), ['do', 'no edits in the transcript', (Fam) => { Fam.store.set('transcripts.s05', Fam.store.get('transcripts.s05').filter((e) => e.type !== 'tool')); }], MORE,
-    ['assert', 'the Changes row has no counts', (Fam, a, X) => !!X.find('=Changes') || 'Changes row missing or has counts']]),
+  C('PA-31', A, 'Q-1, DEC-155, DEC-166: on a phone the counts are the diff of the line under the title and the Changes row is plain (TP); a session with no edits has no diff (TN)', ['US-155'], ['SC-15'], ['phone'], [
+    chat('Fix flaky login test'), ['assert', 'the diff is on the line, not among the bar buttons', () => { const p = document.querySelector('[data-screen="SC-15"] .chat05-head .chat05-pill'); return (!!p && p.innerText === '+1 −1' && !document.querySelector('[data-screen="SC-15"] .fam-appbar__actions .chat05-pill')) || (p ? p.innerText : 'no diff'); }],
+    MORE, V('=Changes'), ['press', 'Escape'],
+    chat('Update README badges'), ['do', 'no edits in the transcript', (Fam) => { Fam.store.set('transcripts.s05', Fam.store.get('transcripts.s05').filter((e) => e.type !== 'tool')); }],
+    ['assert', 'no diff without edits', () => !Array.from(document.querySelectorAll('[data-screen="SC-15"] .chat05-pill')).some((e) => e.getBoundingClientRect().width > 0) || 'a diff shows']]),
   C('PA-32', A, 'Q-1, DEC-155: in a folder that is not a git repository the session\'s edits still show and the pill still counts them (TP), and there is no "Git changes" and no "Not a git repository" line (TN); with no edits that line is the state it was (TN)', ['US-155', 'US-092'], ['SC-15', 'SC-62'], ['tablet-landscape'], [
     ['go', '#/session/{Workspace-wide lint}/changes'], ['see', 'Not a git repository'], ['notsee', 'Session edits'],
     ['do', 'the session edits a file and one call fails', (Fam) => { Fam.lib.chat.turns.append('s14', { type: 'tool', tool: 'Edit', input: { path: 'src/good-edit.ts', oldText: 'one', newText: 'two\nthree' }, status: 'ok' }); Fam.lib.chat.turns.append('s14', { type: 'tool', tool: 'Edit', input: { path: 'src/broken-edit.ts', oldText: 'x', newText: 'y' }, status: 'failed' }); }], ['adv', 200],

@@ -40,15 +40,15 @@ button.chat14-row__main:focus, .chat14-switch:focus { outline: none; }
 
 .chat14-dot { display: inline-block; flex: none; width: var(--chat14-dot); height: var(--chat14-dot); border-radius: 50%; background: var(--fam-fg-muted); }
 .chat14-dot.is-ok { background: var(--fam-success); }
-.chat14-dot.is-warn { background: var(--fam-state-waiting); }
+.chat14-dot.is-warn { background: var(--fam-warning); }
 .chat14-dot.is-error { background: var(--fam-danger); }
-.chat14-dot.is-busy { background: var(--fam-state-working); }
+.chat14-dot.is-busy { background: var(--fam-status-running); }
 .chat14-dot.is-off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fam-fg-muted); }
 
 .chat14-chip { display: inline-flex; align-items: center; min-height: var(--fam-space-5); padding: 0 var(--fam-space-2); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-s); font-size: var(--fam-text-xs); color: var(--fam-fg-muted); white-space: nowrap; }
 .chat14-chip.is-brand { color: var(--fam-accent); border-color: var(--fam-accent); }
 .chat14-chip.is-ok { color: var(--fam-success); border-color: var(--fam-success); }
-.chat14-chip.is-warn { color: var(--fam-state-waiting-text); border-color: var(--fam-state-waiting); }
+.chat14-chip.is-warn { color: var(--fam-warning); border-color: var(--fam-warning); }
 .chat14-lock { display: inline-flex; color: var(--fam-fg-muted); }
 
 .chat14-switch { position: relative; flex: none; width: var(--chat14-switch-w); height: var(--chat14-switch-h); padding: 0; border: 0; border-radius: var(--fam-radius-pill); background: var(--fam-border); cursor: pointer; transition: background var(--fam-dur-fast); }
@@ -75,7 +75,7 @@ button.chat14-row__main:focus, .chat14-switch:focus { outline: none; }
 .chat14-toolbar .fam-btn { white-space: nowrap; }
 
 .chat14-meter { display: flex; flex-direction: column; gap: var(--fam-space-1); padding-bottom: var(--fam-space-2); border-bottom: 1px solid var(--fam-border); }
-.chat14-meter[data-level="warn"] .fam-progress__bar { background: var(--fam-state-waiting); }
+.chat14-meter[data-level="warn"] .fam-progress__bar { background: var(--fam-warning); }
 .chat14-meter[data-level="error"] .fam-progress__bar { background: var(--fam-danger); }
 .is-sandbox-off .chat14-section:not(:first-child) .chat14-list { opacity: 0.6; }
 .chat14-toolbar .fam-segmented { padding: 2px; overflow: visible; }

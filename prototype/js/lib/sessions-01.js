@@ -5,9 +5,8 @@
    * Styles: css/lib/sessions-01.css (prefix .fam-srow, .fam-frow). Call at render time, never at load time.
    *
    *   row(session, opts) -> <li class="fam-row fam-srow" data-session-id>
-   *       opts.variant         'relation' (default: bullet = Fam.model.iconOf, purple / orange for other folders)
-   *                            | 'inbox' (bullet is always the state colour)
-   *       opts.folders         [path] of the current project (variant 'relation'); default Fam.model.workspaceFolders(computerId)
+   *       opts.folders         [path] of the current project (the status icon's shape and the relation words); default
+   *                            Fam.model.workspaceFolders(computerId)
    *       opts.subpath         folder below the group root; leads the title ("src/api · Fix...")
    *       opts.titleNode       Node that replaces the title text (e.g. a search highlight)
    *       opts.subline         extra muted line below the state line (e.g. "Archived by you")
@@ -134,9 +133,9 @@
     return [d.title].concat(d.rows.map(([k, v]) => k + ': ' + v)).join('\n');
   }
 
-  // Folders that decide the relation colour: none in the Inbox, where the bullet is always the state colour.
+  // Folders that decide the icon's shape and the relation words.
   function foldersOf(s, o) {
-    return o.variant === 'inbox' ? [] : o.folders || Fam.model.workspaceFolders(s.computerId);
+    return o.folders || Fam.model.workspaceFolders(s.computerId);
   }
 
   function bullet(s, o) {
@@ -173,7 +172,7 @@
   function mainButton(s, o) {
     const third = thirdLine(s, o);
     const label = L.accessibleLabel(s, {
-      folders: foldersOf(s, o),
+      folders: foldersOf(s, o), archived: Boolean(L.isArchivedNow && L.isArchivedNow(s)),
       subpath: o.subpath, project: o.showProject === false ? '' : projectLabel(s),
       computer: wantsComputerChip(o) && computerOf(s) ? computerOf(s).name : '',
     }) + (s.kind === 'background' ? ', background session' : '') + (isBypass(s) ? ', bypass permissions' : '') + (o.dimmed ? ', computer not connected' : '');

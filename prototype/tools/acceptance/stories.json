@@ -173,7 +173,7 @@
   "US-181": {"title":"Keep a digest tap from sending where a session cannot take a message","ms":"M2"},
   "US-182": {"title":"Choose whether an answer button sends or only fills the box","ms":"M2"},
   "US-183": {"title":"See whether approval cards can reach this phone","ms":"M2"},
-  "US-184": {"title":"Send a queued message now or take it back","ms":"M2"},
+  "US-184": {"title":"Send a held message now, edit it or remove it","ms":"M2"},
   "US-185": {"title":"Say Running only when it is true","ms":"M2"},
   "US-186": {"title":"Copy, quote or ask about a selection","ms":"M2"},
   "US-187": {"title":"Say what a stop did and why no card comes","ms":"M2"},
@@ -182,5 +182,9 @@
   "US-190": {"title":"See and open the images of a message, and attach them with a token","ms":"M2"},
   "US-191": {"title":"Follow the session when it is cleared or moved","ms":"M2"},
   "US-192": {"title":"Name the step when a session waits for the terminal before it starts","ms":"M2"},
-  "US-193": {"title":"See the git branch of a session","ms":"M2"}
+  "US-193": {"title":"See the git branch of a session","ms":"M2"},
+  "US-194": {"title":"See held messages at the end of the chat and have them sent by themselves","ms":"M2"},
+  "US-195": {"title":"See a session's state and place in one status icon","ms":"M1"},
+  "US-196": {"title":"See the folder, worktree, branch, changes and pull request under the title","ms":"M2"},
+  "US-197": {"title":"See the context share as a pie at every level","ms":"M2"}
 }

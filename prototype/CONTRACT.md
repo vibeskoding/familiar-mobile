@@ -152,9 +152,10 @@ file to add entities for that screen; ids must be prefixed by the SC id, e.g. `S
 follows SPEC (f) and `proto-spec`'s shape: `computers[] projects[] sessions[] groups[] store{assign,archived,unarchivedAt} settings{} transcripts{} cards[] files{} trash[] approvals[] update{} workspace{folders[]}`; `app{onboarded,locked}`, `ui{}`.
 
 ### Domain model helpers (`Fam.model`, ported from familiar-vscode `src/core/model.js`)
-`STATES` (8 states: label, icon, colour token), `stateOf(session)`, `relationOf(session, folders)` -> `inside|overlap|outside`,
-`iconOf(session, folders)` -> `{state, relation, icon, label, token, ring, className}` (ring rule: no process => `circle-outline`),
-`workspaceFolders()` (from `workspace.folders`). Sorting and grouping live in `js/lib/sessions-*.js` (owned by the sessions builders).
+`STATES` (8 state keys and their familiar-vscode labels), `stateOf(session)`, `relationOf(session, folders)` -> `inside|overlap|outside`,
+`statusOf(session, {archived})` -> `idle|running|input|done|killed|archived`, `locationOf(session, folders)` -> `root|inside|outside`, `isForked(session)`,
+`iconOf(session, folders, {archived})` -> `{state, relation, status, location, fork, name, label}` (DEC-165), `describeIcon(icon, stateWord)` -> the accessible name,
+`headerGitOf(session, project)` -> `{folderPath, folder, tree, branch, pr}` (DEC-166), `workspaceFolders(computerId)` (the computer's current project). Sorting and grouping live in `js/lib/sessions-*.js` (owned by the sessions builders).
 
 ## 6. Bus (`Fam.bus`)
 `on(event, fn) -> off`, `once(event, fn) -> off`, `off(event, fn)`, `emit(event, payload)`. Events: `layout:change`, `route:change`,
@@ -184,7 +185,7 @@ Use container-relative CSS: `[data-screen="SC-09"] ...`, `rem` units, `var(--fam
 
 ### Tokens (`css/tokens.css`; read-only; ask for additions)
 `--fam-bg --fam-surface --fam-surface-2 --fam-fg --fam-fg-muted --fam-border --fam-accent --fam-on-accent --fam-danger --fam-warning --fam-success --fam-focus --fam-scrim --fam-elevation-1..3`;
-state colours `--fam-state-panel|waiting|working|done|stopped|saved|interrupted|rewound`, `--fam-relation-overlap` (purple), `--fam-relation-outside` (orange);
+status colours `--fam-status-idle|running|input|done|killed|archived`, `--fam-status-input-text|running-text`, `--fam-tag-*` (header tags), `--fam-ctx-pie|warn|danger`;
 `--fam-space-1..8` (4 dp steps), `--fam-text-xs..2xl` (rem), `--fam-radius-sm|md|lg|pill`, `--fam-touch` (48 dp), `--fam-font-ui`, `--fam-font-mono`,
 `--fam-dur-fast|med|slow`, `--fam-ease`, `--fam-cap-content|sheet|dialog`, `--fam-bar-h`, `--fam-rail-w`, `--fam-appbar-h`.
 
@@ -193,7 +194,7 @@ state colours `--fam-state-panel|waiting|working|done|stopped|saved|interrupted|
 | API | Notes |
 |---|---|
 | `Fam.icon(name, {size, label, spin})` | Vendored Material Symbols subset (codicon-style names are mapped). `name` may end `~spin`. Decorative when `label` is absent (`aria-hidden`). Unknown name: logs once and draws a blank box. List: `Fam.icons.names()`. |
-| `ui.stateBullet(session, {folders?})` | The 8 states + overlap/outside + ring rule; `role="img"` with label (`Needs input`, `Working`, ...) plus a distinct shape per state (never colour alone). `ui.stateBullet.legend()` returns the legend list. |
+| `ui.stateBullet(session, {folders?})` | The session status icon (DEC-165): colour = status, SVG shape = place and fork; `role="img"` with the status word, the state word, the place and "forked". `ui.statusMark({status, location, fork}, label)` draws one from facts (Agents panel); `Fam.statusIcon(spec)` is the bare SVG. |
 | `ui.button({label, icon?, variant:'filled|tonal|text|danger', onClick, disabled, type})` | Content width, 48 dp target. `ui.iconButton({icon, label, onClick, toggled?})`: `label` required. |
 | `ui.chip({label, icon?, selected?, removable?, onClick, onRemove})`, `ui.segmented({items, value, onChange, label})`, `ui.tabs({items:[{id,label,icon?,badge?}], value, onChange, label})` | |
 | `ui.listRow({leading, title, subtitle, meta, trailing, selected, href?, onClick, menu?, busy?, ariaLabel?})` | `leading/trailing` Node. `menu`: items array (long-press + right-click + kebab). Returns `<li role="option|listitem">`. `ui.list({items, ariaLabel, selectable, onActivate})` handles arrows/Home/End/Enter. |
@@ -220,7 +221,7 @@ Also `update(id, patch)`, `cancel(id)`, `cancelAll()`, `list()`, `openShade()`, 
 ## 10. Accessibility and quality rules for every screen
 - Landmarks: the shell provides `nav`, `main`, panes as `region` with the screen title. Use `h1` only in the app bar; headings in order inside.
 - Every control reachable by keyboard with a visible focus ring (`:focus-visible` outline from `--fam-focus`, shell default); no tabindex > 0; no keyboard traps outside overlays; Esc closes overlays and never approves.
-- Icon-only buttons have `label`. State is never colour-only (bullet shapes, text labels, ring rule).
+- Icon-only buttons have `label`. State is never colour-only (status icon shapes and names, state words).
 - No timers or listeners left behind: use `ctx.*` helpers; closing a screen leaves 0 simulated timers of its own.
 - `prefers-reduced-motion` and the panel's reduced-motion switch set `--fam-dur-*` to 0: use the tokens, not literal durations.
 - Touch targets >= 48 dp, content caps as in §8, 200 % font scale must reflow without clipping (wrap, no fixed heights).
@@ -267,7 +268,7 @@ replaceable placeholder showing the owner module and params. Debug overlay (`Ctr
 - **Home routes** write `ui.sessions.{filter,computer,groupBy,query,collapsed,archivedExpanded,scrollTo,focusSearch}`: `#/projects` groupBy 'project'; `#/background` filter 'background'; `#/archived` archivedExpanded + scrollTo 'archived'; `#/search?q=` query + focusSearch++. `#/computers` -> [SC-37] in main, `#/computer/:id` -> [SC-37, SC-38], `#/settings` -> [SC-39] in main. SC-10/49/50/51 are redirects for programmatic pushes.
 - **Support pane:** `Fam.router.toggleSupport(id, params)` opens the screen in the support slot (replacing another support screen) or closes it when it is the open one; `Fam.router.activeSupport()`; `Fam.router.setSupport/closeSupport`. A screen declares `supportMin` (px; terminal 560, files 320) and `supportShare`. It opens beside main only when the chat keeps >= 400 dp and the pane gets its `supportMin`, never in book or tabletop; otherwise it replaces main (same toggle returns). Collapsing the sidebar re-evaluates. `Fam.ui.paneHeader({icon, title, onClose})` is the 40 dp support header.
 - **Keys (document level):** Ctrl+K (search focus; opens the drawer below 840), Ctrl+B (collapse or drawer), Ctrl+N (new session, SC-14), Ctrl+/ (SC-67), Ctrl+` bus `session:toggle-terminal` and Ctrl+Shift+E bus `session:toggle-files` (only while a session is open in main).
-- **Tokens:** sidebar `--fam-sidebar-bg` (#f3f3f3 / #181818); `--fam-surface` and `--fam-surface-2` keep their values (DD from v-ux); `--fam-surface-raised`, `--fam-radius-s/m/l`, `--fam-elev-1/2`, `--fam-tint-accent`, `--fam-tint-waiting`, `--fam-fs-title/section/row/meta/chat`, `--fam-fab-clearance` (always 0 since addendum X: no FABs; kept for snackbar offset math), `--fam-z-drawer`.
+- **Tokens:** sidebar `--fam-sidebar-bg` (#f3f3f3 / #181818); `--fam-surface` and `--fam-surface-2` keep their values (DD from v-ux); `--fam-surface-raised`, `--fam-radius-s/m/l`, `--fam-elev-1/2`, `--fam-tint-accent`, `--fam-tint-warning`, `--fam-fs-title/section/row/meta/chat`, `--fam-fab-clearance` (always 0 since addendum X: no FABs; kept for snackbar offset math), `--fam-z-drawer`.
 - `Fam.router.current()` returns {dest, stack, top, hash}; `visible` was dropped. `clockBaseIso` is 2026-12-21T14:00:00+07:00.
 
 ## 15. Addendum G (clean, compact, proportional; one scroller; tap-top)

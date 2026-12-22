@@ -9,6 +9,6 @@
 }
 [data-screen="SC-60"] .sc60-log:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
 [data-screen="SC-60"] .sc60-stamp { flex: none; margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
-[data-screen="SC-60"] .sc60-stamp.is-stale { color: var(--fam-state-waiting); font-weight: 600; }
+[data-screen="SC-60"] .sc60-stamp.is-stale { color: var(--fam-warning); font-weight: 600; }
 [data-screen="SC-60"] .sc60-note { margin: 0; color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
 [data-screen="SC-60"] .sc60-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); padding: var(--fam-space-2) var(--fam-space-3); }

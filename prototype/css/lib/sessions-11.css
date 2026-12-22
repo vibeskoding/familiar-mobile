@@ -17,7 +17,7 @@
 .fam-hero__needs[hidden] { display: none; }
 .fam-hero__needs-title {
   margin: 0 0 var(--fam-space-2);
-  color: var(--fam-state-waiting-text, var(--fam-warning));
+  color: var(--fam-status-input-text);
   font-size: var(--fam-text-sm);
   font-weight: 600;
   letter-spacing: 0.06em;

@@ -143,13 +143,13 @@
 .chat02-agents[data-labeled="true"] .chat02-agents__word { display: inline; }
 .chat02-agents[data-labeled="true"] .chat02-agents__count { display: none; }
 .chat02-agents[data-running="true"] svg { color: var(--fam-brand); }
-.chat02-agents[data-running="true"] { color: var(--fam-state-waiting-text); }
+.chat02-agents[data-running="true"] { color: var(--fam-status-running-text); }
 /* One step darker on the hover background so the text keeps 4.5:1 (light 5.29:1, dark 4.86:1). */
-.chat02-agents[data-running="true"]:hover { color: color-mix(in srgb, var(--fam-state-waiting-text) 90%, black); }
+.chat02-agents[data-running="true"]:hover { color: color-mix(in srgb, var(--fam-status-running-text) 90%, black); }
 .chat02-model__effort { color: var(--fam-fg-muted); }
 .chat02-model__name + .chat02-model__effort::before { content: "· "; }
 .chat02-clock { color: var(--fam-fg-muted); }
-.chat02-clock[data-state="cooling"] { color: var(--fam-state-waiting-text); font-weight: 600; }
+.chat02-clock[data-state="cooling"] { color: var(--fam-warning); font-weight: 600; }
 
 .chat02-modebtn__label { overflow: hidden; text-overflow: ellipsis; }
 .chat02-modebtn[data-short="true"] .chat02-modebtn__label,

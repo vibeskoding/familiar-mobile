@@ -10,7 +10,7 @@
   `src/vscode/removal.js`, `src/vscode/deletion.js`, `docs/concepts.md`, `README.md:82-129` (bullet legend, actions).
 - Deliberate phone differences come from the plan (`docs/plan/05-stories.md` US-017.2, DEC-68) and `prototype/SPEC.md`
   §0.4, §A.2, §C. A row in §9 is **not** a defect; anything else that differs from §1-§8 is.
-- Item ids (`P-nn`) are used in defect reports. **Total: 161 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14 and P-153..P-161 in §15) + **31 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
+- Item ids (`P-nn`) are used in defect reports. **Total: 164 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14, P-153..P-161 in §15 and P-162..P-164 in §16) + **32 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
   + **16 layout rules** (§10).
 
 ---
@@ -19,45 +19,45 @@
 
 | Id | State key (`model.js`) | Extension label (tooltip, `model.js:21-28`) | Phone word (DEC-68, row and Details "State") | Glyph while a process runs | Colour token | VS Code / Familiar id |
 |---|---|---|---|---|---|---|
-| P-01 | panel | In chat panel | In Visual Studio Code | `circle-filled` | `--fam-state-panel` | charts.blue |
-| P-02 | waiting | Needs input | Needs you | `circle-filled` | `--fam-state-waiting` | terminal.ansiBrightYellow |
-| P-03 | working | Working | Working | `loading` spinning (never a ring) | `--fam-state-working` | charts.blue |
-| P-04 | done | Completed | Done | `circle-filled` | `--fam-state-done` | charts.green |
-| P-05 | stopped | Stopped or failed | Stopped or failed; **Failed** when `state` or `endState` is `failed` | `circle-filled` | `--fam-state-stopped` | familiar.failed |
-| P-06 | saved | Saved conversation | Saved | `circle-filled` | `--fam-state-saved` | foreground |
-| P-07 | interrupted | Interrupted by you | Interrupted | `circle-filled` | `--fam-state-interrupted` | foreground |
-| P-08 | rewound | Rewound or forked (tooltip: "Rewound or forked into a newer chat (<8 chars>)") | Rewound | `circle-filled` | `--fam-state-rewound` | disabledForeground |
+| P-01 | panel | In chat panel | In Visual Studio Code | what its process does (§16) | by status | — |
+| P-02 | waiting | Needs input | Needs you | place shape | `--fam-status-input` | matrix `input` |
+| P-03 | working | Working | Working | turning arc | `--fam-status-running` | matrix `running` |
+| P-04 | done | Completed | Done | place shape | `--fam-status-done` | matrix `done` |
+| P-05 | stopped | Stopped or failed | Stopped or failed; **Failed** when `state` or `endState` is `failed` | place shape | `--fam-status-killed` | matrix `killed` |
+| P-06 | saved | Saved conversation | Saved | place shape | `--fam-status-idle` | matrix `idle` |
+| P-07 | interrupted | Interrupted by you | Interrupted | place shape | `--fam-status-idle` | matrix `idle` |
+| P-08 | rewound | Rewound or forked (tooltip: "Rewound or forked into a newer chat (<8 chars>)") | Rewound | place shape | `--fam-status-archived` | matrix `archived` |
 
 | Id | Rule | Source |
 |---|---|---|
-| P-09 | **Ring rule.** Glyph becomes `circle-outline` when the session has no process **and** (it is a background session **or** it has an end state) **and** the base glyph is `circle-filled`. Working keeps the spinner. A saved conversation without an end state stays a full dot | `model.js:62-68` |
-| P-10 | **Relation override.** Outside the current project and not a parent of it = orange `--fam-relation-outside` (familiar.otherFolder); parent of the current project = purple `--fam-relation-overlap` (charts.purple). Relation replaces the colour, not the shape: the ring rule is applied after | `model.js:52-68` |
+| P-09 | **Icon shape** (DEC-165, replaces the ring rule): root = disc, inside = ring with its lower left half filled, outside = hollow ring; a fork has a diagonal gap or two breaks; working is one turning arc for every place | `docs/status-icons.md`, `model.js` `locationOf`, `isForked` |
+| P-10 | **Place, not colour**: outside the current project (a parent of it included) is the hollow shape; the colour stays the status. The parent-folder words stay in the accessible name and in the Move rules | `model.js` `locationOf`, `relationOf` |
 | P-11 | Relation is computed against the **current project of the session's own computer** (phone equivalent of "folders of this window") | SPEC §A.2, memory decision |
 | P-12 | `stateOf` precedence: panel (in panel or other window) > non-background end state (rewound, done, failed→stopped, waiting, interrupted, else saved) > background waiting (`status waiting`, `waitingFor`, `blocked`) > working (`working`, `busy`) > stopped (`failed`, `stopped`) > done > pid ? working : stopped | `model.js:41-50` |
 | P-13 | Unknown raw state with a pid = Working (spinner); without = Stopped or failed | `model.js:49`, US-017.2 table |
 | P-14 | State words that colour alone must not carry (needs you, failed, interrupted, rewound) are emphasised; the phone always shows a word for every state | `model.js:210-217`, SPEC §A.2 |
 | P-15 | Status order (sort and Inbox priority): needs you, failed/stopped, working, in panel, done, interrupted, saved, rewound | `model.js:449` |
-| P-16 | Light theme only: the yellow and grey dots carry a 1 dp `--fam-state-outline` (#616161) boundary, because #B5BA00 (2.1:1) and #61616180 (2.2:1) fail 3:1 on white | SPEC §D.1 |
+| P-16 | Every status colour is at least 3:1 (words 4.5:1) on every surface in both themes; no outline is needed | check ST-3 |
 
 ## 2. Colours, light and dark (P-17..P-28)
 
 VS Code values: VS Code colour registry (MIT), `microsoft/vscode` main, as cited in `prototype/css/tokens.css:1-4` and
 SPEC §D.1. Familiar values: familiar-vscode `package.json:1043-1064`.
 
-| Id | Token | Id in familiar-vscode | Light | Dark |
+| Id | Token | Status of the familiar-vscode matrix (`docs/status-icons.md`) | Light | Dark |
 |---|---|---|---|---|
-| P-17 | `--fam-state-panel` | charts.blue (= editorInfo.foreground) | `#0063D3` | `#59A4F9` |
-| P-18 | `--fam-state-working` | charts.blue | `#0063D3` | `#59A4F9` |
-| P-19 | `--fam-state-waiting` | terminal.ansiBrightYellow | `#B5BA00` | `#F5F543` |
-| P-20 | `--fam-state-done` | charts.green | `#388A34` | `#89D185` |
-| P-21 | `--fam-state-stopped` | **familiar.failed** | `#E00000` | `#FF3B3B` |
-| P-22 | `--fam-state-saved` | foreground | `#616161` | `#CCCCCC` |
-| P-23 | `--fam-state-interrupted` | foreground | `#616161` | `#CCCCCC` |
-| P-24 | `--fam-state-rewound` | disabledForeground | `#61616180` | `#CCCCCC80` |
-| P-25 | `--fam-relation-overlap` (purple) | charts.purple | `#652D90` | `#B180D7` |
-| P-26 | `--fam-relation-outside` (orange) | **familiar.otherFolder** | `#E86A00` | `#FF9A1F` |
-| P-27 | High contrast (not shipped in the prototype) | familiar.failed / familiar.otherFolder | HC light `#C00000` / `#B35400` | HC dark `#FF4D4D` / `#FFA31A` |
-| P-28 | No colour outside `tokens.css`: screen and lib CSS use `var(--fam-*)` only; no terracotta `#D97757`, no cream palette; no computer accent equal to (or confusable with) a state or relation colour (UX-03) | brief, SPEC §D.1 |
+| P-17 | none | In chat panel: no colour of its own, what its process does (§16) | — | — |
+| P-18 | `--fam-status-running` | `running` | `#B85A00` | `#F27B21` |
+| P-19 | `--fam-status-input` | `input` | `#8A6D00` | `#EBC000` |
+| P-20 | `--fam-status-done` | `done` | `#1E7A32` | `#40A34D` |
+| P-21 | `--fam-status-killed` | `killed` | `#C62828` | `#E24C4B` |
+| P-22 | `--fam-status-idle` | `idle` (saved) | `#6A45D9` | `#8B6CF0` |
+| P-23 | `--fam-status-idle` | `idle` (interrupted) | `#6A45D9` | `#8B6CF0` |
+| P-24 | `--fam-status-archived` | `archived` (archived or rewound) | `#6B6B6B` | `#8E8E8E` |
+| P-25 | none | Parent folder of the current project: the hollow (outside) shape, no colour of its own | — | — |
+| P-26 | none | Outside the current project: the hollow (outside) shape, no colour of its own | — | — |
+| P-27 | High contrast (not shipped in the prototype) | familiar-vscode uses the dark value in High Contrast and the light one in High Contrast Light | — | — |
+| P-28 | No colour outside `tokens.css`: screen and lib CSS use `var(--fam-*)` only; no terracotta `#D97757`, no cream palette; no computer accent equal to (or confusable with) a status colour (UX-03) | brief, SPEC §D.1 |
 
 ## 3. Codicons per action (P-29..P-56)
 
@@ -66,8 +66,8 @@ Forbidden: `sparkle` and any spark, starburst or asterisk shape.
 
 | Id | Action or element | Codicon | familiar-vscode source |
 |---|---|---|---|
-| P-29 | State bullet (dot) | `circle-filled` | `model.js:21-28` |
-| P-30 | Ring | `circle-outline` | `model.js:30` |
+| P-29 | Session status icon | drawn by `status-icon.js` (six shapes and the arc), not a codicon | `media/status/*.svg` |
+| P-30 | Ring | part of the status icon (outside), see §16 | `media/status/*.svg` |
 | P-31 | Working; loading rows | `loading` (spin) | `model.js:23`, `views.js:123` |
 | P-32 | Refresh | `refresh` | `package.json:148` |
 | P-33 | New Session (This Project) | `add` | `:154` |
@@ -204,8 +204,8 @@ Phone names per SPEC §C.1; the phone adds Unarchive in group 2 and Details at t
 |---|---|---|
 | D-01 | Phone state words: In Visual Studio Code · Needs you · Working · Done · Stopped or failed (Failed) · Saved · Interrupted · Rewound; the extension labels appear only in Details as "In Familiar for Visual Studio Code" | DEC-68, US-017.2, SPEC §0.4 |
 | D-02 | A state word is shown on **every** row (the extension shows one only for needs input, failed, interrupted, rewound) | SPEC §A.2 |
-| D-03 | **Inbox** always shows the state colour; relation colours (purple, orange) only in Background, Archived, Search and Project detail | SPEC §A.2 |
-| D-04 | "Folders of this window" = the current project of each computer | SPEC §A.2 |
+| D-03 | Relation **colours** (purple, orange) are not used; the place is the icon's shape in every list, the Inbox included (DEC-165) | SPEC §A.2, §D.2 |
+| D-04 | "Folders of this window" (the matrix's open folders) = the current project of each computer | SPEC §A.2, §D.2 |
 | D-05 | Omitted command `familiar.sendToBackground`: the phone has no chat panel; every phone session already runs in the background (reverse hand-off is US-123, Later) | SPEC §C.1 |
 | D-06 | Omitted command `familiar.openInChatPanel` (Retry in Chat Panel): no chat panel on the phone; Open is the equivalent | SPEC §C.1 |
 | D-07 | Omitted settings `keepOnClose`, `continueOnClose`, `autoHandoff`, `otherFolderOpen`, `searchIndexMaxMB`; `pollSeconds`/`hiddenPollSeconds` replaced by hook events and the background connection policy | SPEC §C.3 |
@@ -254,7 +254,7 @@ cards keep the biometric on every approval; Auto icon `rocket` (`zap` absent in 
 
 | Id | Difference | Decision source |
 |---|---|---|
-| **DD-J** | **Needs-you is orange; relation colours dropped on mobile** (owner, 2026-12-21 03:40 +07:00, verbatim "needs you ga perlu background kan sudah jelas itu kuning, lagian kuning, pakai orange coba"; brief §14). Waiting dot and icon: light `#E86A00` (3.23:1 on #FFFFFF, 2.99:1 on `--fam-surface` #F6F6F6, 2.91:1 on `--fam-sidebar-bg` #F3F3F3, so the light waiting dot keeps the 1 dp `--fam-state-outline` of P-16), dark `#FF9A1F` (7.77:1 on #1F1F1F, 8.37:1 on #181818). Waiting text `--fam-state-waiting-text`: light `#B54B00` (5.29:1 on white, 4.89:1 on #F6F6F6, 4.77:1 on #F3F3F3); dark `#FF9A1F`, because `#B54B00` on `#1F1F1F` is only about 3:1. No row background or left bar on Needs-you rows or cards. Group by Project uses state colours, so orange means only "needs you" (familiar-vscode uses `terminal.ansiBrightYellow` for waiting and purple/orange for relation, P-02, P-10, P-19, P-25, P-26). The light-theme outline (P-16) stays on the waiting dot and on rewound grey. Iconography: `Fam.model.iconOf` and `ui.stateBullet` draw state colours only (relation tokens unused). Supersedes D-03 and the DD-R1 bullet note. Risk: orange and the stopped/failed red are hard to tell apart for red-green colour-blind users; the state word, the ring shape and the section header carry the difference. Contrast values: WCAG 2.x relative-luminance formula, computed by proto-shell and re-checked by v-ux (v-ux's first figure, 3.7:1, was an arithmetic error). | Owner decision; redesign-brief §14 |
+| **DD-J** | ~~Needs-you is orange~~ **Superseded by DEC-165** (2026-12-23): needs you is the matrix yellow (`#8A6D00` light, `#EBC000` dark). The rest of DD-J stands: no row tint, left bar or Review button on Needs-you rows | owner 2026-12-21; DEC-165 |
 | **DD-I** | **Compact menus and one onboarding wizard** (owner, 03:37 +07:00, brief §13): one menu primitive everywhere (anchored popover, no title bar, 44/32 dp rows, icon gutter only when used, ≤ 280 dp wide, ≤ 70 % high, 2-3 options as a segmented row, booleans as switches, destructive last); View menu without the computer list and the Needs you/Working filters; SC-19 keeps the familiar-vscode item set (P-57..P-62) in the same compact primitive; onboarding SC-01..SC-08 and SC-13 become one "Set up Familiar" wizard. | Owner; redesign-brief §13 |
 | **DD-R1E** | **Bypass permissions is offered per session** (owner decision, option C, verbatim "tergantung sesi itu, mobile ini kan remote version. jngan ada batasan"). The mode menu and Shift+Tab list exactly the session's own `permissionModes`, in CLI order default → acceptEdits → plan → auto → bypassPermissions; the phone adds no restriction. Entry "Bypass permissions", codicon `unlock` (phone-only glyph), effect "Runs every tool without asking. No approval cards will appear." Switching needs one confirmation, no biometric. While in bypass the mode button shows `unlock` + "Bypass" in `--fam-warning` text; SC-64 shows no read-only warning. Overrides brief §8.1 and the plan's P9, SR-18, US-102/US-102.1, TE-97 (plan follow-up and a DEC recording the owner's risk acceptance come after the prototype is accepted). familiar-vscode has no mode selector, so there is no parity item to break. | Owner decision 2026-12-21 03:2x +07:00; redesign-brief §9; recorded by v-ux |
 
@@ -348,12 +348,12 @@ Platform differences familiar-vscode accepted (INTENTIONAL, not defects):
 | Id | familiar-vscode | Mobile | Why |
 |---|---|---|---|
 | D-23 | Tab icon and the needs-you badge on the editor tab | None: a phone has no editor tabs; the Needs you bar, the bell and the notification carry it | Desktop concept |
-| D-24 | Status icons in the tree view | Row bullets and the state word (D-01..D-04, DEC-68) | Touch rows are not a tree view |
+| D-24 | Status icons in the tree view | The same matrix on rows, header and Agents, plus the state word (§16, D-01, D-02) | Touch rows are not a tree view |
 | D-25 | Keyboard shortcuts for every command | Shortcuts only with a hardware keyboard (US-126); touch has buttons | Input class |
 | D-26 | Viewers open in editor tabs | Viewers are screens or support panes (SPEC §0.2) | No editor |
 | D-27 | Esc stops the turn | A **Stop button** on the composer; Esc also stops from 840 dp with a hardware keyboard, with no hint (P-149) | Touch needs a visible control |
 | D-28 | Answers by key (1, 2, 3 in the terminal prompt) | **Not offered**: a key answer is not signed (the approval rules require a signed answer and biometric) | Security rule |
-| D-29 | Familiar's amber is the activity colour | Blue for working, orange only for needs-you (SPEC colour tokens) | Palette |
+| D-29 | Familiar's amber is the activity colour of the mark | Status colours follow the matrix; the working line keeps the brand dots (DEC-111) | Palette |
 | D-30 | The user bubble has one action, Rewind (Edit and resend was removed, Fork is not built, Copy is on assistant responses) | Mobile keeps **Rewind, Fork, Edit and resend and Copy** on the user bubble. The owner rule only forbids mobile lacking what VS Code has; touch has no hover and fork and edit are real features the owner asked for (sweep Q-3, **owner to confirm**) | Mobile may have more |
 
 ## 15. Parity batch B (2026-12-22): transcript rules, images, follow, setup gates
@@ -367,14 +367,14 @@ Source: `.cache/20261222_parity3/sweep.md` (H-03, H-04, H-05, H-07, H-14, H-16),
 | P-155 | Images: `[Image #N]` token, thumbnails in bubbles and chips, a viewer, a missing image hidden, no limits (`fix/image-preview`, `fix/image-viewer`, F-027, F-044) | Bubble tile (56 dp thumbnail and name), full-screen viewer SC-69 with pinch zoom and Back; composer token and 32 dp chip; ONE user record with the pictures first; tokens mean picture N from 1; on send one trailing `@path` line per picture, the bubble drops those lines and the pasted-content wrapper, the transcript is unchanged; a meta `[Image: source: ...]` record is not drawn; no cap on number or size (US-190, DEC-160, H-04); the mid-turn `attachment` / `queued_command` shape stays unverified (IS-12) | SPEC SC-15, SC-69, SC-72, `system-20` |
 | P-156 | The tab follows `/clear` (new session id) and `/cd` (new folder) (`fix/e9-a`, D-"Following") | The open screen stays; one muted row "Moved to the new session" or "Now in {folder}"; the sidebar row follows; drafts and queue kept; offline: applied once at reconnect (US-191, DEC-161, H-05); scripts IS-19, IS-20 | SPEC IS-19, IS-20, `sessions-17` |
 | P-157 | Setup card for a gate that exists before a session (workspace trust, first run, custom API key, `/login`) and a read-only mirror of interactive pages (D-9b O-2, O-3; `feat/e5b-hook`) | Needs-terminal card named for the step with Open Terminal and Details only; the page mirror is read-only text without Close; "Answer here" is **not built, pending the owner** (US-192, DEC-162, OB-23, H-07); scripts IS-18, IS-18f, IS-18k, IS-18l, IS-18p | SPEC SC-28, `sessions-18` |
-| P-158 | The header shows the directory and git tags (branch) (F-082, F-083) | Details row **Branch**, and the subtitle adds it from 600 dp (US-193, DEC-159, H-14) | SPEC SC-15 Details, `chat-05` |
+| P-158 | The header shows the directory and git tags (F-082, F-083) | Folder and git line under the title at every width, and Details rows **Worktree**, **Branch**, **Pull request** (US-193, US-196, DEC-159, DEC-166) | SPEC SC-15, `chat-05` |
 | P-159 | A path with a space is read as `@"path"`; a path with a double quote has no quoting and goes as the plain absolute path (D-13) | The same in the `@` picker and in the sent bubble (US-031.2, H-16) | SPEC SC-21, `chat-02` |
 | P-160 | Enter sends at once, only Queue holds (F-093, F-094) | Send and hardware Enter go into the running turn; the Queue button (clock glyph) holds; a card, a starting session or a compaction holds even a Send. Shell commands still wait for the turn (DEC-164, US-027) | SPEC composer, `chat-02` |
 | P-161 | Held messages are the last content of the chat and send by themselves (F-080, F-095..F-098) | Dashed right-aligned blocks with full text, one per turn, one-step swap into the bubble (US-194). The joined-record match and the held items of a new-session draft are host rules, not simulated (the prototype has no starting screen) | SPEC composer, `chat-02` |
 
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|
-| D-31 | The header carries git tags: branch, worktree and pull request (F-082) | The branch is in Details and the subtitle from 600 dp; **no pull-request chip** (it needs `gh` on the computer); no worktree tag | Phone header has no icon budget (DEC-157); `gh` is not a given |
+| D-31 | ~~No header git tags on the phone~~ **Superseded by DEC-166** (2026-12-23): the line under the title carries them. Still open: the folder, branch and pull-request tags are not buttons (16 dp); opening the pull request waits for the web-link sheet (batch B3) | §16, P-163 |
 
 
 ### 15.1 Not done in batch B (kept open, with the reason)
@@ -389,3 +389,17 @@ Source: `.cache/20261222_parity3/sweep.md` (H-03, H-04, H-05, H-07, H-14, H-16),
 | N-02 | Slash-command bubble in monospace, weight 600 | S | Rule not yet recorded in DEC-148's type table; the injected record of a slash command is now one system line (US-189) | Confirm with the designer whether a typed `/model x` bubble changes |
 
 The remaining sweep rows are closed by batch A, intentional (INT) or "plan only" (stories exist, nothing to build here).
+
+## 16. Parity batch B2 (2026-12-23): status icons, header line, context pie
+
+Source: familiar-vscode `docs/status-icons.md` (owner matrix, final 2026-12-22), `fix/header-groups` (b8142f1), `fix/context-pie` (378b910). Checks `ST-1..ST-6`, `HD-1..HD-6`, `CR-1` in `tools/acceptance/checks/status-header.js`.
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-162 | Status bullet matrix: colour = state (idle purple, running orange, needs input yellow, done green, killed red, archived grey), shape = place (root, inside, outside), forks with gaps, one arc while running; blue only on the panel tab | The whole matrix; "open folders" = the current project of the session's computer; names say status, state word, place and fork; no blue mark (no editor tab, D-23); an archived session is grey also when it needs you, and stays listed under Needs you (US-094.1); the phone's own raw state `waiting` (not a CLI state) reads needs you, where familiar-vscode goes by the process; rows keep their state word (DEC-68). Used in rows, the header, Agents (with their session's place and fork) and the Needs you section; a waiting card keeps its card-type icon in the needs-you colour; the decision digest shows no session status | SPEC §D.2, `status-icon.js`, DEC-165, US-195 |
+| P-163 | Header: left folder, "wtree", branch, diff, pull request with status glyph and colour; right task list, decisions, bookmark, history, approvals, new chat, menu; no context figure; narrow drops the pull request, then "wtree" | Line under the title with the same order and drop order; right group in the bar's ⋮ (Decisions, Bookmarks, Approval history, New session here; approvals state in Details); no context figure | SPEC SC-15, DEC-166, US-196 |
+| P-164 | Context pie: 2 px purple ring, 40 % wedge at every level, 80 % orange, 95 % red, wedge 4..96 % | The same in the composer footer | SPEC composer, `chat-13`, DEC-167, US-197 |
+
+| Id | familiar-vscode | Mobile difference | Why |
+|---|---|---|---|
+| D-32 | Header tags are buttons (reveal folder, copy branch, open pull request) and the task list and chat history have header buttons | The tags are facts with names, the diff opens Changes; task list and chat history are not built yet (batches B5 and B4) | 48 dp touch targets do not fit a 16 dp tag |

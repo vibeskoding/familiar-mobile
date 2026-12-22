@@ -19,7 +19,7 @@
    *   localStamp(ms) -> '2026-12-21 14:02 +07:00'
    *   stateWordOf(s) -> {key, text, tone}      key = state key or 'failed'; tone 'attention' (Needs you, Failed, Interrupted, Rewound) | 'muted'
    *   STATE_WORDS                              {state key: mobile word}
-   *   accessibleLabel(s, {folders, subpath, project, computer, now}) -> string   screen-reader name of a row
+   *   accessibleLabel(s, {folders, archived, subpath, project, computer, now}) -> string   screen-reader name of a row
    *   detailRows(s, {extra:[[k,v]], now}) -> {title, rows:[[key, value]]}        State..Summary, then `extra`, then "In Familiar for Visual Studio Code" (SPEC D.5)
    * STATE AND FILTERS
    *   isLiveJob(s), isRunningJob(s), hasProcess(s) -> boolean
@@ -161,13 +161,16 @@
     };
   }
 
+  // The row's own name carries everything its status icon says (DEC-165): the state word, the status where the word does not say it
+  // (an archived or chat-panel session), the place and the fork.
   function accessibleLabel(s, opts) {
     const o = opts || {};
     const now = o.now === undefined ? nowMs() : o.now;
-    const relation = Fam.model.relationOf(s, o.folders || []);
-    const where = relation === 'outside' ? 'folder outside the current project' : relation === 'overlap' ? 'parent folder of the current project' : '';
+    const icon = Fam.model.iconOf(s, o.folders || [], { archived: o.archived });
+    const status = icon.status === 'archived' || icon.state === 'panel' ? Fam.model.STATUSES[icon.status].toLowerCase() : '';
+    const where = icon.relation === 'overlap' ? 'parent folder of the current project' : Fam.model.PLACES[icon.location];
     const ago = agoWords(lastActive(s, now), now);
-    return [labelOf(s), stateWordOf(s).text.toLowerCase(), hasProcess(s) ? 'process running' : 'no process', where,
+    return [labelOf(s), stateWordOf(s).text.toLowerCase(), status, hasProcess(s) ? 'process running' : 'no process', where, icon.fork ? 'forked' : '',
       o.subpath ? 'in ' + o.subpath : '', o.project, o.computer, ago ? 'last active ' + ago + ' ago' : '']
       .filter(Boolean).join(', ');
   }
