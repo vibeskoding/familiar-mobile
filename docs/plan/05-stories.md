@@ -2973,7 +2973,7 @@ documents the `!` prefix: the command and its output go into the context and the
 - US-174.9 Given records, then parsing is strict: a message that only contains `<bash-input>` mid-string, lacks its
   closing tag, repeats the element or has one output element is a plain message (TN); a record whose whole content
   matches is a shell row (TP). Control, escape and bidi characters inside the tags are shown visibly, as in approvals,
-  and never interpreted (U: look-alikes, bidi override, ANSI escape, Unicode, 1 MiB output capped by DEC-11 limits).
+  and never interpreted (U: look-alikes, bidi override, ANSI escape, Unicode, a 1 MiB output parsed in full; folded in the view, never cut).
 - US-174.10 Given a row, then "from phone" shows only for a command this app sent and "from computer" only when SPK-53
   has reported the origin of a record (DP-11); an unknown origin shows no label (TN). The "from computer" label is
   inactive until DP-11 closes.
