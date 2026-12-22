@@ -42,10 +42,10 @@
 .fam-wiz-piece:nth-child(5n) { animation-delay: var(--fam-dur-med); }
 .fam-wiz-piece:nth-child(7n) { animation-delay: var(--fam-dur-slow); }
 .fam-wiz-piece.c0 { background: var(--fam-accent); }
-.fam-wiz-piece.c1 { background: var(--fam-state-working); }
-.fam-wiz-piece.c2 { background: var(--fam-state-waiting); }
-.fam-wiz-piece.c3 { background: var(--fam-state-done); }
-.fam-wiz-piece.c4 { background: var(--fam-relation-overlap); }
+.fam-wiz-piece.c1 { background: var(--fam-status-running); }
+.fam-wiz-piece.c2 { background: var(--fam-status-input); }
+.fam-wiz-piece.c3 { background: var(--fam-status-done); }
+.fam-wiz-piece.c4 { background: var(--fam-status-idle); }
 
 @keyframes fam-wiz-pop { 0% { transform: scale(0.4); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
 @keyframes fam-wiz-wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-12deg); } 40% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 80% { transform: rotate(4deg); } }

@@ -39,19 +39,13 @@
 .fam-tabs__tab { border-radius: 0; border-bottom: 2px solid transparent; }
 .fam-tabs__tab.is-selected { border-bottom-color: var(--fam-accent); font-weight: 600; }
 
-.fam-bullet { color: var(--fam-state-saved); }
-.fam-bullet--panel { color: var(--fam-state-panel); }
-.fam-bullet--waiting { color: var(--fam-state-waiting); }
-.fam-bullet--working { color: var(--fam-state-working); }
-.fam-bullet--done { color: var(--fam-state-done); }
-.fam-bullet--stopped { color: var(--fam-state-stopped); }
-.fam-bullet--saved { color: var(--fam-state-saved); }
-.fam-bullet--interrupted { color: var(--fam-state-interrupted); }
-.fam-bullet--rewound { color: var(--fam-state-rewound); }
-.fam-bullet--relation-overlap { color: var(--fam-relation-overlap); }
-.fam-bullet--relation-outside { color: var(--fam-relation-outside); }
-/* Low-contrast light colours get a thin outline in the light theme (SPEC D.1). */
-.fam-bullet--rewound svg { stroke: var(--fam-state-outline); stroke-width: 1; }
+/* Session status icon (DEC-165): the colour is the state, the SVG shape (js/core/status-icon.js) is the folder's place and the fork. */
+.fam-status--idle { color: var(--fam-status-idle); }
+.fam-status--running { color: var(--fam-status-running); }
+.fam-status--input { color: var(--fam-status-input); }
+.fam-status--done { color: var(--fam-status-done); }
+.fam-status--killed { color: var(--fam-status-killed); }
+.fam-status--archived { color: var(--fam-status-archived); }
 
 .fam-list { display: block; }
 .fam-row { display: flex; align-items: center; gap: var(--fam-space-1); border-bottom: 1px solid var(--fam-border); }
@@ -160,13 +154,13 @@ textarea.fam-input { padding: var(--fam-space-2) var(--fam-pad); line-height: va
 .fam-checkrow .fam-check { order: 3; margin-left: auto; }
 .fam-menu__row .fam-icon { flex: none; }
 
-/* State bullets (exact sizes) and the brand mark. */
+/* Status icons (16 dp box, 11 dp shape) and the brand mark. The running arc turns; it stands still under reduced motion. */
 .fam-bullet { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 1lh; line-height: inherit; }
-.fam-bullet__dot { display: block; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.fam-bullet__dot.is-ring { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
-.fam-bullet .fam-icon { width: 12px; height: 12px; }
-.fam-bullet--rewound .fam-bullet__dot { box-shadow: 0 0 0 1px var(--fam-state-outline); }
-.fam-bullet--rewound .fam-bullet__dot.is-ring { box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 1px var(--fam-state-outline); }
+.fam-bullet svg { display: block; width: 16px; height: 16px; }
+.fam-status__arc { transform-origin: 8px 8px; animation: fam-status-turn 1.5s steps(30) infinite; }
+@keyframes fam-status-turn { to { transform: rotate(360deg); } }
+[data-reduced-motion="true"] .fam-status__arc { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fam-status__arc { animation: none; } }
 .fam-appmark { color: var(--fam-brand); }
 
 /* Owner 04:34/04:38: list rows (session rows, search hits) are square; an accent bar on the start edge is never rounded. */

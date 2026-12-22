@@ -151,22 +151,34 @@
   --fam-sidebar-bg: #f3f3f3;
   --fam-surface-raised: #f6f6f6;
   --fam-tint-accent: color-mix(in srgb, var(--fam-accent) 8%, transparent);
-  --fam-tint-waiting: color-mix(in srgb, var(--fam-state-waiting) 8%, transparent);
 
-  --fam-state-panel: #0063d3;
-  --fam-state-waiting: #d35f00;
-  --fam-state-waiting-text: #b54b00;
+  /* Status (DEC-165, the familiar-vscode matrix, superseding DEC-77 and DD-J): colour = state. Every colour is at least 3:1 against the
+     surfaces it is drawn on; the two -text variants reach 4.5:1 for words. No status colour is blue. */
+  --fam-status-idle: #6a45d9;
+  --fam-status-running: #b85a00;
+  --fam-status-input: #8a6d00;
+  --fam-status-done: #1e7a32;
+  --fam-status-killed: #c62828;
+  --fam-status-archived: #6b6b6b;
+  --fam-status-input-text: #7a6000;
+  --fam-status-running-text: #9e4d00;
+  --fam-tint-warning: color-mix(in srgb, var(--fam-warning) 8%, transparent);
+  /* Header tags (DEC-166): each glyph takes a status colour, the words keep the muted text colour. */
+  --fam-tag-dir: var(--fam-status-input);
+  --fam-tag-worktree: var(--fam-status-running);
+  --fam-tag-branch: var(--fam-status-idle);
+  --fam-tag-pr-open: var(--fam-status-done);
+  --fam-tag-pr-draft: var(--fam-status-archived);
+  --fam-tag-pr-review: var(--fam-status-input);
+  --fam-tag-pr-approved: var(--fam-status-done);
+  --fam-tag-pr-changes: var(--fam-status-killed);
+  --fam-tag-pr-merged: var(--fam-status-idle);
+  --fam-tag-pr-closed: var(--fam-status-killed);
+  /* Context pie (DEC-167): the idle purple; orange from 80 %, red from 95 %. */
+  --fam-ctx-pie: var(--fam-status-idle);
+  --fam-ctx-warn: var(--fam-status-running);
+  --fam-ctx-danger: var(--fam-status-killed);
   --fam-brand: #e86a00; /* familiar-vscode brand moon-amber; the mark is not a state indicator */
-  --fam-state-working: #0063d3;
-  --fam-state-done: #388a34;
-  --fam-state-stopped: #e00000;
-  --fam-state-saved: #616161;
-  --fam-state-interrupted: #616161;
-  --fam-state-rewound: #61616180;
-  /* Relation colours (purple, orange) are not used on mobile any more; kept for parity data. */
-  --fam-relation-overlap: #652d90;
-  --fam-relation-outside: #e86a00;
-  --fam-state-outline: #616161;
   --fam-computer-teal: #00796b;
   --fam-computer-pink: #ad1457;
   --fam-computer-slate: #546e7a;
@@ -260,19 +272,15 @@
   --fam-sidebar-bg: #181818;
   --fam-surface-raised: #272727;
 
-  --fam-state-panel: #59a4f9;
-  --fam-state-waiting: #ff9a1f;
-  --fam-state-waiting-text: #ff9a1f;
+  --fam-status-idle: #8b6cf0;
+  --fam-status-running: #f27b21;
+  --fam-status-input: #ebc000;
+  --fam-status-done: #40a34d;
+  --fam-status-killed: #e24c4b;
+  --fam-status-archived: #8e8e8e;
+  --fam-status-input-text: #ebc000;
+  --fam-status-running-text: #f27b21;
   --fam-brand: #ff9a1f;
-  --fam-state-working: #59a4f9;
-  --fam-state-done: #89d185;
-  --fam-state-stopped: #ff3b3b;
-  --fam-state-saved: #cccccc;
-  --fam-state-interrupted: #cccccc;
-  --fam-state-rewound: #cccccc80;
-  --fam-relation-overlap: #b180d7;
-  --fam-relation-outside: #ff9a1f;
-  --fam-state-outline: transparent;
   --fam-computer-teal: #4db6ac;
   --fam-computer-pink: #f06292;
   --fam-computer-slate: #90a4ae;

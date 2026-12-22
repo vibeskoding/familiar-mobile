@@ -239,8 +239,8 @@
 .fam-sb__secicon { display: inline-flex; flex: 0 0 auto; margin-inline-end: var(--fam-space-2); }
 
 /* The section icon sits in the row bullets' column (chevron in the margin to its left). Needs you and Working take the state colours. */
-.fam-sb__section[data-kind="needs-you"] .fam-sb__secicon { color: var(--fam-state-waiting); }
-.fam-sb__section[data-kind="working"] .fam-sb__secicon { color: var(--fam-state-working); }
+.fam-sb__section[data-kind="needs-you"] .fam-sb__secicon { color: var(--fam-status-input); }
+.fam-sb__section[data-kind="working"] .fam-sb__secicon { color: var(--fam-status-running); }
 .fam-sb__count { flex: 0 0 auto; margin-inline-start: auto; font-size: var(--fam-fs-meta); font-variant-numeric: tabular-nums; }
 
 /* Collapse: the body height animates from 1fr to 0fr (150 ms; 0 under reduced motion through the token). */
@@ -302,7 +302,7 @@
   min-width: 1rem;
   padding: 0 var(--fam-space-1);
   border-radius: var(--fam-radius-pill);
-  background: var(--fam-state-waiting-text);
+  background: var(--fam-status-input-text);
   color: var(--fam-on-accent);
   font-size: var(--fam-text-xs);
   font-weight: 700;

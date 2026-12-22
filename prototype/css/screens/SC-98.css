@@ -12,7 +12,7 @@
 [data-screen="SC-98"] .sc98-status { display: flex; align-items: center; gap: var(--fam-space-2); min-width: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
 [data-screen="SC-98"] .sc98-status__icon { flex: none; display: inline-flex; }
 [data-screen="SC-98"] .sc98-status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-[data-screen="SC-98"] .sc98-status[data-status="running"] .sc98-status__icon { color: var(--fam-state-working); }
+[data-screen="SC-98"] .sc98-status[data-status="running"] .sc98-status__icon { color: var(--fam-status-running); }
 [data-screen="SC-98"] .sc98-status[data-status="done"] .sc98-status__icon { color: var(--fam-success); }
 [data-screen="SC-98"] .sc98-status[data-status="failed"] .sc98-status__icon { color: var(--fam-danger); }
 
@@ -39,7 +39,7 @@
 
 /* status glyphs (one icon per row) */
 [data-screen="SC-98"] .sc98-glyph { flex: none; display: inline-flex; color: var(--fam-fg-muted); }
-[data-screen="SC-98"] .sc98-glyph[data-status="running"] { color: var(--fam-state-working); }
+[data-screen="SC-98"] .sc98-glyph[data-status="running"] { color: var(--fam-status-running); }
 [data-screen="SC-98"] .sc98-glyph[data-status="done"], [data-screen="SC-98"] .sc98-glyph[data-status="finished"] { color: var(--fam-success); }
 [data-screen="SC-98"] .sc98-glyph[data-status="failed"] { color: var(--fam-danger); }
 [data-screen="SC-98"] .sc98-glyph--phase { width: 12px; justify-content: center; }

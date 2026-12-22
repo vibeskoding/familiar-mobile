@@ -7,16 +7,18 @@
   //                                            seeded for s01, s02, s05, s14, a stable 20-60 % derived from the id otherwise; `limit` is the
   //                                            session's model window (1M tokens on the seeded models, SPK-43), never a fixed 95 % rule
   //   set(sessionId, used)                     writes the store (subscribers of `context.<sessionId>` redraw)
-  //   thresholds                               {WARN: .80, DANGER: .95} (ring tones only: the CLI compacts at turn start, the phone never does)
-  //   toneOf(share) -> 'ok' | 'warn' | 'danger'
+  //   thresholds                               {WARN: 80, DANGER: 95} whole percent (ring tones only: the CLI compacts at turn start, the phone never does)
+  //   toneOf(share) -> 'ok' | 'warn' | 'danger' on the percent the name says, so "80 %" is orange
+  //   pieShare(share) -> percent of the drawn wedge: exact at 0 and 1, else kept within 4 to 96 so 1 % and 97 % can be told from empty and full
   //   percent(share) -> whole percent; format(tokens) -> "124k" or "1M"; describe(info) -> "Context 62 % used"
-  //   ring(info) -> {el, update(info)}         the 16 px SVG ring (stroke = share, colour = tone); styled in chat-13.css
+  //   ring(info) -> {el, update(info)}         the 16 px SVG pie (DEC-167): a 2 px ring and a translucent wedge clockwise from 12 o'clock, at every
+  //                                            level; colour = tone; styled in chat-13.css
   //   compact(sessionId, {auto}) -> Promise    runs chat-09's compaction turn (turns.compact)
   const SVG_NS = 'http://www.w3.org/2000/svg';
   Fam.lib.chat = Fam.lib.chat || {};
 
   const CONTEXT_LIMIT = 1000000; // window of the seeded models
-  const THRESHOLDS = Object.freeze({ WARN: 0.8, DANGER: 0.95 });
+  const THRESHOLDS = Object.freeze({ WARN: 80, DANGER: 95 });
   const SEED_USED = Object.freeze({ s01: 620000, s14: 880000, s05: 310000, s02: 960000 });
   const DERIVED_MIN_SHARE = 0.2;
   const DERIVED_SPAN = 0.4;
@@ -27,10 +29,12 @@
   const HASH_RANGE = 4294967296;
   const PERCENT = 100;
   const RING_VIEW = 16;
-  const RING_STROKE = 2.5;
+  const RING_STROKE = 2;
   const RING_RADIUS = (RING_VIEW - RING_STROKE) / 2;
   const RING_CENTER = RING_VIEW / 2;
-  const PATH_LENGTH = 1;
+  // The wedge is a stroke as wide as its circle's diameter, so it fills the disc inside the ring; its dash is measured in percent.
+  const WEDGE_RADIUS = (RING_RADIUS - RING_STROKE / 2) / 2;
+  const PIE_MIN_SLICE = 4;
 
   const pathOf = (sessionId) => 'context.' + sessionId;
   const clamp01 = (n) => Math.min(1, Math.max(0, n));
@@ -60,12 +64,18 @@
     Fam.store.set(pathOf(sessionId), { used: Math.max(0, Math.round(used)), limit });
   }
 
+  const percent = (share) => Math.round(share * PERCENT);
+
   function toneOf(share) {
-    if (share >= THRESHOLDS.DANGER) return 'danger';
-    return share >= THRESHOLDS.WARN ? 'warn' : 'ok';
+    if (percent(share) >= THRESHOLDS.DANGER) return 'danger';
+    return percent(share) >= THRESHOLDS.WARN ? 'warn' : 'ok';
   }
 
-  const percent = (share) => Math.round(share * PERCENT);
+  function pieShare(share) {
+    const drawn = clamp01(share) * PERCENT;
+    if (drawn <= 0 || drawn >= PERCENT) return drawn;
+    return Math.min(PERCENT - PIE_MIN_SLICE, Math.max(PIE_MIN_SLICE, drawn));
+  }
 
   /** 124000 -> "124k", 1500 -> "1.5k", 900 -> "900", 1000000 -> "1M". */
   function format(tokens) {
@@ -83,18 +93,20 @@
     return el;
   };
 
-  /** A 16 px ring: a track and an arc that starts at 12 o'clock and fills clockwise. The arc length uses pathLength 1. */
+  /** A 16 px pie: the ring is always whole, the wedge is the share, from 12 o'clock clockwise. */
   function ring(info) {
-    const circle = (cls) => svgEl('circle', {
-      class: cls, cx: RING_CENTER, cy: RING_CENTER, r: RING_RADIUS, fill: 'none', 'stroke-width': RING_STROKE, pathLength: PATH_LENGTH,
-    });
-    const fill = circle('chat13-ring__fill');
-    fill.setAttribute('stroke-dasharray', PATH_LENGTH + ' ' + PATH_LENGTH);
-    fill.setAttribute('transform', 'rotate(-90 ' + RING_CENTER + ' ' + RING_CENTER + ')');
+    const circle = (cls, radius, width) => svgEl('circle', { class: cls, cx: RING_CENTER, cy: RING_CENTER, r: radius, fill: 'none', 'stroke-width': width });
+    const wedge = circle('chat13-ring__fill', WEDGE_RADIUS, WEDGE_RADIUS * 2);
+    wedge.setAttribute('pathLength', PERCENT);
+    wedge.setAttribute('transform', 'rotate(-90 ' + RING_CENTER + ' ' + RING_CENTER + ')');
     const el = svgEl('svg', { class: 'chat13-ring', viewBox: '0 0 ' + RING_VIEW + ' ' + RING_VIEW, width: RING_VIEW, height: RING_VIEW, 'aria-hidden': 'true', focusable: 'false' });
-    el.append(circle('chat13-ring__track'), fill);
+    el.append(circle('chat13-ring__track', RING_RADIUS, RING_STROKE), wedge);
     function update(next) {
-      fill.setAttribute('stroke-dashoffset', String(PATH_LENGTH - next.share));
+      const drawn = pieShare(next.share);
+      wedge.setAttribute('stroke-dasharray', drawn >= PERCENT ? 'none' : PERCENT + ' ' + PERCENT);
+      wedge.setAttribute('stroke-dashoffset', String(PERCENT - drawn));
+      // A dash of length 0 can still leave a hairline at 12 o'clock: an empty pie hides the wedge.
+      wedge.setAttribute('visibility', drawn > 0 ? 'visible' : 'hidden');
       el.dataset.tone = toneOf(next.share);
     }
     update(info);
@@ -106,5 +118,5 @@
     return Fam.lib.chat.turns.compact(sessionId, opts);
   }
 
-  Fam.lib.chat.context = { get, set, thresholds: THRESHOLDS, toneOf, percent, format, describe, ring, compact, LIMIT: CONTEXT_LIMIT };
+  Fam.lib.chat.context = { get, set, thresholds: THRESHOLDS, toneOf, pieShare, percent, format, describe, ring, compact, LIMIT: CONTEXT_LIMIT };
 }(window.Fam = window.Fam || {}));

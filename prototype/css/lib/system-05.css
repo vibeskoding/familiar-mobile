@@ -27,8 +27,8 @@
   width: var(--fam-space-1);
 }
 
-.fam-ncard[data-channel="needs-you"]::before { background: var(--fam-state-waiting); }
-.fam-ncard[data-channel="failed"]::before { background: var(--fam-state-stopped); }
+.fam-ncard[data-channel="needs-you"]::before { background: var(--fam-status-input); }
+.fam-ncard[data-channel="failed"]::before { background: var(--fam-status-killed); }
 
 .fam-ncard__body {
   display: flex;

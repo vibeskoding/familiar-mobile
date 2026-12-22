@@ -133,22 +133,22 @@
     return el;
   };
 
-  // ---- Bullet ----------------------------------------------------------------------------------------------------
-  // State bullet: filled dot 8 px, ring 8 px (1.5 px stroke), spinner 12 px, drawn with CSS or exact SVG sizes. The box is as tall as the
-  // surrounding line (1lh) and centres the shape vertically, so its centre aligns with the title text's centre.
+  // ---- Status icon (DEC-165) -------------------------------------------------------------------------------------
+  // A 16 dp status icon with its accessible name: colour = status, shape = place and fork (status-icon.js). The box is as tall as
+  // the surrounding line (1lh) and centres the shape, so it aligns with the title text's centre.
+  ui.statusMark = function statusMark(spec, label) {
+    const name = spec.status === 'running' ? 'running' : spec.location + (spec.fork ? '-fork' : '') + '-' + spec.status;
+    const data = { icon: name, status: spec.status, location: spec.location, fork: String(Boolean(spec.fork)) };
+    return h('span', { class: ['fam-bullet', 'fam-status--' + spec.status], role: 'img', 'aria-label': label, title: label, dataset: data }, Fam.statusIcon(spec));
+  };
+  // The icon of a session. Opts: folders (default: the current project of its computer).
   ui.stateBullet = function stateBullet(session, opts) {
     const folders = (opts && opts.folders) || Fam.model.workspaceFolders(session.computerId);
-    const info = Fam.model.iconOf(session, folders);
     const sessions = Fam.lib && Fam.lib.sessions;
-    const word = sessions && sessions.stateWordOf ? sessions.stateWordOf(session, folders) : null;
-    const label = (word && word.text) || info.label;
-    const spinner = info.icon.indexOf('~spin') > 0;
-    const shape = spinner ? Fam.icon('loading~spin', { size: 12 }) : h('span', { class: ['fam-bullet__dot', info.ring ? 'is-ring' : ''], 'aria-hidden': 'true' });
-    const el = h('span', { class: ['fam-bullet', info.className, info.ring ? 'is-ring' : ''], role: 'img', 'aria-label': label, title: label, dataset: { icon: info.icon } }, shape);
-    return el;
-  };
-  ui.stateBullet.legend = function legend() {
-    return Object.keys(Fam.model.STATES).map((k) => ({ key: k, label: Fam.model.STATES[k].label, icon: Fam.model.STATES[k].icon, token: Fam.model.STATES[k].token }));
+    const archived = sessions && sessions.isArchivedNow ? sessions.isArchivedNow(session) : Boolean(session.archivedAt);
+    const info = Fam.model.iconOf(session, folders, { archived });
+    const word = sessions && sessions.stateWordOf ? sessions.stateWordOf(session).text : '';
+    return ui.statusMark(info, Fam.model.describeIcon(info, word));
   };
 
   // ---- Lists -----------------------------------------------------------------------------------------------------

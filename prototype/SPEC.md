@@ -23,8 +23,8 @@ Revision R1 in one paragraph. There is **no bottom bar, no nav rail and no list 
 no longer separate screens (SC-49, SC-50 and SC-10 are redirects). Onboarding is one **wizard** (SC-01..SC-08, brief §13,
 §20). A session has no Chat / Terminal / Files tabs: **icon toggles in the app bar** switch views (brief §6, §7, §11).
 Everything is **compact**, corners are **8 px** (R2), icons are **Material**, code uses the **VS Code palette**, parent
-section headers are **sticky**, and there is **no nested scrolling** (brief §17, §19, §23). Needs-you is **orange**
-(brief §14). Bypass is offered per session (brief §9, §10). Session activity (tools and agents) is a new screen, SC-85
+section headers are **sticky**, and there is **no nested scrolling** (brief §17, §19, §23). Needs-you is **yellow**
+(DEC-165, parity batch B2 of 2026-12-23: the familiar-vscode status icon matrix replaced the orange of brief §14; §D.2). Bypass is offered per session (brief §9, §10). Session activity (tools and agents) is a new screen, SC-85
 (brief §15). Where an older sentence below still says "tab", "Inbox", "rail", "bottom bar" or "yellow" for these, §0.6
 and the screen entry that carries a "Brief §" citation win.
 
@@ -135,7 +135,7 @@ Every screen with remote data shows these. A screen entry lists only what differ
 | error | Inline panel: cause in one sentence + fix + **Retry** (and **Open Terminal** where a terminal fixes it). Cause words come from the SSH error catalogue (UX-86, §F.9) |
 | offline | Cached content stays, read-only actions stay enabled, write actions are disabled with the reason on focus/hover; a stamp "Updated hh:mm" in the app bar subtitle |
 | reconnecting | Same as offline plus the global connection banner SC-66 "Reconnecting to Studio · attempt 2 · Retry now" |
-| stale | Content older than 60 s while connected but the feed lags: the stamp turns `--fam-state-waiting-text` (orange) + text "Updated 3 min ago"; pull-to-refresh or **Refresh** |
+| stale | Content older than 60 s while connected but the feed lags: the stamp turns `--fam-warning` + text "Updated 3 min ago"; pull-to-refresh or **Refresh** |
 | partial | Some computers answered, some not: content for the reachable ones + a "Not connected" section (US-100.1) |
 | content | The normal view |
 
@@ -153,10 +153,11 @@ The layout panel has a **Force state** selector (`auto`, `empty`, `loading`, `er
   details sheet's "In Familiar for Visual Studio Code" line (SC-19 Details), never as the row word.
 
 ### 0.5 Accessibility rules every module follows
-- Every icon button has an `aria-label`; every state dot has `role="img"` and an `aria-label` equal to the state word.
+- Every icon button has an `aria-label`; every session status icon has `role="img"`, an `aria-label` and a tooltip with the status word, the row's
+  state word where it differs, the place and "forked" (§D.2, DEC-165).
 - Row accessible name = `accessibleLabel()` pattern (`model.js:231-238`) with mobile words:
-  "<title>, <state word>, <process running | no process>[, folder outside the current project | parent folder of the
-  current project], <project>, <computer>, last active <n> <unit> ago".
+  "<title>, <state word>[, <status word> for an archived or chat-panel session], <process running | no process>, <place: in | below | outside the
+  current project folder | parent folder of the current project>[, forked], <project>, <computer>, last active <n> <unit> ago".
 - Focus ring: 2 dp `focus.ring` outline, 2 dp offset, ≥ 3:1. Initial focus is named per screen. Sheets trap focus and
   return it to the opener on close. Esc closes the top overlay and never approves (LS-24).
 - No keyboard shortcut ever approves a card. Card buttons are reached by Tab and activated by Enter/Space only.
@@ -257,7 +258,7 @@ The layout panel has a **Force state** selector (`auto`, `empty`, `loading`, `er
   reject, and the pair opts out of the dialog auto-icon), identical in height, font size, weight, line height and radius, **each as wide as its own label plus padding (no equal width; DEC-163)**,
   right-aligned with an 8 px gap, wrapping to a second row on a narrow width (or a large font) rather than shrinking below the label; only the variant differs (outline for the secondary, filled for the primary, danger for a destructive primary). The terminal
   prompt lists its options as plain numbered text and echoes the answer without a check or cross glyph. A single-action card ("Open Terminal") is not a pair. **This differs on purpose from familiar-vscode, whose approval prompt is a list of numbered choices; mobile is a two-button pair plus a More menu (PARITY D-20).**
-- **Cards** (SC-24, SC-26, SC-27, SC-28) follow brief §17 M2: one-line header with the type icon (orange for needs-you), no
+- **Cards** (SC-24, SC-26, SC-27, SC-28) follow brief §17 M2: one-line header with the type icon (input yellow for needs-you, DEC-165), no
   computer or project chip inside the session view, no "Screenshots blocked" chip, 36 dp option rows, 1 px neutral border;
   a failed card uses a red left icon only; no red or orange borders, no tints.
 - **Confirmations (brief §10)**: switching to Edit automatically, Auto or Bypass takes one confirmation and no biometric;
@@ -448,15 +449,14 @@ Step order (brief §20 overrides the I4 numbering, because the host key is pinne
 
 ### A.2 Session lists and session management (familiar-vscode parity)
 
-Relation colours are **dropped on mobile** (brief §14.3, a deliberate difference from familiar-vscode, recorded in
-PARITY.md). `relationOf()` still decides "Move to current project" and the `current project` icon, but it never changes a
-bullet colour. The bullet is always the **state bullet** (state colour, ring rule) in every list and in every grouping
-(Status or Project), because orange now means only "needs you" and the group header already names the folder.
-The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 and §D.1 are superseded by this rule.
+Relation **colours** stay dropped on mobile (brief §14.3): place is carried by the icon's **shape**. Every list, the session header and the Agents panel draw
+the **session status icon** of §D.2 (DEC-165, the familiar-vscode matrix): colour = state, shape = where the session's folder lies against the current project of
+its computer, forks with gaps. `relationOf()` still decides "Move to current project" and the parent-folder words. The "Bg bullet" column of the old §F.3 oracle
+and the relation rows of §C.4 and §D.1 are superseded.
 
 **SC-09 · Sessions · S · M1 · proto-sessions**
 - Brief §1 (one blended home), §2 (sidebar), §5 A (density, View menu), §11 G4 (rows), §12 H (one header row), §13 I2
-  (View menu), §14 J (orange, no row background), §22 Q3 (section icons), §23 R2 (sticky sections), §15 K3 (row line 3).
+  (View menu), §14 J (no row background; its orange is superseded by DEC-165), §22 Q3 (section icons), §23 R2 (sticky sections), §15 K3 (row line 3).
   Renamed from "Inbox". There is no Inbox / Background / Archived segmented control and no tabs.
 - Purpose: every session across computers in one list, "Needs you" first. Stories: US-017, US-018, US-100 (M2), US-095
   (M2 filters), US-096 (M2 group by), US-134 (list-detail), US-135 (badge), US-058 (catch-up banner), US-136.
@@ -487,10 +487,10 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - **New session**: the "＋" header icon button at every size (brief §29, #50). There is no FAB and no
     `--fam-fab-clearance` (it is 0); exactly one New-session entry point per layout.
 - Sections, collapsible, each with an icon, a count and a section ⋯ menu (28 dp header on compact, 32 dp from 840 dp;
-  **sticky**, brief §23 R2): **Needs you** (`bell`/notifications, orange; oldest wait first) · **Working** (`sync`, working
-  blue) · **Recent** (`history`; everything else not archived, newest activity first) · **Archived** (`archive`;
+  **sticky**, brief §23 R2): **Needs you** (`bell`/notifications, input yellow; oldest wait first) · **Working** (`sync`, running
+  orange) · **Recent** (`history`; everything else not archived, newest activity first) · **Archived** (`archive`;
   collapsed by default, at the bottom; Unarchive all and the other batch actions are in its ⋯ menu) · **Not connected**
-  (per offline computer, last-known state + age, rows dimmed to `fg.muted`, bullets keep colour).
+  (per offline computer, last-known state + age, rows dimmed to `fg.muted`, status icons keep colour).
   - Background sessions are listed inline in their state section with a single muted **`layers` icon** on the title line
     (accessible name "Background session"; brief §34 decision #61 replaces the "B" letter badge; no letter badges anywhere).
   - **Group by Project** = familiar-vscode's Projects view: one collapsible group per project folder (`root-folder` for
@@ -500,13 +500,13 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - A session that needs you returns here even when archived (US-094.1).
   - With 2+ computers the computer chip filters the list; with 1 computer there is no computer filter (US-100.2).
 - Row anatomy (**square rows**, radius 0, brief §26; 36 dp one line (`--fam-row-1`), 60 / 76 dp for 2 / 3 lines, 52 / 68 dp from
-  840 dp): state bullet (§D.2) · title (1 line, ellipsis, at most 2 lines at 200 % font) with one `layers` icon for background · trailing age in tabular numerals ("5m") ·
-  line 2: state word (`--fam-state-waiting-text` for Needs you; coloured text for failed / interrupted / rewound; else
+  840 dp): status icon (§D.2) · title (1 line, ellipsis, at most 2 lines at 200 % font) with one `layers` icon for background · trailing age in tabular numerals ("5m") ·
+  line 2: state word (`--fam-status-input-text` for Needs you; coloured text for failed / interrupted / rewound; else
   `fg.muted`) · " · " project alias · computer monogram when 2+ computers · line 3 (optional): the pending ask in
   `--fam-fg` ("Wants to run: npm test") for Needs-you rows, else the current activity ("Bash npm test", plus "· 2 agents"
   while agents run, brief §15 K3). A session in bypass shows `lock_open` + "Bypass" on line 2 in `--fam-warning` text,
   and in its accessible name (brief §10).
-  - **Needs-you rows have no background, no left bar and no Review button**: the orange dot carries the meaning, and
+  - **Needs-you rows have no background, no left bar and no Review button**: the yellow icon, the section and its word carry the meaning, and
     tapping the row opens the pending card (the row is the review action; the hero cards in main keep Review) (brief §11
     G4, §14.2).
   - A selected row has a `--fam-tint-accent` background (≤ 8 % alpha) and a square-cornered 3 px start accent bar. Rows have
@@ -591,7 +591,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 - Entry: long-press or right-click a row (any list); in a session, app bar ⋯ › **Session actions…**, which opens this
   menu (brief §7.3).
 - Layout: an anchored popover at every size (next to the row or the ⋯ button), max 280 dp wide; no title bar. On compact
-  with no anchor, or when the menu exceeds 10 items, a bottom sheet with a header (bullet, title, state word, project ·
+  with no anchor, or when the menu exceeds 10 items, a bottom sheet with a header (status icon, title, state word, project ·
   computer).
 - Items, grouped as in familiar-vscode `view/item/context` (groups separated by dividers); items not applicable to the
   session are **hidden**, except Remove and Move which show **disabled with the reason** (US-097.2, US-099.1):
@@ -903,9 +903,18 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   ```
   - ← only below 840 dp (no ☰; the drawer opens by edge swipe); from 840 dp neither ← nor ☰ (the sidebar is visible and
     its collapse toggle lives in its header) (brief §11 G3).
-  - A state dot or spinner (8 px) before the title. Title 15 px semibold, one line, ellipsis; no subtitle on compact
-    (project · computer is in ⋮ › Details); from 600 dp a 12 px muted subtitle may follow the title on the same line. At
-    font scale ≥ 1.5 the title may wrap to 2 lines and the subtitle moves to ⋮ › Details (brief §7.2).
+  - The session status icon (§D.2) before the title. Title 15 px semibold, one line, ellipsis; no subtitle on compact
+    (computer is in ⋮ › Details); from 600 dp a 12 px muted subtitle "<computer>[ · Updated <age>][ · +N folders]" may follow the title on the same line. At
+    font scale ≥ 1.5 the title may wrap to 2 lines and the subtitle and the folder and git line move to ⋮ › Details (brief §7.2).
+  - **Folder and git line** (DEC-166, US-196; supersedes PARITY D-31, the familiar-vscode header's left group): one 18 dp row under the title at every width,
+    inside the 48 dp bar (40 dp on compact height), 12 px, in this order: **folder** (the last segment of the session's folder; the full path is its name),
+    **wtree** (only in a linked worktree; the name "Git worktree <name>"), **branch**, **diff** "+357 −77" of the session's own edit lines (DEC-155; a button
+    that opens Changes, plain text in the terminal view) and the **pull request** "#<n>". Each kind has its own glyph colour and tags a faint tint and edge of it;
+    words stay muted. Pull request status, each with a glyph, colour token and words: open (green), draft (grey, dashed edge), review required (yellow), approved
+    (green), changes requested (red), merged (purple), closed (red). No branch and no pull request where the folder is not a repository or the branch is unknown;
+    an unknown status or a number below 1 draws no tag. **Narrow**, by what fits: the pull request goes first, then "wtree", then the branch keeps its glyph; the
+    folder is cut and the diff always stays. The tags are not buttons (their 16 dp cannot be a 48 dp target): the facts and their words are in ⋮ › Details.
+  - **No context figure in the header** (DEC-166): the composer's context pie is the one place.
   - **Version drift** (SC-68; moved by owner feedback 2026-12-22, OF6): **no banner and no icon in the bar** (the `warning` icon after the title is
     removed in every preset). When the computer's `claude` is newer than tested, the ⋮ menu starts with the row **Newer claude version**
     (warning-tone icon, then a separator); it opens the same small popover "claude 2.6.0 is newer than tested (≤ 2.5.x). Chat may miss
@@ -925,10 +934,12 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - Toggle look: 32 dp icon button (36 dp visual with a 48 dp hit on touch per K5), active = `--fam-tint-accent`
     background and `aria-pressed="true"`; no labels; tooltip and accessible name carry them ("Terminal (Ctrl+`)",
     "Files (Ctrl+Shift+E)").
-  - **⋮ menu**, in this order, each with an icon: [**Newer claude version** and a separator, only on drift (OF6)], [Files on compact widths,]
-    Changes (SC-62), Recent output (SC-60), Approval history (SC-61), **Bookmarks** (SC-86, OF1), Details, **Add folder…** (OF8), **Move to current
+  - **⋮ menu** (it stands for the familiar-vscode header's right group: decisions, bookmark, approvals, new chat; its task list and chat history are not
+    built on the phone, batches B5 and B4), in this order, each with an icon: [**Newer claude version** and a separator, only on drift (OF6)], [Files on compact widths,]
+    Changes (SC-62), Recent output (SC-60), **Decisions** (SC-102), **Bookmarks** (SC-86, OF1), Approval history (SC-61), **New session here** (SC-14, the
+    session's project), Details, **Add folder…** (OF8), **Move to current
     project** (only outside the current project; the list's own action, same name and rules), **Move to folder…** (same), then "Session actions…" which
-    opens SC-19. Nothing else. **Details** (a dialog of facts) has a **Branch** row after Folder for a repository project whose branch is known (H-14, US-193; none otherwise, and the session subtitle adds " · {branch}" from 600 dp), and an **Approvals** row after State (H-01, US-183, DEC-157): "Watching. Approval cards
+    opens SC-19. Nothing else. **Details** (a dialog of facts) has **Worktree**, **Branch** and **Pull request** ("#42 · review required") rows after Folder where the folder and git line has them (H-14, US-193, US-196; none otherwise), and an **Approvals** row after State (H-01, US-183, DEC-157): "Watching. Approval cards
     from this session reach this phone.", or "Not watching. Approval cards from this session cannot reach this phone; answer them in Terminal." with a
     **Set up approvals** button (opens the consent sheet SC-08 for that computer), or "Not checked yet. Reading this computer’s settings." until the
     first read of the host. The ⋮ carries the small warning dot (the one of version drift) only when not watching, with the sentence as its
@@ -1041,7 +1052,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   |---|---|
   | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21), then after a separator **Side question** (SC-99, OF2) and **Shell command** (enters Shell state, §SC-15 Shell mode; disabled with its reason where Send is refused) |
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
-  | context ring | 16 px ring filled with the share of the context window used: neutral below 80 %, `--fam-state-waiting` (orange) from 80 %, error red from 95 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
+  | context ring | A 16 px **pie** at every level (DEC-167): a 2 px ring and the same colour at 40 % clockwise from 12 o'clock for the share of the context window used; purple (`#8B6CF0` dark, `#6A45D9` light) below 80 %, orange from 80 %, red from 95 %, on the figure the name says; between 0 and 100 % the drawn wedge stays within 4 to 96 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
   | agents chip | agent glyph + number on a phone (the running ones while any runs, else all), the sentence "{n} agents, {m} running" from 840 dp and as its accessible name (H-10: the main agent is not counted; Running only on evidence, see SC-85); brand colour while any agent runs, muted otherwise, hidden when the session never ran one; opens SC-85; the **last item to overflow** (§30 #53) |
   | decisions chip | checklist glyph + count ("3"; `99+`; the word "waiting" from 840 dp) after the agents chip, visible only while a digest question waits (quiet "decided" while only unseen decisions stand, hidden at 0 and 0); a 7 px warning dot; opens SC-102 (owner request 2026-12-22, DEC-153; §SC-15 Decision digest) |
   | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
@@ -1238,8 +1249,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 **SC-24 · Permission card (inline + full detail) · Card + S · M1 · proto-chat**
 - Purpose: approve or deny exactly what the agent wants to run. Stories: US-034, US-035, US-038, US-135, US-054 (Open
   target).
-- Brief §17 M2 (compact card), §14 (orange), §22 Q.
-- Inline card (in transcript and as the sticky bar target), one-line header: the type icon (`shield`, orange) and the title
+- Brief §17 M2 (compact card), §22 Q; needs-you colour: DEC-165.
+- Inline card (in transcript and as the sticky bar target), one-line header: the type icon (`shield`, input yellow) and the title
   "Run: npm test" (tool + short target). The computer and project are omitted in the session view; they appear only when
   the card is shown outside its session (the SC-09 hero or a notification). No "Screenshots blocked" chip (protection stays
   silent; at most a 12 px `lock` icon in the card's ⋯ details). The **full** command, verbatim, in a mono block, max 6 lines
@@ -2030,9 +2041,9 @@ Count: 51 commands; 49 mapped, 2 omitted with reason (sendToBackground, openInCh
 ### C.4 Colours and behaviours
 | familiar-vscode | Mobile | SC |
 |---|---|---|
-| Colour `familiar.otherFolder` | **Dropped on mobile** (brief §14.3; orange now means only "needs you"; deliberate difference in PARITY.md). The token is removed from §D.1 | — |
-| Colour `familiar.failed` | `--fam-state-stopped` | all lists |
-| 8 states + ring rule (`model.js:16-30`, `:60-68`) | §D.2, `Fam.model.iconOf` (state colour only, no relation override) | all lists, SC-15 app bar |
+| Colour `familiar.otherFolder` | **Dropped on mobile** (brief §14.3; place is the icon's shape, DEC-165; deliberate difference in PARITY.md). The token is removed from §D.1 | — |
+| Colour `familiar.failed` | `--fam-status-killed` | all lists |
+| Status icon matrix (`docs/status-icons.md`, `model.js` `statusOf`, `locationOf`, `isForked`) | §D.2, `Fam.model.iconOf`, `Fam.statusIcon` | all lists, SC-15 app bar, SC-85 |
 | Overlap purple (`charts.purple`) | **Dropped on mobile** (brief §14.3) | — |
 | Status sort order (`STATUS_ORDER`) | SC-52 "Status: needs you first"; SC-09 sections | SC-09, SC-52 |
 | Row description `· 5m` + state word for needs input / failed / interrupted / rewound (`describe`, `stateWord`) | Row line 2 (state word always shown on the phone) | session rows |
@@ -2062,28 +2073,22 @@ VS Code values fetched 2026-12-21 from the VS Code colour registry (MIT), `githu
 
 | CONTRACT token | familiar-vscode source | VS Code / Familiar id | Light | Dark | Used for |
 |---|---|---|---|---|---|
-| `--fam-state-panel` | `model.js:21` | charts.blue (= editorInfo.foreground) | `#0063D3` | `#59A4F9` | In Visual Studio Code |
-| `--fam-state-working` | `model.js:23` | charts.blue | `#0063D3` | `#59A4F9` | Working (spinner) |
-| `--fam-state-waiting` | brief §14 (deliberate difference from `model.js:22` `terminal.ansiBrightYellow`); light value as built in `prototype/css/tokens.css:143` (the coordinator, 2026-12-21: "light waiting colour per tokens.css"), which replaces §14.1's `#E86A00` | orange | `#D35F00` | `#FF9A1F` | Needs you: dot and icon (non-text ≥ 3:1) |
-| `--fam-state-waiting-text` (new) | brief §14.1 | orange text | `#B54B00` (≥ 4.5:1 on white and on the sidebar background) | `#FF9A1F` ("same token") | Needs-you state word and text |
-| `--fam-state-done` | `model.js:24` | charts.green | `#388A34` | `#89D185` | Done |
-| `--fam-state-stopped` | `model.js:25` | familiar.failed | `#E00000` | `#FF3B3B` | Stopped or failed |
-| `--fam-state-saved` | `model.js:26` | foreground | `#616161` | `#CCCCCC` | Saved |
-| `--fam-state-interrupted` | `model.js:27` | foreground | `#616161` | `#CCCCCC` | Interrupted |
-| `--fam-state-rewound` | `model.js:28` | disabledForeground | `#61616180` | `#CCCCCC80` | Rewound |
-| ~~`--fam-relation-overlap`~~ | removed, brief §14.3 | — | — | — | Relation colours are dropped on mobile |
-| ~~`--fam-relation-outside`~~ | removed, brief §14.3 | — | — | — | (its orange value is now the Needs-you colour) |
+| `--fam-status-idle` | familiar-vscode `docs/status-icons.md` `idle` | — | `#6A45D9` | `#8B6CF0` | Idle (saved, interrupted, live with nothing pending); the context pie; the branch and merged tags |
+| `--fam-status-running` | `running` | — | `#B85A00` | `#F27B21` | Working arc; the pie from 80 %; worktree tag |
+| `--fam-status-input` | `input` | — | `#8A6D00` | `#EBC000` | Needs you; review-required tag; folder glyph |
+| `--fam-status-done` | `done` | — | `#1E7A32` | `#40A34D` | Done; open and approved tags |
+| `--fam-status-killed` | `killed` | — | `#C62828` | `#E24C4B` | Stopped or failed; changes-requested and closed tags; the pie from 95 % |
+| `--fam-status-archived` | `archived` | — | `#6B6B6B` | `#8E8E8E` | Archived and superseded (rewound) sessions; draft tag |
+| `--fam-status-input-text` | — | — | `#7A6000` | `#EBC000` | Needs-you words (4.5:1) |
+| `--fam-status-running-text` | — | — | `#9E4D00` | `#F27B21` | Running words (4.5:1) |
+| `--fam-tag-*`, `--fam-ctx-*` | — | — | aliases of the status tokens | | Header tags and the context pie |
+| ~~`--fam-state-*`~~, ~~`--fam-relation-*`~~ | removed (DEC-165; DD-J and the orange of DEC-77 are superseded) | — | — | — | No status colour is blue (blue is only the VS Code panel tab, which a phone does not have, D-23) |
 | `--fam-focus` | — | focusBorder | `#0090F1` | `#007FD4` | Focus ring |
 | `--fam-state-dot-outline` (new) | — | foreground | `#616161` | none | 1 dp outline on the light-theme grey dots (Saved, Interrupted, Rewound) |
 
-High-contrast values exist in the same sources (e.g. familiar.failed `#FF4D4D` / `#C00000`); the prototype does not
-ship a high-contrast theme. Contrast (WCAG relative-luminance formula against white `#FFFFFF` and the dark background
-`#1E1E1E`) measured for the original yellow: light grey `#61616180` (≈ `#B0B0B0`) 2.2:1 **fails 3:1**, so in light theme
-the grey dots carry the `--fam-state-dot-outline` ring. The new orange (`#D35F00` light, `#FF9A1F` dark) replaces the yellow; brief
-§14.1 requires non-text ≥ 3:1 for the dot and ≥ 4.5:1 for `#B54B00` text. [UNVERIFIED: the contrast of `#D35F00` on white and
-of `#FF9A1F` on the dark sidebar background was not recomputed in this revision.] Other state colours as before (blue 5.6:1, green 4.3:1, red 5.0:1). The state word is always beside the
-dot. **No row background, left bar or tint for Needs-you rows or hero cards** (brief §14.2); `--fam-tint-waiting` may stay
-unused.
+The prototype does not ship a high-contrast theme. Every status colour is checked at 3:1 or more (text variants 4.5:1) against background, sidebar, surfaces
+and the selected-row tint in both themes (check ST-3). The state word is always beside the icon. **No row background, left bar or tint for Needs-you rows or
+hero cards** (brief §14.2).
 
 Our own tokens (not from VS Code; neutral, no terracotta or cream):
 | Token | Light | Dark | Note |
@@ -2147,15 +2152,33 @@ Mocha; the most adjusted: Solarized Light and Everforest Light (10 each), Materi
 diff tint (on top of the 10 % line tint) fall to 2.9-4.9:1 depending on the theme (VS Code Light+ 3.2); that tint is reported, not enforced. A scan of every variant in both app modes over the code viewer, Markdown, diff,
 JSON tree, chat code block and diff and the picker preview found 0 of 261,353 text nodes below 4.5:1.
 
-### D.2 State bullets and the ring rule
-- Bullet = a state glyph (filled dot, ring, spinner; shapes unchanged by the Material swap, brief §23 R4) in the state token
-  colour, with the state word beside it (never colour alone). Size 8 px in the chat app bar and timeline dots, 16 dp in rows.
-- Shape (`model.js:16-30`, `:60-68`): filled dot while a process runs; ring when the session has no process **and** (it is a
-  background session **or** it has an end state); spinner for Working (never a ring). **There is no relation override**
-  (brief §14.3): Group by Status and Group by Project both use the state colours.
-- Reduced motion: the spinner stops rotating; the glyph stays `loading` and the word "Working" carries the meaning.
-- Oracle: §F.3 column "Inbox bullet" is the expected result for each fake session, with "yellow" read as orange; the "Bg
-  bullet" column is superseded.
+### D.2 Session status icons (DEC-165; supersedes the state bullets and the ring rule)
+- The familiar-vscode matrix (`docs/status-icons.md`, owner decision 2026-12-22, adopted whole): **colour = state**, **shape = location** relative to the open
+  folders, **forks with gaps**. On the phone the "open folders" are the **current project folder of the session's computer**:
+  **root** = the session's folder is that folder; **inside** = it is below it; **outside** = anywhere else, its parent folders included, and when the computer
+  has no current project or the session no folder. **Fork** = the session has a `forkedFrom` (or copied-from) source; a continuation after a compaction is not.
+
+| Location | Shape | Fork |
+|---|---|---|
+| Root | solid disc | disc cut by a diagonal gap |
+| Inside | ring with its lower left half filled along the diagonal | the same, two breaks in the unfilled part |
+| Outside | hollow ring | ring with two breaks |
+| Any, while working | one turning arc; still under reduced motion | (same arc) |
+
+| Status | When (phone state) | Icon word |
+|---|---|---|
+| idle (purple) | Saved, Interrupted, a live process with nothing pending | Idle |
+| running (orange) | Working | Working |
+| input (yellow) | Needs you (also when archived, US-094.1) | Needs you |
+| done (green) | Done | Done |
+| killed (red) | Stopped or failed | Stopped or failed |
+| archived (grey) | Archived, or superseded (Rewound) | Archived |
+
+- A session open in the Visual Studio Code panel shows what its process does; its row keeps the word "In Visual Studio Code" and the icon's name says both.
+- Size 16 dp box, 11 dp shape, in rows, the header and the Agents panel. Every icon has `role="img"`, an accessible name "<status word>[, <state word>],
+  <place>[, forked]" and the same tooltip; the list still shows the state word on line 2 (or its section header). Colour is never the only carrier.
+- Blue marks nothing: in familiar-vscode it is only the chat panel's tab title, and a phone has no editor tab (PARITY D-23).
+- Agents: an agent's dot uses the root shapes (running arc, Done green, Stopped and Failed red, Queued purple, No result grey) beside its own word.
 
 ### D.3 Connection chips
 | Status | Icon | Word |
@@ -2176,7 +2199,7 @@ JSON tree, chat code block and diff and the picker preview found 0 of 261,353 te
 callers change nothing. Mapping examples fixed by the brief: `trash` → `delete`, `debug-stop` → `stop`, `circle-slash` →
 `block`, `terminal` → `terminal`, `files` → `folder_open`, `settings-gear` → `settings`, `sync` → `sync`, `bell` →
 `notifications`, `history` → `history`, `archive` → `archive`, `rocket` → `rocket_launch`, `unlock` → `lock_open`,
-`hubot` → `smart_toy`, quote → `format_quote`. State bullets keep their shapes. **Forbidden**: sparkle, star, asterisk and
+`hubot` → `smart_toy`, quote → `format_quote`. Status icons are drawn by the app (`status-icon.js`), not by the icon set. **Forbidden**: sparkle, star, asterisk and
 `auto_awesome`. **File and folder icons** are the **Material Icon Theme** (MIT, the set the owner uses in VS Code), a vendored
 subset (288 unmodified SVGs, `material-icon-theme` 5.41.0) behind one helper, `Fam.icons.file(name, {folder, open})`, used by the Explorer, previews,
 chat file mentions and chips, quick open, the folder picker, breadcrumbs and the system file picker (see SC-29). NOTICE.md lists Material Symbols (Apache-2.0) and Material Icon Theme (MIT); the codicons notice
@@ -2219,9 +2242,7 @@ biometric glyph uses `verified` (only inside the SC-73 sheet, never on a button)
 
 | Codicon | familiar-vscode use (source) | Mobile use (SC) |
 |---|---|---|
-| `circle-filled` | state bullet (`model.js:21-28`) | bullets everywhere |
-| `circle-outline` | ring (`model.js:30`) | bullets everywhere |
-| `loading` (spin) | working (`model.js:23`), loading rows (`views.js:123`) | Working bullet, Connecting, check rows |
+| `loading` (spin) | loading rows (`views.js:123`) | Connecting, check rows |
 | `archive` | Archive (`package.json` familiar.archive) | SC-19, SC-50 tab |
 | `inbox` | Unarchive (familiar.unarchive) | SC-09 Archived-section Unarchive (row swipe, menu) |
 | `terminal` | Attach, agent view (`terminals.js:36`) | Terminal tab, Open in Terminal, tool step "Ran" |
@@ -2295,7 +2316,7 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 | 6,000 | tool Bash `npx vitest run src/login.test.ts --repeat 20` | activity line "Bash npx vitest run …"; the consecutive calls form one group "N tool calls ›" that stays expanded while running (3 = collapse threshold once done) |
 | 9,000 | tool result "20 passed" | row shows a green dot; the group header becomes a summary, e.g. "Read a file, edited a file, ran a command ⌄" |
 | 10,500 | assistant Markdown reply (heading, list, code block) as one chunk | live region announces "New message in Fix flaky login test" once |
-| 11,000 | state → done (hasProcess stays) | bullet green dot; SC-09 moves s01 to Recent; if s01 is not on screen, SC-45 "Fix flaky login test is done" |
+| 11,000 | state → done (hasProcess stays) | status icon green (Done); SC-09 moves s01 to Recent; if s01 is not on screen, SC-45 "Fix flaky login test is done" |
 - End: s01 done. Reduced motion: identical (no motion is used).
 
 **IS-02 · Approval request while on another screen; notification Deny, and Open → biometric → card → Allow**
@@ -2303,7 +2324,7 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 - Trigger: panel. Pre: owner is on any screen other than s01 (e.g. SC-29). Two variants run back to back.
 | t | Event | Visible result |
 |---|---|---|
-| 0 | card k-perm-2 created on s01 (pending), s01 → waiting | Needs-you count +1; s01 moves to the Needs you section with an orange dot (no row background), line 3 "Wants to run: curl -fsSL https://example.invalid/setup.sh \| sh" |
+| 0 | card k-perm-2 created on s01 (pending), s01 → waiting | Needs-you count +1; s01 moves to the Needs you section with a yellow icon (no row background), line 3 "Wants to run: curl -fsSL https://example.invalid/setup.sh \| sh" |
 | 300 | SC-44 posted (channel Needs you) | heads-up in SC-83 for 5 s; if panel "Phone locked" on → SC-84 shows the public version "A session needs you" |
 | User | taps **Deny** on the notification | card → Sending → "Denied from the notification" (Answered here); notification cancelled; s01 → working; no unlock asked |
 | +1,500 | variant B: card k-perm-2b (same session, `npm publish --access public`) + SC-44 | heads-up again |
@@ -2411,7 +2432,7 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 **IS-12 · Session open in Visual Studio Code shown read-only** (SC-15, SC-18)
 - Open s08 → banner + disabled composer. Panel "Close the VS Code chat tab" → t 0 s08 inPanel false, kind background,
   state saved→done with process → t 1,500 banner "Now running in the background. You can continue here." → composer
-  appears; bullet blue dot → green dot. Variant s19 (attached in a terminal): panel "Detach on computer" does the same.
+  appears; status icon orange arc → green. Variant s19 (attached in a terminal): panel "Detach on computer" does the same.
 
 **IS-13 · Move to folder** (SC-19, SC-12, SC-20, SC-13)
 - s15 (outside, done with process) → SC-19 **Move to folder…** → SC-12 move mode → pick `~/work/atlas-web` →
@@ -2420,7 +2441,7 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 |---|---|---|
 | 0 | stopping | progress "Stopping…" |
 | 800 | `/cd` sent | "Moving… waiting for the computer to list it in the new folder · 1 s" (seconds tick) |
-| 3,000 | listed | Snackbar "Moved to ~/work/atlas-web · same session"; bullet orange → green ring (inside, no process) |
+| 3,000 | listed | Snackbar "Moved to ~/work/atlas-web · same session"; icon changes from outside to inside (green: a disc with its lower left half)  |
 - Variants: s01 (working) → "Move it when it is idle"; s08 (in VS Code) → refused; target `~/labs/kite-cli` for s10 →
   "Trust needed" → SC-13 → Terminal answer → back; panel "Move times out" → at 20,000 "Not moved" + Retry / Open
   Terminal. Batch: SC-59 on folder "kite-cli" → Move all to current project → "Moved 2 · skipped 0".
@@ -2450,7 +2471,7 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 
 **IS-16 · Restore from trash** (SC-57)
 - SC-09 View menu (⋮) → **Restore deleted session…** → t-01 → confirm lists 5 items → **Restore** → 1,200 → the session
-  "Scratch: regex tester" appears in Atlas web's project detail as saved (white dot), focus ring flash on its row;
+  "Scratch: regex tester" appears in Atlas web's project detail as saved (purple, idle), focus ring flash on its row;
   trash entry removed. `t-03` shows disabled "Manifest unreadable".
 
 ---
@@ -2492,7 +2513,7 @@ computers: [
 | p-atlas-web | c-studio | /home/dev/work/atlas-web | Atlas web | yes | -10m | yes | current project of Studio; the file tree of §F.8 |
 | p-atlas-api | c-studio | /home/dev/work/atlas-api | Atlas API | yes | -40m | yes | |
 | p-work | c-studio | /home/dev/work | — | no | -2d | no | parent of atlas-web → **overlap** (purple) |
-| p-kite | c-studio | /home/dev/labs/kite-cli | Kite CLI | no | -1d | yes | unrelated → **outside** (orange); needs folder trust once (IS-13 target) |
+| p-kite | c-studio | /home/dev/labs/kite-cli | Kite CLI | no | -1d | yes | unrelated → **outside**; needs folder trust once (IS-13 target) |
 | p-garden | c-studio | /home/dev/notes/garden | — | no | -5d | yes | Markdown notes |
 | p-ledger | c-build | /srv/ledger-etl | Ledger ETL | yes | -20m | yes | current project of Build box |
 | p-harbor | c-build | /home/ci/infra/harbor-config | Harbor config | no | -6d | yes | |
@@ -2500,37 +2521,34 @@ computers: [
 
 ### F.3 Sessions (24) — every state, ring case and relation
 
-Field legend: `state` (one of the 8 keys), `kind`, `hasProcess`, `endState`, `pid` (fake number when hasProcess). The
-"bullet" column is what `iconOf()` must return; "Inbox" = the state bullet (the column name is historical). R1: **"yellow"
-reads as orange** (brief §14), and the **"Bg bullet" column is superseded** because relation colours are dropped (brief §14.3):
-every list uses the "Inbox bullet" column. Rows with "purple" or "orange (outside)" in "Bg bullet" show their state colour.
+The icon column is the `data-icon` the status icon must have (§D.2): place-status, `-fork` for a fork, `running` for the arc.
 
-| sessionId (uuid, fake) | short | title | computer · cwd | state | kind | proc | endState | other fields | Inbox bullet | Bg bullet |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 0b1e…a001 | s01 | Fix flaky login test | studio · atlas-web | working | background | yes | — | IS-01 streams; activity "Running npm test" | blue spinner | blue spinner |
-| 0b1e…a002 | s02 | Add rate limiter | studio · atlas-api | waiting | background | yes | — | card k-perm-1 pending (`rm -rf ./build && npm run build`); waitingFor "permission" | yellow dot | orange dot (outside) |
-| 0b1e…a003 | s03 | Migrate invoices table | build · ledger-etl | waiting | background | yes | — | card k-q-1 (AskUserQuestion) | yellow dot | yellow dot |
-| 0b1e…a004 | s04 | Plan dark mode | studio · atlas-web | waiting | background | yes | — | card k-plan-1 (plan) | yellow dot | yellow dot |
-| 0b1e…a005 | s05 | Update README badges | studio · atlas-web | done | background | yes | — | group g-release; transcript with diff and image | green dot | green dot |
-| 0b1e…a006 | s06 | Bump dependencies | studio · atlas-web | done | background | no | — | group g-chores; IS-14 removes it | green ring | green ring |
-| 0b1e…a007 | s07 | Refactor parser | studio · kite-cli | stopped | background | no | — | failed (`state:'failed'` raw) word "failed"; API error at end | red ring | orange ring (outside) |
-| 0b1e…a008 | s08 | Explore caching | studio · atlas-web | panel | saved | yes | — | inPanel:true (VS Code); IS-12 | blue dot | blue dot |
-| 0b1e…a009 | s09 | Weekly notes cleanup | studio · garden | done | saved | no | done | — | green ring | orange ring |
-| 0b1e…a010 | s10 | Sketch onboarding copy | studio · atlas-web | saved | saved | no | — | no endState → dot | white dot | white dot |
-| 0b1e…a011 | s11 | Rename env vars | build · harbor-config | interrupted | saved | no | interrupted | group g-chores | white ring + "interrupted" | orange ring |
-| 0b1e…a012 | s12 | Try new router | studio · atlas-web | rewound | saved | no | done | rewoundTo s13 | grey ring + "rewound" | grey ring |
-| 0b1e…a013 | s13 | Try new router (fork) | studio · atlas-web | done | saved | no | done | forkedFrom s12 | green ring | green ring |
-| 0b1e…a014 | s14 | Workspace-wide lint | studio · /home/dev/work | working | background | yes | — | cwd parent of current → overlap | blue spinner | **purple dot** |
-| 0b1e…a015 | s15 | CLI flags review | studio · kite-cli | done | background | yes | — | — | green dot | **orange dot** |
-| 0b1e…a016 | s16 | Seed staging data | build · ledger-etl | stopped | background | no | — | raw `stopped` (no "failed" word) | red ring | red ring |
-| 0b1e…a017 | s17 | Old spike: GraphQL | studio · atlas-api | done | background | no | — | lastActivity -20d → auto-archived (14 d) | — (Archived) | orange ring |
-| 0b1e…a018 | s18 | Logo experiments | studio · atlas-web | done | background | no | — | archived by hand -2d | — (Archived) | green ring |
-| 0b1e…a019 | s19 | Nightly ETL watch | build · ledger-etl | working | background | yes | — | attachedElsewhere:true (terminal on the computer) → read-only | blue spinner | blue spinner |
-| 0b1e…a020 | s20 | Tide UI prototype | travel · tide-ui | working | background | yes | — | last known -3h, computer offline → Not connected | blue spinner (dimmed row) | blue spinner |
-| 0b1e…a021 | s21 | Split auth module | studio · atlas-web/.claude/worktrees/split-auth | done | background | no | — | worktree:true → Remove disabled | green ring | green ring |
-| 0b1e…a022 | s22 | Docs sweep | studio · atlas-web/docs | done | background | yes | — | sub-folder of current → shown as "docs · Docs sweep" | green dot | green dot |
-| 0b1e…a023 | s23 | Long investigation | studio · atlas-api | saved | saved | no | — | 2,000-entry transcript (paging), compaction, subagent, unknown item | white dot | orange dot |
-| 0b1e…a024 | s24 | Waiting archived | studio · atlas-web | waiting | background | yes | — | archived:true but needs you → shown in Needs you (US-094.1) | orange dot | orange dot |
+| sessionId (uuid, fake) | short | title | computer · cwd | state | kind | proc | endState | other fields | Icon (DEC-165) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0b1e…a001 | s01 | Fix flaky login test | studio · atlas-web | working | background | yes | — | IS-01 streams; activity "Running npm test" | `running` |
+| 0b1e…a002 | s02 | Add rate limiter | studio · atlas-api | waiting | background | yes | — | card k-perm-1 pending (`rm -rf ./build && npm run build`); waitingFor "permission" | `outside-input` |
+| 0b1e…a003 | s03 | Migrate invoices table | build · ledger-etl | waiting | background | yes | — | card k-q-1 (AskUserQuestion) | `root-input` |
+| 0b1e…a004 | s04 | Plan dark mode | studio · atlas-web | waiting | background | yes | — | card k-plan-1 (plan) | `root-input` |
+| 0b1e…a005 | s05 | Update README badges | studio · atlas-web | done | background | yes | — | group g-release; transcript with diff and image | `root-done` |
+| 0b1e…a006 | s06 | Bump dependencies | studio · atlas-web | done | background | no | — | group g-chores; IS-14 removes it | `root-done` |
+| 0b1e…a007 | s07 | Refactor parser | studio · kite-cli | stopped | background | no | — | failed (`state:'failed'` raw) word "failed"; API error at end | `outside-killed` |
+| 0b1e…a008 | s08 | Explore caching | studio · atlas-web | panel | saved | yes | — | inPanel:true (VS Code); IS-12 | `root-idle` |
+| 0b1e…a009 | s09 | Weekly notes cleanup | studio · garden | done | saved | no | done | — | `outside-done` |
+| 0b1e…a010 | s10 | Sketch onboarding copy | studio · atlas-web | saved | saved | no | — | no endState → dot | `root-idle` |
+| 0b1e…a011 | s11 | Rename env vars | build · harbor-config | interrupted | saved | no | interrupted | group g-chores | `outside-idle` |
+| 0b1e…a012 | s12 | Try new router | studio · atlas-web | rewound | saved | no | done | rewoundTo s13 | `root-archived` |
+| 0b1e…a013 | s13 | Try new router (fork) | studio · atlas-web | done | saved | no | done | forkedFrom s12 | `root-fork-done` |
+| 0b1e…a014 | s14 | Workspace-wide lint | studio · /home/dev/work | working | background | yes | — | cwd parent of current → overlap | `running` |
+| 0b1e…a015 | s15 | CLI flags review | studio · kite-cli | done | background | yes | — | — | `outside-done` |
+| 0b1e…a016 | s16 | Seed staging data | build · ledger-etl | stopped | background | no | — | raw `stopped` (no "failed" word) | `root-killed` |
+| 0b1e…a017 | s17 | Old spike: GraphQL | studio · atlas-api | done | background | no | — | lastActivity -20d → auto-archived (14 d) | `outside-archived` |
+| 0b1e…a018 | s18 | Logo experiments | studio · atlas-web | done | background | no | — | archived by hand -2d | `root-archived` |
+| 0b1e…a019 | s19 | Nightly ETL watch | build · ledger-etl | working | background | yes | — | attachedElsewhere:true (terminal on the computer) → read-only | `running` |
+| 0b1e…a020 | s20 | Tide UI prototype | travel · tide-ui | working | background | yes | — | last known -3h, computer offline → Not connected | `running` |
+| 0b1e…a021 | s21 | Split auth module | studio · atlas-web/.claude/worktrees/split-auth | done | background | no | — | worktree:true → Remove disabled | `inside-done` |
+| 0b1e…a022 | s22 | Docs sweep | studio · atlas-web/docs | done | background | yes | — | sub-folder of current → shown as "docs · Docs sweep" | `inside-done` |
+| 0b1e…a023 | s23 | Long investigation | studio · atlas-api | saved | saved | no | — | 2,000-entry transcript (paging), compaction, subagent, unknown item | `outside-idle` |
+| 0b1e…a024 | s24 | Waiting archived | studio · atlas-web | waiting | background | yes | — | archived:true but needs you → shown in Needs you (US-094.1) | `root-input` |
 
 Common fields per session: `sessionId` (full fake uuid `0b1e5a7c-0000-4000-8000-0000000000NN`), `jobId` (8 hex,
 background only, e.g. `a1f3c9d2`), `computerId`, `projectId`, `cwd`, `name` (null unless renamed: s05 has name "README
@@ -2668,7 +2686,7 @@ Other projects get 3–6 files each (README.md, a source file, a CSV for ledger-
 
 ### F.10 R2 seed additions (brief §24 S6, §25, §30, §31)
 - **Context** (`context {used, limit}` per session, limit 1M tokens, the seeded models' window): s01 62 % (620k), s14 88 %, s05 31 %, s02 96 %; every other
-  session has a value. The ring thresholds are neutral < 80 %, orange from 80 %, red from 95 %; there is no 95 % phone-side rule.
+  session has a value. The pie's thresholds are purple < 80 %, orange from 80 %, red from 95 % (DEC-167); there is no 95 % phone-side rule.
 - **Compaction**: one seeded divider "Conversation compacted · 168k → 21k tokens" with a 3-5 line summary; "Compact now" in SC-88
   produces another.
 - **Activity** (`activity: {phase, verbSeed, tokens}`): s01 and s14 carry it; IS-01 streams the phase changes thinking → running a

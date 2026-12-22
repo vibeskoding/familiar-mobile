@@ -6,7 +6,7 @@
 [data-screen="SC-88"] .sc88-note,
 [data-screen="SC-88"] .sc88-reason { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
 [data-screen="SC-88"] .sc88-bar[data-tone="ok"] .fam-progress__bar { background: var(--fam-fg-muted); }
-[data-screen="SC-88"] .sc88-bar[data-tone="warn"] .fam-progress__bar { background: var(--fam-state-waiting); }
+[data-screen="SC-88"] .sc88-bar[data-tone="warn"] .fam-progress__bar { background: var(--fam-ctx-warn); }
 [data-screen="SC-88"] .sc88-bar[data-tone="danger"] .fam-progress__bar { background: var(--fam-danger); }
 [data-screen="SC-88"] .sc88-action { align-self: flex-start; }
 [data-screen="SC-88"] .sc88-reason[hidden] { display: none; }

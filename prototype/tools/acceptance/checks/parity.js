@@ -160,29 +160,25 @@ module.exports = [
   C('P-omitted-listed', A, 'Commands without a phone equivalent are absent from every session menu (sendToBackground, openInChatPanel)', ['US-017'], ['SC-19'], 'P', [
     INBOX, lp('Fix flaky login test'), ['notsee', 'Send to Background'], ['notsee', 'Retry in Chat Panel']]),
   // ---- colours, states, behaviours (C.4)
-  C('P-model-states', A, 'Eight states: label, icon and ring rule from Fam.model.iconOf (familiar-vscode model.js)', ['US-017'], ['SC-09'], 'P', [
+  C('P-model-states', A, 'Eight states and the status icon matrix from Fam.model.iconOf (familiar-vscode model.js)', ['US-017'], ['SC-09'], 'P', [
     model('STATES has 8 keys: panel, waiting, working, done, stopped, saved, interrupted, rewound', (Fam) => { const k = Object.keys(Fam.model.STATES).sort().join(','); return k === 'done,interrupted,panel,rewound,saved,stopped,waiting,working' || k; }),
-    model('spinner for working; ring when no process; dot with process', (Fam) => {
+    model('the icon says state (colour) and place (shape), not the process: a running one is the arc, the others are named by place and state', (Fam) => {
       const f = ['/home/dev/work/atlas-web'];
-      const ic = (o) => Fam.model.iconOf(Object.assign({ state: 'done', kind: 'background', hasProcess: true, cwd: f[0] }, o), f);
-      const bad = [];
-      if (!/loading/.test(ic({ state: 'working' }).icon)) bad.push('working not spinner');
-      if (ic({ state: 'done', hasProcess: true }).icon !== 'circle-filled') bad.push('done+process not dot');
-      if (ic({ state: 'done', hasProcess: false }).icon !== 'circle-outline') bad.push('done no process not ring');
-      if (ic({ state: 'saved', kind: 'saved', hasProcess: false }).icon !== 'circle-filled') bad.push('saved (no end state) not dot');
-      return bad.length ? bad.join('; ') : true; }),
+      const ic = (o) => Fam.model.iconOf(Object.assign({ state: 'done', kind: 'background', hasProcess: true, cwd: f[0] }, o), f).name;
+      const got = [ic({ state: 'working' }), ic({}), ic({ hasProcess: false }), ic({ state: 'saved', kind: 'saved', hasProcess: false }), ic({ state: 'failed', cwd: f[0] + '/docs' })];
+      return got.join() === 'running,root-done,root-done,root-idle,inside-killed' || got.join(); }),
     model('relation: inside, overlap (parent folder), outside', (Fam) => {
       const f = ['/home/dev/work/atlas-web']; const r = (cwd) => Fam.model.relationOf({ cwd }, f);
       return (r('/home/dev/work/atlas-web/docs') === 'inside' && r('/home/dev/work') === 'overlap' && r('/home/dev/labs/kite-cli') === 'outside') || [r('/home/dev/work/atlas-web/docs'), r('/home/dev/work'), r('/home/dev/labs/kite-cli')].join(','); }),
   ]),
-  C('P-colour-waiting', A, 'Needs you is orange (brief 14 J): the waiting bullet uses the orange token, not yellow', ['US-017'], ['SC-09'], 'P', [
+  C('P-colour-waiting', A, 'Needs you is yellow (DEC-165, the familiar-vscode matrix, superseding the orange of DEC-77): the waiting icon uses the input token', ['US-017'], ['SC-09'], 'P', [
     INBOX,
-    model('Add rate limiter bullet colour is the waiting token and is orange (hue 15..40)', (Fam, a, A) => {
-      const r = A.find('row:Add rate limiter'); const b = r && r.querySelector('[role=img]'); if (!b) return 'bullet not found';
+    model('Add rate limiter icon colour is yellow (hue 40..60)', (Fam, a, A) => {
+      const r = A.find('row:Add rate limiter'); const b = r && r.querySelector('[role=img]'); if (!b) return 'icon not found';
       const c = getComputedStyle(b).color; const m = /rgb\((\d+), (\d+), (\d+)/.exec(c); if (!m) return c;
       const [R, G, B] = [m[1], m[2], m[3]].map(Number); const mx = Math.max(R, G, B); const mn = Math.min(R, G, B); const d = mx - mn;
       const hue = d === 0 ? 0 : ((mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4) * 60 + 360) % 360;
-      return (hue >= 15 && hue <= 40) || c + ' hue ' + Math.round(hue); }),
+      return (hue >= 40 && hue <= 60) || c + ' hue ' + Math.round(hue); }),
   ]),
   C('P-129-swipe', A, 'P-129: swipe-reveal buttons Stop, Kill, Delete in order for a running job; Delete only for stopped or saved; none for a panel row; Unarchive then Delete for archived', ['US-098', 'US-094'], ['SC-09', 'SC-19'], 'P', [
     INBOX, ['tap', 'Archived'],

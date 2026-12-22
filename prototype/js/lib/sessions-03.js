@@ -138,6 +138,7 @@
   function isArchivedNow(s) {
     return S.isArchived(s, read('store'), read('settings.archiveAfterDays'), now());
   }
+  S.isArchivedNow = isArchivedNow;
 
   // ---- Availability: state-dependent rules (package.json menus `when`, ported) --------------------------
   function factsOf(s, env) {
@@ -737,8 +738,7 @@
     return {
       title: safeTitle(s), stateWord: S.stateWordOf(s).text,
       subtitle: [Fam.text.safe(place), Fam.text.safe(computer)].filter(Boolean).join(' · '),
-      // The Inbox answers "who needs me": only the other lists colour the bullet by relation.
-      folders: env.section === 'inbox' || env.section === 'chat' ? [] : env.folders,
+      folders: env.folders,
     };
   }
 

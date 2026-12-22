@@ -125,7 +125,7 @@
 }
 
 .fam-srow__state.is-attention { font-weight: 600; }
-.fam-srow__state[data-state="waiting"] { color: var(--fam-state-waiting-text); }
+.fam-srow__state[data-state="waiting"] { color: var(--fam-status-input-text); }
 .fam-srow__state[data-state="failed"] { color: var(--fam-danger); }
 .fam-srow__state[data-state="interrupted"],
 .fam-srow__state[data-state="rewound"] { color: var(--fam-fg); }

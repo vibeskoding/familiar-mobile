@@ -487,7 +487,7 @@
       const projectMode = ui.groupBy === 'project';
       const waiting = Fam.model.stateOf(s) === 'waiting';
       const base = {
-        variant: 'inbox', onOpen: waiting ? hooks.review : hooks.open, onMenu: hooks.menu, dimmed: !m.env.online(s),
+        onOpen: waiting ? hooks.review : hooks.open, onMenu: hooks.menu, dimmed: !m.env.online(s),
         selected: L.keyOf(s) === hooks.selectedId(), hideState: !projectMode && STATE_SECTIONS.has(sec.id),
         subpath: sec.subpaths ? sec.subpaths[L.keyOf(s)] : '', showProject: !projectMode, showComputer: projectMode ? false : undefined,
         titleNode: m.parts.has(L.keyOf(s)) ? titleNode(m.parts.get(L.keyOf(s))) : undefined,

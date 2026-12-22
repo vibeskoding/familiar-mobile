@@ -29,7 +29,8 @@
   const PROMPT_PREVIEW_LINES = 12;
   const STATUS_WORD = { running: 'Running', finished: 'Done', stopped: 'Stopped', failed: 'Failed', queued: 'Queued', unknown: 'No result' };
   const TASK_WORD = { running: 'Running', finished: 'Done', stopped: 'Stopped' };
-  const DOT = { running: 'loading~spin', finished: 'circle-filled', stopped: 'circle', failed: 'circle-filled', queued: 'circle', unknown: 'circle' };
+  // An agent state as a status of the session matrix (DEC-165): the word beside it says which of "Stopped" and "Failed" it is.
+  const ICON_STATUS = { running: 'running', finished: 'done', stopped: 'killed', failed: 'killed', queued: 'idle', unknown: 'archived' };
   const RUN_DOT = { running: 'running', done: 'finished', failed: 'failed', stopped: 'stopped' };
 
   const viewPath = (id) => 'ui.SC-85.view.' + id;
@@ -40,7 +41,11 @@
   const durationText = (ms) => (ms === null || ms === undefined ? '' : Fam.format.duration(ms, { precise: true }));
   const tokensText = (n) => Fam.format.tokens(n || 0) + ' tokens';
 
-  const dot = (status) => h('span', { class: 'chat10-dot', dataset: { status } }, Fam.icon(DOT[status] || DOT.finished, { size: 10, label: STATUS_WORD[status] || status }));
+  function dot(status) {
+    const mark = Fam.ui.statusMark({ status: ICON_STATUS[status] || 'done', location: 'root', fork: false }, STATUS_WORD[status] || status);
+    mark.classList.add('chat10-dot');
+    return mark;
+  }
 
   // Elapsed text; a running one carries data-live (the start time) so the ticker keeps it current.
   function elapsedNode(entry, sinceKey) {
@@ -66,7 +71,7 @@
     const ctxApi = Fam.lib.chat.context;
     const used = ctxApi ? ctxApi.get(sessionId).used : 0;
     const meta = [(session && session.model) || 'Model A', used ? (ctxApi.format(used) + ' tokens in context') : null].filter(Boolean).join(' \u00b7 ');
-    return h('div', { class: 'chat10-main' }, Fam.icon('comment-discussion', { size: 14 }),
+    return h('div', { class: 'chat10-main' }, session ? Fam.ui.stateBullet(session) : null,
       h('span', { class: 'chat10-row__text' }, h('span', { class: 'chat10-row__title' }, 'Main session'), h('span', { class: 'chat10-row__meta' }, meta)));
   }
 
