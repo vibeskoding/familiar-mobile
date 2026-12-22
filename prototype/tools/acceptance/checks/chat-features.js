@@ -17,7 +17,7 @@ const SESSION_LIST = (t) => [chat(t), SESSION_MENU, ['tap', 'Bookmarks']];
 const SCROLL_TO = (key, offset) => ['do', 'scroll the transcript to ' + key + ' + ' + offset + ' px', (Fam, a) => {
   const li = document.querySelector('.fam-tx-item[data-key="' + a.key + '"]');
   const sc = li.closest('.fam-body');
-  sc.scrollTop += li.getBoundingClientRect().top - sc.getBoundingClientRect().top - a.offset;
+  sc.scrollTop += li.getBoundingClientRect().top - Fam.lib.chat.overlays.band(sc).top - a.offset; // offsets count from the top of the visible band, below the floating header (DEC-151)
 }, { key, offset }];
 // Opens the "Copy table" menu of the first table of a response (scrolled into view first, as a user would; `tap` would take the last one in the DOM).
 const OPEN_COPY = (key) => ['do', 'open the copy menu of the first table of ' + key, (Fam, a) => { const b = document.querySelector('.fam-tx-item[data-key="' + a + '"] button[aria-label="Copy table"]'); b.scrollIntoView({ block: 'center' }); b.click(); }, key];
@@ -61,7 +61,7 @@ module.exports = [
     ['assert', 'the route is the session of the response', (Fam) => /session\/s13\/chat/.test(location.hash) || location.hash],
     ['assert', 'the saved response is on screen inside the transcript scroller', (Fam) => {
       const li = document.querySelector('.fam-tx-item[data-key="e-tbl-a1"]'); if (!li) return 'response not rendered';
-      const r = li.getBoundingClientRect(); const s = li.closest('.fam-body').getBoundingClientRect();
+      const r = li.getBoundingClientRect(); const s = Fam.lib.chat.overlays.band(li.closest('.fam-body')); // the visible band: the floating bars cover the rest (DEC-151)
       return (r.bottom > s.top && r.top < s.bottom) || 'response outside the viewport: ' + Math.round(r.top) + '..' + Math.round(r.bottom);
     }],
     ['assert', 'the dialog is closed', (Fam, a, X) => !X.modalRoot() || 'dialog still open'],
@@ -158,8 +158,8 @@ module.exports = [
       return (c.parentElement === sc && cs.position === 'sticky' && c.offsetHeight === 0) || cs.position + ' ' + c.offsetHeight + ' ' + (c.parentElement === sc);
     }],
     ['assert', 'the strip sits at the top edge of the scroller and does not extend past the column', (Fam) => {
-      const bar = document.querySelector('.chat19__bar').getBoundingClientRect(); const sc = document.querySelector('.fam-tx-list').closest('.fam-body').getBoundingClientRect();
-      return (Math.abs(bar.top - sc.top) < 2 && bar.left >= sc.left - 1 && bar.right <= sc.right + 1) || JSON.stringify([bar.top, sc.top, bar.left, bar.right, sc.left, sc.right]);
+      const bar = document.querySelector('.chat19__bar').getBoundingClientRect(); const body = document.querySelector('.fam-tx-list').closest('.fam-body'); const sc = body.getBoundingClientRect(); const top = Fam.lib.chat.overlays.band(body).top; // flush under the floating header stack (DEC-151)
+      return (Math.abs(bar.top - top) < 2 && bar.left >= sc.left - 1 && bar.right <= sc.right + 1) || JSON.stringify([bar.top, top, bar.left, bar.right, sc.left, sc.right]);
     }],
     ['assert', 'no second vertical scroller inside the strip or the transcript column', (Fam) => {
       const bad = Array.from(document.querySelectorAll('.chat19, .chat19 *, .fam-tx-list')).filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1);
@@ -173,8 +173,8 @@ module.exports = [
   C('OF3-3', A, 'Owner feedback 2026-12-22 #3: tapping the strip scrolls to the prompt (it then starts at the top edge and its own strip is gone)', [], ['SC-15'], OF, [
     chat(ROUTER), SCROLL_TO('e-tbl-a2', -150), ['tap', 'Go to your message: Show the benchmark'], ['adv', 800],
     ['assert', 'the prompt starts at the top edge of the transcript', (Fam) => {
-      const li = document.querySelector('.fam-tx-item[data-key="e-tbl-u2"]').getBoundingClientRect(); const sc = document.querySelector('.fam-tx-list').closest('.fam-body').getBoundingClientRect();
-      return Math.abs(li.top - sc.top) < 3 || 'prompt top ' + Math.round(li.top - sc.top) + ' below the edge';
+      const li = document.querySelector('.fam-tx-item[data-key="e-tbl-u2"]').getBoundingClientRect(); const top = Fam.lib.chat.overlays.band(document.querySelector('.fam-tx-list').closest('.fam-body')).top; // the edge below the floating header (DEC-151)
+      return Math.abs(li.top - top) < 3 || 'prompt top ' + Math.round(li.top - top) + ' below the edge';
     }],
     ['assert', 'its own strip is not shown over it (the strip is hidden or pushed out)', (Fam, a, X) => { const c = document.querySelector('.chat19'); return c.hidden || c.dataset.pushed === 'true' || X.norm(c.innerText).startsWith('Compare') || 'strip covers the prompt'; }],
     ['assert', 'focus moved to the actions of that message', (Fam, a, X) => /Message actions/i.test(X.focusName()) || X.focusName()]]),

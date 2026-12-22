@@ -98,6 +98,7 @@
       group('Conditions',
         selectRow('Force state', FORCE_STATES.map((s) => ({ id: s, label: s })), 'auto', (v) => uiSet('forceState', v)),
         toggle('Hardware keyboard attached', false, (v) => uiSet('hardwareKeyboard', v)),
+        toggle('On-screen keyboard open (window shrinks)', false, (v) => Fam.device.setKeyboard(v)),
         toggle('Show Later features', false, (v) => uiSet('showLater', v)),
         toggle('Device supports HEIF', false, (v) => uiSet('deviceHeif', v)),
         toggle('Security update variant', false, (v) => uiSet('securityUpdate', v)),

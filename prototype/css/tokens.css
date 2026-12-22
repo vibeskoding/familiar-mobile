@@ -76,6 +76,11 @@
   --fam-dur-slow: 320ms;
   --fam-ease: cubic-bezier(0.2, 0, 0, 1);
 
+  /* Floating bars over the full-height transcript (owner requirement 2026-12-22, DEC-151): share of --fam-bg that is opaque, and the
+     height of the gradient fade at the free edge. No backdrop-filter. */
+  --fam-float-alpha: 90%;
+  --fam-float-fade: 12px;
+
   --fam-z-pane: 1;
   --fam-z-sticky: 3;
   --fam-z-drawer-scrim: 8;

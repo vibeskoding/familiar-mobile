@@ -1,9 +1,38 @@
 /* SC-15: every selector must start with [data-screen="SC-15"]. Tokens only; sizes in rem. */
 [data-screen="SC-15"] { position: relative; }
-[data-screen="SC-15"] .sc15-banners {
-  position: sticky; top: 0; z-index: var(--fam-z-pane);
-  background: var(--fam-bg);
+/* Floating layout (owner requirement 2026-12-22, DEC-151): the transcript (.fam-body, the one scroller) runs the full height of the
+   screen; the header stack (app bar, sub-bar, banner line) floats over its top and the dock (the "Needs you" bar and the composer
+   with its toolbar and status rows) over its bottom. Nothing reserves layout space: the scroller's padding is the bars' overlap,
+   set in the frame of any resize by Fam.lib.chat.overlays.floatInsets. Semi-opaque bars with a short gradient fade, no backdrop-filter. */
+[data-screen="SC-15"] {
+  position: relative;
+  --sc15-bar: color-mix(in srgb, var(--fam-bg) var(--fam-float-alpha), transparent);
+  --sc15-fade: var(--fam-float-fade);
 }
+[data-screen="SC-15"] > .fam-body {
+  position: absolute; inset: 0; z-index: 0; margin-inline: auto; box-sizing: border-box;
+  padding-block: var(--sc15-top-h, 0px) var(--sc15-bottom-h, 0px);
+  scroll-padding-block: var(--sc15-top-h, 0px) var(--sc15-bottom-h, 0px);
+}
+[data-screen="SC-15"] > .sc15-top {
+  position: absolute; inset: 0 0 auto 0; z-index: var(--fam-z-sticky); box-sizing: border-box; padding-bottom: var(--sc15-fade);
+  background: linear-gradient(to bottom, var(--sc15-bar) calc(100% - var(--sc15-fade)), transparent);
+}
+[data-screen="SC-15"] > .sc15-top .fam-appbar { background: none; }
+[data-screen="SC-15"] > .fam-dock {
+  position: absolute; inset: auto 0 0 0; z-index: var(--fam-z-sticky); box-sizing: border-box; padding-top: var(--sc15-fade);
+  background: linear-gradient(to bottom, transparent, var(--sc15-bar) var(--sc15-fade));
+}
+/* The fade strips never take a touch: the text under them stays selectable. The bars' content does. */
+[data-screen="SC-15"] > .sc15-top, [data-screen="SC-15"] > .fam-dock { pointer-events: none; }
+[data-screen="SC-15"] > .sc15-top > *, [data-screen="SC-15"] > .fam-dock > * { pointer-events: auto; }
+/* Tabletop: the transcript is the upper half and the composer sits in the lower half, so the dock overlaps nothing and needs no fade. */
+.fam-app[data-posture="tabletop"] [data-screen="SC-15"] > .fam-body {
+  inset: 0 0 auto 0; flex: none; height: calc(var(--fam-hinge-y) - var(--fam-hinge-clear, 24px));
+}
+.fam-app[data-posture="tabletop"] [data-screen="SC-15"] > .fam-dock { padding-top: 0; background: none; pointer-events: auto; }
+.fam-app[data-posture="tabletop"] [data-screen="SC-15"] > .fam-dock > * { pointer-events: auto; }
+[data-screen="SC-15"] .sc15-banners { background: none; }
 [data-screen="SC-15"] .sc15-banners:empty { display: none; }
 [data-screen="SC-15"] .sc15-state { padding: var(--fam-space-3); }
 [data-screen="SC-15"] .sc15-state:empty { display: none; }

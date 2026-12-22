@@ -80,9 +80,32 @@ is either the **64 dp rail or the full 320 dp sidebar, never one inside the othe
   bottom dividers sit on the same y. Toolbars are 36 dp; popup and sheet heads are 44 dp.
 - Chrome budget (brief §12, §34 #60): fixed chrome above the list at most **48 dp on compact** and at most **84 dp in the
   sidebar**; one quiet banner line ≤ 40 dp directly under a bar is allowed. Session view: app bar 48 dp plus the composer,
-  no other fixed bars.
-- Sticky versus floating (brief §33): **sticky** = app bar, section headers, toolbars, composer, and (OF3) the pinned prompt of the turn in
-  view inside the chat scroller; **floating or absolute** = only the scroll ↓ / ↑ buttons and snackbars; nothing else floats.
+  no other bars, and both **float** over the full-height transcript (owner requirement 2026-12-22, DEC-151: "Sticky versus
+  floating" below), so neither reserves layout space.
+- Sticky versus floating (brief §33, **amended by owner requirement 2026-12-22, DEC-151, US-176**): **sticky** = section headers,
+  toolbars of lists, and (OF3) the pinned prompt of the turn in view inside the chat scroller; **floating** = in the session screen
+  SC-15 the **header stack** (app bar, sub-bar, banner line) and the **dock** (the composer with its toolbar and status rows, the
+  "Needs you" bar and queue), plus the scroll ↓ / ↑ buttons and snackbars. Everywhere else the app bar and toolbars stay in flow.
+  - **Rules for a floating bar over a scroller (mandatory, owner requirement 2026-12-22; wording shared with familiar-vscode)**: the
+    transcript runs the **full height** of the screen and nothing reserves its own band of layout space.
+    - **R1** The transcript's bottom padding always equals the measured height of the whole bottom bar group (text box, toolbar, status
+      rows, notices, cards, queue bar, "Needs you" bar), updated in the same frame as that group resizes, with no polling
+      (`Fam.lib.chat.overlays.floatInsets`, a ResizeObserver). A view that is at the end stays at the end. (In the Compose build:
+      the content padding follows the measured height; the keyboard inset is part of the screen's window, so the dock rides above it.)
+    - **R2** The top padding equals the header height (app bar, sub-bar, banner line and their fade), so at the top the first line is
+      fully below the header.
+    - **R3** The transcript scrolls until its last line is fully above the bottom bars and its first line fully below the header, and no
+      further. A further scroll at the end moves nothing; the only slack is the list padding plus the 12 dp fade. `scroll-padding`
+      carries the same values, so scrollIntoView, Review and message search land clear of the bars; page keys scroll by the visible band.
+    - **R4** The fade is a gradient strip at the free edge of each bar (`--fam-float-alpha`, 90 % of `--fam-bg`; `--fam-float-fade`, 12 dp),
+      never a blur over the scrolling surface: **no `backdrop-filter` anywhere** (allowance measured at 0, check FL-8). It costs no extra
+      frame time (measured, DEC-151). The fade belongs to the bar's box, so it counts in the padding and no line rests in it.
+    - **R5** The bars take the pointer; the fade strips do not (touches pass to the transcript). No horizontal overflow, and the DOM does
+      not grow: one wrapper element (`.sc15-top`) holds the app bar, sub-bar and banner line; the dock is the existing dock.
+  - **Tabletop**: the transcript is the upper half (it ends 24 dp above the fold), the dock is the lower half; the dock overlaps
+    nothing, so the bottom padding is 0 and no fade is drawn; the header still floats over the upper half.
+  - **On-screen keyboard** (phone): the window shrinks (adjustResize); the dock rides on the window's bottom edge, above the keyboard.
+    The control panel toggle "On-screen keyboard open (window shrinks)" (`Fam.device.setKeyboard`) simulates it (280 dp).
 - Tabletop overlays: a dialog, picker or sheet sits in the lower half and starts at least 24 dp below the fold, like every control
   (`ui-overlay.js` `FOLD_CLEARANCE`; found by the fold-tabletop acceptance runs of the Command menu sheets, 2026-12-21).
 - Support pane beside the chat only when both fit (brief §7.4): chat keeps ≥ 400 dp and the pane gets its minimum
@@ -760,11 +783,34 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     transcript shows that as the same divider with "auto".
   - **Composer** (§25 T4, §32): see the composer bullet; the footer order and the overflow ⋮ are in the composer toolbar.
   - **Agents** (§30): the agents chip is the live count and the last item to overflow; SC-85 is the Agents panel.
+- **R4 amendment: floating layout (owner requirement 2026-12-22, typed in this project's session and confirmed "follow the
+  recommendation" in the familiar-vscode session; DEC-151, US-176; it wins over any older bullet, including "the app bar and the
+  composer are sticky and take layout space")**: "the chat panel should be 100 % text area, and the toolbar should only float",
+  "when scrolled to the bottom, the text is not blocked by the chat area".
+  - The transcript (`.fam-body`, the one vertical scroller) fills the **whole** screen. The **header stack** (app bar, sub-bar, banner
+    line) floats over its top; the **dock** (composer text box, toolbar and status rows, queue, "Needs you" bar, card dock) floats over
+    its bottom. Both are semi-opaque with a 12 dp gradient fade and no backdrop-filter; rules, padding and keyboard handling are in §0
+    "Sticky versus floating".
+  - **Acceptance (all checks in the CORE presets plus 200 % font; `tools/acceptance/checks/floating.js`; the R-rules of §0 in brackets)**:
+    FL-1 last line fully visible at the bottom, no further, padding = dock height (R1, R3); FL-2 first line fully below the header, no
+    further, padding = header height (R2, R3); FL-3 the composer grows from 1 to 12 lines and shrinks, the last line stays above the dock
+    in the first frame of each change and a view at the end stays at the end (R1); FL-4 Shell state, and a banner under the header (R1,
+    R2); FL-5 "Needs you" bar and the pinned prompt stack without covering content (R1, R2); FL-6 on-screen keyboard open then closed
+    (phone, 200 % font; R1, R2); FL-7 negative probe, a padding forced to 0 makes the measurement fail (R1, R2); FL-8 no `backdrop-filter`,
+    bars positioned over the transcript (R4); FL-9 the bars take the pointer and the fade strips do not, no horizontal overflow, one wrapper
+    element (R5). The fold rules are checked
+    by the run invariants (nothing interactive within 24 dp of the fold, none on the hinge).
+  - Posture notes: **phone, book, tablet**: the dock overlaps the transcript's bottom and the padding follows its height (about 108 dp
+    for one line plus footer, 214 dp with six lines); **tabletop**: the dock is the lower half (below); **compact height**: header 40 dp,
+    dock at most 40 % of the screen, so the visible band is smaller but never covered; **200 % font**: the header stack grows with the
+    font scale (about 131 dp) and the padding follows.
 - **R3 amendments to this screen (owner feedback 2026-12-22; they win over any older bullet)**:
   - **Sticky prompt (OF3, lib `chat-19`)**: while a long response scrolls, the user message that started the turn in view stays pinned at
     the top of the chat scroller as one compact strip: the text clamped to **2 lines (1 line at compact height)** on an accent tint with a
     2 px accent start edge and a 1 px bottom line, plus a chevron button. It is `position: sticky` with **zero layout height inside the one
-    transcript scroller** (so no layout shift, no second scroller, no floating layer), mounted before the banner line and offset by it.
+    transcript scroller** (so no layout shift, no second scroller), mounted before the banner line and offset by the **floating header
+    stack** (owner requirement 2026-12-22, DEC-151): its top edge sits flush under the bottom of the stack (below the fade), never
+    covered by it, and its jump scrolls the prompt to that edge.
     **Rule**: it shows the LAST user message whose top has scrolled above the top edge; nothing shows while none has (the top of the
     transcript, a short session). The next prompt **pushes it up and out** as it arrives, like a native sticky header, then the strip shows the
     new prompt, so two prompts never overlap. **Tap the text** = scroll so that prompt starts at the top edge (focus moves to its message
@@ -906,10 +952,13 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   touch, shows a small floating chip "Quote" (`format_quote`) next to the selection. Tapping inserts the selection into the
   composer as a Markdown quote (`> line` per line, then a blank line) at the caret and focuses the composer
   (`composer.insertQuote(text)`).
-- Sticky "Needs you" bar (US-135, LS-09): when a pending card is off-screen, a 32 dp bar above the composer "Needs you:
+- "Needs you" bar (US-135, LS-09; it floats with the dock, DEC-151, and counts in the bottom padding): when a pending card is off-screen, a 32 dp bar above the composer "Needs you:
   Allow `npm run build`?" + **Review** (scrolls to the card and focuses its first button). With a support pane open it stays
   in main.
-- **Composer** (brief §16 L, §25 T4, §32 AA; overrides §15 K6 and §8; clean room: our own icons and copy): one box (8 px
+- **Composer** (brief §16 L, §25 T4, §32 AA; overrides §15 K6 and §8; clean room: our own icons and copy). **It floats over the bottom of the
+  full-height transcript (owner requirement 2026-12-22, DEC-151, US-176): the box, its toolbar and status rows, the queue and the Needs-you
+  bar are one dock that takes no layout space, and the transcript's bottom padding follows the dock's height in the frame it changes
+  (multi-line text, the queue, the Shell state, the keyboard).** One box (8 px
   radius, 1 px border; 2 px accent border on focus), text row on top, footer row inside the box. **Text area**: min height
   48 dp (one body-size line + 12 dp top and bottom padding), grows with content to 40 % of the view, then scrolls (the only
   scroller in the box); footer 36 dp; box side padding 12 dp; about 55 % text / 45 % footer when empty; the same on every
@@ -954,7 +1003,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   from this phone" shown once); idle 2 min → detaches silently (P-07).
 - Layout: C full screen, no tabs; M full screen, column ≤ 720, support pane replaces chat unless both fit; E sidebar +
   main, support pane 70/30 only when both fit (§0.2); L sidebar 320 + main + support pane; CH the 40-44 dp app bar and a
-  composer ≤ 40 % of the view; **TT (brief §21 P4)**: upper half the transcript; lower half the composer docked at the top of
+  composer ≤ 40 % of the view (floating over the transcript, DEC-151); **TT (brief §21 P4)**: upper half the transcript; lower half the composer docked at the top of
   the lower half (24 dp below the fold, full pane width, 12 px margins), then the session's live activity filling the rest
   (SC-85's Now / Agents / Recent tools as compact rows); no floating centred card and no empty half; **BK** sidebar on the
   left screen, chat on the right, support pane replaces chat.
