@@ -176,5 +176,11 @@
   "US-184": {"title":"Send a queued message now or take it back","ms":"M2"},
   "US-185": {"title":"Say Running only when it is true","ms":"M2"},
   "US-186": {"title":"Copy, quote or ask about a selection","ms":"M2"},
-  "US-187": {"title":"Say what a stop did and why no card comes","ms":"M2"}
+  "US-187": {"title":"Say what a stop did and why no card comes","ms":"M2"},
+  "US-188": {"title":"Draw only what the transcript means, and count what it cannot draw","ms":"M2"},
+  "US-189": {"title":"Never show text the CLI injected, and keep what a tool result hid","ms":"M2"},
+  "US-190": {"title":"See and open the images of a message, and attach them with a token","ms":"M2"},
+  "US-191": {"title":"Follow the session when it is cleared or moved","ms":"M2"},
+  "US-192": {"title":"Name the step when a session waits for the terminal before it starts","ms":"M2"},
+  "US-193": {"title":"See the git branch of a session","ms":"M2"}
 }
