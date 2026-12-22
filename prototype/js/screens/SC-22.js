@@ -228,6 +228,12 @@
     };
   }
 
+  // Owner request 2026-12-22 (via familiar-vscode, DEC-153): the digest is always reachable here, also while the composer chip is hidden (the sheet then shows its empty state).
+  function decisionsRow(env) {
+    const info = Fam.lib.system.digest.chip(env.sessionId);
+    return { label: 'Decisions', icon: 'checklist', keywords: 'digest questions decided waiting', hint: info.waiting ? info.waiting + ' waiting' : (info.decided ? info.decided + ' decided' : 'None'), next: true, onClick: () => env.openOver('SC-102', {}) };
+  }
+
   function sessionItems(env) {
     const busy = isBusy(env.sessionId);
     const compactHint = busy ? REFUSAL.working : contextHint(env.sessionId);
@@ -237,6 +243,7 @@
       { label: 'Bookmarks', icon: 'bookmark', hint: 'Saved responses', next: true, onClick: () => env.openOver('SC-86', {}) },
       { label: 'Export session', icon: 'export', hint: 'Copy or save as text', next: true, onClick: () => env.openOver('SC-87', {}) },
       { label: 'Side question', icon: SIDE_QUESTION_ICON, hint: '/btw, not added to the conversation', keywords: 'btw ask quick', next: true, onClick: () => env.openOver('SC-99', {}) },
+      decisionsRow(env),
       shellRow(env),
       { label: 'Agents', icon: AGENT_ICON, hint: agentsHint(env.sessionId), keywords: 'subagents background tasks', next: true, onClick: () => env.openOver('SC-85', {}) },
       { label: 'Workflow runs', icon: 'merge', hint: workflowsHint(workflowRuns(env.sessionId)), keywords: 'workflow multi-agent', next: true, onClick: () => openWorkflowRuns(env) },

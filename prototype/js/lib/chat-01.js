@@ -1371,7 +1371,12 @@
     const root = h('div', { class: ['fam-tx-assistant', failed ? 'fam-tx-error' : null], aria: { busy: entry.streaming ? 'true' : null } }, sr(failed ? 'Error: ' : 'Assistant: '));
     if (failed) root.append(Fam.icon('error'), h('span', null, Fam.text.safe(text)));
     else if (text.length > MARKDOWN_MAX_CHARS) root.append(h('pre', { class: 'fam-tx-plain' }, Fam.text.safe(text)));
-    else root.append(mdFragment(text, Object.assign({}, env, { mdKey: entryKey(entry) })));
+    else {
+      // The decision digest (system-17/18): the fence of a main-thread reply becomes rows; the text around it stays Markdown.
+      const digest = Fam.lib.system && Fam.lib.system.digestUi ? Fam.lib.system.digestUi.parts(entry, env) : null;
+      if (digest) digest.forEach((p, i) => root.append(p.node || mdFragment(p.md, Object.assign({}, env, { mdKey: entryKey(entry) + ':g' + i }))));
+      else root.append(mdFragment(text, Object.assign({}, env, { mdKey: entryKey(entry) })));
+    }
     if (entry.streaming) root.append(h('span', { class: 'fam-tx-caret', 'aria-hidden': 'true' }));
     return root;
   }
@@ -1796,7 +1801,7 @@
         } else {
           const li = h('li', { class: 'fam-tx-item', dataset: { key: item.key, type: item.entries ? item.kind : item.entry.type, rewound: isRewound(item) ? 'true' : null } }, buildItem(item, env));
           if (rec) { if (rec.li === cursor) cursor = cursor.nextSibling; rec.li.remove(); }
-          rec = { li, ref, hasDiff: itemHasDiff(item) };
+          rec = { li, ref, hasDiff: itemHasDiff(item), digest: li.querySelector('[data-digest-card]') !== null };
           el.insertBefore(li, cursor);
         }
         next.set(item.key, rec);
@@ -1878,6 +1883,9 @@
       });
     }
 
+    // The digest cards read the whole session: when the transcript changes they are drawn again (one flag per sync, O(cards)).
+    function digestStale() { let any = false; rendered.forEach((rec) => { if (rec.digest) { rec.ref = null; any = true; } }); return any; }
+
     function render() {
       items = groupSteps(entries);
       if (focusView) items = items.filter((it) => it.kind !== 'steps');
@@ -1901,11 +1909,12 @@
 
     const view = {
       el,
-      sync(list) { entries = Array.isArray(list) ? list : []; render(); },
-      append(list) { entries = entries.concat(list); render(); },
+      sync(list) { entries = Array.isArray(list) ? list : []; digestStale(); render(); },
+      append(list) { entries = entries.concat(list); digestStale(); render(); },
       replace(entry) {
         const at = entries.findIndex((e) => e.id === entry.id);
         entries = at < 0 ? entries.concat([entry]) : entries.slice(0, at).concat([entry], entries.slice(at + 1));
+        digestStale();
         render();
       },
       loadEarlier() {
@@ -1955,6 +1964,11 @@
     if (Fam.store && Fam.store.subscribe) {
       offs.push(Fam.store.subscribe('ui.focusView', (value) => view.setFocusView(Boolean(value))));
       offs.push(Fam.store.subscribe('workflows.' + o.sessionId, () => { rendered.forEach((rec) => { if (rec.ref && rec.ref.type === 'workflow') rec.ref = null; }); render(); }));
+      // A reply's digest card shows the state of its items, which later messages change (an answer, a newer reply, Seen): redraw the cards then.
+      const redrawDigest = () => { if (digestStale()) render(); };
+      offs.push(Fam.store.subscribe('ui.digest.seen.' + o.sessionId, redrawDigest));
+      offs.push(Fam.store.subscribe('ui.queue.' + o.sessionId, redrawDigest));
+      ['settings.digestAnswerSends', 'sessions', 'computers', 'ui.forceState', 'ui.shell.' + o.sessionId, 'ui.composer.' + o.sessionId].forEach((path) => offs.push(Fam.store.subscribe(path, redrawDigest)));
       offs.push(Fam.store.subscribe('bookmarks', () => { rendered.forEach((rec) => { if (rec.actions) { rec.actions.remove(); rec.actions = null; } }); syncResponseActions(items.slice(startIndex())); }));
     }
     if (Fam.bus && Fam.bus.on) {

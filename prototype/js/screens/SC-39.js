@@ -166,6 +166,8 @@
       group('Archive', mount(archiveDaysField(ctx))),
       group('Alerts',
         mount(switchSetting(ctx, { path: sys().settings.channelPath('needs-you'), icon: 'channel:needs-you', label: 'Notify when a session needs you', text: 'Same switch as the Needs you alert type in Notifications.' }))),
+      group('Decisions',
+        mount(switchSetting(ctx, { path: 'settings.digestAnswerSends', icon: 'send', label: 'Answer buttons send at once', text: 'A tap on an answer sends it. Off: a tap puts it in the message box and a long press sends it. In bypass permissions mode a tap always puts it in the box.' }))),
       group('Moving',
         mount(switchSetting(ctx, { path: 'settings.askBeforeMoveRunning', icon: 'move', label: 'Ask before moving a session that is running', text: 'A working session is never moved without your answer.' }))));
   }

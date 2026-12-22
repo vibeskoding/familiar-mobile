@@ -861,6 +861,34 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     | Fake shell | `echo`, `pwd`, `whoami`, `ls`, `git status`, `seq N`, `npm test` (10 stderr lines); anything else: stderr "bash: x: command not found" |
     | Open items | The queued record (`queue-operation`) and any record for a command interrupted mid-run are [UNVERIFIED]; the sandbox state is unreadable (IS-09) |
     Store: `ui.shell.<sessionId>` (Shell state restored with the draft); the queue item carries `shell: true`. Checks: SH-1..SH-11 in `checks/shell-mode.js`.
+    | Decision digest | In Shell state a digest **tap still sends** (the shell draft and the Shell state stay untouched); putting a digest text in the box (long press, Undo, Something else…) is **refused** with "Leave shell mode to put this in the box." (§SC-15 Decision digest) |
+  - **Decision digest (owner request 2026-12-22, via familiar-vscode; US-177..US-182, DEC-152, DEC-153, DEC-154; libs `system-17` core and `system-18` rows, sheet SC-102)**:
+    the assistant ends a reply with **one fenced block tagged exactly `familiar-digest`** holding JSON `{"v":1,"items":[...]}`. The transcript draws rows in place of
+    the fence, a chip in the composer footer counts what waits, and a sheet lists everything. Schema, parser, sent text, answer detection and Seen are those of
+    familiar-vscode (`docs/chat-panel/design/decision-digest.md` and `digest-vectors.md`, branch feat/digest-core, tip b1ea243; MIT, same owner) and are
+    checked against the shared corpus area `digest` (suites digestBlock, digestParse, digestRows; DEC-154). The text is untrusted: nothing runs, opens or sends from it.
+    | Topic | Rule |
+    |---|---|
+    | Block | Items are `question` (`id` matching `^[A-Za-z0-9][A-Za-z0-9._:-]*$`, `text`, `options[{label, recommended?}]`) and `decision` (`n` 1..2^53-1, `text`, `choice?`, `evidence?`, `undoable?`, `undoNote?`). Other kinds are skipped, extra fields ignored, one bad item is dropped and counted ("N items could not be read"), a key used twice in a reply drops both, `multi` is invalid, only the first `recommended: true` counts. `v` other than 1, not JSON or a fence never closed: the block stays an ordinary code block followed by a note ("This list uses a newer format. Update Familiar to use it" or "This list could not be read."). JSON deeper than 256 levels is not a digest (the one technical safeguard; nothing else is limited, DEC-150) |
+    | Fences | CommonMark style: an opening line of at most 3 spaces then 3 or more backticks (info string without backtick) or tildes; closing line of the same character, at least as long, nothing after it; a fence inside a fence is text; an indented (4 spaces) fence and a fence in a list item or quote are not looked for. The info string must be exactly `familiar-digest`. Only **assistant records of the main thread** are read: never a user prompt, shell record, tool result, file content or subagent text |
+    | Fallback | With no fence in the reply, a numbered list after the heading "Decided for you" (outside any fence; `1.`, `2)` or `#7` forms) gives **decided items only**, tagged "Read from text"; a question is never guessed from prose. The list stays readable in the reply |
+    | Card | The fence is replaced by a card (column <= 720 dp, 8 px corners): header "Decisions", summary ("2 decisions waiting · 6 decided"), text button **Open all** (opens SC-102), rows. Question row: id chip (monospace), the text in full (clamped at 6 lines with **Show more**), age, option buttons (48 dp high, 8 dp gaps, they wrap, never scroll sideways, **a button never truncates what it sends**), **Something else…** (or **Reply…** when there are no options), hint line "Message to the agent". Recommended = filled accent **and** the word "Recommended" (never colour alone). Decided row: `#n`, text, "Chosen: …", "Evidence: …" (plain text, never a link), **Undo** (absent when `undoable` is false: the `undoNote` shows instead) and **Seen**. Rows that are no longer open are one muted line (Answered: text · Answered in the session: text · Undo requested · Seen · Replaced by a newer version); a tap expands it |
+    | Hidden characters | Every string the assistant supplies (text, label, choice, evidence) is shown in full with control, bidi, zero-width, tag, separator and other default-ignorable characters made **visible** as `<U+200B>` chips, as in approvals. An option with such a character is **not a button** (plain text and "This option has hidden characters. Use "Something else…"") and is **never marked recommended**, also when the assistant marked it |
+    | What a tap sends | Only `{id}: {label}` or `undo #{n}`, built by the app from visible parsed fields (`system-17` `answerText`, `undoText`; the UI names an item, an option index and a revision, never text). A plain prompt: **no biometric**, because biometric only signs approvals; it **never answers a permission or question card**; it appears at once as a visible user message and a user bubble, then the row reads Answered |
+    | Gestures | **Tap** (release on the button) sends; **press** shows after 150 ms the exact string above the finger ("Sends" and `O-4: yes`), sliding off cancels; **long press** (500 ms, haptic tick) takes the other route and the preview reads "Put in the composer"; **Shift+click**, Shift+Enter, right-click and the context-menu key do the same on a keyboard or mouse (right-click opens "Send" / "Put in the composer"); **TalkBack custom actions "Send" and "Put in the composer"** on every option (the Android contract; the prototype shows them as that menu), and the button name reads "yes, recommended. Sends O-4: yes". A one-time hint under the first row ("Touch and hold to edit before sending") disappears after the first use. Double tap: one flight per item, the second is ignored |
+    | Setting | Settings > Sessions > **Answer buttons send at once** (`settings.digestAnswerSends`, default on). Off ("draft" mode): a tap puts the text in the composer and a long press sends; the two gestures swap and the hint reads "Touch and hold to send now" |
+    | Draft route | The text goes at the end of the composer after a blank line when a draft exists, **never replacing** it, and the box takes focus (the sheet closes). Refused in **Shell state** ("Leave shell mode to put this in the box.", draft untouched) and **read-only** (no box). A label that is **longer than 200 characters, holds a newline, an `@` mention token, an `[Image #n]` token, or starts with `/` or `!`** is sent **only** through this route, whatever the gesture, and its button says "Opens in the box first" |
+    | Bypass | In **bypass-permissions mode a tap puts the text in the composer as a draft instead of sending** (mobile only; a line says so). Reason: in that mode no approval card can stand between a misleading label and an action |
+    | Undo | Two steps. Step one: **Undo** puts exactly `undo #{n}` in the composer and sends nothing; step two: the user sends it from the composer. The row then reads "Undo requested". The verb is fixed and not localised |
+    | Something else… | Puts the quoted question (`> line` per line, hidden characters removed) and `{id}: ` in the composer; nothing is sent |
+    | Seen | Local, per client, per revision (`ui.digest.seen.<sessionId>`: key and reply id only, never text); collapses a decision and lowers the count; no message is sent; there is no "Accept" |
+    | Revisions | Every action carries the row's revision (reply id and a fingerprint of the item, client-local). A tap on an older revision **sends nothing**, the rows redraw from the latest and the snackbar and a polite announcement say "This changed. Review it again." A later reply with the same key supersedes an open one; an answered one stays answered. A queued tap whose item changed lands as the user's message (the text they saw), does not answer the newer revision, and that row shows "This changed. Review it again."; one answered in the meantime shows "Answered in the session" |
+    | Answer detection | A prompt answers an item when it starts (after blanks) with the exact id, blanks and `:` (case sensitive; the longest open id wins), or with `undo`, blanks, an optional `#` and the number; only the latest open revision; a prompt without this app's record is "Answered in the session" |
+    | Guards (US-181) | **A card is pending**: a tap is refused ("A card is waiting for your answer. Answer it first; nothing is sent to a session that waits on a card."), one line at the top of the card or sheet and `aria-disabled` buttons; the box still takes a long press. **Offline**: buttons disabled with "Not connected to <computer>. You can put the answer in the composer."; a digest tap is **never held in the offline outbox** (its revision cannot be checked); the draft route works. **Read-only**: both routes off, "Read-only: attached in Terminal on <computer>. Continue it here first." **Working**: the tap is queued (queue row `O-4: yes`, tag Queued; the row says "Queued until the agent is free"). **Shell state**: a tap still sends and leaves the shell draft and the Shell state alone; putting text in the composer is refused. A digest string cannot start with `!` (the id starts with a letter or digit), so it can never become a shell command |
+    | Needs you | A digest question **blocks nothing**: it never counts as "Needs you", never enters the Needs you section, the sticky bar, the sidebar bell or a notification. A digest row says "Message to the agent" and never uses the card chrome's Allow / Deny wording; it must not be mistaken for a signed question card (which needs a biometric) |
+    | Chip (DEC-153) | In the composer footer **after the agents chip**: a checklist glyph (our own set), the count (`99+` above 99), the word "waiting" from 840 dp, and a 7 px `--fam-warning` dot (decorative; the text stays `--fam-fg`). Visible only when something waits; **quiet** (muted, no dot, "decided") while only unseen decisions stand; hidden at 0 and 0. Name "{n} decisions waiting. Open the list". Overflow order **clock, model, ring, mode word, chip, `/`**; a chip that moved is the ⋮ menu row "Decisions · {n} waiting" and the ⋮ button carries a 7 px dot while something waits. The Command menu (SC-22) row **Decisions** (hint "{n} waiting", "{m} decided" or "None") is always reachable and opens the empty state when nothing exists |
+    | Copy | Keys follow familiar-vscode's `digest.*` (shared): Decisions · {n} waiting · {n} decided · {n} decisions waiting. Open the list · {waiting} decisions waiting · {decided} decided · Nothing waiting · {decided} decided · Waiting for you · Decided for you · Earlier · Recommended · Something else… · Reply… · Undo · Seen · Show more · Queued until the agent is free · Answered: {text} · Answered in the session: {text} · Undo requested · Replaced by a newer version · Not sent · This changed. Review it again. · Read from text · No decisions yet / When the agent asks you something or decides for you, it appears here. · {n} new. Show |
+    Seed (checks DG-1..DG-22 in `checks/digest.js`): **s15 "CLI flags review"** carries an earlier answered question (`O-2`, answered by a prompt this app did not send), a reply with a digest block (questions `O-9` with a mention label that goes to the box and `O-4`; decisions `#12` undoable and `#13` not undoable) and a **hostile** reply (`O-20`: bidi override and zero-width characters in the text and two options, the "recommended" one is not marked); **s22 "Docs sweep"** ends with the numbered fallback list. Store `ui.digest.seen.<sessionId>`, `ui.digest.hint`, setting `settings.digestAnswerSends`; bus `chat:composer:put`.
 - **App bar** (one row; 48 dp, 40 dp at compact height, per R2 above; earlier text had 44 dp for compact):
   ```
   [←] ● Fix flaky login test ⚠      [>_] [🗀] [pulse] [⋮]
@@ -954,7 +982,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   (`composer.insertQuote(text)`).
 - "Needs you" bar (US-135, LS-09; it floats with the dock, DEC-151, and counts in the bottom padding): when a pending card is off-screen, a 32 dp bar above the composer "Needs you:
   Allow `npm run build`?" + **Review** (scrolls to the card and focuses its first button). With a support pane open it stays
-  in main.
+  in main. A **digest question never counts here**: it blocks nothing, so it is not a "Needs you" item, has no bar, no bell and no notification (§SC-15 Decision digest); while a card is pending the digest refuses taps and says so.
 - **Composer** (brief §16 L, §25 T4, §32 AA; overrides §15 K6 and §8; clean room: our own icons and copy). **It floats over the bottom of the
   full-height transcript (owner requirement 2026-12-22, DEC-151, US-176): the box, its toolbar and status rows, the queue and the Needs-you
   bar are one dock that takes no layout space, and the transcript's bottom padding follows the dock's height in the frame it changes
@@ -976,6 +1004,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
   | context ring | 16 px ring filled with the share of the context window used: neutral below 80 %, `--fam-state-waiting` (orange) from 80 %, error red from 95 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
   | agents chip | agent glyph + number ("5" on phone; the word "agents" from 840 dp per #59); brand colour while any agent runs, muted when all finished, hidden when the session never ran one; opens SC-85; the **last item to overflow** (§30 #53) |
+  | decisions chip | checklist glyph + count ("3"; `99+`; the word "waiting" from 840 dp) after the agents chip, visible only while a digest question waits (quiet "decided" while only unseen decisions stand, hidden at 0 and 0); a 7 px warning dot; opens SC-102 (owner request 2026-12-22, DEC-153; §SC-15 Decision digest) |
   | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
   | clock | elapsed time of the run, e.g. "4m", only while working; tooltip "Working for 4 min" |
   | mode | icon, plus the mode name only from 840 dp (#59); opens SC-64; Shift+Tab cycles the session's modes |
@@ -983,7 +1012,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   | box border | danger colour in bypass, accent colour in acceptEdits or auto, neutral otherwise |
   - Overflow (brief §25 T4, owner: the ⋮ "ada di textarea input user toolbar"): from 600 dp every item shows (values fit;
     labels only from 840 dp). When something does not fit, priority overflow moves, lowest priority first, **clock → model ·
-    effort → ring → `/`** into a **vertical ⋮ inside the composer toolbar** (the same ⋮ glyph as the rest of the app, name
+    effort → ring → (mode word shortens) → decisions chip → `/`** into a **vertical ⋮ inside the composer toolbar** (the same ⋮ glyph as the rest of the app, name
     "More actions"); the **agents chip never overflows**. Always visible: `+`, the agents chip (when present), mode (icon
     only when short), Send / Stop. The ⋮ menu lists the moved items with icons and their live values and appears only when
     something overflowed. The app-bar ⋮ is unrelated. Measured on mount and on resize (O(n), no per-frame work).
@@ -1108,7 +1137,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   | Section | Rows |
   |---|---|
   | Context | Attach file (phone storage, existing flow) · Mention a file from this project (SC-21) |
-  | Session | Rewind (code and conversation) · Bookmarks (SC-86, this session first) · Export session (SC-87) · **Side question** (SC-99, hint "/btw", OF2) · **Shell command** (hint "! runs a command on <computer>"; closes the menu and enters Shell state; disabled with the reason where Send is refused) · Compact conversation (hint "62 % of context used", SC-88) · Clear and start fresh (`/clear`, one confirmation) · Agents (hint "N running", SC-85) · Workflow runs (hint "1 running", SC-85 scrolled to Workflows) |
+  | Session | Rewind (code and conversation) · Bookmarks (SC-86, this session first) · Export session (SC-87) · **Side question** (SC-99, hint "/btw", OF2) · **Decisions** (SC-102; hint "{n} waiting", "{m} decided" or "None"; always reachable, DEC-153) · **Shell command** (hint "! runs a command on <computer>"; closes the menu and enters Shell state; disabled with the reason where Send is refused) · Compact conversation (hint "62 % of context used", SC-88) · Clear and start fresh (`/clear`, one confirmation) · Agents (hint "N running", SC-85) · Workflow runs (hint "1 running", SC-85 scrolled to Workflows) |
   | Model | Model (value on the right, SC-23) · Effort (inline 5-step slider, value in the label) · Fast mode (switch) · Fall back when a message is flagged (switch) |
   | Customize | MCP servers (SC-89) · Plugins (SC-90) · Slash commands (the session's commands list) · Hooks (SC-91) · Instructions (SC-92, CLAUDE.md files) · Memory (SC-92) · Output style (SC-93) · Permission rules (SC-94) · Sandbox (SC-95) · Open in Terminal (switches the view) |
   | Settings | App settings · Focus view (switch, hint "Hide tool calls", default off) |
@@ -1366,6 +1395,27 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
   questions are buttons that show that exchange.
 - Keyboard: initial focus the field (keyboard or pointer) else the dialog; Enter asks; Esc closes (never sends anything to the conversation).
 
+**SC-102 · Decisions · Sheet (bottom sheet below 840 dp, centred modal from 840 dp) · M2 · frontend (owner request 2026-12-22, via familiar-vscode; DEC-153)**
+- Purpose: everything the agent asked or decided in this session in one place, answered with one tap each. Source `js/screens/SC-102.js`, rows `js/lib/system-18.js`
+  (`Fam.lib.system.digestUi.sheet`), core `system-17`. Params: `sessionId`, `anchor?`, `from?` ('SC-22' adds a back button). **Entry points**: the composer's
+  decisions chip, a digest card's **Open all**, the Command menu row **Decisions** (also while the chip is hidden: the sheet then shows its empty state). It **opens
+  only by a user action**, never by itself.
+- Layout: title "Decisions" with Close (44 dp head, drag handle on a bottom sheet), summary line ("3 decisions waiting · 2 decided", zero waiting: "Nothing
+  waiting · 2 decided"), one gate note when taps cannot send (§SC-15 Guards), then three sections with headings level 3: **Waiting for you (n)**, **Decided for you (n)**,
+  **Earlier (n)** (collapsed; answered, seen, undone and superseded rows). Newest first, the items of one reply in block order. Each row is the **same component as the card**
+  (one component, two hosts). 50 rows per section, then **Show 50 more** (render cost only, nothing is dropped). Bottom sheet: at most 85 % of the window height, ONE scroller (the body).
+  Expanded and large: centred modal, width min(520, window - 32). Book posture: in the right half; tabletop: in the lower half, 24 dp clear of the fold; never across a hinge.
+- **Stable while open**: a row that arrives while the sheet is open is counted in the **"N new. Show"** bar (floating at the bottom edge, zero layout height) and inserted
+  when the user taps it or reopens the sheet, so no row moves under the finger; a state change (an answer, Seen, a newer revision) happens **in place** and does not reorder.
+- States: content · empty (title "No decisions yet", body "When the agent asks you something or decides for you, it appears here.", no card is drawn for `items: []`) ·
+  card pending / offline / read-only (the gate note, `aria-disabled` buttons) · bypass (note, taps go to the box) · queued · stale ("This changed. Review it again.") ·
+  unsafe option · answered / elsewhere / undone / seen / superseded lines · not sent (Retry).
+- After a send, focus moves to the **next waiting item's options**, never into the composer, and the sheet stays open; after a draft (long press, Undo, Something else…) the
+  sheet closes and the focus is in the box. Initial focus: the first enabled option of the first waiting item (the sheet when empty). Esc, Back and the scrim close it and
+  return the focus to the chip (or to the Command menu's opener). One polite live region "{n} decisions waiting" (debounced 1 s); "Not sent" is assertive.
+- Copy and rules: §SC-15 Decision digest. Complexity: a redraw is O(rows shown); rows are rebuilt only when their signature changes (focus and scroll stay).
+- Checks: DG-7 (stale), DG-9 (N new), DG-12 (Undo), DG-20 (presentation, Esc, focus).
+
 ### A.4 Files: explorer, previews and editors
 
 File screens follow brief §23 R1: the app bar carries the file name, the view switch (at most two modes), an **Edit** icon
@@ -1517,7 +1567,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   US-082, US-105 (M3 language), US-107 (M3 beta channel), US-109 (M3 one updater), parity settings (§C.3).
 - Categories (L at E/L; one list with sub-pages at C/M): **Appearance** (theme System/Light/Dark; **Code theme** row, value = current theme, opens
   SC-101; text size note "Follows your phone's font size") · **Sessions** (sort, group by, archive after N days 0–365 with "0 = never",
-  "Ask before moving a session that is running", "Notify when a session needs you") · **Background connection**
+  "Ask before moving a session that is running", "Notify when a session needs you", **"Answer buttons send at once"** (decision digest, default on; off: a tap puts the answer in the box and a long press sends it; DEC-152, US-182)) · **Background connection**
   (While sessions run + 10 min (default) · Always · Only while the app is open; each with battery note) ·
   **Notifications** (channels list as on Android: Needs you, Finished, Failed or stopped, Connection, Background
   connection, Updates; "Show details on the lock screen" off) · **Privacy and security** (App lock on/off + "Lock after
@@ -1698,7 +1748,8 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 | SC-86..SC-98 | 13 | new in R2: Bookmarks, Export session, Context window usage, MCP servers, Plugins, Hooks, Instructions and memory, Output style, Permission rules, Sandbox, Usage, Status, Workflow run (brief §25, §30, §31) |
 | SC-99 | 1 | new in R3 (owner feedback 2026-12-22, OF2): Side question |
 | SC-100..SC-101 | 2 | **new 2026-12-22**: SC-100 Diagram viewer (Mermaid), SC-101 Code theme picker (owner feedback; slots recorded in LIB-CLAIMS; SC-99 belongs to proto-chat) |
-| **Total** | **101** | IDs are final; new screens take SC-102+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
+| SC-102 | 1 | **new 2026-12-22**: Decisions (the decision digest sheet; owner request via familiar-vscode; libs system-17, system-18) |
+| **Total** | **102** | IDs are final; new screens take SC-103+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
 
 Redirects and folded screens (R1): **SC-10** Projects, **SC-49** Background and **SC-50** Archived are redirects to SC-09
 (brief §1); **SC-51** Search is the inline field of SC-09. **SC-01..SC-08** are the steps of one wizard (brief §13). SC-16
@@ -2445,6 +2496,7 @@ Settings default: `groupBy:'folder'`, `sortBy:'statusAsc'`, `archiveAfterDays:14
   telemetry_note", a large item 1.2 MiB, Markdown with raw HTML `<script>alert(1)</script>` shown as text, a remote
   image URL shown as text, a link whose label differs from target (shows real target), an IDN host `exаmple.test`
   (Cyrillic а → shows punycode `xn--exmple-4nf.test`).
+- **s15** (decision digest): earlier reply with question `O-2` answered by a prompt the app did not send, a reply with a digest block (`O-9`, `O-4`, decisions `#12`, `#13`), a hostile reply (`O-20`, hidden characters); **s22**: a reply ending with a numbered "Decided for you" list (§SC-15 Decision digest).
 - Outbox example: s10 has one queued message "Also draft the empty state copy" with status `queued-offline` when
   `c-studio` is forced offline.
 
@@ -2560,11 +2612,11 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 | Module | SC IDs | Count |
 |---|---|---|
 | **proto-sessions** | SC-09, SC-10, SC-11, SC-12, SC-14, SC-19, SC-20, SC-37, SC-49, SC-50, SC-51, SC-52, SC-53, SC-54, SC-55, SC-56, SC-57, SC-58, SC-59, SC-76, SC-78 | 21 |
-| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99 | 22 |
+| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99, SC-102 | 23 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
 | **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79, SC-100 | 16 |
 | **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-101 | 33 |
-| **Total** | | **101** |
+| **Total** | | **102** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin

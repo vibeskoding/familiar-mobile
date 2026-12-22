@@ -26,6 +26,7 @@
     'settings.archiveAfterDays': 14,
     'settings.askBeforeMoveRunning': true,
     'settings.clearCopiedPaths': true,
+    'settings.digestAnswerSends': true,
     'settings.updateCheck': true,
     'settings.updateWifiOnly': true,
     'settings.updatePreReleases': false,

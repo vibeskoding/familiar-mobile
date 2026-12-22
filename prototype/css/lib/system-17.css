@@ -1,1 +1,13 @@
-/* Lib styles system-17, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-17: the decision digest chip in the composer footer (chat02-digest, built by chat-02). Tokens only. Shares the chip box of .chat02-chip.
+   Text stays in --fam-fg (the colour never carries the meaning); the dot is decorative. Quiet = muted, no dot. */
+.chat02-digest { color: var(--fam-fg); }
+.chat02-digest[data-quiet="true"] { color: var(--fam-fg-muted); }
+.chat02-digest svg { width: 14px; height: 14px; }
+.chat02-digest__count { font-variant-numeric: tabular-nums; }
+.chat02-digest__word { display: none; }
+.chat02-digest[data-labeled="true"] .chat02-digest__word { display: inline; }
+.chat02-digest__dot { width: 7px; height: 7px; border-radius: var(--fam-radius-pill); background: var(--fam-warning); }
+/* The composer's more button carries the same dot while the chip sits in its menu and something waits. */
+.chat02-btn--more[data-dot="true"]::before {
+  content: ""; position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: var(--fam-radius-pill); background: var(--fam-warning);
+}

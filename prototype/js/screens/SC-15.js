@@ -299,7 +299,12 @@
     const composer = chat().composer.mount(ctx, host, {
       sessionId,
       placeholder: 'Message ' + Fam.text.safe(Fam.path.basename(session.cwd || 'session')) + '\u2026',
-      onSend: (text, meta) => (meta.shell ? Fam.lib.system.shellMode.send(sessionId, text) : chat().turns.send(sessionId, text, { offline: meta.offline })),
+      onSend: (text, meta) => {
+        if (meta.shell) return Fam.lib.system.shellMode.send(sessionId, text);
+        const id = chat().turns.send(sessionId, text, { offline: meta.offline });
+        if (meta.digest) Fam.store.patchById('transcripts.' + sessionId, id, { digest: meta.digest }); // a queued digest tap keeps the revision it was bound to
+        return id;
+      },
       onInterrupt: () => chat().turns.interrupt(sessionId),
     });
     function applyMode() {
