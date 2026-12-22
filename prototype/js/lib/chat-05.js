@@ -228,12 +228,24 @@
     const items = own && own.length ? own.concat([{ separator: true }]) : [];
     if (driftOf(sessionId)) items.push({ label: DRIFT_TITLE, icon: 'warning', tone: 'warning', onClick: () => openDriftNotice(sessionId, anchor) }, { separator: true });
     if (narrow) items.push({ label: VIEWS.files.label, icon: VIEWS.files.icon, shortcut: VIEWS.files.shortcut, onClick: () => toggleView(sessionId, 'files') });
-    MORE_SCREENS.forEach((m) => items.push({ label: m.label, icon: m.icon, onClick: () => Fam.router.setSupport(m.screen, { sessionId }) }));
+    const pill = narrow ? editPill(sessionId) : null;
+    MORE_SCREENS.forEach((m) => items.push({ label: m.screen === 'SC-62' && pill ? m.label + ' ' + pill.text : m.label, icon: m.icon, onClick: () => Fam.router.setSupport(m.screen, { sessionId }) }));
     items.push({ label: BOOKMARKS_LABEL, icon: 'bookmark', onClick: () => Fam.ui.open(BOOKMARKS_SCREEN, { sessionId }) });
     items.push({ label: DETAILS_LABEL, icon: 'info', onClick: () => openDetails(sessionId) });
     items.push(...addFolderItem(sessionId), ...moveItems(sessionId));
     if (sessions) items.push({ label: SESSION_ACTIONS_LABEL, icon: 'kebab-vertical', onClick: () => sessions.openSessionMenu(sessionId, { anchor, section: 'chat' }) });
     Fam.ui.menu({ anchor, title: MORE_LABEL, items });
+  }
+
+  // Q-1 (DEC-155, US-155): from 600 dp a text pill "+357 −77" of the session's OWN edit lines (transcript, not git) opens Changes; below 600 dp the
+  // Changes row of the more menu carries the counts. No edits, no pill.
+  function editPill(sessionId) {
+    const edits = Fam.lib.sessions && Fam.lib.sessions.sessionEdits;
+    const counts = edits ? edits.of(sessionId) : null;
+    if (!counts || !counts.files.length) return null;
+    const text = edits.pill(counts);
+    const button = h('button', { type: 'button', class: 'chat05-pill', title: Fam.format.count(counts.files.length, 'file') + ' edited: ' + counts.added + ' added, ' + counts.removed + ' removed', aria: { label: text.label }, on: { click: () => Fam.router.setSupport('SC-62', { sessionId }) } }, text.text);
+    return { button, text: text.text };
   }
 
   function drawActions(host, sessionId, menuItems) {
@@ -243,6 +255,8 @@
     const narrow = layout.sizeClass === 'compact';
     const more = moreButton(sessionId, narrow, menuItems);
     Fam.clear(host);
+    const pill = narrow ? null : editPill(sessionId);
+    if (pill) host.append(pill.button);
     host.append(toggleButton(sessionId, 'terminal', view === 'terminal'));
     if (!narrow) host.append(toggleButton(sessionId, 'files', view === 'files'));
     host.append(more);
@@ -286,6 +300,7 @@
     ctx.onLayout(draw);
     ctx.on('route:change', draw);
     ctx.subscribe('sessions', draw);
+    ctx.subscribe('transcripts.' + sessionId, draw);
     ctx.subscribe('computers', draw);
     bindShortcuts(ctx, sessionId, primary);
   }

@@ -218,6 +218,16 @@
     transcripts.s23 = list;
   }());
 
+  // Prompt-cache clock demos (sessions-16, DEC-146, DEC-156): ids are fixed and the entries come last, so no other entry id moves.
+  const reply = (id, ts, cache, extra) => Object.assign({ id: 'e-cc-' + id, type: 'assistant', ts: T(ts), text: 'Done.', cache }, extra);
+  transcripts.s01.forEach((e) => { if (e.type === 'assistant' && !e.cache) e.cache = { ttl: '5m', tokens: 24000 }; }); // working: the full 5 minutes, warm
+  transcripts.s05.push(reply('s05', '-3m', { ttl: '5m', tokens: 18000 }));      // 5-minute TTL, 3 minutes ago: 2m warm
+  transcripts.s10.push(reply('s10', '-4m', { ttl: '5m', tokens: 9000 }));       // 1 minute left: cooling
+  transcripts.s06.push(reply('s06', '-20m', { ttl: '1h', tokens: 52000 }));     // 1-hour TTL, 20 minutes ago: 40m warm
+  transcripts.s17.push(reply('s17', '-2h', { ttl: '5m', tokens: 7000 }));       // long past: cold
+  transcripts.s09.push(reply('s09', '-30m', { ttl: '5m', tokens: 7000 }), { id: 'e-cc-s09c', type: 'compaction', ts: T('-29m'), text: 'Conversation compacted' }); // a compaction after it: hidden
+  transcripts.s15.push(reply('s15', '-1m', { ttl: '5m', tokens: 6000 }, { error: true, text: 'API error: overloaded (529)' })); // an error reply never counts: nothing to show
+
   // ---- Files -----------------------------------------------------------------------------------------------------
   const csvRows = ['id,name,email,city,score'];
   for (let i = 1; i <= 24; i += 1) csvRows.push(i + ',User ' + i + ',user' + i + '@example.test,' + (i === 7 ? '"Lyon, FR"' : i === 9 ? 'Montr\u00e9al' : 'City ' + i) + ',' + (i * 7 % 100));

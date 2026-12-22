@@ -286,7 +286,7 @@ module.exports = [
     chat('Fix flaky login test'), V('Commands'), V('Context'), V('Mode:'), V('Stop this turn'),
     ['assert', 'wide: no overflow button and the model, clock and mode words are inline', (Fam, a, X) => { if (!X.when('wide')) return true; const o = !X.find('More composer options'); const m = X.sees('/(Opus|Sonnet|Haiku) 5\\.5[\\s·]+(Low|Medium|High|Extra high)/'); const w = X.sees('Ask before edits'); return (o && m && w) || 'noOverflow=' + o + ' model=' + m + ' modeWords=' + w; }],
     ['assert', 'phone: the overflow exists and lists Model and the clock', (Fam, a, X) => { if (!X.when('narrow')) return true; const m = X.find('More composer options'); if (!m) return 'no overflow button'; m.click(); return true; }],
-    ['assert', 'phone: overflow rows carry live values', (Fam, a, X) => { if (!X.when('narrow')) return true; return (!!X.find('Model:') && !!X.find('Working for')) || 'rows missing'; }]]),
+    ['assert', 'phone: overflow rows carry live values', (Fam, a, X) => { if (!X.when('narrow')) return true; return (!!X.find('Model:') && !!X.find('Prompt cache')) || 'rows missing'; }]]),
   C('C-147-1', A, 'T5: a finished response has Copy and Bookmark icon buttons; Bookmark toggles and Copy shows Copied', ['US-020', 'US-146'], ['SC-15', 'SC-86'], 'N', [
     chat('Update README badges'), V('Copy response'), V('Bookmark response'),
     ['tap', 'Bookmark response'], ['assert', 'the bookmark is pressed and relabelled', (Fam, a, X) => { const b = X.find('Remove bookmark'); return (!!b && b.getAttribute('aria-pressed') === 'true') || 'not pressed'; }],

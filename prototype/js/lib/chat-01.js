@@ -1983,4 +1983,5 @@
 
   chat.createTranscript = createTranscript;
   chat.copyText = copyText;
+  chat.editCounts = editCounts;
 }(window.Fam = window.Fam || {}));

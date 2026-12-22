@@ -48,7 +48,6 @@
   const FIELD_MAX_VIEW_RATIO = 0.4;
   const FIELD_MIN_PX = 48; // never below one line with its padding, also with the phone keyboard open
   const CLOCK_TICK_MS = 60000;
-  const MS_PER_MINUTE = 60000;
   const DIGEST_COUNT_MAX = 99;
   const DEFAULT_MODEL = 'Sonnet 5.5';
   const DEFAULT_EFFORT = 'Medium';
@@ -713,19 +712,27 @@
       layoutFooter();
     }
 
-    /** The clock chip ("4m"). Its width changes with the text and its presence, so the footer is measured again then. */
+    /**
+     * The prompt-cache clock ("4m", DEC-146, DEC-156): sessions-16 decides state and minutes from the transcript (full lifetime while a turn works,
+     * then a countdown from the last real reply; hidden with nothing to show). Cooling is emphasised, cold shows a glyph and no number. Its width
+     * changes with the text and its presence, so the footer is measured again then.
+     */
     function renderClock() {
-      const since = sessionNow().workingSince;
-      const show = isWorking() && Boolean(since);
-      const minutes = show ? Math.max(0, Math.floor((Fam.clock.now() - since) / MS_PER_MINUTE)) : null;
-      const key = show ? String(minutes) : '';
+      const clock = Fam.lib.sessions.cacheClock;
+      const result = clock.compute(Fam.store.get('transcripts.' + sessionId), { now: Fam.clock.now(), working: isWorking() });
+      const key = result.state + ':' + result.minutes;
       if (key === state.clockKey) return;
       state.clockKey = key;
+      const show = result.state !== 'hidden';
       view.clock.hidden = !show;
+      view.clock.dataset.state = result.state;
       if (show) {
+        const label = clock.describe(result);
         Fam.clear(view.clock);
-        view.clock.append(Fam.icon('clockface', { size: 14 }), chipText('chat02-clock__text', minutes + 'm'));
-        view.clock.title = 'Working for ' + minutes + ' min';
+        view.clock.append(Fam.icon(result.state === 'cold' ? 'circle-slash' : 'clockface', { size: 14 }), result.state === 'cold' ? null : chipText('chat02-clock__text', result.minutes + 'm'));
+        view.clock.title = label;
+        view.clock.setAttribute('role', 'img');
+        view.clock.setAttribute('aria-label', label);
       }
       layoutFooter();
     }
@@ -999,6 +1006,7 @@
       scope.subscribe(paths.queue, () => { queue.render(); syncControls(); });
       scope.subscribe(paths.meta, renderModeButton);
       scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); queue.render(); });
+      scope.subscribe('transcripts.' + sessionId, renderClock);
       scope.subscribe('agents.' + sessionId, renderAgents);
       scope.subscribe('computers', () => { renderAgents(); queue.render(); });
       scope.subscribe('ui.forceState', () => queue.render());

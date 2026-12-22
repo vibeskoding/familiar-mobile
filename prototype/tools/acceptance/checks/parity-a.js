@@ -3,7 +3,7 @@
 // H-01 approvals watch indicator (US-183), H-06 queued message actions (US-184), H-10 honest running states (US-185), H-11 selection menu (US-186),
 // H-12 interrupted row and H-13 "No approvals needed in this mode" (US-187), H-08 dock ceiling and H-09 scroll rules (US-176, US-140), H-15 no
 // "Esc to stop" hint (US-023, US-126), DEC-150 /btw retention (US-151). Step functions are serialised into the page: no closure over this file.
-const { C } = require('../c.js');
+const { C, V } = require('../c.js');
 const A = 'chat';
 const chat = (t) => ['go', '#/session/{' + t + '}/chat'];
 const MORE = ['tap', '=More actions'];
@@ -172,4 +172,94 @@ module.exports = [
     ['assert', 'five earlier rows show first', () => document.querySelectorAll('[data-screen="SC-99"] .sc99__prev').length === 5 || document.querySelectorAll('[data-screen="SC-99"] .sc99__prev').length],
     ['tap', 'Show 19 older'],
     ['assert', 'all 24 earlier rows are reachable and the button is gone', (Fam, a, X) => (document.querySelectorAll('[data-screen="SC-99"] .sc99__prev').length === 24 && !X.find('Show 19 older')) || document.querySelectorAll('[data-screen="SC-99"] .sc99__prev').length]]),
+
+  // ---------------------------------------------------------------- H-02 the prompt-cache clock (DEC-146, DEC-156, US-164)
+  C('PA-24', A, 'H-02, DEC-156: the working-turn boundary cases of familiar-vscode on the clock function: working with a 1 h TTL and a reply 2 h old = 60 warm; unknown TTL = 5 warm; a 90-minute turn on a 1 h TTL stays 60 warm; the turn ends and counts from the last real reply; a failed or stopped turn the same; no record = hidden; working with no timestamp yet = the default, warm (TP)', ['US-164'], ['SC-15'], 'P', [
+    ['assert', 'the eight cases', (Fam) => {
+      const c = Fam.lib.sessions.cacheClock; const M = 60000; const now = 10 * 3600000;
+      const real = (agoMin, ttl, extra) => Object.assign({ type: 'assistant', ts: now - agoMin * M, cache: { ttl, tokens: 100 } }, extra);
+      const eq = (got, state, min) => got.state === state && got.minutes === min;
+      const out = [];
+      out.push(['1 working 1h TTL, reply 2 h old', eq(c.compute([real(120, '1h')], { now, working: true }), 'warm', 60)]);
+      out.push(['2 working unknown TTL', eq(c.compute([real(1, undefined)], { now, working: true }), 'warm', 5)]);
+      out.push(['3 turn of 90 min on 1 h', eq(c.compute([real(90, '1h')], { now, working: true }), 'warm', 60)]);
+      out.push(['4 ended, 1 h TTL, reply 10 min ago', eq(c.compute([real(10, '1h')], { now, working: false }), 'warm', 50)]);
+      out.push(['4b ended, 5 min TTL, reply 4 min ago (the last fifth)', eq(c.compute([real(4, '5m')], { now, working: false }), 'cooling', 1)]);
+      out.push(['4c ended, reply 5 min ago', eq(c.compute([real(5, '5m')], { now, working: false }), 'cold', 0)]);
+      out.push(['5 failed turn: the error reply does not count', eq(c.compute([real(3, '5m'), real(0, '5m', { error: true })], { now, working: false }), 'warm', 2)]);
+      out.push(['6 between turns', eq(c.compute([real(1, '1h')], { now, working: false }), 'warm', 59)]);
+      out.push(['7 no records', c.compute([], { now, working: true }).state === 'hidden' && c.compute([], { now, working: false }).state === 'hidden']);
+      out.push(['8 working, no timestamp yet', eq(c.compute([{ type: 'assistant', cache: { ttl: '5m', tokens: 5 } }], { now, working: true }), 'warm', 5)]);
+      const bad = out.filter((x) => !x[1]).map((x) => x[0]);
+      return bad.length === 0 || 'failed: ' + bad.join('; ');
+    }]]),
+  C('PA-25', A, 'H-02, DEC-156 negative: nothing to show hides the clock (only error replies, no cache tokens, a compaction after the reply, a sidechain reply); the one-fifth limit is cooling at exactly one fifth and warm just above it; a reply in the future reads elapsed 0 (TN)', ['US-164'], ['SC-15'], 'P', [
+    ['assert', 'hidden and limit cases', (Fam) => {
+      const c = Fam.lib.sessions.cacheClock; const M = 60000; const now = 10 * 3600000;
+      const real = (agoMin, extra) => Object.assign({ type: 'assistant', ts: now - agoMin * M, cache: { ttl: '5m', tokens: 100 } }, extra);
+      const state = (list, working) => c.compute(list, { now, working: Boolean(working) }).state;
+      const out = [];
+      out.push(['only error replies, working', state([real(1, { error: true })], true) === 'hidden']);
+      out.push(['only error replies, idle', state([real(1, { error: true })], false) === 'hidden']);
+      out.push(['no cache tokens', state([real(1, { cache: { ttl: '5m', tokens: 0 } })], false) === 'hidden']);
+      out.push(['compaction after the reply, working', state([real(1), { type: 'compaction', ts: now }], true) === 'hidden']);
+      out.push(['a reply after the compaction counts again', state([{ type: 'compaction', ts: now - 3 * M }, real(1)], false) === 'warm']);
+      out.push(['sidechain reply ignored', state([real(1, { sidechain: true })], false) === 'hidden']);
+      out.push(['exactly one fifth left is cooling', c.compute([real(4)], { now, working: false }).state === 'cooling']);
+      out.push(['one second above one fifth is warm', c.compute([Object.assign(real(4), { ts: now - 4 * M + 1000 })], { now, working: false }).state === 'warm' && c.compute([Object.assign(real(4), { ts: now - 4 * M - 1000 })], { now, working: false }).state === 'cooling']);
+      out.push(['a reply in the future', c.compute([Object.assign(real(0), { ts: now + 30000 })], { now, working: false }).minutes === 5]);
+      const bad = out.filter((x) => !x[1]).map((x) => x[0]);
+      return bad.length === 0 || 'failed: ' + bad.join('; ');
+    }]]),
+  C('PA-26', A, 'H-02, US-164: the clock chip in the composer footer counts down from the last real reply with the simulated clock: 5-minute TTL reply 3 min ago = 2m warm, 1 minute later cooling (emphasised), then the cold glyph "Prompt cache: cold" (TP); a 1-hour TTL shows 40m', ['US-164'], ['SC-15'], ['tablet-landscape'], [
+    chat('Update README badges'),
+    ['assert', 'the chip reads 2m and is warm', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); return (!!c && c.dataset.state === 'warm' && c.getAttribute('aria-label') === 'Prompt cache: 2 minutes left' && c.innerText === '2m') || (c && c.getAttribute('aria-label')); }],
+    ['adv', 60000],
+    ['assert', 'one minute left: cooling', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); return (!!c && c.dataset.state === 'cooling' && c.getAttribute('aria-label') === 'Prompt cache: 1 minute left') || (c && c.dataset.state); }],
+    ['adv', 60000],
+    ['assert', 'cold: the glyph, no number, named Prompt cache: cold', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); return (!!c && c.dataset.state === 'cold' && c.getAttribute('aria-label') === 'Prompt cache: cold' && !c.querySelector('.chat02-clock__text')) || (c && c.dataset.state); }],
+    chat('Bump dependencies'),
+    ['assert', 'a 1-hour TTL reply 20 minutes ago reads 38m on this page, which advanced the clock by 2 minutes', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); return (!!c && c.innerText === '38m' && c.dataset.state === 'warm') || (c && c.innerText); }]]),
+  C('PA-27', A, 'H-02, DEC-156: while a turn works the chip shows the full lifetime, warm, however long it runs (10 minutes on), and after Stop it counts from the last real reply (here long ago: cold) (TP)', ['US-164'], ['SC-15'], ['tablet-landscape'], [
+    chat('Fix flaky login test'),
+    ['assert', 'working: 5m warm', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); return (!!c && c.dataset.state === 'warm' && c.innerText === '5m') || (c && c.dataset.state + c.innerText); }],
+    ['adv', 600000],
+    ['assert', 'ten minutes later and still working: still 5m, warm, never cooling or cold', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); return (!!c && c.dataset.state === 'warm' && c.innerText === '5m') || (c && c.dataset.state + c.innerText); }],
+    ['tap', 'Stop this turn'], ['adv', 900],
+    ['assert', 'after the stop the countdown starts from the last real reply (about 19 minutes ago): cold', () => { const c = document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])'); return (!!c && c.dataset.state === 'cold') || (c && c.dataset.state); }]]),
+  C('PA-28', A, 'H-02, DEC-156 negative: with nothing to show the chip is hidden: only an error reply (CLI flags review), a compaction after the reply (Weekly notes cleanup), and a session with no cache data (Plan dark mode) (TN)', ['US-164'], ['SC-15'], ['tablet-landscape'], [
+    chat('CLI flags review'), ['assert', 'hidden with only an error reply', () => !document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])') || 'shown'],
+    chat('Weekly notes cleanup'), ['assert', 'hidden after a compaction', () => !document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])') || 'shown'],
+    chat('Plan dark mode'), ['assert', 'hidden with no cache data', () => !document.querySelector('[data-screen="SC-15"] .chat02-clock:not([hidden])') || 'shown']]),
+
+  // ---------------------------------------------------------------- Q-1 the pill and Changes from the session's own edits (DEC-155, US-155, US-092)
+  C('PA-29', A, 'Q-1, DEC-155: the counts are the session\'s own Edit, MultiEdit and Write lines from the transcript, per call: 3 writes and 4 edits give 4 files, +14 −5; an edit later undone still counts; a call that ended in an error is left out; the pill text follows DEC-105 (999, 1.0k, 5.5k) (TP, TN)', ['US-155'], ['SC-15', 'SC-62'], 'P', [
+    ['assert', 'counts of the fixture', (Fam) => {
+      const tool = (id, name, path, input, output, status) => ({ id, type: 'tool', tool: name, input: Object.assign({ path }, input), output, status: status || 'ok', ts: 1 });
+      Fam.store.set('transcripts.s05', [
+        tool('a1', 'Write', 'a.ts', { content: 'x\ny\nz' }), tool('a2', 'Write', 'b.ts', { content: 'p\nq' }), tool('a3', 'Write', 'a.ts', { content: 'w' }),
+        tool('a4', 'Edit', 'c.ts', {}, '+2 -1'), tool('a5', 'Edit', 'c.ts', {}, '+1 -1'), tool('a6', 'MultiEdit', 'a.ts', {}, '+0 -3'), tool('a7', 'Edit', 'd.ts', {}, '+5 -0'),
+        tool('a8', 'Edit', 'e.ts', {}, '+9 -9', 'failed'), { id: 'a9', type: 'tool', tool: 'Bash', input: { command: 'ls' }, output: '', status: 'ok', ts: 2 }]);
+      const r = Fam.lib.sessions.sessionEdits.of('s05');
+      const names = r.files.map((f) => f.path + ':' + f.added + ':' + f.removed + ':' + f.calls).join(',');
+      return (r.files.length === 4 && r.added === 14 && r.removed === 5 && r.calls === 7 && names === 'a.ts:4:3:3,b.ts:2:0:1,c.ts:3:2:2,d.ts:5:0:1') || names + ' total ' + r.added + ' ' + r.removed;
+    }],
+    ['assert', 'the pill text: 925, 999, 1.0k and 5.5k', (Fam) => { const p = Fam.lib.sessions.sessionEdits.pill; const t = (a, r) => p({ added: a, removed: r }).text; return (t(925, 77) === '+925 −77' && t(999, 1000) === '+999 −1.0k' && t(5500, 0) === '+5.5k −0') || [t(925, 77), t(999, 1000), t(5500, 0)].join('|'); }]]),
+  C('PA-30', A, 'Q-1, DEC-155: from 600 dp the session bar has the text pill "+1 −1" for the one edit of Fix flaky login test; it opens Changes with "Session edits" first and "Git changes" second (the folder is a repository) (TP)', ['US-155', 'US-092'], ['SC-15', 'SC-62'], ['tablet-landscape'], [
+    chat('Fix flaky login test'),
+    ['assert', 'the pill and its name', () => { const p = document.querySelector('[data-screen="SC-15"] .chat05-pill'); return (!!p && p.innerText === '+1 −1' && p.getAttribute('aria-label') === '1 line added, 1 line removed. Open changes') || (p && p.innerText); }],
+    ['tap', '1 line added, 1 line removed. Open changes'], ['see', 'Session edits'], ['see', 'Git changes'], ['see', 'login.test.ts'],
+    ['assert', 'the session list comes before the git list', () => { const s = document.querySelector('[data-screen="SC-62"] .sc62-session'); const g = document.querySelector('[data-screen="SC-62"] .sc62-gitlist'); return (!!s && !!g && (s.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) || 'order'; }]]),
+  C('PA-31', A, 'Q-1, DEC-155: below 600 dp there is no pill and the Changes row of the ⋮ menu carries the counts "Changes +1 −1" (TP); a session with no edits has neither the pill nor the counts (TN)', ['US-155'], ['SC-15'], ['phone'], [
+    chat('Fix flaky login test'), ['assert', 'no pill on a phone', () => !document.querySelector('[data-screen="SC-15"] .chat05-pill') || 'pill shown'],
+    MORE, V('Changes +1 −1'), ['press', 'Escape'],
+    chat('Update README badges'), ['do', 'no edits in the transcript', (Fam) => { Fam.store.set('transcripts.s05', Fam.store.get('transcripts.s05').filter((e) => e.type !== 'tool')); }], MORE,
+    ['assert', 'the Changes row has no counts', (Fam, a, X) => !!X.find('=Changes') || 'Changes row missing or has counts']]),
+  C('PA-32', A, 'Q-1, DEC-155: in a folder that is not a git repository the session\'s edits still show and the pill still counts them (TP), and there is no "Git changes" and no "Not a git repository" line (TN); with no edits that line is the state it was (TN)', ['US-155', 'US-092'], ['SC-15', 'SC-62'], ['tablet-landscape'], [
+    ['go', '#/session/{Workspace-wide lint}/changes'], ['see', 'Not a git repository'], ['notsee', 'Session edits'],
+    ['do', 'the session edits a file and one call fails', (Fam) => { Fam.lib.chat.turns.append('s14', { type: 'tool', tool: 'Edit', input: { path: 'src/good-edit.ts', oldText: 'one', newText: 'two\nthree' }, status: 'ok' }); Fam.lib.chat.turns.append('s14', { type: 'tool', tool: 'Edit', input: { path: 'src/broken-edit.ts', oldText: 'x', newText: 'y' }, status: 'failed' }); }], ['adv', 200],
+    ['see', 'Session edits'], ['see', 'good-edit.ts'],
+    ['assert', 'the Changes screen lists the good call only and has no git section or git state line', () => { const t = document.querySelector('[data-screen="SC-62"]').innerText; return (!/broken-edit/.test(t) && !/Git changes/.test(t) && !/Not a git repository/.test(t)) || t.slice(0, 200); }],
+    chat('Workspace-wide lint'),
+    ['assert', 'the pill counts the one good call (+2 −1)', () => { const p = document.querySelector('[data-screen="SC-15"] .chat05-pill'); return (!!p && p.innerText === '+2 −1') || (p && p.innerText); }]]),
 ];

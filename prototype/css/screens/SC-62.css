@@ -119,3 +119,6 @@
 [data-screen="SC-62"] .sc62-name.is-added { color: var(--fam-git-added); }
 [data-screen="SC-62"] .sc62-name.is-deleted { color: var(--fam-git-deleted); text-decoration: line-through; }
 [data-screen="SC-62"] .sc62-name.is-untracked { color: var(--fam-git-untracked); }
+
+/* Q-1: two sources, the session's own edits first and "Git changes" second (only in a repository). */
+[data-screen="SC-62"] .sc62-heading { margin: var(--fam-space-3) var(--fam-space-3) 0; font-size: var(--fam-text-sm); font-weight: 600; color: var(--fam-fg-muted); }

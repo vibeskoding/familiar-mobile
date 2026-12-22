@@ -48,6 +48,7 @@
   const SUMMARY_FILES = 3;
   const ATTACHED_TEXT = 'Attached from this phone';
   const STOPPED_TEXT = 'You stopped this turn.';
+  const CACHE_DEMO_TOKENS = 12000;
   const SIMULATED_REPLY = 'This is a simulated reply. The prototype is not connected to any agent, so nothing ran on the computer.';
 
   const active = new Map();
@@ -77,6 +78,7 @@
 
   function append(sessionId, entry) {
     const full = Object.assign({ id: Fam.id('e'), ts: Fam.clock.now() }, entry);
+    if (full.type === 'assistant' && !full.error && !full.cache) full.cache = { ttl: '5m', tokens: CACHE_DEMO_TOKENS }; // a real reply refreshed the cache (sessions-16)
     Fam.store.append(pathOf(sessionId), full);
     return full.id;
   }

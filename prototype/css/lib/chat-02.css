@@ -149,6 +149,7 @@
 .chat02-model__effort { color: var(--fam-fg-muted); }
 .chat02-model__name + .chat02-model__effort::before { content: "· "; }
 .chat02-clock { color: var(--fam-fg-muted); }
+.chat02-clock[data-state="cooling"] { color: var(--fam-state-waiting-text); font-weight: 600; }
 
 .chat02-modebtn__label { overflow: hidden; text-overflow: ellipsis; }
 .chat02-modebtn[data-short="true"] .chat02-modebtn__label,
