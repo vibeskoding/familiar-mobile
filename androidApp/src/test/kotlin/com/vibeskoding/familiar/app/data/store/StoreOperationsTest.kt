@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.data.store
 import com.vibeskoding.familiar.app.data.store.harness.AuditingSqlDriver
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
+import com.vibeskoding.familiar.core.session.SessionState
 import java.sql.SQLException
 import kotlin.test.AfterTest
 import kotlin.test.Test

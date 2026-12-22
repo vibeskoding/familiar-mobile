@@ -1,4 +1,4 @@
-import com.vibeskoding.familiar.app.data.store.SessionState;
+import com.vibeskoding.familiar.core.session.SessionState;
 
 -- Cache-first Sessions list (US-018): list metadata only, never message text (SR-44, DEC-11). Everything here is
 -- rebuilt from the host, so Clear cache (US-082) may drop it at any time.

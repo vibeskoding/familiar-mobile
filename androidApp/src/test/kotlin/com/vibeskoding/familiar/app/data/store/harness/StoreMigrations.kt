@@ -4,9 +4,9 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.vibeskoding.familiar.app.data.store.ApprovalDecision
 import com.vibeskoding.familiar.app.data.store.AuthMethod
 import com.vibeskoding.familiar.app.data.store.NotificationKind
-import com.vibeskoding.familiar.app.data.store.SessionState
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
+import com.vibeskoding.familiar.core.session.SessionState
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -61,7 +61,7 @@ internal object StoreMigrations {
             "INSERT INTO computer VALUES ($n, '${labels[i]}', 'h$n.local', ${ports[i]}, 'ünïcode', $i, ${i * at})",
             "INSERT INTO host_key VALUES ($n, '${keyTypes[i]}', $keyBlob, $at)",
             "INSERT INTO session_cache VALUES ($n, 's-$n', '${if (n == 2) "" else "日本語 title"}', " +
-                "'${SessionState.entries[i].code}', '${if (n == 2) "" else "/home/dev/プロジェクト"}', $at, $at)",
+                "'${SessionState.entries[i].key}', '${if (n == 2) "" else "/home/dev/プロジェクト"}', $at, $at)",
             "INSERT INTO host_event VALUES ($n, 'e-$n', 's-$n', '${NotificationKind.entries[i].code}', $at, $at)",
             "INSERT INTO event_offset VALUES ($n, ${i * 4096}, $at)",
             "INSERT INTO transcript_offset VALUES ($n, 's-$n', ${123_456_789_012L * n}, $hash, $at)",

@@ -10,18 +10,6 @@ interface Coded {
     val code: String
 }
 
-/** The Familiar state of a session (US-017.2). The eight codes are the ones `session_cache.state` accepts. */
-enum class SessionState(override val code: String) : Coded {
-    Panel("panel"),
-    Waiting("waiting"),
-    Working("working"),
-    Done("done"),
-    Stopped("stopped"),
-    Saved("saved"),
-    Interrupted("interrupted"),
-    Rewound("rewound"),
-}
-
 /** What the owner decided on a card (US-040.1). */
 enum class ApprovalDecision(override val code: String) : Coded {
     Allowed("allowed"),
@@ -44,12 +32,20 @@ enum class NotificationKind(override val code: String) : Coded {
     Failed("failed"),
 }
 
-/** Maps a [Coded] enum to its text column and back; a code that no entry has fails loudly instead of defaulting. */
-internal class CodedAdapter<T>(entries: Collection<T>) : ColumnAdapter<T, String> where T : Enum<T>, T : Coded {
-    private val byCode: Map<String, T> = entries.associateBy { it.code }
+/**
+ * Maps an enum to its text column and back through [codeOf]; a code that no entry has fails loudly instead of
+ * defaulting. The session state is the enum of `shared-core` (wire name `key`), the other closed sets are [Coded].
+ */
+internal class CodedAdapter<T : Enum<T>>(entries: Collection<T>, private val codeOf: (T) -> String) :
+    ColumnAdapter<T, String> {
+    private val byCode: Map<String, T> = entries.associateBy(codeOf)
 
     override fun decode(databaseValue: String): T =
         checkNotNull(byCode[databaseValue]) { "unknown code '$databaseValue' in a closed-set column" }
 
-    override fun encode(value: T): String = value.code
+    override fun encode(value: T): String = codeOf(value)
 }
+
+/** The adapter of a [Coded] enum. */
+internal fun <T> codedAdapter(entries: Collection<T>): CodedAdapter<T> where T : Enum<T>, T : Coded =
+    CodedAdapter(entries) { it.code }
