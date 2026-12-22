@@ -264,3 +264,15 @@ test('mutants: a working clock that ignores the flag, or reads it by truthiness,
   const noError = workingMutant((clock, records, now, context) => clock(records.map((r) => (r && r.isApiErrorMessage === true ? { ...r, isApiErrorMessage: false } : r)), now, context));
   assert.ok(failedIds(noError).includes('workingClock/failed-turn-api-error-reply-is-skipped'));
 });
+
+test('mutant: a working clock that needs a timestamp on the real reply is caught', () => {
+  const { parseTimestamp } = require('../../reference/cacheClock');
+  const stamped = (r) => !(r && r.type === 'assistant' && parseTimestamp(r.timestamp) === undefined);
+  const needsStamp = workingMutant((clock, records, now, context) => clock(context && context.working === true ? records.filter(stamped) : records, now, context));
+  assert.deepEqual(failedIds(needsStamp), [
+    'workingClock/working-a-reply-with-an-offset-timestamp-is-the-default-full-lifetime',
+    'workingClock/working-a-reply-without-a-timestamp-keeps-its-written-lifetime',
+    'workingClock/working-a-reply-without-a-timestamp-without-tokens-is-hidden',
+    'workingClock/working-without-any-timestamp-is-the-default-full-lifetime',
+  ]);
+});

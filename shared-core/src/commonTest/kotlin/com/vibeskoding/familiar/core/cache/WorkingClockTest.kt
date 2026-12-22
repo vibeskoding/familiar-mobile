@@ -19,17 +19,15 @@ class WorkingClockTest {
     private fun failed(at: Long, tokens: Long) =
         TranscriptEntry(EntryKind.Assistant, at, write5mTokens = tokens, isFailedTurn = true)
 
-    private fun working(entries: List<TranscriptEntry>, now: Long = START, offset: Long = 0L) =
-        workingClock(entries, now, isWorking = true, hostOffsetMs = offset)
+    private fun working(entries: List<TranscriptEntry>) = workingClock(entries, TurnState.Working)
 
-    private fun idle(entries: List<TranscriptEntry>, now: Long) = workingClock(entries, now, isWorking = false)
+    private fun idle(entries: List<TranscriptEntry>, now: Long) = workingClock(entries, TurnState.Idle(now))
 
     @Test
-    fun aWorkingTurnShowsTheFullLifetimeOfTheLastRealReplyHoweverOldItIs() {
-        assertEquals(CacheClock.Warm(CacheTtl.OneHour, 60), working(listOf(write1h()), START + 2 * HOUR))
-        assertEquals(CacheClock.Warm(CacheTtl.FiveMinutes, 5), working(listOf(write5m()), START + 90 * MINUTE))
-        assertEquals(CacheClock.Warm(CacheTtl.FiveMinutes, 5), working(listOf(readOnly()), START))
-        assertEquals(CacheClock.Warm(CacheTtl.OneHour, 60), working(listOf(write1h()), START - HOUR, offset = 5 * HOUR))
+    fun aWorkingTurnShowsTheFullLifetimeOfTheLastRealReply() {
+        assertEquals(CacheClock.Warm(CacheTtl.OneHour, 60), working(listOf(write1h())))
+        assertEquals(CacheClock.Warm(CacheTtl.FiveMinutes, 5), working(listOf(write5m())))
+        assertEquals(CacheClock.Warm(CacheTtl.FiveMinutes, 5), working(listOf(readOnly())))
     }
 
     @Test
@@ -46,7 +44,7 @@ class WorkingClockTest {
             for (x in listOf(0L, 4 * MINUTE - 1, 4 * MINUTE, 5 * MINUTE - 1, 5 * MINUTE)) {
                 assertEquals(
                     cacheClock(entries, START + x, offset),
-                    workingClock(entries, START + x, isWorking = false, hostOffsetMs = offset),
+                    workingClock(entries, TurnState.Idle(START + x, offset)),
                 )
             }
         }

@@ -101,10 +101,12 @@ the last real reply when it ends (`FORMAT.md`, "Prompt-cache clock while a turn 
 - A new function `workingClock`, not a change of `cacheClock`: its 76 cases and the "busy hides" rule stay as they were. The new
   function takes `context.working` (JSON `true` only) and is exactly `cacheClock` when it is not true.
 - Kotlin: `shared-core` `core.cache` `workingClock` (O(n) time, O(1) space) over the same `TranscriptEntry`; `isReply` is the qualifying
-  rule without the timestamp, and `qualifies` is `isReply` with one.
+  rule without the timestamp, and `qualifies` is `isReply` with one. The working state is the sealed `TurnState` (`Working`, or
+  `Idle(nowMs, hostOffsetMs)`), not a boolean flag.
 - Decided here: a real reply needs no timestamp while working (the case "no record has a timestamp yet" is the default 5m, warm),
-  which differs from familiar-vscode's code (it hides there). The `vsc` adapter marks the area **pending** until that extension maps it
-  (`FAMILIAR_VSC_CACHE_CLOCK` may also export `workingClock`).
+  which familiar-vscode follows since its commit 9ccb871 (it passes all the cases). Its code is on its own branch and not in this
+  repository, so the `vsc` adapter marks the area **pending** until the sibling's module is available: set
+  `FAMILIAR_VSC_WORKING_CLOCK` (or `FAMILIAR_VSC_CACHE_CLOCK`, whose module may also export `workingClock`) to run the suite.
 
 ## Shell records (2026-12-22)
 familiar-vscode asked for the CLI's `!` shell-mode records as the area `shellRecord` (`FORMAT.md`, "Shell records").

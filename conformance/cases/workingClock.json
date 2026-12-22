@@ -3,7 +3,7 @@
   "function": "workingClock",
   "description": "The prompt-cache clock as the display shows it while a turn works. Input: the parsed lines of the main transcript, now as an ISO UTC timestamp, and an optional context {working, hostOffsetMs}. While context.working is JSON true: the full lifetime of the last real reply, warm. Otherwise exactly cacheClock.",
   "source": [
-    "familiar-vscode (MIT) branch fix/cache-clock, commit 9450310: src/core/cache-clock.js workingClock, and the cache-clock rule with its 8 boundary cases (the owner decision of 2026-12-22)",
+    "familiar-vscode (MIT) branch fix/cache-clock, commit 9ccb871: src/core/cache-clock.js workingClock, and the cache-clock rule with its 8 boundary cases (the owner decision of 2026-12-22)",
     "the prompt-cache clock rules of cacheClock (FORMAT.md, \"Prompt-cache clock\"), which this function layers on and leaves unchanged"
   ],
   "cases": [

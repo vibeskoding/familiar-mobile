@@ -125,7 +125,7 @@ one session. Source: the familiar-vscode spike SPK-cache (MIT); its 28 cases kee
 
 `workingClock(records, now, context?)` returns the same `{ "state", "reason", "ttl", "minutes" }` as `cacheClock` and is a layer
 above it: **`cacheClock` and its cases are unchanged** (it still hides the clock for a working session). Source: the owner decision of
-2026-12-22 and familiar-vscode's `workingClock` (MIT, `fix/cache-clock`, commit 9450310). `records` and `now` are read as for `cacheClock`;
+2026-12-22 and familiar-vscode's `workingClock` (MIT, `fix/cache-clock`, commit 9ccb871 and newer). `records` and `now` are read as for `cacheClock`;
 `context` is optional: `working` and `hostOffsetMs` (as for `cacheClock`).
 
 - `working` is JSON `true` only: absent, `false`, a string, a number, `null`, an object or an array is **not working** (the same
@@ -142,8 +142,8 @@ above it: **`cacheClock` and its cases are unchanged** (it still hides the clock
   (the last real reply has 0 tokens; an earlier warm reply does not help).
 - A real reply **needs no timestamp while working** (a full lifetime has no age): `[reply without timestamp]` while working is `warm`
   with the default `5m` (cases `working-without-any-timestamp-*`), while the same records between turns are `hidden` / `no_usage`.
-  This is the one place where the corpus differs from familiar-vscode's `workingClock`, which hides there (it builds on `cacheClock`'s
-  qualifying rule); the case was asked for explicitly ("working but no record has a timestamp yet: the default full lifetime, warm").
+  familiar-vscode follows this rule since commit 9ccb871 (its `workingClock` passes all the cases of this suite); the case was asked
+  for explicitly ("working but no record has a timestamp yet: the default full lifetime, warm").
 - Not in the corpus: what a product shows for a session whose turn just ended before the first record of the next one arrives; how
   often the caller re-reads the transcript; the 20% threshold (a presentation choice, as for `cacheClock`); a lifetime inherited from
   a write that itself has no timestamp (a reply without a timestamp inherits from earlier real replies, but the corpus pins only the

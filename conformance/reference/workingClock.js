@@ -2,8 +2,8 @@
 // Reference implementation of the prompt-cache clock while a turn works (corpus function `workingClock`), plain JavaScript, no
 // dependency. A layer above `cacheClock`, which it leaves unchanged: when no turn works it IS `cacheClock`; while one works it shows
 // the full lifetime of the last real reply, warm. Provenance: familiar-vscode (MIT) `workingClock` in src/core/cache-clock.js
-// (branch fix/cache-clock, commit 9450310); the one difference is how a reply without a usable timestamp counts (FORMAT.md,
-// "Prompt-cache clock while a turn works").
+// (branch fix/cache-clock, commit 9ccb871 and newer), which agrees with this file on every corpus case; a reply needs no timestamp
+// while working (FORMAT.md, "Prompt-cache clock while a turn works").
 
 const { cacheClock, entryOf, writeTtl, hidden, isObject, TTL_SECONDS, DEFAULT_TTL } = require('./cacheClock');
 
