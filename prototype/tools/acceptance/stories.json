@@ -165,5 +165,11 @@
   "US-173": {"title":"Show more facts in a session's Details","ms":"M2"},
   "US-174": {"title":"Run a shell command from the composer","ms":"M2"},
   "US-175": {"title":"Detach with /exit, /quit or Ctrl+D","ms":"M2"},
-  "US-176": {"title":"The chat uses the full height, with floating bars","ms":"M2"}
+  "US-176": {"title":"The chat uses the full height, with floating bars","ms":"M2"},
+  "US-177": {"title":"Read the decision digest from the transcript","ms":"M2"},
+  "US-178": {"title":"Answer a digest question with one tap","ms":"M2"},
+  "US-179": {"title":"Undo a decision and mark it Seen","ms":"M2"},
+  "US-180": {"title":"Open everything that waits from a chip and a sheet","ms":"M2"},
+  "US-181": {"title":"Keep a digest tap from sending where a session cannot take a message","ms":"M2"},
+  "US-182": {"title":"Choose whether an answer button sends or only fills the box","ms":"M2"}
 }

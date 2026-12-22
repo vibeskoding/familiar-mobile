@@ -1,0 +1,2 @@
+/* SC-102: every selector must start with [data-screen="SC-102"]. The rows and the sheet are styled in css/lib/system-18.css (.dig-*). */
+[data-screen="SC-102"] .fam-sheet__body { padding-block-end: var(--fam-space-4); }
