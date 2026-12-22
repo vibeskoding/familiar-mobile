@@ -118,4 +118,4 @@ function clockOf(entries, last, hostNow) {
   return { state, reason: null, ttl, minutes: Math.ceil(remaining / MS_PER_MINUTE) };
 }
 
-module.exports = { cacheClock, parseTimestamp };
+module.exports = { cacheClock, parseTimestamp, entryOf, writeTtl, hidden, isObject, TTL_SECONDS, DEFAULT_TTL };

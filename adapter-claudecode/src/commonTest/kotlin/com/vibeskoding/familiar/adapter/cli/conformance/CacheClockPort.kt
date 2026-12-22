@@ -33,7 +33,7 @@ internal object CacheClockPort {
         return Observation.Ok(clock.toJson())
     }
 
-    private fun entryOf(record: Json): TranscriptEntry {
+    internal fun entryOf(record: Json): TranscriptEntry {
         val fields = (record as? Json.Obj)?.fields ?: return TranscriptEntry(EntryKind.Other)
         val message = (fields["message"] as? Json.Obj)?.fields.orEmpty()
         val usage = (message["usage"] as? Json.Obj)?.fields.orEmpty()
@@ -67,7 +67,7 @@ internal object CacheClockPort {
     /** A token count is a non-negative integer; anything else counts as 0. */
     private fun Json?.tokens(): Long = asWholeNumber()?.takeIf { it >= 0 } ?: 0L
 
-    private fun CacheClock.toJson(): Json {
+    internal fun CacheClock.toJson(): Json {
         val (reason, ttl, minutes) = when (this) {
             is CacheClock.Hidden -> Triple(this.reason.key, null, null)
             is CacheClock.Warm -> Triple(null, this.ttl.key, minutesLeft)

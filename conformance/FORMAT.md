@@ -85,6 +85,7 @@ typed rows (Kotlin) and one with plain objects (JavaScript) must agree, and the 
 | Token counts of a transcript record's usage (`cacheClock`) | a non-negative integer; any other value counts as 0 |
 | `promptCacheRequested` of a transcript record | the string `5m` or `1h`; anything else is absent |
 | `sessionState` and `hostOffsetMs` of the `cacheClock` context | a string equal to a `stateOf` key; an integer. Compared exactly (`Working` is not `working`) |
+| `working` of the `workingClock` context | JSON `true`; the strings `"true"` and `"working"`, the number 1, `null`, an object and an array are a turn that is not working |
 
 The other positional arguments always have the documented type; a case never passes a wrong-typed one.
 
@@ -119,6 +120,34 @@ one session. Source: the familiar-vscode spike SPK-cache (MIT); its 28 cases kee
   `no_cache_tokens` (the latest qualifying record has 0 tokens).
 - Not in the corpus: the 20% threshold is a presentation choice, and the host-side facts the spike left **[UNVERIFIED]** (idle
   compaction after one hour, a fork refreshing the parent's cache) are not rules here.
+
+## Prompt-cache clock while a turn works (`workingClock`)
+
+`workingClock(records, now, context?)` returns the same `{ "state", "reason", "ttl", "minutes" }` as `cacheClock` and is a layer
+above it: **`cacheClock` and its cases are unchanged** (it still hides the clock for a working session). Source: the owner decision of
+2026-12-22 and familiar-vscode's `workingClock` (MIT, `fix/cache-clock`, commit 9ccb871 and newer). `records` and `now` are read as for `cacheClock`;
+`context` is optional: `working` and `hostOffsetMs` (as for `cacheClock`).
+
+- `working` is JSON `true` only: absent, `false`, a string, a number, `null`, an object or an array is **not working** (the same
+  "Wrong types" rule as the other flags). `sessionState` is not read, so `workingClock` never returns the reason `busy`.
+- Not working: the result is exactly `cacheClock(records, now, { hostOffsetMs })`: the countdown from the timestamp of the last real
+  reply. A failed or stopped turn's error reply (`isApiErrorMessage` true, or model `<synthetic>`) is not a real reply, so the count
+  falls back to the last real reply before it. A sidechain reply is ignored. Every rule of "Prompt-cache clock" applies.
+- Working: the clock is `warm`, `reason` null, `ttl` the lifetime of the **last real reply in file order**, `minutes` the full lifetime
+  (60 or 5). The lifetime follows the same rule as the countdown (its own writes, else `promptCacheRequested`, else the nearest earlier
+  real reply that wrote, else `5m`). It is never cooling or cold, however old the reply is: the turn's own requests keep refreshing the
+  cache and their records arrive only when each request ends. `now` and `hostOffsetMs` are not read.
+- Hidden while working, with the `cacheClock` reasons: `compacted` (the last of the real replies and the `compact_boundary` records is a
+  boundary), `no_usage` (no real reply: no records, only error replies, only sidechain replies, non-assistant records), `no_cache_tokens`
+  (the last real reply has 0 tokens; an earlier warm reply does not help).
+- A real reply **needs no timestamp while working** (a full lifetime has no age): `[reply without timestamp]` while working is `warm`
+  with the default `5m` (cases `working-without-any-timestamp-*`), while the same records between turns are `hidden` / `no_usage`.
+  familiar-vscode follows this rule since commit 9ccb871 (its `workingClock` passes all the cases of this suite); the case was asked
+  for explicitly ("working but no record has a timestamp yet: the default full lifetime, warm").
+- Not in the corpus: what a product shows for a session whose turn just ended before the first record of the next one arrives; how
+  often the caller re-reads the transcript; the 20% threshold (a presentation choice, as for `cacheClock`); a lifetime inherited from
+  a write that itself has no timestamp (a reply without a timestamp inherits from earlier real replies, but the corpus pins only the
+  case where that write has a timestamp); a `context` that is not an object.
 
 ## Shell records (`shellRecord`)
 

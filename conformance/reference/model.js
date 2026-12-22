@@ -147,7 +147,8 @@ function jobStateOf(s) {
 }
 
 const { cacheClock } = require('./cacheClock');
+const { workingClock } = require('./workingClock');
 const { shellRecord } = require('./shellRecord');
 const { digestParse, digestBlock, digestRows } = require('./digest');
 
-module.exports = { cacheClock, shellRecord, digestParse, digestBlock, digestRows, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
+module.exports = { cacheClock, workingClock, shellRecord, digestParse, digestBlock, digestRows, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
