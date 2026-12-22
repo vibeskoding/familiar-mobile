@@ -105,8 +105,7 @@ internal class DigestJsonReader private constructor(text: String) {
         /**
          * The document, or `null` when the text is not accepted. Never throws.
          */
-        // reason: JsonRejected only carries "not accepted" out of the recursion; the caller gets null, there is no
-        // cause to keep
+        // reason: JsonRejected only means "not accepted"; the caller gets null and there is no cause to keep
         @Suppress("SwallowedException")
         fun read(text: String): DigestJson? = try {
             DigestJsonReader(text).document()
