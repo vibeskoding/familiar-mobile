@@ -67,13 +67,13 @@
 
   function transcriptHandlers(ctx, sessionId, parts) {
     const fileParams = (e) => ({ ownerId: sessionId, pathB64: Fam.b64.encode(e.path), line: e.line === undefined ? undefined : String(e.line) });
+    const showFile = (e) => Fam.router.setSupport(FILE_SCREEN, fileParams(e));
     return {
-      openFile: (e) => Fam.router.setSupport(FILE_SCREEN, fileParams(e)),
+      // The file is checked again at the tap (B3): a file gone since the reply was drawn says so instead of opening.
+      openFile: (e) => Fam.lib.system.replyLinks.open(sessionId, e, showFile),
       openImage: (entry) => Fam.router.setSupport(IMAGE_SCREEN, fileParams(entry)),
       openChatImage: (o) => Fam.router.setSupport(IMAGE_SCREEN, { chat: o.sessionId + ':' + o.entryId + ':' + o.n }),
-      openLink: (url) => toast('This prototype does not open links: ' + Fam.text.safe(url)),
       openSession: (id) => Fam.router.go(Fam.router.link(SCREEN, { sessionId: id })),
-      openLarge: () => toast('Large items open in the viewer on the computer.'),
       retry: (entry) => chat().turns.resend(sessionId, entry.id),
       cancelSend: (entry) => { if (chat().turns.cancelSend(sessionId, entry.id)) ctx.announce('Sending cancelled. The message is kept; use Retry.', 'polite'); },
       messageMenu: (entry, anchor) => openMessageMenu(sessionId, entry, anchor, parts),

@@ -1,1 +1,52 @@
-/* Lib styles system-09, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-09: code blocks (.fam-cb) and terminal colours (.fam-ansi-*). Tokens only. Monospace is never larger than the body text and never bold. */
+.fam-cb, .fam-cb * { font-weight: 400; }
+/* `clip`, not `hidden`: a hidden overflow is a scroll container and would stop the header from staying in view. */
+.fam-tx-code.fam-cb { overflow: clip; }
+.fam-cb__head {
+  position: sticky; top: var(--fam-cb-top, 0px); z-index: 1; display: flex; align-items: center; gap: var(--fam-space-1); min-width: 0; margin: 0;
+  padding-inline-start: var(--fam-space-3); background: var(--fam-code-bg, var(--fam-surface)); border-bottom: 1px solid var(--fam-border);
+}
+.fam-cb__name { flex: 1 1 auto; min-width: 0; font-family: var(--fam-font-mono); font-size: var(--fam-text-xs); line-height: 1.4; color: var(--fam-code-muted, var(--fam-fg-muted)); overflow-wrap: anywhere; }
+.fam-cb__name .fam-tx-plink { font-size: inherit; }
+.fam-cb__btn { display: inline-grid; place-items: center; flex: none; position: relative; width: 2.25rem; height: 2.25rem; padding: 0; background: none; border: 0; border-radius: var(--fam-radius-sm); color: var(--fam-code-punct, var(--fam-fg)); cursor: pointer; }
+.fam-cb__btn::after { content: ""; position: absolute; inset: -6px 0; }
+.fam-cb__btn[aria-pressed="true"] { background: color-mix(in srgb, var(--fam-code-punct, var(--fam-fg)) 12%, transparent); }
+.fam-cb__btn:focus-visible, .fam-cb__more:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
+.fam-tx-code.fam-cb .fam-tx-pre { padding-top: var(--fam-space-2); border-radius: 0; }
+.fam-cb[data-wrap="on"] .fam-tx-pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; }
+.fam-cb__more { display: block; width: 100%; min-height: var(--fam-touch); padding: 0 var(--fam-space-3); background: var(--fam-code-bg, var(--fam-surface)); border: 0; border-top: 1px solid var(--fam-border); color: var(--fam-code-punct, var(--fam-fg)); font: inherit; font-size: var(--fam-text-sm); text-decoration: underline; cursor: pointer; }
+.fam-cb__more[hidden] { display: none; }
+
+/* Terminal colours: values from system-15 (readable on the code background of the theme in use). A background is a tint. */
+.fam-ansi-fg-black { color: var(--fam-ansi-black); }
+.fam-ansi-fg-red { color: var(--fam-ansi-red); }
+.fam-ansi-fg-green { color: var(--fam-ansi-green); }
+.fam-ansi-fg-yellow { color: var(--fam-ansi-yellow); }
+.fam-ansi-fg-blue { color: var(--fam-ansi-blue); }
+.fam-ansi-fg-magenta { color: var(--fam-ansi-magenta); }
+.fam-ansi-fg-cyan { color: var(--fam-ansi-cyan); }
+.fam-ansi-fg-white { color: var(--fam-ansi-white); }
+.fam-ansi-fg-bright-black { color: var(--fam-ansi-bright-black); }
+.fam-ansi-fg-bright-red { color: var(--fam-ansi-bright-red); }
+.fam-ansi-fg-bright-green { color: var(--fam-ansi-bright-green); }
+.fam-ansi-fg-bright-yellow { color: var(--fam-ansi-bright-yellow); }
+.fam-ansi-fg-bright-blue { color: var(--fam-ansi-bright-blue); }
+.fam-ansi-fg-bright-magenta { color: var(--fam-ansi-bright-magenta); }
+.fam-ansi-fg-bright-cyan { color: var(--fam-ansi-bright-cyan); }
+.fam-ansi-fg-bright-white { color: var(--fam-ansi-bright-white); }
+.fam-ansi-bg-black, .fam-ansi-bg-bright-black { background: color-mix(in srgb, var(--fam-ansi-black) 25%, transparent); }
+.fam-ansi-bg-red, .fam-ansi-bg-bright-red { background: color-mix(in srgb, var(--fam-ansi-red) 25%, transparent); }
+.fam-ansi-bg-green, .fam-ansi-bg-bright-green { background: color-mix(in srgb, var(--fam-ansi-green) 25%, transparent); }
+.fam-ansi-bg-yellow, .fam-ansi-bg-bright-yellow { background: color-mix(in srgb, var(--fam-ansi-yellow) 25%, transparent); }
+.fam-ansi-bg-blue, .fam-ansi-bg-bright-blue { background: color-mix(in srgb, var(--fam-ansi-blue) 25%, transparent); }
+.fam-ansi-bg-magenta, .fam-ansi-bg-bright-magenta { background: color-mix(in srgb, var(--fam-ansi-magenta) 25%, transparent); }
+.fam-ansi-bg-cyan, .fam-ansi-bg-bright-cyan { background: color-mix(in srgb, var(--fam-ansi-cyan) 25%, transparent); }
+.fam-ansi-bg-white, .fam-ansi-bg-bright-white { background: color-mix(in srgb, var(--fam-ansi-white) 25%, transparent); }
+.fam-ansi-fg-rgb { color: color-mix(in srgb, var(--fam-ansi-fg) 55%, var(--fam-code-punct, var(--fam-fg))); }
+.fam-ansi-bg-rgb { background: color-mix(in srgb, var(--fam-ansi-bg) 25%, transparent); }
+.fam-ansi-dim { opacity: 0.75; }
+.fam-ansi-italic { font-style: italic; }
+.fam-ansi-underline { text-decoration: underline; }
+.fam-ansi-strike { text-decoration: line-through; }
+.fam-ansi-underline.fam-ansi-strike { text-decoration: underline line-through; }
+.fam-ansi-inverse, .fam-ansi-inverse[class*="fam-ansi-fg-"], .fam-ansi-inverse[class*="fam-ansi-bg-"] { color: var(--fam-code-bg, var(--fam-surface)); background: var(--fam-code-punct, var(--fam-fg)); }

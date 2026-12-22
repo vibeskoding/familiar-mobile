@@ -1,1 +1,22 @@
-/* Lib styles system-08, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-08: links inside replies (B3). Prefix .fam-rl / .fam-web. Tokens only. Three looks, told apart without colour alone:
+   inline code (.fam-tx-ic) its own colour on a faint tint, no underline; a local path mono with a dotted underline; a web address a solid
+   underline with an arrow. */
+.fam-tx-ic { color: var(--fam-ic-fg, var(--fam-fg)); background: color-mix(in srgb, var(--fam-ic-fg, var(--fam-fg)) 8%, transparent); font-weight: 400; font-size: min(calc(1em * var(--fam-code-em)), var(--fam-code-fs)); }
+.fam-tx-path, .fam-tx-plink { font-weight: 400; color: var(--fam-link-path); }
+.fam-tx-path { font-size: min(calc(1em * var(--fam-code-em)), var(--fam-code-fs)); }
+.fam-tx-path__text, .fam-tx-plink { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.fam-tx-plink { overflow-wrap: anywhere; cursor: pointer; font-family: var(--fam-font-mono); }
+.fam-tx-link { color: var(--fam-link-web); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.fam-tx-link::after { content: "\2197"; display: inline-block; margin-inline-start: 0.15em; font-family: var(--fam-font-ui); font-size: 0.85em; }
+[dir="rtl"] .fam-tx-link::after { content: "\2196"; }
+.fam-rl:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 1px; }
+.fam-rl { touch-action: manipulation; -webkit-touch-callout: none; }
+
+/* The "Open in browser?" sheet. */
+.fam-web { display: flex; flex-direction: column; gap: var(--fam-space-3); min-width: 0; }
+.fam-web__fact { display: flex; flex-direction: column; gap: var(--fam-space-1); min-width: 0; }
+.fam-web__label { font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
+.fam-web__value { overflow-wrap: anywhere; font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); unicode-bidi: isolate; direction: ltr; }
+.fam-web__host { font-family: var(--fam-font-ui); font-size: var(--fam-text-lg); line-height: var(--fam-leading); }
+.fam-web__address { max-height: 8lh; overflow-y: auto; }
+.fam-web__warning { display: flex; gap: var(--fam-space-2); align-items: flex-start; margin: 0; color: var(--fam-warning); font-size: var(--fam-text-sm); }

@@ -1,9 +1,12 @@
 /*
- * chat-20: Markdown tables in the chat (owner "owner feedback 2026-12-22", feature 4). Exposes Fam.lib.chat.tables. chat-01 parses a
+ * chat-20: tables in the chat: Markdown tables (owner feedback 2026-12-22, feature 4) and CSV or TSV blocks (B3). Exposes Fam.lib.chat.tables. chat-01 parses a
  * GFM table into a block {t:'table', align, head, rows} (cells are Markdown source) and calls tables.render(block, env, kit) at render time.
  *
- *   tables.MAX_ROWS                        50: a table with more body rows shows the first 50 and a "Show all N rows" button.
- *   tables.render(block, env, kit) -> Node a bar (size, copy menu), the table (the only element that scrolls sideways) and, when cut, the button.
+ *   tables.MAX_ROWS                        50: a table with more body rows shows the first 50 and a "Show all N rows" button; more than
+ *                                          PAGE_ROWS further rows come PAGE_ROWS at a time ("Show 500 more rows").
+ *   tables.alignments(block, plain)        per column: 'right' when every filled body cell is a number or an amount, else the Markdown's own.
+ *   tables.render(block, env, kit) -> Node a bar (size, copy menu), the table and, when cut, the button. Cells wrap; the table scrolls
+ *                                          sideways only when its columns' minimum width (6 characters) does not fit.
  *                                          kit = {inline(text) -> Node[], plain(text) -> string, copy(text) -> Promise<bool>, truncated, key}.
  *   tables.toMarkdown(block) -> string     the table as GFM source (alignment row kept, "|" escaped).
  *   tables.toTsv(block, plain) -> string   tab-separated, one line per row; tabs and line breaks inside a cell become one space.
@@ -18,6 +21,10 @@
   const h = Fam.h;
 
   const MAX_ROWS = 50;
+  const PAGE_ROWS = 500;
+  // A number, an amount or a quantity: sign, a currency mark or code, grouped or plain digits, decimals, a unit. Not a date, not "1.2.3".
+  const RE_NUMERIC = /^\(?[+\-\u2212]?\s?(?:(?:[$\u20ac\u00a3\u00a5\u20b9]|Rp\.?|[A-Z]{3})\s?)?[+\-\u2212]?(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+|\d+)(?:[.,]\d+)?\s?(?:%|[$\u20ac\u00a3\u00a5\u20b9]|[A-Z]{3}|[kKMGT]i?B|B|ms|s|x|k|M)?\)?$/;
+  const BLANK_CELLS = new Set(['', '-', '\u2013', '\u2014', 'n/a', 'N/A']);
   const RULE = { left: ':---', center: ':---:', right: '---:' };
   const RULE_PLAIN = '---';
   const COPY_FORMATS = Object.freeze([
@@ -45,15 +52,30 @@
     return [line(block.head)].concat(block.rows.map(line)).join('\n') + '\n';
   }
 
-  function cellNode(tag, text, i, block, kit) {
-    return h(tag, { dataset: { align: block.align[i] || null }, scope: tag === 'th' ? 'col' : null }, kit.inline(text));
+  // O(cells), over every row, so the alignment does not change when more rows are shown.
+  function alignments(block, plain) {
+    return block.head.map((_, i) => {
+      let numbers = 0;
+      const numeric = block.rows.every((row) => {
+        const text = cellText(plain ? plain(cellText(row[i])) : row[i]).trim();
+        if (BLANK_CELLS.has(text)) return true;
+        numbers += 1;
+        return RE_NUMERIC.test(text);
+      });
+      return numeric && numbers > 0 ? { align: 'right', numeric: true } : { align: block.align[i] || null, numeric: false };
+    });
   }
 
-  function tableOf(block, limit, kit) {
+  function cellNode(tag, text, column, kit) {
+    // The inner block carries the column's minimum width: a table cell ignores min-width of its own.
+    return h(tag, { dataset: { align: column.align, numeric: column.numeric ? '' : null }, scope: tag === 'th' ? 'col' : null }, h('div', { class: 'fam-tx-cell' }, kit.inline(text)));
+  }
+
+  function tableOf(block, limit, columns, kit) {
     const rows = block.rows.slice(0, limit);
     return h('table', { class: 'fam-tx-table' },
-      h('thead', null, h('tr', null, block.head.map((t, i) => cellNode('th', t, i, block, kit)))),
-      h('tbody', null, rows.map((row) => h('tr', null, block.head.map((_, i) => cellNode('td', row[i], i, block, kit))))));
+      h('thead', null, h('tr', null, block.head.map((t, i) => cellNode('th', cellText(t), columns[i], kit)))),
+      h('tbody', null, rows.map((row) => h('tr', null, block.head.map((_, i) => cellNode('td', cellText(row[i]), columns[i], kit))))));
   }
 
   function copyMenu(anchor, block, env, kit) {
@@ -77,14 +99,15 @@
     copy.addEventListener('click', () => copyMenu(copy, block, env, kit));
     const bar = h('div', { class: 'fam-tx-tbl__bar' }, h('span', { class: 'fam-tx-tbl__meta' }, summary(block)), copy);
     const key = kit.key || Fam.id('fam-tx-table');
+    const columns = alignments(block, kit.plain);
     const body = kit.truncated(env, key, total, MAX_ROWS, (limit) => {
-      const wrap = h('div', { class: 'fam-tx-table-wrap', tabindex: '0', role: 'group', aria: { label: 'Table, ' + summary(block) } }, tableOf(block, limit, kit));
+      const wrap = h('div', { class: 'fam-tx-table-wrap', tabindex: '0', role: 'group', aria: { label: 'Table, ' + summary(block) } }, tableOf(block, limit, columns, kit));
       return wrap;
-    }, { unit: 'row', label: 'Show all ' + plural(total, 'row') });
+    }, { unit: 'row', label: 'Show all ' + plural(total, 'row'), step: PAGE_ROWS });
     return h('div', { class: 'fam-tx-tbl', dataset: { rows: String(total), cols: String(block.head.length) } }, bar, body);
   }
 
-  Fam.lib.chat.tables = { MAX_ROWS, render, toMarkdown, toTsv, summary };
+  Fam.lib.chat.tables = { MAX_ROWS, PAGE_ROWS, render, alignments, toMarkdown, toTsv, summary };
 
   // ---- Demo transcript (seed) -----------------------------------------------------------------------------------------
   // "Try new router (fork)" (s13) continues with four turns that exercise tables: a small comparison with alignment, inline code and a

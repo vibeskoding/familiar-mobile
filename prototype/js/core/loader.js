@@ -14,6 +14,7 @@
   Fam.LIB_MODULES.forEach((m) => { for (let k = 1; k <= Fam.LIB_SLOTS; k += 1) css('css/lib/' + m + '-' + pad(k) + '.css'); });
   Fam.screenIds().forEach((id) => css('css/screens/' + id + '.css'));
   CORE.forEach((n) => js('js/core/' + n + '.js'));
+  js('vendor/familiar-vscode/reply-rules.js'); // format rules and diagram writers (tools/gen-reply-vendor.js)
   js('js/data/fake-data.js');
   Fam.LIB_MODULES.forEach((m) => { for (let k = 1; k <= Fam.LIB_SLOTS; k += 1) js('js/lib/' + m + '-' + pad(k) + '.js'); });
   Fam.screenIds().forEach((id) => js('js/screens/' + id + '.js'));

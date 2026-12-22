@@ -10,6 +10,9 @@
  *   Fam.lib.system.codeTheme.contrast(a, b)      -> WCAG contrast ratio of two #rrggbb colours
  *   Fam.lib.system.codeTheme.type.calibrate()    -> sets --fam-code-em from the measured x-heights (boot); type.TYPE holds the 0.85-0.90 / 0.80 limits
  *   Fam.lib.system.codeTheme.apply()             -> writes <style id="fam-code-theme">; the default look (VS Code Light+/Dark+ for the app mode) writes nothing
+ *                                                   and <style id="fam-reply-colours">: the 16 terminal colours, readable on the code background in use,
+ *                                                   and for another theme the inline-code colour, readable on the app's surfaces (DEC-169)
+ *   Fam.lib.system.codeTheme.replyColours(variant, app) -> {--name: colour}   app = {surface, fg} of the app mode, or null for the default look
  * Pairing: the first variant of each mode in a family's list is the one "follow app light and dark" uses; a family with one mode keeps it in both app modes.
  * Complexity: resolve and apply are O(variants of one family); apply runs on a setting or app theme change only.
  */
@@ -28,6 +31,16 @@
     bg: '--fam-code-bg', text: '--fam-code-punct', keyword: '--fam-code-keyword', control: '--fam-code-control', string: '--fam-code-string', number: '--fam-code-number',
     comment: '--fam-code-comment', function: '--fam-code-function', type: '--fam-code-type', variable: '--fam-code-variable', tag: '--fam-code-tag', attribute: '--fam-code-attribute',
     diffAdd: '--fam-code-diff-add', diffRemove: '--fam-code-diff-remove', diffAddWord: '--fam-code-diff-add-word', diffRemoveWord: '--fam-code-diff-remove-word',
+  });
+  const REPLY_STYLE_ID = 'fam-reply-colours';
+  const AA = 4.5;
+  const MIX_STEPS = 10;
+  // Terminal colours per mode, before the contrast step (our own values).
+  const ANSI = Object.freeze({
+    light: { black: '#333333', red: '#b3261e', green: '#0a6b3d', yellow: '#7a5200', blue: '#0451a5', magenta: '#a0178c', cyan: '#00687a', white: '#5a5a5a',
+      'bright-black': '#5f5f5f', 'bright-red': '#c4281c', 'bright-green': '#0b7a45', 'bright-yellow': '#855b00', 'bright-blue': '#0b62c9', 'bright-magenta': '#b52aa0', 'bright-cyan': '#00768a', 'bright-white': '#3b3b3b' },
+    dark: { black: '#9d9d9d', red: '#f48771', green: '#4ec98a', yellow: '#e2c08d', blue: '#6cb6ff', magenta: '#d99ee8', cyan: '#5fd7d7', white: '#cccccc',
+      'bright-black': '#a8a8a8', 'bright-red': '#ff9f8c', 'bright-green': '#6fdea2', 'bright-yellow': '#f0d9a0', 'bright-blue': '#8cc8ff', 'bright-magenta': '#e8b5f5', 'bright-cyan': '#7ee8e8', 'bright-white': '#e8e8e8' },
   });
   const HOVER_VAR = '--fam-code-hover'; // a row hover, a hunk header: the text colour at 10 % over the code background
   const MUTED_VAR = '--fam-code-muted'; // line numbers and labels that sit on the code background: the comment colour, already at the 4.5:1 gate
@@ -68,6 +81,44 @@
     return decl.join(';');
   }
 
+  const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const toHex = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const mix = (a, b, share) => { const to = channels(b); return toHex(channels(a).map((v, i) => v + (to[i] - v) * share)); };
+
+  /** `colour` moved toward `toward` only as far as it must to reach 4.5:1 on `bg`. */
+  function readable(colour, bg, toward) {
+    for (let step = 0; step <= MIX_STEPS; step += 1) {
+      const mixed = mix(colour, toward, step / MIX_STEPS);
+      if (contrast(mixed, bg) >= AA) return mixed;
+    }
+    return toward;
+  }
+
+  function replyColours(variant, app) {
+    const palette = ANSI[variant.mode];
+    const out = {};
+    Object.keys(palette).forEach((name) => { out['--fam-ansi-' + name] = readable(palette[name], variant.bg.slice(0, 7), variant.text.slice(0, 7)); });
+    if (app) out['--fam-ic-fg'] = readable(variant.string.slice(0, 7), app.surface, app.fg);
+    return out;
+  }
+
+  // The app's own surface and text colour, read from the tokens (the darkest surface inline code sits on).
+  function appColours() {
+    const host = document.querySelector('.fam-app') || document.documentElement;
+    const style = getComputedStyle(host);
+    return { surface: style.getPropertyValue('--fam-surface-2').trim(), fg: style.getPropertyValue('--fam-fg').trim() };
+  }
+
+  function writeStyle(id, css) {
+    let el = document.getElementById(id);
+    if (!css) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('style'); el.id = id; document.head.append(el); }
+    el.textContent = css;
+  }
+
+  // Higher specificity than the [data-theme] blocks of tokens.css, so the picked theme wins in both app modes.
+  const rule = (decl) => ':root[data-theme],.fam-app[data-theme]{' + decl + '}';
+
   let lastKey = null;
   function apply() {
     const mode = appMode();
@@ -75,11 +126,10 @@
     const key = variant.id + '|' + mode;
     if (key === lastKey) return;
     lastKey = key;
-    let el = document.getElementById(STYLE_ID);
-    if (isDefaultLook(variant, mode)) { if (el) el.remove(); return; }
-    if (!el) { el = document.createElement('style'); el.id = STYLE_ID; document.head.append(el); }
-    // Higher specificity than the [data-theme] blocks of tokens.css, so the picked theme wins in both app modes.
-    el.textContent = ':root[data-theme],.fam-app[data-theme]{' + declarations(variant) + '}';
+    const standard = isDefaultLook(variant, mode);
+    writeStyle(STYLE_ID, standard ? '' : rule(declarations(variant)));
+    const colours = replyColours(variant, standard ? null : appColours());
+    writeStyle(REPLY_STYLE_ID, rule(Object.entries(colours).map(([name, value]) => name + ':' + value).join(';')));
   }
 
   function setFamily(id) {
@@ -173,6 +223,6 @@
   Fam.lib.system.codeTheme = {
     PATH, SAMPLE_CODE, SAMPLE_DIFF, MIN_CONTRAST: data.source.minContrast,
     families: () => families, family: (id) => familyById.get(id) || null, variant: (id) => data.variants[id] || null, state, resolve, setFamily, setVariant, setFollow, label, apply,
-    styleFor: declarations, contrast, type: { TYPE, calibrate: calibrateType, xHeightPerPx },
+    styleFor: declarations, replyColours, contrast, type: { TYPE, calibrate: calibrateType, xHeightPerPx },
   };
 }(window.Fam = window.Fam || {}));

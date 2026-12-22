@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Nothing remote is ever loaded or run (DEC-173): replies are untrusted, so images, styles, fonts, frames and connections come from the app
+       folder or data: URLs only, and no inline script or event handler runs. -->
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; media-src 'self' file: data: blob:; connect-src 'none'; object-src 'none'">
   <title>Familiar for Mobile: interactive prototype</title>
   <script src="js/core/screen-catalog.js"></script>
   <script src="js/core/loader.js"></script>

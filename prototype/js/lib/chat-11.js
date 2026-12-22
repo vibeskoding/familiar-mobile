@@ -69,6 +69,7 @@
       const scale = Fam.device && Fam.device.scale ? Fam.device.scale() : 1;
       const rootRect = opts.root.getBoundingClientRect();
       const rect = range.getBoundingClientRect();
+      if (rect.bottom < rootRect.top || rect.top > rootRect.bottom) { chip.hidden = true; return; }
       chip.hidden = false;
       const width = chip.offsetWidth * scale;
       const height = chip.offsetHeight * scale;
@@ -89,7 +90,7 @@
     // Keep the selection while the chip is pressed.
     chip.addEventListener('pointerdown', (e) => e.preventDefault());
     ctx.listen(document, 'selectionchange', onSelection);
-    ctx.listen(opts.root, 'scroll', hide, { capture: true, passive: true });
+    ctx.listen(opts.root, 'scroll', onSelection, { capture: true, passive: true });
     ctx.onDispose(() => chip.remove());
   }
 

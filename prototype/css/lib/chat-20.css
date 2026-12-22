@@ -1,23 +1,26 @@
-/* Lib styles chat-20 (Markdown tables in the chat). Prefix .fam-tx-tbl / .fam-tx-table. Tokens only. */
+/* Lib styles chat-20 (tables in the chat). Prefix .fam-tx-tbl / .fam-tx-table. Tokens only. */
 
-/* One table: a 24 px bar (size left, copy right), the sideways-scrolling table, "Show all N rows". The bar and the button never scroll sideways. */
-.fam-tx-tbl { --fam-tx-cell-min: 4rem; --fam-tx-cell-max: 18rem; margin: var(--fam-space-2) 0; min-width: 0; max-width: 100%; }
+/* One table: a 24 px bar (size left, copy right), the table, "Show all N rows". The bar and the button never scroll sideways. */
+.fam-tx-tbl { --fam-tx-cell-min: 6ch; margin: var(--fam-space-2) 0; min-width: 0; max-width: 100%; }
 .fam-tx-tbl__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--fam-space-2); height: 1.5rem; color: var(--fam-fg-muted); }
 .fam-tx-tbl__meta { font-size: var(--fam-text-xs); font-variant-numeric: tabular-nums; }
 .fam-app[data-pointer="fine"] .fam-tx-tbl__bar .fam-tx-ract { opacity: 0; }
 .fam-app[data-pointer="fine"] .fam-tx-tbl:hover .fam-tx-ract, .fam-app[data-pointer="fine"] .fam-tx-tbl__bar .fam-tx-ract:focus-visible { opacity: 1; }
 
-/* The wrap is the only part that scrolls, and only sideways (the transcript is the one vertical scroller). */
+/* The wrap is the only part that may scroll, and only sideways (the transcript is the one vertical scroller). */
 .fam-tx-table-wrap { overflow-x: auto; overflow-y: hidden; max-width: 100%; margin: 0; border-block: 1px solid var(--fam-border); overscroll-behavior-x: contain; }
 .fam-tx-table-wrap:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
 
-/* Clean lines: no vertical rules, no zebra, no fill. The table is as wide as its cells need (min: the pane), long cells wrap at --fam-tx-cell-max. */
-.fam-tx-table { border-collapse: collapse; border-spacing: 0; width: max-content; min-width: 100%; font-size: var(--fam-text-md); line-height: 1.4; }
-.fam-tx-table th, .fam-tx-table td { padding: var(--fam-space-1) var(--fam-space-3); text-align: start; vertical-align: top; min-width: var(--fam-tx-cell-min); max-width: var(--fam-tx-cell-max); overflow-wrap: anywhere; border: 0; }
+/* Clean lines: no vertical rules, no zebra, no fill. The table is as wide as the pane: cells wrap first, down to --fam-tx-cell-min, and only
+   a table whose minimums do not fit scrolls sideways. A number never breaks. */
+.fam-tx-table { border-collapse: collapse; border-spacing: 0; width: 100%; font-size: var(--fam-text-md); line-height: 1.4; }
+.fam-tx-table th, .fam-tx-table td { padding: var(--fam-space-1) var(--fam-space-2); text-align: start; vertical-align: top; overflow-wrap: anywhere; border: 0; }
+.fam-tx-cell { min-width: var(--fam-tx-cell-min); }
 .fam-tx-table th:first-child, .fam-tx-table td:first-child { padding-inline-start: var(--fam-space-1); }
 .fam-tx-table th:last-child, .fam-tx-table td:last-child { padding-inline-end: var(--fam-space-1); }
-.fam-tx-table th { font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--fam-fg-muted); }
+.fam-tx-table th { font-weight: 600; border-bottom: 1px solid var(--fam-fg-muted); }
 .fam-tx-table tbody tr + tr td { border-top: 1px solid var(--fam-border); }
 .fam-tx-table [data-align="center"] { text-align: center; }
 .fam-tx-table [data-align="right"] { text-align: end; font-variant-numeric: tabular-nums; }
+.fam-tx-table [data-numeric] { white-space: nowrap; overflow-wrap: normal; }
 .fam-tx-tbl .fam-tx-trunc > .fam-btn, .fam-tx-tbl .fam-tx-trunc > button { margin-top: var(--fam-space-1); }

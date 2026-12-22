@@ -103,6 +103,10 @@
   --fam-fg-muted: #5a5a5a;
   --fam-border: #d4d4d4;
   --fam-accent: #005fb8;
+  /* Links in a reply (system-08) and inline code (VS Code textPreformat; system-15 sets another code theme's). */
+  --fam-link-web: #005fb8;
+  --fam-link-path: #0b6b50;
+  --fam-ic-fg: #a31515;
   --fam-on-accent: #ffffff;
   --fam-danger: #c4001a;
   --fam-warning: #7a5900;
@@ -226,6 +230,9 @@
   --fam-fg-muted: #9d9d9d;
   --fam-border: #454545;
   --fam-accent: #4daafc;
+  --fam-link-web: #6cb6ff;
+  --fam-link-path: #4ec9b0;
+  --fam-ic-fg: #d7ba7d;
   --fam-on-accent: #0b0b0b;
   --fam-danger: #ff6b6b;
   --fam-warning: #e5c07b;

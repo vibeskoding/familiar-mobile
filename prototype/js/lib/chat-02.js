@@ -107,17 +107,17 @@
     return { text: text.slice(0, from) + insert + text.slice(to), caret: from + insert.length };
   }
 
-  /** A selection as a Markdown quote: every line prefixed "> ", then a blank line. Empty selection: ''. */
+  /** A selection as a Markdown quote: every line prefixed "> "; the caret goes to the next line, no blank line. Empty selection: ''. */
   function quoteBlock(text) {
     const body = sanitize(text).replace(/\s+$/, '');
-    return body ? body.split('\n').map((line) => '> ' + line).join('\n') + '\n\n' : '';
+    return body ? body.split('\n').map((line) => '> ' + line).join('\n') + '\n' : '';
   }
 
-  /** The text to insert after `before`: a blank line separates the quote from a draft already there. */
+  /** The text to insert after `before`: the quote starts on its own line. */
   function quoteInsertion(before, text) {
     const quote = quoteBlock(text);
-    if (!quote || !before || before.endsWith('\n\n')) return quote;
-    return (before.endsWith('\n') ? '\n' : '\n\n') + quote;
+    if (!quote || !before || before.endsWith('\n')) return quote;
+    return '\n' + quote;
   }
 
   function fuzzyScore(query, text) {

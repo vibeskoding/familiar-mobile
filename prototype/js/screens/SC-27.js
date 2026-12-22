@@ -29,7 +29,7 @@
   function planNode(card) {
     const markdown = markdownOf(card);
     const render = Fam.lib.chat.renderMarkdown;
-    const content = render ? render(markdown) : h('pre', { class: 'fam-card__code' }, cards.visible(markdown));
+    const content = render ? render(markdown, null, card.sessionId) : h('pre', { class: 'fam-card__code' }, cards.visible(markdown));
     return h('div', { class: 'fam-card__plan', tabindex: 0, role: 'region', 'aria-label': 'Plan', dataset: { cardFocus: '' } }, content);
   }
 

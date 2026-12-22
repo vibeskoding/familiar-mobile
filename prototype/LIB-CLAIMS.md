@@ -61,3 +61,6 @@ prefix (`.fam-srow`, `.fam-card`, `.fv-`, ...). Screens use `[data-screen="SC-nn
 | sessions-17 | frontend (proto/parity-b) | `Fam.lib.sessions.follow` (the open session follows `/clear` and `/cd`; offline deferral; scripts IS-19, IS-20; H-05) |
 | sessions-18 | frontend (proto/parity-b) | `Fam.lib.sessions.gates` (setup gates and the TUI page mirror as the needs-terminal card named for the step; scripts IS-18, IS-18f, IS-18k, IS-18l, IS-18p; H-07) with `css/lib/sessions-18.css` |
 
+| system-08 | frontend (proto/reading) | `Fam.lib.system.replyLinks` (links inside replies: existence check, hits and weave, long-press menu, web sheet; DEC-168) with `css/lib/system-08.css` |
+| system-09 | frontend (proto/reading) | `Fam.lib.system.codeBlock` and `.ansi` (reply code blocks: header, wrap, fold, links, terminal colours; SC-103; DEC-169) with `css/lib/system-09.css`. Chat slots were full |
+| system-10 | frontend (proto/reading) | `Fam.lib.system.reply` (format detection, the Preview and Source box, draw.io, Excalidraw, SVG, CSV, TSV and math, SVG cleaning, script loading; DEC-170..DEC-172) with `css/lib/system-10.css` |
