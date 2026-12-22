@@ -10,7 +10,7 @@
   `src/vscode/removal.js`, `src/vscode/deletion.js`, `docs/concepts.md`, `README.md:82-129` (bullet legend, actions).
 - Deliberate phone differences come from the plan (`docs/plan/05-stories.md` US-017.2, DEC-68) and `prototype/SPEC.md`
   §0.4, §A.2, §C. A row in §9 is **not** a defect; anything else that differs from §1-§8 is.
-- Item ids (`P-nn`) are used in defect reports. **Total: 152 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13 and P-142..P-152 in §14) + **30 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14)
+- Item ids (`P-nn`) are used in defect reports. **Total: 159 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14 and P-153..P-159 in §15) + **31 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
   + **16 layout rules** (§10).
 
 ---
@@ -355,3 +355,35 @@ Platform differences familiar-vscode accepted (INTENTIONAL, not defects):
 | D-28 | Answers by key (1, 2, 3 in the terminal prompt) | **Not offered**: a key answer is not signed (the approval rules require a signed answer and biometric) | Security rule |
 | D-29 | Familiar's amber is the activity colour | Blue for working, orange only for needs-you (SPEC colour tokens) | Palette |
 | D-30 | The user bubble has one action, Rewind (Edit and resend was removed, Fork is not built, Copy is on assistant responses) | Mobile keeps **Rewind, Fork, Edit and resend and Copy** on the user bubble. The owner rule only forbids mobile lacking what VS Code has; touch has no hover and fork and edit are real features the owner asked for (sweep Q-3, **owner to confirm**) | Mobile may have more |
+
+## 15. Parity batch B (2026-12-22): transcript rules, images, follow, setup gates
+
+Source: `.cache/20261222_parity3/sweep.md` (H-03, H-04, H-05, H-07, H-14, H-16), the feature log of familiar-vscode (`docs/chat-panel/feature-log.md`, F-027, F-044, F-082..F-090) and its decisions (D-5 entries table, "Following", D-9a, D-9b O-2 and O-3, D-13). Checks `PB-01..PB-18` in `tools/acceptance/checks/parity-b.js`. The shared-corpus function the draw rule needs is a proposal (TE-196), not built here.
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-153 | Draw allow-list: only user, assistant and the compaction boundary are drawn; bookkeeping draws nothing; a run of unreadable records is one "N items not shown" line (`feat/panel-polish`, P2-367) | The same rule (US-188, DEC-159, H-03): skipped silently, a run is one muted row "{n} items not shown", "Unsupported item" removed; demo in session "Explore caching" | SPEC SC-15 transcript, `system-19` |
+| P-154 | Injected text is never raw: task notification, slash command and local-command output are one system line; reminders and editor context are cut; a hidden-tag block of a tool result stays as a collapsed "System note" | The same (US-189, DEC-159, H-03) | SPEC SC-15, `system-19`, `chat-01` |
+| P-155 | Images: `[Image #N]` token, thumbnails in bubbles and chips, a viewer, a missing image hidden, no limits (`fix/image-preview`, `fix/image-viewer`, F-027, F-044) | Bubble tile (56 dp thumbnail and name), full-screen viewer SC-69 with pinch zoom and Back; composer token and 32 dp chip; numbers per session never reused; no cap on number or size (US-190, DEC-160, H-04); the real send maps the token to the upload path (IS-12) | SPEC SC-15, SC-69, SC-72, `system-20` |
+| P-156 | The tab follows `/clear` (new session id) and `/cd` (new folder) (`fix/e9-a`, D-"Following") | The open screen stays; one muted row "Moved to the new session" or "Now in {folder}"; the sidebar row follows; drafts and queue kept; offline: applied once at reconnect (US-191, DEC-161, H-05); scripts IS-19, IS-20 | SPEC IS-19, IS-20, `sessions-17` |
+| P-157 | Setup card for a gate that exists before a session (workspace trust, first run, custom API key, `/login`) and a read-only mirror of interactive pages (D-9b O-2, O-3; `feat/e5b-hook`) | Needs-terminal card named for the step with Open Terminal and Details only; the page mirror is read-only text without Close; "Answer here" is **not built, pending the owner** (US-192, DEC-162, OB-23, H-07); scripts IS-18, IS-18f, IS-18k, IS-18l, IS-18p | SPEC SC-28, `sessions-18` |
+| P-158 | The header shows the directory and git tags (branch) (F-082, F-083) | Details row **Branch**, and the subtitle adds it from 600 dp (US-193, DEC-159, H-14) | SPEC SC-15 Details, `chat-05` |
+| P-159 | A path with a space is read as `@"path"`; a path with a double quote has no quoting and goes as the plain absolute path (D-13) | The same in the `@` picker and in the sent bubble (US-031.2, H-16) | SPEC SC-21, `chat-02` |
+
+| Id | familiar-vscode | Mobile difference | Why |
+|---|---|---|---|
+| D-31 | The header carries git tags: branch, worktree and pull request (F-082) | The branch is in Details and the subtitle from 600 dp; **no pull-request chip** (it needs `gh` on the computer); no worktree tag | Phone header has no icon budget (DEC-157); `gh` is not a given |
+
+
+### 15.1 Not done in batch B (kept open, with the reason)
+
+| Row | familiar-vscode | Size | Why not now | Next step |
+|---|---|---|---|---|
+| R-23 | Streaming preview per row (spike `streaming.md`) | L | No decision on the VS Code side either; needs a terminal emulator per attached session | Defer until VS Code decides (H-17) |
+| F-084 | Auto-compact: on "Prompt is too long" the host sends `/compact` once and re-queues the failed message | M | A host action that sends text on the user's behalf; the rule that every prompt comes from a person (DEC-45) needs the owner's reading first; the reference behaviour has no capture | Owner question, then a state row on the existing compaction machine |
+| F-085 | The compaction divider reads "Compacted . 97% of 1M context . 14:32" | S | Mobile already shows "168k → 21k tokens" (more detail); adding percent and time needs the record fields (`preTokens` share) confirmed | Add with the corpus area of TE-196 |
+| F-087 | Chat history: search the messages of this chat, jump to one, highlight the words | M to L | The index is built on the host (shared function) and the phone needs its own gesture and screen; no mobile design exists | Tech lead: corpus function; designer: one entry point in the session ⋮ menu |
+| F-089 | Prompt recall (Up and Down walk this chat's sent prompts) | S | A hardware-keyboard gesture exists on VS Code; the touch form (a long press on Send? a history sheet?) is a design choice for the owner | Owner picks the gesture; the data is the same as F-087 |
+| N-02 | Slash-command bubble in monospace, weight 600 | S | Rule not yet recorded in DEC-148's type table; the injected record of a slash command is now one system line (US-189) | Confirm with the designer whether a typed `/model x` bubble changes |
+
+The remaining sweep rows are closed by batch A, intentional (INT) or "plan only" (stories exist, nothing to build here).

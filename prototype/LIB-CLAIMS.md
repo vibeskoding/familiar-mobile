@@ -56,3 +56,8 @@ prefix (`.fam-srow`, `.fam-card`, `.fv-`, ...). Screens use `[data-screen="SC-nn
 | sessions-13 | frontend (proto/parity-a) | `Fam.lib.sessions.approvals` (approvals watch state from the computer's hook, the Details "Approvals" row, the dot rule for the ⋮, the "No approvals needed in this mode" line; H-01, H-13) with `css/lib/sessions-13.css` |
 | sessions-15, sessions-16 | frontend (proto/parity-a) | `Fam.lib.sessions.sessionEdits` (the session's own Edit and Write lines from the transcript: of, patchOf, pill; Q-1) and `Fam.lib.sessions.cacheClock` (the prompt-cache clock: compute, describe; H-02) |
 | sessions-14 | frontend (proto/parity-a) | `Fam.lib.sessions.scrollHold` (an opened or closed row keeps its place in the transcript scroller, also at the end of the list; H-09) |
+| system-19 | frontend (proto/parity-b) | `Fam.lib.system.transcriptAllow` (the draw allow-list, the "{n} items not shown" run, injected-text cleaning, hidden-tag extraction; H-03) with `css/lib/system-19.css` |
+| system-20 | frontend (proto/parity-b) | `Fam.lib.system.images` (the `[Image #N]` token, per-session numbering, chips, tiles, the chat image file for SC-69; H-04) with `css/lib/system-20.css` |
+| sessions-17 | frontend (proto/parity-b) | `Fam.lib.sessions.follow` (the open session follows `/clear` and `/cd`; offline deferral; scripts IS-19, IS-20; H-05) |
+| sessions-18 | frontend (proto/parity-b) | `Fam.lib.sessions.gates` (setup gates and the TUI page mirror as the needs-terminal card named for the step; scripts IS-18, IS-18f, IS-18k, IS-18l, IS-18p; H-07) with `css/lib/sessions-18.css` |
+
