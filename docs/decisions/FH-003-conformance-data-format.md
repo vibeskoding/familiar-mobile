@@ -77,3 +77,15 @@ Written by the backend-engineer. Ratified by tech-lead review, 2026-12-22 (`.cac
   `uuid`), which is not a corpus function. `SessionRow.continued` is a Boolean, read as JSON `true` only (FORMAT.md, "Wrong
   types"); 19 `stateOf` cases pin the rule, including the live states, the pid, the panel and a saved row. On d542bb0 the `vsc`
   adapter passes all of them except the two `wrong-type-continued-*` cases (it uses truthiness) and `parseAgents/drops-array-entries`.
+
+## Prompt-cache clock (2026-12-22)
+familiar-vscode finished the spike SPK-cache and asked for its corpus as the area `cacheClock` (`FORMAT.md`, "Prompt-cache clock").
+- Seeded with its 28 cases (ids `c01` to `c28` kept, `reference/corpus.json` version 1) plus edge cases for clock skew and the host
+  offset, ties, TTL switches, failed turns, a busy session, the cooling boundary, timestamps and wrong types.
+- The function takes the parsed transcript lines, `now` and an optional context (`sessionState`, `hostOffsetMs`), so it stays a
+  pure function and the corpus can state the offset and the busy rule. The reference works in whole milliseconds (the spike
+  reference used floats, with the same results on the 28 cases) and reads untrusted lines by the "Wrong types" rule.
+- Kotlin: `shared-core` `core.cache` (`cacheClock`, `TranscriptEntry`, `IsoUtc`), with `now` and the host offset injected; the
+  test adapter parses the case JSON into `TranscriptEntry`. The transcript parser of E-07 must apply the same reading rules.
+- Decided here, beyond the spike text: the busy rule hides with the reason `busy`; a record without a valid timestamp is skipped;
+  only `Z` timestamps are accepted; the later record in file order wins a tie.
