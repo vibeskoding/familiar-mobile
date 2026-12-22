@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "name": "question",
+  "description": "AskUserQuestion: PreToolUse and PermissionRequest fire; a hook with updatedInput.answers or the terminal answers (waitingFor: input needed).",
+  "permissionMode": "default",
+  "steps": [
+    {
+      "op": "say",
+      "text": "I need one decision first."
+    },
+    {
+      "op": "ask",
+      "questions": [
+        {
+          "question": "Pick a colour?",
+          "header": "Colour",
+          "multiSelect": false,
+          "options": [
+            {
+              "label": "Red",
+              "description": "Choose Red"
+            },
+            {
+              "label": "Blue",
+              "description": "Choose Blue"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": "say",
+      "text": "Thanks, continuing with your choice."
+    }
+  ]
+}
