@@ -1,7 +1,7 @@
 # Familiar for Mobile: product definition
 
 - Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code
-  2.0, DEC-138..DEC-158; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
+  2.0, DEC-138..DEC-162; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
   UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status:
   plan.
 - UX source of truth: the interactive HTML prototype in `prototype/` (`SPEC.md` screens SC-01..SC-98 (SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged; DEC-138), `ACCEPTANCE.md`,
@@ -222,8 +222,8 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
 | M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-05 | 2027-04-05 to 2027-11-15 |
-| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-10-11 | 2027-05-24 to 2028-05-02 |
-| M3 | Public Android beta | 2027-11-15 | 2027-06-14 to 2028-06-23 |
+| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-10-15 | 2027-05-25 to 2028-05-11 |
+| M3 | Public Android beta | 2027-11-18 | 2027-06-16 to 2028-07-04 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met

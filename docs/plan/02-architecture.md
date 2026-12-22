@@ -1,6 +1,6 @@
 # 02 Architecture outline: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-158; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-162; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. Inputs: the phase-1 aspect analyses (IDs AR-,
 SEC-/SR-, QA-, DI-, RD-, LC-, UX-, PM-, LS-), kept as planning inputs outside this repository. Settled choices and their
 evidence are in `07-decisions.md` (DEC-nn); epics in `04-epics.md` (E-nn); spikes in `06-spikes-raid.md` (SPK-nn).
 
