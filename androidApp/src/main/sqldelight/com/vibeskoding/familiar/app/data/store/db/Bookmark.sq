@@ -1,0 +1,35 @@
+-- Bookmarked responses (DEC-109, US-146): the session and the message key only, never the message text (SR-44).
+
+CREATE TABLE bookmark (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    computer_id INTEGER NOT NULL REFERENCES computer (id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL CHECK (length(session_id) BETWEEN 1 AND 128),
+    message_key TEXT NOT NULL CHECK (length(message_key) BETWEEN 1 AND 128),
+    created_at_ms INTEGER NOT NULL CHECK (created_at_ms >= 0),
+    UNIQUE (computer_id, session_id, message_key)
+);
+
+-- Returns 1 when the bookmark was added and 0 when it already existed (see recordEvent for why not `OR IGNORE`).
+addBookmark:
+INSERT INTO bookmark (computer_id, session_id, message_key, created_at_ms)
+VALUES (:computerId, :sessionId, :messageKey, :createdAtMs)
+ON CONFLICT (computer_id, session_id, message_key) DO NOTHING;
+
+removeBookmark:
+DELETE FROM bookmark WHERE computer_id = :computerId AND session_id = :sessionId AND message_key = :messageKey;
+
+-- bounded: unique index lookup
+isBookmarked:
+SELECT 1 FROM bookmark WHERE computer_id = :computerId AND session_id = :sessionId AND message_key = :messageKey;
+
+-- Newest first by id, which grows with every bookmark. The first page passes Long.MAX_VALUE.
+bookmarksBefore:
+SELECT id, computer_id, session_id, message_key, created_at_ms FROM bookmark
+WHERE id < :beforeId ORDER BY id DESC LIMIT :limit;
+
+deleteBookmarksOf:
+DELETE FROM bookmark WHERE computer_id = :computerId;
+
+-- bounded: whole-table purge for Clear cache on all computers
+deleteAllBookmarks:
+DELETE FROM bookmark;

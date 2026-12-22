@@ -4,6 +4,7 @@
 # gate, and this script exits non-zero.
 #
 #   nice -n 10 tools/gates/verify-seeds.sh [seed ...]      # all seeds, or only the named ones
+# GATE_MAX_WORKERS=2 caps the Gradle workers (default 4).
 #
 # Needs JAVA_HOME (JDK 21) and ANDROID_HOME. Logs go to build/gate-seeds/<seed>.log. Every build runs with --no-daemon and
 # the script never stops daemons: other worktrees may be using Gradle at the same time.
@@ -31,7 +32,7 @@ text, changed = re.subn(r'(<artifact name="kotlin-stdlib-2\.5\.0\.jar">\s*<sha25
 assert changed == 1, "kotlin-stdlib checksum not found"
 open(path, "w", encoding="utf-8").write(text)
 PY
-  (cd "$scratch" && ./gradlew --no-daemon --max-workers=4 --console=plain --offline --no-build-cache :shared-core:compileKotlinJvm) >"$log_dir/$name.log" 2>&1
+  (cd "$scratch" && ./gradlew --no-daemon --max-workers="${GATE_MAX_WORKERS:-4}" --console=plain --offline --no-build-cache :shared-core:compileKotlinJvm) >"$log_dir/$name.log" 2>&1
   local status=$?
   if ((status != 0)) && grep -Eq "Dependency verification failed" "$log_dir/$name.log"; then
     printf '%-34s %-6s %s\n' "$name" "PASS" "a tampered checksum is refused"
@@ -49,7 +50,7 @@ while IFS=$'\t' read -r seed tasks pattern; do
   [[ -z "$seed" || "$seed" == \#* ]] && continue
   if ((${#wanted[@]})) && [[ ! " ${wanted[*]} " =~ " ${seed} " ]]; then continue; fi
   # shellcheck disable=SC2086 # $tasks is a deliberate word list
-  ./gradlew --no-daemon --max-workers=4 --console=plain --continue -PseedViolation="$seed" $tasks >"$log_dir/$seed.log" 2>&1
+  ./gradlew --no-daemon --max-workers="${GATE_MAX_WORKERS:-4}" --console=plain --continue -PseedViolation="$seed" $tasks >"$log_dir/$seed.log" 2>&1
   status=$?
   if ((status == 0)); then
     printf '%-34s %-6s %s\n' "$seed" "FAIL" "build passed with the seeded violation"

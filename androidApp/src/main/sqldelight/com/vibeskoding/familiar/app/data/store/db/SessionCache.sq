@@ -1,0 +1,45 @@
+import com.vibeskoding.familiar.app.data.store.SessionState;
+
+-- Cache-first Sessions list (US-018): list metadata only, never message text (SR-44, DEC-11). Everything here is
+-- rebuilt from the host, so Clear cache (US-082) may drop it at any time.
+
+CREATE TABLE session_cache (
+    computer_id INTEGER NOT NULL REFERENCES computer (id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL CHECK (length(session_id) BETWEEN 1 AND 128),
+    title TEXT NOT NULL CHECK (length(title) <= 1024),
+    state TEXT AS SessionState NOT NULL CHECK (state IN ('panel', 'waiting', 'working', 'done', 'stopped', 'saved', 'interrupted', 'rewound')),
+    folder TEXT NOT NULL CHECK (length(folder) <= 4096),
+    last_activity_at_ms INTEGER NOT NULL CHECK (last_activity_at_ms >= 0),
+    cached_at_ms INTEGER NOT NULL CHECK (cached_at_ms >= 0),
+    PRIMARY KEY (computer_id, session_id)
+) WITHOUT ROWID;
+
+CREATE INDEX session_cache_recent ON session_cache (computer_id, last_activity_at_ms DESC, session_id DESC);
+
+upsertSession:
+INSERT INTO session_cache (computer_id, session_id, title, state, folder, last_activity_at_ms, cached_at_ms)
+VALUES (:computerId, :sessionId, :title, :state, :folder, :lastActivityAtMs, :cachedAtMs)
+ON CONFLICT (computer_id, session_id) DO UPDATE SET
+    title = excluded.title,
+    state = excluded.state,
+    folder = excluded.folder,
+    last_activity_at_ms = excluded.last_activity_at_ms,
+    cached_at_ms = excluded.cached_at_ms;
+
+-- Keyset page, newest first. The first page passes Long.MAX_VALUE and an empty session id as the cursor.
+sessionsBefore:
+SELECT computer_id, session_id, title, state, folder, last_activity_at_ms, cached_at_ms FROM session_cache
+WHERE computer_id = :computerId AND (last_activity_at_ms, session_id) < (:beforeActivityMs, :beforeSessionId)
+ORDER BY last_activity_at_ms DESC, session_id DESC
+LIMIT :limit;
+
+-- Drops the sessions a refresh did not touch (they are gone from the host).
+deleteSessionsCachedBefore:
+DELETE FROM session_cache WHERE computer_id = :computerId AND cached_at_ms < :cachedBeforeMs;
+
+deleteSessionsOf:
+DELETE FROM session_cache WHERE computer_id = :computerId;
+
+-- bounded: whole-table purge for Clear cache on all computers
+deleteAllSessions:
+DELETE FROM session_cache;
