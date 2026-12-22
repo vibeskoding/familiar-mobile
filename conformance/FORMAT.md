@@ -85,6 +85,7 @@ typed rows (Kotlin) and one with plain objects (JavaScript) must agree, and the 
 | Token counts of a transcript record's usage (`cacheClock`) | a non-negative integer; any other value counts as 0 |
 | `promptCacheRequested` of a transcript record | the string `5m` or `1h`; anything else is absent |
 | `sessionState` and `hostOffsetMs` of the `cacheClock` context | a string equal to a `stateOf` key; an integer. Compared exactly (`Working` is not `working`) |
+| `working` of the `workingClock` context | JSON `true`; the strings `"true"` and `"working"`, the number 1, `null`, an object and an array are a turn that is not working |
 
 The other positional arguments always have the documented type; a case never passes a wrong-typed one.
 
@@ -120,6 +121,34 @@ one session. Source: the familiar-vscode spike SPK-cache (MIT); its 28 cases kee
 - Not in the corpus: the 20% threshold is a presentation choice, and the host-side facts the spike left **[UNVERIFIED]** (idle
   compaction after one hour, a fork refreshing the parent's cache) are not rules here.
 
+## Prompt-cache clock while a turn works (`workingClock`)
+
+`workingClock(records, now, context?)` returns the same `{ "state", "reason", "ttl", "minutes" }` as `cacheClock` and is a layer
+above it: **`cacheClock` and its cases are unchanged** (it still hides the clock for a working session). Source: the owner decision of
+2026-12-22 and familiar-vscode's `workingClock` (MIT, `fix/cache-clock`, commit 9ccb871 and newer). `records` and `now` are read as for `cacheClock`;
+`context` is optional: `working` and `hostOffsetMs` (as for `cacheClock`).
+
+- `working` is JSON `true` only: absent, `false`, a string, a number, `null`, an object or an array is **not working** (the same
+  "Wrong types" rule as the other flags). `sessionState` is not read, so `workingClock` never returns the reason `busy`.
+- Not working: the result is exactly `cacheClock(records, now, { hostOffsetMs })`: the countdown from the timestamp of the last real
+  reply. A failed or stopped turn's error reply (`isApiErrorMessage` true, or model `<synthetic>`) is not a real reply, so the count
+  falls back to the last real reply before it. A sidechain reply is ignored. Every rule of "Prompt-cache clock" applies.
+- Working: the clock is `warm`, `reason` null, `ttl` the lifetime of the **last real reply in file order**, `minutes` the full lifetime
+  (60 or 5). The lifetime follows the same rule as the countdown (its own writes, else `promptCacheRequested`, else the nearest earlier
+  real reply that wrote, else `5m`). It is never cooling or cold, however old the reply is: the turn's own requests keep refreshing the
+  cache and their records arrive only when each request ends. `now` and `hostOffsetMs` are not read.
+- Hidden while working, with the `cacheClock` reasons: `compacted` (the last of the real replies and the `compact_boundary` records is a
+  boundary), `no_usage` (no real reply: no records, only error replies, only sidechain replies, non-assistant records), `no_cache_tokens`
+  (the last real reply has 0 tokens; an earlier warm reply does not help).
+- A real reply **needs no timestamp while working** (a full lifetime has no age): `[reply without timestamp]` while working is `warm`
+  with the default `5m` (cases `working-without-any-timestamp-*`), while the same records between turns are `hidden` / `no_usage`.
+  familiar-vscode follows this rule since commit 9ccb871 (its `workingClock` passes all the cases of this suite); the case was asked
+  for explicitly ("working but no record has a timestamp yet: the default full lifetime, warm").
+- Not in the corpus: what a product shows for a session whose turn just ended before the first record of the next one arrives; how
+  often the caller re-reads the transcript; the 20% threshold (a presentation choice, as for `cacheClock`); a lifetime inherited from
+  a write that itself has no timestamp (a reply without a timestamp inherits from earlier real replies, but the corpus pins only the
+  case where that write has a timestamp); a `context` that is not an object.
+
 ## Shell records (`shellRecord`)
 
 `shellRecord(content)` classifies the `message.content` of a `type: "user"` transcript record written by the CLI's `!` shell mode.
@@ -148,6 +177,126 @@ records carry no exit status.
   the text is not observed, so the corpus keeps entities literal (cases `*-entities-are-kept-literal`).
 - Not in the corpus: the pairing of an input record with the output that follows it (a caller's job) and the `parseAgents` size cap below.
 
+## Decision digest (`digestParse`, `digestBlock`, `digestRows`)
+
+The "decision digest" turns an assistant reply's fenced `familiar-digest` JSON block (or a fallback numbered "Decided for you" list)
+into one-click rows. Source: familiar-vscode (MIT), branch `feat/digest-core` tip b1ea243: `docs/chat-panel/design/decision-digest.md`,
+`digest-vectors.md`, `src/core/digest-*.js` and its three fixtures, which are converted here with their names as case
+descriptions (the case id is the name as a slug). Rules beyond that source are marked **[corpus]**. No error code is used: every
+outcome is a value, and a function never fails. An argument that is not of the expected JSON type is "nothing" (below).
+
+| Function | Argument | Result |
+|---|---|---|
+| `digestParse(text)` | the text of ONE block (a string; any other value is not a digest) | `{ status, version?, items, invalid, skipped }` |
+| `digestBlock(text)` | one assistant reply (a string; any other value is an empty reply) | `{ items, invalid, skipped, notes, source }` |
+| `digestRows(events)` | the events of a session in transcript order (array) | `{ counts: { waiting, decided }, rows }` |
+
+### JSON of a block (`digestParse`)
+- The text is JSON by RFC 8259 (only space, tab, CR and LF are white space; BOM, comments, trailing commas, bare words, raw control
+  characters in strings, `01`, `1.`, `+1` are refused) plus two rules. **[corpus]** An object that holds the same member name twice
+  is not accepted anywhere in the document, nested or in a field nobody reads (names are compared after unescaping: `"id"` and
+  `"\u0069d"` are the same name); the standard only says names SHOULD be unique and a reader that keeps the last lets a
+  reply hide a member from a reviewer who reads the first. familiar-vscode's `JSON.parse` keeps the last, so its fixture
+  `duplicate JSON object key: the last value wins` is changed here to `status: invalid`. Nesting deeper than 256 arrays and
+  objects (the top-level object is level 1) is not accepted; depth is counted on the text, so a value that a duplicate key
+  discards still counts. A deeper block is simply not a digest.
+- Numbers are doubles, as in JavaScript. `v` must be an integer: `1`, `1.0`, `1e0` and `10e-1` are all 1; `1.5`, `1e400`, `"1"`,
+  `true` and `null` are not. `n` must be a safe integer of at least 1 (at most 2^53-1 = 9007199254740991 after rounding to a
+  double): `7.0` and `1e1` are 7 and 10, `9007199254740993` rounds to 2^53 and is refused, `-0` is below 1. A `version` that
+  a runner cannot hold as an integer (`1e30`) is not pinned; `-0` is reported as 0.
+- `status`: `ok` (an object whose `v` is the integer 1 and whose `items` is an array, maybe empty), `version` (`v` is an integer
+  other than 1: the block is not read, `version` says which, `items` is `[]`), `invalid` (anything else, `items` `[]`). `invalid`
+  (the list) and `skipped` are `[]` and `0` unless `status` is `ok`.
+- An item that is not an object, or whose `kind` is not a string, is dropped (`kind`). A `kind` other than `question` or `decision`
+  is skipped and counted in `skipped` (a later minor version may add kinds); kinds are case sensitive.
+- Question: `id` matches `[A-Za-z0-9][A-Za-z0-9._:-]*` (ASCII; no size cap); `text` is a string that is not blank; `multi: true`
+  drops it; `options` is absent or `null` (no options), or an array in which every entry is an object with a `label` that is a
+  string and not blank, else the whole item is dropped (no partial button set). Each option is read as
+  `{ label, recommended, safe }`: `safe` is false when the label holds a hidden character (below); only the FIRST entry that says
+  `recommended: true` is the recommended one, even when it is unsafe (then nobody is recommended); only the boolean `true` counts.
+- Decision: `n` (above), `text` a string that is not blank, optional strings `choice`, `evidence` and `undoNote` (absent or `null`
+  is absent; another type drops the item, in that order), `undoable` (absent is true; a value that is not a boolean, `null`
+  included, drops the item). Output `{ kind, key: "d:<n>", n, text, undoable, choice?, evidence?, undoNote? }`; a question is
+  `{ kind, key: "q:<id>", id, text, options }`. Other members are ignored.
+- Two items with the same key (`q:<id>` or `d:<n>`; a question and a decision never collide) are ambiguous: both are dropped
+  (`key`/`duplicate`) and the rest of the block stays. `invalid` is ordered by item index.
+- **Blank** and **trimmed** use the white space of "Strings and numbers" (JavaScript `\s`): U+0085 and U+180E are not white space, U+FEFF is.
+- **Hidden characters** (`safe: false`): C0 controls, DEL and C1 controls (so a line feed and a tab), U+2028, U+2029, a lone surrogate,
+  the Braille blank U+2800, the annotation marks U+FFF9 to U+FFFB, every code point with the Unicode property
+  `Default_Ignorable_Code_Point` (soft hyphen, fillers, zero-width and bidi controls, word joiner, invisible operators, variation
+  selectors, tag characters, and the unassigned code points of those blocks), and the selector U+FE0E or U+FE0F unless it directly
+  follows an `Extended_Pictographic` code point (a heart, a check mark; so a second selector, one after a digit, or the keycap
+  `1` U+FE0F U+20E3 is hidden). A label that holds one is shown but never clickable and never recommended. Unicode version:
+  the tables of the Kotlin port come from Unicode 17 (`conformance/tools/unicode-tables.js`); no case depends on a code point assigned
+  after Unicode 15.0, and the three properties only grow by assignment.
+
+### A reply (`digestBlock`)
+- Lines end at CRLF, LF or a lone CR. A fence is CommonMark's: an opening line of at most 3 SPACES (a tab or U+00A0 does not count)
+  then 3 or more backticks or tildes; the info string (trimmed with the white space above) is the rest of the line, may not hold a
+  backtick after a backtick fence, and a line that holds U+2028 or U+2029 is not a fence opening; the closing line is the same
+  character, at least as long, up to 3 spaces before it, only spaces or tabs after it. A fence inside another fence is text.
+  **A fence inside a list item or a block quote is not looked for**: `> ```familiar-digest`, `- ```familiar-digest` and a fence
+  indented 4 or more spaces are not fences; a fence indented 1 to 3 spaces under a list item is.
+- A block is a fence whose info string is exactly `familiar-digest` (case sensitive). One that never closes gives the note
+  `{ status: "open" }`. A closed one is read by `digestParse`: `ok` adds its items, `invalid` and `skipped`; `version` gives
+  `{ status: "version", version }`; `invalid` gives `{ status: "invalid" }`. Notes are in block order.
+- The same key in two blocks of one reply: none of its items is kept; each such item adds `{ index: -1, field: "key", reason: "duplicate" }`
+  after the others. `source` is `fence` when at least one block was present (even an unreadable one: it beats the list), `text` when
+  there is no block and the reply mentions the words "decided for you" in any ASCII case anywhere (even when no list follows),
+  else `none`.
+- The numbered list (no block only): a heading line, then numbered lines. Heading: up to three white-space characters, optionally 1 to 6
+  `#` and white space, or `**`, then "Decided for you" in any ASCII case (U+0130 and U+212A do not fold), optionally `**`, optionally
+  `:`, then white space only. Numbered line: white space, then `#N` followed by `.`, `)`, `:` or white space, or `N.`, `N)`, `N:`; N is
+  1 to 9 ASCII digits; then one or more white-space characters and a text that holds no U+2028 or U+2029 (they may be part of the white
+  space). The text is trimmed; a number below 1 or a blank text skips the line and the list goes on; any other line (also blank) ends the
+  list. A repeated number keeps its LAST line and moves to the place of that line. The first heading outside a fence that gives at least
+  one item is the list; a heading in a quote or list item is not a heading. Items are
+  `{ kind: "decision", key, n, text, undoable: true, source: "text" }`: never a question.
+
+### Rows (`digestRows`)
+Events: `{ role: "assistant", id, text }` (a reply; `text` may be any JSON value, a non-string holds nothing); `{ role: "user", id,
+text, own }` (a prompt; `own` is true only for the boolean `true`: this client sent it by a click); `{ sent: { key, msg } }` (a click of
+this client is on its way; `msg` is the reply whose revision the user clicked); `{ seen: [{ key, rev }] }` (decisions marked Seen on this
+client; `rev` is the id of the reply, a row's `msg`). An event that is not an object or has none of these shapes is ignored. Timestamps
+are not part of a case. Malformed inputs of this kind are outside the corpus (no case has one), and both runners treat them the same way:
+an argument that is not an array is an empty session; an event whose required strings are not strings (`id` of a reply, `key` and `msg` of
+`sent`, `key` and `rev` of a `seen` entry) is ignored, as is a `seen` entry that is not an object. Nothing throws.
+- A reply with items makes the latest revision of each of its keys. A revision that is still open when a later reply carries the same key
+  becomes `superseded`; one that was answered stays answered, and the later one is open again.
+- A prompt answers at most one item, the LATEST revision of a key and only while it is open. A **question** by `{id}:` at the start of the
+  prompt after white space: the longest open id wins, spaces and tabs (only those) may stand between the id and the colon, and the
+  answer is the rest after the colon with its leading spaces and tabs removed (other white space, a trailing one and line feeds stay).
+  The match is case sensitive and exact (`O-4` is not `O-44`, an id may end with `:`). A **decision** by `undo`, in any case, then white
+  space, an optional `#`, and digits: all the digits count, leading zeros are fine, the number must be a safe integer of at least 1 (`undo
+  #9007199254740993` is not an undo), `undo3` and `undo #` are not; the answer is the prompt from its first non-white-space character.
+  An id stops matching once its question is answered.
+- `state`: `open`; `answered` (a prompt with `own` true) or `elsewhere` (another) for a question; `undone` for a decision; `seen` (an open decision
+  with a `seen` record for its key and its reply: it leaves the counts and the Decided section; Seen means nothing for a question or a settled
+  decision); `superseded`. `section`: `waiting` (open question), `decided` (open decision), else `earlier`. `counts`: open questions;
+  open decisions that are not Seen. Rows: newest reply first, the items of one reply in block order.
+- `sent`: when a prompt matches an open revision, and a click is recorded for that key naming another reply than the revision's, the prompt
+  does NOT answer it and the row says `stale: true` while it is open. Whether it answered or was refused, the record is then forgotten.
+- A row pins `key`, `kind`, `section`, `state`, `msg`, `text`, `answer` (only when settled), `stale` (only when true), `tag` (`text` for an item read from
+  the list). A question row adds, one entry per option: `safe`, `rec` (recommended), `sends` (`{id}: {label}`, `""` for an option that is not
+  clickable: unsafe), and **[corpus]** `draft`. A decision row adds `undoText` (`undo #{n}`; `""` when `undoable` is false).
+- **Routing [corpus]**: `draft[i]` is true when the label of option i may not be sent at once but must go to the composer for the user to
+  read and send, because the CLI would read it as something else: the label is LONGER than 200 UTF-16 code units (200 is sent at once; a
+  reading threshold, never a cut), holds a line feed, holds an `@` mention token, holds `[Image #` followed by an ASCII digit, or starts (after
+  white space) with `/` (a slash command) or `!` (a shell line). Mention: an `@` followed by a character that is not white space, at the start of
+  the label or after a code point that is not a letter (`\p{L}`), a number (`\p{N}`), `_` or `.` (so `yes,@file`, `(@file)`, `"@file"`, `-@x` and an emoji
+  before the `@` count; `user@host`, `a@b.com`, `x.@file`, `1@x`, a bare `@` and `@ x` do not; a letter or digit outside the BMP is
+  one code point). `draft` follows the label even when `sends[i]` is `""` (a label with a line feed is never clickable and is still a draft).
+  A client sends `sends[i]` at once only when it is not `""` and `draft[i]` is false, else it puts it in the composer.
+
+### What is NOT pinned
+- `rev`, the id of a revision (the id of the reply plus a fingerprint of the item): client-local; each client hashes its own serialisation and
+  never compares it with another's. The vectors pin `msg`, the state and the sent text, as familiar-vscode's `digest-vectors.md` says.
+- Timestamps (`at`), the delivery states `sending`, `queued` and `failed`, `canSend` and its reason, which option an answer matched
+  (`option`, `custom`), the text that "Something else..." puts in the composer (`quoteForComposer`), page protocol, copy, layout and paging.
+- No size cap of any kind (owner rule 2026-12-22): ids, labels, texts, answers, items and options are never cut or refused. The only
+  structural limit is the nesting depth of 256, a parser safeguard (a recursive reader of another client could overflow its stack).
+- Unicode data newer than 15.0 (see above); a `version` beyond what an integer holds.
+
 ## Runner policy outside the corpus
 
 A runner or adapter may enforce limits that the corpus cannot express, because no corpus error code names them and a fixture
@@ -168,6 +317,8 @@ discards still counts (`parseAgents/nesting-hidden-by-duplicate-key-is-invalid-j
 node --test "conformance/runners/node/**/*.test.js"                      # reference implementation
 FAMILIAR_VSC_MODEL=<familiar-vscode>/src/core/model.js \
   CONFORMANCE_ADAPTER=vsc node --test "conformance/runners/node/**/*.test.js"   # the real familiar-vscode functions
+FAMILIAR_VSC_DIGEST=<module exporting digestParse, digestBlock, digestRows> \
+  CONFORMANCE_ADAPTER=vsc ...                                                       # the digest area is pending until this is set
 node conformance/runners/node/manifest.js verify conformance             # pinned-copy check
 node conformance/runners/node/manifest.js build conformance              # after changing a case or fixture
 ```

@@ -252,3 +252,27 @@ test('mutant: a rename that sends an empty name is caught by the empty-name case
   const caught = failedIds(pass);
   for (const id of ['empty-name-is-refused', 'blank-name-is-refused', 'whitespace-controls-name-is-refused', 'hidden-characters-only-name-is-refused', 'null-name-is-refused']) assert.ok(caught.includes(`renameArgs/${id}`), id);
 });
+
+const workingMutant = (mutate) => ({ ...reference, workingClock: (records, now, context) => mutate(reference.workingClock, records, now, context) });
+
+test('mutants: a working clock that ignores the flag, or reads it by truthiness, is caught', () => {
+  const never = workingMutant((clock, records, now, context) => clock(records, now, { ...context, working: false }));
+  const neverFailed = failedIds(never);
+  for (const id of ['working-known-1h-ttl-last-reply-two-hours-old-is-the-full-hour', 'working-without-any-timestamp-is-the-default-full-lifetime']) assert.ok(neverFailed.includes(`workingClock/${id}`), id);
+  const truthy = workingMutant((clock, records, now, context) => clock(records, now, context && { ...context, working: Boolean(context.working) }));
+  assert.deepEqual(failedIds(truthy).filter((id) => id.startsWith('workingClock/working-flag-as-')).length, 6);
+  const noError = workingMutant((clock, records, now, context) => clock(records.map((r) => (r && r.isApiErrorMessage === true ? { ...r, isApiErrorMessage: false } : r)), now, context));
+  assert.ok(failedIds(noError).includes('workingClock/failed-turn-api-error-reply-is-skipped'));
+});
+
+test('mutant: a working clock that needs a timestamp on the real reply is caught', () => {
+  const { parseTimestamp } = require('../../reference/cacheClock');
+  const stamped = (r) => !(r && r.type === 'assistant' && parseTimestamp(r.timestamp) === undefined);
+  const needsStamp = workingMutant((clock, records, now, context) => clock(context && context.working === true ? records.filter(stamped) : records, now, context));
+  assert.deepEqual(failedIds(needsStamp), [
+    'workingClock/working-a-reply-with-an-offset-timestamp-is-the-default-full-lifetime',
+    'workingClock/working-a-reply-without-a-timestamp-keeps-its-written-lifetime',
+    'workingClock/working-a-reply-without-a-timestamp-without-tokens-is-hidden',
+    'workingClock/working-without-any-timestamp-is-the-default-full-lifetime',
+  ]);
+});

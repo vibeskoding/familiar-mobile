@@ -95,6 +95,19 @@ familiar-vscode finished the spike SPK-cache and asked for its corpus as the are
 - Decided here, beyond the spike text: the busy rule hides with the reason `busy`; a record without a valid timestamp is skipped;
   only `Z` timestamps are accepted; the later record in file order wins a tie.
 
+## Working-turn clock (2026-12-22)
+familiar-vscode decided that the clock shows the full lifetime of the last real reply, warm, while a turn works, and counts down from
+the last real reply when it ends (`FORMAT.md`, "Prompt-cache clock while a turn works").
+- A new function `workingClock`, not a change of `cacheClock`: its 76 cases and the "busy hides" rule stay as they were. The new
+  function takes `context.working` (JSON `true` only) and is exactly `cacheClock` when it is not true.
+- Kotlin: `shared-core` `core.cache` `workingClock` (O(n) time, O(1) space) over the same `TranscriptEntry`; `isReply` is the qualifying
+  rule without the timestamp, and `qualifies` is `isReply` with one. The working state is the sealed `TurnState` (`Working`, or
+  `Idle(nowMs, hostOffsetMs)`), not a boolean flag.
+- Decided here: a real reply needs no timestamp while working (the case "no record has a timestamp yet" is the default 5m, warm),
+  which familiar-vscode follows since its commit 9ccb871 (it passes all the cases). Its code is on its own branch and not in this
+  repository, so the `vsc` adapter marks the area **pending** until the sibling's module is available: set
+  `FAMILIAR_VSC_WORKING_CLOCK` (or `FAMILIAR_VSC_CACHE_CLOCK`, whose module may also export `workingClock`) to run the suite.
+
 ## Shell records (2026-12-22)
 familiar-vscode asked for the CLI's `!` shell-mode records as the area `shellRecord` (`FORMAT.md`, "Shell records").
 - `shellRecord(content)` takes any JSON value as the content and returns an input record, an output record or `null`; the tags must
@@ -121,3 +134,20 @@ intact even when it starts with `-`, and a 300-character name is accepted (the C
 - The cases that asserted the cap, the cut and the refusal are replaced (`cleanName/length-*`, `newSessionArgs/name-dash-is-kept`, ...).
   familiar-vscode's own functions still cap and refuse, so the `vsc` adapter fails those cases until it adopts the rule.
 - Mobile UI follows separately: no length validation on rename; the display may truncate.
+
+## Decision digest (2026-12-22)
+familiar-vscode and mobile run the same cases for the decision digest (`FORMAT.md`, "Decision digest"): three suites, `digestBlock` (a reply to its
+blocks and numbered list), `digestParse` (the JSON text of one block to items or "not a digest") and `digestRows` (replies and prompts in, the rows
+out). The three familiar-vscode fixtures (`feat/digest-core` b1ea243) are converted with their names as descriptions; new cases cover the
+reviewer's list (duplicate keys, `7.0` and `1e1`, Unicode white space, fences in lists and quotes, the whole `Default_Ignorable_Code_Point`
+class, heuristic duplicates, the `@` mention rule).
+- **Duplicate member names reject the whole block** (`invalid`), where `JSON.parse` keeps the last. Options: keep the last (what familiar-vscode
+  does), keep the first, reject. **Chosen: reject**, because any other choice lets a reply show a reviewer one value and the app another;
+  it costs one converted fixture (`duplicate JSON object key`) that changes from "last wins" to `invalid`, and a small strict reader in each client.
+- **Routing is pinned as data**: each question row has `draft[]` (`needsReview` in familiar-vscode): a label over 200 code units, with a line feed,
+  an `@` mention token, `[Image #n]`, or a leading `/` or `!` goes to the composer, never sent at once.
+- `rev` (the id of a revision) is client-local and not pinned; no size cap is pinned (owner rule); the 256 nesting limit is.
+- Kotlin: `shared-core` `core.digest` (commonMain, no JVM import), with its own strict JSON reader: the scanner in `adapter-claudecode` is
+  `internal`, only validates and builds no tree, and `shared-core` may not depend on the adapter. Unicode properties come from generated tables
+  (`conformance/tools/unicode-tables.js`), not from the platform, so the three runtimes agree. Linear time, O(depth) stack.
+- The `vsc` adapter marks the three suites **pending** until familiar-vscode maps them (`FAMILIAR_VSC_DIGEST` runs them).

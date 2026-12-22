@@ -56,6 +56,8 @@ until each rule below holds and its gate passes. These rules add to the working 
   no magic numbers (named constants with units), no dead or commented-out code, no flag arguments.
 - Every `when` over a sealed type is exhaustive without `else`. Every input from the host, a file, a transcript, a hook
   event or an update manifest is untrusted: validated, size-capped and parsed defensively.
+  Owner exception (2026-12-22): no artificial limits on user-facing data (names, labels, texts, answers); a safeguard on untrusted
+  host input stays only as a technical safeguard with a stated reason (for example the JSON nesting depth of 256).
 - Every task diff is reviewed by another role (`code-change-review`); security-sensitive code also gets
   `secure-code-review`.
 

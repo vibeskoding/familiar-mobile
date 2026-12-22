@@ -54,7 +54,11 @@ internal object Ported {
         "moveToBackgroundArgs" to { args -> argv(moveToBackgroundArgs(args.row(0), args.textOrNull(1))) },
         "renameArgs" to { args -> argv(renameArgs(args.textOrNull(0), args.textOrNull(1))) },
         "cacheClock" to CacheClockPort::call,
+        "workingClock" to WorkingClockPort::call,
         "shellRecord" to ShellRecordPort::call,
+        "digestParse" to DigestPort::parse,
+        "digestBlock" to DigestPort::block,
+        "digestRows" to DigestPort::rows,
     )
 
     /** Only JSON `true` folds case; any other value, a wrong type included, does not (FORMAT.md, "Wrong types"). */
