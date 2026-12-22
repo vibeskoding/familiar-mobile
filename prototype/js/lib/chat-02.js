@@ -23,17 +23,14 @@
   //   Fam.lib.chat.composer.DRAG_MIME: a dragged file row sets this dataTransfer type to its project-relative path; dropping
   //     it on the box inserts `@path ` (US-138).
   //   Fam.lib.chat.composer.filesOf(sessionId) -> mentionable file nodes of the session's project (SC-21).
-  //   Fam.lib.chat.composer.util -> pure helpers (sanitize, byteLength, limitStatus, enterAction, triggerAt,
-  //                                 applyInsertion, hintFor, fuzzyScore, fuzzyRank).
+  //   Fam.lib.chat.composer.util -> pure helpers (sanitize, enterAction, triggerAt,
+  //                                 applyInsertion, fuzzyScore, fuzzyRank).
   //   Fam.lib.chat.picker.mount(ctx, container, spec) -> {focus(), refresh(), setStatus(status, text)} (SC-21, SC-22).
   const h = Fam.h;
   Fam.lib.chat = Fam.lib.chat || {};
 
   const DRAG_MIME = 'application/x-familiar-path';
-  const MAX_MESSAGE_BYTES = 102400;
-  const NEAR_LIMIT_RATIO = 0.9;
   const QUEUE_FLUSH_DELAY_MS = 500;
-  const MAX_QUEUED = 10;
   const QUEUE_PREVIEW_CHARS = 60;
   const PICKER_RESULT_CAP = 100;
   const COMPOSER_MODES = ['normal', 'working', 'readonly', 'offline'];
@@ -65,35 +62,12 @@
   const CONTROL_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g;
   const LINE_BREAK_RE = /\r\n?|\u2028|\u2029/g;
   const WHITESPACE_RE = /\s/;
-  const encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
 
   // ---- Pure helpers (no DOM) ---------------------------------------------------------------------------------------
 
   /** Normalise line breaks to \n and drop control and bidi override characters. O(n). */
   function sanitize(text) {
     return String(text).replace(LINE_BREAK_RE, '\n').replace(CONTROL_RE, '');
-  }
-
-  function byteLength(text) {
-    return encoder ? encoder.encode(text).length : unescape(encodeURIComponent(text)).length;
-  }
-
-  /** Limit state of a message of `bytes` UTF-8 bytes: ok | near (counter shown) | over (Send disabled). */
-  function limitStatus(bytes) {
-    if (bytes > MAX_MESSAGE_BYTES) return 'over';
-    return bytes >= MAX_MESSAGE_BYTES * NEAR_LIMIT_RATIO ? 'near' : 'ok';
-  }
-
-  const formatCount = (n) => n.toLocaleString('en-US');
-
-  /** The single status line inside the box, only for states nothing else shows (limit, full queue); null otherwise. */
-  function hintFor(info) {
-    if (info.limit === 'over') {
-      return { tone: 'error', text: 'Message too long (' + formatCount(info.bytes) + ' bytes; limit ' + formatCount(MAX_MESSAGE_BYTES) + ')' };
-    }
-    if (info.limit === 'near') return { tone: 'warning', text: formatCount(info.bytes) + ' of ' + formatCount(MAX_MESSAGE_BYTES) + ' bytes' };
-    if (info.queueFull) return { tone: 'warning', text: 'Queue is full (' + MAX_QUEUED + '). Wait for the agent or remove one.' };
-    return null;
   }
 
   /**
@@ -391,7 +365,7 @@
       if (!working && read().length && !flushTimer) flushTimer = scope.after(QUEUE_FLUSH_DELAY_MS, flushHead);
     }
 
-    return { read, render, enqueue, onWorkingChange, isFull: () => read().length >= MAX_QUEUED };
+    return { read, render, enqueue, onWorkingChange };
   }
 
   function createComposer(ctx, container, opts) {
@@ -399,7 +373,7 @@
     const scope = Fam.createScope();
     const view = buildView(opts);
     const { root, field } = view;
-    const state = { mode: 'normal', shell: false, shellRefusal: '', lastValue: '', picking: false, wasWorking: false, limit: 'ok', clockKey: null, layoutQueued: false };
+    const state = { mode: 'normal', shell: false, shellRefusal: '', lastValue: '', picking: false, wasWorking: false, clockKey: null, layoutQueued: false };
     const paths = { draft: 'ui.drafts.' + sessionId, queue: 'ui.queue.' + sessionId, meta: 'ui.composer.' + sessionId, context: 'ui.context.' + sessionId, shell: 'ui.shell.' + sessionId };
     const shellLib = () => Fam.lib.system.shellMode;
 
@@ -421,32 +395,27 @@
     // -- sync of the controls with the field, mode and store
     function syncControls() {
       const text = messageText();
-      const bytes = byteLength(text);
-      const limit = limitStatus(bytes);
       const working = isWorking();
-      const queueFull = working && queue.isFull();
       const shell = state.shell;
       const avail = shellLib().availability(sessionId);
       const bang = !shell && text.startsWith(shellLib().LEAD);
-      const canSend = Boolean(text) && limit !== 'over' && !queueFull && !isCompacting() && !bang && (!shell || avail.ok);
+      const canSend = Boolean(text) && !isCompacting() && !bang && (!shell || avail.ok);
       field.placeholder = shell ? (working ? SHELL_QUEUE_PLACEHOLDER : SHELL_PLACEHOLDER)
         : (state.mode === 'offline' && OFFLINE_PLACEHOLDER) || (working ? QUEUE_PLACEHOLDER : opts.placeholder);
       view.send.disabled = !canSend;
       view.send.hidden = working && !text;
       view.stop.hidden = !working;
       labelButton(view.send, shell ? (working ? 'Queue command' : 'Run command') : (working ? 'Queue message' : 'Send'));
-      const hint = shellHint(hintFor({ limit, bytes, queueFull, offline: state.mode === 'offline', working }), { shell, bang, avail, text });
+      const hint = shellHint({ shell, bang, avail, text });
       renderShell(working);
       view.hint.hidden = !hint;
       if (hint) { view.hint.textContent = hint.text; view.hint.dataset.tone = hint.tone; }
-      announceLimit(limit, hint && hint.text);
       renderClock();
       layoutFooter();
     }
 
-    /** The single warning line: the limit and queue hints first, then the shell warnings (refusal, "!" message, card waiting, multi-line paste). */
-    function shellHint(base, info) {
-      if (base) return base;
+    /** The single warning line: the shell warnings only (refusal, "!" message, card waiting, multi-line paste). Message size and queue length have no limit (DEC-150). */
+    function shellHint(info) {
       if (info.bang) return { tone: 'error', text: state.shellRefusal || BANG_HINT };
       if (!info.shell) return null;
       if (!info.avail.ok) return { tone: 'error', text: info.avail.reason };
@@ -465,13 +434,6 @@
       view.shellNote.hidden = notes.length === 0;
       view.shellNote.textContent = notes.join(' · ');
       view.shellOn.textContent = shell ? 'on ' + shellLib().computerName(sessionId) : '';
-    }
-
-    function announceLimit(limit, text) {
-      if (limit === state.limit) return;
-      state.limit = limit;
-      if (limit === 'over') ctx.announce(text, 'assertive');
-      else if (limit === 'near') ctx.announce('The message is close to the length limit.', 'polite');
     }
 
     function applyMode() {
@@ -792,9 +754,20 @@
     // -- actions
     const withAttachments = (text) => [text].concat(attachments().map((a) => '@' + a.path)).join('\n');
 
+    /** Exactly /exit or /quit detaches (DEC-150, US-175): the session keeps running, nothing is sent or queued, a system row says so. */
+    function detach() {
+      const pty = Fam.lib.chat.pty;
+      field.value = '';
+      commitField();
+      Fam.lib.chat.turns.append(sessionId, { type: 'system', kind: 'info', text: pty.DETACHED_TEXT });
+      ctx.announce(pty.DETACHED_TEXT, 'polite');
+      field.focus();
+    }
+
     function submit() {
       if (view.send.disabled || view.send.hidden) return;
       if (state.shell) { submitShell(); return; }
+      if (Fam.lib.chat.pty.DETACH_COMMANDS.includes(messageText())) { detach(); return; }
       const side = Fam.lib.chat.sideQuestion && Fam.lib.chat.sideQuestion.parse(messageText());
       if (side) {
         field.value = '';
@@ -889,11 +862,13 @@
       }
     }
 
-    // -- drag a file from the Files pane: the dragged row carries its project-relative path in DRAG_MIME (US-138)
+    // -- drag a file from the Files pane: the dragged row carries its project-relative path in DRAG_MIME (US-138).
+    // A file or image dragged in from another app is not refused: it goes through the same Attach path as the + menu (US-138.3, US-103).
     const dragsPath = (event) => Boolean(event.dataTransfer) && Array.from(event.dataTransfer.types).includes(DRAG_MIME);
+    const dragsFiles = (event) => Boolean(event.dataTransfer) && Array.from(event.dataTransfer.types).includes('Files');
 
     function onDragOver(event) {
-      if (!dragsPath(event) || state.mode === 'readonly') return;
+      if (!(dragsPath(event) || dragsFiles(event)) || state.mode === 'readonly') return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
       view.box.dataset.drop = 'true';
@@ -901,8 +876,10 @@
 
     function onDrop(event) {
       delete view.box.dataset.drop;
+      if (state.mode === 'readonly') return;
+      if (dragsFiles(event) && !dragsPath(event)) { event.preventDefault(); openAttach(); return; }
       const path = dragsPath(event) ? event.dataTransfer.getData(DRAG_MIME) : '';
-      if (!path || state.mode === 'readonly') return;
+      if (!path) return;
       event.preventDefault();
       editor.insertMention(path, null);
     }
@@ -1059,8 +1036,7 @@
     setComposerMeta,
     postSystemRow,
     forcedState,
-    util: { sanitize, byteLength, limitStatus, hintFor, enterAction, triggerAt, applyInsertion, quoteBlock, quoteInsertion, fuzzyScore, fuzzyRank },
-    MAX_MESSAGE_BYTES,
+    util: { sanitize, enterAction, triggerAt, applyInsertion, quoteBlock, quoteInsertion, fuzzyScore, fuzzyRank },
   };
 
   // ---- Picker list (filter field + listbox), the body of the SC-21 popup modal ------------------------------------------

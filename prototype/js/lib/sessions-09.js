@@ -3,8 +3,7 @@
   /*
    * sessions-09: session search core (owner b05-background). Pure text logic, no DOM, ports familiar-vscode
    * `src/core/search.js`. Call at render time. Exposes on Fam.lib.sessions:
-   *   MAX_QUERY_CHARS                 256; the 257th character is refused (input maxlength and clampQuery).
-   *   clampQuery(query)               query cut to MAX_QUERY_CHARS.
+   *   queryText(query)                the query as a string ('' for null); a query has no length limit (DEC-150).
    *   tokenize(query)                 folded words; case- and accent-insensitive ("Café" -> "cafe").
    *   highlightRanges(text, tokens)   merged [start, end) ranges of `text` (original offsets) that hold a token.
    *   splitByRanges(text, ranges)     [{text, match}] parts for rendering <mark> with textContent.
@@ -17,7 +16,6 @@
    * Complexity: folding is O(L) per text of L characters. highlightRanges is O(T * L) for T words (indexOf scans).
    * searchSessions is O(E * (L_title + M * L_message) * T) for E entries and M messages each; space O(E + hits).
    */
-  const MAX_QUERY_CHARS = 256;
   const HITS_PER_SESSION = 5;
   const MAX_SNIPPET_CHARS = 160;
   const SNIPPET_LEAD_CHARS = 40;
@@ -58,12 +56,12 @@
     return foldMapped(text).folded;
   }
 
-  function clampQuery(query) {
-    return String(query === undefined || query === null ? '' : query).slice(0, MAX_QUERY_CHARS);
+  function queryText(query) {
+    return String(query === undefined || query === null ? '' : query);
   }
 
   function tokenize(query) {
-    return fold(clampQuery(query)).split(/\s+/).filter(Boolean);
+    return fold(queryText(query)).split(/\s+/).filter(Boolean);
   }
 
   function mergeRanges(ranges) {
@@ -180,6 +178,6 @@
 
   Fam.lib = Fam.lib || {};
   Fam.lib.sessions = Object.assign(Fam.lib.sessions || {}, {
-    MAX_QUERY_CHARS, clampQuery, tokenize, highlightRanges, splitByRanges, transcriptMessages, searchSessions,
+    queryText, tokenize, highlightRanges, splitByRanges, transcriptMessages, searchSessions,
   });
 }(window.Fam = window.Fam || {}));

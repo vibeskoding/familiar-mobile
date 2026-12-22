@@ -125,11 +125,11 @@ module.exports = [
     chat('Update README badges'), ['tap', 'Commands'], ['see', 'Side question'],
     ['type', 'field:Search commands', 'btw which command ran last?'], ['see', 'Ask: which command ran last?'], ['see', 'Not added to the conversation'],
     ['press', 'Enter'], ['see', 'which command ran last?'], ['adv', 1600], ['see', 'No command has run in this session yet.']]),
-  C('OF2-7', A, 'Owner feedback 2026-12-22 #2: limits and hostile text: empty and 2,001 characters are refused, 2,000 are accepted; HTML and bidi text is shown as text', [], ['SC-99'], 'N', [
+  C('OF2-7', A, 'Owner feedback 2026-12-22 #2 and DEC-150: an empty question is refused, a long one (2,001 and 100,000 characters) is accepted; HTML and bidi text is shown as text', [], ['SC-99'], 'N', [
     chat('Update README badges'),
-    ['assert', 'empty, blank and 2001 characters are refused; 2000 is accepted', (Fam) => {
-      const q = Fam.lib.chat.sideQuestion; const a = q.ask('s05', ''); const b = q.ask('s05', '   '); const c = q.ask('s05', 'x'.repeat(2001)); const d = q.ask('s05', 'x'.repeat(2000));
-      return (a.reason === 'empty' && b.reason === 'empty' && c.reason === 'too-long' && d.ok === true) || JSON.stringify([a, b, c, d]);
+    ['assert', 'empty and blank are refused (TN); 2001 characters are accepted (TP), the old limit is gone', (Fam) => {
+      const q = Fam.lib.chat.sideQuestion; const a = q.ask('s05', ''); const b = q.ask('s05', '   '); const c = q.ask('s05', 'x'.repeat(2001));
+      return (a.reason === 'empty' && b.reason === 'empty' && c.ok === true && !('too-long' in q.REASON)) || JSON.stringify([a, b, c]);
     }],
     ['assert', 'a second question while one is answered is refused as busy', (Fam) => Fam.lib.chat.sideQuestion.ask('s05', 'again').reason === 'busy' || 'not busy'],
     ['adv', 1600],

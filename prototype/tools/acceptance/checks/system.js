@@ -22,9 +22,11 @@ module.exports = [
     ['type', 'field:Address', '100.88.12.7'], ['press', 'Tab'], ['see', 'Tailscale address']]),
   C('Y-001-3', A, 'Add computer: duplicate name refused case-insensitively', ['US-001'], ['SC-02'], 'P', [
     ['go', '#/onboarding/add'], ['type', 'field:Name', 'studio DESKTOP'], ['type', 'field:Address', 'x.home.arpa'], ['type', 'field:User', 'dev'], ['press', 'Tab'], ['see', 'Name already used']]),
-  C('Y-008-1', A, 'Several addresses: up to 5, the 6th is refused', ['US-008'], ['SC-02'], 'P', [
+  C('Y-008-1', A, 'Several addresses, no limit (DEC-150): the 6th and the 8th address can be added and Add another address stays offered', ['US-008'], ['SC-02'], 'P', [
     ['go', '#/onboarding/add'], ['tap', 'Add another address'], ['tap', 'Add another address'], ['tap', 'Add another address'], ['tap', 'Add another address'],
-    ['assert', 'a 6th address cannot be added', (Fam, a, X) => { const e = X.find('Add another address'); return !e || e.disabled || e.getAttribute('aria-disabled') === 'true' || 'still offered'; }]]),
+    ['assert', 'the 6th address can still be added (TN: no limit message, button enabled)', (Fam, a, X) => { const e = X.find('Add another address'); return (!!e && !e.disabled && e.getAttribute('aria-disabled') !== 'true' && !X.sees('Up to 5 addresses')) || 'limit still applied'; }],
+    ['tap', 'Add another address'], ['tap', 'Add another address'], ['tap', 'Add another address'],
+    ['assert', 'eight address fields exist (TP)', () => { const n = document.querySelectorAll('[data-screen="SC-02"] input[aria-label*="ddress" i], [data-screen="SC-02"] .fam-field input').length; return n >= 8 || 'fields: ' + n; }]]),
   C('Y-002-1', A, 'Import from ssh_config: pick entries, wildcard not listed, ignored keys noted', ['US-002'], ['SC-03', 'SC-79'], 'N', [
     ['go', '#/onboarding/add'], ['tap', 'Import from ssh_config'], ['tap', '/^config 338/'], ['see', 'studio.home.arpa'], ['notsee', 'Host *'], ['see', 'Ignored: IdentityFile, ProxyJump'], ['tap', 'Import (']]),
   C('Y-003-1', A, 'Phone key: key line shown in full, wraps, marked example', ['US-003'], ['SC-04'], 'N', [

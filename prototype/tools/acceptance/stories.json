@@ -163,5 +163,6 @@
   "US-171": {"title":"Offer the suggested prompt as a chip","ms":"M2"},
   "US-172": {"title":"Colour the composer border by mode as the shared rule says","ms":"M2"},
   "US-173": {"title":"Show more facts in a session's Details","ms":"M2"},
-  "US-174": {"title":"Run a shell command from the composer","ms":"M2"}
+  "US-174": {"title":"Run a shell command from the composer","ms":"M2"},
+  "US-175": {"title":"Detach with /exit, /quit or Ctrl+D","ms":"M2"}
 }

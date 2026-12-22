@@ -97,9 +97,9 @@ module.exports = [
   C('P-cmd-search', A, 'familiar.search: Search by title; all words must match; diacritics-insensitive', ['US-095'], ['SC-51'], 'N', [
     INBOX, ['tap', 'Search sessions', { when: 'narrow' }], ['type', 'Search', 'flaky login'], ['see', 'Fix flaky login test'], ['notsee', 'Add rate limiter'],
     ['type', 'Search', 'flaky zzz'], ['see', 'No session']]),
-  C('P-cmd-search-limit', A, 'familiar.search: 256-character cap, 257th refused', ['US-095'], ['SC-51'], 'P', [
-    ['go', '#/search'], ['type', 'Search', 'x'.repeat(257)],
-    ['assert', 'field holds at most 256 characters', (Fam, a, A) => { const e = A.find('field:Search'); return e && e.value.length <= 256 ? true : 'length ' + (e && e.value.length); }]]),
+  C('P-cmd-search-limit', A, 'familiar.search: no length limit (DEC-150), a 300-character query is kept whole', ['US-095'], ['SC-51'], 'P', [
+    ['go', '#/search'], ['type', 'Search', 'x'.repeat(300)],
+    ['assert', 'field holds all 300 characters (TP) and none is cut at 256 (TN)', (Fam, a, A) => { const e = A.find('field:Search'); return e && e.value.length === 300 ? true : 'length ' + (e && e.value.length); }]]),
   C('P-cmd-clearSearch', A, 'familiar.clearSearch: Clear search', ['US-095'], ['SC-51'], 'P', [
     ['go', '#/search?q=rate'], ['notsee', 'Fix flaky login test'], ['tap', 'Clear search'], ['assert', 'the search field is empty, the Clear control is gone and the full list is back', (Fam, a, X) => { const f = X.find('field:Search'); return !!f && !(f.value || '') && !X.find('Clear search') && X.sees('Fix flaky login test') || 'value ' + (f && f.value); }]]),
   C('P-cmd-sort', A, 'familiar.sort: six sort modes; name A to Z reorders', ['US-095'], ['SC-52'], 'N', [

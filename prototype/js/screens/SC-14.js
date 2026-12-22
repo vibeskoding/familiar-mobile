@@ -4,7 +4,6 @@
   const h = Fam.h;
   const lib = () => Fam.lib.sessions;
 
-  const PROMPT_MAX_CHARS = 20000;
   const TITLE_MAX_CHARS = 60;
   const SENT_AFTER_MS = 3000;
   const PROMPT_ROWS = 2;
@@ -117,7 +116,6 @@
         onInput: (v) => patchDraft({ prompt: v }),
       });
       prompt.el.querySelector('label').classList.add('fam-sr-only');
-      prompt.input.setAttribute('maxlength', String(PROMPT_MAX_CHARS));
       prompt.input.dataset.autofocus = '';
       const modelButton = h('button', { type: 'button', class: 'sc14-model', 'aria-label': 'Model ' + MODEL_LABEL + '. Change', on: { click: () => Fam.ui.open('SC-23', { sessionId: '' }) } },
         h('span', null, MODEL_LABEL), Fam.icon('chevron-down', { size: 14 }));

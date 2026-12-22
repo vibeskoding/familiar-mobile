@@ -296,11 +296,11 @@ Step order (brief §20 overrides the I4 numbering, because the host key is pinne
   E/L the same capped card in main; CH single column scroll. Inputs are 36 dp with the placeholder as the label; "+ Add
   another address", Accent and Import sit under one "More options" row when there is room for only the required fields.
 - Fields (in focus order): Name (optional) · Address (required) · Port (placeholder 22) · User (required) ·
-  "+ Add another address" (M2, up to 5, P-01) · Accent (4 swatches, auto-picked) · **Import from ssh_config** (M2,
+  "+ Add another address" (M2, no limit, DEC-150) · Accent (4 swatches, auto-picked) · **Import from ssh_config** (M2,
   opens SC-03) · **Save** (primary, disabled until address and user valid).
 - Validation (live, on blur and on Save): port 1–65535 ("Port must be 1 to 65535"); address refuses spaces, a scheme
   or a path ("Enter only the computer's name or IP address"); `100.64.0.0/10` shows hint "Tailscale address"; duplicate
-  name case-insensitive ("Name already used"); empty name → address becomes the name. 6th address refused.
+  name case-insensitive ("Name already used"); empty name → address becomes the name; name up to 100 characters and user up to 255 (the store's CHECKs, technical safeguards, DEC-150: the message says "the longest the app can store", nothing is cut); any number of addresses.
 - States: content; error (field errors inline, `aria-describedby`); no remote states (local form).
 - Keyboard: initial focus Name; Enter in the last field submits.
 
@@ -401,7 +401,7 @@ Step order (brief §20 overrides the I4 numbering, because the host key is pinne
 - Layout: C full screen; M capped; E/L main beside SC-37. Settings-style page: the section headers are sticky inside the
   single scroller and every row has a leading icon (brief §22 Q, §23 R2).
 - Sections: Status (chip, route, "Connected since 13:58", **Disconnect** / **Connect**) · Addresses (ordered list,
-  drag handle or Move up/down buttons, up to 5, M2) · Identity (fingerprint, "Replace saved key…" behind a second
+  drag handle or Move up/down buttons, any number, M2) · Identity (fingerprint, "Replace saved key…" behind a second
   confirm with fresh fingerprint compare) · This phone's key (line, Copy, "Remove this phone's key from the computer")
   · Cards and alerts (hook state: Installed v3 / Update available / Not installed / Declined; actions open SC-08) ·
   `claude` path and version · **Run check** (SC-07) · Appearance (name, accent) · **Remove computer** (SC-74).
@@ -523,7 +523,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   matched words highlighted.
 - Purpose: parity Search view + US-095 filter + US-104 full text. Stories: US-095, US-104, US-047 fixtures.
 - Entry: the search icon or pill on SC-09; Ctrl+K; `#/search`.
-- Content: the field (initial focus, cap 256 chars, 257th refused), a scope switch in the field's menu **Titles** (M2) /
+- Content: the field (initial focus, no length limit, DEC-150), a scope switch in the field's menu **Titles** (M2) /
   **Titles and messages** (M3, a sticky "Titles | Messages" switch above the results), results in the same sections as
   SC-09 (parity: search results start expanded), each hit row shows the matched snippet with the words highlighted
   (`account` icon for your prompt, `comment` for the reply, parity `views.js:336`). Case- and diacritics-insensitive; all
@@ -803,7 +803,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     | Never by program | Quote (`insertQuote`), bookmark prefill (`prefill`), "Mention in chat" and any `insertText` never enter Shell and never produce a leading `!` in an empty box (the insert is refused, the draft is untouched). Nothing auto-sends |
     | Look | A **Shell bar** above the field: chip `$ Shell ×` (a button, name "Shell mode. Leave shell mode", 28 dp high, 44 dp hit) and muted "on <computer>". The field is monospace at the code-type tokens (`--fam-code-fs`, `--fam-code-lh`, resolved against the composer text: x-height 0.85-0.90, pitch <= 0.80, D.1) on the code background; placeholder "Command to run…" |
     | Leave | Backspace on the empty box; Esc with a hardware keyboard (before any Stop rule); a tap on the chip. The typed text stays as the draft. A message that starts with `!` (reachable by editing) is never sent: Send is off with "A message cannot start with "!". To run a command, use Shell command in the + menu." |
-    | Send | Same path as a message: the same sanitiser (control and bidi characters dropped, line breaks normalised), the 100 KiB limit, Enter / Send. Shell ends after the command is sent (never "sticky"). Send is named **Run command** (**Queue command** while a turn works) |
+    | Send | Same path as a message: the same sanitiser (control and bidi characters dropped, line breaks normalised), no size limit (DEC-150), Enter / Send. Shell ends after the command is sent (never "sticky"). Send is named **Run command** (**Queue command** while a turn works) |
     | Working | The command is **queued** (queue row `$ cmd`, tag "Queued") and sent when the turn ends; the line under the field reads "Runs when the turn ends"; placeholder "Command to run when the turn ends…". On the real CLI a command queued behind a turn most likely appears as a `queue-operation` record **[UNVERIFIED]**; the app keeps its own queue and shows no record until the turn ends |
     | Sandbox | **No sandbox claim is made.** Whether a command runs outside the sandbox is documented, but the sandbox state of a session is not readable from the transcript or the record (familiar-vscode, 2026-12-22), so "Runs outside the sandbox" is dropped for parity: the same product must not state something only one side can know |
     | Paste | A command of more than one line shows the warning "These N lines run as a shell command on <computer>. Check them before you send." (warning tone, in the hint line) |
@@ -938,12 +938,15 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     "More actions"); the **agents chip never overflows**. Always visible: `+`, the agents chip (when present), mode (icon
     only when short), Send / Stop. The ⋮ menu lists the moved items with icons and their live values and appears only when
     something overflowed. The app-bar ⋮ is unrelated. Measured on mount and on resize (O(n), no per-frame work).
-  - Height: the text area and footer of the bullet above. Margins 8 px. Buttons follow §0.6. No status line except the limit
-    and connection warnings; the queued hint is the working line. (The old "at most 84 dp idle" limit is dropped: §32 makes the
+  - Height: the text area and footer of the bullet above. Margins 8 px. Buttons follow §0.6. No status line except connection
+    and Shell warnings; the queued hint is the working line. (The old "at most 84 dp idle" limit is dropped: §32 makes the
     box about 100 dp.)
   - Typing `@` or `/` still opens the pickers. Hardware Enter sends, Shift+Enter newline (setting swaps); on-screen Enter =
-    newline. Message limit 100 KiB: counter appears at 90 %, Send disabled above with "Message too long (102,401 bytes;
-    limit 102,400)". Composer API: `composer.insertQuote(text)`.
+    newline. No message size limit (DEC-150, US-027.4): no counter and no "Message too long"; above 256 KiB the bubble shows
+    "Sending 37 %" and **Cancel** (chunks of 64 KiB; Cancel keeps the text as "Not sent" + Retry); the queue has no count limit.
+    A typed `/something` that is not a known command is sent as typed (US-027.14). Exactly `/exit` or `/quit` **detaches**
+    (US-175): nothing is sent or queued, the draft is cleared and a system row reads "Detached. The session keeps running."
+    A file or image dropped on the box opens Attach (SC-72) instead of being refused (US-138.3). Composer API: `composer.insertQuote(text)`.
   - **Read-only, attached elsewhere** (SC-18; brief §19 O3): no banner; the composer slot shows one 40 dp line `👁 Read-only ·
     attached in Terminal on Build box [Continue here]` instead of the composer.
   - Compact height: one text line plus the footer; context chips collapse to a count ("2 attached").
@@ -988,6 +991,10 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 - States: loading "Attaching to session…"; error "Could not attach: the session is not running" + **Start it**;
   offline "Terminal needs a connection" (no cache); reconnecting overlay "Reconnecting… output paused"; content.
 - Keyboard: with focus inside, all keys go to the fake PTY except Ctrl+Shift+<key>; Ctrl+= / Ctrl+- font size.
+- No artificial limits (DEC-150): a paste is not capped (no 8,192-character or 2,048-per-line cut; control characters are still removed, US-027.2) and
+  an unknown slash command is sent to the program as typed, never answered by the app with "Unknown command". The real Terminal sends every typed
+  line to the PTY and the CLI answers. Exactly `/exit`, `/quit` and Ctrl+D on an **empty** prompt detach (US-175): the program shows "Detached.
+  The session keeps running.", nothing is written to the PTY; Ctrl+D on a prompt with text does nothing. Checks C-041-3..5.
 
 **SC-17 · Session: Files · S · M1 · proto-files**
 - Brief §6, §7, §18 N1. Not a tab: the `[🗀]` Files toggle in the session app bar (Ctrl+Shift+E). Route `session/:id/files`
@@ -1024,7 +1031,7 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
 - Purpose: composer-first start. Stories: US-030, US-033 (M2 model chip).
 - Entry: SC-11 New session; SC-09 empty state and the header "＋" (Ctrl+N); SC-09 project group ⋯ › New session here /
   "New session in folder…" (after SC-12); the wizard's Done step (7) ready list (brief §13 I4).
-- Content: project chip (alias + computer; tap = SC-76), prompt field (initial focus, placeholder "What should it work
+- Content: project chip (alias + computer; tap = SC-76), prompt field (initial focus, no length limit, DEC-150; placeholder "What should it work
   on?"), optional name field (collapsed "Name (optional)"), model chip (M2), **Start** (primary). After Start: SC-15
   opens with the user bubble "Sending" → "Working" within 5 s simulated (P-19).
 - Layout: C full screen; M capped 720; E/L inside D of the project detail; TT prompt field lower half.
@@ -1204,7 +1211,7 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 - **Remove** = a snackbar "Bookmark removed" with **Undo**; Undo restores it with its original time, so it returns to the same place. Focus moves to
   the row that took its place. Without Undo it stays removed.
 - States: content; empty "No saved responses" / "Tap the bookmark under a response to keep it here." (global); in a session scope with none saved
-  there: "No saved responses in this session" and, when other sessions have some, **Show all sessions**. Limits: 500 bookmarks (oldest dropped).
+  there: "No saved responses in this session" and, when other sessions have some, **Show all sessions**. No count limit: nothing is dropped (DEC-150).
 - Keyboard: Esc closes; rows and × are buttons; the dropdown opens with Arrow Down. Seed: §F.10.
 
 **SC-87 · Export session · Picker · M2 · proto-chat (b20)**
@@ -1277,7 +1284,7 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 - Seed: §F.10.
 
 **SC-72 · Attach a photo or screenshot · Sh · M3 · proto-chat**
-- Brief §16 L: opened from the composer's `+` menu (Attach photo). Stories: US-103. Choose from the simulated photo picker (3 fake images), preview, size (cap 20 MiB, P-14), "It is
+- Brief §16 L: opened from the composer's `+` menu (Attach photo). Stories: US-103. Choose from the simulated photo picker (3 fake images), no size limit (DEC-150): a 24 MiB photo is offered and uploads with a progress bar ("Uploading name · 37 %") and **Cancel**, "It is
   uploaded to Familiar's cache folder on your computer, never into the project folder, and its path is added to your message." **Attach**.
 
 
@@ -1304,7 +1311,7 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
   | answer | the Markdown answer (tables, code, paths), the note "From this conversation only. Not saved in it." and **Copy answer** (raw Markdown, snackbar "Answer copied") |
   | error | "Could not get an answer" + the cause + **Retry** (Retry recovers; disabled while offline); reached with the panel's Force state = error or when the connection is lost before the answer |
   | offline / read-only | the reason as one muted line ("Not connected to Studio desktop. Side questions run on the computer, so they need a connection."); the field is disabled ("Not available"); earlier answers stay readable; asking is refused with the reason |
-- Limits: a question is 1..2,000 characters (empty and 2,001 are refused), one question at a time per session ("busy" otherwise). Question and answer text is
+- Limits: a question has no length limit (DEC-150; only an empty one is refused), one question at a time per session ("busy" otherwise). Question and answer text is
   Fam.text-safe; HTML and bidi controls are shown as text.
 - Accessibility: the dialog is labelled "Side question"; "Answer ready" or "Could not get an answer" is announced politely once; Enter asks, Esc closes; earlier
   questions are buttons that show that exchange.
