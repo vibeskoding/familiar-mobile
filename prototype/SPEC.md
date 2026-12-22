@@ -763,7 +763,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
     below 840 dp and no labels: **copy** (copies the response text; snackbar "Copied"), **bookmark** (toggle; filled when saved;
     listed in SC-86) and the **time** on the right (muted, local `hh:mm`). Shown on hover with a pointer, always on touch.
   - **Selection menu** (§25 T5, H-11, US-186): selecting text in a response shows a floating menu of three text actions, **Copy**, **Quote** and
-    **Ask about this**, each at least 44 dp tall. Quote inserts `> selected text` and a blank line at the caret **in the composer textarea itself**
+    **Ask about this**, each at least 44 dp tall. Quote inserts `> selected text` and a line break (no blank line, US-204) at the caret **in the composer textarea itself**
     (not an attachment chip) and focuses the box (`composer.insertQuote(text)`); Copy copies the selection (toast "Copied"); Ask about this opens the
     side question (SC-99) with the input starting `About “<selection>”: ` and the caret at its end, so the user types the question. All three clear
     the selection; the selection survives live updates of the transcript (the menu only follows it). No menu for a selection in the message box.
@@ -826,18 +826,51 @@ and the relation rows of §C.4 and §D.1 are superseded.
     height)** and collapses it again; a swap collapses it. Region name "Your message for this turn"; text button "Go to your message: …";
     chevron "Expand message" / "Collapse message". Rewound prompts never pin. In the tabletop the strip is in the upper half (24 dp clear
     of the fold); in the book it stays in the chat half. Cost per scroll event O(n) over the rendered prompts (windowed to 80 items).
-  - **Tables (OF4, lib `chat-20`)**: a GFM table is a real `<table>` in a block of: a 24 px bar (muted "5 columns, 4 rows" left, a **Copy table**
-    icon button right), the table (the **only** element that scrolls sideways, never the page or the transcript; focusable, named
-    "Table, 5 columns, 4 rows"), and, past the cap, **Show all N rows**. Header row bold with a 1 px muted bottom line; **clean lines**: only
-    horizontal 1 px rules between rows, no vertical rules, no zebra, no fill. Alignment comes from the delimiter row (`:---` left, `:---:`
-    centre, `---:` right with tabular numerals). Cells hold the inline Markdown subset (code, emphasis, links, paths, escaped `\|`); raw
-    HTML and remote images stay text, `javascript:` links are blocked. Cells are at least 4 rem and **at most 18 rem wide, longer text wraps**;
-    the table is as wide as its cells need (never narrower than the pane). **Copy table** opens a menu: **Copy as Markdown** (the GFM source with
-    its alignment row, `|` escaped) and **Copy as TSV** (plain text, one tab-separated line per row, tabs and line breaks in a cell become
-    a space); both copy **every row**, also the ones not shown; snackbar "Table copied as Markdown / TSV". **More than 50 body rows** (the cap
-    `tables.MAX_ROWS`): the first 50 render and "Show all 120 rows" reveals the rest (state kept per message). Exactly 50 rows has no button.
-    A ragged row is padded or cut to the header width; a header-only table renders its header. Seed: session "Try new router (fork)" (s13) ends
-    with four demo turns (§F.10).
+  - **Tables (OF4, lib `chat-20`; B3, DEC-170)**: a GFM table is a real `<table>` in a block of: a 24 px bar (muted "5 columns, 4 rows" left, a
+    **Copy table** icon button right), the table and, past the cap, **Show all N rows**. **Cells wrap first** (at least 6 characters wide); the table is
+    as wide as the pane and scrolls sideways (focusable, named "Table, 5 columns, 4 rows") only when those minimums do not fit; the page and the
+    transcript never do. **A column whose filled body cells are all numbers or amounts** (sign, currency mark or code, grouped digits, %, a size or time
+    unit) is **right-aligned with tabular numerals and never breaks**, also when the delimiter row says nothing; empty, `-`, dash and `n/a` cells are
+    ignored; dates and versions ("1.2.3") are not numbers; other columns follow the delimiter row. Header row bold with a 1 px muted bottom line;
+    **clean lines**: only horizontal 1 px rules between rows. Cells hold the inline Markdown subset (code, emphasis, links, paths, escaped `\|`); raw
+    HTML and remote images stay text, `javascript:` links are blocked. **Copy table** opens a menu: **Copy as Markdown** (the GFM source with its
+    alignment row, `|` escaped) and **Copy as TSV**; both copy **every row**; snackbar "Table copied as Markdown / TSV". **More than 50 body rows**
+    (`tables.MAX_ROWS`): the first 50 render and "Show all 120 rows" reveals the rest; more than 500 further rows come 500 at a time ("Show 500 more
+    rows"). A ragged row is padded or cut to the header width; a header-only table renders its header. Seed: session "Try new router (fork)" (s13)
+    ends with four demo turns (§F.10).
+  - **Reading replies (B3; DEC-168..DEC-173; libs `system-08`, `system-09`, `system-10`)**. All reply content is untrusted: nothing in it runs,
+    nothing is fetched and nothing is written to disk.
+    - **Code blocks** (US-198): a header that stays in view while the block scrolls (under the sticky prompt) with the **file name** from the fence
+      ("ts src/app.ts", "ts title=x.ts", "ts:src/app.ts"; a link when the file exists) or else the language ("text" when none), and three buttons
+      **Copy code**, **Wrap long lines** (on by default; kept per block), **Open in code viewer** (SC-103). More than **20 lines** fold behind **Show
+      more** / **Show less** (20 has none); an opened block grows 2,000 lines at a time. Monospace is never larger than the body text and never bold
+      (also inside headings and bold text). HTML, JavaScript, Go, Python, Bash, scripts and text are **source only**.
+    - **Inline code**: its own colour (VS Code textPreformat in the default look; a selected code theme's string colour, moved until it reads at 4.5:1)
+      on an 8 % tint, no underline, weight 400.
+    - **Local paths** (US-199): in inline code, plain text, code blocks and Markdown link targets, a path is a link **only when it exists** on the
+      session's computer (checked when the reply is drawn; offline or missing stays plain). Look: mono, **dotted** underline, path colour. A tap
+      checks again and opens the file (SC-31, a folder in Files), else snackbar "File not found on <computer>.". Nothing opens on render.
+    - **Web addresses**: **solid** underline, arrow, web colour; the real target is shown (`label (url)`, IDN as `xn--`). A tap opens the dialog
+      **"Open in browser?"** (mail: "Open in mail app?") with **Host**, **Address**, "Written as" when the text holds hidden characters (shown as
+      `<U+202E>`), a warning for an IDN host or a user name before the host; **Cancel** (focused) and **Open in browser**. `javascript:`, `data:`,
+      `file:` and other schemes are struck-through text "(…, link blocked)".
+    - **Long press, right click or Shift+F10** on a link: a menu **Open**, **Copy**, and for a path **Show in folder**.
+    - **Drawn formats** (US-201, US-202; detection shared with familiar-vscode, prose never guessed): a fence of **mermaid, drawio** (or `xml` with
+      draw.io content), **excalidraw** (or `json` with a scene), **svg, csv, tsv, math** is one box with **Preview | Source**, **Copy <noun> source** and
+      **Open <noun> full screen** (SC-100). Preview is the default; the choice is kept per block. States: "Drawing <noun>…", drawn, gated (Mermaid),
+      error ("Diagram error: …", "Table error: …", "Picture error: …", "Formula error: …"; Source is shown). Pictures pan and zoom inside the box as
+      Mermaid does; draw.io with several pages has a **Diagram page** picker; light and dark redraw. A draw.io or Excalidraw drawing past its budget
+      says "it is too large to draw". CSV and TSV are the table above with plain-text cells. No PDF, Office or HTML rendering in chat.
+    - **Math** (US-203): `$…$`, `\(…\)` inline and `$$…$$`, `\[…\]` blocks, drawn as MathML; money ("$5 and $10", "US$5"), code and `\$` stay text;
+      until loaded or on an error the TeX source shows. No links or raw attributes from a formula.
+    - **ANSI** (US-204) colours in command output and `ansi` blocks (16 theme colours readable at 4.5:1 on the code background; 256 and true colour mixed
+      toward the text; bold is the bright colour, never weight; other escape sequences are removed).
+    - **Alerts** (US-204): `> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION are a note block with icon and word; the marker alone or escaped stays a quote.
+      Quotes nest at most 32 levels (technical safeguard: deeper marks show as text).
+    - **Your own message** (US-204): lines that start with ">" are quote blocks, no blank line around them; Copy keeps ">".
+    - **Large item**: **Open** shows it in SC-103, paged (no "open on the computer").
+    - **Safety net** (DEC-173): the page policy allows no remote image, style, font, frame or connection and no inline script or handler; drawn SVG
+      loses scripts, handlers, outside references and links.
   - **App bar ⋮ menu (OF1, OF6, OF8)**: see the ⋮ menu bullet below; Bookmarks opens SC-86 for this session (with a one-tap switch to all sessions).
   - **Bookmark toast (OF5)**: bookmarking a response shows the snackbar **Saved to Bookmarks** with **View**, which opens SC-86 on this session. Removing
     a bookmark shows no snackbar.
@@ -972,9 +1005,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
       the message text in the composer; the original is untouched; the new session appears in the sidebar.
     - **Edit and resend** = Rewind + edit.
   - **Assistant text**: plain paragraphs, no avatar and no bubble (the per-turn cat avatar is removed), line-height 1.5,
-    inline code as chips; Markdown headings, lists, tables (R3 amendments: they scroll sideways inside themselves); raw HTML shown as text; remote image URLs
-    shown as text (US-021). Code blocks have **no header row**: a 10 px language label top-left and a copy icon top-right
-    overlay the code (brief §15 K7); highlighting uses `--fam-code-*`.
+    inline code as chips; Markdown headings, lists, tables (they wrap; DEC-170); raw HTML shown as text; remote image URLs
+    shown as text (US-021). Code blocks have the header of "Reading replies" (B3, replaces the brief §15 K7 overlay); highlighting uses `--fam-code-*`.
   - **Tool calls as a timeline** (brief §24 S1, S5; replaces K1): a group header of 28 dp that is a natural-language
     summary built from tool kinds in our words (read N files, edited N files, wrote N files, ran N commands, searched N
     times, fetched N pages, ran N agents, used N tools), e.g. "Read a file, ran 9 commands, used a tool ⌄", "Edited 2
@@ -1019,7 +1051,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   height. They replace the "Jump to latest" pill.
 - **Quote** (brief §24 S2): selecting text in any transcript block (agent text, code, tool output), or long-press on
   touch, shows the selection menu next to the selection (H-11): **Copy**, **Quote** (`format_quote`) and **Ask about this**. Quote inserts the
-  selection into the composer as a Markdown quote (`> line` per line, then a blank line) at the caret and focuses the composer
+  selection into the composer as a Markdown quote (`> line` per line, the caret on the next line, no blank line) on its own line and focuses the composer
   (`composer.insertQuote(text)`); Ask about this opens SC-99 with the quote in its input.
 - **"No approvals needed in this mode"** (H-13, US-187, DEC-157): a muted 13 sp line in the dock, above the composer, while the session's mode asks for
   nothing (Auto, Bypass permissions) and no card of the session waits; it goes when a card arrives or the mode changes. Modes that ask (Ask before edits,
@@ -1705,30 +1737,34 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   with the family or variant name and mode; picking announces "Code theme: <name>".
 - Layout: dialog at C / M / E / L.
 
-**SC-100 · Diagram viewer · Overlay · M1 · frontend (owner item 2026-12-22)**
-- A `mermaid` diagram full screen: opened by a tap or Enter on a block's preview (`Fam.ui.open('SC-100', {source, title?})`; not a route). Full screen at every
-  size, the content in one half beside a hinge like any overlay. Bar: title, **Zoom out**, **Zoom in**, **Fit to screen**, **Close** (four icon buttons, no
-  overflow). Body: the diagram redrawn from its source for the app's light or dark look, fitted, one box that takes pinch, Ctrl/Cmd + wheel, drag, and the
-  keys + - 0 and arrows (focus lands in the box). States: drawing "Drawing diagram…"; error "Diagram error: …" (one line). Esc closes.
+**SC-100 · Diagram viewer · Overlay · M1 · frontend (owner item 2026-12-22; B3)**
+- A drawn block full screen: a tap or Enter on a picture, or the box's full screen button (`Fam.ui.open('SC-100', {source, format?, title?})`; not a
+  route; format defaults to mermaid). Full screen at every size, the content in one half beside a hinge like any overlay. Bar: title (the format's
+  noun), and for a picture **Zoom out**, **Zoom in**, **Fit to screen**, then **Close**; a table or formula has **Close** only and scrolls. A picture
+  is redrawn from its source for the app's light or dark look, fitted, one box that takes pinch, Ctrl/Cmd + wheel, drag, and the keys + - 0 and arrows
+  (focus lands in the box). States: drawing "Drawing <noun>…"; error "<Noun> error: …" (one line). Esc closes.
 
-**Mermaid blocks (owner item 2026-12-22, shared with familiar-vscode contract 0.3)** — in chat messages and in the Markdown viewer's Preview.
-- A fenced ```` ```mermaid ```` block is a block with a header (switch **Preview | Source**, the same compact segmented control as the file viewers; **Copy**,
-  which copies the source, never the picture) and a body. The Source view is the ordinary highlighted code block, so the code theme applies.
+**SC-103 · Code viewer · Overlay · M1 · frontend (B3, DEC-169)**
+- A reply's code block, or a large item, full screen (`Fam.ui.open('SC-103', {title, text})` or `{title, bytes, preview}`; not a route). Bar: title
+  (file name, else language), **Copy all** (not for a large item), **Close**. Body: the app's code viewer (files-01 `code`): wrap, find, go to line,
+  paged lines. Nothing is written to disk. Esc closes.
+
+**Mermaid blocks (owner item 2026-12-22, shared with familiar-vscode contract 0.3; B3: the shared box of "Reading replies")** — in chat messages and in
+the Markdown viewer's Preview.
+- A fenced ```` ```mermaid ```` block is the box above (noun "diagram"). The Source view is the folded, highlighted code block, so the code theme applies.
 - **Default = Preview when the source parses.** A source that does not parse opens **Source** with one inline line above it, "Diagram error: <first line of
   the parser's message>" (at most 140 characters); Preview shows the same line instead of a picture.
 - **Gate:** more than **200 nodes**, or a source that took more than **500 ms** to draw before, shows "Large diagram (N nodes). The preview may be slow." and a
   **Show preview** button instead of drawing on its own (200 nodes is drawn). The first draw of an unknown source cannot be cancelled, so the 500 ms rule
   gates the next mounts of that source.
-- **Preview:** drawn locally, never fetched (the renderer is a vendored Mermaid 13.0.0 loaded once from the app folder, `securityLevel: strict`, SVG labels);
-  fitted to the width, 120-320 dp tall; **pinch, Ctrl/Cmd + wheel and, once zoomed, drag** act inside the box only (a plain wheel or a one-finger swipe at fit
-  size still scrolls the page; the box is not a scroller), zoom 1x-8x of fit, + - 0 keys; a tap or Enter opens SC-100. Light or dark follows the app and the
-  preview is drawn again when the app theme changes. The box is focusable with the name "Diagram, <type>. Press Enter to open it full screen, plus and minus
-  to zoom"; Source is the text alternative. States: drawing (spinner), preview, gated, error.
-- Library `files-18` (`Fam.lib.files.mermaid`), styles `css/lib/files-18.css`; chat renders it from `renderMarkdown`, the viewer from its fence parser.
-  Not in tool output or diff text. NOTICE.md 6 records the licence (MIT; the bundle's third-party notices travel with it). Cost: 2.6 MiB loaded on the first
-  diagram only (nothing loads for a page without one).
-- Acceptance: F-062-M1 (valid renders, no network, Source, Copy), M2 (invalid shows Source and one line; other languages untouched), M3 (gate incl. 200 / 250
-  boundary), M4 (zoom stays inside the box, viewer, dark redraw).
+- **Preview:** drawn locally, never fetched (the renderer is a vendored Mermaid 12.4.1 loaded once from the app folder, `securityLevel: strict`, SVG labels,
+  the drawn SVG cleaned); fitted to the width, 120-320 dp tall; **pinch, Ctrl/Cmd + wheel and, once zoomed, drag** act inside the box only (a plain wheel
+  or a one-finger swipe at fit size still scrolls the page; the box is not a scroller), zoom 1x-8x of fit, + - 0 keys; a tap or Enter opens SC-100. Light
+  or dark follows the app and the preview is drawn again when the app theme changes. The box is focusable with the name "Diagram, <type>. Press Enter to
+  open it full screen, plus and minus to zoom"; Source is the text alternative.
+- Libraries `files-18` (`Fam.lib.files.mermaid`) and `system-10`; chat renders it from `renderMarkdown`, the viewer from its fence parser. Not in tool
+  output or diff text. NOTICE.md 6 records the licence (MIT). Cost: 5.5 MiB loaded on the first diagram only.
+- Acceptance: F-062-M1..M4 and RD-12 (hostile diagrams).
 
 **SC-40 · Update available / What's new · Sh · M1 · proto-system**
 - Stories: US-073, US-075, US-076, US-077 (security release cannot be skipped), US-109 (M3).
