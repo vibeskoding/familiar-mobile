@@ -1,1 +1,44 @@
-/* Lib styles system-16, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-16: shell mode. The composer's Shell state (chat02-shell*) and the transcript's user-initiated shell row (fam-tx-shell*).
+   Tokens only. Code text follows the code-type rule (--fam-code-fs / --fam-code-lh, SPEC D.1) on both surfaces. */
+
+/* ---- Composer: the Shell bar above the field, the field in code type, the one-line notes ---- */
+.chat02-shellbar { display: flex; align-items: center; gap: var(--fam-space-2); padding-top: var(--fam-space-2); }
+.chat02-shellbar[hidden] { display: none; }
+.chat02-shellchip {
+  display: inline-flex; align-items: center; gap: var(--fam-space-1); min-height: 28px; padding: 0 var(--fam-space-2);
+  font: inherit; font-size: var(--fam-text-sm); font-weight: 600; color: var(--fam-fg);
+  background: var(--fam-code-bg, var(--fam-surface-2)); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm); cursor: pointer; position: relative;
+}
+.chat02-shellchip::after { content: ""; position: absolute; inset: -8px 0; }
+.chat02-shellchip:hover { background: var(--fam-surface-2); }
+.chat02-shellchip__sym { font-family: var(--fam-font-mono); color: var(--fam-accent); }
+.chat02-shellchip svg { width: 14px; height: 14px; color: var(--fam-fg-muted); }
+.chat02-shellbar__on { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+.chat02-box[data-shell="true"] { --chat02-ring: var(--fam-fg-muted); }
+.chat02-box[data-shell="true"]:focus-within { --chat02-ring: var(--fam-accent); }
+.chat02-field--shell {
+  --fam-ref-fs: var(--fam-text-lg);
+  --fam-ref-lh: var(--fam-leading);
+  --fam-code-fs: calc(var(--fam-ref-fs) * var(--fam-code-em));
+  --fam-code-lh: calc(var(--fam-ref-lh) * 0.78 / var(--fam-code-em));
+  font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh);
+  padding-inline: var(--fam-space-3); background: var(--fam-code-bg, var(--fam-surface-2)); border-radius: var(--fam-radius-sm);
+}
+.chat02-shellnote { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+.chat02-shellnote[hidden] { display: none; }
+.chat02-queue__item[data-shell="true"] .chat02-queue__text { font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); }
+
+/* ---- Transcript: a user-initiated shell row (not a tool call) ---- */
+.fam-tx-shell { display: flex; flex-direction: column; gap: var(--fam-space-1); min-width: 0; padding: var(--fam-space-2) var(--fam-space-3); background: var(--fam-code-bg, var(--fam-surface-2)); border: 1px solid var(--fam-border); border-inline-start: 3px solid var(--fam-accent); border-radius: var(--fam-radius-sm); }
+.fam-tx-shell__cmd { display: flex; align-items: baseline; gap: var(--fam-space-2); min-width: 0; font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); }
+.fam-tx-shell__sym { flex: none; color: var(--fam-accent); user-select: none; }
+.fam-tx-shell__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-weight: 600; }
+.fam-tx-shell .fam-tx-pre { padding: 0; background: transparent; }
+.fam-tx-shell__part { display: flex; flex-direction: column; gap: var(--fam-space-1); min-width: 0; }
+.fam-tx-shell__label { font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
+.fam-tx-shell__part[data-tone="err"] { padding-inline-start: var(--fam-space-2); border-inline-start: 2px solid var(--fam-danger); }
+.fam-tx-shell__part[data-tone="err"] .fam-tx-label, .fam-tx-shell__part[data-tone="err"] .fam-tx-shell__label { color: var(--fam-danger); }
+.fam-tx-shell__part[data-tone="err"] .fam-tx-pre { color: var(--fam-danger); }
+.fam-tx-shell__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1) var(--fam-space-3); font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
+.fam-tx-shell__status { font-weight: 600; }
+.fam-tx-shell[data-state="running"] .fam-tx-shell__status { color: var(--fam-fg-muted); }

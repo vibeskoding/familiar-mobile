@@ -227,7 +227,7 @@
   // 3 to 5 lines from the recent turns: the goal, the latest ask and reply, and what was touched. O(transcript).
   function summarize(sessionId) {
     const list = (Fam.store.get(pathOf(sessionId)) || []).filter((e) => !e.rewound);
-    const users = list.filter((e) => e.type === 'user');
+    const users = list.filter((e) => e.type === 'user' && !Fam.lib.system.shellMode.isRecord(e));
     const replies = list.filter((e) => e.type === 'assistant' && !e.error);
     const tools = list.filter((e) => e.type === 'tool');
     const files = Array.from(new Set(tools.map((t) => t.input && t.input.path).filter(Boolean))).slice(0, SUMMARY_FILES);

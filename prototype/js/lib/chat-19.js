@@ -17,6 +17,7 @@
  */
 (function (Fam) {
   'use strict';
+  const isShellRecord = (e) => Boolean(Fam.lib.system && Fam.lib.system.shellMode && Fam.lib.system.shellMode.isRecord(e)); // a shell command is not a prompt (system-16)
   Fam.lib = Fam.lib || {};
   Fam.lib.chat = Fam.lib.chat || {};
   const h = Fam.h;
@@ -112,7 +113,7 @@
       const line = o.scroller.getBoundingClientRect().top + inset();
       setExpanded(false);
       o.scroller.scrollBy({ top: li.getBoundingClientRect().top - line, behavior: o.behavior ? o.behavior() : 'auto' });
-      const entries = (Fam.store.get('transcripts.' + o.sessionId) || []).filter((e) => e.type === 'user');
+      const entries = (Fam.store.get('transcripts.' + o.sessionId) || []).filter((e) => e.type === 'user' && !isShellRecord(e));
       const index = entries.findIndex((e) => e.id === key);
       if (index >= 0) ctx.announce('Turn ' + (index + 1) + ' of ' + entries.length, 'polite');
       const target = li.querySelector(MESSAGE_ACTIONS);
