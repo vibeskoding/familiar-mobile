@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-162; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-163; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -83,7 +83,7 @@ heights 400 dp and the device default.
 **Rules:**
 - (a) Layout follows the window size class, never the device type (LS-01).
 - (b) No letterboxing, and no orientation or resizability lock (LS-02).
-- (c) Chat and forms are capped at 720 dp wide and bottom sheets at 640 dp, centred. Buttons are never full width (LS-03).
+- (c) Chat and forms are capped at 720 dp wide and bottom sheets at 640 dp, centred. Buttons are never full width and are as wide as their label plus padding (LS-03, DEC-163).
 - (d) Navigation: the Sessions list is a permanent 320 dp sidebar from 840 dp (collapsible to a 64 dp icon rail with Ctrl+B)
   and the home screen below 840 dp, where it opens as a modal drawer inside a session by an edge swipe. There is no
   bottom bar and no rail of destinations at any width or height; Computers and Settings sit in the list header or its ⋮
@@ -642,8 +642,8 @@ Out of scope: stopping a single agent, agent transcripts and background tasks (U
   tool count, elapsed time, tokens when the record has them, and a state dot; a tap opens the agents panel at that agent's
   drill-down (formerly Later, now in scope by DEC-78).
 - US-024.3 Given an unknown record type or field, then it draws no row and no exception occurs (corpus with 20
-  synthetic unknown shapes); a run of records that cannot be read is one muted row "{n} items not shown" (US-188; the
-  row "Unsupported item" is gone, DEC-159).
+  synthetic unknown shapes); a user or assistant record that cannot be read is one "Unsupported item" row (US-188,
+  DEC-159).
 - US-024.4 Given a `/cd` that moved the transcript, then the chat follows the new path from `agents --json` with no gap
   (the screen, the row "Now in {folder}" and the offline case are US-191).
 - US-024.5 Given the agents panel (SC-85, opened from the agents chip, the working line's › or the command menu row
@@ -3260,10 +3260,12 @@ Out of scope: showing bookkeeping in a debug view; changing how a failure is dra
 - US-188.1 Given a transcript, then only user, assistant and compaction-boundary records are drawn (with the tool, agent, thinking, diff and image rows that belong to them). Every other record type (titles, file snapshots,
   queue operations, API requests, cost state, hooks, modes, links, and any type a later CLI adds) draws **no row**, with or without a message field, and a sidechain record is never drawn (U: the 20 synthetic unknown shapes of
   US-024.3 give 0 rows and no exception; TN: a user record is never skipped for looking like bookkeeping).
-- US-188.2 Given a user or assistant record whose content cannot be read, then it is counted, and a run of such records is **one muted row "{n} items not shown"** ("1 item not shown" for one); skipped records between two of them
-  do not break the run, any drawn row does; the row has no action (C: runs of 1, 2 and 3, a run split by a drawn row gives two rows, no row for 0; TN: a failure row (US-157) is never hidden or counted).
-- US-188.3 Given the rule, then there is no "Unsupported item" row any more (it replaces US-024.3), and the rule is one function of the shared corpus, so both products draw the same rows from the same file (the corpus
-  proposal is TE-196; the prototype shows it in the session "Explore caching").
+- US-188.2 Given a user or assistant record whose content cannot be read, then it is **one muted "Unsupported item" row each**, never collapsed with its neighbours and never counted into a run; a run of skipped bookkeeping records
+  may stay collapsed (the prototype draws nothing for them) (C: three in a row give three rows, skipped records between them change nothing; TN: a failure row (US-157) is never hidden).
+- US-188.3 Given an assistant record, then its **first block** decides: text, thinking, redacted_thinking, tool_use, server_tool_use and mcp_tool_use are known; any other first-block type is "Unsupported item"; a record with no
+  block is skipped (U: each of the six, an image or document first, a known first block with an unknown second one, no block). A meta user record whose text is `[Image: source: <path>]` is not drawn.
+- US-188.4 Given the rule, then it is one function of the shared corpus, so both products draw the same rows from the same file (the corpus proposal is TE-196; the prototype shows it in the session "Explore caching"). These rules
+  are the ones familiar-vscode sent on 2026-12-22 (CONVERSATION_TYPES, assistantKind).
 - CAC: A11Y (the row is read as plain text), STATES, TEXT.
 
 ### US-189 Never show text the CLI injected, and keep what a tool result hid
@@ -3282,15 +3284,18 @@ Out of scope: editing or deleting a hidden block; HTML rendering of any of it (t
 M2 | M | VS Code parity H-04 (R-46, `fix/image-preview`, `fix/image-viewer`), DEC-160, DEC-150, P7 | SR-24 | US-025, US-103, US-117, TE-197 | U, C, I
 As the owner, I want a sent image shown as a small picture with its name and opened full screen with a tap, and an image I attach to show as a token in my text, so that I know which picture a sentence is about.
 Out of scope: editing images; pasting from the clipboard (the system photo picker is the way in, US-103).
+- US-190.0 Given a message with pictures, then it is **one user record** whose content is the image blocks first, then the text; the tokens `[Image #N]` mean picture N, numbered from 1 (the image blocks, else the trailing `@path`
+  lines in order); the bubble drops the trailing image `@path` lines and the `<pasted_content ...>` wrapper lines, and the transcript itself is unchanged; a meta user record `[Image: source: <path>]` is not drawn (U, C).
 - US-190.1 Given a sent message with the token `[Image #N]` whose image is known, then the bubble shows a tile above the text: a **56 dp thumbnail and the file name** (one line, ellipsis), at least 48 dp tall, one tile per
   number, in order of appearance; a token whose image is not known, or whose file is missing on the computer, draws **no tile** and stays in the text (C at 360 and 1,200 dp; TN: the missing one).
 - US-190.2 Given a tap on a tile, then the image opens full screen in the viewer of US-063 (the title is the file name; pinch zoom to 8× from US-117; Back closes it and returns to the same place); "Mention in chat" is not
   offered for it (C).
-- US-190.3 Given Attach photo in the composer, then the photo puts `[Image #N]` at the caret (N counts per session from 1 and is never reused, also after a removal) and a **chip with a 32 dp thumbnail** shows above the
+- US-190.3 Given Attach photo in the composer, then the photo puts `[Image #N]` at the caret (N counts in the draft from 1 and is not reused inside it, also after a removal) and a **chip with a 32 dp thumbnail** shows above the
   box with "[Image #N] name" and a 48 dp remove button that removes the chip and the token; deleting the token by hand drops the chip; a chip never exists without its token (C; U for the counting).
 - US-190.4 Given any number of images of any size (DEC-150), then none is refused and each gets its token; a huge image is decoded for its thumbnail in tiles, never whole (I: 12 images including 24 MiB; PSS within NFR-R1).
-- US-190.5 Given Send, then the message goes out with each token replaced by `@<absolute upload path>` of US-103.1 (the CLI's typed input does not read the token), and the bubble draws its tiles from the record the CLI wrote
-  (TE-197; how the CLI records an image mention is not verified, IS-12).
+- US-190.5 Given Send, then the tokens are renumbered 1.. by first appearance and the app **appends one trailing line per picture, `@path` or `@"path with space"`** (the upload path of US-103.1); the CLI reads the lines, the
+  bubble draws its tiles from the record (TE-197; U: renumbering, the quoting, a token with no image left alone). A message taken mid-turn is recorded by the CLI as `attachment` / `queued_command`; its shape with pictures is
+  **not verified** (IS-12).
 - CAC: A11Y (the tile and chip have names and the token is part of them), ADAPTIVE, COMPACT, STATES, TEXT.
 
 ### US-191 Follow the session when it is cleared or moved

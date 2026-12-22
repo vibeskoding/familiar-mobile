@@ -1,7 +1,7 @@
 # Familiar for Mobile: product definition
 
 - Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code
-  2.0, DEC-138..DEC-162; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
+  2.0, DEC-138..DEC-163; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
   UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status:
   plan.
 - UX source of truth: the interactive HTML prototype in `prototype/` (`SPEC.md` screens SC-01..SC-98 (SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged; DEC-138), `ACCEPTANCE.md`,

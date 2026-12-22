@@ -36,9 +36,9 @@
     wide: true,
     render(ctx) {
       const k = kit();
-      // A picture of the chat (US-190): param `chat` = "<sessionId>:<n>", never a project file; Mention in chat does not apply to it.
+      // A picture of the chat (US-190): param `chat` = "<sessionId>:<entryId>:<n>", never a project file; Mention in chat does not apply to it.
       const chat = ctx.params.chat ? ctx.params.chat.split(':') : null;
-      const file = chat ? Fam.lib.system.images.fileOf(chat[0], Number(chat[1])) : k.fileOf(ctx.params);
+      const file = chat ? Fam.lib.system.images.fileOf(chat[0], chat[1], Number(chat[2])) : k.fileOf(ctx.params);
       if (!file) { ctx.body.append(k.missing()); return; }
       const meta = k.metaOf(file);
       const width = meta.width || DEFAULT_SIDE;

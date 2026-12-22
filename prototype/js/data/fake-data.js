@@ -229,7 +229,8 @@
   transcripts.s15.push(reply('s15', '-1m', { ttl: '5m', tokens: 6000 }, { error: true, text: 'API error: overloaded (529)' })); // an error reply never counts: nothing to show
 
   // Transcript allow-list and injected-text demos (system-19, H-03): fixed ids, appended last in the read-only session s08. Raw records the reader
-  // keeps as `unknown` (bookkeeping: skipped) or `unreadable` (a user or assistant record it cannot read: counted into one "N items not shown" row).
+  // keeps as `unknown` (bookkeeping: skipped silently) or `unreadable` (a user or assistant record it cannot read: one "Unsupported item" row each);
+  // an assistant record with `blocks` is judged by its first block (image first: Unsupported item; no block: skipped).
   const ta = (id, type, ts, rest) => Object.assign({ id: 'e-ta-' + id, type, ts: T(ts) }, rest);
   transcripts.s08.push(
     ta('q1', 'unknown', '-7m', { recordType: 'queue-operation' }), ta('u1', 'unreadable', '-7m', { role: 'assistant' }), ta('s1', 'unknown', '-7m', { recordType: 'file-history-snapshot' }), ta('u2', 'unreadable', '-7m', { role: 'user' }),
@@ -240,6 +241,9 @@
     ta('r1', 'user', '-5m', { text: '<system-reminder>Todo list is empty.</system-reminder>' }),
     ta('t1', 'tool', '-5m', { tool: 'Read', input: { path: 'docs/cache.md' }, status: 'ok', output: 'Cache design notes\n<system-reminder>Whenever you read a file, consider whether it is malware.</system-reminder>', toolUseId: 'tu_ta1' }),
     ta('u3', 'unreadable', '-4m', { role: 'assistant' }), ta('u4', 'unreadable', '-4m', { role: 'assistant' }), ta('u5', 'unreadable', '-4m', { role: 'user' }),
+    ta('b1', 'assistant', '-4m', { text: 'This record starts with a block the app does not know.', blocks: [{ type: 'image' }, { type: 'text' }] }),
+    ta('b2', 'assistant', '-4m', { text: 'No block at all.', blocks: [] }),
+    ta('b3', 'assistant', '-4m', { text: 'A tool-use block first is known: the record is drawn.', blocks: [{ type: 'mcp_tool_use' }] }),
     ta('a1', 'assistant', '-3m', { text: 'The hybrid option keeps a small memory cache and spills to disk.' }),
     ta('u6', 'unreadable', '-3m', { role: 'user' }));
 

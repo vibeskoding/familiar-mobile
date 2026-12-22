@@ -11,30 +11,35 @@ const INSTALL = ['do', 'install the parity-b probe', () => { window.__pb = { tex
 
 module.exports = [
   // ---------------------------------------------------------------- H-03 allow-list
-  C('PB-01', A, 'H-03, US-188: runs of records the reader cannot draw become one muted row each ("2 items not shown", "3 items not shown", "1 item not shown"); bookkeeping records draw nothing (TP)', ['US-188'], ['SC-15'], 'N', [
+  C('PB-01', A, 'H-03, US-188: a user or assistant record that cannot be read is one "Unsupported item" row each, never collapsed; bookkeeping records and an assistant record with no block draw nothing; an assistant record whose first block is an image is unsupported (TP)', ['US-188'], ['SC-15'], 'N', [
     chat('Explore caching'),
-    ['see', '2 items not shown'], ['see', '3 items not shown'], ['see', '1 item not shown'],
-    ['assert', 'exactly three hidden rows, in order, each a muted system row with no button', () => { const r = Array.from(document.querySelectorAll('.fam-tx-hidden')); return (r.length === 3 && r.map((x) => x.innerText.trim()).join('|') === '2 items not shown|3 items not shown|1 item not shown' && r.every((x) => !x.querySelector('button'))) || r.map((x) => x.innerText).join('|'); }],
-    ['notsee', 'Unsupported item'], ['notsee', 'queue-operation'], ['notsee', 'file-history-snapshot']]),
-  C('PB-02', A, 'H-03, US-188 negative: the same transcript with the allow-list rule off would draw every record (the probe can fail); a session without such records shows no hidden row (TN)', ['US-188'], ['SC-15'], 'N', [
+    ['assert', 'seven Unsupported item rows (six unreadable records and one unknown first block), each a muted system row with no button, and no "items not shown" row', () => { const r = Array.from(document.querySelectorAll('.fam-tx-unknown')); return (r.length === 7 && r.every((x) => x.innerText.trim() === 'Unsupported item' && !x.querySelector('button')) && !/items? not shown/.test(document.body.innerText)) || r.length; }],
+    ['see', 'The hybrid option keeps a small memory cache and spills to disk.'], ['see', 'A tool-use block first is known: the record is drawn.'],
+    ['notsee', 'No block at all.'], ['notsee', 'This record starts with a block the app does not know.'], ['notsee', 'queue-operation'], ['notsee', 'file-history-snapshot']]),
+  C('PB-02', A, 'H-03, US-188 negative: bookkeeping never gets a row, a sidechain and an error are handled, the first block decides, and a long session with an unknown record shows no "Unsupported item" (TN); the pure rule is exact', ['US-188'], ['SC-15'], 'N', [
     chat('Fix flaky login test'),
-    ['assert', 'no hidden row in an ordinary session', () => document.querySelectorAll('.fam-tx-hidden').length === 0 || 'a hidden row appeared'],
-    ['assert', 'the pure rule: run, run broken by a drawn entry, a skipped record inside a run, a sidechain, an error that is never hidden, empty and null input', () => {
-      const t = Fam.lib.system.transcriptAllow; const u = (id) => ({ id, type: 'unreadable' }); const a = (id) => ({ id, type: 'assistant', text: 'x' });
-      const shape = (l) => t.project(l).map((e) => e.type + (e.count ? ':' + e.count : '')).join(',');
+    ['assert', 'no Unsupported item in an ordinary session', () => document.querySelectorAll('.fam-tx-unknown').length === 0 || 'a row appeared'],
+    ['assert', 'the pure rule: one row per unreadable record, skipped records between them change nothing, a sidechain, an error that is kept, unknown types, empty and null input', () => {
+      const t = Fam.lib.system.transcriptAllow; const u = (id) => ({ id, type: 'unreadable', role: 'user' }); const a = (id, blocks) => ({ id, type: 'assistant', text: 'x', blocks });
+      const shape = (l) => t.project(l).map((e) => e.type).join(',');
       const out = [
-        shape([u('1'), u('2'), a('3'), u('4')]) === 'hidden:2,assistant,hidden:1',
-        shape([u('1'), { id: 'q', type: 'queue-operation' }, u('2')]) === 'hidden:2',
-        shape([u('1'), { id: 'c', type: 'assistant', sidechain: true, text: 's' }, u('2')]) === 'hidden:2',
-        shape([{ id: 'e', type: 'error', text: 'API error' }, u('1')]) === 'error,hidden:1',
+        shape([u('1'), u('2'), a('3'), u('4')]) === 'unsupported,unsupported,assistant,unsupported',
+        shape([u('1'), { id: 'q', type: 'queue-operation' }, u('2')]) === 'unsupported,unsupported',
+        shape([u('1'), { id: 'c', type: 'assistant', sidechain: true, text: 's' }, u('2')]) === 'unsupported,unsupported',
+        shape([{ id: 'e', type: 'error', text: 'API error' }, u('1')]) === 'error,unsupported',
         shape([{ id: 'n', type: 'telemetry_note' }, { id: 'm', type: 'summary', message: { role: 'user' } }]) === '',
-        shape([]) === '', shape(null) === '', shape([null, undefined, u('1')]) === 'hidden:1',
-        t.hiddenText(1) === '1 item not shown', t.hiddenText(2) === '2 items not shown',
+        shape([]) === '', shape(null) === '', shape([null, undefined, u('1')]) === 'unsupported',
       ];
       return out.every(Boolean) || out.join();
     }],
+    ['assert', 'the first block decides: the six known types draw, any other type is unsupported, no block is skipped, a known first block with an unknown second one draws, no `blocks` field is already parsed', () => {
+      const t = Fam.lib.system.transcriptAllow; const one = (blocks) => t.project([{ id: 'a', type: 'assistant', text: 'x', blocks }]).map((e) => e.type).join();
+      const known = ['text', 'thinking', 'redacted_thinking', 'tool_use', 'server_tool_use', 'mcp_tool_use'].map((k) => one([{ type: k }]) === 'assistant');
+      const out = known.concat([one([{ type: 'image' }]) === 'unsupported', one([{ type: 'document' }, { type: 'text' }]) === 'unsupported', one([{ type: 'text' }, { type: 'image' }]) === 'assistant', one([]) === '', one(undefined) === 'assistant', one([null]) === 'unsupported']);
+      return out.every(Boolean) || out.join();
+    }],
     chat('Long investigation'), INSTALL,
-    ['assert', 'no "Unsupported item" row anywhere in the long session', () => !window.__pb.texts().some((x) => /Unsupported item/.test(x)) || 'drawn']]),
+    ['assert', 'no "Unsupported item" for the unknown record of the long session', () => !window.__pb.texts().some((x) => /Unsupported item/.test(x)) || 'drawn']]),
 
   // ---------------------------------------------------------------- H-03 injected text
   C('PB-03', A, 'H-03, US-189: injected text is never raw: a reminder is cut from the prompt, a slash command and its output and a task notification are one compact system line each (TP)', ['US-189'], ['SC-15'], 'N', [
@@ -71,43 +76,55 @@ module.exports = [
     ['assert', 'splitHidden leaves a result without a block untouched and returns every block', () => { const s = Fam.lib.system.transcriptAllow.splitHidden; const a = s('plain\n'); const b = s('a<system-reminder>1</system-reminder>b<system-reminder>2</system-reminder>'); return (a.text === 'plain\n' && a.notes.length === 0 && b.notes.length === 2 && b.text === 'ab' && s(null).text === '') || JSON.stringify([a, b]); }]]),
 
   // ---------------------------------------------------------------- H-04 images
-  C('PB-06', A, 'H-04, US-190: a sent message shows a 56 dp thumbnail and the file name for each known image; a tap opens the full-screen viewer with the name as title and Back closes it (TP)', ['US-190'], ['SC-15', 'SC-69'], 'N', [
+  C('PB-06', A, 'H-04, US-190: one user record with its pictures shows a 56 dp tile and the file name for each known picture, drops the trailing @path lines and the pasted-content wrapper lines, and a tap opens the viewer (TP)', ['US-190'], ['SC-15', 'SC-69'], 'N', [
     chat('Refactor parser'),
-    ['assert', 'two tiles of 56 dp thumbnails with their names, in order', () => { const t = Array.from(document.querySelectorAll('.fam-tx-imgtile')); const k = Fam.device.scale(); return (t.length === 2 && t.every((x) => Math.abs(x.querySelector('img').getBoundingClientRect().width / k - 56) < 0.6 && Math.abs(x.querySelector('img').getBoundingClientRect().height / k - 56) < 0.6) && t[0].innerText.trim() === 'Screenshot_2026-12-21-09-12.png' && t[1].innerText.trim() === 'IMG_0042.jpg') || t.map((x) => x.innerText).join('|'); }],
-    ['assert', 'a tile is at least 48 dp tall', () => { const k = Fam.device.scale(); return Array.from(document.querySelectorAll('.fam-tx-imgtile')).every((x) => x.getBoundingClientRect().height / k >= 47.5) || 'too short'; }],
+    ['assert', 'two tiles of 56 dp thumbnails with their names, in order, at least 48 dp tall', () => { const t = Array.from(document.querySelectorAll('.fam-tx-imgtile')); const k = Fam.device.scale(); return (t.length === 2 && t.every((x) => Math.abs(x.querySelector('img').getBoundingClientRect().width / k - 56) < 0.6 && x.getBoundingClientRect().height / k >= 47.5) && t[0].innerText.trim() === 'Screenshot_2026-12-21-09-12.png' && t[1].innerText.trim() === 'IMG_0042.jpg') || t.map((x) => x.innerText).join('|'); }],
+    ['see', 'Ignore [Image #3].'], ['see', 'expected: 3 modules'],
+    ['assert', 'no trailing @path line, no wrapper and no meta text in the page', () => !/familiar\/uploads|pasted_content|\[Image: source/.test(document.body.innerText) || 'shown'],
+    ['assert', 'the transcript itself is unchanged: the stored text still holds the lines and the wrapper, and the meta record is stored', () => { const l = Fam.store.get('transcripts.s07'); const e = l.find((x) => x.id === 'e-im-1'); return (/\n@\/home\/dev\/\.cache\/familiar\/uploads\/IMG_0042\.jpg\n/.test(e.text) && /pasted_content/.test(e.text) && l.some((x) => /\[Image: source/.test(x.text))) || 'changed'; }],
     ['tap', 'Open image IMG_0042.jpg, [Image #2]'],
-    ['assert', 'the viewer shows that image: title and size line', (Fam, a, X) => (X.sees('IMG_0042.jpg') && !!document.querySelector('.fv-image .fv-img-stage')) || 'no viewer'],
-    ['assert', 'Mention in chat is not offered for a chat image', (Fam, a, X) => { const m = X.find('More actions'); return !!m || 'no menu'; }],
+    ['assert', 'the viewer shows that picture', (Fam, a, X) => (X.sees('IMG_0042.jpg') && !!document.querySelector('.fv-image .fv-img-stage')) || 'no viewer'],
     ['press', 'Escape']]),
-  C('PB-07', A, 'H-04, US-190 negative: a token whose file is missing draws no tile and the text keeps it; the same token with its image known draws one (TN, TP)', ['US-190'], ['SC-15'], 'N', [
+  C('PB-07', A, 'H-04, US-190 negative: a missing picture draws no tile and its token stays; a meta [Image: source: ...] record is not drawn but a message that only quotes it is (TN, TP); the bubble rules are exact', ['US-190'], ['SC-15'], 'N', [
     chat('Refactor parser'),
-    ['see', 'Ignore [Image #3].'],
-    ['assert', 'no tile for old-mockup.png', () => !Array.from(document.querySelectorAll('.fam-tx-imgtile')).some((x) => /old-mockup/.test(x.innerText)) || 'drawn'],
-    ['do', 'the file is back', (Fam) => { Fam.store.set('ui.images.s07', Fam.store.get('ui.images.s07').map((i) => (i.n === 3 ? Object.assign({}, i, { missing: false }) : i))); Fam.store.patchById('transcripts.s07', 'e-im-1', { send: 'sent' }); }], ['adv', 200],
+    ['assert', 'no tile for old mockup.png, and the meta record has no bubble', () => !Array.from(document.querySelectorAll('.fam-tx-imgtile')).some((x) => /old mockup/.test(x.innerText)) && !document.querySelector('[data-key="e-im-2"]') || 'drawn'],
+    ['do', 'the file is back (the record gets a new object)', (Fam) => { Fam.store.update('transcripts.s07', (l) => l.map((e) => (e.id === 'e-im-1' ? Object.assign({}, e, { images: e.images.map((i) => Object.assign({}, i, { missing: false })) }) : e))); }], ['adv', 200],
     ['assert', 'now three tiles', () => document.querySelectorAll('.fam-tx-imgtile').length === 3 || document.querySelectorAll('.fam-tx-imgtile').length],
-    ['assert', 'pure rules: tokens in order with duplicates, one tile per number, unknown numbers and removed images give no tile', () => {
-      const I = Fam.lib.system.images; Fam.store.set('ui.images.pb', [{ n: 1, name: 'a.png', removed: false, missing: false }, { n: 2, name: 'b.png', removed: true, missing: false }, { n: 3, name: 'c.png', removed: false, missing: true }]);
-      const names = (t) => I.tiles('pb', t).map((i) => i.name).join();
-      const ok = [I.numbersIn('[Image #2] x [Image #10] [Image #2] [Image # 4] [image #5]').join() === '2,10,2', names('[Image #1] [Image #1] [Image #2] [Image #3] [Image #9]') === 'a.png', I.numbersIn('').length === 0, I.numbersIn(null).length === 0, I.tokenOf(7) === '[Image #7]'];
+    ['do', 'a user message that only mentions the meta form', (Fam) => { Fam.lib.chat.turns.append('s07', { id: 'pb-meta', type: 'user', text: 'What does [Image: source: x.png] mean?', send: 'sent' }); }], ['adv', 200],
+    ['see', 'What does [Image: source: x.png] mean?'],
+    ['assert', 'parse: trailing image lines only, quoted path, non-image line kept, wrapper lines dropped, blocks first, no token shows every picture, repeated token one tile', () => {
+      const I = Fam.lib.system.images; const names = (e) => I.tiles(e).map((p) => p.name).join();
+      const a = I.parse({ text: 'x [Image #1]\n@src/a.ts\n@/up/a.png\n@"/up/b c.jpg"' });
+      const b = I.parse({ text: '<pasted_content id="1">\nkeep me\n</pasted_content>\nrest' });
+      const ok = [a.text === 'x [Image #1]\n@src/a.ts', a.pictures.length === 2 && a.pictures[1].name === 'b c.jpg', b.text === 'keep me\nrest',
+        names({ text: 'no token\n@/up/a.png\n@/up/b.png' }) === 'a.png,b.png', names({ text: '[Image #1] [Image #1]\n@/up/a.png' }) === 'a.png',
+        names({ text: '[Image #2]', images: [{ name: 'one.png' }, { name: 'two.png' }] }) === 'two.png', names({ text: '[Image #9]\n@/up/a.png' }) === '',
+        I.parse({ text: null }).text === '', I.parse({}).pictures.length === 0, I.numbersIn('[Image #2] x [Image #10] [Image # 4] [image #5]').join() === '2,10'];
       return ok.every(Boolean) || ok.join();
-    }]]),
-  C('PB-08', A, 'H-04, US-190: Attach photo puts [Image #N] in the box and a chip with a thumbnail; the chip x removes the token; sending turns the chip into a tile in the bubble; a number is never reused (TP)', ['US-190'], ['SC-15', 'SC-72'], 'N', [
+    }],
+    ['assert', 'isImageSourceMeta is exact', () => { const t = Fam.lib.system.transcriptAllow; return (t.isImageSourceMeta({ type: 'user', text: '[Image: source: /a/b.png]' }) && !t.isImageSourceMeta({ type: 'user', text: 'see [Image: source: /a/b.png]' }) && !t.isImageSourceMeta({ type: 'assistant', text: '[Image: source: /a/b.png]' }) && !t.isImageSourceMeta({ type: 'user' })) || 'wrong'; }]]),
+  C('PB-08', A, 'H-04, US-190: Attach photo puts [Image #N] in the box with a thumbnail chip, the chip x removes the token; on send the text ends with one @path line per picture, renumbered from 1, the bubble shows the tile and no @path line (TP)', ['US-190'], ['SC-15', 'SC-72'], 'N', [
     chat('Update README badges'),
     ['tap', 'Add to message'], ['tap', 'Attach photo'], ['tap', 'IMG_0042.jpg'], ['adv', 4200],
     ['assert', 'the box holds the token and one chip with a 32 dp thumbnail', (Fam, a, X) => { const f = X.find('field:Message'); const c = document.querySelectorAll('.chat02-imgchip'); const k = Fam.device.scale(); return (f.value.indexOf('[Image #1]') === 0 && c.length === 1 && Math.abs(c[0].querySelector('img').getBoundingClientRect().width / k - 32) < 0.6) || f.value + ' ' + c.length; }],
     ['tap', 'Remove [Image #1]'],
     ['assert', 'the token and the chip are gone', (Fam, a, X) => (X.find('field:Message').value.indexOf('[Image') < 0 && document.querySelectorAll('.chat02-imgchip').length === 0) || X.find('field:Message').value],
     ['tap', 'Add to message'], ['tap', 'Attach photo'], ['tap', 'IMG_0042.jpg'], ['adv', 4200],
-    ['assert', 'the next image is number 2, never 1 again', (Fam, a, X) => X.find('field:Message').value.indexOf('[Image #2]') === 0 || X.find('field:Message').value],
+    ['assert', 'inside one draft a number is never reused: the next image is number 2', (Fam, a, X) => X.find('field:Message').value.indexOf('[Image #2]') === 0 || X.find('field:Message').value],
     ['type', 'field:Message', '[Image #2] what is wrong here?'], ['tap', 'Send'], ['adv', 900],
-    ['assert', 'the bubble has one tile for IMG_0042.jpg and the chip row is empty', () => { const t = Array.from(document.querySelectorAll('.fam-tx-imgtile')); return (t.length === 1 && t[0].innerText.trim() === 'IMG_0042.jpg' && document.querySelectorAll('.chat02-imgchip').length === 0) || t.length; }]]),
-  C('PB-09', A, 'H-04, US-190 negative: deleting the token by hand drops its chip; a chip never exists without its token; there is no cap on the number or the size of images (TN, DEC-150)', ['US-190'], ['SC-15', 'SC-72'], 'N', [
+    ['assert', 'the stored record: tokens renumbered from 1 and one trailing @path line; the bubble shows one tile and no @path line; the chip row is empty', () => { const e = Fam.store.get('transcripts.s05').filter((x) => x.type === 'user').pop(); const t = Array.from(document.querySelectorAll('.fam-tx-imgtile')).pop(); return (e.text === '[Image #1] what is wrong here?\n@/home/dev/.cache/familiar/uploads/IMG_0042.jpg' && !!t && t.innerText.trim() === 'IMG_0042.jpg' && !/familiar\/uploads/.test(document.body.innerText) && document.querySelectorAll('.chat02-imgchip').length === 0) || JSON.stringify(e.text); }]]),
+  C('PB-09', A, 'H-04, US-190 negative: deleting the token by hand drops its chip; compose renumbers by first appearance, quotes a path with a space and leaves an unattached token alone; there is no cap on the number or the size of images (TN, DEC-150)', ['US-190'], ['SC-15', 'SC-72'], 'N', [
     chat('Fix flaky login test'),
-    ['do', 'attach twelve images, the largest 24 MiB', (Fam) => { const I = Fam.lib.system.images; const box = document.querySelector('[data-screen="SC-15"] textarea') || document.querySelector('textarea'); let text = ''; for (let i = 0; i < 12; i += 1) { text += I.attach('s01', { name: 'p' + i + '.png', bytes: i === 11 ? 24 * 1048576 : 1024, width: 100, height: 100 }).token + ' '; } Fam.store.set('ui.drafts.s01', text); }], ['adv', 100],
-    ['assert', 'all twelve are pending in the lib (the draft is the source of truth)', () => Fam.lib.system.images.pending('s01', Fam.store.get('ui.drafts.s01')).length === 12 || 'fewer'],
+    ['do', 'attach twelve images, the largest 24 MiB', (Fam) => { const I = Fam.lib.system.images; let text = ''; for (let i = 0; i < 12; i += 1) { text += I.attach('s01', { name: 'p' + i + '.png', path: '/up/p' + i + '.png', bytes: i === 11 ? 24 * 1048576 : 1024, width: 100, height: 100 }).token + ' '; } Fam.store.set('ui.drafts.s01', text); }], ['adv', 100],
+    ['assert', 'all twelve are pending', () => Fam.lib.system.images.pending('s01', Fam.store.get('ui.drafts.s01')).length === 12 || 'fewer'],
     ['do', 'a token is deleted by hand', (Fam) => { Fam.store.set('ui.drafts.s01', Fam.store.get('ui.drafts.s01').replace('[Image #3] ', '')); }],
     ['assert', 'eleven remain and #3 is not among them', () => { const p = Fam.lib.system.images.pending('s01', Fam.store.get('ui.drafts.s01')); return (p.length === 11 && !p.some((i) => i.n === 3)) || p.length; }],
-    ['assert', 'markSent keeps only the images whose token is in the sent text', () => { const I = Fam.lib.system.images; I.markSent('s01', '[Image #1] [Image #12]'); const l = Fam.store.get('ui.images.s01'); return (l.filter((i) => i.sent).length === 2 && l.filter((i) => i.removed).length === 10) || JSON.stringify(l.map((i) => i.n + (i.sent ? 's' : '') + (i.removed ? 'r' : ''))); }]]),
+    ['assert', 'compose: renumbered by first appearance, one line per picture (space quoted), a token with no image stays, the draft list is emptied', () => {
+      const I = Fam.lib.system.images; Fam.store.set('ui.images.pbc', []);
+      I.attach('pbc', { name: 'a b.png', path: '/up/a b.png' }); I.attach('pbc', { name: 'c.png', path: '/up/c.png' });
+      const out = I.compose('pbc', 'see [Image #2] then [Image #1] and [Image #7]\n@src/x.ts');
+      return (out === 'see [Image #1] then [Image #2] and [Image #7]\n@src/x.ts\n@/up/c.png\n@"/up/a b.png"' && Fam.store.get('ui.images.pbc').length === 0 && I.compose('pbc', 'no pictures') === 'no pictures') || JSON.stringify(out);
+    }]]),
 
   // ---------------------------------------------------------------- H-05 follow /clear and /cd
   C('PB-10', A, 'H-05, US-191: when the computer runs /clear the open screen stays, shows one muted row "Moved to the new session", gets a new CLI session id, and the draft in the box is kept (TP)', ['US-191'], ['SC-15'], 'N', [
@@ -165,3 +182,4 @@ module.exports = [
     ['do', 'a message with a quoted mention arrives', (Fam) => { Fam.lib.chat.turns.append('s01', { id: 'pb-q', type: 'user', text: 'Look at @"my docs/a b.txt" and @src/login.test.ts', send: 'sent' }); }], ['adv', 300],
     ['assert', 'two path buttons, the first with the whole name', () => { const b = Array.from(document.querySelectorAll('[data-key="pb-q"] .fam-tx-path')); return (b.length === 2 && /my docs\/a b\.txt/.test(b[0].getAttribute('aria-label')) && /src\/login\.test\.ts/.test(b[1].getAttribute('aria-label'))) || b.map((x) => x.getAttribute('aria-label')).join('|'); }]]),
 ];
+

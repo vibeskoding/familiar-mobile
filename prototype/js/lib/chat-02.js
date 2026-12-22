@@ -896,8 +896,7 @@
         openSideQuestion(side.question);
         return;
       }
-      const text = withAttachments(messageText());
-      images().markSent(sessionId, text);
+      const text = images().compose(sessionId, withAttachments(messageText()));
       field.value = '';
       Fam.store.set(paths.context, []);
       commitField();

@@ -1,6 +1,6 @@
 # Familiar for Mobile: milestones
 
-- Owner: `plan-tl` (tech lead; dates computed by `tools/sizes.py`, story placement from `plan-pm`). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-162; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan. This file replaces `03-mvp.md`.
+- Owner: `plan-tl` (tech lead; dates computed by `tools/sizes.py`, story placement from `plan-pm`). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-163; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan. This file replaces `03-mvp.md`.
 - The HTML prototype is **done** (GitHub PR #2, branch `prototype/v1`; DEC-100). It is the UX source of truth for every
   screen below; no milestone schedules prototype work. Where a SPEC milestone tag differs from this file, this file wins.
 - Epic IDs come from `04-epics.md` (plan-tl); story IDs from `05-stories.md`; DEC and OB IDs from

@@ -1,17 +1,18 @@
 (function (Fam) {
   'use strict';
   /*
-   * system-19: the transcript allow-list and injected text (parity batch B, H-03, US-188, US-189, DEC-159). Exposes Fam.lib.system.transcriptAllow.
-   * The prototype's store holds entries that are already parsed; this lib is the rule that decides which of them are drawn, so the real reader
-   * (a shared corpus function, proposal in docs/plan/06-spikes-raid.md, TE-196) can be checked against the same cases.
+   * system-19: the transcript allow-list and injected text (parity batch B, H-03, US-188, US-189, DEC-159; aligned with familiar-vscode on 2026-12-22).
+   * Exposes Fam.lib.system.transcriptAllow. The prototype's store holds entries that are already parsed; this lib is the rule that decides which of them are
+   * drawn, so the real reader (a shared corpus function, proposal TE-196) can be checked against the same cases.
    *
    *   project(entries) -> entries to draw (pure, O(n) time, O(n) space)
-   *     - Drawn types only: DRAWN (user, assistant, error, tool, subagent, diff, image, system, compaction, steps, thinking, card, workflow, large).
-   *       Every other type is bookkeeping (titles, snapshots, queue operations, API requests, cost state, hooks, modes, links, and any type a later CLI
-   *       adds) and draws nothing, with or without a message. A sidechain entry is never drawn.
-   *     - `unreadable` (a user or assistant record whose content cannot be read) is counted: a run of them becomes ONE {type:'hidden', count} row
-   *       "{n} items not shown". Skipped bookkeeping between two of them does not break the run; any drawn entry does.
-   *     - A failure (`error`) is never hidden.
+   *     - Drawn types only: DRAWN (user, assistant, error, tool, subagent, diff, image, system, compaction, steps, thinking, card, workflow, large, unsupported).
+   *       Only user, assistant and system (the compaction boundary) RECORDS are drawn; every other record type (titles, snapshots, queue operations, API
+   *       requests, cost state, hooks, modes, links, and any type a later CLI adds) is skipped silently, with or without a message. A sidechain is never drawn.
+   *     - A user or assistant record whose content cannot be read (`unreadable`) is ONE row "Unsupported item" each; it never collapses with its neighbours.
+   *     - An assistant record with `blocks` is judged by its FIRST block: text, thinking, redacted_thinking, tool_use, server_tool_use and mcp_tool_use are
+   *       known; any other first-block type is "Unsupported item"; no block at all is skipped. (An entry without `blocks` is already parsed: drawn.)
+   *     - A meta user record whose text is `[Image: source: <path>]` (a picture pasted in the CLI terminal) is not drawn.
    *     - Injected text in a user entry is cleaned (cleanPrompt): the entry keeps its id and the cleaned text; each injected block that carries
    *       meaning becomes one compact system line before it (id `<id>:n<i>`); an entry that holds nothing else is dropped.
    *   cleanPrompt(text) -> {text, notes: string[], changed}
@@ -19,14 +20,16 @@
    *     when longer); system reminder, local command caveat and editor context blocks are cut out of the prompt.
    *   splitHidden(text) -> {text, notes: string[]}   for a tool result: hidden-tag blocks are NEVER deleted, they are taken out of the output
    *     and returned whole so the row can show them collapsed as "System note".
-   *   hiddenText(count) -> "3 items not shown" | "1 item not shown"
+   *   firstBlockKnown(blocks) -> 'known' | 'unsupported' | 'none'; isImageSourceMeta(entry) -> boolean
    * Untrusted text: nothing here parses HTML; the tags are matched by a fixed closed list and the rest stays plain text.
    * Complexity: every function is one linear pass over its input (regular expressions on a closed tag list, no backtracking across tags).
    */
   Fam.lib = Fam.lib || {};
   Fam.lib.system = Fam.lib.system || {};
 
-  const DRAWN = new Set(['user', 'assistant', 'error', 'tool', 'subagent', 'diff', 'image', 'system', 'compaction', 'steps', 'thinking', 'card', 'workflow', 'large']);
+  const DRAWN = new Set(['user', 'assistant', 'error', 'tool', 'subagent', 'diff', 'image', 'system', 'compaction', 'steps', 'thinking', 'card', 'workflow', 'large', 'unsupported']);
+  const KNOWN_FIRST_BLOCKS = new Set(['text', 'thinking', 'redacted_thinking', 'tool_use', 'server_tool_use', 'mcp_tool_use']);
+  const IMAGE_SOURCE_RE = /^\[Image: source: [^\]]+\]$/;
   const CUT_TAGS = ['system-reminder', 'local-command-caveat', 'ide_opened_file', 'ide_selection', 'ide_diagnostics'];
   const HIDDEN_TAGS = ['system-reminder', 'local-command-caveat'];
   const NOTE_LINE_CHARS = 160;
@@ -79,7 +82,13 @@
     return { text: notes.length ? text.trim() : text, notes };
   }
 
-  const hiddenText = (count) => count + (count === 1 ? ' item' : ' items') + ' not shown';
+  function firstBlockKnown(blocks) {
+    if (!Array.isArray(blocks) || !blocks.length) return 'none';
+    const first = blocks[0];
+    return first && KNOWN_FIRST_BLOCKS.has(first.type) ? 'known' : 'unsupported';
+  }
+
+  const isImageSourceMeta = (entry) => entry.type === 'user' && IMAGE_SOURCE_RE.test(String(entry.text === undefined || entry.text === null ? '' : entry.text).trim());
 
   function userParts(entry) {
     const c = cleanPrompt(entry.text);
@@ -91,23 +100,21 @@
 
   function project(entries) {
     const out = [];
-    let run = null;
-    const flush = () => { if (run) { out.push({ id: 'hid:' + run.firstId, type: 'hidden', ts: run.ts, count: run.count }); run = null; } };
     (entries || []).forEach((entry) => {
       if (!entry || entry.sidechain) return;
-      if (entry.type === 'unreadable') {
-        if (!run) run = { firstId: entry.id, ts: entry.ts, count: 0 };
-        run.count += 1;
-        return;
-      }
+      if (entry.type === 'unreadable') { out.push({ id: entry.id, type: 'unsupported', ts: entry.ts, role: entry.role }); return; }
       if (!DRAWN.has(entry.type)) return;
-      flush();
+      if (entry.type === 'assistant' && entry.blocks !== undefined) {
+        const kind = firstBlockKnown(entry.blocks);
+        if (kind === 'none') return;
+        if (kind === 'unsupported') { out.push({ id: entry.id, type: 'unsupported', ts: entry.ts, role: 'assistant' }); return; }
+      }
+      if (isImageSourceMeta(entry)) return;
       if (entry.type === 'user') userParts(entry).forEach((e) => out.push(e));
       else out.push(entry);
     });
-    flush();
     return out;
   }
 
-  Fam.lib.system.transcriptAllow = { project, cleanPrompt, splitHidden, hiddenText, DRAWN, HIDDEN_TAGS };
+  Fam.lib.system.transcriptAllow = { project, cleanPrompt, splitHidden, firstBlockKnown, isImageSourceMeta, DRAWN, HIDDEN_TAGS, KNOWN_FIRST_BLOCKS };
 }(window.Fam = window.Fam || {}));

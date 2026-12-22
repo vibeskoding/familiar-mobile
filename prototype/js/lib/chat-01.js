@@ -22,7 +22,7 @@
  *       openFile({path, line, sessionId, source}),   // file path tap or diff file-name tap -> SC-31 at the line
  *                                                    //   source: 'path' | 'diff' | 'tool'
  *       openImage(entry),                            // image thumbnail tap -> SC-69
- *       openChatImage({sessionId, n}),               // a sent bubble's image tile -> SC-69 (US-190)
+ *       openChatImage({sessionId, entryId, n}),               // a sent bubble's image tile -> SC-69 (US-190)
  *       openLink(url),                               // already validated http(s)/mailto URL
  *       openSession(sessionId),                      // "Rewound" row link
  *       openLarge(entry),                            // "Open" on a large item
@@ -927,7 +927,7 @@
   // ===== Environment, defaults, small DOM helpers ===============================================================
   const FILE_ROUTE_QUERY = '?mode=preview';
   const COPIED_ANNOUNCE = 'Copied';
-  const SYSTEM_ICON = { moved: 'sync', cd: 'folder', note: 'info', hidden: 'eye-closed', info: 'info', attached: 'device-mobile', stopped: 'circle-slash', rewound: 'history', 'folder-added': 'new-folder' };
+  const SYSTEM_ICON = { moved: 'sync', cd: 'folder', note: 'info', info: 'info', attached: 'device-mobile', stopped: 'circle-slash', rewound: 'history', 'folder-added': 'new-folder' };
   const SEND_STATES = {
     sending: { icon: 'loading~spin', text: 'Sending' },
     queued: { icon: 'watch', text: 'Queued' },
@@ -1351,14 +1351,14 @@
     ? h('div', { class: 'fam-tx-chips' }, entry.attachments.map((a, i) => h('span', { class: 'fam-tx-chip' }, Fam.icons.file(str(a.name || 'image.png'), { size: CHIP_ICON_SIZE }), Fam.text.safe(str(a.label || a.name || 'Image ' + (i + 1))))))
     : null);
 
-  // H-04 (US-190): a sent image is a 56 dp thumbnail and its file name; a tap opens the viewer. A token without a known image draws nothing.
+  // H-04 (US-190): a sent image is a 56 dp thumbnail and its file name; a tap opens the viewer. A token without a known picture draws nothing.
   function imageTiles(entry, env) {
     const images = Fam.lib.system && Fam.lib.system.images;
-    const items = images ? images.tiles(env.sessionId, entry.text) : [];
+    const items = images ? images.tiles(entry) : [];
     if (!items.length) return null;
     return h('div', { class: 'fam-tx-imgtiles' }, items.map((item) => h('button', {
       type: 'button', class: 'fam-tx-imgtile', aria: { label: 'Open image ' + Fam.text.safe(item.name) + ', ' + images.tokenOf(item.n) },
-      on: { click: () => env.handlers.openChatImage({ sessionId: env.sessionId, n: item.n }) },
+      on: { click: () => env.handlers.openChatImage({ sessionId: env.sessionId, entryId: entry.id, n: item.n }) },
     }, h('img', { class: 'fam-tx-imgtile__thumb', src: images.thumbSrc(item), alt: '', width: 56, height: 56 }),
     h('span', { class: 'fam-tx-imgtile__name' }, Fam.text.safe(item.name)))));
   }
@@ -1370,7 +1370,7 @@
       type: 'button', class: 'fam-tx-undo', aria: { label: 'Message actions', haspopup: 'menu' },
       on: { click: (ev) => env.handlers.messageMenu(entry, ev.currentTarget) },
     }, Fam.icon('discard'));
-    const bubble = h('div', { class: 'fam-tx-bubble' }, sr('You: '), attachmentChips(entry), imageTiles(entry, env), mentionNodes(str(entry.text), env));
+    const bubble = h('div', { class: 'fam-tx-bubble' }, sr('You: '), attachmentChips(entry), imageTiles(entry, env), mentionNodes(Fam.lib.system.images.parse(entry).text, env));
     const meta = h('div', { class: 'fam-tx-meta' },
       entry.rewound ? h('span', { class: 'fam-tx-tag' }, Fam.icon('history'), 'Rewound') : null,
       entry.fromComputer ? h('span', { class: 'fam-tx-tag' }, Fam.icon('remote'), 'from computer') : null,
@@ -1689,9 +1689,8 @@
     });
   }
 
-  // H-03 (US-188): a run of records that cannot be drawn is one muted row, never one row per record.
-  const renderHidden = (entry) => h('div', { class: 'fam-tx-system fam-tx-hidden', dataset: { kind: 'hidden' } }, Fam.icon(SYSTEM_ICON.hidden),
-    h('span', null, Fam.lib.system.transcriptAllow.hiddenText(entry.count)));
+  // H-03 (US-188): a user or assistant record that cannot be read is one "Unsupported item" row (never collapsed with its neighbours).
+  const renderUnsupported = () => h('div', { class: 'fam-tx-system fam-tx-unknown', dataset: { kind: 'unsupported' } }, Fam.icon('question'), h('span', null, 'Unsupported item'));
 
   const renderUnknown = (entry) => h('div', { class: 'fam-tx-system fam-tx-unknown' }, Fam.icon('question'),
     h('span', null, 'Unsupported item: ' + Fam.text.safe(Fam.text.truncate(str(entry.recordType || entry.rawType || entry.type), UNKNOWN_TYPE_MAX_CHARS))));
@@ -1758,7 +1757,7 @@
       case 'large': return renderLarge(entry, env);
       case 'card': return renderCardSlot(entry, env);
       case 'workflow': return renderWorkflow(entry, env);
-      case 'hidden': return renderHidden(entry);
+      case 'unsupported': return renderUnsupported();
       default: return renderUnknown(entry);
     }
   }
