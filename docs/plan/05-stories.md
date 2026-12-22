@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-151; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-154; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -3063,6 +3063,107 @@ Out of scope: floating bars on any other screen; blurring what lies under a bar;
   banner line) in one container over the transcript, the dock unchanged (C: a hit test per strip; the node count grows by 1).
 - CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
 
+### US-177 Read the decision digest from the transcript
+M2 | M | Owner request 2026-12-22 (via familiar-vscode), P7, DEC-152, DEC-154 | — | US-022, US-176, TE-188, TE-189, SPK-54 | U, I
+As the owner, I want the questions and decisions in an agent's reply drawn as rows instead of a block of JSON, so that I see
+at once what the agent asks me and what it decided for me, without reading code.
+Out of scope: answering a row (US-178), the chip and the sheet (US-180), a notification or a sidebar count for waiting items, multi-select
+questions (a later version of the format), a `resolved` item kind.
+- US-177.1 Given an assistant reply of the main thread that holds one fenced block tagged exactly `familiar-digest` with `{"v":1,"items":[...]}`
+  (questions with `id`, `text` and options; decisions with `n`, `text`, `choice`, `evidence`, `undoable`), when the chat shows it, then the block is replaced by a card
+  (header "Decisions" with a summary and **Open all**, one row per item) and the text before and after it stays; the fence is not shown as code.
+- US-177.2 Given a block that is not readable (`v` other than 1, not JSON, nested deeper than 256 levels, or a fence that never closes), then it stays an ordinary code block
+  followed by a note ("This list uses a newer format. Update Familiar to use it" or "This list could not be read."); given one item that fails the schema, then that item
+  is dropped and counted ("N items could not be read") and the others stay; a key used twice in a reply drops both items; kinds other than question and decision are skipped; only the
+  first `recommended: true` of a question counts; an `id` must match `^[A-Za-z0-9][A-Za-z0-9._:-]*$` and `n` must be 1 to 2^53-1.
+- US-177.3 Given a reply with no fence and a numbered list after the heading "Decided for you" (outside any code fence), then its entries become decided items tagged
+  "Read from text" and never a question; given a fence in the same reply, then the fence wins; fences are found as CommonMark finds them (tilde, four backticks, indent of at most 3,
+  a closing fence at least as long, a fence inside a fence is text). SPK-54 decides whether the chat's Markdown tokenizer is reused for this.
+- US-177.4 Given the 153 shared cases of the corpus area `digest` (digestBlock 67, digestParse 43, digestRows 43), when the Kotlin core and the node runner run them, then 153 of 153
+  pass (TE-188, TE-189); a case changes in familiar-vscode first or in the corpus first, never in one repo only (DEC-154).
+- US-177.5 Given a user prompt, a shell record, a tool result, file contents or a subagent's text that contains a `familiar-digest` fence, then it is never read as a digest: only the
+  assistant's own text blocks of the main thread are.
+- US-177.6 Given a later reply with the same key, then it supersedes an item that is still open and an item that was answered stays answered; given a prompt that starts (after blanks) with
+  the exact id of an open question, blanks and a colon, or with `undo`, blanks, an optional `#` and the number of a decision, then that item is answered (by this app or elsewhere, "Answered in the session"),
+  and a prompt that merely contains the id does not answer it.
+- US-177.7 Given a text the assistant wrote (a question, a label, a choice, an evidence line, an undo note), then it is shown as plain text in full with control, bidi, zero-width and tag
+  characters made visible as `<U+200B>` chips; evidence is never a link; nothing runs, opens or fetches from it.
+- CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
+
+### US-178 Answer a digest question with one tap
+M2 | L | Owner request 2026-12-22 (via familiar-vscode), P7, DEC-152 | — | US-027, US-135, US-174, US-177, TE-190, TE-191, SPK-55 | U, I, E
+As the owner, I want to answer an agent's question by tapping one of its options, so that I never type an id or a sentence on a phone keyboard.
+Out of scope: answering a permission or a question card (US-035, US-036), a biometric for a digest answer, multi-select.
+- US-178.1 Given an open question row, when I tap an option, then the app sends exactly `{id}: {label}` as a visible user message (for example `O-4: Yes`) and the row reads "Answered: Yes";
+  the string is built from the visible parsed fields, there is no biometric, and a digest tap never answers a permission or a question card.
+- US-178.2 Given I press an option, then after 150 ms a bubble above the finger shows the exact string with "Sends"; sliding off the button before release cancels and nothing is sent.
+- US-178.3 Given I long-press an option (the system timeout, a haptic tick), then the bubble reads "Put in the composer", and on release the text is put in the composer after a blank line when a draft
+  exists (never replacing it) and the box takes focus; nothing is sent.
+- US-178.4 Given a hardware keyboard or a mouse, then Enter or a click sends, Shift+Enter or Shift+click puts the text in the composer, and a right-click opens "Send" and "Put in the composer"; given TalkBack or a switch,
+  then every option has the custom actions "Send" and "Put in the composer", and its name reads "Yes, recommended. Sends O-4: Yes".
+- US-178.5 Given a label with a control, bidi, zero-width, tag or other default-ignorable character, then the label is shown with visible chips, the option is **not a button**, and it is **never marked
+  Recommended**, also when the assistant marked it; given a long label, then the button wraps it in full and never truncates what it sends.
+- US-178.6 Given a label that is longer than 200 characters, holds a newline, an `@` mention token or an `[Image #n]` token, or starts with `/` or `!`, then a tap, a long press and every other gesture put it
+  in the composer and never send it, and the button says "Opens in the box first".
+- US-178.7 Given a row whose item changed after I opened it (a newer reply carries the same key), when I tap the old row, then nothing is sent, the rows redraw from the latest revision, and a snackbar and a polite
+  announcement say "This changed. Review it again."; a queued tap whose item went stale lands as my message, does not answer the newer revision and shows "This changed. Review it again." (or "Answered in the session").
+- US-178.8 Given a double tap, then one message is sent (one flight per item); given **Something else…** (or **Reply…** for a question without options), then the quoted question and `{id}: ` are put in the composer
+  and nothing is sent.
+- US-178.9 Given the first card, then a one-time hint under its first row says "Touch and hold to edit before sending" and does not show again after I use a row.
+- CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
+
+### US-179 Undo a decision and mark it Seen
+M2 | S | Owner request 2026-12-22 (via familiar-vscode), P7, DEC-152 | — | US-178 | U, I
+As the owner, I want to ask the agent to undo a decision it made for me, or to dismiss one I accept, so that nothing I did not choose stays unexamined.
+Out of scope: an "Accept" button, a server-side Seen, undoing from outside the session.
+- US-179.1 Given a decided row that can be undone, when I tap **Undo**, then `undo #{n}` is put in the composer and nothing is sent (step one); when I send it from the composer (step two), then the row reads
+  "Undo requested"; the verb is fixed and not translated, and the tap never sends.
+- US-179.2 Given a decision with `undoable` false, then there is no Undo button and its `undoNote` shows; given the composer cannot take text (Shell state, read-only), then Undo is refused with the reason.
+- US-179.3 Given I tap **Seen**, then the row collapses to one muted line and the decided count goes down, nothing is sent to the session, and the mark is stored on this phone only as the item key and the reply id, never the text.
+- CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
+
+### US-180 Open everything that waits from a chip and a sheet
+M2 | M | Owner request 2026-12-22 (via familiar-vscode), P7, P13, DEC-153 | — | US-177, US-027, US-176, TE-190 | U, I, E
+As the owner, I want one place that lists every open question and every decision of a session, so that after being away I answer them in one pass instead of scrolling back through the chat.
+Out of scope: a count in the sidebar, the app bar or a notification, a bell, opening the sheet by itself.
+- US-180.1 Given a session with an open question, then a chip sits in the composer footer after the agents chip: a checklist glyph and the count (`99+` above 99; the word "waiting" from 840 dp), a 7 px warning dot, the name
+  "{n} decisions waiting. Open the list"; given only unseen decisions, then the chip is quiet ("decided", no dot); given neither, then it is hidden.
+- US-180.2 Given a footer that is too narrow, then the overflow order is clock, model, ring, the mode word, the chip, `/`; a chip that moved is the composer ⋮ menu row "Decisions · {n} waiting" and the ⋮ button carries a 7 px dot
+  while something waits.
+- US-180.3 Given the Command menu, then the row **Decisions** (hint "{n} waiting", "{m} decided" or "None") opens the sheet, also while the chip is hidden, and then shows "No decisions yet" and "When the agent asks you something or decides for you,
+  it appears here."
+- US-180.4 Given the sheet SC-102, then it is a bottom sheet (at most 85 % of the window height) below 840 dp and a centred modal from 840 dp, in the right half in book posture and the lower half, 24 dp clear of the fold, in tabletop; it never sits across a hinge;
+  Esc, Back and the scrim close it and return the focus to the chip (or the Command menu's opener).
+- US-180.5 Given the sheet, then it shows a summary ("2 decisions waiting · 6 decided", or "Nothing waiting · 6 decided") and three sections, Waiting for you, Decided for you and Earlier (collapsed), newest first, each row the same component as the card;
+  a section shows 50 rows and **Show 50 more** (render cost only; nothing is dropped).
+- US-180.6 Given the sheet is open and a new item arrives, then it is counted in a "N new. Show" bar and no row moves under the finger; the bar inserts the new rows; a state change (an answer, Seen, a newer revision) happens in place.
+- US-180.7 Given a screen reader or a keyboard, then initial focus is the first waiting item's options, sections are headings, a polite announcement "{n} decisions waiting" is debounced to 1 s, and after a send the focus moves to the next waiting item's options and never into the composer.
+- US-180.8 Given a digest question, then it never counts as "Needs you": not in the Needs you count, section, sticky bar, sidebar bell or a notification, because it blocks nothing.
+- CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
+
+### US-181 Keep a digest tap from sending where a session cannot take a message
+M2 | M | Owner request 2026-12-22 (via familiar-vscode), P7, DEC-152 | — | US-178, US-135, US-174, US-027, TE-191 | U, I, E
+As the owner, I want a digest button never to send what I could not send by typing, so that a tap cannot answer a permission, jump a read-only session or start an action in bypass mode.
+Out of scope: guessing which option is destructive from its text (the assistant is asked to use the normal approval for that).
+- US-181.1 Given a session that waits on a card, then a digest tap is refused and nothing is sent: the buttons are `aria-disabled` and one line says "A card is waiting for your answer. Answer it first; nothing is sent to a session that waits on a card."; a long press still puts
+  the text in the composer; given the card is answered, then the same tap sends.
+- US-181.2 Given the computer is not connected, then the buttons are disabled with "Not connected to <computer>. You can put the answer in the composer.", a tap sends nothing and is **never held in the offline outbox** (its revision cannot be checked), and the draft route still works.
+- US-181.3 Given a read-only session (open elsewhere), then both routes are off and one line reads "Read-only: attached in Terminal on <computer>. Continue it here first."; no banner.
+- US-181.4 Given a working session, then a tap is queued (a queue row `O-4: Yes`, tag Queued; the row says "Queued until the agent is free") and sent when the turn ends with the revision it was bound to.
+- US-181.5 Given the composer is in Shell state, then a tap still sends and leaves the shell draft and the Shell state untouched, and putting text in the composer (long press, Undo, Something else…) is refused with "Leave shell mode to put this in the box."; a digest string never starts with `!`.
+- US-181.6 Given a session in **bypass-permissions mode**, then a tap puts the text in the composer as a draft instead of sending, a line says so, and the same tap sends in any other mode.
+- US-181.7 Given the digest next to a signed question card, then a digest row says "Message to the agent" and never uses Allow or Deny, so it cannot be taken for a card that needs a biometric.
+- CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
+
+### US-182 Choose whether an answer button sends or only fills the box
+M2 | S | Owner request 2026-12-22 (via familiar-vscode), P7, DEC-152 | — | US-178, SPK-55 | U, I
+As the owner, I want to choose whether a tap sends an answer at once or puts it in the box for me to check first, so that I can pick speed or care.
+Out of scope: a per-session setting, a per-option setting.
+- US-182.1 Given Settings > Sessions > **Answer buttons send at once** (on by default), when I switch it off, then a tap puts the text in the composer and a long press sends it (the two gestures swap), the press bubble and the hint ("Touch and hold to send now")
+  name the swapped gesture, and the TalkBack actions "Send" and "Put in the composer" are the same in both modes.
+- US-182.2 Given either setting, then the review rule (US-178.6) and bypass mode (US-181.6) still send the text only through the composer.
+- CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
+
 ## E-24 Prompt attachments (M3)
 
 ### US-103 Attach a photo, screenshot or file to a prompt
@@ -3330,19 +3431,19 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
-| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 21 (US-155-176) | | | 21 |
+| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 27 (US-155-182) | | | 27 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 16 (US-103-117, 154) | | 16 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **80** | **70** | **16** | **9** | **175** |
+| **Total** | **80** | **76** | **16** | **9** | **181** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 80 stories = 21 S, 42 M, 17 L ≈ 88.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22);
-- M2, 70 stories = 21 S, 46 M, 3 L ≈ 61.15 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 76 stories = 23 S, 49 M, 4 L ≈ 67.2 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
-  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22, sizes not yet verified by the tech lead, IS-06);
+  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22, sizes not yet verified by the tech lead, IS-06);
 - M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).
