@@ -39,6 +39,18 @@ removing a computer removes everything of it (US-009.4) in one statement.
 | `bookmark` | `id` AUTOINCREMENT, unique (`computer_id`, `session_id`, `message_key`) | key 1..128 | Session id and message key only (DEC-109) |
 | `notification_log` | `id` AUTOINCREMENT | kind is the enum `NotificationKind` (4 kinds) | Last post per session for the 5 s coalescing |
 
+**Length CHECKs are technical safeguards, not product limits (DEC-150, owner rule 2026-12-22: no artificial limits).** They keep the
+store's rows well-formed; the UI never cuts typed text silently because of them. What the UI does at each:
+- `computer.label` 1..100 and `username` 1..255: the form's limits equal the CHECKs (prototype and SPEC SC-02) and the message at the
+  limit gives the reason ("Use 100 characters or fewer, the longest name the app can store"); nothing is cut.
+- `approval_log` deny reason 1..1024: the full reason is always sent to the CLI. Only the log copy is shortened to 1,024 characters,
+  ending in an ellipsis; an insert never fails and a denial is never lost because of the log (`ApprovalLogStore` must truncate before
+  insert; the Kotlin change is a follow-up, today a 1,025-character reason throws at insert).
+- `session_cache` title 1,024 and folder 4,096 (PATH_MAX): cache copies of host data, shortened on write; the session list shows the
+  host's own value on open.
+- Ids, kinds and key blobs (128, 32, 64, 16,384): validated at the host boundary; a value outside them is rejected as untrusted input
+  with a typed error, never stored cut.
+
 Closed sets (review m-8) are Kotlin enums with SQLDelight column adapters (`CodedAdapter`, wired once in
 `StoreDatabase.create`), so a wrong value is a type error, not an `SQLException` at insert; `StoreEnumsTest` stores and
 reads back every entry, and the `CHECK` lists stay as the second line of defence. The enums are public only because the

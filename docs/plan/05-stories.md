@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-149; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-150; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -728,8 +728,13 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
   end and its pending dialog is not answered (S: AC4; property test).
 - US-027.3 Given emoji with ZWJ, RTL text, CJK, `/command` and `@path`, then the transcript shows them byte-identical
   (I: SHA-256 of the user line text in the JSONL equals the SHA-256 of the composer text).
-- US-027.4 Given the length limit of 102,400 bytes of UTF-8 (100 KiB, Proposal P-03), then 0 bytes disables Send. 102,400
-  bytes are sent within 1 s on LAN, and 102,401 bytes show "Message too long (max 100 KiB)" (limit ± 1).
+- US-027.4 Given a message of any size (owner rule 2026-12-22, DEC-150: no size limit; the CLI answers when the context
+  window overflows), then Send is enabled for any non-empty text and nothing is refused: no counter and no "Message too
+  long". Up to 256 KiB it is one bracketed paste (sent within 1 s on LAN for 100 KiB). Above 256 KiB it is written in
+  chunks of 64 KiB inside one bracketed paste: the bubble shows "Sending 37 %" and Cancel; Cancel ends the paste, sends no
+  Enter, keeps the text ("Not sent" and Retry); Retry sends it whole (I over the fake host: a 1 MiB message arrives
+  byte-identical, SHA-256 equal; TP 102,401 bytes and 1 MiB sent; TN 0 bytes and whitespace only stay disabled; TN a
+  cancel at 50 % leaves no Enter in the PTY and the draft intact).
 - US-027.5 Given Enter on the on-screen keyboard, then a newline is inserted, and the Send button sends. On a hardware
   keyboard, Enter sends and Shift+Enter inserts a newline. Settings › Keyboard › "Enter sends" (on by default) swaps them when off
   (LS-20, DEC-64). The composer stays above the keyboard and uses no personalised learning (SR-34).
@@ -764,13 +769,18 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
   measured on mount and on resize: O(n) in footer items, no per-frame work (C at 300, 360, 600 and 840 dp).
 - US-027.11 Given the agent works with an empty draft, then Send is replaced by Stop (US-029); with a draft, Queue and
   Stop both show. The box border is neutral, accent in acceptEdits or auto, and danger in bypassPermissions (DEC-79).
-  The only status line in the box is the length limit or a connection warning.
+  The only status line in the box is a connection warning (and the Shell warnings of US-174).
 - US-027.12 Given the phone had to stop a working session to continue it here (US-049, US-051), then the composer is
   pre-filled, not sent: "Familiar: this session was stopped so it could continue here while it was working. Continue
   where you left off." One Send resumes, and the text can be edited or cleared. Idle and saved sessions get no pre-fill
   (TN; P-136, DEC-88).
 - US-027.13 Given another surface holds the session (attached in a terminal elsewhere), then the composer slot shows one
   40 dp read-only line with Continue here (US-050) instead of the box (DEC-82).
+- US-027.14 Given text that starts with `/` and is not in the session's command list (an unknown slash command), then it is
+  sent as typed and the CLI answers: no client-side "Unknown command" and no refusal (TP on the fake host: `/frobnicate
+  --now` reaches the PTY byte-identical; TN: the command registry only sets the enabled state of menu rows, DEC-107, and
+  never blocks typed text). The only typed texts the app intercepts are `/btw` (US-151) and exactly `/exit` or `/quit`
+  (US-175). Queued messages have no count limit (owner rule 2026-12-22).
 - CAC: A11Y, TEXT, LOG, HUMAN.
 
 ### US-028 Keep a message I sent while offline
@@ -807,7 +817,10 @@ As the owner, I want to type a prompt and start a new background session in a pr
 from the desk.
 Out of scope: the model chip (US-033, M2).
 - US-030.1 Given a trusted folder and a prompt, when I tap Start, then `claude --bg -- <prompt>` runs in that folder. The
-  new session opens in Chat showing Working within 5 s on LAN (Proposal P-19; I).
+  new session opens in Chat showing Working within 5 s on LAN (Proposal P-19; I). The prompt has no length limit (DEC-150):
+  up to an argv-safe size measured on the host (TE-12) it is the one argument; above it the session starts with the first
+  part and the rest is delivered through the composer path of US-027.4, in order, never refused (I: a 200 KiB prompt
+  arrives byte-identical; TN: an empty prompt is still refused).
 - US-030.2 Given an untrusted folder, then the trust flow of US-043 runs, and the session starts only after acceptance.
 - US-030.3 Given a prompt or folder name with `$(touch x)`, quotes, newlines or a leading `-`, then no extra command runs
   (canary absent; S: AC2).
@@ -987,7 +1000,10 @@ Out of scope: syncing the log anywhere.
 - US-040.1 Given answers, then Approval history (Settings › Privacy and security › Approval history, and the session app
   bar ⋮ › Approval history) lists time (local, with offset), computer, session, tool, input hash, decision (Allowed,
   Denied or Answered, each with its icon and the word in the accessible name), the deny reason when one was sent, and
-  auth method, newest first. It works offline (C with 12 seeded entries: 7 Allowed, 3 Denied, 2 Answered).
+  auth method, newest first. It works offline (C with 12 seeded entries: 7 Allowed, 3 Denied, 2 Answered). A deny
+  reason has no length limit: the full text is sent to the session; only the history copy is cut at 1,024 characters
+  (the store's CHECK, a technical safeguard, DEC-150) and ends with "…", and a denial is never refused or lost because
+  of it (I: a 1,500-character reason is sent whole and logged as 1,024 characters ending in "…"; TN exactly 1,024 is not cut).
 - US-040.2 Given "Delete history", then it is emptied after a confirmation. Given the cap of 10,000 entries (Proposal
   P-06), then entry 10,001 drops the oldest (limit + 1).
 - CAC: A11Y, TIME, HOST.
@@ -1930,8 +1946,8 @@ Out of scope: full-text search in transcripts (US-104, E-37, M3).
 - US-095.1 Given the search icon (or Ctrl+K with focus in the list; in the message box Ctrl+K opens the command menu,
   US-032.1), then the list's header row turns into a search field with ← to close, and
   the list filters in place with matches highlighted. Title and project match case- and diacritics-insensitively
-  (US-047.1 fixtures). An empty query shows everything. A query is capped at 256 characters (Proposal P-12): the 257th
-  character is not accepted. From 840 dp the field is a pill in the sidebar's search row.
+  (US-047.1 fixtures). An empty query shows everything. A query has no length limit (DEC-150; a longer query only matches
+  less). From 840 dp the field is a pill in the sidebar's search row.
 - US-095.2 Given "Background only" (a switch in the ⋮ View menu) and the computer chip (US-100), then they combine with
   the query by AND, and the sections keep their order. "Needs you" items stay counted in the rail and launcher badge even
   when filtered out. The View menu lists no computers and no Needs you / Working filters, because the chip and the
@@ -2093,8 +2109,9 @@ Out of scope: Wi-Fi-SSID-based switching (needs location, rejected in SEC-45).
   route.
 - US-008.2 Given address 1 times out after 3 s, then address 2 is tried without waiting for the backoff.
 - US-008.3 Given address 2 presents a key other than the pinned one, then US-006.3 applies, with no silent fallback.
-- US-008.4 Given 0 addresses, then Save is disabled. Given 5 addresses, then Save works; a 6th is refused (limit + 1;
-  Proposal P-01).
+- US-008.4 Given 0 addresses, then Save is disabled. Given any number of addresses (owner rule 2026-12-22, DEC-150: no
+  count limit), then Save works, the order is kept and each address is tried in turn with the timeout of US-008.2 (TP 6 and
+  20 addresses saved; TN 0).
 - CAC: A11Y, HOST.
 
 ### US-100 See all my computers in one Sessions list
@@ -2265,14 +2282,16 @@ Out of scope: two terminals at once.
 M2 | M | LS-29 (M2 part) | SR-37, SR-20 | US-031, US-059, US-133 | C, E
 As a tablet user, I want to drag a file from Files into the composer and drop text from other apps, so that I build
 prompts quickly.
-Out of scope: dropping images or files from other apps (needs upload, M3); dragging a session onto a project (Later);
+Out of scope: uploading a dropped image or file (that is the Attach flow of US-103, M3); dragging a session onto a project (Later);
 dragging out to other apps (Later).
 - US-138.1 Given a file dragged from the Files list or S into the composer, then `@<relative path>` is inserted at the
   drop point, as US-031.2 does.
 - US-138.2 Given plain text dropped from another app, then it is inserted into the composer and never sent (SR-37,
   CAC-HUMAN). Control characters are stripped as in US-027.2 (TP with an `ESC[201~` payload).
-- US-138.3 Given an image or file dropped from another app, then the drop is refused with "Attach files from the + menu
-  (coming in a later release)" (TN).
+- US-138.3 Given an image or file dropped from another app, then it is not refused: it goes through the same Attach path
+  as the + menu (US-103: picker-less upload with progress and Cancel, then `@path` in the message). Until US-103 ships the
+  drop is left to the system (nothing is intercepted, nothing is lost) (TP the Attach flow opens with the file; TN a
+  text drop still inserts, US-138.2).
 - CAC: A11Y (drop target announced), HUMAN.
 
 ## E-38 Permission-mode switch (M2)
@@ -2367,7 +2386,7 @@ As the owner, I want to pin projects and give them aliases on the phone, so that
 Out of scope: sharing aliases with Visual Studio Code (US-122, Later).
 - US-048.1 Given Pin, then the project appears in a Pinned section at the top; Unpin removes it.
 - US-048.2 Given an alias, then every row and title uses it, and the real path stays visible in details. An empty alias
-  reverts to the folder name. An alias of 64 graphemes is accepted; 65 are refused (limit + 1).
+  reverts to the folder name. An alias has no length limit (DEC-150): any length is stored whole; rows and titles shorten it with an ellipsis, the details show it whole (TP 200 graphemes kept; TN an alias of hidden characters only reverts to the folder name).
 - CAC: A11Y, TEXT.
 
 ### US-069 Open a file by name
@@ -2544,8 +2563,8 @@ answers on disk. Owner feedback 2026-12-22 (SC-99, the side question dialog).
   answer (tables and code as in US-021), the note "From this conversation only. Not saved in it." and Copy answer, which
   copies the raw Markdown. Error: "Could not get an answer", the cause and Retry (disabled while offline). Offline or
   read-only: the reason as one line, the field disabled, earlier answers readable (C per state).
-- US-151.3 Given a question, then it is 1 to 2,000 characters: 0 and 2,001 are refused; 1 and 2,000 are accepted. Given
-  one question open, then a second is refused as busy (U, limit ± 1).
+- US-151.3 Given a question, then it has no upper length bound (DEC-150): an empty or blank question is refused, 1
+  character and 100,000 characters are accepted. Given one question open, then a second is refused as busy (U, TP and TN).
 - US-151.4 Given a question asked while a turn runs, then the turn is not interrupted (same turn, no stray key) and the
   answer uses no tool. After 20 questions the session transcript is byte-identical to before (I on the SPK-48 route).
 - US-151.5 Given earlier exchanges, then the newest 20 are kept in memory only (never on disk, DEC-11, SR-44), the
@@ -2869,7 +2888,7 @@ small screen.
 Out of scope: searching all sessions (US-104, M3).
 - US-167.1 Given ⋮ › "Find in this session" (Ctrl+F with a hardware keyboard), then a search field replaces the app bar,
   "3 of 12" and ↑ ↓ step through the matches, and matches are highlighted. No match shows "Nothing matches "<query>"".
-- US-167.2 Given a query of 1 to 256 characters (the cap of P-12; 0 and 257 are refused), then it searches the loaded
+- US-167.2 Given a query of 1 or more characters (no upper limit, DEC-150; 0 is refused), then it searches the loaded
   window, case-insensitive with NFC and NFD equal (CAC-TEXT); a "Search earlier" row loads earlier chunks one at a time
   through the paging of US-020.2 and scrolls to the hit. Nothing is copied to disk (DEC-11). Offline, it searches the
   loaded window and says so (U, I, C).
@@ -2984,6 +3003,23 @@ documents the `!` prefix: the command and its output go into the context and the
   of the text beside it and line pitch 0.80 or less (C: glyph-box check; the normal field fails the same bands).
 - CAC: A11Y, STATES, TEXT, LOG, HUMAN, CODE.
 
+### US-175 Detach with /exit, /quit or Ctrl+D
+M2 | S | Owner rule 2026-12-22 (via familiar-vscode), DEC-150, DEC-149 | — | US-027, US-041, US-052, US-174 | U, C
+As the owner, I want `/exit`, `/quit` and Ctrl+D at an empty prompt to detach instead of ending the session, so that a
+habit from the desk never stops a session that keeps working in the background, and both products behave the same.
+Out of scope: the explicit End session action (US-029); closing the Terminal view (US-041.7); any exit-status display.
+- US-175.1 Given the composer text is exactly `/exit` or `/quit` (trimmed, lower case as the CLI), when I send it, then
+  the session is detached: nothing is written to the PTY or queued, the draft is cleared, and a system row reads
+  "Detached. The session keeps running." (TP both commands; TN `/exit now`, `/exits`, `say /exit` and `/EXIT` are sent as
+  typed, US-027.14; TN a Shell command `!/exit` is a shell command, US-174).
+- US-175.2 Given the Terminal (SC-16) and an empty prompt, when I press Ctrl+D or enter `/exit` or `/quit`, then the same
+  row shows and no byte reaches the PTY; Ctrl+D on a prompt that holds text does nothing (TN: no row, no byte).
+- US-175.3 Given a detached session, then it keeps its state: a working session still works and shows Working, and the
+  idle detach of US-052.1 is not shortened or lengthened (I on the fake host: the process is alive after `/exit`).
+- US-175.4 Given the row, then it is announced politely and carries a text, not only an icon (CAC-A11Y); it is an
+  app-made row and is never written to the transcript on the host.
+- CAC: A11Y, STATES, TEXT, HUMAN.
+
 ## E-24 Prompt attachments (M3)
 
 ### US-103 Attach a photo, screenshot or file to a prompt
@@ -3001,8 +3037,10 @@ Out of scope: uploading into the project folder.
   directory mode is 0700 and the file mode 0600, and the message carries `@<absolute path>` (I: path, modes, bytes equal).
 - US-103.2 Given a name with `$(…)`, `/`, newline or 255 bytes, then the sanitised name keeps only safe characters and the
   original extension, and no command runs (S: AC2).
-- US-103.3 Given an image of 20 MiB (Proposal P-14), then it uploads. At 20 MiB + 1 byte it is refused with the limit shown
-  (limit ± 1). The upload is cancellable, and a cut connection deletes the partial file on the host.
+- US-103.3 Given an image or file of any size (DEC-150: no size limit; the CLI answers when its context cannot take it),
+  then it uploads, and nothing is refused for its size. The upload shows progress ("Uploading name · 37 %") and Cancel;
+  Cancel and a cut connection delete the partial file on the host (I: a 24 MiB image uploads byte-identical; TN Cancel at
+  50 % leaves no file and adds nothing to the message).
 - US-103.4 Given uploads older than 7 days, or a total over 200 MiB on a computer, then the oldest are deleted at the next
   connect: an upload of 6 days 23 h is kept, and one of 7 days 1 h is deleted (I, injected clock).
 - CAC: A11Y, HOST, HUMAN.
@@ -3261,7 +3299,7 @@ Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 80 stories = 21 S, 42 M, 17 L ≈ 88.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22);
 - M2, 69 stories = 21 S, 45 M, 3 L ≈ 60.15 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
-  requirement of 2026-12-22, sizes not yet verified by the tech lead, IS-06);
+  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22, sizes not yet verified by the tech lead, IS-06);
 - M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).
@@ -3272,9 +3310,9 @@ Each value is a proposal until its owner role ratifies it, before the story that
 
 | ID | Value | Used in | Owner role to ratify |
 |---|---|---|---|
-| P-01 | 5 addresses per computer | US-008.4 | plan-pm |
+| P-01 | Withdrawn 2026-12-22 (DEC-150): no limit on addresses per computer | US-008.4 | plan-pm |
 | P-02 | Host check re-run 10 s or less on LAN | US-011.7 | tech lead |
-| P-03 | Message limit 102,400 bytes (100 KiB) | US-027.4 | plan-pm with tech lead |
+| P-03 | Withdrawn 2026-12-22 (DEC-150): no message size limit; chunks of 64 KiB, progress above 256 KiB | US-027.4 | plan-pm with tech lead |
 | P-04 | Hook event size cap 256 KiB | US-034.5 | security with tech lead |
 | P-05 | 10 s window before "needs the terminal" | US-039.1 | tech lead (after SPK-01) |
 | P-06 | Approval log cap 10,000 entries | US-040.2 | plan-pm |
@@ -3283,9 +3321,9 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | P-09 | Clipboard clear after 30 s on API 31-32 | US-072.3 | security (only if the DEC-51 fallback applies) |
 | P-10 | Update manifest body cap 64 KiB | US-073.6 | tech lead |
 | P-11 | CSV delimiter tie resolves to `,` | US-089.1 | plan-pm |
-| P-12 | Session filter query cap 256 characters | US-095.1 | plan-pm |
+| P-12 | Withdrawn 2026-12-22 (DEC-150): no query length limit | US-095.1 | plan-pm |
 | P-13 | Battery 3 %/h or less with 2 computers | US-101.2 | QA with tech lead |
-| P-14 | Attachment cap 20 MiB | US-103.3 | plan-pm |
+| P-14 | Withdrawn 2026-12-22 (DEC-150): no attachment size limit; progress and Cancel | US-103.3 | plan-pm |
 | P-15 | Bug-report body cap 6,000 characters | US-108.2 | plan-pm |
 | P-16 | Image zoom up to 8× | US-117.1 | UX |
 | P-17 | Metric targets marked "Proposal" in `01-product.md` §8 | north star, time to first prompt, crash-free days, update reach | plan-pm, with the owner at the M1 demo |
