@@ -62,7 +62,7 @@ module.exports = [
     ['assert', 'the saved response is on screen inside the transcript scroller', (Fam) => {
       const li = document.querySelector('.fam-tx-item[data-key="e-tbl-a1"]'); if (!li) return 'response not rendered';
       const r = li.getBoundingClientRect(); const s = Fam.lib.chat.overlays.band(li.closest('.fam-body')); // the visible band: the floating bars cover the rest (DEC-151)
-      return (r.bottom > s.top && r.top < s.bottom) || 'response outside the viewport: ' + Math.round(r.top) + '..' + Math.round(r.bottom);
+      return (r.top >= s.top - 1 && r.top < s.bottom) || 'response not at or below the top of the visible band: ' + Math.round(r.top) + '..' + Math.round(r.bottom);
     }],
     ['assert', 'the dialog is closed', (Fam, a, X) => !X.modalRoot() || 'dialog still open'],
     ...GLOBAL_LIST, ['tap', 'row:Response no longer available'], ['adv', 600],
