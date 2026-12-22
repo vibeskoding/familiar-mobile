@@ -93,8 +93,8 @@ module.exports = [
     chat('Fix flaky login test'), V('Stop this turn'), ['tap', 'Stop this turn'], ['see', 'You stopped this turn']]),
   C('C-029-2', A, 'End session asks a confirm; Esc never interrupts', ['US-029'], ['SC-58', 'SC-15'], 'P', [
     chat('Fix flaky login test'), ...sessionActions, ['tap', 'End session'], ['see', 'Interrupt only stops the current turn'], ['focus', 'Cancel'], ['press', 'Escape'], ['notsee', 'Interrupt only stops the current turn'], stateOf('Fix flaky login test', 'working'), ['assert', 'the working line is still shown', () => !!document.querySelector('#fam-app .fam-tx-working') || 'no working line']]),
-  C('C-126-2', A, 'Esc in the composer stops a running turn from 840 dp with a hardware keyboard, and never below 840 dp (US-126.2)', ['US-126'], ['SC-15'], 'N', [
-    ['toggle', 'Hardware keyboard attached', true], chat('Fix flaky login test'), ['see', 'Esc to stop', { when: 'wide' }], ['tap', 'field:Message'], ['press', 'Escape'], ['adv', 900],
+  C('C-126-2', A, 'Esc in the composer stops a running turn from 840 dp with a hardware keyboard, and never below 840 dp; no "Esc to stop" hint is drawn (US-126.2, H-15)', ['US-126'], ['SC-15'], 'N', [
+    ['toggle', 'Hardware keyboard attached', true], chat('Fix flaky login test'), ['notsee', 'Esc to stop'], ['tap', 'field:Message'], ['press', 'Escape'], ['adv', 900],
     ['assert', 'the turn stopped', (Fam, a, X) => { const s = X.sess(a); return (s && s.state !== 'working') || 'state=' + (s && s.state); }, 'Fix flaky login test', { when: 'wide' }],
     stateOf('Fix flaky login test', 'working', { when: 'narrow' })]),
   C('C-030-1', A, 'New session: prompt, Start, Sending then Working within 5 s', ['US-030'], ['SC-14', 'SC-15'], 'N', [
