@@ -756,9 +756,11 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - **Response actions** (§25 T5): under the last block of every **finished** assistant response, one 24 px row, icons only
     below 840 dp and no labels: **copy** (copies the response text; snackbar "Copied"), **bookmark** (toggle; filled when saved;
     listed in SC-86) and the **time** on the right (muted, local `hh:mm`). Shown on hover with a pointer, always on touch.
-  - **Quote** (§25 T5): selecting text in a response shows the "Quote" chip; tapping it inserts `> selected text` and a blank
-    line at the caret **in the composer textarea itself** (not an attachment chip) and focuses the box
-    (`composer.insertQuote(text)`). Verify on phone and tablet.
+  - **Selection menu** (§25 T5, H-11, US-186): selecting text in a response shows a floating menu of three text actions, **Copy**, **Quote** and
+    **Ask about this**, each at least 44 dp tall. Quote inserts `> selected text` and a blank line at the caret **in the composer textarea itself**
+    (not an attachment chip) and focuses the box (`composer.insertQuote(text)`); Copy copies the selection (toast "Copied"); Ask about this opens the
+    side question (SC-99) with the input starting `About “<selection>”: ` and the caret at its end, so the user types the question. All three clear
+    the selection; the selection survives live updates of the transcript (the menu only follows it). No menu for a selection in the message box.
   - **Working line** (§24 S6, §28 W2): three 4 px dots in `--fam-brand`, animated in sequence (static under reduced motion),
     **no cat**; then a verb, then muted ` · 18s · thinking · 893 tokens` (single spaces around "·"; the phase is thinking /
     running a command / reading 2 files / editing app.ts / waiting for you; tokens when the seed has them; durations through
@@ -920,7 +922,11 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   - **⋮ menu**, in this order, each with an icon: [**Newer claude version** and a separator, only on drift (OF6)], [Files on compact widths,]
     Changes (SC-62), Recent output (SC-60), Approval history (SC-61), **Bookmarks** (SC-86, OF1), Details, **Add folder…** (OF8), **Move to current
     project** (only outside the current project; the list's own action, same name and rules), **Move to folder…** (same), then "Session actions…" which
-    opens SC-19. Nothing else. **Add folder…** is disabled with its reason as hint when the session is not live here ("Continue the session first:
+    opens SC-19. Nothing else. **Details** (a dialog of facts) has an **Approvals** row after State (H-01, US-183, DEC-157): "Watching. Approval cards
+    from this session reach this phone.", or "Not watching. Approval cards from this session cannot reach this phone; answer them in Terminal." with a
+    **Set up approvals** button (opens the consent sheet SC-08 for that computer), or "Not checked yet. Reading this computer’s settings." until the
+    first read of the host. The ⋮ carries the small warning dot (the one of version drift) only when not watching, with the sentence as its
+    accessible description; never for "not checked yet". A waiting card is the existing Needs you bar. **Add folder…** is disabled with its reason as hint when the session is not live here ("Continue the session first:
     adding a folder needs the running session."), open elsewhere ("Read-only here: this session is open elsewhere. Continue it here first.") or its
     computer is offline. Move items are disabled with the session menu's reasons ("It is working. Move it when it is idle."). **In the terminal view** (SC-16) the menu starts with Paste, Page up, Page down,
     Larger text and Smaller text, then a rule, then the items above.
@@ -977,16 +983,25 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   a previous turn exists above the viewport. Both hide while the composer is focused with the keyboard open at compact
   height. They replace the "Jump to latest" pill.
 - **Quote** (brief §24 S2): selecting text in any transcript block (agent text, code, tool output), or long-press on
-  touch, shows a small floating chip "Quote" (`format_quote`) next to the selection. Tapping inserts the selection into the
-  composer as a Markdown quote (`> line` per line, then a blank line) at the caret and focuses the composer
-  (`composer.insertQuote(text)`).
+  touch, shows the selection menu next to the selection (H-11): **Copy**, **Quote** (`format_quote`) and **Ask about this**. Quote inserts the
+  selection into the composer as a Markdown quote (`> line` per line, then a blank line) at the caret and focuses the composer
+  (`composer.insertQuote(text)`); Ask about this opens SC-99 with the quote in its input.
+- **"No approvals needed in this mode"** (H-13, US-187, DEC-157): a muted 13 sp line in the dock, above the composer, while the session's mode asks for
+  nothing (Auto, Bypass permissions) and no card of the session waits; it goes when a card arrives or the mode changes. Modes that ask (Ask before edits,
+  Edit automatically, Plan mode) show nothing.
 - "Needs you" bar (US-135, LS-09; it floats with the dock, DEC-151, and counts in the bottom padding): when a pending card is off-screen, a 32 dp bar above the composer "Needs you:
   Allow `npm run build`?" + **Review** (scrolls to the card and focuses its first button). With a support pane open it stays
   in main. A **digest question never counts here**: it blocks nothing, so it is not a "Needs you" item, has no bar, no bell and no notification (§SC-15 Decision digest); while a card is pending the digest refuses taps and says so.
 - **Composer** (brief §16 L, §25 T4, §32 AA; overrides §15 K6 and §8; clean room: our own icons and copy). **It floats over the bottom of the
   full-height transcript (owner requirement 2026-12-22, DEC-151, US-176): the box, its toolbar and status rows, the queue and the Needs-you
   bar are one dock that takes no layout space, and the transcript's bottom padding follows the dock's height in the frame it changes
-  (multi-line text, the queue, the Shell state, the keyboard).** One box (8 px
+  (multi-line text, the queue, the Shell state, the keyboard).** **Dock ceiling (H-08, US-176): the cards, queue, status rows and box together take
+  at most 60 % of the window height, so the transcript keeps at least 40 % (a landscape phone, the on-screen keyboard); the part above the box scrolls
+  inside itself, the box never shrinks. Not in tabletop, where the dock is the fixed lower half.** **Scroll rules (H-09, US-140, US-176): Send snaps
+  to the end at once (so also under reduced motion); a reply arriving while the reader is away from the end does not move the view; opening or closing
+  a row keeps it where it was on screen, also at the end of the list (the distance a closing row cannot scroll is added as space under the list until the
+  reader scrolls) and when its content changes height late; a finished block arriving live fades in over 160 ms (120 to 200 ms; none under reduced
+  motion), and a block taller than the visible band is read from its first line (the view stops at its top and "Jump to latest" shows).** One box (8 px
   radius, 1 px border; 2 px accent border on focus), text row on top, footer row inside the box. **Text area**: min height
   48 dp (one body-size line + 12 dp top and bottom padding), grows with content to 40 % of the view, then scrolls (the only
   scroller in the box); footer 36 dp; box side padding 12 dp; about 55 % text / 45 % footer when empty; the same on every
@@ -1003,10 +1018,10 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21), then after a separator **Side question** (SC-99, OF2) and **Shell command** (enters Shell state, §SC-15 Shell mode; disabled with its reason where Send is refused) |
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
   | context ring | 16 px ring filled with the share of the context window used: neutral below 80 %, `--fam-state-waiting` (orange) from 80 %, error red from 95 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
-  | agents chip | agent glyph + number ("5" on phone; the word "agents" from 840 dp per #59); brand colour while any agent runs, muted when all finished, hidden when the session never ran one; opens SC-85; the **last item to overflow** (§30 #53) |
+  | agents chip | agent glyph + number on a phone (the running ones while any runs, else all), the sentence "{n} agents, {m} running" from 840 dp and as its accessible name (H-10: the main agent is not counted; Running only on evidence, see SC-85); brand colour while any agent runs, muted otherwise, hidden when the session never ran one; opens SC-85; the **last item to overflow** (§30 #53) |
   | decisions chip | checklist glyph + count ("3"; `99+`; the word "waiting" from 840 dp) after the agents chip, visible only while a digest question waits (quiet "decided" while only unseen decisions stand, hidden at 0 and 0); a 7 px warning dot; opens SC-102 (owner request 2026-12-22, DEC-153; §SC-15 Decision digest) |
   | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
-  | clock | elapsed time of the run, e.g. "4m", only while working; tooltip "Working for 4 min" |
+  | clock | **Prototype**: elapsed time of the run, e.g. "4m", only while working; tooltip "Working for 4 min". **From M2 (US-164, DEC-146) this slot is the prompt-cache clock**, which replaces it (the elapsed time stays in the working line): while a turn works it shows the full lifetime of the last real reply's TTL ("60m" or "5m"; five minutes when unknown), warm, never cooling or cold; after the turn ends it counts down from the timestamp of the last real reply (an error reply of a failed or stopped turn does not count: the last real reply before it does); between turns as before; hidden when there is nothing to show (no counting reply, no cache tokens, a compaction, only error replies); cooling in the last fifth of the TTL, cold at 0. Prompt cache: 4 minutes left |
   | mode | icon, plus the mode name only from 840 dp (#59); opens SC-64; Shift+Tab cycles the session's modes |
   | Send / Stop | Send is ghost and muted when disabled, filled accent when the draft has text; Stop is a filled danger square glyph in a ghost 32 dp button while working with an empty draft; with text, Queue ➤ and Stop both show |
   | box border | danger colour in bypass, accent colour in acceptEdits or auto, neutral otherwise |
@@ -1016,6 +1031,12 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
     "More actions"); the **agents chip never overflows**. Always visible: `+`, the agents chip (when present), mode (icon
     only when short), Send / Stop. The ⋮ menu lists the moved items with icons and their live values and appears only when
     something overflowed. The app-bar ⋮ is unrelated. Measured on mount and on resize (O(n), no per-frame work).
+  - **Queued messages** (H-06, US-184): each queued message is a row above the box: its text (preview), "Queued", a remove cross and, on their own
+    line, **Send now** and **Take back** (text buttons, 48 dp tall). Send now removes it from the queue and sends it at once through the same guarded
+    send path while the turn keeps working (no second turn starts; the bubble reads Sent); Take back removes it and puts the text in the box (after a
+    blank line when a draft stands, never replacing it; a queued shell command re-enters Shell state only when the box is empty, else it stays queued
+    and the reason is announced). Both are disabled with the reason in words under them when Send is refused: "Not connected to <computer>.", "A card
+    is waiting for your answer.", or the read-only reason. The rows scroll inside the dock (H-08).
   - Height: the text area and footer of the bullet above. Margins 8 px. Buttons follow §0.6. No status line except connection
     and Shell warnings; the queued hint is the working line. (The old "at most 84 dp idle" limit is dropped: §32 makes the
     box about 100 dp.)
@@ -1042,8 +1063,8 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   read-only (SC-18); deleted ("This session no longer exists" + **Go to Sessions**, UX-05); content.
 - Keyboard: initial focus composer (not in read-only: then **Continue here**); PgUp/PgDn scroll; Ctrl+` Terminal, Ctrl+Shift+E
   Files, Ctrl+B sidebar, Shift+Tab next mode, Ctrl+. interrupt (M2); Esc closes the top overlay, then the support pane; with
-  neither open and a hardware keyboard, Esc stops the current turn (the "Esc to stop" hint, brief §24 S5; this replaces the
-  older "Esc never interrupts"). Esc never approves a card.
+  neither open and a hardware keyboard, Esc stops the current turn (brief §24 S5; this replaces the older "Esc never interrupts"). **No
+  "Esc to stop" hint is drawn** (H-15, VS Code OD-14, owner taste "no extras"): the Stop button is the visible control, Esc a silent shortcut. Esc never approves a card.
 
 **SC-16 · Session: Terminal · S · M1 · proto-chat**
 - Brief §6, §7.1, §23 R5 (04:04: "ini kenapa harus ada garis lagi ya, udah jelas ini terminal view").
@@ -1241,13 +1262,14 @@ The "Bg bullet" column of §F.3 and the purple / orange relation rows of §C.4 a
   (scrolls to Workflows); tap an agent row in the transcript (opens its drill-down).
 - Layout: a centred popup modal like the pickers (§27): 520 px on wide windows, phone width − 32 px, max height 80 %, **ONE
   scroller**. In tabletop it can fill the lower half under the composer (§21 P4) as compact rows.
-- Header: "Agents" + a count line ("12 agents · 3 running").
+- Header: "Agents" + a count line ("12 agents, 3 running"; the main agent is not counted; only "12 agents" when none runs).
 - **Workflows** section above the tree (§31): each run is one row (name, phase k/n, running / done agents, elapsed, tokens, ›
   to SC-98); agents that belong to a run are grouped under it, not repeated.
 - **Tree**: the main session row (model · tokens in context) and its subagents indented under a thin rule. Each row = one title
   line + one muted line: status dot (running = brand dots or spinner, finished = green, stopped = hollow, failed = red) · title ·
-  elapsed right; second line the current action (running) or "Finished" / "Stopped" · tokens right; › drills in. Newest first;
-  finished ones beyond 10 fold into "N earlier agents ⌄".
+  elapsed right; second line the current action or "Running" (running), "Done", "Stopped", "Failed" or "No result" · tokens right; › drills in. Newest
+  first; finished ones beyond 10 fold into "N earlier agents ⌄". **Honest states (H-10, US-185)**: a row says Running only on evidence (here: the
+  session works on a connected computer); an agent that claims Running without it reads "No result" (hollow dot, muted); finished rows are muted.
 - **Background tasks** section: each shell task with status, command, elapsed, › to its output.
 - **Agent drill-down** (same modal, ‹ back): the title; "Working · 1h 52m · 608.9k tokens"; "general-purpose · Sonnet 5.5 ·
   background"; **Prompt** (collapsed; mono; one scroller); "Tool calls (N of M)" as one-line rows with state dots and "Show
@@ -1370,8 +1392,8 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 - Owner feedback 2026-12-22 (OF2): "ask a quick question about the current session without adding it to the conversation". Behaviour follows only the
   public documentation of the CLI's `/btw` command (https://code.claude.com/docs/en/interactive-mode, "Side questions with /btw", read 2026-12-22):
   the question and answer are **not added to the conversation**; it **works while a turn runs and does not interrupt it**; it has **no tool access**
-  (it answers from what the session already holds); the answer is **one response** (ask again for another); the newest 20 exchanges are kept and
-  the newest **5 earlier** ones show dimmed above the current answer with a count of older ones; the answer can be copied as raw Markdown; it can be
+  (it answers from what the session already holds); the answer is **one response** (ask again for another); every exchange is kept in memory (no count cap, DEC-150: the former newest-20 limit was not a technical safeguard; never on disk) and
+  the newest **5 earlier** ones show dimmed above the current answer with a "Show N older" button for the rest; the answer can be copied as raw Markdown; it can be
   dismissed at any time and reopened on the latest exchange. Not built (documented but out of scope): forking the answer into a background agent.
   Lib `chat-18` (`Fam.lib.chat.sideQuestion`: `parse, availability, ask, retry, list, clear, restore, answerFor`), source `js/screens/SC-99.js`. Store
   `ui.btw.<sessionId>` only; nothing is written to `transcripts.*`, the session row or the outbox. The prototype's answers are generated from the
@@ -1536,7 +1558,11 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 - Stories: US-064. Metadata (size, magic bytes "7F 45 4C 46 = ELF executable", modified), hex view (offset · hex ·
   text columns; 8 bytes per row when narrow, 16 otherwise; never more than 16), **Save to phone**. Ctrl+F finds bytes or text. `wide: true`.
 
-**SC-62 · Changes (git) · S · M2 · proto-files**
+**SC-62 · Changes (session edits, git as a second source) · S · M2 · proto-files**
+- **Source (Q-1, DEC-155, US-155, US-092):** the list, and the "+357 −77" pill of the session bar that opens it (US-155), count the session's **own Edit,
+  MultiEdit and Write lines taken from the transcript**, per file, not git (the folder may not be a repository; this is the shared rule of familiar-vscode
+  D-18). **When the folder is a git repository a second list "Git changes" shows the working-tree diff** (the list below), so the owner can compare;
+  outside a repository only the session list shows and "Not a git repository" is not an error. The prototype shows the git list (the session-edit list is M2, US-155).
 - Brief §18 N1. Entry: the Explorer git line (tap the count), session ⋮ › Changes. Stories: US-092. List of changed files with
   the same name colours and badge letters as the Explorer (U, M, A, D, R, C; the table in SC-29) and counts "+12 −3"; tap → diff
   using the VS Code diff colours of the same theme. It shows the same changes as the Explorer. States:
@@ -2488,8 +2514,8 @@ Settings default: `groupBy:'folder'`, `sortBy:'statusAsc'`, `archiveAfterDays:14
   → system "Attached from this phone" example; one user message tagged "from computer".
 - **s07**: user prompt → tool steps → assistant error item "API error: overloaded (529)" → state failed.
 - **s08**: a normal conversation (read-only demo), last message -8m.
-- **s11**: user prompt → tool step → user record "[Request interrupted by user]" shown as system row "You stopped this
-  turn".
+- **s11**: user prompt → tool step → user record "[Request interrupted by user]" shown as the muted system row "You stopped this
+  turn." (H-12, US-187: one row at the interrupt marker, no action; the same row follows a Stop in the app).
 - **s12**: conversation + system row "Rewound: continued in "Try new router (fork)"" with link to s13.
 - **s23**: 2,000 generated entries (deterministic generator, not stored literally), a compaction divider at entry 800,
   a subagent chip "Subagent · 7 steps", an unknown record `{type:'telemetry_note'}` → "Unsupported item:
