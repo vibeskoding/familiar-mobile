@@ -16,6 +16,10 @@
   //     Store: draft `ui.drafts.<sessionId>` (string), queue `ui.queue.<sessionId>` ([{id, text}]),
   //            `ui.composer.<sessionId>` {model, mode, modeId} (SC-23, requestMode), attachments `ui.context.<sessionId>`.
   //     Bus: `chat:composer:insert {sessionId, text}` inserts text at the caret (used by "Mention in chat").
+  //     Shell mode (owner requirement 2026-12-22, system-16): a "!" typed (or text starting with "!" pasted) into an EMPTY box enters Shell; Backspace
+  //     on the empty box, Esc (hardware keyboard) or a tap on the Shell chip leaves it. Menus enter it through enterShell(). A programmatic insert
+  //     (quote, prefill, bus insert, insertText) never produces a leading "!" and never enters Shell. A message that starts with "!" cannot be sent.
+  //     enterShell() -> boolean, leaveShell(), isShell() are on the returned object; onSend gets meta.shell = true for a command.
   //   Fam.lib.chat.composer.DRAG_MIME: a dragged file row sets this dataTransfer type to its project-relative path; dropping
   //     it on the box inserts `@path ` (US-138).
   //   Fam.lib.chat.composer.filesOf(sessionId) -> mentionable file nodes of the session's project (SC-21).
@@ -39,6 +43,10 @@
   const READ_ONLY_FALLBACK = 'Read-only while open in another window';
   const OFFLINE_PLACEHOLDER = 'Queue a message · sends when connected';
   const QUEUE_PLACEHOLDER = 'Queue a message…';
+  const SHELL_PLACEHOLDER = 'Command to run…';
+  const SHELL_QUEUE_PLACEHOLDER = 'Command to run when the turn ends…';
+  const BANG_HINT = 'A message cannot start with "!". To run a command, use Shell command in the + menu.';
+  const SHELL_QUEUE_PREFIX = '$ ';
   const FIELD_MAX_VIEW_RATIO = 0.4;
   const FIELD_MIN_PX = 48; // never below one line with its padding, also with the phone keyboard open
   const CLOCK_TICK_MS = 60000;
@@ -264,6 +272,11 @@
       enterkeyhint: 'enter', aria: { label: 'Message', describedby: hintId },
     });
     const hint = h('p', { class: 'chat02-hint', id: hintId, hidden: true });
+    const shellNote = h('p', { class: 'chat02-shellnote', hidden: true });
+    const shellChip = h('button', { class: 'chat02-shellchip', type: 'button', aria: { label: 'Shell mode. Leave shell mode' } },
+      h('span', { class: 'chat02-shellchip__sym', 'aria-hidden': 'true' }, '$'), h('span', { 'aria-hidden': 'true' }, 'Shell'), Fam.icon('close', { size: 14 }));
+    const shellOn = h('span', { class: 'chat02-shellbar__on' });
+    const shellBar = h('div', { class: 'chat02-shellbar', hidden: true }, shellChip, shellOn);
     const plus = footerButton(Fam.icon('add'), 'Add to message', 'chat02-btn--plus');
     plus.setAttribute('aria-haspopup', 'menu');
     const slash = footerButton(h('span', { class: 'chat02-slash', 'aria-hidden': 'true' }, '/'), 'Commands', 'chat02-btn--slash');
@@ -283,11 +296,11 @@
     stop.hidden = true;
     const send = footerButton(Fam.icon('send'), 'Send', 'chat02-btn--send');
     const footer = h('div', { class: 'chat02-footer' }, plus, slash, ring, agents, model, more, h('span', { class: 'chat02-spacer' }), clock, modeBtn, stop, send);
-    const box = h('div', { class: 'chat02-box' }, context, field, hint, footer);
+    const box = h('div', { class: 'chat02-box' }, context, shellBar, field, hint, shellNote, footer);
     const readOnlyAction = h('button', { class: 'chat02-readonly__action', type: 'button', hidden: true });
     const readOnly = h('div', { class: 'chat02-readonly', tabindex: '-1', hidden: true }, Fam.icon('eye', { size: 16 }), h('span', { class: 'chat02-readonly__text' }), readOnlyAction);
     const root = h('div', { class: 'chat02', dataset: { mode: 'normal' } }, queueList, box, readOnly);
-    return { root, queueList, context, field, hint, footer, plus, slash, ring, ringGlyph, ringPercent, agents, model, more, clock, modeBtn, stop, send, box, readOnly, readOnlyAction };
+    return { root, queueList, context, field, hint, shellNote, shellChip, shellOn, shellBar, footer, plus, slash, ring, ringGlyph, ringPercent, agents, model, more, clock, modeBtn, stop, send, box, readOnly, readOnlyAction };
   }
 
   function labelButton(btn, label) {
@@ -350,17 +363,17 @@
       Fam.clear(cfg.listEl);
       items.forEach((item) => {
         const remove = Fam.ui.iconButton({
-          icon: 'close', label: 'Remove queued message: ' + previewOf(item.text), onClick: () => Fam.store.removeById(cfg.path, item.id),
+          icon: 'close', label: 'Remove queued ' + (item.shell ? 'command' : 'message') + ': ' + previewOf(item.text), onClick: () => Fam.store.removeById(cfg.path, item.id),
         });
-        cfg.listEl.append(h('li', { class: 'chat02-queue__item' },
-          h('span', { class: 'chat02-queue__text' }, previewOf(item.text)), h('span', { class: 'chat02-queue__tag' }, 'Queued'), remove));
+        cfg.listEl.append(h('li', { class: 'chat02-queue__item', dataset: { shell: item.shell ? 'true' : null } },
+          h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + previewOf(item.text)), h('span', { class: 'chat02-queue__tag' }, 'Queued'), remove));
       });
       cfg.listEl.hidden = cfg.isReadOnly() || items.length === 0;
     }
 
-    function enqueue(text) {
-      Fam.store.append(cfg.path, { id: Fam.id('chat02-q'), text });
-      ctx.announce('Message queued. It is sent when the agent is idle.', 'polite');
+    function enqueue(text, shell) {
+      Fam.store.append(cfg.path, shell ? { id: Fam.id('chat02-q'), text, shell: true } : { id: Fam.id('chat02-q'), text });
+      ctx.announce(shell ? 'Command queued. It runs when the turn ends.' : 'Message queued. It is sent when the agent is idle.', 'polite');
     }
 
     function flushHead() {
@@ -369,7 +382,7 @@
       if (!head || cfg.isBlocked()) return;
       Fam.store.removeById(cfg.path, head.id);
       ctx.announce('Sending a queued message.', 'polite');
-      cfg.deliver(head.text);
+      cfg.deliver(head.text, Boolean(head.shell));
     }
 
     /** Call on every working edge: pause the flush while working, schedule the next one when idle. */
@@ -386,8 +399,9 @@
     const scope = Fam.createScope();
     const view = buildView(opts);
     const { root, field } = view;
-    const state = { mode: 'normal', picking: false, wasWorking: false, limit: 'ok', clockKey: null, layoutQueued: false };
-    const paths = { draft: 'ui.drafts.' + sessionId, queue: 'ui.queue.' + sessionId, meta: 'ui.composer.' + sessionId, context: 'ui.context.' + sessionId };
+    const state = { mode: 'normal', shell: false, shellRefusal: '', lastValue: '', picking: false, wasWorking: false, limit: 'ok', clockKey: null, layoutQueued: false };
+    const paths = { draft: 'ui.drafts.' + sessionId, queue: 'ui.queue.' + sessionId, meta: 'ui.composer.' + sessionId, context: 'ui.context.' + sessionId, shell: 'ui.shell.' + sessionId };
+    const shellLib = () => Fam.lib.system.shellMode;
 
     const storeWorking = () => {
       const session = (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
@@ -411,18 +425,46 @@
       const limit = limitStatus(bytes);
       const working = isWorking();
       const queueFull = working && queue.isFull();
-      const canSend = Boolean(text) && limit !== 'over' && !queueFull && !isCompacting();
-      field.placeholder = (state.mode === 'offline' && OFFLINE_PLACEHOLDER) || (working ? QUEUE_PLACEHOLDER : opts.placeholder);
+      const shell = state.shell;
+      const avail = shellLib().availability(sessionId);
+      const bang = !shell && text.startsWith(shellLib().LEAD);
+      const canSend = Boolean(text) && limit !== 'over' && !queueFull && !isCompacting() && !bang && (!shell || avail.ok);
+      field.placeholder = shell ? (working ? SHELL_QUEUE_PLACEHOLDER : SHELL_PLACEHOLDER)
+        : (state.mode === 'offline' && OFFLINE_PLACEHOLDER) || (working ? QUEUE_PLACEHOLDER : opts.placeholder);
       view.send.disabled = !canSend;
       view.send.hidden = working && !text;
       view.stop.hidden = !working;
-      labelButton(view.send, working ? 'Queue message' : 'Send');
-      const hint = hintFor({ limit, bytes, queueFull, offline: state.mode === 'offline', working });
+      labelButton(view.send, shell ? (working ? 'Queue command' : 'Run command') : (working ? 'Queue message' : 'Send'));
+      const hint = shellHint(hintFor({ limit, bytes, queueFull, offline: state.mode === 'offline', working }), { shell, bang, avail, text });
+      renderShell(working);
       view.hint.hidden = !hint;
       if (hint) { view.hint.textContent = hint.text; view.hint.dataset.tone = hint.tone; }
       announceLimit(limit, hint && hint.text);
       renderClock();
       layoutFooter();
+    }
+
+    /** The single warning line: the limit and queue hints first, then the shell warnings (refusal, "!" message, card waiting, multi-line paste). */
+    function shellHint(base, info) {
+      if (base) return base;
+      if (info.bang) return { tone: 'error', text: state.shellRefusal || BANG_HINT };
+      if (!info.shell) return null;
+      if (!info.avail.ok) return { tone: 'error', text: info.avail.reason };
+      const warning = shellLib().pasteWarning(info.text, shellLib().computerName(sessionId));
+      return warning ? { tone: 'warning', text: warning } : null;
+    }
+
+    /** The Shell bar, the code-type field and the neutral one-line fact (queued behind the running turn). */
+    function renderShell(working) {
+      const shell = state.shell;
+      root.dataset.shell = shell ? 'true' : 'false';
+      view.box.dataset.shell = shell ? 'true' : 'false';
+      view.shellBar.hidden = !shell;
+      field.classList.toggle('chat02-field--shell', shell);
+      const notes = shell ? [shellLib().queuedNote(working)].filter(Boolean) : [];
+      view.shellNote.hidden = notes.length === 0;
+      view.shellNote.textContent = notes.join(' · ');
+      view.shellOn.textContent = shell ? 'on ' + shellLib().computerName(sessionId) : '';
     }
 
     function announceLimit(limit, text) {
@@ -437,17 +479,46 @@
       root.dataset.mode = readOnly ? 'readonly' : state.mode;
       view.box.hidden = readOnly;
       view.readOnly.hidden = !readOnly;
+      const avail = shellLib().availability(sessionId);
+      if (state.shell && !avail.ok && avail.kind !== 'card') leaveShell(avail.reason);
       queue.render();
       syncControls();
     }
 
     // -- field text and draft
     function commitField() {
+      state.lastValue = field.value;
       Fam.store.set(paths.draft, field.value);
       syncControls();
     }
 
     const editor = createFieldEditor(field, commitField);
+
+    /** Shell state (system-16). Entering is refused where Send is refused (read-only, offline); a waiting card still lets the command be typed, not sent. */
+    function enterShell() {
+      if (state.shell) return true;
+      const avail = shellLib().availability(sessionId);
+      if (!avail.ok && avail.kind !== 'card') {
+        state.shellRefusal = avail.reason;
+        syncControls();
+        ctx.announce(avail.reason, 'assertive');
+        return false;
+      }
+      state.shell = true;
+      state.shellRefusal = '';
+      Fam.store.set(paths.shell, true);
+      syncControls();
+      ctx.announce('Shell mode. The text runs as a command on ' + shellLib().computerName(sessionId) + '. Backspace on an empty box or Escape leaves it.', 'polite');
+      return true;
+    }
+
+    function leaveShell(reason) {
+      if (!state.shell) return;
+      state.shell = false;
+      Fam.store.set(paths.shell, false);
+      syncControls();
+      ctx.announce(reason ? 'Shell mode ended. ' + reason : 'Shell mode off.', 'polite');
+    }
 
     function openTerminal(command) {
       if (opts.onOpenTerminal) opts.onOpenTerminal(command);
@@ -477,7 +548,11 @@
     async function openPicker(kind, triggerIndex) {
       const result = await pick(kind === '@' ? 'SC-21' : 'SC-22', root);
       if (scope.disposed) return;
-      if (result && kind === '@' && result.path) editor.insertMention(result.path, triggerIndex);
+      if (result && kind === '/' && result.shell) {
+        if (isTypedSlash(triggerIndex)) editor.replaceRange(triggerIndex, triggerIndex + 1, '');
+        enterShell();
+        field.focus();
+      } else if (result && kind === '@' && result.path) editor.insertMention(result.path, triggerIndex);
       else if (result && kind === '/' && result.command) await applyCommandResult(result, triggerIndex);
       else if (result && result.handled && isTypedSlash(triggerIndex)) editor.replaceRange(triggerIndex, triggerIndex + 1, '');
       else field.focus();
@@ -504,6 +579,16 @@
       if (!scope.disposed) field.focus();
     }
 
+    /** The "Shell command" row of the + menu: disabled with its reason where Send is refused. */
+    function shellMenuItem() {
+      const avail = shellLib().availability(sessionId);
+      const blocked = !avail.ok && avail.kind !== 'card';
+      return {
+        label: 'Shell command', icon: 'terminal', hint: blocked ? avail.reason : '! runs a command on ' + shellLib().computerName(sessionId),
+        disabled: blocked, onClick: () => { enterShell(); field.focus(); },
+      };
+    }
+
     function openPlusMenu() {
       Fam.ui.menu({
         anchor: view.plus, title: 'Add to message',
@@ -513,6 +598,7 @@
           { label: 'Mention a file', icon: 'mention', onClick: () => (opts.onOpenMention ? opts.onOpenMention() : openPicker('@', null)) },
           { separator: true },
           { label: 'Side question', icon: 'comment', onClick: () => openSideQuestion('') },
+          shellMenuItem(),
         ],
       });
     }
@@ -684,12 +770,12 @@
       listEl: view.queueList,
       isReadOnly: () => state.mode === 'readonly',
       isBlocked: () => isWorking() || state.mode === 'readonly',
-      deliver: (text) => deliver(text, true),
+      deliver: (text, shell) => deliver(text, true, shell),
     });
 
     /** Sends through onSend. Nothing compacts first: the CLI compacts at the start of a turn by itself (SPK-43). */
-    function deliver(text, fromQueue) {
-      const meta = { offline: state.mode === 'offline', fromQueue };
+    function deliver(text, fromQueue, shell) {
+      const meta = { offline: state.mode === 'offline', fromQueue, shell: Boolean(shell) };
       const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
       if (actions && typeof actions.touch === 'function') actions.touch(sessionId); // a send cancels a pending removal
       opts.onSend(text, meta);
@@ -708,6 +794,7 @@
 
     function submit() {
       if (view.send.disabled || view.send.hidden) return;
+      if (state.shell) { submitShell(); return; }
       const side = Fam.lib.chat.sideQuestion && Fam.lib.chat.sideQuestion.parse(messageText());
       if (side) {
         field.value = '';
@@ -724,6 +811,19 @@
       field.focus();
     }
 
+    /** The same send path as a message: the same sanitiser (messageText), queued while a turn runs. Shell ends once the command is sent. */
+    function submitShell() {
+      const command = messageText();
+      if (!command || !shellLib().availability(sessionId).ok) return;
+      field.value = '';
+      commitField();
+      const working = isWorking();
+      leaveShell();
+      if (working) queue.enqueue(command, true);
+      else deliver(command, false, true);
+      field.focus();
+    }
+
     function interrupt() {
       if (isWorking() && opts.onInterrupt) opts.onInterrupt();
     }
@@ -731,8 +831,17 @@
     // -- events
     function onInput(event) {
       if (event.isComposing) return;
+      const before = state.lastValue;
       editor.stripControlCharacters();
+      const entry = state.shell ? null : shellLib().entryFor(before, field.value, event.inputType, event.data);
+      if (entry && enterShell()) {
+        field.value = shellLib().stripLead(field.value);
+        field.setSelectionRange(field.value.length, field.value.length);
+      } else if (!field.value.startsWith(shellLib().LEAD)) {
+        state.shellRefusal = '';
+      }
       commitField();
+      if (entry) return;
       const kind = event.inputType === 'insertText' ? triggerAt(field.value, field.selectionStart) : null;
       if (kind) openPicker(kind, field.selectionStart - 1);
     }
@@ -750,7 +859,14 @@
     const isCommandShortcut = (event) => hardwareKeyboard() && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
 
     function onKeydown(event) {
-      if (enterAction(event, enterSends(), hardwareKeyboard()) === 'send') {
+      if (state.shell && event.key === 'Backspace' && !field.value && !event.isComposing) {
+        event.preventDefault();
+        leaveShell();
+      } else if (state.shell && event.key === 'Escape' && hardwareKeyboard()) {
+        event.preventDefault();
+        event.stopPropagation();
+        leaveShell();
+      } else if (enterAction(event, enterSends(), hardwareKeyboard()) === 'send') {
         event.preventDefault();
         submit();
       } else if (isCommandShortcut(event)) {
@@ -799,6 +915,7 @@
       scope.listen(field, 'keydown', onKeydown);
       scope.listen(field, 'compositionend', () => { editor.stripControlCharacters(); commitField(); });
       scope.listen(view.send, 'click', submit);
+      scope.listen(view.shellChip, 'click', () => { leaveShell(); field.focus(); });
       scope.listen(view.stop, 'click', interrupt);
       scope.listen(view.modeBtn, 'click', openModeSheet);
       scope.listen(view.readOnlyAction, 'click', () => { if (readOnlyHandler) readOnlyHandler(); });
@@ -810,7 +927,7 @@
       scope.listen(view.ring, 'click', openContextPopover);
       scope.subscribe('context.' + sessionId, renderRing);
       scope.onDispose(Fam.layout.subscribe(() => { renderModeButton(); renderRing(); renderAgents(); }));
-      scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { field.value = value || ''; syncControls(); } });
+      scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { field.value = value || ''; state.lastValue = field.value; syncControls(); } });
       scope.subscribe(paths.queue, () => { queue.render(); syncControls(); });
       scope.subscribe(paths.meta, renderModeButton);
       scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); });
@@ -822,7 +939,8 @@
       scope.on('chat:compaction:start', (event) => { if (event && event.sessionId === sessionId) syncControls(); });
       scope.subscribe('settings.enterSends', syncControls);
       scope.subscribe('ui.hardwareKeyboard', renderModeButton);
-      scope.on('chat:composer:insert', (event) => { if (event && event.sessionId === sessionId && !view.box.hidden) editor.insertAtCaret(event.text); });
+      scope.on('chat:composer:insert', (event) => { if (event && event.sessionId === sessionId && !view.box.hidden) insertText(event.text); });
+      scope.subscribe('sessions', syncControls);
     }
 
     /** Inserts a selection as a Markdown quote at the caret, then focuses the field; the draft is kept and the field grows. */
@@ -835,10 +953,18 @@
       return true;
     }
 
+    /** A programmatic insert never starts the message with "!" (it would be a shell command nobody typed): refused in an empty box. */
+    function insertText(text) {
+      if (!state.shell && !field.value.trim() && sanitize(text).trimStart().startsWith(shellLib().LEAD)) return false;
+      editor.insertAtCaret(text);
+      return true;
+    }
+
     /** Puts one line of text in an empty box (caret at the end) and never sends it. A draft in progress is kept: returns false. */
     function prefill(text) {
       if (field.value.trim() || state.mode === 'readonly') return false;
       const line = sanitize(text).replace(/\s*\n\s*/g, ' ').trim();
+      if (line.startsWith(shellLib().LEAD)) return false;
       field.value = line;
       field.setSelectionRange(line.length, line.length);
       commitField();
@@ -872,6 +998,8 @@
     scope.onDispose(Fam.layout.subscribe(sizeField));
     sizeField(Fam.layout.get());
     field.value = Fam.store.get(paths.draft) || '';
+    state.lastValue = field.value;
+    state.shell = Fam.store.get(paths.shell) === true;
     setReadOnlyReason();
     renderModel();
     renderAgents();
@@ -888,7 +1016,7 @@
     scope.onDispose(() => resizer.disconnect());
     layoutFooter();
     ctx.onDispose(destroy);
-    return { el: root, focus() { (state.mode === 'readonly' ? view.readOnly : field).focus(); }, setMode, setReadOnlyReason, insertText: editor.insertAtCaret, insertQuote, prefill, destroy };
+    return { el: root, focus() { (state.mode === 'readonly' ? view.readOnly : field).focus(); }, setMode, setReadOnlyReason, insertText, insertQuote, prefill, enterShell, leaveShell, isShell: () => state.shell, destroy };
   }
 
   function mount(ctx, container, opts) {

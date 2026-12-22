@@ -63,10 +63,12 @@
 
   // ---- Fake answering: from the transcript only, no tools ----------------------------------------------------------------------
 
+  const isShellRecord = (e) => Boolean(Fam.lib.system && Fam.lib.system.shellMode && Fam.lib.system.shellMode.isRecord(e)); // a shell command is not a prompt (system-16)
+
   function factsOf(entries) {
     const facts = { firstPrompt: '', files: [], lastCommand: '', lastReply: '', tools: new Map() };
     entries.forEach((e) => {
-      if (e.type === 'user' && !facts.firstPrompt) facts.firstPrompt = firstLine(e.text);
+      if (e.type === 'user' && !isShellRecord(e) && !facts.firstPrompt) facts.firstPrompt = firstLine(e.text);
       if (e.type === 'assistant' && !e.error && e.text) facts.lastReply = firstLine(e.text);
       if (e.type !== 'tool') return;
       const input = e.input || {};

@@ -243,7 +243,7 @@
       if (entry) openMessageMenu(sessionId, entry, bubble, parts);
     });
     function announceTurn(item) {
-      const users = (Fam.store.get('transcripts.' + sessionId) || []).filter((e) => e.type === 'user');
+      const users = (Fam.store.get('transcripts.' + sessionId) || []).filter((e) => e.type === 'user' && !Fam.lib.system.shellMode.isRecord(e));
       const index = users.findIndex((e) => e.id === item.dataset.key);
       if (index >= 0) ctx.announce('Turn ' + (index + 1) + ' of ' + users.length, 'polite');
     }
@@ -290,7 +290,7 @@
     const composer = chat().composer.mount(ctx, host, {
       sessionId,
       placeholder: 'Message ' + Fam.text.safe(Fam.path.basename(session.cwd || 'session')) + '\u2026',
-      onSend: (text, meta) => chat().turns.send(sessionId, text, { offline: meta.offline }),
+      onSend: (text, meta) => (meta.shell ? Fam.lib.system.shellMode.send(sessionId, text) : chat().turns.send(sessionId, text, { offline: meta.offline })),
       onInterrupt: () => chat().turns.interrupt(sessionId),
     });
     function applyMode() {
