@@ -2950,8 +2950,8 @@ documents the `!` prefix: the command and its output go into the context and the
   key sits on a second keyboard layer on a phone, so touch users would not find the entry otherwise. Both rows are
   disabled, with the reason as their hint, wherever Send is refused (C).
 - US-174.5 Given Shell state and Send, then the command goes through the same send path as a message: the same
-  sanitiser (control and bidi characters dropped, line breaks normalised), the same 100 KiB limit (102,400 bytes
-  accepted, 102,401 refused), Enter or Send, and Shell ends after the command is sent. An empty command is refused. It
+  sanitiser (control and bidi characters dropped, line breaks normalised, trailing whitespace trimmed), no size limit
+  of its own (owner rule 2026-12-22: no artificial limits; the context window is the only limit), Enter or Send, and Shell ends after the command is sent. An empty command is refused. It
   is refused, with the reason, where Send is: read-only (no box), offline ("A shell command is never queued offline"),
   and while the session waits on a card (the command can be typed, not sent: "nothing is sent to a session that waits
   on a card") (U, C, TN for each refusal).
