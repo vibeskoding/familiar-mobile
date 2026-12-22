@@ -15,7 +15,7 @@
   });
   const STATUSES = Object.freeze({ idle: 'Idle', running: 'Working', input: 'Needs you', done: 'Done', killed: 'Stopped or failed', archived: 'Archived' });
   const PLACES = Object.freeze({ root: 'in the current project folder', inside: 'below the current project folder', outside: 'outside the current project folder' });
-  const STATUS_OF_STATE = Object.freeze({ waiting: 'input', done: 'done', stopped: 'killed', rewound: 'archived' });
+  const STATUS_OF_STATE = Object.freeze({ waiting: 'input', done: 'done', stopped: 'killed' });
   const END_STATE = { done: 'done', failed: 'stopped', waiting: 'waiting', interrupted: 'interrupted' };
   const PR_STATUSES = Object.freeze({ open: 'open', draft: 'draft', review: 'review required', approved: 'approved', changes: 'changes requested', merged: 'merged', closed: 'closed' });
 
@@ -35,16 +35,23 @@
     return hasProcess(s) ? 'working' : 'stopped';
   }
 
-  // What the icon's colour says. A chat panel is not a status: the row shows what its process does. A session that needs you stays
-  // "needs you" when archived (US-094.1); otherwise an archived one reads archived.
+  // A conversation continued in a newer chat after a compaction, its job record left behind.
+  const isSuperseded = (s, state) => Boolean(s) && s.continued === true && Boolean(s.rewoundTo) && !hasProcess(s) && state !== 'working' && state !== 'waiting';
+
+  // What the icon's colour says, in familiar-vscode's order (statusOf): the archive first, also for a session that needs you (the list
+  // keeps it under "Needs you", US-094.1). A chat panel is not a status: the row shows what its process does.
   function statusOf(s, opts) {
-    const state = stateOf(s && Object.assign({}, s, { inPanel: false, inOtherWindow: false }));
-    const live = Boolean(s) && s.kind !== 'background' && hasProcess(s);
-    if (state === 'waiting' || (live && (s.status === 'waiting' || Boolean(s.waitingFor)))) return 'input';
     if (opts && opts.archived) return 'archived';
-    if (state === 'working' || (live && s.status === 'busy')) return 'running';
-    // A live process whose last turn is not known to have ended is idle, not killed.
-    if (live && state === 'stopped' && s.status !== 'idle') return 'idle';
+    const state = stateOf(s && Object.assign({}, s, { inPanel: false, inOtherWindow: false }));
+    if (state === 'rewound' || isSuperseded(s, state)) return 'archived';
+    if (s && s.kind !== 'background' && hasProcess(s)) {
+      if (s.status === 'waiting' || Boolean(s.waitingFor)) return 'input';
+      if (s.status === 'busy') return 'running';
+      // A live process whose last turn is not known to have ended is idle, not killed.
+      if (state === 'stopped' && s.status !== 'idle') return 'idle';
+    }
+    // Running only on evidence: a job with no or an unknown state and nothing busy is idle, whatever its row word says.
+    if (state === 'working') return s.state === 'working' || s.status === 'busy' ? 'running' : 'idle';
     return STATUS_OF_STATE[state] || 'idle';
   }
 

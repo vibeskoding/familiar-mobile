@@ -166,6 +166,14 @@ module.exports = [
       const panel = rows.find((e) => e.querySelector('.fam-srow__title').textContent === 'Refactor in VS Code').querySelector('.fam-bullet');
       const names = Array.from(document.querySelectorAll('#fam-app .fam-bullet, #fam-app .fam-srow__main')).map((e) => e.getAttribute('aria-label'));
       return (panel.dataset.status === 'running' && /^Working, In Visual Studio Code, /.test(panel.getAttribute('aria-label')) && names.every((n) => n && !/null|undefined/.test(n))) || panel.getAttribute('aria-label');
+    }],
+    // The seeded mark is older than the session's last activity, which cleared it. Archiving it now holds.
+    ['do', 'archive the waiting session', (Fam) => { Fam.store.update('store', (s) => Object.assign({}, s, { archived: Object.assign({}, s.archived, { s24: Fam.clock.now() }) })); }],
+    ['assert', 'its icon turns archived grey, its name still says Needs you, and it stays listed under Needs you', () => {
+      const row = Array.from(document.querySelectorAll('.fam-srow')).find((e) => e.getBoundingClientRect().width > 0 && e.querySelector('.fam-srow__title').textContent === 'Waiting archived');
+      const mark = row && row.querySelector('.fam-bullet');
+      const kind = row && row.closest('.fam-sb__section').dataset.kind; const name = mark && mark.getAttribute('aria-label');
+      return (!!mark && mark.dataset.icon === 'root-archived' && kind === 'needs-you' && /^Archived, Needs you, /.test(name)) || kind + ' ' + name;
     }]]),
   C('ST-5', 'chat', 'DEC-165: the status rules exactly: idle, running, needs you, done, stopped, archived; fork and place boundaries (TP and TN)', ['US-195'], ['SC-09'], 'P', [
     INBOX,
@@ -176,7 +184,11 @@ module.exports = [
         [live({ status: 'busy' }), {}, 'running'], [live({ status: 'waiting' }), {}, 'input'], [live({ state: 'done', endState: 'failed' }), {}, 'idle'], [live({ state: 'done', endState: 'failed', status: 'idle' }), {}, 'killed'],
         [bg({ state: 'failed' }), {}, 'killed'], [bg({ state: 'stopped' }), {}, 'killed'], [bg({ state: 'working' }), {}, 'running'], [bg({ state: 'blocked' }), {}, 'input'],
         [{ kind: 'saved', state: 'rewound' }, {}, 'archived'], [bg({ state: 'done' }), { archived: true }, 'archived'], [bg({ state: 'working' }), { archived: true }, 'archived'],
-        [bg({ status: 'waiting' }), { archived: true }, 'input'], [null, {}, 'idle'],
+        [bg({ status: 'waiting' }), { archived: true }, 'archived'], [null, {}, 'idle'],
+        [{ kind: 'saved', hasProcess: true, pid: 7, status: 'busy', endState: 'waiting' }, {}, 'running'], [{ kind: 'saved', hasProcess: true, pid: 7, endState: 'waiting' }, {}, 'input'],
+        [{ kind: 'saved', hasProcess: true, pid: 7, status: 'busy', rewoundTo: 'x' }, {}, 'archived'],
+        [bg({ hasProcess: true, pid: 7 }), {}, 'idle'], [bg({ state: 'new-thing', pid: 7 }), {}, 'idle'], [bg({ state: 'new-thing', pid: 7, status: 'busy' }), {}, 'running'],
+        [bg({ state: 'stopped', continued: true, rewoundTo: 'x' }), {}, 'archived'], [bg({ state: 'stopped', rewoundTo: 'x' }), {}, 'killed'],
       ];
       const bad = st.filter(([s, o, want]) => m.statusOf(s, o) !== want).map(([s, , want]) => want + ' for ' + JSON.stringify(s));
       const fork = [[{ forkedFrom: 's1' }, true], [{ forkedFrom: ['s1'] }, true], [{ copiedFrom: 's1' }, true], [{ forkedFrom: '' }, false], [{ forkedFrom: [] }, false], [{ rewoundTo: 's2' }, false], [{}, false], [null, false]];
@@ -207,6 +219,31 @@ module.exports = [
     }],
     ['press', 'Escape'], ['do', 'reduced motion on', () => { document.documentElement.dataset.reducedMotion = 'true'; document.getElementById('fam-app').dataset.reducedMotion = 'true'; }],
     ['assert', 'the arc stands still', () => getComputedStyle(document.querySelector('[data-screen="SC-15"] .chat05-bullet .fam-status__arc')).animationName === 'none' || 'still turning']]),
+
+  C('ST-7', 'chat', 'DEC-165: an agent dot draws the place and fork of its session and carries the full name (status, the agent word, place, forked) (TP)', ['US-195'], ['SC-85'], ['tablet-landscape'], [
+    chat('Fix flaky login test'),
+    ['do', 'the session is a fork outside the current project', (Fam) => { Fam.store.patchById('sessions', 's01', { cwd: '/home/dev/labs/kite-cli', forkedFrom: 's12' }); }],
+    ['tap', '/\\d+ agents?, \\d+ running/'],
+    ['assert', 'every agent dot is outside and forked, and its name says so', () => {
+      const dots = Array.from(document.querySelectorAll('.chat10-row[data-agent] .chat10-dot'));
+      const bad = dots.filter((d) => {
+        const status = d.closest('.chat10-row').dataset.status;
+        const want = { running: 'Working, Running', finished: 'Done', stopped: 'Stopped or failed, Stopped', failed: 'Stopped or failed, Failed' }[status];
+        const shape = d.querySelector('svg').dataset.shape;
+        return d.dataset.location !== 'outside' || d.dataset.fork !== 'true' || shape !== (status === 'running' ? 'running' : 'outside-fork')
+          || d.getAttribute('aria-label') !== want + ', outside the current project folder, forked';
+      });
+      return (dots.length > 3 && !bad.length) || JSON.stringify({ n: dots.length, bad: bad.slice(0, 2).map((d) => d.getAttribute('aria-label') + ' ' + d.dataset.location) });
+    }]]),
+  C('ST-8', 'chat', 'DEC-165: with no current project the project screen draws the same outside shape as the list and the header, not a root one (TN)', ['US-195'], ['SC-11', 'SC-09'], 'P', [
+    INBOX,
+    ['do', 'the computer has no current project', (Fam) => { Fam.store.patchById('computers', 'c-studio', { currentProjectId: null }); }],
+    ['go', '#/project/p-atlas-api'],
+    ['assert', 'the project screen row is outside', () => {
+      const row = Array.from(document.querySelectorAll('[data-screen="SC-11"] .fam-srow')).find((e) => e.querySelector('.fam-srow__title').textContent === 'Long investigation');
+      const mark = row && row.querySelector('.fam-bullet');
+      return (!!mark && mark.dataset.location === 'outside') || (mark ? mark.dataset.icon : 'no row');
+    }]]),
 
   // ---------------------------------------------------------------- the folder and git line
   C('HD-1', 'chat', 'DEC-166: the line under the title has folder, "wtree", branch, the diff and the pull request in this order, each with a text name; Details lists worktree, branch and pull request (TP)', ['US-196'], ['SC-15'], ['tablet-landscape'], [
@@ -285,6 +322,23 @@ module.exports = [
       const scale = Fam.device.scale() || 1; const h = Math.round(bar.getBoundingClientRect().height / scale);
       const want = Fam.layout.get().heightClass === 'compact' ? 40 : 48;
       return (h === want && diff.getBoundingClientRect().right <= line.getBoundingClientRect().right + 1 && line.getBoundingClientRect().bottom <= bar.getBoundingClientRect().bottom + 1) || JSON.stringify({ h, want });
+    }]]),
+  C('HD-7', 'chat', 'DEC-166: the hit area of the diff is not overflow: at 130 % text a line that fits keeps every tag (TP); narrowing still drops them (TN)', ['US-196'], ['SC-15'], ['phone'], [
+    ['font', 1.3], chat('Fix flaky login test'), ['adv', 300],
+    ['assert', 'folder, branch and diff fit, so the branch keeps its name', () => {
+      const line = document.querySelector('[data-screen="SC-15"] .chat05-head');
+      const gap = parseFloat(getComputedStyle(line).columnGap);
+      const items = Array.from(line.children);
+      const used = items.reduce((n, li) => n + li.offsetWidth, 0) + gap * (items.length - 1);
+      const text = line.querySelector('.chat05-tag--branch .chat05-tag__text');
+      return (text.offsetWidth > 0 && !('glyph' in line.dataset) && used <= line.clientWidth) || JSON.stringify({ used, width: line.clientWidth, data: Object.keys(line.dataset) });
+    }],
+    ['assert', 'a line too narrow for them still gives up the branch name', (Fam) => {
+      const line = document.querySelector('[data-screen="SC-15"] .chat05-head');
+      line.style.flex = '0 0 90px'; line.style.width = '90px'; Fam.lib.chat.layoutHead(line);
+      const dropped = 'glyph' in line.dataset;
+      line.style.flex = ''; line.style.width = ''; Fam.lib.chat.layoutHead(line);
+      return dropped || 'kept at 90 px';
     }]]),
   C('HD-5', 'chat', 'DEC-166: the right group sits in the bar and its ⋮ menu (Decisions, Bookmarks, Approval history, New session here) within the icon budget; no context figure in the header (TN)', ['US-196'], ['SC-15', 'SC-102', 'SC-14'], 'N', [
     chat('Fix flaky login test'),

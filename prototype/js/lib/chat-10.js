@@ -41,8 +41,12 @@
   const durationText = (ms) => (ms === null || ms === undefined ? '' : Fam.format.duration(ms, { precise: true }));
   const tokensText = (n) => Fam.format.tokens(n || 0) + ' tokens';
 
-  function dot(status) {
-    const mark = Fam.ui.statusMark({ status: ICON_STATUS[status] || 'done', location: 'root', fork: false }, STATUS_WORD[status] || status);
+  // An agent runs where its session is: the dot takes the session's place and fork, and the full name of a status icon.
+  function dot(sessionId, status) {
+    const session = sessionOf(sessionId);
+    const folders = session ? Fam.model.workspaceFolders(session.computerId) : [];
+    const spec = { status: ICON_STATUS[status] || 'done', location: Fam.model.locationOf(session, folders), fork: Fam.model.isForked(session) };
+    const mark = Fam.ui.statusMark(spec, Fam.model.describeIcon(spec, STATUS_WORD[status] || status));
     mark.classList.add('chat10-dot');
     return mark;
   }
@@ -55,8 +59,8 @@
     return node;
   }
 
-  const toolRow = (tool) => h('li', { class: 'chat10-tool', dataset: { status: tool.status } },
-    dot(tool.status === 'running' ? 'running' : tool.status === 'ok' ? 'finished' : 'failed'),
+  const toolRow = (sessionId, tool) => h('li', { class: 'chat10-tool', dataset: { status: tool.status } },
+    dot(sessionId, tool.status === 'running' ? 'running' : tool.status === 'ok' ? 'finished' : 'failed'),
     h('span', { class: 'chat10-tool__line' }, overlays().toolLine(tool)), h('span', { class: 'chat10-time' }, durationText(tool.durationMs)));
 
   // ---- List view ------------------------------------------------------------------------------------------------------
@@ -75,19 +79,19 @@
       h('span', { class: 'chat10-row__text' }, h('span', { class: 'chat10-row__title' }, 'Main session'), h('span', { class: 'chat10-row__meta' }, meta)));
   }
 
-  function agentRow(agent, open) {
+  function agentRow(sessionId, agent, open) {
     const second = agent.status === 'running' ? (agent.action || STATUS_WORD.running) : STATUS_WORD[agent.status];
     return h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-row', dataset: { agent: agent.id, status: agent.status }, on: { click: () => open({ agent: agent.id }) } },
-      dot(agent.status),
+      dot(sessionId, agent.status),
       h('span', { class: 'chat10-row__text' },
         h('span', { class: 'chat10-row__line' }, h('span', { class: 'chat10-row__title' }, Fam.text.safe(agent.title)), elapsedNode(agent)),
         h('span', { class: 'chat10-row__line chat10-row__meta' }, h('span', { class: 'chat10-row__action' }, Fam.text.safe(second)), h('span', null, tokensText(agent.tokens)))),
       Fam.icon('chevron-right', { size: 14 })));
   }
 
-  function taskRow(task, open) {
+  function taskRow(sessionId, task, open) {
     return h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-row', dataset: { task: task.id, status: task.status }, on: { click: () => open({ task: task.id }) } },
-      dot(task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
+      dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
       h('span', { class: 'chat10-row__text' },
         h('span', { class: 'chat10-row__line' }, h('span', { class: 'chat10-row__title chat10-mono' }, Fam.text.safe(task.command)), elapsedNode(task)),
         h('span', { class: 'chat10-row__line chat10-row__meta' }, h('span', null, TASK_WORD[task.status] + ' \u00b7 shell'))),
@@ -104,7 +108,7 @@
     const timeNode = h('span', { class: 'chat10-time' }, labels.elapsed);
     if (live) timeNode.dataset.live = String(run.startedAt);
     return h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-row', dataset: { run: run.id }, on: { click: () => Fam.ui.open('SC-98', { sessionId, runId: run.id, from: 'SC-85' }) } },
-      dot(RUN_DOT[run.status] || 'finished'),
+      dot(sessionId, RUN_DOT[run.status] || 'finished'),
       h('span', { class: 'chat10-row__text' },
         h('span', { class: 'chat10-row__line' }, h('span', { class: 'chat10-row__title' }, Fam.text.safe(run.name)), timeNode),
         h('span', { class: 'chat10-row__line chat10-row__meta' },
@@ -124,14 +128,14 @@
     const runs = wf && wf.list ? wf.list(sessionId) : [];
     const nodes = [];
     if (runs.length) nodes.push(h('div', { class: 'chat10-anchor', dataset: { section: 'workflows' } }, section('merge', 'Workflows', h('ul', { class: 'chat10-list' }, runs.map((r) => workflowRow(r, sessionId))))));
-    const tree = running.concat(shown).map((a) => agentRow(a, open));
+    const tree = running.concat(shown).map((a) => agentRow(sessionId, a, open));
     if (folded > 0 || showAll && ended.length > FOLD_AFTER) {
       tree.push(h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-fold', aria: { expanded: String(showAll) }, on: { click: () => Fam.store.set(earlierPath(sessionId), !showAll) } },
         Fam.icon(showAll ? 'chevron-up' : 'chevron-down', { size: 14 }), h('span', null, showAll ? 'Show fewer' : folded + (folded === 1 ? ' earlier agent' : ' earlier agents')))));
     }
     nodes.push(mainRow(sessionId), h('ul', { class: 'chat10-tree' }, tree));
     const tasks = api.tasks(sessionId);
-    if (tasks.length) nodes.push(section('terminal', 'Background tasks', h('ul', { class: 'chat10-list' }, tasks.map((t) => taskRow(t, open)))));
+    if (tasks.length) nodes.push(section('terminal', 'Background tasks', h('ul', { class: 'chat10-list' }, tasks.map((t) => taskRow(sessionId, t, open)))));
     if (!all.length && !tasks.length && !runs.length) nodes.push(h('p', { class: 'chat10-empty' }, 'No agents in this session yet.'));
     return nodes;
   }
@@ -159,7 +163,7 @@
     const shown = Boolean(Fam.store.get('ui.SC-85.tools.' + agentId));
     const tools = shown ? agent.tools : agent.tools.slice(-TOOLS_SHOWN);
     const promptOpen = Boolean(Fam.store.get('ui.SC-85.prompt.' + agentId));
-    const status = h('p', { class: 'chat10-status' }, dot(agent.status), h('span', null, STATUS_WORD[agent.status] + ' \u00b7 '), elapsedNode(agent),
+    const status = h('p', { class: 'chat10-status' }, dot(sessionId, agent.status), h('span', null, STATUS_WORD[agent.status] + ' \u00b7 '), elapsedNode(agent),
       h('span', null, ' \u00b7 ' + tokensText(agent.tokens)));
     const meta = [agent.type, agent.model, agent.background ? 'background' : null].filter(Boolean).join(' \u00b7 ');
     const prompt = !agent.prompt ? null : h('div', { class: 'chat10-prompt' },
@@ -168,7 +172,7 @@
       promptOpen ? h('pre', { class: 'chat10-pre' }, Fam.text.safe(agent.prompt).split('\n').slice(0, PROMPT_PREVIEW_LINES).join('\n')) : null);
     const toolsNode = h('div', { class: 'chat10-tools' },
       h('h4', { class: 'chat10-subtitle' }, 'Tool calls (' + tools.length + ' of ' + agent.tools.length + ')'),
-      h('ul', { class: 'chat10-list' }, tools.map(toolRow)),
+      h('ul', { class: 'chat10-list' }, tools.map((tool) => toolRow(sessionId, tool))),
       !shown && agent.tools.length > tools.length ? h('button', { type: 'button', class: 'chat10-disclosure', on: { click: () => Fam.store.set('ui.SC-85.tools.' + agentId, true) } }, h('span', null, 'Show all')) : null);
     const actions = h('div', { class: 'chat10-actions' },
       button('Open transcript', 'tonal', () => api.open({ agent: agentId, transcript: true })),
@@ -197,7 +201,7 @@
   function taskContent(sessionId, taskId) {
     const task = agentsApi().tasks(sessionId).find((t) => t.id === taskId);
     if (!task) return [h('p', { class: 'chat10-empty' }, 'This task is no longer listed.')];
-    const status = h('p', { class: 'chat10-status' }, dot(task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
+    const status = h('p', { class: 'chat10-status' }, dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
       h('span', null, TASK_WORD[task.status] + ' \u00b7 shell \u00b7 '), elapsedNode(task));
     return [h('h3', { class: 'chat10-agent-title chat10-mono' }, Fam.text.safe(task.command)), status,
       h('h4', { class: 'chat10-subtitle' }, 'Output'), h('pre', { class: 'chat10-pre chat10-output' }, Fam.text.safe(task.output.slice(-OUTPUT_TAIL_LINES).join('\n'))),

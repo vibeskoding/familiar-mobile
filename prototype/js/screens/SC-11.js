@@ -106,7 +106,7 @@
 
       function sessionRow(s, p) {
         return lib().row(s, {
-          role: 'treeitem', folders: [(lib().currentProjectOf(p.computerId) || p).path], showProject: false, showComputer: false, dimmed: !lib().isReachable(lib().computerById(p.computerId)),
+          role: 'treeitem', showProject: false, showComputer: false, dimmed: !lib().isReachable(lib().computerById(p.computerId)),
           onOpen: (session) => Fam.router.show('SC-15', { sessionId: lib().keyOf(session) }),
           onMenu: (session, anchor) => lib().actions.openSessionMenu(session, { anchor, section: 'project' }),
         });

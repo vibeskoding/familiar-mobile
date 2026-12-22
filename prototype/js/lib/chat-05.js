@@ -51,6 +51,7 @@
   // A glyph of its own for every pull request status, so colour is never the only sign.
   const PR_ICONS = Object.freeze({ open: 'git-pull-request', draft: 'go-to-editing-session', review: 'eye', approved: 'pass', changes: 'diff-modified', merged: 'check-all', closed: 'circle-slash' });
   const BRANCH_SHARE = 0.4; // the branch's cap (css): a name cut at its cap is not a squeeze
+  const OVERFLOW_TOLERANCE_PX = 0.5; // subpixel rounding of the boxes
   const NARROW_STEPS = ['nopr', 'nowt', 'glyph'];
   const HEAD_LABEL = 'Folder and git';
   const NEW_SESSION_LABEL = 'New session here';
@@ -160,7 +161,11 @@
     const cut = (node) => Boolean(node) && node.scrollWidth > node.clientWidth;
     const dir = line.querySelector('.chat05-tag--dir .chat05-tag__text');
     const branch = line.querySelector('.chat05-tag--branch');
-    const over = () => line.scrollWidth > line.clientWidth;
+    // The last tag's own box, not scrollWidth: the diff button's hit area reaches past its tag and is not overflow.
+    const over = () => {
+      const last = Array.from(line.children).reverse().find((item) => item.offsetWidth > 0);
+      return Boolean(last) && last.getBoundingClientRect().right > line.getBoundingClientRect().right + OVERFLOW_TOLERANCE_PX;
+    };
     const squeezedBranch = () => Boolean(branch) && cut(branch.querySelector('.chat05-tag__text')) && branch.offsetWidth < line.clientWidth * BRANCH_SHARE - 1;
     const squeezed = () => cut(dir) || squeezedBranch() || over();
     [['nopr', squeezed], ['nowt', squeezed], ['glyph', over]].forEach(([step, needed]) => { if (needed()) line.dataset[step] = ''; });
