@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-154; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-158; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -621,8 +621,8 @@ Out of scope: fake token animation (rejected).
   verb from our own cat-themed list (picked by a hash of the turn id, so the same turn gives the same verb, and changed
   every 8 s while running; never the extension's verbs), then `· <elapsed> · <phase> · <tokens> · N agents`, updating
   each second; elapsed of 60 min or more reads "3h 0m" (limit: 59m 59s vs 1h 0m). No stub timeline rule, 4 px above
-  the line (DEC-95). From 840 dp with
-  a hardware keyboard it shows "Esc to stop" (US-126.2). Its › opens the agents panel (US-024.5).
+  the line (DEC-95). It draws no "Esc to stop" hint (DEC-158: the Stop button is the visible control, Esc stays a
+  silent shortcut, US-126.2). Its › opens the agents panel (US-024.5).
 - US-023.2 Given a transcript write, then it renders within NFR-P7 over Tailscale on 4G (30 samples, SPK-10)
   `[release]`.
 - US-023.3 Given the state changes to done, failed or needs you, then the line is replaced within 2 s (I, injected
@@ -680,6 +680,16 @@ Out of scope: transcript search (US-104, M3).
   this turn", button "Go to your message", chevron "Expand message" or "Collapse message". In tabletop the strip sits in
   the upper half, 24 dp clear of the fold. The cost per scroll event is O(n) over the rendered prompts, windowed to 80
   items (C: 1 prompt, 2 prompts pushing, exactly 80 and 81 rendered prompts, a rewound prompt).
+- US-140.6 Given a message sent from this phone (Send, Queue's Send now, a shell command), then the transcript snaps to its end at once and follows
+  the tail again, also when it was scrolled to the start and also under reduced motion; a held message that flushes later and a reply that
+  arrives while the reader is away from the end do not move the view (DEC-158, H-09; C: at the end in the same frame, TN the view stays put).
+- US-140.7 Given a disclosure row opened or closed (a tool group, a diff, "Show all"), then the control stays where it was on the screen (within 1 dp),
+  also when the row is at the end of the list (the distance the scroller cannot give is added as space under the list until the reader
+  scrolls) and when its content changes height late (a diff or output drawn after the tap); the tail does not pull the view away while it is
+  held (C: top drift 1 dp or less after open and after close at the end; TN a change that is not a tap drifts, so the measurement can fail).
+- US-140.8 Given a finished block that arrives live, then it fades in over 160 ms (inside 120 to 200 ms; none under reduced motion) and a block taller
+  than the visible band is read from its first line: the view stops at its top, not at its end, and "Jump to latest" shows; a short block follows the
+  tail (C: animation duration 0.16 s, none at the first paint, the tall block's top edge at the band's top edge within 2 dp).
 - CAC: A11Y (names "Jump to latest" and "Previous turn").
 
 ### US-134 See the Sessions sidebar and a session side by side on a wide screen
@@ -1906,10 +1916,10 @@ M2 | M | PM-33, UX-40, RD-31 | SR-21 | US-059, US-022 | U, I, E
 As the owner, I want a read-only list of changed files with their diffs, so that I review the agent's work like the
 Source Control view.
 Out of scope: staging, commit and push (non-goal).
-- US-092.1 Given a git repository, then changed, added, deleted and untracked files list with counts. A tap shows the diff,
-  equal to `git diff` for that file (I).
-- US-092.2 Given a folder that is not a git repository, then "Not a git repository" shows. Given git is missing on the
-  computer, then "git not found" shows.
+- US-092.1 Given a git repository, then changed, added, deleted and untracked files list with counts as the **second source** of the Changes view (the
+  first is the session's own edits, DEC-155, US-155). A tap shows the diff, equal to `git diff` for that file (I).
+- US-092.2 Given a folder that is not a git repository, then the git list says "Not a git repository" and the session list still shows. Given git is
+  missing on the computer, then "git not found" shows in the git list.
 - US-092.3 Given a binary file change, then "Binary file changed" shows with both sizes.
 - US-092.4 Given a per-file diff (DEC-148), then CAC-CODE holds: code x-height 0.85 to 0.90 of the body x-height and
   line pitch 0.80 or less of the body pitch (C: glyph-box check). The same holds for the Changes view of US-155.
@@ -2218,7 +2228,7 @@ Out of scope: user-defined key bindings. Enter sends from M1 (US-027.5). Focus n
   - Esc closes the top overlay, then the support pane, and clears search.
   There are no Ctrl+1/2/3 view shortcuts: Chat, Terminal and Files are not tabs (DEC-71).
 - US-126.2 Given Esc in the composer from 840 dp with a hardware keyboard and no overlay or support pane open, while a
-  turn runs, then Esc stops the turn (the working line's "Esc to stop"). In every other case Esc never interrupts a turn
+  turn runs, then Esc stops the turn; no hint is drawn (DEC-158, TN: the text "Esc to stop" appears nowhere). In every other case Esc never interrupts a turn
   (TN at 839 dp, TN with a sheet open), and Esc never answers a card (TN). Ctrl+. while idle does nothing (TN).
 - US-126.3 Given an approval card, then no shortcut answers it (US-035.7, LS-24). Each of the above shortcuts, pressed
   while a card shows, produces no answer (TN, U on the key router).
@@ -2568,9 +2578,9 @@ answers on disk. Owner feedback 2026-12-22 (SC-99, the side question dialog).
   character and 100,000 characters are accepted. Given one question open, then a second is refused as busy (U, TP and TN).
 - US-151.4 Given a question asked while a turn runs, then the turn is not interrupted (same turn, no stray key) and the
   answer uses no tool. After 20 questions the session transcript is byte-identical to before (I on the SPK-48 route).
-- US-151.5 Given earlier exchanges, then the newest 20 are kept in memory only (never on disk, DEC-11, SR-44), the
-  newest 5 earlier ones show dimmed above the current answer with a count of the older ones, Clear side questions empties
-  them, and reopening shows the latest exchange (U).
+- US-151.5 Given earlier exchanges, then every one is kept in memory only (never on disk, DEC-11, SR-44; no count cap, DEC-150: the former limit of
+  20 was not a technical safeguard, DEC-142), the newest 5 earlier ones show dimmed above the current answer with a button "Show N older" for the rest,
+  Clear side questions empties them, and reopening shows the latest exchange (U: 25 asked, 25 kept, 24 reachable).
 - US-151.6 Given SPK-48 failed or the CLI version is outside the capability set, then every entry point is hidden (TN);
   `/btw` typed in the Terminal still works as the CLI's own command.
 - US-151.7 Given any entry, then it starts only from a user action (CAC-HUMAN), and the log holds no question or answer
@@ -2706,20 +2716,24 @@ M2 | M | VS Code parity G-01 (P2-003..005, 117, 118), UX-40, RD-31 | SR-21 | US-
 As the owner, I want a small "+357 −77" pill in the session bar and one view of every changed file, so that I see how
 much the agent changed and review it without leaving the chat.
 Out of scope: staging, commit and push (non-goal).
-- US-155.1 Given a git repository whose working tree changed, then from 600 dp a text pill "+357 −77" sits right after
-  the title in the session app bar; below 600 dp the first row of ⋮ is "Changes +357 −77". The counts are the git diff
-  of the session's folder (the data rule of US-092), formatted by DEC-105 (925, 5.5k; limits 999 and 1,000). With no
-  changes or no repository neither the pill nor the row shows. Accessible name "{added} lines added, {removed} lines
+- US-155.1 Given a session that edited files (Edit, MultiEdit or Write tool calls in its transcript), then from 600 dp a text pill "+357 −77" sits
+  right after the title in the session app bar; below 600 dp the first row of ⋮ is "Changes +357 −77". **The counts are the session's own edit lines
+  taken from the transcript, per call, not git** (DEC-155, familiar-vscode D-18, owner Q-1: the folder may not be a repository, and an ignored folder has
+  no diff), formatted by DEC-105 (925, 5.5k; limits 999 and 1,000); a call that ended in an error is left out; an edit that was undone later still
+  counts (the figure is per call, the net of a file can differ, U with a fixture of 3 Write, 4 Edit and 1 failed call). With no edit calls neither the
+  pill nor the row shows. Accessible name "{added} lines added, {removed} lines
   removed. Open changes" (U, C).
 - US-155.2 Given tool events, then the counts refresh on the PostToolUse hook event with a minimum gap of 2 s between
   runs, and are never polled while the app is in the background (I: 10 events within 1 s start at most one run).
 - US-155.3 Given a long-press on the pill, then a tooltip reads "2 files changed in api: 12 added, 3 removed" (C).
 - US-155.4 Given a tap on the pill or the row, then the Changes view opens as one scroller with one collapsible section
-  per file (chevron, file icon, name, muted folder, status letter, +n −n) and its diff body below. The app bar reads
+  per file the session edited (a second list "Git changes", shown only when the folder is a git repository, holds the working-tree diff of US-092 as a second
+  source, DEC-155; its file rows are the ones below) (chevron, file icon, name, muted folder, status letter, +n −n) and its diff body below. The app bar reads
   "Changes · 2 files" with ↑ and ↓ for the previous and next change and a Files button: a jump sheet on compact, a 280 dp
   list on the right from 840 dp (C).
-- US-155.5 Given the states, then loading, "Not a git repository", "git not found on <computer>", offline with the stale
-  time, and "Binary file changed (12 KiB → 14 KiB)" each have a view (C).
+- US-155.5 Given the states, then loading, offline with the stale time, "Binary file changed (12 KiB → 14 KiB)" (git list) and, for the
+  git list only, "Not a git repository" and "git not found on <computer>" each have a view; a folder that is not a repository still shows the session list
+  and the pill (C, TN: the pill never depends on git).
 - CAC: A11Y, STATES, TEXT.
 
 ### US-156 Keep the command menu's structure and words equal to the shared menu
@@ -2843,8 +2857,8 @@ Out of scope: changing the cache lifetime. The shared, measured definition is DE
   writes; 5 minutes if only 5-minute writes or both; a read-only record uses `promptCacheRequested`, else the nearest
   earlier record with writes, else 5 minutes), and minutes left = ceil((TTL − elapsed) ÷ 60), with elapsed = max(0,
   host now − the record's timestamp) (DEC-146; SPK-51 passed). The clock shows: hidden (no qualifying record; the record
-  has no cache tokens; a `compact_boundary` record follows it, until the next qualifying record; and while the session
-  is busy), warm (more than 20 % of the TTL left, the minutes), cooling (up to 20 %, i.e. 60 s of 5 minutes and 12 min
+  has no cache tokens; a `compact_boundary` record follows it, until the next qualifying record; or only error replies
+  exist), warm (more than one fifth of the TTL left, the minutes), cooling (up to one fifth, i.e. 60 s of 5 minutes and 12 min
   of 1 hour; the minutes, emphasised) and cold (0, the cold glyph named "Prompt cache: cold") (U on the shared
   `cacheClock` corpus of 28 cases; limits: remaining 300 s and 299.999 s for 5 minutes, 3,600 s for 1 hour, the
   record 30 s in the future, a record with an aggregate of 0 but a non-zero split, a failed synthetic turn after a good
@@ -2853,9 +2867,16 @@ Out of scope: changing the cache lifetime. The shared, measured definition is DE
   `host now − phone now` once per connection over the open SSH channel (the midpoint of the round trip) and applies it;
   a phone clock 5 min ahead or behind still gives the same minutes (U with the injected clock and offset). Subagent
   transcripts are never read (TN).
-- US-164.4 Given the busy state of a background session, then the clock hides while the session is busy; **the mapping of
-  busy to `claude agents --json` `status: busy` was seen only on interactive sessions** and is checked on a `--bg`
-  session in TE-186 (open item IS-05).
+- US-164.4 Given a turn that works (DEC-156, replaces "hide while busy"; VS Code `workingClock`, `fix/cache-clock` 9450310), then the clock shows the full
+  lifetime of the last real reply's TTL (60 or 5 minutes; five when unknown), state warm, never cooling or cold, even when the turn outlasts the TTL (the
+  turn's own requests refresh the cache and their record is written only when each ends). Given the turn ends (done, failed or stopped), then the
+  countdown starts from the timestamp of the last real reply (an assistant record that refreshed the cache: not a sidechain, not an API-error reply, not
+  synthetic; an error reply of a failed or stopped turn does not count, so it falls back to the last real reply before it), not from the turn's
+  start and not from when the app noticed. Given a working turn with no counting reply, no cache tokens, a compaction or only error replies, then the
+  clock is hidden. Between turns it is as US-164.2. No `status: busy` mapping is needed (IS-05 closed). (U on the corpus function `workingClock`, TE-192:
+  working with a 1 h TTL and a reply 2 h old = 60 m warm; unknown TTL = 5 m warm; a 90-minute turn on a 1 h TTL = 60 m warm; the turn ends at
+  T + x = TTL - x left, warm above one fifth, cooling in the last fifth, cold at 0; a failed turn ends the same way; no record = hidden; working with
+  no timestamp yet = the default's full lifetime, warm.)
 - CAC: A11Y, TIME.
 
 ### US-165 Open bookmarks by scope and order
@@ -3061,6 +3082,10 @@ Out of scope: floating bars on any other screen; blurring what lies under a bar;
 - US-176.9 Given the bars, then (R5) they take the pointer and the fade strips do not (a touch in a fade strip reaches the
   transcript), there is no horizontal overflow, and the layout adds one wrapper element: the header group (app bar, sub-bar,
   banner line) in one container over the transcript, the dock unchanged (C: a hit test per strip; the node count grows by 1).
+- US-176.10 Given the dock (cards, task list, status row, queue and box together) on a phone, a landscape phone or with the on-screen keyboard open,
+  then it takes at most 60 % of the window height, so the transcript keeps at least 40 %; the part above the box scrolls inside itself and the box never
+  shrinks or is clipped (DEC-158, H-08; C: 12 queued messages give a ratio of 0.6 or less at 360 x 800, 800 x 360 and 1280 x 800 and with the keyboard
+  open; TN with no queue the dock is below 40 % and nothing scrolls; not in tabletop, where the dock is the fixed lower half, US-176.5).
 - CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
 
 ### US-177 Read the decision digest from the transcript
@@ -3164,6 +3189,64 @@ Out of scope: a per-session setting, a per-option setting.
   name the swapped gesture, and the TalkBack actions "Send" and "Put in the composer" are the same in both modes.
 - US-182.2 Given either setting, then the review rule (US-178.6) and bypass mode (US-181.6) still send the text only through the composer.
 - CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
+
+### US-183 See whether approval cards can reach this phone
+M2 | S | VS Code parity H-01 (R-37, `feat/approvals-icon`), DEC-157, P7 | — | US-013, US-015, US-135 | C
+As the owner, I want to see at a glance whether an approval from this session can reach my phone, so that I never wait for a card that cannot come.
+Out of scope: the install itself (US-013); a new icon in the app bar (no icon budget; VS Code made it a header button); changing a permission rule.
+- US-183.1 Given a session, then Session ⋮ › Details has an **Approvals** row after State with one sentence: "Watching. Approval cards from this session reach this phone." when the
+  computer's cards-and-alerts hook is installed and current, "Not watching. Approval cards from this session cannot reach this phone; answer them in Terminal." when it is missing or declined, and
+  "Not checked yet. Reading this computer’s settings." until the first host read (C: the three states; TN no state shows another's sentence).
+- US-183.2 Given not watching, then the row has **Set up approvals**, which opens the consent sheet of US-013.1 for that computer, and the ⋮ in the app bar carries the small warning dot of
+  version drift with the sentence as its accessible description; given watching or not checked yet, neither shows (C, TN: no dot for "not checked yet").
+- US-183.3 Given a request waits, then the existing Needs you bar and card show (US-135); this story adds no second indicator (TN).
+- CAC: A11Y, STATES, TEXT.
+
+### US-184 Send a queued message now or take it back
+M2 | M | VS Code parity H-06 (R-67), DEC-158, P7 | — | US-027, US-176, TE-176, TE-195 | U, I, C
+As the owner, I want to send a message I queued while the agent works right away, or take it back into the box, so that the queue is not write-only.
+Out of scope: reordering the queue; editing a queued message in place (take it back, edit, queue again).
+- US-184.1 Given a message queued while a turn runs, then its row shows the text, "Queued", the remove cross and two text buttons, **Send now** and **Take back**, each at least 48 dp tall, with
+  accessible names that name the message (C).
+- US-184.2 Given Send now, then the message leaves the queue and goes through the guarded driver at once (TE-176): the turn keeps running, the phone starts no second turn, the bubble reads Sending then Sent,
+  and a failure reads "Not sent" with Retry (I on the fake host: only the text and Enter are sent, no interrupt key; TN no stray key).
+- US-184.3 Given Take back, then the text returns to the box after a blank line when a draft stands (the draft is never replaced), a queued shell command re-enters Shell state only when the box is empty
+  (else it stays queued and the reason is announced), and the CLI's own queued copy is withdrawn through the guarded driver (TE-195); when that cannot be confirmed the row stays and says why (U, I).
+- US-184.4 Given the computer is offline, the session is read-only or a card waits, then both buttons are disabled and the reason is written under them ("Not connected to <computer>.", "A card is waiting for your answer.", the read-only reason), not only dimmed; a tap changes nothing (C, TN).
+- US-184.5 Given twelve queued messages, then the rows scroll inside the dock (US-176.10) and both buttons keep 48 dp (C).
+- CAC: A11Y, ADAPTIVE, STATES, TEXT.
+
+### US-185 Say Running only when it is true
+M2 | S | VS Code parity H-10 (R-26, `fix/agents-state`), DEC-157, P7 | — | US-024, TE-171 | U, C
+As the owner, I want an agent to read Running only when something shows it runs, so that a finished or lost agent never looks busy.
+Out of scope: the content of an agent's transcript; stopping an agent (US-024.5).
+- US-185.1 Given the Agents panel, then a row says **Running** only on evidence (a sign of life: the session works on a connected computer and the agent has no result; for a background agent
+  also that its own file grew in the last 10 minutes **[UNVERIFIED mapping, the same rule as familiar-vscode]**); an agent that has no result and no sign of life reads **No result** (hollow dot, muted), never Running
+  (U on the state function: working and connected = Running; idle = No result; offline = No result; a result present = Done).
+- US-185.2 Given a finished agent, then it reads **Done** (Stopped or Failed when it ended so), and finished and no-result rows are muted; only a running row keeps the full colour (C).
+- US-185.3 Given the composer's agents chip and the panel header, then they say "{n} agents, {m} running" ("1 agent, 1 running"), the main agent is not counted, the chip's accessible name is the same sentence, and
+  the chip is hidden when the session never ran an agent (C: 14 agents with 3 running; 14 with 0 running after the session stopped).
+- CAC: A11Y, STATES, TEXT.
+
+### US-186 Copy, quote or ask about a selection
+M2 | S | VS Code parity H-11 (R-32), DEC-158, P7 | — | US-020, US-027, US-151 | C
+As the owner, I want to select text in the conversation and copy it, quote it or ask about it, so that I do not retype what I am looking at.
+Out of scope: selection in the message box (the system menu keeps it); selecting across several messages into one quote.
+- US-186.1 Given text selected inside the transcript, then a floating menu next to it shows **Copy**, **Quote** and **Ask about this**, each at least 44 dp tall; with no selection, or a selection in the message box, no menu shows (C, TN).
+- US-186.2 Given Copy, then the selection is copied as plain text with the toast "Copied"; given Quote, then it is inserted as `> line` per line and a blank line at the caret and the box takes focus (US-027); given
+  **Ask about this**, then the side question (US-151) opens with its input starting "About “<selection>”: " and the caret at its end, so the user types the question; nothing is asked until Ask is pressed (C, U).
+- US-186.3 Given a block that arrives while a selection stands, then the selection survives and the menu follows it (C). Given US-151.6 (side questions unavailable), then **Ask about this** is hidden (TN).
+- CAC: A11Y, ADAPTIVE, TEXT.
+
+### US-187 Say what a stop did and why no card comes
+M2 | S | VS Code parity H-12 (R-72) and H-13 (R-40), DEC-157, P7 | — | US-029, US-102, US-135 | C
+As the owner, I want a stopped turn to say so, and a mode that never asks to say so, so that an empty place is not a puzzle.
+Out of scope: a Resume action on the row; changing what a mode does (US-102).
+- US-187.1 Given the interrupt marker of a stopped turn (a Stop in this app, or the transcript record "[Request interrupted by user]"), then one muted system row reads "You stopped this turn." at that place, with no action,
+  and it is not repeated; a Stop in this app announces it once, politely (C; the wording is ours **[UNVERIFIED against VS Code]**).
+- US-187.2 Given a session whose mode asks for nothing (Auto, Bypass permissions) and no card of the session waits, then a muted line "No approvals needed in this mode" shows above the composer; it goes when a card arrives or the mode
+  changes, and modes that ask (Ask before edits, Edit automatically, Plan mode) show none (C, TN). VS Code also lists the accept-edits mode as prompt-less; mobile's own text for it says commands still ask, so it shows no line (DEC-157, open).
+- CAC: A11Y, STATES, TEXT.
 
 ## E-24 Prompt attachments (M3)
 
@@ -3442,9 +3525,9 @@ user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 80 stories = 21 S, 42 M, 17 L ≈ 88.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22);
-- M2, 76 stories = 23 S, 49 M, 4 L ≈ 67.2 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 81 stories = 27 S, 50 M, 4 L ≈ 69.8 d mid (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
-  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22, sizes not yet verified by the tech lead, IS-06);
+  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13), sizes not yet verified by the tech lead, IS-06);
 - M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).

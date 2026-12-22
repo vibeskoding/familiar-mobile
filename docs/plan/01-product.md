@@ -1,7 +1,7 @@
 # Familiar for Mobile: product definition
 
 - Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code
-  2.0, DEC-138..DEC-154; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
+  2.0, DEC-138..DEC-158; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the
   UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status:
   plan.
 - UX source of truth: the interactive HTML prototype in `prototype/` (`SPEC.md` screens SC-01..SC-98 (SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged; DEC-138), `ACCEPTANCE.md`,
@@ -167,7 +167,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | Custom editors | HTML static preview and source edit; CSV cell edit up to 5 MiB and 10,000 rows (DEC-117); JSON view | M2 | E-21 |
 | Command Palette | Command menu from the composer: context, session, model and effort, the computer's setup (view, US-143; switches for MCP servers, plugins, output style and the project's sandbox, US-150; hooks are view-only, DEC-130), settings, usage and status, plus the session's slash commands (US-032, US-144; DEC-89) | M2 | E-39 |
 | Multi-root workspace | Several computers and projects in one Sessions list, grouped by Status or Project | M2 | E-25 |
-| Source Control view | Read-only changes (git diff) | M2 | E-22 |
+| Source Control view | Read-only changes: the session's own edits (the pill), git as a second source in a repository (DEC-155) | M2 | E-22 |
 | Search in files | Full-text transcript search (host-side) | M3 | E-37 |
 | Keybindings, split editor | Hardware-keyboard shortcuts; the Sessions list as a sidebar beside the session (M1); file, editor, plan or terminal in a support pane beside the chat | M1 (sidebar), M2 | E-07, E-36 |
 | Extensions, LSP, debugger, build tasks, git commit UI | Non-goals | — | — |
@@ -222,8 +222,8 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
 | M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-05 | 2027-04-05 to 2027-11-15 |
-| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-10-07 | 2027-05-21 to 2028-04-27 |
-| M3 | Public Android beta | 2027-11-11 | 2027-06-11 to 2028-06-20 |
+| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-10-11 | 2027-05-24 to 2028-05-02 |
+| M3 | Public Android beta | 2027-11-15 | 2027-06-14 to 2028-06-23 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met
