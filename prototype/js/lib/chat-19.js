@@ -1,12 +1,12 @@
 /*
  * chat-19: the sticky prompt of the turn in view (owner "owner feedback 2026-12-22", feature 3). Exposes Fam.lib.chat.stickyTurn.
  * While a long response scrolls, the user message that started the turn stays pinned at the top of the chat scroller. It is a
- * position: sticky strip of zero layout height inside the ONE chat scroller (SPEC 0.6: sticky, never floating), so scrolling and
+ * position: sticky strip of zero layout height inside the ONE chat scroller (SPEC 0.6: sticky; it stacks under the floating header, SPEC 0 "Sticky versus floating"), so scrolling and
  * scroll anchoring are unchanged.
  *
  *   stickyTurn.mount(ctx, {sessionId, scroller, list, inset, behavior}) -> {refresh(), current(), expanded(), expand(bool), destroy()}
  *     scroller  the chat scroller (ctx.body); list the transcript <ol> (view.el); inset() the height of the sticky chrome above
- *     the strip inside the scroller (the banner line), 0 when none; behavior() 'smooth' | 'auto' for the jump.
+ *     the strip inside the scroller (the floating header stack: DEC-151), 0 when none; behavior() 'smooth' | 'auto' for the jump.
  *   stickyTurn.pick(count, topAt, line) -> index   pure: the last prompt whose top (topAt(i), ascending) is above `line`, -1 when none.
  *
  * Rule: the strip shows the LAST user message whose top has scrolled above the top edge (nothing while no prompt has), pushed up and out
@@ -58,7 +58,11 @@
     let shownText = null;
     let open = false;
 
+    // The inset is in CSS px; rectangles are scaled with the device frame.
     const inset = () => (o.inset ? o.inset() : 0);
+    // position: sticky measures from the content box of the scroller, so the scroller's own padding is taken off.
+    const stickyTop = () => inset() - (parseFloat(getComputedStyle(o.scroller).paddingTop) || 0);
+    const insetScaled = () => inset() * (Fam.device && Fam.device.scale ? Fam.device.scale() : 1);
     const users = () => Array.from(o.list.querySelectorAll(USER_ITEMS)).filter((li) => li.dataset.rewound !== 'true');
 
     function setExpanded(value) {
@@ -95,7 +99,7 @@
     // next prompt as it arrives (the offset is 0 until the next prompt is within one strip height of the edge).
     function refresh() {
       const list = users();
-      const line = o.scroller.getBoundingClientRect().top + inset();
+      const line = o.scroller.getBoundingClientRect().top + insetScaled();
       const found = list.length ? pick(list.length, (i) => list[i].getBoundingClientRect().top, line) : -1;
       show(found < 0 ? null : list[found].dataset.key);
       if (found < 0) return;
@@ -110,7 +114,7 @@
       if (key === null) return;
       const li = o.list.querySelector(':scope > .fam-tx-item[data-key="' + CSS.escape(key) + '"]');
       if (!li) return;
-      const line = o.scroller.getBoundingClientRect().top + inset();
+      const line = o.scroller.getBoundingClientRect().top + insetScaled();
       setExpanded(false);
       o.scroller.scrollBy({ top: li.getBoundingClientRect().top - line, behavior: o.behavior ? o.behavior() : 'auto' });
       const entries = (Fam.store.get('transcripts.' + o.sessionId) || []).filter((e) => e.type === 'user' && !isShellRecord(e));
@@ -138,12 +142,12 @@
 
     ctx.listen(o.scroller, 'scroll', refresh, { passive: true });
     if (typeof ResizeObserver === 'function' && o.observe) {
-      const ro = new ResizeObserver(() => { parts.root.style.setProperty('--chat19-top', inset() + 'px'); refresh(); });
+      const ro = new ResizeObserver(() => { parts.root.style.setProperty('--chat19-top', stickyTop() + 'px'); refresh(); });
       ro.observe(o.observe);
       ctx.onDispose(() => ro.disconnect());
     }
 
-    parts.root.style.setProperty('--chat19-top', inset() + 'px');
+    parts.root.style.setProperty('--chat19-top', stickyTop() + 'px');
     ctx.onDispose(() => parts.root.remove());
     return { el: parts.root, refresh, current: () => key, expanded: () => open, expand: setExpanded, destroy: () => parts.root.remove() };
   }

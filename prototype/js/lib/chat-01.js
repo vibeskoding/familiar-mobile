@@ -1920,7 +1920,10 @@
         if (at < startIndex()) revealFrom(at);
         const rec = rendered.get(key);
         if (!rec) return false;
-        rec.li.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+        // Centre a response that fits the visible band; a taller one starts at the top of the band, so its first line is never under a floating header (DEC-151).
+        const band = o.scroller && Fam.lib.chat.overlays && Fam.lib.chat.overlays.band ? Fam.lib.chat.overlays.band(o.scroller) : null;
+        const taller = band && rec.li.getBoundingClientRect().height > band.bottom - band.top;
+        rec.li.scrollIntoView({ block: taller ? 'start' : 'center', behavior: scrollBehavior() });
         return true;
       },
       // Re-renders items that show a running tool so their elapsed time is current. Call once a second (ctx.every).

@@ -15,6 +15,7 @@
     appbarHeights: Object.freeze({ compact: 48, medium: 48, expanded: 48, large: 48 }), // decision #66: 48 dp at every window size
     appbarHeightCompact: 40,
     statusbarHeight: 24,
+    softKeyboardHeight: 280, // the simulated on-screen keyboard (panel toggle): the window shrinks by this much, like adjustResize
     listPaneWidth: 360,
     listPaneWidthLarge: 320,
     supportMinWidth: 280,

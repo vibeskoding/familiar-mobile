@@ -100,7 +100,7 @@
     });
     // G6: each tap steps up to the start of the previous turn (the user message above the viewport).
     const userItemsAbove = (slack) => {
-      const top = scroller.getBoundingClientRect().top + slack;
+      const top = chat().overlays.band(scroller).top + slack;
       return Array.from(view.el.querySelectorAll('[data-type="user"]')).filter((li) => li.getBoundingClientRect().top < top);
     };
     // A previous turn exists when a user message lies above the start of the turn in view (that start included).
@@ -108,7 +108,6 @@
 
     const hasEarlier = () => Boolean(view.el.querySelector('.fam-tx-earlier:not([hidden])'));
 
-    let sticky = null;
     const saved = Fam.store.get(uiPath('scroll', sessionId)) || { following: true, top: 0 };
     let following = saved.following;
     let seen = 0;
@@ -150,6 +149,13 @@
     function restore() {
       if (following) toTail(); else scroller.scrollTop = saved.top;
     }
+
+    // DEC-151: the header stack and the dock float over this scroller; their overlap is its padding (kept to the frame of any resize).
+    let sticky = null;
+    const insets = chat().overlays.floatInsets(ctx, {
+      scroller, top: parts.top, dock: ctx.dock, pinned: () => following && ctx.isVisible(), toTail,
+      onChange: () => { updateButtons(); parts.needs.refresh(); if (sticky) sticky.refresh(); },
+    });
 
     function onEntries(entries) {
       const list = entries || [];
@@ -224,7 +230,7 @@
     ctx.listen(scroller, 'scroll', onScroll, { passive: true });
     ctx.listen(ctx.dock, 'focusin', updateButtons);
     ctx.listen(ctx.dock, 'focusout', updateButtons);
-    ctx.onVisibility((visible) => { if (visible) { restore(); applyJump(); parts.needs.refresh(); if (sticky) sticky.refresh(); } });
+    ctx.onVisibility((visible) => { if (visible) { insets.refresh(); restore(); applyJump(); parts.needs.refresh(); if (sticky) sticky.refresh(); } });
     ctx.onLayout(() => { if (following && ctx.isVisible()) toTail(); else updateButtons(); parts.needs.refresh(); if (sticky) sticky.refresh(); });
     ctx.subscribe('transcripts.' + sessionId, onEntries, { immediate: true });
     ctx.subscribe('ui.forceState', () => onEntries(Fam.store.get('transcripts.' + sessionId)));
@@ -233,7 +239,7 @@
     parts.list.append(view.el);
     // Feature 3 (owner feedback 2026-12-22): the prompt of the turn in view stays pinned at the top of this scroller (chat-19).
     sticky = chat().stickyTurn.mount(ctx, {
-      sessionId, scroller, list: view.el, inset: () => parts.banners.offsetHeight, observe: parts.banners,
+      sessionId, scroller, list: view.el, inset: insets.top, observe: parts.top,
       behavior: () => (Fam.layout.get().reducedMotion ? 'auto' : 'smooth'),
     });
     ctx.body.prepend(sticky.el);
@@ -257,14 +263,16 @@
       }
       const behavior = Fam.layout.get().reducedMotion ? 'auto' : 'smooth';
       const target = above[above.length - 1];
-      const delta = target ? target.getBoundingClientRect().top - scroller.getBoundingClientRect().top : -scroller.scrollTop;
+      const delta = target ? target.getBoundingClientRect().top - chat().overlays.band(scroller).top : -scroller.scrollTop;
       scroller.scrollBy({ top: delta, behavior });
       if (target) announceTurn(target);
       return true;
     }
 
     if (ctx.onTapTop) ctx.onTapTop(stepUp);
-    return { toTail, stepUp, scrollBy: (dir) => scroller.scrollBy({ top: dir * scroller.clientHeight * PAGE_FRACTION }) };
+    // A page is the visible band, not the scroller: the part under the bars is not read.
+    const page = () => (scroller.clientHeight - insets.top() - insets.bottom()) * PAGE_FRACTION;
+    return { toTail, stepUp, scrollBy: (dir) => scroller.scrollBy({ top: dir * page() }) };
   }
 
   // ---- Banners ---------------------------------------------------------------------------------------------------
@@ -375,6 +383,7 @@
     const watcher = chat().readOnly.watch(ctx, sessionId);
     const parts = {
       banners: h('div', { class: 'sc15-banners' }),
+      top: h('div', { class: 'sc15-top' }),
       state: h('div', { class: 'sc15-state' }),
       list: h('div', { class: 'sc15-list' }),
       cardDock: h('div', { class: 'sc15-card-dock' }),
@@ -384,7 +393,10 @@
     parts.needs = chat().overlays.needsYouBar(ctx, { sessionId, scroller: ctx.body, docks: parts.cardDock });
     const composerHost = h('div', { class: 'sc15-composer' });
 
-    ctx.body.append(parts.banners, parts.state, parts.list, parts.activity, parts.scrollButtons.el);
+    // DEC-151: the app bar, the sub-bar and the banner line form one floating header stack over the full-height transcript.
+    parts.top.append(ctx.appbar, ctx.subbar, parts.banners);
+    el.prepend(parts.top);
+    ctx.body.append(parts.state, parts.list, parts.activity, parts.scrollButtons.el);
     ctx.dock.append(parts.cardDock, parts.needs.el, composerHost);
     mountBanners(ctx, session, watcher, parts.banners);
     const scroll = mountTranscript(ctx, sessionId, parts);
