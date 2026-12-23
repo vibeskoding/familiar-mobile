@@ -3465,7 +3465,8 @@ plan or question without a hook card) from the chat, so that I do not have to ty
 Out of scope: any prompt the recorded table does not hold; a choice that grants for later ("don't ask again", all future servers); typed answers; answering from a notification.
 - US-205.1 Given a prompt of a recorded screen on a CLI version of the known-good set, then the card shows the folder, server, host, command or plan **verbatim**, with control and bidirectional
   characters made visible and counted, and one button per offered choice; no button is preselected and no timer or notification answers. A plan offers manual edits only; a new MCP
-  server shows its command or URL from the project's configuration and has no "use" button without one; a server or host name with letters outside ASCII, a
+  server shows its command or URL from the session's own project-scoped configuration and has no "use" button unless that project defines the name exactly
+  once (a computer or user server of that name never supplies the command, and one with another command has a warning row); a server or host name with letters outside ASCII, a
   punycode host or a look-alike of a configured server has a warning row; a trust prompt for another folder than the session's is unrecognised (C, S).
 - US-205.2 Given a tap, then a **strong biometric** (no device credential) is asked for every choice, a refusal included, on a prompt that shows the option number and label; then the screen is read
   again and **one key** is sent: the number the tapped label has in that read, only for the same instance of the prompt (U: label moved to another number; I: fake TUI oracle sees exactly one key, and

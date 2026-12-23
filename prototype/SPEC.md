@@ -1377,7 +1377,11 @@ and the relation rows of §C.4 and §D.1 are superseded.
   | Plan (no hook card) | Plan approval on the computer | the whole plan | Yes, manually approve edits | auto mode, text input |
   | Question (no hook card) | the question | the question | its options | free text |
 
-  A new MCP server also shows its **command or URL from the project's configuration**; without one, only "Continue without using this MCP server" has a button.
+  A new MCP server also shows its **command or URL from the configuration of the session's own project** (its `.mcp.json`), and "Use this MCP server" has a
+  button only when that project defines the name **exactly once**. A server of the same name set up for the computer or the user never stands in for it:
+  with no project definition the command is unknown ("No command for this name in the project's configuration.") and only "Continue without using this
+  MCP server" and Open Terminal show; with two or more the card says so and offers the same; a same-named server elsewhere with **another command** has a
+  warning row. The card's fingerprint holds the project id, the scope and the commands, so a change of any of them is another card.
   A server or host name with letters outside ASCII, a punycode host, or a server name that looks like a configured one has a warning row.
 
   Rules: (1) the CLI version is on the signed list and the bottom rows of the screen are exactly that prompt (rule line, texts, option numbers 1..n and labels,
