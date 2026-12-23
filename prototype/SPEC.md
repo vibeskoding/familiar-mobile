@@ -1904,7 +1904,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   3. **What is left:** `user@host`, private host names (`.local`, `.lan`, `.internal`, `.corp`, `.home.arpa`, `.ts.net`), names with a port, dotted
      quads with leading zeros, dotted MAC addresses, absolute paths of two parts or more, key file names.
   The environment table gets the same pass with the known names. Versions of three parts (`v1.2.3`) and error or exit codes stay;
-  four dotted numbers are an address, also written like a version (the shared rules at familiar-vscode `64ea5c9b`). Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine, and about 20 s with 4,000 known names and a matching name at every seam; a second form is built only for noise the text holds).
+  four dotted numbers are an address, also written like a version (the shared rules at familiar-vscode `64ea5c9b`). Every rule is bounded and the known names are found all at once: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine, also with 4,000 known names; a second form is built only for noise the text holds).
   Percent-encoded control bytes are noise (`%00` inside a name, also beside a percent run that cannot be decoded), percent-decoded text is read in every noise form, and an address after a word and a dot
   (`ver.10.0.0.1`) is hidden; `3.1.4.1.5` reads `[ip].5`, as in the shared rules (a dot port).
   Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative paths,

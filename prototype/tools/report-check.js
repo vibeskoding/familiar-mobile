@@ -10,7 +10,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 global.window = global;
 global.Fam = undefined;
-['js/core/kernel.js', 'js/core/bus.js', 'js/core/store.js'].forEach((f) => require(path.join(ROOT, f)));
+['js/core/kernel.js', 'js/core/bus.js', 'js/core/store.js', 'js/core/name-matcher.js'].forEach((f) => require(path.join(ROOT, f)));
 const Fam = window.Fam;
 let now = Date.parse('2026-12-23T12:00:00+07:00');
 Fam.clock = { now: () => now };
@@ -536,6 +536,69 @@ check('200k against 200 names stays linear', () => {
   const started = Date.now();
   R.redact('name-number- '.repeat(16000), { names: { literals, short: [['ci', '[user]']] } });
   assert.ok(Date.now() - started < SLOWEST_ALLOWED_MS, (Date.now() - started) + ' ms');
+});
+
+// ---- the known-name matcher ------------------------------------------------------------------------------------
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+check('the matcher folds case exactly as a case-insensitive Unicode pattern does', () => {
+  const cased = [];
+  for (let code = 0; code <= 0x10FFFF; code += 1) {
+    const character = String.fromCodePoint(code);
+    if (character.toUpperCase() !== character || character.toLowerCase() !== character) cased.push(character);
+  }
+  const all = cased.join('');
+  cased.forEach((character) => {
+    const equal = all.match(new RegExp(escaped(character), 'giu'));
+    equal.forEach((other) => assert.strictEqual(Fam.nameMatcher.fold(other), Fam.nameMatcher.fold(character), character + ' ' + other));
+    assert.ok(equal.includes(Fam.nameMatcher.fold(character)), 'the fold of ' + character + ' is one of its forms');
+  });
+});
+
+// The alternation the matcher replaced, as the oracle: the longest name first, a word boundary after it.
+check('the matcher takes what the alternation of every name took', () => {
+  let seed = 7;
+  const next = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const pick = (from, length) => Array.from({ length }, () => from[next(from.length)]).join('');
+  const LETTERS = ['a', 'b', 'A', 'B', 's', 'ſ', 'Σ', 'ς', '1', '.', '\u{1d538}', '\u{1f680}'];
+  const GAPS = [' ', '_', '-', '\n', '  ', ' _'];
+  const WORD = /[\p{L}\p{N}_]/iu;
+  for (let round = 0; round < 3000; round += 1) {
+    const names = Array.from({ length: 1 + next(7) }, () => Array.from({ length: 1 + next(3) }, () => pick(LETTERS, 1 + next(2))).join(' '));
+    const text = Array.from({ length: next(14) }, () => pick(LETTERS, 1 + next(2)) + (next(3) ? pick(GAPS, 1) : '')).join('');
+    const body = names.slice().sort((a, b) => b.length - a.length).map((name) => name.split(' ').map(escaped).join('[\\s_-]+')).join('|');
+    const oracle = new RegExp('(?:' + body + ')(?![\\p{L}\\p{N}_])', 'iuy');
+    const got = Fam.nameMatcher(names, { separated: true, never: WORD }).endsOf(text, (all, start, end) => !/^[\p{L}\p{N}_]/iu.test(all.slice(end)));
+    for (let i = 0; i < text.length; i += 1) {
+      if (/[\udc00-\udfff]/.test(text[i])) continue;
+      oracle.lastIndex = i;
+      const found = oracle.exec(text);
+      assert.strictEqual(got[i], found ? i + found[0].length : -1, JSON.stringify({ names, text, i }));
+    }
+  }
+});
+
+check('short names are found where they are used as names, in one pass for all of them', () => {
+  const names = { literals: [], short: [['ci', '[user]'], ['ci', '[host]'], ['c#', '[project]'], ['Δς', '[session]'], ['', '[user]']] };
+  const run = (text) => R.redact(text, { names }).text;
+  assert.strictEqual(run('user CI, as c#, account δσ, ci@'), 'user [user], as [project], account [session], [user]@');
+  ['ci tools', 'a.ci@ x', 'user cix', 'misuser ci', 'user  ', 'basic c#'].forEach((text) => assert.strictEqual(run(text), text));
+  gone(run('x\u0001ci@ y'), 'ci@', 'at a seam');
+});
+
+// 4,004 literals as one alternation took 20 s and more on 200k of hostile text.
+const manyNames = (name) => Array.from({ length: 4000 }, (unused, i) => [name(i), '[session]']).concat([['Studio desktop', '[computer]'], ['kirana-srv', '[host]'], ['rahmat', '[user]'], ['Pixel Fold', '[device]']]);
+const PAIRS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+check('200k against 4,004 names and 1,296 short names stays linear', () => {
+  const short = Array.from({ length: PAIRS.length * PAIRS.length }, (unused, i) => [PAIRS[Math.floor(i / PAIRS.length)] + PAIRS[i % PAIRS.length], '[user]']);
+  [[(i) => 'name-number-' + i, 'name-number- '], [(i) => 'name-number-' + i, 'name-number-7 '], [(i) => 'zq ' + i.toString(36), 'zq '], [(i) => 'a'.repeat(3 + (i % 500)), 'a']]
+    .forEach(([name, unit]) => {
+      const literals = manyNames(name);
+      const input = unit.repeat(Math.ceil(200000 / unit.length)).slice(0, 200000);
+      const started = Date.now();
+      R.redact(input, { names: { literals, short } });
+      assert.ok(Date.now() - started < SLOWEST_ALLOWED_MS, JSON.stringify(unit) + ': ' + (Date.now() - started) + ' ms');
+    });
 });
 
 if (failures.length) {

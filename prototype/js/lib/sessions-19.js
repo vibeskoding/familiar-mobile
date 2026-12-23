@@ -17,8 +17,9 @@
  * can only add redaction. In each form the secret rules run first, then the phone's patterns, then the shared generic runs,
  * then hosts and paths. What the user chose to hide, the known names and the chat are read by themselves (in the input and
  * in every form), so they cannot break a word a secret rule needs.
- * Time O(forms x (patterns + hidden texts) x length + forms x total length of the names x length), space O(length): every
- * pattern starts at a literal or a look-behind and repeats only bounded or non-overlapping runs.
+ * Time O(forms x (patterns + hidden texts) x length + total length of the names), space O(length + total length of the
+ * names): every pattern starts at a literal or a look-behind and repeats only bounded or non-overlapping runs, and the known
+ * names are found all at once (core/name-matcher).
  */
 (function (Fam) {
   'use strict';
@@ -180,20 +181,42 @@
   const spelled = (value) => value.toLowerCase().split(SEPARATORS).filter(Boolean).join(' ');
   // A name is a whole word, or ends where noise was removed. A known IPv4 address only never cuts through an octet: it may
   // stand after "v" or "version" with nothing between, before any letter, and with a dotted port or prefix.
-  const NAME_START = '(?<![\\p{L}\\p{N}_])';
-  const NAME_END = '(?![\\p{L}\\p{N}_])';
+  const NAME_START = /(?<![\p{L}\p{N}_])/iuy;
+  const NAME_END = /(?![\p{L}\p{N}_])/iuy;
   const WORD_CHAR = /[\p{L}\p{N}_]/u;
   const QUAD = /^\d{1,3}(?:\.\d{1,3}){3}$/;
-  const QUAD_START = '(?<!\\d)';
-  const QUAD_END = '(?!\\d)';
+  const QUAD_START = /(?<!\d)/y;
+  const QUAD_END = /(?!\d)/y;
+  const DIGIT = /\d/;
+  // A name of one or two characters is hidden only where it is used as a name ("as ci", "ci@host"): "ci tools" stays.
+  const AFTER_USER_WORD = /(?<=(?<![\w-])(?:user|as|account|login|-l|-u|--user)[ \t]{1,4})/iuy;
+  const AFTER_NAME_CHAR = /(?<=[\p{L}\p{N}_.-])/iuy;
+  const holds = (boundary, text, at) => {
+    boundary.lastIndex = at;
+    return boundary.test(text);
+  };
   const compiled = new WeakMap();
 
-  // The longest first, so "Atlas web" wins over "Atlas".
-  const oneOf = (names) => names.sort((a, b) => b.length - a.length).map((name) => name.split(SEPARATORS).filter(Boolean).map(escapeRegex).join('[\\s_-]+')).join('|');
-  const alternation = (start, names, end) => (names.length ? [start + '(?:' + oneOf(names) + ')' + end] : []);
+  // A rule over known names: the shared pass runs it through Symbol.matchAll, the phone reads it at the seams itself.
+  // `find(text, atSeam)` answers index -> end of the name taken there, or -1; at a seam nothing before the index counts.
+  function nameRule(find, markOf) {
+    function* matches(text) {
+      const endAt = find(text, false);
+      for (let i = 0; i < text.length;) {
+        const end = endAt(i);
+        if (end < 0) {
+          i += 1;
+        } else {
+          yield Object.assign([text.slice(i, end)], { index: i, input: text });
+          i = end;
+        }
+      }
+    }
+    return Object.freeze({ find, markOf, pattern: Object.freeze({ [Symbol.matchAll]: matches }) });
+  }
 
-  // One alternation of every literal. Between the parts of a name any run of spaces, line breaks, "_" or "-" counts.
-  // `rule` reads whole words; `edges` finds the names wherever they stand, for readEdges. Compiled once per names object.
+  // Every literal, looked for at once. Between the parts of a name any run of spaces, line breaks, "_" or "-" counts.
+  // `rule` reads whole words; `edges` finds the names wherever they stand, for readEdges. Built once per names object.
   function literalRules(literals) {
     if (compiled.has(literals)) return compiled.get(literals);
     const marks = new Map();
@@ -204,24 +227,40 @@
     });
     const names = Array.from(marks.values(), ([name]) => name);
     const words = names.filter((name) => !QUAD.test(name));
-    const patterns = [...alternation(NAME_START, words, NAME_END), ...alternation(QUAD_START, names.filter((name) => QUAD.test(name)), QUAD_END)];
+    const wordNames = Fam.nameMatcher(words, { separated: true, never: WORD_CHAR });
+    const quadNames = Fam.nameMatcher(names.filter((name) => QUAD.test(name)), { separated: true, never: DIGIT });
     const markOf = (found) => (marks.get(spelled(found)) || [found, '[hidden]'])[1];
-    const rules = {
-      rule: patterns.length ? [new RegExp(patterns.join('|'), 'giu'), markOf] : null,
-      edges: words.length ? new RegExp('(?=(' + oneOf(words) + '))', 'giu') : null,
-      markOf,
+    const find = (text, atSeam) => {
+      const word = wordNames.endsOf(text, (all, start, end) => holds(NAME_END, all, end));
+      const quad = quadNames.endsOf(text, (all, start, end) => holds(QUAD_END, all, end));
+      return (i) => {
+        if (word[i] >= 0 && (atSeam || holds(NAME_START, text, i))) return word[i];
+        return quad[i] >= 0 && (atSeam || holds(QUAD_START, text, i)) ? quad[i] : -1;
+      };
     };
+    const rules = { rule: names.length ? nameRule(find, markOf) : null, edges: words.length ? wordNames : null, markOf };
     compiled.set(literals, rules);
     return rules;
   }
 
-  // A name of one or two characters is hidden only where it is used as a name ("as ci", "ci@host"): "ci tools" stays.
-  function shortRules(short) {
-    return short.map(([value, mark]) => {
-      const name = escapeRegex(plain(value).trim());
-      return [new RegExp('(?<=(?<![\\w-])(?:user|as|account|login|-l|-u|--user)[ \\t]{1,4})' + name + '(?![\\p{L}\\p{N}_])'
-        + '|(?<![\\p{L}\\p{N}_.-])' + name + '(?=@)', 'giu'), mark];
+  const usedAsName = (text, start, end) => (holds(AFTER_USER_WORD, text, start) && holds(NAME_END, text, end))
+    || (text[end] === '@' && !holds(AFTER_NAME_CHAR, text, start));
+  const beforeAt = (text, start, end) => text[end] === '@';
+
+  function shortRule(short) {
+    const keyOf = (name) => Array.from(name, Fam.nameMatcher.fold).join('');
+    const marks = new Map();
+    short.forEach(([value, mark]) => {
+      const name = plain(value).trim();
+      if (name && !marks.has(keyOf(name))) marks.set(keyOf(name), [name, mark]);
     });
+    if (!marks.size) return null;
+    const matcher = Fam.nameMatcher(Array.from(marks.values(), ([name]) => name));
+    const find = (text, atSeam) => {
+      const ends = matcher.endsOf(text, atSeam ? beforeAt : usedAsName);
+      return (i) => ends[i];
+    };
+    return nameRule(find, (found) => marks.get(keyOf(found))[1]);
   }
 
   // ---- pasted or retyped chat ----------------------------------------------------------------------------------
@@ -275,20 +314,35 @@
   function knownClass(names, hide) {
     const chosen = hide.map((part) => plain(part)).filter(Boolean).map((part) => [new RegExp(escapeRegex(part), 'g'), '[hidden]']);
     const literal = names && names.literals ? literalRules(names.literals) : null;
-    const rules = chosen.concat(literal && literal.rule ? [literal.rule] : [], shortRules((names && names.short) || []));
-    return { id: 'known', rules: () => rules, literal };
+    const named = [literal && literal.rule, shortRule((names && names.short) || [])].filter(Boolean);
+    const rules = chosen.concat(named.map((each) => [each.pattern, each.markOf]));
+    return { id: 'known', rules: () => rules, chosen: { id: 'chosen', rules: () => chosen }, named, literal };
+  }
+
+  // The names at the seams, as the shared pass reads a rule there: a name may start where noise was removed.
+  function namesAtSeams(doc, rule, hidden) {
+    const { text, from, to } = doc;
+    let endAt = null;
+    let done = 0;
+    for (let i = 1; i < text.length; i += 1) {
+      if (i < done || from[i] <= to[i - 1]) continue;
+      endAt = endAt || rule.find(text, true);
+      const end = endAt(i);
+      if (end < 0) continue;
+      done = end;
+      hidden.push({ from: from[i], to: to[end - 1], mark: rule.markOf(text.slice(i, end)) });
+    }
   }
 
   // A name counts where noise was removed at either of its ends, as the shared pass reads this machine's names: one kind of
-  // noise can join at one place what it has to separate at another, which no form reads. O(length x length of the names).
+  // noise can join at one place what it has to separate at another, which no form reads. O(length).
   function readEdges(doc, literal, hidden) {
     const { text, from, to } = doc;
     if (!from.some((at, i) => i > 0 && at > to[i - 1])) return; // nothing was removed: the whole-word rule has read it all
     const open = (i, beside) => i <= 0 || i >= text.length || from[i] > to[i - 1] || !WORD_CHAR.test(text[beside]);
-    for (const { index, 1: found } of text.matchAll(literal.edges)) {
-      const end = index + found.length;
-      if (open(index, index - 1) && open(end, end)) hidden.push({ from: from[index], to: to[end - 1], mark: literal.markOf(found) });
-    }
+    literal.edges.endsOf(text).forEach((end, index) => {
+      if (end >= 0 && open(index, index - 1) && open(end, end)) hidden.push({ from: from[index], to: to[end - 1], mark: literal.markOf(text.slice(index, end)) });
+    });
   }
 
   // ---- the pass ------------------------------------------------------------------------------------------------
@@ -366,7 +420,8 @@
     });
     joined.forEach((doc) => {
       s.atSeams(rules, doc, context, hidden);
-      s.atSeams([known], doc, context, hidden);
+      s.atSeams([known.chosen], doc, context, hidden);
+      known.named.forEach((rule) => namesAtSeams(doc, rule, hidden));
       if (known.literal && known.literal.edges) readEdges(doc, known.literal, hidden);
     });
   }
