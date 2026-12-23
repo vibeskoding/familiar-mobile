@@ -317,7 +317,7 @@
     computers, projects, sessions, groups, cards, approvals, transcripts, files, changes, trash,
     outbox: [{ id: 'ob-1', sessionId: 's10', text: 'Also draft the empty state copy', status: 'queued-offline', at: T('-5m') }],
     store: { assign: { s02: 'g-release', s05: 'g-release', s06: 'g-chores', s11: 'g-chores' }, archived: { s18: T('-2d'), s24: T('-1d'), s32: T('-3d') }, unarchivedAt: {}, alias: Object.fromEntries(projects.filter((p) => p.alias).map((p) => [p.path, p.alias])) },
-    settings: { theme: 'system', groupBy: 'folder', sortBy: 'statusAsc', archiveAfterDays: 14, enterSends: true, askBeforeMoveRunning: true, otherFolderOpen: 'ask',
+    settings: { theme: 'system', groupBy: 'folder', sortBy: 'statusAsc', archiveAfterDays: 14, askBeforeMoveRunning: true, otherFolderOpen: 'ask',
       channels: { 'needs-you': true, finished: true, failed: true, connection: true, foreground: true, update: true } },
     update: { current: '0.4.0', available: '0.4.1', sizeBytes: 6.8 * KB * KB, stage: 'idle', knownBad: false, securityFlagged: false, notes: ['Faster inbox refresh', 'Fixes a crash when rotating the phone', 'Clearer connection errors'] },
     feed: { updatedAt: T('0m') },

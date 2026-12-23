@@ -631,10 +631,7 @@
     const attachments = () => Fam.store.get(paths.context) || [];
     const images = () => Fam.lib.system.images;
     const hardwareKeyboard = () => Fam.store.get('ui.hardwareKeyboard') === true;
-    const enterSends = () => {
-      const setting = Fam.store.get('settings.enterSends');
-      return setting === undefined ? true : Boolean(setting);
-    };
+    const enterSends = () => Fam.lib.system.settings.get('app.enterSends');
 
     // -- sync of the controls with the field, mode and store
     function syncControls() {
@@ -1262,7 +1259,7 @@
       scope.subscribe(paths.context, renderContext);
       scope.subscribe('sessions', onStateChange);
       scope.on('chat:compaction:start', (event) => { if (event && event.sessionId === sessionId) syncControls(); });
-      scope.subscribe('settings.enterSends', syncControls);
+      scope.subscribe('app.enterSends', syncControls);
       scope.subscribe('ui.hardwareKeyboard', renderModeButton);
       scope.on('chat:composer:insert', (event) => { if (event && event.sessionId === sessionId && !view.box.hidden) insertText(event.text); });
       scope.subscribe('sessions', syncControls);
