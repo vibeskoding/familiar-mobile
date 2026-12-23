@@ -1,6 +1,6 @@
 # 04 Epic catalogue: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-203, DEC-138..DEC-167; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-204, DEC-138..DEC-173; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
 their acceptance criteria live in `05-stories.md` (owner `plan-pm`), grouped by the epic IDs below. Milestones,
 their scope, demo tests and dates: `03-milestones.md`. Architecture and
 the single budget table: `02-architecture.md` §12. Spikes and RAID: `06-spikes-raid.md` (SPK-nn). Decisions and the
@@ -15,14 +15,14 @@ is never reopened.
 |---|---|---|---|---|
 | M0 Foundation and spikes | 3: E-01, E-02, E-19 | 16.75 – 43 (30.3) | 10.75 (15 gate spikes) | 27.5 – 53.75 (41.05) |
 | M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 71 – 171.5 (121.95) | 7.25 (14 spikes) | 78.25 – 178.75 (129.2) |
-| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 46.25 – 122 (84.9) | 8.75 (19 spikes) | 55 – 130.75 (93.65) |
-| M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 11.25 – 28.5 (20.1) | 3.75 (7 spikes) | 15 – 32.25 (23.85) |
+| M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 48.5 – 128 (89.1) | 8.75 (19 spikes) | 57.25 – 136.75 (97.85) |
+| M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 12.25 – 31.5 (22.1) | 3.75 (7 spikes) | 16 – 35.25 (25.85) |
 | M4 | 1: E-34 | top-down placeholder 25 – 45, **not summed** (§5, E-34) | — | — |
 | Later | 5: E-32, E-33, E-35, E-40, E-41 | 5.5 – 13 (9.3) without E-35 (placeholder 6 – 10, not summed) | — | 5.5 – 13 (9.3) |
-| **Total M0-M3** | 38 | | 30.5 (55 spikes) | **175.75 – 395.5 (287.75)** cumulative |
+| **Total M0-M3** | 38 | | 30.5 (55 spikes) | **179 – 404.5 (293.95)** cumulative |
 
-Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.75 / 170.25 / 232.5 · M2 160.75 / 263.9 / 363.25 ·
-M3 175.75 / 287.75 / 395.5. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
+Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 105.75 / 170.25 / 232.5 · M2 163 / 268.1 / 369.25 ·
+M3 179 / 293.95 / 404.5. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
 the owner sets the milestone dates at M0 exit (deferred item OB-01). Overhead (§6) is outside these sums; its
 owner-attention part is added as calendar days (§2.1).
 
@@ -56,8 +56,8 @@ between forecasts; only T does.
 | Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 170.25 ÷ (27 − 2.0) ≈ 6.8 | Computed | If T_M0 > 6.8, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
 
 Forecast (slow / mid / fast T gives the slow / forecast / fast date): M0 2027-03-09 / 2027-02-09 / 2027-01-19 ·
-M1 2027-11-17 / 2027-07-06 / 2027-04-05 · M2 2028-05-18 / 2027-10-19 / 2027-05-26 · M3 2028-07-11 / 2027-11-23 /
-2027-06-17. The sizes of the 47 stories added on 2026-12-22 and 2026-12-23 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
+M1 2027-11-17 / 2027-07-06 / 2027-04-05 · M2 2028-05-26 / 2027-10-25 / 2027-05-28 · M3 2028-07-24 / 2027-11-30 /
+2027-06-21. The sizes of the 54 stories added on 2026-12-22 and 2026-12-23 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
 
 **Re-baseline at M0 exit (tech lead, from the accepted-unit log):**
 1. T_M0 = Σ mid sizes of accepted M0 units ÷ working days elapsed in M0. Spikes count at their **recorded effort**,
@@ -106,13 +106,13 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-39 | Chat, composer and explorer extras | M2 | 7 | E-07, E-08, E-11, E-14, E-20; SPK-41, SPK-42, SPK-46, SPK-48, SPK-49 | 11.25 – 27 (19.2) |
 | E-42 | Agents, context and workflow visibility | M2 | 9 | E-07, E-08, E-39 (US-032, TE-176); SPK-43, SPK-44, SPK-45 | 2 – 6 (4) |
 | E-36 | Adaptive layouts: supporting panes, fold postures, keyboard and mouse extras | M2 | 8 | E-01 (TE-154, TE-156..TE-158), E-02 (TE-155), E-43, every M1 UI epic; SPK-39, SPK-47 | 4.5 – 13.5 (9) |
-| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53, SPK-54, SPK-55 | 16 – 40.5 (28.85) |
+| E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53, SPK-54, SPK-55 | 18.25 – 46.5 (33.05) |
 | E-27 | Public Android distribution | M3 | 1 | E-16, E-17; SPK-29, SPK-31, SPK-32 | 2.25 – 6 (4.2) |
 | E-28 | Compliance and OSS governance | M3 | 2 | E-17, E-27 | 1.5 – 3.5 (2.6) |
 | E-26 | Accessibility and internationalisation audit | M3 | 3 | all M1/M2 UI epics | 1 – 3 (2) |
 | E-29 | Host OS expansion: macOS, Windows | M3 | 4 | E-05; SPK-33 | 2 – 4.5 (3.25) |
 | E-30 | Target SDK 37 and local-network permission | M3 | 5 | E-03; SPK-34 | 0.25 – 0.5 (0.4) |
-| E-31 | Extra previews: PDF, media, notebooks, image zoom, Mermaid diagrams | M3 | 6 | E-14 (provides SR-45 isolated decoding); SPK-35, SPK-52 | 2.25 – 6.5 (4.4) |
+| E-31 | Extra previews: PDF, media, notebooks, image zoom, Mermaid and other drawn blocks, math | M3 | 6 | E-14 (provides SR-45 isolated decoding); SPK-35, SPK-52 | 3.25 – 9.5 (6.4) |
 | E-24 | Prompt attachments | M3 | 7 | E-08, E-14 | 0.5 – 1.5 (1) |
 | E-37 | Full-text transcript search | M3 | 8 | E-07, E-23 | 1.5 – 3 (2.25) |
 | E-34 | iOS port | M4 | 1 | M3 accepted; DEC-62 limitation; deferred item OB-11 | placeholder 25 – 45, not summed |
@@ -655,9 +655,9 @@ Aspects: AR-10, DI-05, LC-16, QA-18. Stories: US-113.
 |---|---|---|---|---|---|
 | TE-109 | `ACCESS_LOCAL_NETWORK` rationale and denial handling per profile (SPK-34) | Denied: LAN profile shows the fix; Tailscale works if SPK-34 says so | E | M | US-113 |
 
-### E-31 Extra previews (M3, order 6, 2.25 – 6.5 d)
+### E-31 Extra previews (M3, order 6, 3.25 – 9.5 d)
 Goal: PDF, media, notebooks and zoomable images, all decoded in the E-14 isolated decoder (TE-140, a dependency, not a
-TE here), and Mermaid diagrams drawn by a bundled renderer in its own isolated view (TE-182; proposed, waiting for SPK-52 and the owner's risk call OB-22). Aspects: RD-17, RD-22, RD-26, RD-27, RD-30, SEC-28. SR: SR-45 (from E-14), SR-24, SR-22 (kept: the HTML preview stays JavaScript-free). Stories: US-114 … US-117, US-154.
+TE here), and Mermaid diagrams drawn by a bundled renderer in its own isolated view (TE-182; proposed, waiting for SPK-52 and the owner's risk call OB-22). Aspects: RD-17, RD-22, RD-26, RD-27, RD-30, SEC-28. SR: SR-45 (from E-14), SR-24, SR-22 (kept: the HTML preview stays JavaScript-free). Stories: US-114 … US-117, US-154, US-202, US-203 (US-202 and US-203, drawn blocks and math, use the drawing view of TE-182; DEC-171, DEC-172).
 
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
@@ -740,10 +740,10 @@ LS-12, LS-16, LS-23, LS-26, LS-29, LS-30, LS-31. Stories: US-125 (project, compu
 | TE-175 | Tabletop linked viewports for screens without a dock (DEC-112, after SPK-47): one scroll state drives an upper and a lower viewport split at the fold | TE-155 tabletop goldens of Explorer, Settings, Computers and a viewer show content in both halves with no row lost or repeated at the fold; TalkBack reads each row once in order | C, E | M | P |
 | TE-148 | Keyboard shortcuts list (Ctrl+/ and Meta+/ via `onProvideKeyboardShortcuts`; LS-23), mouse extras (Ctrl+wheel zoom), in-app drag of a file into the composer as `@path` (LS-29); shortcuts never approve (LS-24) | Each shortcut and pointer action works on the tablet profile; the shortcut list shows no approve action | E, S | S | US-126, US-138 |
 
-### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 16 – 40.5 d)
+### E-44 Parity with Familiar for Visual Studio Code 2.0 (M2, order 10, 18.25 – 46.5 d)
 Goal: one mental model across both products (principle P7): the gaps between this plan and the extension's 2.0 chat panel
 that the parity diff of 2026-12-22 marked adopt or adapt (G-01..G-18, G-10 unused). Built after E-36 and E-42 because it
-extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-194, US-196, US-197 (US-196 and US-197 are parity batch B2, DEC-166, DEC-167; US-194 is parity batch B1, DEC-164; US-188..US-193 are parity batch B of 2026-12-22, sweep 3, DEC-159..DEC-162; US-183..US-187 are parity batch A, DEC-155..DEC-158; US-177..US-182, the decision digest, are an owner request of 2026-12-22 made first in familiar-vscode, DEC-152..DEC-154; US-174, the composer's `!` shell mode, US-175, detach with `/exit`, and US-176, the floating header and composer, are owner requirements of 2026-12-22 that the
+extends their stories. Aspects: UX-31, UX-32, UX-37, UX-39, UX-40, UX-41, UX-45, UX-50, UX-52. Stories: US-155 … US-194, US-196 … US-198, US-199, US-200, US-201, US-204 (US-198..US-201 and US-204 are parity batch B3, reading replies, DEC-168..DEC-173; US-196 and US-197 are parity batch B2, DEC-166, DEC-167; US-194 is parity batch B1, DEC-164; US-188..US-193 are parity batch B of 2026-12-22, sweep 3, DEC-159..DEC-162; US-183..US-187 are parity batch A, DEC-155..DEC-158; US-177..US-182, the decision digest, are an owner request of 2026-12-22 made first in familiar-vscode, DEC-152..DEC-154; US-174, the composer's `!` shell mode, US-175, detach with `/exit`, and US-176, the floating header and composer, are owner requirements of 2026-12-22 that the
 extension adopted first; it is not one of the parity diff's G-items).
 The size classes are the product designer's and are not yet verified by the tech lead (IS-06). Three items depend on something
 outside the epic: US-159 waits for SPK-50 (multi-attach, DEC-147) and uses SPK-53 (who holds a session, shared with
@@ -772,6 +772,7 @@ US-170 also needs its screens recorded first, TE-185).
 | TE-200 | Branch reader (DEC-159): the branch name from the host's git read of the session's folder with the status read (`git rev-parse --abbrev-ref HEAD`, no extra process per refresh), "" for a detached head or a folder that is not a repository | A fixture of a branch, a detached head, no repository and a missing git gives the branch or "" (TN: never "HEAD", never "null"); one read per refresh | U | S | US-193 |
 | TE-201 | Held queue and delivery matching (DEC-164): the queue is a persisted list per session, released by one state machine (blocked: working, card, starting, compacting, offline, read-only) that sends the head once per unblock; a transcript record is matched to held and mid-turn messages, also when one record joins several; a task notification matches nothing | A truth table of every blocker (none lets a message out); 20 release runs with a cut at 3 points give 0 duplicates; a joined record of 3 marks 3 and sends 0 again; a notification record marks 0 (TN) | U, I | M | US-194 |
 | TE-203 | Git and pull-request reader (DEC-166): branch and linked-worktree name from the host's git read of the session's folder; the pull request from `gh pr view --json number,url,state,isDraft,reviewDecision` with a timeout, its own process group, a per folder and branch cache with a size cap, run only for a folder the user trusts (a repository's configuration can name commands `gh` runs); every failure reads as none | A fake host with a worktree, seven pull-request answers, a hung and a missing `gh` and a malformed answer: the right status or none within the timeout, 0 leftover processes, 0 calls for an untrusted folder (TN); `secure-code-review` | U, I, S | M | US-196 |
+| TE-204 | Reading rules in `shared` (DEC-168..DEC-172): format detection of a fence, the path scan, math delimiters, CSV and TSV rows, SGR colour runs and the numeric-column rule as pure functions, with familiar-vscode's `renderDetect` cases pinned in the conformance corpus | Corpus green in both runners; true and false cases for paths, money against math and numbers against dates; a 1 MiB input parses in linear time, and 200 KB hostile inputs (brackets after an address, unclosed marks, long space runs, wide headers) finish within 2 s | U | M | US-199, US-201, US-203, US-204 |
 | TE-185 | Send-to-background flow on the TE-176 driver (DEC-127, extended by DEC-144; no spike has run this flow, so the screens are recorded on the real CLI under OB-18 rules before any code and the control stays hidden until they exist): the focused row read from the screen before any key; the option picked by label; version gate; refusal while a permission or question dialog shows | Recorded-screen tests: the right row goes to the background 20 of 20 and the others keep running; a focus on the main row sends no key (TN); 0 leftover processes; `secure-code-review` | U, I, S | M | US-170 |
 
 ### E-40 Faster approvals (Later, 1 – 3 d)
@@ -790,7 +791,7 @@ Aspects: UX-08 C, SEC-04 B, SEC-09 B. Stories: US-127, US-128. Gate: security re
 | TE-150 | QR pairing payload with the host fingerprint | Fingerprint in QR equals `ssh-keygen -lf`; tampered QR refused | U | S | US-127 |
 | TE-151 | Imported key wrapped by a Keystore key, never exportable, with a warning | Export attempt fails; warning shown | U | S | US-128 |
 
-Retired or unused TE IDs: TE-61 (merged into TE-45); TE-139 (not allocated). TE count: 201 (TE-01 … TE-203; TE-166..TE-175 added at prototype acceptance, DEC-113; TE-176..TE-178 from the real-CLI spikes, DEC-127, DEC-128; TE-179..TE-201 on 2026-12-22 from the owner feedback batch, the parity diff, the shell-mode requirement, the decision-digest request, parity batch A, parity batch B and parity batch B1, TE-202 and TE-203 on 2026-12-23 from parity batch B2, all counted inside their stories).
+Retired or unused TE IDs: TE-61 (merged into TE-45); TE-139 (not allocated). TE count: 202 (TE-01 … TE-204; TE-166..TE-175 added at prototype acceptance, DEC-113; TE-176..TE-178 from the real-CLI spikes, DEC-127, DEC-128; TE-179..TE-201 on 2026-12-22 from the owner feedback batch, the parity diff, the shell-mode requirement, the decision-digest request, parity batch A, parity batch B and parity batch B1, TE-202 and TE-203 on 2026-12-23 from parity batch B2, all counted inside their stories).
 
 ## 6. Overhead (not in the sizes above)
 

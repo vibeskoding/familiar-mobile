@@ -105,13 +105,14 @@
     ['SC-100', 'Diagram viewer', 'overlay', 'files', null],
     ['SC-101', 'Code theme', 'sheet', 'system', null],
     ['SC-102', 'Decisions', 'sheet', 'chat', null],
+    ['SC-103', 'Code viewer', 'overlay', 'files', null],
   ];
   Fam.catalog = Object.freeze(ROWS.map((r) => Object.freeze({
     id: r[0], title: r[1], kind: r[2], module: r[3], route: r[4],
   })));
   Fam.catalogById = Object.freeze(Object.fromEntries(Fam.catalog.map((c) => [c.id, c])));
   Fam.SCREEN_ID_FIRST = 1;
-  Fam.SCREEN_ID_LAST = 102;
+  Fam.SCREEN_ID_LAST = 103;
   Fam.LIB_MODULES = Object.freeze(['sessions', 'chat', 'files', 'system']);
   Fam.LIB_SLOTS = 20;
   Fam.screenIds = function screenIds() {

@@ -102,12 +102,19 @@
       const line = o.scroller.getBoundingClientRect().top + insetScaled();
       const found = list.length ? pick(list.length, (i) => list[i].getBoundingClientRect().top, line) : -1;
       show(found < 0 ? null : list[found].dataset.key);
-      if (found < 0) return;
+      if (found < 0) { offsetCodeHeaders(0); return; }
       const next = list[found + 1];
       const height = parts.bar.offsetHeight;
       const push = next ? Math.min(0, next.getBoundingClientRect().top - (line + height)) : 0;
       parts.bar.style.transform = push ? 'translateY(' + push + 'px)' : '';
       parts.root.dataset.pushed = String(push <= -height + EDGE_EPSILON_PX);
+      offsetCodeHeaders(Math.max(0, height + push));
+    }
+
+    // A code block's header stays in view under the strip, not behind it (system-09).
+    function offsetCodeHeaders(covered) {
+      o.scroller.style.setProperty('--fam-cb-top', covered > 0 ? 'calc(var(--chat19-offset, 0px) + ' + covered + 'px)' : '0px');
+      o.scroller.style.setProperty('--chat19-offset', stickyTop() + 'px');
     }
 
     function jump() {

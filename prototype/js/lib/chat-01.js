@@ -79,9 +79,10 @@
  *   Fam.lib.chat.groupSteps(entries) -> items[]         // [{key, kind:'entry', entry} | {key, kind:'steps', entries}]
  *   Fam.lib.chat.entryKey(entry) -> string
  *   Fam.lib.chat.summarize(entry) -> string             // one-line plain text (notification, search result, announce)
- *   Fam.lib.chat.renderMarkdown(text, handlers?) -> DocumentFragment   // safe subset, see below
+ *   Fam.lib.chat.renderMarkdown(text, handlers?, sessionId?) -> DocumentFragment   // safe subset, see below; paths link only with a sessionId
  *   Fam.lib.chat.parseMarkdown(text) -> AST             // pure, no DOM
- *   Fam.lib.chat.renderCode(text, {lang, copy = true, maxLines?}) -> Node   // highlighted block with Copy
+ *   Fam.lib.chat.renderCode(text, {lang, bare?, maxLines?, env?, key?}) -> Node   // a reply's code block (system-09), or `bare` for tool rows
+ *   Fam.lib.chat.tableView(block, env, key) -> Node     // the chat table for CSV and TSV rows: cells are plain text
  *   Fam.lib.chat.highlight(text, lang) -> [[{cls, text}]]   // pure: tokens per line; cls in kw|str|num|com|fn|var|op|''
  *   Fam.lib.chat.renderDiff(unifiedText, {path, split, wrap = true, allowSplit, onOpenFile}) -> Node
  *   Fam.lib.chat.parseDiff(unifiedText) -> {hunks:[{header, oldStart, newStart, lines:[{kind, text, oldNo, newNo}]}], added, removed}
@@ -89,11 +90,12 @@
  *   Fam.lib.chat.safeUrl(url) -> {ok, href, display, host, idn}  // http(s)/mailto only; IDN host shown as punycode
  *   Fam.lib.chat.storeExpandState(store, path) -> state
  *
- * 4. Markdown subset: headings, paragraphs, bold, italic, strike, inline code, fenced code (language label + Copy),
- *    ordered/unordered/task lists (nested by indent), blockquote, hr, GFM tables (scroll sideways), links.
+ * 4. Markdown subset: headings, paragraphs, bold, italic, strike, inline code, fenced code (header with language or file name; system-09),
+ *    ordered/unordered/task lists (nested by indent), blockquote, GitHub alerts, hr, GFM tables (chat-20), links, $ and $$ math.
+ *    A fence of Mermaid, draw.io, Excalidraw, SVG, CSV, TSV or math is a Preview | Source box (system-10); every other language is source only.
  *    Never: raw HTML (shown as text), remote images (shown as `[image: alt] url` text), javascript:/data: links.
- *    A link always shows its real target: `label (https://full.url/path)`; an IDN host shows as `xn--...`.
- *    Inline code that looks like a file path becomes a button that calls handlers.openFile.
+ *    A web link shows its real target: `label (https://full.url/path)`; an IDN host shows as `xn--...`; a tap asks first (system-08).
+ *    A local path (inline code, plain text, code, or a link target) is a link only when it exists on the session's computer (system-08).
  *
  * Complexity: parsing and highlighting are single pass, O(length). Diff word highlight is O(line length) per
  * changed pair (common prefix/suffix). Transcript sync is O(n) comparisons, DOM work only for changed items.
@@ -107,10 +109,11 @@
 
   // ===== constants ===============================================================================================
   const WINDOW_SIZE = 80;               // items rendered from the tail
-  const CODE_MAX_LINES = 40;            // code blocks in messages are cut here (+ "Show all")
+  const CODE_MAX_LINES = 40;            // a bare code block of a tool row is cut here (+ "Show all")
+  const MAX_NESTING = 32;               // technical safeguard: each quote or list level recurses, so 10,000 `>` would overflow the stack
   const TOOL_OUTPUT_MAX_LINES = 12;     // tool input and output in a call's detail are cut here (+ "Show all")
   const INLINE_SCAN_MAX = 600;          // closing-delimiter search window (keeps inline parsing linear)
-  const MARKDOWN_MAX_CHARS = 200000;    // above this an assistant message is shown as plain text
+  const PAGE_BLOCKS = 200;              // a longer reply shows this many blocks, then more on request (no length cut-off, DEC-168)
   const HIGHLIGHT_MAX_CHARS = 100000;   // above this code is shown unhighlighted
   const COMMAND_PREVIEW_CHARS = 80;
   const ANNOUNCE_PREVIEW_CHARS = 120;
@@ -118,9 +121,6 @@
   const SUMMARY_MAX_CHARS = 100;
   const UNKNOWN_TYPE_MAX_CHARS = 60;
   const TAB_SPACES = '  ';
-  const PATH_EXTENSIONS = new Set(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'json', 'md', 'py', 'kt', 'kts', 'java', 'sql',
-    'yml', 'yaml', 'toml', 'sh', 'css', 'html', 'txt', 'xml', 'gradle', 'rs', 'go', 'c', 'h', 'cpp', 'rb', 'swift',
-    'lock', 'env', 'conf', 'ini', 'csv', 'svg', 'png', 'pdf']);
   const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
   const isString = (v) => typeof v === 'string';
@@ -153,21 +153,33 @@
   }
 
   // ===== Markdown: inline ========================================================================================
-  const ESCAPABLE = /[\\`*_{}[\]()#+\-.!|>~<]/;
+  const ESCAPABLE = /[\\`*_{}[\]()#+\-.!|>~<$]/;
   const URL_START = /https?:\/\/[^\s<>]+/iy;
   const ANGLE_URL = /<(https?:\/\/[^\s<>]+)>/iy;
   const BACKTICKS = /`+/y;
-  const TRAILING_PUNCT = /[.,;:!?'"]$/;
+  const TRAILING_PUNCT = /[.,;:!?'"]/;
+  const BRACKET_OPENERS = Object.freeze({ ')': '(', ']': '[', '}': '{' });
 
+  // Trailing punctuation and unbalanced closing brackets are not part of an address. The brackets are counted once: O(length).
   function trimUrlEnd(url) {
-    let out = url;
+    const count = { '(': 0, ')': 0, '[': 0, ']': 0, '{': 0, '}': 0 };
+    for (let i = 0; i < url.length; i += 1) if (count[url[i]] !== undefined) count[url[i]] += 1;
+    let end = url.length;
     for (;;) {
-      if (TRAILING_PUNCT.test(out)) { out = out.slice(0, -1); continue; }
-      const last = out[out.length - 1];
-      const open = { ')': '(', ']': '[', '}': '{' }[last];
-      if (open && out.split(last).length > out.split(open).length) { out = out.slice(0, -1); continue; }
-      return out;
+      const last = url[end - 1];
+      if (TRAILING_PUNCT.test(last)) { end -= 1; continue; }
+      const open = BRACKET_OPENERS[last];
+      if (open && count[last] > count[open]) { count[last] -= 1; end -= 1; continue; }
+      return url.slice(0, end);
     }
+  }
+
+  // A line break after two spaces or a backslash is a hard one. Trimmed by hand: ` +$` backtracks quadratically on long space runs.
+  function trimBreak(buf) {
+    if (buf.endsWith('\\')) return buf.slice(0, -1);
+    let end = buf.length;
+    while (end > 0 && buf[end - 1] === ' ') end -= 1;
+    return buf.slice(0, end);
   }
 
   // Sticky-regex match at index i (no slicing: O(match length)).
@@ -224,9 +236,14 @@
     let i = 0;
     while (i < s.length) {
       const c = s[i];
+      if (c === '$' || (c === '\\' && s[i + 1] === '(')) {
+        const found = Fam.vendor.math.matchInline(s.slice(i), s[i - 1] || '');
+        if (found) { flush(); nodes.push({ t: 'math', v: Fam.vendor.math.bodyOf(found.raw).tex, display: found.display }); i += found.raw.length; continue; }
+      }
       if (c === '\\' && i + 1 < s.length && ESCAPABLE.test(s[i + 1])) { buf += s[i + 1]; i += 2; continue; }
       if (c === '\n') {
-        if (/ {2,}$/.test(buf) || s[i - 1] === '\\') { buf = buf.replace(/( +|\\)$/, ''); flush(); nodes.push({ t: 'br' }); } else { buf += ' '; }
+        // One text node per source line: the buffer stays one line long, so a huge paragraph is parsed in linear time.
+        if ((s[i - 1] === ' ' && s[i - 2] === ' ') || s[i - 1] === '\\') { buf = trimBreak(buf); flush(); nodes.push({ t: 'br' }); } else { buf += ' '; flush(); }
         i += 1; continue;
       }
       if (c === '`') {
@@ -296,19 +313,32 @@
   }
 
   // ===== Markdown: blocks ========================================================================================
-  const RE_FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+#.-]*)/;
-  const RE_HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+  const RE_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*([^]*)$/;
+  const RE_MATH_OPEN = /^ {0,3}(\$\$|\\\[)/;
+  const RE_ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$/i;
+  const RE_HEADING = /^ {0,3}(#{1,6})\s+([^]*)$/;
   const RE_HR = /^ {0,3}([-*_])( *\1){2,} *$/;
-  const RE_LIST = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/;
-  const RE_QUOTE = /^ {0,3}> ?(.*)$/;
-  const RE_TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
-  const RE_TASK = /^\[( |x|X)\]\s+(.*)$/;
+  const RE_LIST = /^( *)([-*+]|\d{1,9}[.)])\s+([^]*)$/;
+  const RE_QUOTE = /^ {0,3}> ?([^]*)$/;
+  const RE_RULE_CELL = /^:?-+:?$/;
+  const RE_TASK = /^\[( |x|X)\]\s+([^]*)$/;
 
   function splitRow(line) {
     let body = line.trim();
     if (body.startsWith('|')) body = body.slice(1);
     if (body.endsWith('|') && !body.endsWith('\\|')) body = body.slice(0, -1);
     return body.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|'));
+  }
+
+  // The delimiter row of a table, checked cell by cell (a single pattern over the line backtracks on long space runs).
+  const isTableRule = (line) => line.includes('-') && splitRow(line).every((cell) => RE_RULE_CELL.test(cell));
+
+  // A heading's text without its optional closing #'s. O(length).
+  function headingText(rest) {
+    const text = rest.trimEnd();
+    let end = text.length;
+    while (end > 0 && text[end - 1] === '#') end -= 1;
+    return text.slice(0, end).trimEnd();
   }
 
   const alignOf = (cell) => {
@@ -319,7 +349,7 @@
   };
 
   const isBlockStart = (line) => RE_FENCE.test(line) || RE_HEADING.test(line) || RE_HR.test(line)
-    || RE_QUOTE.test(line) || RE_LIST.test(line);
+    || RE_QUOTE.test(line) || RE_LIST.test(line) || RE_MATH_OPEN.test(line);
 
   function parseFence(lines, i) {
     const m = RE_FENCE.exec(lines[i]);
@@ -329,7 +359,8 @@
     while (j < lines.length && !(lines[j].trim().startsWith(fence[0].repeat(fence.length)) && /^[`~]+\s*$/.test(lines[j].trim()))) {
       body.push(lines[j]); j += 1;
     }
-    return { block: { t: 'code', lang: m[2], text: body.join('\n') }, next: j + 1 };
+    const info = m[2].trim();
+    return { block: { t: 'code', lang: Fam.vendor.formats.langOf(info), info, text: body.join('\n') }, next: j + 1 };
   }
 
   function parseTable(lines, i) {
@@ -342,14 +373,33 @@
     return { block: { t: 'table', align: rule.map(alignOf), head, rows }, next: j };
   }
 
-  function parseQuote(lines, i) {
+  function parseQuote(lines, i, depth) {
     const inner = [];
     let j = i;
     while (j < lines.length && RE_QUOTE.test(lines[j])) { inner.push(RE_QUOTE.exec(lines[j])[1]); j += 1; }
-    return { block: { t: 'quote', c: parseBlocks(inner) }, next: j };
+    // A GitHub alert: the marker alone on the first line, with something after it.
+    const marker = RE_ALERT.exec(inner[0]);
+    if (marker && inner.slice(1).some((line) => line.trim())) return { block: { t: 'alert', kind: marker[1].toLowerCase(), c: parseBlocks(inner.slice(1), depth + 1) }, next: j };
+    return { block: { t: 'quote', c: parseBlocks(inner, depth + 1) }, next: j };
   }
 
-  function parseList(lines, i) {
+  // A `$$` or `\[` block on its own lines. `memo.until`: no closing line exists before it, so later openers do not scan again (linear).
+  function parseMathBlock(lines, i, memo) {
+    if (i < memo.until) return null;
+    const close = RE_MATH_OPEN.exec(lines[i])[1] === '$$' ? '$$' : '\\]';
+    let j = i;
+    for (; j < lines.length && lines[j].trim(); j += 1) {
+      const line = lines[j].trim();
+      if (!line.endsWith(close) || (j === i && line.length < close.length * 2 + 1)) continue;
+      const found = Fam.vendor.math.matchBlock(lines.slice(i, j + 1).join('\n'));
+      if (found) return { block: { t: 'math', v: found.tex }, next: j + 1 };
+      break; // not math up to its first closing line: the openers before that line do not scan to it again
+    }
+    memo.until = j;
+    return null;
+  }
+
+  function parseList(lines, i, depth) {
     const first = RE_LIST.exec(lines[i]);
     const baseIndent = first[1].length;
     const ordered = /\d/.test(first[2]);
@@ -374,7 +424,7 @@
       }
       const task = RE_TASK.exec(itemLines[0]);
       if (task) itemLines[0] = task[2];
-      list.items.push({ checked: task ? task[1] !== ' ' : null, c: parseBlocks(itemLines) });
+      list.items.push({ checked: task ? task[1] !== ' ' : null, c: parseBlocks(itemLines, depth + 1) });
     }
     return { block: list, next: j };
   }
@@ -383,25 +433,28 @@
     const body = [];
     let j = i;
     while (j < lines.length && lines[j].trim() && (j === i || !isBlockStart(lines[j]))) {
-      if (j > i && lines[j + 1] !== undefined && lines[j].includes('|') && RE_TABLE_RULE.test(lines[j + 1]) && lines[j + 1].includes('-')) break;
+      if (j > i && lines[j + 1] !== undefined && lines[j].includes('|') && isTableRule(lines[j + 1])) break;
       body.push(lines[j]); j += 1;
     }
     return { block: { t: 'p', c: parseInline(body.join('\n')) }, next: j };
   }
 
-  function parseBlocks(lines) {
+  function parseBlocks(lines, depth) {
     const out = [];
+    const memo = { until: 0 };
+    const level = depth || 0;
     let i = 0;
     while (i < lines.length) {
       const line = lines[i];
       let step;
       if (!line.trim()) { i += 1; continue; }
       if (RE_FENCE.test(line)) step = parseFence(lines, i);
-      else if (RE_HEADING.test(line)) { const m = RE_HEADING.exec(line); step = { block: { t: 'h', level: m[1].length, c: parseInline(m[2]) }, next: i + 1 }; }
+      else if (RE_HEADING.test(line)) { const m = RE_HEADING.exec(line); step = { block: { t: 'h', level: m[1].length, c: parseInline(headingText(m[2])) }, next: i + 1 }; }
       else if (RE_HR.test(line)) step = { block: { t: 'hr' }, next: i + 1 };
-      else if (RE_QUOTE.test(line)) step = parseQuote(lines, i);
-      else if (RE_LIST.test(line)) step = parseList(lines, i);
-      else if (line.includes('|') && lines[i + 1] !== undefined && RE_TABLE_RULE.test(lines[i + 1]) && lines[i + 1].includes('-')) step = parseTable(lines, i);
+      else if (level < MAX_NESTING && RE_QUOTE.test(line)) step = parseQuote(lines, i, level);
+      else if (level < MAX_NESTING && RE_LIST.test(line)) step = parseList(lines, i, level);
+      else if (RE_MATH_OPEN.test(line)) step = parseMathBlock(lines, i, memo);
+      else if (line.includes('|') && lines[i + 1] !== undefined && isTableRule(lines[i + 1])) step = parseTable(lines, i);
       if (!step) step = parseParagraph(lines, i);
       out.push(step.block);
       i = Math.max(step.next, i + 1);
@@ -448,6 +501,7 @@
   const RE_SH_FLAG = /--?[A-Za-z][\w-]*/y;
   const RE_TAG = /<\/?[A-Za-z][\w:-]*/y;
   const RE_ATTR = /[A-Za-z_:][\w:.-]*(?==)/y;
+  const RE_ATTR_PART = /[\w:.-]/;
   const RE_COLON = /\s*:/y;
 
   function scanString(text, i, quote, multiline) {
@@ -476,7 +530,8 @@
     if (spec.markup) {
       const tag = matchAt(RE_TAG, text, i) || null;
       if (tag) return { cls: 'tag', end: i + tag[0].length };
-      const attr = matchAt(RE_ATTR, text, i);
+      // Only at the start of a name: tried after every "." of "a.a.a..." it scans to the end each time.
+      const attr = RE_ATTR_PART.test(prev || '') ? null : matchAt(RE_ATTR, text, i);
       if (attr) return { cls: 'attr', end: i + attr[0].length };
     }
     if (spec.vars && text[i] === '$') { const m = matchAt(RE_SH_VAR, text, i); if (m) return { cls: 'var', end: i + m[0].length }; }
@@ -536,6 +591,7 @@
   chat.safeUrl = safeUrl;
   chat.parseMarkdown = parseMarkdown;
   chat.highlight = highlight;
+  chat.trimUrlEnd = trimUrlEnd;
 
   // ===== Diff (pure) =============================================================================================
   const RE_HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@\s*(.*)$/;
@@ -893,16 +949,6 @@
     }
   }
 
-  // Looks like a file path worth a tap target: has a directory part or a well-known extension. Optional `:line`.
-  const RE_PATHLIKE = /^(?:\.{0,2}\/)?[\w@.+-]+(?:\/[\w@.+-]+)*\.([A-Za-z][A-Za-z0-9]{0,7})(?::(\d+))?$/;
-  function parsePathLike(text) {
-    const m = RE_PATHLIKE.exec(str(text));
-    if (!m) return null;
-    const hasDir = m[0].indexOf('/') >= 0;
-    if (!hasDir && !PATH_EXTENSIONS.has(m[1].toLowerCase())) return null;
-    return { path: m[0].replace(/:\d+$/, ''), line: m[2] ? parseInt(m[2], 10) : 0 };
-  }
-
   // Pure: normalised view of a subagent entry. Accepts `agentType`|`agent`, `title`|`text`, `children`|`tools`,
   // `toolCount`|children|`steps`, and `status` 'running'|'done'|'failed'|'error'.
   function agentParts(entry) {
@@ -953,12 +999,12 @@
     },
     openImage() { toast('The image viewer opens here'); },
     openChatImage() { toast('The image viewer opens here'); },
-    openLink(url) { toast('Opens in the browser: ' + url); },
+    openLink(url, raw) { Fam.lib.system.replyLinks.showWeb(url, raw); },
     messageMenu() { toast('Rewind, fork, edit and copy open here'); },
     openWorkflow(p) { if (Fam.ui && Fam.ui.open) Fam.ui.open('SC-98', p); },
     openAgent(p) { if (Fam.bus) Fam.bus.emit('chat:agent:open', p); },
     openSession(sessionId) { if (Fam.router) Fam.router.go('#/session/' + sessionId + '/chat'); },
-    openLarge() { toast('The full item opens here'); },
+    openLarge(entry) { Fam.ui.open('SC-103', { title: 'Large item', bytes: entry.bytes || 0, preview: str(entry.preview) }); },
     retry() { toast('Retrying'); },
     cancelSend() { toast('Sending cancelled'); },
     renderCard() { return null; },
@@ -1058,18 +1104,22 @@
   // ===== Truncated blocks (output, code, diff) ==================================================================
   // Paints `paint(limit)` into `host` with a "Show all" button when `total` exceeds `max`. The expanded flag
   // lives in env.state under `${key}:more`. O(rendered lines).
-  // `labels` (optional) {unit, label}: the counted noun ("line" by default) and the button text ("Show all").
+  // `labels` (optional) {unit, label, step}: the counted noun ("line" by default), the button text ("Show all") and, for
+  // very long content, how many more come at a time.
   function truncated(env, key, total, max, paint, labels) {
     const host = h('div', { class: 'fam-tx-trunc' });
     const unit = (labels && labels.unit) || 'line';
+    const step = (labels && labels.step) || total;
+    let shown = env.state.isOpen(key + ':more') ? Math.min(total, max + step) : Math.min(total, max);
     const render = () => {
-      const open = env.state.isOpen(key + ':more');
       Fam.clear(host);
-      const rest = open ? 0 : Math.max(0, total - max);
-      host.append(paint(open ? total : Math.min(total, max)));
+      const rest = Math.max(0, total - shown);
+      host.append(paint(shown));
       if (rest > 0) {
-        const more = textButton((labels && labels.label) || 'Show all', () => { env.state.setOpen(key + ':more', true); render(); });
-        more.setAttribute('aria-label', 'Show all ' + Fam.format.count(total, unit));
+        const paged = rest > step;
+        const text = paged ? 'Show ' + step + ' more ' + unit + 's' : (labels && labels.label) || 'Show all';
+        const more = textButton(text, () => { shown = Math.min(total, shown + step); env.state.setOpen(key + ':more', true); render(); });
+        more.setAttribute('aria-label', paged ? text + ' of ' + Fam.format.count(total, unit) : 'Show all ' + Fam.format.count(total, unit));
         host.append(more);
       }
     };
@@ -1089,27 +1139,12 @@
     return frag;
   }
 
-  function copyButton(getText) {
-    const button = h('button', { type: 'button', class: 'fam-tx-iconbtn', aria: { label: 'Copy code' } }, Fam.icon('copy'));
-    const reset = () => { if (button.getAttribute('aria-label') === COPIED_ANNOUNCE) { button.setAttribute('aria-label', 'Copy code'); Fam.clear(button).append(Fam.icon('copy')); } };
-    button.addEventListener('click', () => {
-      copyText(getText()).then((ok) => {
-        if (!ok) { toast('Could not copy'); return; }
-        button.setAttribute('aria-label', COPIED_ANNOUNCE);
-        Fam.clear(button).append(Fam.icon('check'));
-        announce(COPIED_ANNOUNCE);
-      });
-    });
-    button.addEventListener('blur', reset);
-    button.addEventListener('mouseleave', reset);
-    return button;
-  }
-
-  // A highlighted code block with the language label and a Copy button. Hidden/bidi characters are made visible.
-  // opts: {lang, copy = true, bare (no label or Copy), maxLines, env, key}. `key` (with env.state) persists "Show more".
+  // A code block. A reply's block is system-09's (header, wrap, fold, links); `bare` is the block inside a tool row or a preview.
+  // Hidden/bidi characters are made visible. opts: {lang, bare, maxLines, env, key}. `key` (with env.state) persists "Show all".
   function renderCode(text, opts) {
     const o = opts || {};
     const env = o.env || makeEnv();
+    if (!o.bare) return Fam.lib.system.codeBlock.render(str(text), { info: o.info || o.lang, env, key: o.key });
     const visible = Fam.text.safe(text);
     const lines = highlight(visible, o.lang);
     const lang = str(o.lang);
@@ -1120,17 +1155,20 @@
       Fam.clear(code).append(codeLines(lines, limit));
       return pre;
     });
-    if (o.bare) return h('figure', { class: 'fam-tx-code fam-tx-code-bare' }, body);
-    const head = h('div', { class: 'fam-tx-code-head' }, lang ? h('span', { class: 'fam-tx-code-lang' }, lang) : null, o.copy === false ? null : copyButton(() => visible));
-    return h('figure', { class: 'fam-tx-code' }, head, body);
+    return h('figure', { class: 'fam-tx-code fam-tx-code-bare' }, body);
   }
 
-  // Plain tool output: ANSI removed, hidden characters visible, cut at TOOL_OUTPUT_MAX_LINES with "Show all".
+  // Tool output: terminal colours are drawn (system-09), other escape sequences removed, hidden characters visible, cut at
+  // TOOL_OUTPUT_MAX_LINES with "Show all".
   function renderOutput(text, env, key) {
-    const lines = splitLines(Fam.text.safe(stripAnsi(text)));
+    const ansi = Fam.lib.system.ansi;
+    const coloured = ansi.has(str(text));
+    const lines = coloured ? ansi.lines(str(text)) : splitLines(Fam.text.safe(stripAnsi(text)));
     const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Output' } });
     return truncated(env, key, lines.length, TOOL_OUTPUT_MAX_LINES, (limit) => {
-      pre.textContent = lines.slice(0, limit).join('\n');
+      const shown = lines.slice(0, limit);
+      if (!coloured) pre.textContent = shown.join('\n');
+      else Fam.clear(pre).append(...shown.flatMap((runs, i) => (i ? ['\n'] : []).concat(runs.map(ansi.node))));
       return pre;
     });
   }
@@ -1249,32 +1287,54 @@
   // ===== Markdown -> DOM =========================================================================================
   const plainText = (nodes) => nodes.map((n) => (n.t === 'text' || n.t === 'code' ? n.v : (n.c ? plainText(n.c) : (n.label ? plainText(n.label) : '')))).join('');
 
+  /** A path the reply named that exists on the computer: the chip opens the viewer, a long press offers more (system-08). */
+  function replyPath(hit, env, label) {
+    const links = Fam.lib.system.replyLinks;
+    const button = links.bind(pathButton(hit.path, env, { line: hit.line || 0 }), links.targetOf({ type: 'path', path: hit.path, line: hit.line || 0 }, env));
+    return label ? h('span', { class: 'fam-tx-linkwrap' }, label + ' ', button) : button;
+  }
+
+  const existing = (hit, env) => (hit && env.paths && env.paths.find(hit.path) ? hit : null);
+
   function linkNode(node, env) {
     const label = node.label ? plainText(node.label) : '';
     const url = safeUrl(node.url);
     if (!url.ok) {
+      // `[x](docs/a.md)` is a path, not an address: a link when the file is there.
+      const local = existing(Fam.vendor.paths.linkPathOf(node.url), env);
+      if (local) return replyPath(local, env, label && label !== node.url ? Fam.text.safe(label) : '');
       return h('span', { class: 'fam-tx-unsafe' }, (label ? Fam.text.safe(label) + ' ' : '') + '(' + url.display + ', link blocked)');
     }
     const sameAsTarget = !label || label.trim() === node.url.trim() || label.trim() === url.href;
     const text = sameAsTarget ? url.display : Fam.text.safe(label) + ' (' + url.display + ')';
+    const button = h('button', { type: 'button', class: 'fam-tx-link fam-rl', aria: { label: 'Link: ' + text }, on: { click: () => env.handlers.openLink(url.href, node.url) } }, text);
     return h('span', { class: 'fam-tx-linkwrap' },
-      h('button', { type: 'button', class: 'fam-tx-link', aria: { label: 'Link: ' + text }, on: { click: () => env.handlers.openLink(url.href) } }, text),
+      Fam.lib.system.replyLinks.bind(button, { type: 'web', url: url.href }),
       url.idn ? h('span', { class: 'fam-tx-idn', title: 'Internationalised domain name, shown in its ASCII form' }, Fam.icon('warning'), sr('Internationalised domain name')) : null);
+  }
+
+  /** A run of prose: hidden characters visible, each existing path in it a link. */
+  function textNodes(value, env) {
+    const text = Fam.text.safe(value);
+    const links = Fam.lib.system.replyLinks;
+    const found = env.paths ? links.hits(text, env.paths) : [];
+    return found.length ? links.weave([{ text, node: (part) => document.createTextNode(part) }], found, env) : text;
   }
 
   function inlineNodes(nodes, env) {
     return nodes.map((n) => {
       switch (n.t) {
-        case 'text': return Fam.text.safe(n.v);
+        case 'text': return textNodes(n.v, env);
         case 'br': return h('br');
         case 'strong': return h('strong', null, inlineNodes(n.c, env));
         case 'em': return h('em', null, inlineNodes(n.c, env));
         case 'del': return h('del', null, inlineNodes(n.c, env));
         case 'link': return linkNode(n, env);
         case 'image': return h('span', { class: 'fam-tx-imgtext' }, '[image: ' + Fam.text.safe(n.alt) + '] ' + safeUrl(n.url).display);
+        case 'math': return Fam.lib.system.reply.math(n.v, n.display);
         case 'code': {
-          const p = parsePathLike(n.v);
-          return p ? pathButton(p.path, env, { line: p.line }) : h('code', { class: 'fam-tx-ic' }, Fam.text.safe(n.v));
+          const hit = existing(env.paths && Fam.vendor.paths.codePathOf(n.v), env);
+          return hit ? replyPath(hit, env) : h('code', { class: 'fam-tx-ic' }, Fam.text.safe(n.v));
         }
         default: return '';
       }
@@ -1291,6 +1351,26 @@
     });
   }
 
+  // The rows of a CSV or TSV block: the same table, its cells never read as Markdown.
+  function tableView(block, env, key) {
+    return chat.tables.render(block, env || makeEnv(), { key, truncated, copy: copyText, inline: (text) => Fam.text.safe(text), plain: (text) => text });
+  }
+
+  const ALERTS = Object.freeze({ note: ['info', 'Note'], tip: ['lightbulb', 'Tip'], important: ['report', 'Important'], warning: ['warning', 'Warning'], caution: ['error', 'Caution'] });
+
+  function alertNode(b, env) {
+    const [icon, title] = ALERTS[b.kind];
+    return h('div', { class: 'fam-alert', role: 'note', dataset: { kind: b.kind } },
+      h('p', { class: 'fam-alert__title' }, Fam.icon(icon, { size: 16 }), title), blockNodes(b.c, env, false));
+  }
+
+  // A fence is a preview box when its format is drawn, else source. `key` keeps the fold, the wrap and the chosen view.
+  function fenceNode(b, env, key) {
+    const reply = Fam.lib.system.reply;
+    const kind = reply.kindOf(b.info, b.text);
+    return kind ? reply.box(kind, b.text, { env, key }) : Fam.lib.system.codeBlock.render(b.text, { info: b.info, env, key });
+  }
+
   function listItemNode(item, env) {
     const kids = item.c.length === 1 && item.c[0].t === 'p' ? inlineNodes(item.c[0].c, env) : blockNodes(item.c, env, true);
     const mark = item.checked === null ? null : h('span', { class: 'fam-tx-taskmark' }, Fam.icon(item.checked ? 'check' : 'circle-outline'), sr(item.checked ? 'Done: ' : 'To do: '));
@@ -1305,7 +1385,9 @@
         case 'list': return h(b.ordered ? 'ol' : 'ul', { class: 'fam-tx-mdlist', start: b.ordered && b.start !== 1 ? b.start : null }, b.items.map((item) => listItemNode(item, env)));
         case 'quote': return h('blockquote', { class: 'fam-tx-quote' }, blockNodes(b.c, env, false));
         case 'hr': return h('hr', { class: 'fam-tx-hr' });
-        case 'code': return b.lang === 'mermaid' && Fam.lib.files && Fam.lib.files.mermaid ? Fam.lib.files.mermaid.block(b.text) : renderCode(b.text, { lang: b.lang, env, key: env.mdKey ? env.mdKey + ':c' + i : undefined });
+        case 'alert': return alertNode(b, env);
+        case 'math': return Fam.lib.system.reply.math(b.v, true);
+        case 'code': return fenceNode(b, env, env.mdKey ? env.mdKey + ':c' + i : undefined);
         case 'table': return tableNode(b, env, env.mdKey ? env.mdKey + ':t' + i : undefined);
         default: return '';
       }
@@ -1313,13 +1395,23 @@
   }
 
   // Markdown subset -> DocumentFragment. Raw HTML and remote images are shown as text; links show the full target.
-  function renderMarkdown(text, handlers) {
-    return mdFragment(text, makeEnv({ handlers }));
+  function renderMarkdown(text, handlers, sessionId) {
+    return mdFragment(text, makeEnv({ handlers, sessionId }));
   }
 
+  // Each drawing of a reply asks again which paths exist (one stat per path), so a file made or removed since is seen.
+  // A reply of more than PAGE_BLOCKS blocks is drawn a page at a time: parsing is O(length), the page holds O(shown) nodes.
   function mdFragment(text, env) {
+    const drawing = Object.assign({}, env, { paths: Fam.lib.system.replyLinks.resolver(env.sessionId) });
+    const blocks = parseMarkdown(text);
+    const draw = (limit) => {
+      const frag = document.createDocumentFragment();
+      blockNodes(blocks.slice(0, limit), drawing, false).forEach((n) => frag.append(n));
+      return frag;
+    };
+    if (blocks.length <= PAGE_BLOCKS) return draw(blocks.length);
     const frag = document.createDocumentFragment();
-    blockNodes(parseMarkdown(text), env, false).forEach((n) => frag.append(n));
+    frag.append(truncated(drawing, (env.mdKey || Fam.id('fam-tx-md')) + ':blocks', blocks.length, PAGE_BLOCKS, (limit) => h('div', null, draw(limit)), { unit: 'block', step: PAGE_BLOCKS }));
     return frag;
   }
 
@@ -1347,6 +1439,18 @@
     return out;
   }
 
+  // Lines that start with ">" are quote blocks (nested ones too); Copy keeps the ">". No blank line is added around them.
+  function userNodes(text, env, depth) {
+    const groups = [];
+    str(text).split('\n').forEach((line) => {
+      const quoted = depth < MAX_NESTING && RE_QUOTE.test(line);
+      const last = groups[groups.length - 1];
+      const value = quoted ? RE_QUOTE.exec(line)[1] : line;
+      if (last && last.quoted === quoted) last.lines.push(value); else groups.push({ quoted, lines: [value] });
+    });
+    return groups.map((g) => (g.quoted ? h('blockquote', { class: 'fam-tx-uquote' }, userNodes(g.lines.join('\n'), env, depth + 1)) : mentionNodes(g.lines.join('\n'), env)));
+  }
+
   const attachmentChips = (entry) => (Array.isArray(entry.attachments) && entry.attachments.length
     ? h('div', { class: 'fam-tx-chips' }, entry.attachments.map((a, i) => h('span', { class: 'fam-tx-chip' }, Fam.icons.file(str(a.name || 'image.png'), { size: CHIP_ICON_SIZE }), Fam.text.safe(str(a.label || a.name || 'Image ' + (i + 1))))))
     : null);
@@ -1370,7 +1474,7 @@
       type: 'button', class: 'fam-tx-undo', aria: { label: 'Message actions', haspopup: 'menu' },
       on: { click: (ev) => env.handlers.messageMenu(entry, ev.currentTarget) },
     }, Fam.icon('discard'));
-    const bubble = h('div', { class: 'fam-tx-bubble' }, sr('You: '), attachmentChips(entry), imageTiles(entry, env), mentionNodes(Fam.lib.system.images.parse(entry).text, env));
+    const bubble = h('div', { class: 'fam-tx-bubble' }, sr('You: '), attachmentChips(entry), imageTiles(entry, env), userNodes(Fam.lib.system.images.parse(entry).text, env, 0));
     const meta = h('div', { class: 'fam-tx-meta' },
       entry.rewound ? h('span', { class: 'fam-tx-tag' }, Fam.icon('history'), 'Rewound') : null,
       entry.fromComputer ? h('span', { class: 'fam-tx-tag' }, Fam.icon('remote'), 'from computer') : null,
@@ -1386,7 +1490,6 @@
     const failed = Boolean(entry.error) || entry.type === 'error';
     const root = h('div', { class: ['fam-tx-assistant', failed ? 'fam-tx-error' : null], aria: { busy: entry.streaming ? 'true' : null } }, sr(failed ? 'Error: ' : 'Assistant: '));
     if (failed) root.append(Fam.icon('error'), h('span', null, Fam.text.safe(text)));
-    else if (text.length > MARKDOWN_MAX_CHARS) root.append(h('pre', { class: 'fam-tx-plain' }, Fam.text.safe(text)));
     else {
       // The decision digest (system-17/18): the fence of a main-thread reply becomes rows; the text around it stays Markdown.
       const digest = Fam.lib.system && Fam.lib.system.digestUi ? Fam.lib.system.digestUi.parts(entry, env) : null;
@@ -1770,7 +1873,7 @@
 
   Object.assign(chat, {
     renderEntry: (entry, ctx) => buildEntry(entry, makeEnv(ctx)),
-    renderMarkdown, renderCode, renderDiff, storeExpandState, workingLine, workflowInfo,
+    renderMarkdown, renderCode, tableView, renderDiff, storeExpandState, workingLine, workflowInfo,
   });
 
   // ===== Transcript view =========================================================================================

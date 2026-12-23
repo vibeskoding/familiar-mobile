@@ -41,13 +41,11 @@
   }
 
   function answerNode(ctx, sessionId, exchange) {
-    const handlers = {
-      openFile: (e) => { ctx.close(); Fam.router.setSupport(SESSION_FILE_SCREEN, { ownerId: sessionId, pathB64: Fam.b64.encode(e.path), line: e.line ? String(e.line) : undefined }); },
-      openLink: (url) => Fam.ui.toast({ text: 'This prototype does not open links: ' + Fam.text.safe(url) }),
-    };
+    const show = (e) => { ctx.close(); Fam.router.setSupport(SESSION_FILE_SCREEN, { ownerId: sessionId, pathB64: Fam.b64.encode(e.path), line: e.line ? String(e.line) : undefined }); };
+    const handlers = { openFile: (e) => Fam.lib.system.replyLinks.open(sessionId, e, show) };
     const copy = Fam.ui.iconButton({ icon: 'copy', label: 'Copy answer', size: 16, onClick: () => copyAnswer(exchange.answer) });
     return h('div', { class: 'sc99__answer', aria: { label: 'Answer' }, role: 'group' },
-      h('div', { class: 'sc99__md fam-tx-assistant' }, Fam.lib.chat.renderMarkdown(exchange.answer, handlers)),
+      h('div', { class: 'sc99__md fam-tx-assistant' }, Fam.lib.chat.renderMarkdown(exchange.answer, handlers, sessionId)),
       h('div', { class: 'sc99__foot' }, h('span', { class: 'sc99__note' }, COPY.footnote), copy));
   }
 

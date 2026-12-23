@@ -374,7 +374,7 @@ Source: `.cache/20261222_parity3/sweep.md` (H-03, H-04, H-05, H-07, H-14, H-16),
 
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|
-| D-31 | ~~No header git tags on the phone~~ **Superseded by DEC-166** (2026-12-23): the line under the title carries them. Still open: the folder, branch and pull-request tags are not buttons (16 dp); opening the pull request waits for the web-link sheet (batch B3) | §16, P-163 |
+| D-31 | ~~No header git tags on the phone~~ **Superseded by DEC-166** (2026-12-23): the line under the title carries them. Still open: the folder, branch and pull-request tags are not buttons (16 dp); the web-link dialog exists since batch B3, the tag is still not a button | §16, P-163 |
 
 
 ### 15.1 Not done in batch B (kept open, with the reason)
@@ -403,3 +403,33 @@ Source: familiar-vscode `docs/status-icons.md` (owner matrix, final 2026-12-22),
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|
 | D-32 | Header tags are buttons (reveal folder, copy branch, open pull request) and the task list and chat history have header buttons | The tags are facts with names, the diff opens Changes; task list and chat history are not built yet (batches B5 and B4) | 48 dp touch targets do not fit a 16 dp tag |
+
+## 17. Parity batch B3 (2026-12-23): reading replies
+
+Source: familiar-vscode `feat/panel-int` (`e5f82b6a`, renderer registry and renderers), the owner's render, code-block and link decisions of 2026-12-22.
+Format detection, path scanning, math delimiters, CSV, ANSI, SVG-as-picture and the draw.io and Excalidraw writers are familiar-vscode's own modules,
+bundled unchanged (NOTICE.md 7). Checks `RD-01..RD-19` in `tools/acceptance/checks/reading.js`, `F-062-M1..M4`.
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-165 | Code box: language or file name, Copy, Wrap, Open in editor, "Show more" | The same; folds at 20 lines (familiar-vscode: 10); header stays in view; Open is the phone's code viewer | SPEC SC-15, SC-103, US-198, DEC-169 |
+| P-166 | Inline code own colour, never bold; a path is a link only when the host finds it; web links with their real target | The same; a tap checks again; web links open the "Open in browser?" dialog with the real host; long press: Open, Copy, Show in folder | US-199, DEC-168 |
+| P-167 | Mermaid 12.4.1, draw.io, Excalidraw, SVG, CSV and TSV in one Source / Preview box; no PDF, Office or HTML | The same; Mermaid keeps the phone's 200-node gate (US-154) | US-201, US-202, DEC-170, DEC-171 |
+| P-168 | Math by Temml, ANSI colours, GitHub alerts | The same; ANSI bold shows as the bright colour (code is never bold) | US-203, US-204, DEC-172 |
+| P-169 | Tables wrap; numbers right | The same, by content; Copy as Markdown and TSV stay | US-201 |
+| P-170 | `>` lines in a sent message are quotes; quoting leaves no blank line | The same | US-204 |
+
+| Id | familiar-vscode | Mobile difference | Why |
+|---|---|---|---|
+| D-33 | A modifier click opens a link; the terminal tooltip shows the absolute path | Tap, long press; no tooltip | Touch |
+| D-34 | Excalidraw text in its own bundled fonts | The phone's fonts | The fonts are under the SIL OFL, outside the shipped licence list; an owner decision would be needed |
+| D-35 | A blocked link scheme is plain Markdown text | "(…, link blocked)" struck through | Already the phone's rule (US-021) |
+
+### 17.1 Not done in batch B3 (kept open)
+
+| Item | Size | Why not now | Next step |
+|---|---|---|---|
+| JSON and YAML tree, notebook preview, Graphviz | M, M, L | Not small; shown as highlighted source | Batch B7; Graphviz stays source only (familiar-vscode security review) |
+| Images in a reply (`![](...)`) and tool-result images | M | A host file read and its path rules; not part of B3 | Batch B7 |
+| A Markdown link target over 600 characters is shown as text (inline scan window) | S | The window keeps parsing linear; removing it needs an index of the closing marks | A parser task under the no-limits rule (F-125, batch B6) |
+| Links inside tool output and diffs | S | Tool rows keep their own path chips | Designer: decide with B5 |

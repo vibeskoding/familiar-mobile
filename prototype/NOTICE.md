@@ -152,15 +152,45 @@ SOFTWARE.
 
 ## 6. Mermaid (diagram renderer for ```mermaid blocks)
 
-- **Title:** Mermaid 13.0.0 (`mermaid` on npm, https://github.com/mermaid-js/mermaid), the CDN bundle `dist/mermaid.min.js` (2.66 MB), vendored unmodified in
-  `vendor/mermaid/` and loaded once, on the first diagram, from the app folder (no network). Loaded with `securityLevel: "strict"` and SVG labels.
-- **Licence:** MIT (npm field `license`, checked 2026-12-22; the package `LICENSE` is `vendor/mermaid/LICENSE`). The bundle carries third-party code under
-  other permissive licences; their notices are in `vendor/mermaid/THIRD_PARTY_NOTICES` (the package file) and in the bundle's own header comment. Listed there:
-  **ISC**: d3-hierarchy (release 3.1.2) and d3-format (release 3.1.2; Copyright 2010-2026 Mike Bostock), both ported into the bundled treemap and core code;
-  **BSD-3-Clause**: d3-sankey (0.12.3), d3-array (2.12.1), d3-shape (1.3.7) and fmin (0.0.4); **MIT**: venn.js (2.0.0) and ZenUML Core. The notices travel with
-  the vendored bundle.
-- **Policy flag:** ISC is outside the shipped licence rule (MIT, BSD, Apache-2.0). The prototype is not shipped, so nothing is violated here; shipping Mermaid
-  in the app needs the owner decision already tracked as OB-22 in the plan (see also the design note: an Android renderer is an open choice).
-- **Changes made:** none to the library; the prototype only draws the SVG it returns (`js/lib/files-18.js`).
-- **Size note:** 2.6 MiB of minified JavaScript is acceptable in this throwaway prototype; the Android client needs its own renderer decision (see the design note).
+- **Title:** Mermaid 12.4.1 (`mermaid` on npm, https://github.com/mermaid-js/mermaid), the bundle `dist/mermaid.min.js` (5.76 MB; 13.0.0, used before, was
+  2.66 MB), vendored unmodified in `vendor/mermaid/` and loaded once, on the first diagram, from the app folder (no network). Loaded with
+  `securityLevel: "strict"` and SVG labels; the SVG it returns is cleaned before it enters the page. 12.4.1 is the version familiar-vscode ships (DEC-171).
+- **Licence:** MIT (npm field `license`; tarball integrity checked against the registry, 2026-12-23; the package `LICENSE` is `vendor/mermaid/LICENSE`). The
+  bundle carries third-party code under other permissive licences; the package file `THIRD_PARTY_NOTICES` is in `vendor/mermaid/` (Pele, MIT), and the bundle's
+  header comments name the rest. **[UNVERIFIED]** for 12.4.1: the ISC parts listed for 13.0.0 (d3 modules) are still inside; the licence inventory of the
+  shipped app's renderer is US-154 and OB-22.
+- **Changes made:** none to the library (`js/lib/files-18.js`, `js/lib/system-10.js` use it).
 
+## 7. draw.io, Excalidraw, CSV, path and math rules (our own, from familiar-vscode)
+
+- **Title:** modules of https://github.com/vibeskoding/familiar-vscode at commit `e5f82b6a`, MIT, copyright Vibeskoding, bundled **unchanged** into
+  `vendor/familiar-vscode/reply-rules.js` by `tools/gen-reply-vendor.js`: format detection, path scanning, the draw.io and Excalidraw SVG writers, the math
+  delimiters and the MathML cleaner, the CSV/TSV parser, the ANSI colour parser and the SVG-to-`data:` URL rule.
+- The draw.io writer is our own: no draw.io code or stencil library is included; an unknown shape is a rectangle with its library name. "draw.io" and
+  "Excalidraw" name the file formats only.
+- The Excalidraw writer follows the drawing behaviour of Excalidraw (https://github.com/excalidraw/excalidraw), MIT, Copyright (c) 2020 Excalidraw (MIT text as
+  in section 2, with that copyright line).
+- The Excalidraw fonts that familiar-vscode embeds are **not** included (SIL Open Font License, outside the shipped list): the phone's fonts draw the text.
+
+## 8. rough.js and perfect-freehand (hand-drawn strokes of Excalidraw scenes)
+
+- **rough.js** 4.6.6 (https://github.com/rough-stuff/rough), MIT, Copyright (c) 2019 Preet Shihn; its own dependencies `hachure-fill`, `path-data-parser`,
+  `points-on-curve`, `points-on-path` (MIT, same author) are inside its bundled build. **perfect-freehand** 1.2.3
+  (https://github.com/steveruizok/perfect-freehand), MIT, Copyright (c) 2021 Stephen Ruiz Ltd. Both inside `vendor/familiar-vscode/reply-rules.js`, whose
+  header holds both MIT texts; versions and integrity checked against the npm registry, 2026-12-23; OSV listed no vulnerability for them that day.
+
+## 9. Temml (math)
+
+- **Title:** Temml 0.14.1 (https://github.com/ronkok/Temml), TeX to MathML, `vendor/temml/temml.min.js` unmodified and loaded on the first formula;
+  `temml.css` is the package's `Temml-Local.css` without its `@font-face` rule (the one font file is not included).
+- **Licence:** MIT, `vendor/temml/LICENSE`. Loaded with `trust: false` (no links, images or raw attributes from a formula); the MathML is cleaned as well.
+  The prototype parses Temml's MathML string: its DOM builder (`temml.render`) is quadratic in the formula's length (32,000 characters 1.8 s in
+  Chromium, measured 2026-12-23), the string output is linear.
+
+## 10. Choice of renderers (compared 2026-12-23, npm registry and OSV)
+
+| Need | Chosen | Compared with | Why |
+|---|---|---|---|
+| draw.io | own SVG writer (MIT, no dependency) | `@maxgraph/core` 0.25.3 (Apache-2.0, 7.2 MB unpacked, modules that need a bundler, draws into the page's DOM); `mxgraph` 4.2.2 (deprecated, CVE-2022-40440) | a picture as `data:` URL cannot run or load anything; nothing to fetch |
+| Excalidraw | own SVG writer with rough.js and perfect-freehand | `@excalidraw/utils` 0.1.10 (MIT, 96 MB unpacked, 8 dependencies); `@excalidraw/excalidraw` 0.18.1 (MIT, needs React, 31 dependencies) | two small libraries, offline |
+| Math | Temml 0.14.1 (MIT, 169 KB, no dependency) | KaTeX 0.19.1 (MIT, JS, CSS and fonts); MathJax 4.1.3 (Apache-2.0, 20 MB unpacked) | MathML is drawn by the browser; smallest |

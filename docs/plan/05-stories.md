@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-167; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-173; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -559,7 +559,7 @@ As the owner, I want assistant Markdown rendered and untrusted content made safe
 cannot be tricked.
 Out of scope: Mermaid (US-154, M3); linking paths to Files (US-026, E-14).
 - US-021.1 Given headings, lists, tables, code blocks and inline code, then they render natively. Tables and code scroll
-  sideways, and code blocks have Copy.
+  sideways, and code blocks have Copy. US-198 and US-201 replace the scrolling and add the block header (M2, DEC-169, DEC-170).
 - US-021.6 Given a GFM table (owner feedback 2026-12-22, SC-15, DEC-138), then it is one block: a 24 px bar with the muted
   "5 columns, 4 rows" and a Copy table button, then the table, which is the only element that scrolls sideways
   (focusable, named "Table, 5 columns, 4 rows"). Only 1 px horizontal rules separate rows (no vertical rules, no zebra,
@@ -579,7 +579,7 @@ Out of scope: Mermaid (US-154, M3); linking paths to Files (US-026, E-14).
   target, the punycode form and visible escapes show before anything opens (SR-27).
 - US-021.4 Given a path, then it is styled as a path; a path outside the project carries an "outside project" marker.
 - US-021.5 Given a 1 MiB message or 1,000-deep nesting, then it renders within a 500 ms cap or falls back to source text
-  (QA-25 c).
+  (QA-25 c). US-200 replaces the fallback with pages of 200 blocks (M2, DEC-168).
 - CAC: A11Y, TEXT.
 
 ### US-022 See tool steps and diffs compactly
@@ -3395,6 +3395,68 @@ As the owner, I want to read the context share at a glance, from the first turn 
   text (where the footer has room), the accessible name and the popover carry the value (C).
 - CAC: A11Y.
 
+### US-198 Read code blocks with their name, wrap, fold and viewer
+M2 | M | VS Code parity F-135, DEC-169, P7 | SR-23 | US-021, US-062 | U, C
+As the owner, I want code in a reply shown as a block I can copy, wrap, fold and open, so that I read it comfortably on a phone.
+Out of scope: running or saving code; rendering HTML or any other source.
+- US-198.1 Given a fence, then a header shows the file name from the fence (a link when the file exists) or else the language, with Copy, Wrap (soft wrap,
+  on by default, kept per block) and Open in the code viewer (SC-103); the header stays in view while the block scrolls (C).
+- US-198.2 Given more than 20 lines, then 20 show with "Show more" and "Show less"; 20 lines have no button (limit, limit + 1) (U, C).
+- US-198.3 Given any code surface of a reply, inside headings and bold text too, then it is never bold and never larger than the body text (CAC-CODE) (C).
+- US-198.4 Given HTML, JavaScript, Go, Python, Bash, script or text blocks, then they are highlighted source only: nothing is drawn, run or written to disk
+  (S: a hostile source with a script and an event handler creates no element) (C, S).
+- CAC: A11Y, ADAPTIVE, TEXT, CODE.
+
+### US-199 Tell inline code, file paths and web addresses apart, and open them safely
+M2 | M | VS Code parity F-132, F-133, DEC-168, P7 | SR-23, SR-27 | US-021, US-026 | U, C, I, S
+As the owner, I want only real files to be links and every address to show where it goes, so that a tap never surprises me.
+Out of scope: opening anything while a reply is drawn; links inside tool output and diffs.
+- US-199.1 Given a path in inline code, plain text, a code block or a Markdown link target, then it is a link only when it exists on the session's computer
+  (checked in one bounded batch per reply); a missing or unchecked path stays plain; "and/or" and "v1.2.3" are never links (U, I).
+- US-199.2 Given a tap on a path link, then it is checked again and opens the viewer or the folder; a file gone since says "File not found on <computer>."
+  and opens nothing (TN) (C, I).
+- US-199.3 Given a tap on an http(s) or mailto address, then a dialog shows the real host, the full address, hidden characters as visible escapes and a
+  warning for an IDN host or a user name, with "Cancel" and "Open in browser"; other schemes are never links (U, C, S).
+- US-199.4 Given a long press, a right click or Shift+F10, then the menu offers Open and Copy, and for a path Show in folder (C).
+- US-199.5 Given light and dark themes and every code theme, then inline code (its own colour on a faint tint), a path (dotted underline) and an address
+  (solid underline and arrow) differ without colour alone and read at 4.5:1 or more (C).
+- CAC: A11Y, TEXT, STATES.
+
+### US-200 Read very long replies and large items on the phone
+M2 | S | DEC-168, DEC-150, F-125 | SR-23 | US-021, US-062 | U, C
+As the owner, I want a long reply or a large item readable here, so that I never have to go to the computer for it.
+Out of scope: streaming; search inside a reply.
+- US-200.1 Given a reply of more than 200 blocks, then 200 show with "Show 200 more blocks"; no reply is cut or turned into unformatted text because of its
+  length (limit, limit + 1) (U, C).
+- US-200.2 Given a large item, then Open shows it in the phone's code viewer, paged, with no "open on the computer" notice (C).
+- CAC: A11Y, TEXT, BUDGET.
+
+### US-201 Read tables, CSV and TSV
+M2 | S | VS Code parity F-144, F-146, DEC-170, P7 | SR-23 | US-021 | U, C
+As the owner, I want tables that fit my phone with figures lined up, so that I can compare values without scrolling.
+Out of scope: editing; sorting; PDF or Office files in chat.
+- US-201.1 Given a table, then cells wrap first and the table scrolls sideways only when 6-character columns do not fit (C: 3 columns at 360 dp do not scroll).
+- US-201.2 Given a column whose filled cells are all numbers or amounts, then it is right-aligned and never breaks; dates and versions are not numbers
+  (U: true and false cases) (C).
+- US-201.3 Given a `csv` or `tsv` fence, then it is a table with a Preview | Source switch (quotes, line breaks in a cell, Unicode), its cells plain text;
+  a file that cannot be read shows Source and one line "Table error: …" (TN) (U, C).
+- US-201.4 Given 100,000 rows, then 50 show and the rest come 500 at a time (U, C).
+- US-201.5 Given more than 50 columns, or a wide header over short rows (2,000 by 2,000), then 50 columns show, the rest come 50 at a time, Copy holds
+  every cell and drawing takes under 100 ms (U, C).
+- CAC: A11Y, TEXT, ADAPTIVE, BUDGET.
+
+### US-204 See terminal colours, alerts and my own quotes
+M2 | S | VS Code parity F-115, F-116, F-140, F-141, DEC-172, P7 | SR-23 | US-021, US-022 | U, C
+As the owner, I want colours, notes and quotes shown as such, so that output and my own messages read the way they were meant.
+Out of scope: cursor movement and other terminal sequences (removed); editing a sent message.
+- US-204.1 Given SGR colour sequences in command output or an `ansi` block, then the 16, 256 and true colours show at 4.5:1 or more on every code theme;
+  bold is the bright colour, never weight; other sequences are removed (U, C).
+- US-204.2 Given `> [!NOTE]`, TIP, IMPORTANT, WARNING or CAUTION with text, then a note with an icon and that word shows; a marker alone, escaped or later in
+  the quote stays a quote (TN) (U, C).
+- US-204.3 Given my message with lines that start with ">", then they are quote blocks; Quote inserts the lines without a blank line; Copy keeps ">" (U, C).
+- US-204.4 Given thousands of nested quote or list marks, then the reply is drawn and nesting stops at 32 levels (technical safeguard) (U).
+- CAC: A11Y, TEXT.
+
 ## E-24 Prompt attachments (M3)
 
 ### US-103 Attach a photo, screenshot or file to a prompt
@@ -3579,6 +3641,7 @@ and plans read as pictures.
 Out of scope: Mermaid inside HTML files (the HTML preview keeps JavaScript off, DEC-13); editing diagrams; any other
 diagram language. Owner feedback 2026-12-22 (SC-100 diagram viewer; the block in SC-15 and SC-31). The milestone is
 proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
+- US-154.0 The renderer is Mermaid 12.4.1, the version familiar-vscode ships (DEC-171), and the block is the Preview | Source box of US-202.
 - US-154.1 Given a fenced `mermaid` block in a chat message or a Markdown file, then it is one block with a Preview | Source
   switch and a Copy button that copies the source, not the picture. The default is Preview when the source parses. A
   block of any other language is untouched (TN) (C).
@@ -3597,6 +3660,29 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
 - US-154.7 Given the last diagram has been drawn, then the renderer's isolated view is gone within 30 s (I: 0 leftover
   processes; TE-182).
 - CAC: A11Y, STATES, BUDGET.
+
+### US-202 See draw.io, Excalidraw and SVG blocks as pictures
+M3 | M | VS Code parity F-143, F-145, DEC-171, DEC-173, OB-22 | SR-22, SR-23 | US-154, SPK-52, TE-182 | U, C, S
+As the owner, I want a drawing in a reply shown as a picture, so that I can read a design without the computer.
+Out of scope: editing; drawings that are files on the computer; draw.io stencil libraries; Excalidraw's own fonts.
+- US-202.1 Given a `drawio` or `excalidraw` fence (also `xml` or `json` with that content) or an `svg` fence, then it is one box with Preview | Source, Copy
+  source and full screen; a draw.io file with several pages has a page picker; the picture follows light and dark (C).
+- US-202.2 Given a source of another format or a broken one, then the source shows with one line "Diagram error: …" or stays a code block (TN) (U, C).
+- US-202.3 Given a drawing past its size or time budget (a compressed page that inflates to 40 MB, millions of lines), then "it is too large to draw" shows
+  with the source and the app stays responsive (U, S).
+- US-202.4 Given scripts, event handlers, `javascript:` or remote references, `foreignObject` or external hrefs, then nothing runs, nothing is fetched and no
+  link opens (S: the LAN-canary run of US-154.6).
+- CAC: A11Y, STATES, BUDGET.
+
+### US-203 Read math as formulas
+M3 | M | VS Code parity F-139, DEC-172, OB-22 | SR-23 | US-021, SPK-52, TE-182 | U, C, S
+As the owner, I want formulas in a reply typeset, so that I can check them.
+Out of scope: editing formulas; chemistry and drawing packages.
+- US-203.1 Given `$…$`, `\(…\)`, `$$…$$`, `\[…\]` or a `math` fence, then the formula is typeset offline; money ("$5 and $10"), code and `\$` stay text
+  (U: true and false cases, C).
+- US-203.2 Given TeX that cannot be read or a macro that expands without end, then the source shows with the error and the app stays responsive (TN) (U, S).
+- US-203.3 Given a formula, then it can hold no link, image or raw attribute, and it cannot grow past the message column without scrolling (S, C).
+- CAC: A11Y, TEXT, BUDGET.
 
 ## E-37 Full-text transcript search (M3)
 
@@ -3664,20 +3750,20 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
-| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 27 (US-155-182) | | | 27 |
-| E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 16 (US-103-117, 154) | | 16 |
+| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 32 (US-155-182, 198-201, 204) | | | 32 |
+| E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 18 (US-103-117, 154, 202, 203) | | 18 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **80** | **76** | **16** | **9** | **181** |
+| **Total** | **80** | **81** | **18** | **9** | **188** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 81 stories = 21 S, 43 M, 17 L ≈ 89.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23);
-- M2, 91 stories = 31 S, 56 M, 4 L ≈ 77.4 d mid (recounted from `tools/sizes.py` on 2026-12-22) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 96 stories = 34 S, 58 M, 4 L ≈ 80.6 d mid (recounted from `tools/sizes.py` on 2026-12-22) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
-  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167), sizes not yet verified by the tech lead, IS-06);
-- M3, 16 stories = 4 S, 10 M, 2 L ≈ 16.1 d mid (US-154 added 2026-12-22).
+  requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167) and US-198..US-201 and US-204 from parity batch B3 (2026-12-23, DEC-168..DEC-173), sizes not yet verified by the tech lead, IS-06);
+- M3, 18 stories = 4 S, 12 M, 2 L ≈ 18.1 d mid (US-154 added 2026-12-22; US-202 and US-203 on 2026-12-23).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).
 

@@ -1,13 +1,12 @@
 /*
  * files-18: Mermaid diagrams in fenced ```mermaid blocks of chat messages and of the Markdown viewer (owner item 2026-12-22; SPEC "Mermaid blocks").
- *   Fam.lib.files.mermaid.block(source, {title?}) -> Node       a block with a Preview | Source switch, Copy (source) and the states below
+ *   Fam.lib.files.mermaid.block(source, {title?}) -> Node       the shared Preview | Source box (system-10) for this format
+ *   Fam.lib.files.mermaid.check(source) -> Promise<{error} | {gate, type} | {type}>   parse error, or more than 200 nodes, or slow before
  *   Fam.lib.files.mermaid.attachPanZoom(box, content, size, {onTap?}) -> {zoomBy, reset, scale}   pinch, wheel (Ctrl or Cmd) and drag inside `box` only
- *   Fam.lib.files.mermaid.render(source) -> Promise<{svg, width, height, ms}>
+ *   Fam.lib.files.mermaid.render(source) -> Promise<{svg, width, height, ms}>    the SVG is cleaned (system-10) before it is handed out
  *   Fam.lib.files.mermaid.analyse(source) -> Promise<{ok, error?, nodes, type}>   parse only, never draws
  *   Fam.lib.files.mermaid.limits  {maxNodes: 200, maxRenderMs: 500}      Fam.lib.files.mermaid.markSlow(source)  a source known to render slowly
- * States of a block: loading (renderer is fetched once, from vendor/, never from the network) -> preview | gated ("Show preview": more than 200 nodes, or this
- * source took more than 500 ms before) | error (the source does not parse: Source is shown with a one-line error). Default is Preview when the source parses.
- * The renderer is Mermaid 13.0.0 (MIT, vendor/mermaid, NOTICE.md 6) with securityLevel "strict" and SVG labels; light or dark follows the app.
+ * The renderer is Mermaid 12.4.1 (MIT, vendor/mermaid, NOTICE.md 6), loaded once from the app folder, with securityLevel "strict" and SVG labels.
  * Complexity: parse and render are Mermaid's; the gate costs O(source length); pan and zoom are O(1) transforms on one element.
  */
 (function (Fam) {
@@ -18,8 +17,8 @@
 
   const VENDOR_SRC = 'vendor/mermaid/mermaid.min.js';
   const LIMITS = Object.freeze({ maxNodes: 200, maxRenderMs: 500 });
-  const BOX_MIN_H = 120;
-  const BOX_MAX_H = 320;
+  // Settings a diagram's own `%%{init}%%` line cannot change: Mermaid's defaults, plus the ones that would draw HTML or load CSS.
+  const SECURE_KEYS = ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'htmlLabels', 'themeCSS', 'fontFamily', 'altFontFamily'];
   const ZOOM_MAX = 8;
   const ZOOM_STEP = 1.25;
   const WHEEL_ZOOM = 0.0015;
@@ -27,28 +26,13 @@
   const PAN_KEY_PX = 40;
   const VISIBLE_MARGIN = 0.2;
   const ERROR_MAX_CHARS = 140;
-  const ICON_PX = 16;
 
   const slow = new Set();
-  const blocks = new Set();
-  let loader = null;
   let queue = Promise.resolve();
   let seq = 0;
 
   // ---- renderer ---------------------------------------------------------------------------------------------------------
-  function load() {
-    if (window.mermaid) return Promise.resolve(window.mermaid);
-    if (!loader) {
-      loader = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = VENDOR_SRC;
-        script.onload = () => resolve(window.mermaid);
-        script.onerror = () => { loader = null; script.remove(); reject(new Error('The diagram renderer could not be loaded.')); };
-        document.head.append(script);
-      });
-    }
-    return loader;
-  }
+  const load = () => Fam.lib.system.reply.loadScript(VENDOR_SRC).then(() => window.mermaid);
 
   const modeNow = () => (Fam.layout.get().theme === 'dark' ? 'dark' : 'light');
   const oneLine = (error) => Fam.text.truncate(String((error && error.message) || error || 'The diagram has an error.').split('\n').map((l) => l.trim()).find(Boolean) || 'The diagram has an error.', ERROR_MAX_CHARS);
@@ -66,7 +50,8 @@
     String(source).split('\n').forEach((line) => {
       const t = line.trim();
       if (!t || /^(%%|graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|subgraph|end\b|direction|style|classDef|class\b|linkStyle|click)/i.test(t)) return;
-      t.split(/\s*(?:-->|---|==>|-\.->|-\.-|~~~|--[ox>]|<-->|\|[^|]*\||;|&)\s*/).forEach((part) => {
+      // No \s* around the separators: it backtracks quadratically on long space runs; each part is trimmed instead.
+      t.split(/-->|---|==>|-\.->|-\.-|~~~|--[ox>]|<-->|\|[^|]*\||;|&/).forEach((part) => {
         const m = /^([A-Za-z_][\w.-]*)/.exec(part.trim());
         if (m) ids.add(m[1]);
       });
@@ -101,7 +86,7 @@
   function render(source) {
     return serial(async () => {
       const mermaid = await load();
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: modeNow() === 'dark' ? 'dark' : 'default', flowchart: { htmlLabels: false }, fontFamily: 'inherit' });
+      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', secure: SECURE_KEYS, theme: modeNow() === 'dark' ? 'dark' : 'default', htmlLabels: false, flowchart: { htmlLabels: false }, fontFamily: 'inherit' });
       const started = performance.now();
       const out = await mermaid.render('fam-mmd-' + (seq += 1), source);
       const ms = performance.now() - started;
@@ -110,11 +95,11 @@
       const box = (doc.getAttribute('viewBox') || '').split(/\s+/).map(Number);
       const width = box[2] || parseFloat(doc.getAttribute('width')) || 300;
       const height = box[3] || parseFloat(doc.getAttribute('height')) || 200;
-      // Mermaid 13 colours the diagram through CSS variables in the root style attribute: keep it, drop only the width cap.
+      // The root style attribute may carry the diagram's colours: keep it, drop only the width cap.
       doc.setAttribute('style', (doc.getAttribute('style') || '').replace(/max-width:[^;]*;?/, ''));
       doc.setAttribute('width', String(width));
       doc.setAttribute('height', String(height));
-      return { svg: document.importNode(doc, true), width, height, ms };
+      return { svg: Fam.lib.system.reply.clean(document.importNode(doc, true)), width, height, ms };
     });
   }
 
@@ -216,98 +201,18 @@
     return { zoomBy: (f) => zoomBy(f), reset: fitToBox, scale: () => st.zoom, ZOOM_STEP };
   }
 
-  // ---- the block ----------------------------------------------------------------------------------------------------------
-  function copyButton(source) {
-    const button = h('button', { type: 'button', class: 'fam-tx-iconbtn fam-mmd__copy', aria: { label: 'Copy diagram source' } }, Fam.icon('copy', { size: ICON_PX }));
-    const reset = () => { button.setAttribute('aria-label', 'Copy diagram source'); Fam.clear(button).append(Fam.icon('copy', { size: ICON_PX })); };
-    button.addEventListener('click', () => {
-      const clip = navigator.clipboard;
-      (clip && clip.writeText ? clip.writeText(source).then(() => true, () => false) : Promise.resolve(false)).then((ok) => {
-        if (!ok) { Fam.ui.toast({ text: 'Could not copy' }); return; }
-        button.setAttribute('aria-label', 'Copied');
-        Fam.clear(button).append(Fam.icon('check', { size: ICON_PX }));
-      });
-    });
-    button.addEventListener('blur', reset);
-    return button;
+  // ---- the chat and Markdown viewer block ------------------------------------------------------------------------------
+  // The shared Preview | Source box (system-10) with Mermaid's own check: a parse error shows the source; a large or slow
+  // diagram asks before it draws.
+  async function check(source) {
+    const info = await analyse(source);
+    if (!info.ok) return { error: info.error };
+    if (info.nodes > LIMITS.maxNodes) return { gate: 'Large diagram (' + info.nodes + ' nodes).', type: info.type };
+    if (slow.has(source)) return { gate: 'This diagram took long to draw before.', type: info.type };
+    return { type: info.type };
   }
 
-  function block(source, opts) {
-    const o = opts || {};
-    const text = String(source).replace(/\n+$/, '');
-    const state = { mode: 'preview', phase: 'loading', error: '', nodes: 0, rendered: null };
-    const status = h('div', { class: 'fam-mmd__status', role: 'status' });
-    const viewHost = h('div', { class: 'fam-mmd__preview' });
-    const errorLine = h('p', { class: 'fam-mmd__error', role: 'status', hidden: true });
-    const sourceNode = Fam.lib.chat.renderCode(text, { lang: 'mermaid', copy: false, bare: true });
-    sourceNode.classList.add('fam-mmd__source');
-    const switcher = Fam.ui.segmented({ label: 'Diagram view', items: [{ id: 'preview', label: 'Preview' }, { id: 'source', label: 'Source' }], value: 'preview', onChange: (m) => { state.mode = m; paint(); } });
-    switcher.classList.add('fam-mmd__switch');
-    // The viewer's own Preview | Source switch is on screen too: the accessible names stay distinct (same visible words).
-    switcher.querySelectorAll('.fam-segmented__item').forEach((b) => b.setAttribute('aria-label', 'Diagram ' + b.textContent.toLowerCase()));
-    const head = h('div', { class: 'fam-mmd__head' }, switcher, h('span', { class: 'fam-mmd__spacer' }), copyButton(text));
-    const el = h('figure', { class: 'fam-mmd' }, head, errorLine, viewHost, sourceNode);
+  const block = (source, opts) => Fam.lib.system.reply.box('mermaid', source, opts);
 
-    function paint() {
-      el.dataset.state = state.phase;
-      el.dataset.mode = state.mode;
-      switcher.setValue(state.mode);
-      viewHost.hidden = state.mode !== 'preview' || state.phase === 'error';
-      sourceNode.hidden = state.mode !== 'source' && state.phase !== 'error';
-      errorLine.hidden = state.phase !== 'error';
-      errorLine.textContent = state.phase === 'error' ? 'Diagram error: ' + state.error : '';
-    }
-
-    function say(node) { Fam.clear(viewHost).append(node); }
-
-    function showGate() {
-      const why = state.nodes > LIMITS.maxNodes ? 'Large diagram (' + state.nodes + ' nodes).' : 'This diagram took long to draw before.';
-      say(h('div', { class: 'fam-mmd__gate' }, h('span', null, why + ' The preview may be slow.'), Fam.ui.button({ label: 'Show preview', icon: 'eye', variant: 'tonal', onClick: () => draw() })));
-    }
-
-    async function draw() {
-      state.phase = 'loading';
-      say(h('div', { class: 'fam-mmd__status', role: 'status' }, Fam.icon('loading~spin', { size: ICON_PX }), h('span', null, 'Drawing diagram\u2026')));
-      paint();
-      try {
-        const out = await render(text);
-        state.rendered = out;
-        const content = h('div', { class: 'fam-mmd__content' }, out.svg);
-        const box = h('div', { class: 'fam-mmd__box', tabindex: '0', role: 'img', aria: { label: 'Diagram, ' + (state.type || 'mermaid') + '. Press Enter to open it full screen, plus and minus to zoom.' } }, content);
-        const height = Math.min(BOX_MAX_H, Math.max(BOX_MIN_H, Math.round(out.height * (Math.max(1, viewHost.clientWidth || 300) / out.width))));
-        box.style.height = height + 'px';
-        state.phase = 'preview';
-        state.drawnMode = modeNow();
-        say(box);
-        paint();
-        attachPanZoom(box, content, out, { onTap: () => Fam.ui.open('SC-100', { source: text, title: o.title }) });
-      } catch (error) {
-        state.phase = 'error'; state.error = oneLine(error); state.mode = 'source';
-        paint();
-      }
-    }
-
-    async function start() {
-      paint();
-      let info;
-      try { info = await analyse(text); } catch (error) { info = { ok: false, error: oneLine(error), nodes: 0 }; }
-      if (!info.ok) { state.phase = 'error'; state.error = info.error; state.mode = 'source'; paint(); return; }
-      state.nodes = info.nodes; state.type = info.type;
-      if (info.nodes > LIMITS.maxNodes || slow.has(text)) { state.phase = 'gated'; paint(); showGate(); return; }
-      draw();
-    }
-
-    blocks.add({ el, seen: false, redraw: () => { if (state.phase === 'preview' && state.drawnMode !== modeNow()) draw(); } });
-    start();
-    return el;
-  }
-
-  // The app theme changed: redraw every block that shows a preview drawn in the other mode (drop the ones that left the page).
-  Fam.layout.subscribe(() => {
-    blocks.forEach((b) => {
-      if (b.el.isConnected) { b.seen = true; b.redraw(); } else if (b.seen) blocks.delete(b);
-    });
-  });
-
-  Fam.lib.files.mermaid = { block, render, analyse, attachPanZoom, limits: LIMITS, markSlow: (source) => slow.add(String(source).replace(/\n+$/, '')), estimateNodes };
+  Fam.lib.files.mermaid = { block, check, render, analyse, attachPanZoom, limits: LIMITS, markSlow: (source) => slow.add(String(source).replace(/\n+$/, '')), estimateNodes };
 }(window.Fam = window.Fam || {}));

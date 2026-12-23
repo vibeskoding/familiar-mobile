@@ -1,1 +1,26 @@
-/* Lib styles system-10, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* system-10: the preview box (.fam-pv) of Mermaid, draw.io, Excalidraw, SVG, CSV, TSV and math, and math in text (.fam-math). Tokens only.
+   A picture pans and zooms inside its own box; only a table or a wide formula scrolls sideways. */
+.fam-pv { margin: var(--fam-space-2) 0; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); overflow: clip; background: var(--fam-surface); min-width: 0; }
+.fam-pv__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-1); padding: var(--fam-space-1) var(--fam-space-2); border-bottom: 1px solid var(--fam-border); }
+.fam-pv__spacer { flex: 1 1 auto; }
+.fam-pv__switch, .fam-pv__copy, .fam-pv__full { flex: none; }
+.fam-pv__error { margin: 0; padding: var(--fam-space-1) var(--fam-space-3); color: var(--fam-danger); font-size: var(--fam-text-sm); overflow-wrap: anywhere; }
+.fam-pv__error[hidden], .fam-pv__preview[hidden], .fam-pv__source[hidden], .fam-pv__full[hidden] { display: none; }
+.fam-pv__preview { min-height: 3rem; min-width: 0; }
+.fam-pv__status, .fam-pv__gate { display: flex; align-items: center; gap: var(--fam-space-2); padding: var(--fam-space-3); color: var(--fam-fg-muted); font-size: var(--fam-text-sm); flex-wrap: wrap; }
+.fam-pv__pages { margin: var(--fam-space-1) var(--fam-space-2); max-width: calc(100% - 2 * var(--fam-space-2)); }
+.fam-pv__box { position: relative; overflow: hidden; width: 100%; touch-action: pan-y; cursor: zoom-in; }
+.fam-pv__box:focus-visible { outline: 2px solid var(--fam-accent); outline-offset: -2px; }
+.fam-pv__content { position: absolute; top: 0; left: 0; }
+.fam-pv__content svg, .fam-pv__content img { display: block; max-width: none; }
+.fam-pv[data-mode="source"] .fam-pv__source, .fam-pv[data-state="error"] .fam-pv__source { margin: 0; border: 0; border-radius: 0; }
+.fam-pv .fam-tx-tbl { margin: 0; padding: 0 var(--fam-space-2) var(--fam-space-1); }
+.fam-pv .fam-tx-cell { white-space: pre-line; }
+
+.fam-math { font-weight: 400; }
+.fam-math:not(.fam-math--block) { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
+.fam-math__tex { font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); overflow-wrap: anywhere; }
+.fam-math--block { display: block; margin: var(--fam-space-2) 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.fam-pv__preview .fam-math--block { padding: 0 var(--fam-space-3); }
+.fam-math--error .fam-math__tex { color: var(--fam-danger); }
+.fam-math math { font-size: 1em; }

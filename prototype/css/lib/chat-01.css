@@ -20,7 +20,6 @@
 .fam-tx-assistant > :last-child { margin-bottom: 0; }
 .fam-tx-error { display: flex; gap: var(--fam-space-2); align-items: flex-start; padding-inline-start: var(--fam-space-3); border-inline-start: 3px solid var(--fam-danger); color: var(--fam-danger); }
 .fam-tx-caret { display: inline-block; width: 0.5em; height: 1em; vertical-align: text-bottom; background: currentColor; margin-inline-start: var(--fam-space-1); }
-.fam-tx-plain { margin: 0; white-space: pre-wrap; font: inherit; }
 .fam-tx-h { margin: var(--fam-space-3) 0 var(--fam-space-1); font-weight: 600; overflow-wrap: anywhere; }
 .fam-tx-h1 { font-size: var(--fam-text-xl); }
 .fam-tx-h2 { font-size: var(--fam-text-lg); }
@@ -35,16 +34,23 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 .fam-tx-mdlist > li::marker { color: var(--fam-fg-muted); font-variant-numeric: tabular-nums; }
 .fam-tx-mdlist > li.fam-tx-task { list-style: none; margin-inline-start: -1.75em; }
 .fam-tx-taskmark { display: inline-flex; vertical-align: middle; margin-inline-end: var(--fam-space-2); color: var(--fam-fg-muted); }
+.fam-tx-uquote { margin: 0; padding-inline-start: var(--fam-space-2); border-inline-start: 3px solid var(--fam-border); color: var(--fam-fg-muted); }
+.fam-alert { margin: var(--fam-space-2) 0; padding: var(--fam-space-1) var(--fam-space-3); border-inline-start: 3px solid var(--fam-alert, var(--fam-accent)); }
+.fam-alert[data-kind="tip"] { --fam-alert: var(--fam-success); }
+.fam-alert[data-kind="important"] { --fam-alert: var(--fam-link-web); }
+.fam-alert[data-kind="warning"] { --fam-alert: var(--fam-warning); }
+.fam-alert[data-kind="caution"] { --fam-alert: var(--fam-danger); }
+.fam-alert__title { display: flex; align-items: center; gap: var(--fam-space-2); margin: var(--fam-space-1) 0; color: var(--fam-alert, var(--fam-accent)); font-weight: 600; font-size: var(--fam-text-sm); }
 .fam-tx-quote { margin: var(--fam-space-2) 0; padding-inline-start: var(--fam-space-3); border-inline-start: 3px solid var(--fam-border); color: var(--fam-fg-muted); }
 .fam-tx-hr { border: 0; border-top: 1px solid var(--fam-border); margin: var(--fam-space-3) 0; }
-.fam-tx-ic { font-family: var(--fam-font-mono); font-size: calc(1em * var(--fam-code-em)); line-height: calc(0.78 * 1lh); background: var(--fam-surface-2); padding: 0 var(--fam-space-1); border-radius: var(--fam-radius-sm); }
+.fam-tx-ic { font-family: var(--fam-font-mono); line-height: calc(0.78 * 1lh); padding: 0 var(--fam-space-1); border-radius: var(--fam-radius-sm); }
 .fam-tx-imgtext, .fam-tx-unsafe { color: var(--fam-fg-muted); }
 .fam-tx-unsafe { text-decoration: line-through; }
 
 /* ---- inline tap targets (links, paths) ---- */
-.fam-tx-link, .fam-tx-path { background: none; border: 0; padding: 0; font: inherit; color: var(--fam-accent); text-decoration: underline; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
-.fam-tx-path { font-family: var(--fam-font-mono); font-size: calc(1em * var(--fam-code-em)); line-height: calc(0.78 * 1lh); display: inline-flex; align-items: center; gap: var(--fam-space-1); max-width: 100%; text-decoration: none; }
-.fam-tx-path__text { min-width: 0; text-decoration: underline; overflow-wrap: anywhere; }
+.fam-tx-link, .fam-tx-path { background: none; border: 0; padding: 0; font: inherit; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.fam-tx-path { font-family: var(--fam-font-mono); line-height: calc(0.78 * 1lh); display: inline-flex; align-items: center; gap: var(--fam-space-1); max-width: 100%; text-decoration: none; }
+.fam-tx-path__text { min-width: 0; overflow-wrap: anywhere; }
 .fam-tx-idn { display: inline-flex; vertical-align: middle; margin-inline-start: var(--fam-space-1); color: var(--fam-warning); }
 
 /* ---- tables: see chat-20.css ---- */
@@ -112,11 +118,6 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 .fam-tx-wrapmono { overflow-wrap: anywhere; }
 
 .fam-tx-code { position: relative; }
-.fam-tx-code-head { position: absolute; inset: 0 0 auto 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
-.fam-tx-code-lang { padding: var(--fam-space-1) var(--fam-space-2); font-family: var(--fam-font-mono); font-size: var(--fam-text-xs); line-height: 1; color: var(--fam-code-muted, var(--fam-fg-muted)); }
-.fam-tx-code-head .fam-tx-iconbtn { position: relative; pointer-events: auto; min-width: 2.25rem; min-height: 2.25rem; margin-inline-start: auto; background: var(--fam-code-bg, var(--fam-surface)); color: var(--fam-code-punct, var(--fam-fg)); }
-.fam-tx-code-head .fam-tx-iconbtn::after { content: ""; position: absolute; inset: -6px; }
-.fam-tx-code .fam-tx-pre { border-radius: 0; padding-top: var(--fam-space-4); }
 
 /* Timestamp ends the last line of the user bubble instead of taking its own line. */
 /* Compact windows: an agent row keeps only the duration; the tool count is in the accessible name and SC-85. */

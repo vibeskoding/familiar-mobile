@@ -221,17 +221,20 @@ module.exports = [
       return (new Set(fills).size === 1 && parseFloat(cell.borderLeftWidth) === 0 && parseFloat(cell.borderRightWidth) === 0 && parseFloat(cell.borderTopWidth) + parseFloat(cell.borderBottomWidth) > 0) || JSON.stringify([fills, cell.borderLeftWidth, cell.borderRightWidth]);
     }],
     ['assert', 'the header row is bold', (Fam) => parseInt(getComputedStyle(document.querySelector('.fam-tx-item[data-key="e-tbl-a1"] th')).fontWeight, 10) >= 600 || 'not bold']]),
-  C('OF4-2', A, 'Owner feedback 2026-12-22 #4: only the table scrolls sideways (never the pane or the page); long cells wrap at a maximum width', [], ['SC-15'], OF, [
+  // B3 (DEC-170, owner rule "wrap, no needless horizontal scroll") replaces the first form of this check: cells wrap first.
+  C('OF4-2', A, 'Owner feedback 2026-12-22 #4 as changed by B3: cells wrap first; a table scrolls sideways (alone, never the pane or the page) only when its minimum widths do not fit', ['US-201'], ['SC-15'], OF, [
     chat(ROUTER), SCROLL_TO('e-tbl-a1', 0),
-    ['assert', 'the wrap is the horizontal scroller and the transcript does not scroll sideways', (Fam) => {
+    ['assert', 'the five-column table fits its pane at every size: no sideways scroll, and the transcript has none either', (Fam) => {
       const w = document.querySelector('.fam-tx-item[data-key="e-tbl-a1"] .fam-tx-table-wrap'); const sc = document.querySelector('.fam-tx-list').closest('.fam-body');
-      const narrow = w.getBoundingClientRect().width < 500;
-      return (getComputedStyle(w).overflowX === 'auto' && sc.scrollWidth <= sc.clientWidth + 1 && (!narrow || w.scrollWidth > w.clientWidth)) || 'wrap ' + w.scrollWidth + '/' + w.clientWidth + ' pane ' + sc.scrollWidth + '/' + sc.clientWidth;
+      return (getComputedStyle(w).overflowX === 'auto' && sc.scrollWidth <= sc.clientWidth + 1 && w.scrollWidth <= w.clientWidth + 1) || 'wrap ' + w.scrollWidth + '/' + w.clientWidth + ' pane ' + sc.scrollWidth + '/' + sc.clientWidth;
     }],
-    ['assert', 'the long Notes cell wraps within 20 rem (it is several lines tall)', (Fam) => {
-      const t = document.querySelector('.fam-tx-item[data-key="e-tbl-a1"] table'); const cell = t.querySelectorAll('tbody tr')[1].children[4];
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize); const w = cell.getBoundingClientRect().width / rem; const lh = parseFloat(getComputedStyle(cell).lineHeight);
-      return (w <= 20.01 && cell.getBoundingClientRect().height > lh * 2) || 'width ' + w.toFixed(1) + ' rem height ' + cell.getBoundingClientRect().height;
+    ['assert', 'the long Notes cell wraps (it is several lines tall)', (Fam) => {
+      const cell = document.querySelector('.fam-tx-item[data-key="e-tbl-a1"] table').querySelectorAll('tbody tr')[1].children[4]; const lh = parseFloat(getComputedStyle(cell).lineHeight);
+      return cell.getBoundingClientRect().height > lh * 2 || 'height ' + cell.getBoundingClientRect().height;
+    }],
+    ['assert', 'the eight-column table does not fit a narrow pane: it scrolls inside itself, the transcript does not', (Fam) => {
+      const w = document.querySelector('.fam-tx-item[data-key="e-tbl-a2"] .fam-tx-table-wrap'); const sc = document.querySelector('.fam-tx-list').closest('.fam-body');
+      return ((w.clientWidth >= 500 || w.scrollWidth > w.clientWidth) && sc.scrollWidth <= sc.clientWidth + 1) || 'wrap ' + w.scrollWidth + '/' + w.clientWidth;
     }],
     ['assert', 'the wrap can be scrolled sideways and reached by keyboard (tabindex 0, named)', (Fam) => { const w = document.querySelector('.fam-tx-item[data-key="e-tbl-a1"] .fam-tx-table-wrap'); return (w.tabIndex === 0 && /^Table, 5 columns, 4 rows$/.test(w.getAttribute('aria-label'))) || w.getAttribute('aria-label'); }]]),
   C('OF4-3', A, 'Owner feedback 2026-12-22 #4: Copy table offers Markdown and TSV; the copies hold every row, keep the alignment row and escape pipes; TSV has one tab-separated line per row', [], ['SC-15'], OF, [
