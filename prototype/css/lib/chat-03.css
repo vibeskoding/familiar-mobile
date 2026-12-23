@@ -46,6 +46,8 @@
 .fam-card__title:focus { outline: none; }
 .fam-card__title:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
 .fam-card__head .fam-iconbtn { flex: none; margin-block: -0.5rem; }
+.fam-card__by { display: flex; align-items: center; gap: var(--fam-space-1); margin: 0; font-size: var(--fam-card-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
+.fam-card__by > span { min-width: 0; }
 .fam-card__where {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2);
   margin: 0; font-size: var(--fam-card-text-sm); color: var(--fam-fg-muted);
@@ -129,6 +131,13 @@
 .fam-card__plan h1, .fam-card__plan h2, .fam-card__plan h3 { margin: var(--fam-space-2) 0 var(--fam-space-1); font-size: 1rem; font-weight: 600; }
 .fam-card__plan p, .fam-card__plan ol, .fam-card__plan ul { margin: var(--fam-space-1) 0; }
 .fam-card__plan:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+.fam-card__plan [data-plan-line]:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
+.fam-card__comments { display: flex; flex-direction: column; gap: var(--fam-space-1); min-width: 0; }
+.fam-card__comments h3 { margin: 0; font-weight: 600; }
+.fam-card__commentlist { display: flex; flex-direction: column; gap: var(--fam-space-2); margin: 0; padding: 0; list-style: none; }
+.fam-card__excerpt { margin: 0; padding-inline-start: var(--fam-space-2); border-inline-start: 2px solid var(--fam-border); font-size: var(--fam-card-text-sm); color: var(--fam-fg-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fam-card__preview summary { line-height: var(--fam-card-row-h); cursor: pointer; font-size: var(--fam-card-text-sm); }
+.fam-card__preview[hidden] { display: none; }
 .fam-card__peekbox { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-1); cursor: pointer; }
 
 /* ---- The decision pair (cards.decisionPair): one look for Deny / Allow once, Skip / Submit, Keep planning / Approve, Cancel / Send. ---- */

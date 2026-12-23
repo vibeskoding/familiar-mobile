@@ -215,6 +215,9 @@
   function dialogFor(kind, card, host, path) {
     const c = card || {};
     const options = (labels, accepts) => labels.map((label, i) => ({ label, accept: accepts[i] }));
+    if (kind === 'confirm') {
+      return { kind, title: safe(c.title), lines: [safe(c.subject)], options: options(c.all.map(safe), c.all.map(() => true)) };
+    }
     if (kind === 'trust') {
       return {
         kind, title: 'Do you trust the files in this folder?', lines: [path || host.fullCwd],
@@ -239,7 +242,7 @@
     };
   }
 
-  const DIALOG_KINDS = ['trust', 'permission', 'question', 'plan'];
+  const DIALOG_KINDS = ['trust', 'permission', 'question', 'plan', 'confirm'];
   const dialogKindOf = (card) => (card && DIALOG_KINDS.indexOf(card.kind) >= 0 ? card.kind : 'signin');
 
   // ---- programs --------------------------------------------------------------------------------------------------

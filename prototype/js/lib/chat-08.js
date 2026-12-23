@@ -43,7 +43,7 @@
   const COMPACT_PHASE = 'compacting conversation';
   const COMPACT_VERB = 'Compacting conversation';
   const FALLBACK_SUMMARY = 'A card needs your answer';
-  const LOWER_HALF_KINDS = new Set(['question', 'plan']);
+  const LOWER_HALF_KINDS = new Set(['question', 'plan', 'confirm']);
   const LOWER_HALF_NOTE = 'Answer in the lower half of the screen.';
 
   const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id);

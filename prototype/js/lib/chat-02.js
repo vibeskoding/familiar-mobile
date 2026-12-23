@@ -226,10 +226,17 @@
       Fam.a11y.announce('Mode not changed.', 'polite');
       return false;
     }
+    applyModeId(sessionId, mode.id);
+    return true;
+  }
+
+  /** A switch the user already confirmed elsewhere (a plan approved with auto mode): no second question. */
+  function applyModeId(sessionId, modeId) {
+    const mode = availableModes(sessionId).find((m) => m.id === modeId);
+    if (!mode || mode.id === currentModeId(sessionId)) return;
     setComposerMeta(sessionId, { mode: mode.label, modeId: mode.id });
     postSystemRow(sessionId, 'Permission mode: ' + mode.label);
     Fam.a11y.announce('Mode: ' + mode.label, 'polite');
-    return true;
   }
 
   /** Shift+Tab: the next mode the session allows after the current one (wraps). */
@@ -749,14 +756,6 @@
     const effortName = () => effortOf(sessionId);
     const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
-    /** {running, total} of the sub-agents (the main agent is not counted); running only on evidence (H-10, chat-17). */
-    function agentCounts() {
-      const activity = Fam.lib.chat.activity;
-      if (activity && typeof activity.counts === 'function') return activity.counts(sessionId);
-      const running = sessionNow().agentsRunning || 0;
-      return { running, total: running };
-    }
-
     function renderModel() {
       Fam.clear(view.model);
       view.model.append(chipText('chat02-model__name', modelName()), chipText('chat02-model__effort', effortName()));
@@ -765,17 +764,20 @@
     }
 
     /**
-     * Glyph and number on a phone (the live ones while any runs, else all), the sentence "{n} agents, {m} running" from 840 dp and in the name
-     * (H-10: the main agent is not counted, Running only on evidence); brand colour while one runs, muted otherwise, hidden when none ever ran.
+     * Glyph and number on a phone (the live agents and background tasks while any runs, else all agents); from 840 dp the sentence, which with a
+     * background task is the live count alone ("4 running") so the footer keeps its room; the accessible name is the full sentence of chat-17
+     * (H-10: the main agent is not counted, Running only on evidence). Brand colour while one runs, muted otherwise, hidden when no agent ever
+     * ran and no task runs.
      */
     function renderAgents() {
-      const { running, total } = agentCounts();
-      const sentence = plural(total, 'agent') + ', ' + running + ' running';
-      view.agents.hidden = total === 0;
-      view.agents.dataset.running = String(running > 0);
+      const { running, total, tasks } = Fam.lib.chat.agents.counts(sessionId);
+      const live = running + tasks;
+      const sentence = Fam.lib.chat.agents.sentence(sessionId);
+      view.agents.hidden = total === 0 && tasks === 0;
+      view.agents.dataset.running = String(live > 0);
       view.agents.dataset.labeled = String(labelsShown());
       Fam.clear(view.agents);
-      view.agents.append(Fam.icon('hubot', { size: 14 }), chipText('chat02-agents__count', String(running || total)), chipText('chat02-agents__word', sentence));
+      view.agents.append(Fam.icon('hubot', { size: 14 }), chipText('chat02-agents__count', String(live || total)), chipText('chat02-agents__word', tasks ? live + ' running' : sentence));
       view.agents.setAttribute('aria-label', sentence + '. Open');
       layoutFooter();
     }
@@ -1251,7 +1253,7 @@
     modeIcon,
     modelOf,
     effortOf,
-    modes: { list: availableModes, currentId: currentModeId, request: requestMode, cycle: cycleMode },
+    modes: { list: availableModes, currentId: currentModeId, request: requestMode, apply: applyModeId, cycle: cycleMode },
     filesOf,
     setComposerMeta,
     postSystemRow,

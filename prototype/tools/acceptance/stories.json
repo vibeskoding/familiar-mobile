@@ -193,5 +193,10 @@
   "US-201": {"title":"Read tables, CSV and TSV","ms":"M2"},
   "US-202": {"title":"See draw.io, Excalidraw and SVG blocks as pictures","ms":"M3"},
   "US-203": {"title":"Read math as formulas","ms":"M3"},
-  "US-204": {"title":"See terminal colours, alerts and my own quotes","ms":"M2"}
+  "US-204": {"title":"See terminal colours, alerts and my own quotes","ms":"M2"},
+  "US-205": {"title":"Answer a recognised prompt of the CLI in the chat","ms":"M2"},
+  "US-206": {"title":"See a waiting dialog, and why a card is missing","ms":"M2"},
+  "US-207": {"title":"Comment on a plan and send feedback","ms":"M2"},
+  "US-208": {"title":"Act on decisions with one tap and find them","ms":"M2"},
+  "US-209": {"title":"See who asks, answer in the chat by default, and read agents at a glance","ms":"M2"}
 }

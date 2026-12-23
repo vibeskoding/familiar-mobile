@@ -7,6 +7,8 @@
  *   row(row, host) -> Node                          one item in any state; host = {sid, gate, onResult(result, row), expanded: Set}
  *   sheet(ctx, sid)                                 the body of SC-102: summary, "N new" bar, three sections, empty state
  *
+ * A decision row has icon actions: Undo, Explain (one visible message) and Seen (a green check, the row stays); a waiting question has Explain.
+ * A long text ends in an ellipsis with "Show more" after it. The sheet searches number, text, choice, reason and answer, ignoring case and accents.
  * Gestures on an option (DEC-152): a tap sends `{id}: {label}` (or, in draft mode, puts it in the composer); a press shows the exact string above the
  * button after 150 ms and sliding off cancels; a long press (500 ms) takes the other route, with the preview naming it; Shift+click or Shift+Enter and a
  * right-click or the context-menu key (a menu with "Send" and "Put in composer") do the same on a keyboard or mouse. TalkBack custom actions "Send" and
@@ -23,7 +25,8 @@
 
   const PREVIEW_DELAY_MS = 150;
   const PAGE_ROWS = 50;
-  const CLAMP_CHARS = 360;
+  const CLAMP_CHARS = 240;
+  const CLAMP_LINES = 3;
   const NEW_ANNOUNCE_MS = 1000;
   const SLIDE_SLOP_PX = 8;
   const COPY = Object.freeze({
@@ -37,10 +40,13 @@
     undo: 'Undo',
     seen: 'Seen',
     cancelMore: 'Show more',
+    explain: 'Explain',
+    asked: 'Asked',
+    search: 'Search decisions',
+    noMatch: 'No decisions match',
     less: 'Show less',
     queued: 'Queued until the agent is free',
     superseded: 'Replaced by a newer version',
-    seenState: 'Seen',
     undone: 'Undo requested',
     textTag: 'Read from text',
     versionNote: 'This list uses a newer format. Update Familiar to use it',
@@ -157,14 +163,27 @@
 
   const ageNode = (row) => h('time', { class: 'dig-age', title: Fam.format.dateTime(row.at) }, D().ageOf(row.at));
 
+  /** Where a long text is cut: at its third line end, else at a space near CLAMP_CHARS; -1 when it is short. Never inside a surrogate pair. O(CLAMP_CHARS). */
+  function clampPoint(text) {
+    let at = -1;
+    for (let line = 0; line < CLAMP_LINES; line += 1) {
+      at = text.indexOf('\n', at + 1);
+      if (at < 0 || at > CLAMP_CHARS) break;
+      if (line === CLAMP_LINES - 1) return at;
+    }
+    if (text.length <= CLAMP_CHARS) return -1;
+    const space = text.lastIndexOf(' ', CLAMP_CHARS);
+    if (space > CLAMP_CHARS / 2) return space;
+    return text.charCodeAt(CLAMP_CHARS - 1) >= 0xd800 && text.charCodeAt(CLAMP_CHARS - 1) <= 0xdbff ? CLAMP_CHARS - 1 : CLAMP_CHARS;
+  }
+
   function clampedText(row, host, text) {
-    const long = text.length > CLAMP_CHARS;
+    const cut = clampPoint(text);
+    if (cut < 0) return [h('p', { class: 'dig-text' }, showText(text, true))];
     const id = row.rev + ':text';
     const open = host.expanded.has(id);
-    const para = h('p', { class: 'dig-text', dataset: { clamped: long && !open ? 'true' : null } }, showText(text, true));
-    if (!long) return [para];
-    const toggle = h('button', { type: 'button', class: 'dig-link', aria: { expanded: String(open) }, on: { click: () => { if (open) host.expanded.delete(id); else host.expanded.add(id); host.redraw(); } } }, open ? COPY.less : COPY.cancelMore);
-    return [para, toggle];
+    const toggle = h('button', { type: 'button', class: 'dig-more', aria: { expanded: String(open) }, on: { click: () => { if (open) host.expanded.delete(id); else host.expanded.add(id); host.redraw(); } } }, open ? COPY.less : COPY.cancelMore);
+    return [h('p', { class: 'dig-text', dataset: { clamped: open ? null : 'true' } }, showText(open ? text : text.slice(0, cut).trimEnd(), true), open ? ' ' : '\u2026 ', toggle)];
   }
 
   function option(row, i, host) {
@@ -195,24 +214,47 @@
     return h('div', { class: 'dig-optwrap' }, h('button', { type: 'button', class: 'dig-opt dig-opt--other', dataset: { other: 'true' }, aria: { label: label + ' for ' + row.id }, on: { click: () => host.handle(D().other(host.sid, { key: row.key, rev: row.rev }), row) } }, label));
   }
 
+  const iconButton = (act, icon, label, onClick) => h('button', { type: 'button', class: 'dig-btn', dataset: { act }, title: label, aria: { label }, on: { click: onClick } }, Fam.icon(icon, { size: 18 }));
+  const nameOf = (row) => (row.kind === 'question' ? 'question ' + row.id : 'decision ' + row.n);
+
+  // Explain asks the agent for a plain explanation; while one is awaited the button is off and the row says so.
+  function explainButton(row, host) {
+    const asked = host.awaiting.has(D().explainText(row));
+    const button = iconButton('explain', 'question', COPY.explain + ' ' + nameOf(row), () => { if (!asked) host.handle(D().explain(host.sid, { key: row.key, rev: row.rev }), row); });
+    if (asked) button.setAttribute('aria-disabled', 'true');
+    return [asked ? h('span', { class: 'dig-meta', role: 'status' }, COPY.asked) : null, button];
+  }
+
+  function seenButton(row, host) {
+    const done = row.state === 'seen';
+    const button = iconButton('seen', 'check', done ? 'Decision ' + row.n + ' seen' : 'Mark decision ' + row.n + ' as seen', () => {
+      if (done) return;
+      D().markSeen(host.sid, row.key, row.msg);
+      host.redraw();
+    });
+    if (done) { button.setAttribute('aria-disabled', 'true'); button.dataset.done = 'true'; }
+    return button;
+  }
+
   function questionRow(row, host) {
     const waiting = row.queued ? h('p', { class: 'dig-state', role: 'status' }, COPY.queued) : null;
     const stale = row.stale ? h('p', { class: 'dig-state dig-state--warn', role: 'status' }, D().COPY.stale) : null;
     const opts = h('div', { class: 'dig-opts', role: 'group', aria: { label: 'Answers for ' + row.id } }, row.options.map((o, i) => option(row, i, host)), otherButton(row, host));
     if (row.queued) opts.setAttribute('aria-disabled', 'true');
-    return [h('div', { class: 'dig-head' }, h('code', { class: 'dig-id' }, row.id), ageNode(row)), clampedText(row, host, row.text), stale, waiting, opts, h('p', { class: 'dig-hint' }, COPY.messageToAgent)];
+    return [h('div', { class: 'dig-head' }, h('code', { class: 'dig-id' }, row.id), ageNode(row), h('div', { class: 'dig-actions' }, explainButton(row, host))),
+      clampedText(row, host, row.text), stale, waiting, opts, h('p', { class: 'dig-hint' }, COPY.messageToAgent)];
   }
 
   function decisionRow(row, host) {
     const meta = [row.choice !== undefined ? 'Chosen: ' + row.choice : null, row.evidence !== undefined ? 'Evidence: ' + row.evidence : null].filter(Boolean).join(' · ');
     const canUndo = D().undoText(row) !== undefined;
     const actions = h('div', { class: 'dig-actions' },
-      canUndo ? h('button', { type: 'button', class: 'dig-btn', aria: { label: 'Undo decision ' + row.n }, on: { click: () => host.handle(D().undo(host.sid, { key: row.key, rev: row.rev }), row) } }, COPY.undo) : null,
-      h('button', { type: 'button', class: 'dig-btn', aria: { label: 'Mark decision ' + row.n + ' as seen' }, on: { click: () => { D().markSeen(host.sid, row.key, row.msg); host.redraw(); } } }, COPY.seen));
-    return [h('div', { class: 'dig-head' }, h('span', { class: 'dig-id' }, '#' + row.n), ageNode(row)), clampedText(row, host, row.text),
+      canUndo ? iconButton('undo', 'discard', COPY.undo + ' decision ' + row.n, () => host.handle(D().undo(host.sid, { key: row.key, rev: row.rev }), row)) : null,
+      explainButton(row, host), seenButton(row, host));
+    return [h('div', { class: 'dig-head' }, h('span', { class: 'dig-id' }, '#' + row.n), ageNode(row), actions), clampedText(row, host, row.text),
       meta ? h('p', { class: 'dig-meta' }, showText(meta, false)) : null,
       row.source === D().SOURCE_TEXT ? h('p', { class: 'dig-tag' }, COPY.textTag) : null,
-      !canUndo && row.undoNote ? h('p', { class: 'dig-meta' }, showText(row.undoNote, false)) : null, actions];
+      !canUndo && row.undoNote ? h('p', { class: 'dig-meta' }, showText(row.undoNote, false)) : null];
   }
 
   const identOf = (row) => (row.kind === 'question' ? row.id : '#' + row.n);
@@ -222,7 +264,6 @@
     if (row.state === 'answered') return 'Answered: ' + a.text;
     if (row.state === 'elsewhere') return 'Answered in the session: ' + a.text;
     if (row.state === 'undone') return COPY.undone;
-    if (row.state === 'seen') return COPY.seenState;
     return COPY.superseded;
   }
 
@@ -237,25 +278,28 @@
     h('span', { class: 'dig-age' }, D().ageOf(row.answer ? row.answer.at : row.at)));
     const status = send === 'sending' ? h('p', { class: 'dig-state', role: 'status' }, COPY.sending)
       : send === 'failed' ? h('p', { class: 'dig-state dig-state--warn', role: 'status' }, COPY.failed, ' ', h('button', { type: 'button', class: 'dig-link', on: { click: () => host.retry(row) } }, COPY.retry)) : null;
-    return [line, status, open ? clampedText(row, host, row.text) : null];
+    const explain = open && row.kind === 'decision' && row.state !== 'superseded' ? h('div', { class: 'dig-actions' }, explainButton(row, host)) : null;
+    return [line, status, open ? clampedText(row, host, row.text) : null, explain];
   }
 
   /** One item in whatever state it is in. data-state and data-key are for tests and styles. */
   function row(r, host) {
-    const body = r.state === 'open' ? (r.kind === 'question' ? questionRow(r, host) : decisionRow(r, host)) : doneRow(r, host);
-    return h('div', { class: 'dig-row', role: 'listitem', dataset: { key: r.key, rev: r.rev, state: r.state, kind: r.kind } }, body);
+    const standing = r.state === 'open' || r.state === 'seen';
+    let body = doneRow;
+    if (standing) body = r.kind === 'question' ? questionRow : decisionRow;
+    return h('div', { class: 'dig-row', role: 'listitem', dataset: { key: r.key, rev: r.rev, state: r.state, kind: r.kind } }, body(r, host));
   }
 
   /** Everything that changes how a row looks; a redraw replaces a row only when this changes. */
   const signature = (r, host) => JSON.stringify([r.rev, r.state, r.queued, r.stale, r.answer && r.answer.send, r.answer && r.answer.text, host.gate.send.ok, host.gate.send.reason, host.gate.draft.ok,
-    host.gate.bypass, D().answerSends(), Array.from(host.expanded).filter((k) => k.indexOf(r.rev) === 0).join(',')]);
+    host.gate.bypass, D().answerSends(), r.state !== 'superseded' && host.awaiting.has(D().explainText(r)), Array.from(host.expanded).filter((k) => k.indexOf(r.rev) === 0).join(',')]);
 
   // ---- Host plumbing shared by the card and the sheet ---------------------------------------------------------------------
 
   const EXPANDED = new Set(); // revisions whose long text or finished row the user opened (shared by the card and the sheet)
 
   function makeHost(sid, redraw, extra) {
-    const host = Object.assign({ sid, expanded: EXPANDED, redraw, gate: D().gate(sid) }, extra);
+    const host = Object.assign({ sid, expanded: EXPANDED, redraw, gate: D().gate(sid), awaiting: D().awaiting(sid) }, extra);
     host.handle = (result, r) => { report(result, r); if (result.action === 'stale') redraw(true); if (host.after) host.after(result, r); };
     host.retry = (r) => { if (r.answer) Fam.lib.chat.turns.resend(sid, r.answer.msg); };
     return host;
@@ -282,6 +326,7 @@
     const host = makeHost(sid, () => paint());
     function paint() {
       host.gate = D().gate(sid);
+      host.awaiting = D().awaiting(sid);
       const { rows, index } = D().rowsOf(sid);
       const mine = rows.filter((r) => r.msg === msgId);
       const block = index.blockOf(msgId) || { invalid: 0 };
@@ -332,7 +377,17 @@
     const barSlot = h('div', { class: 'dig-newslot' }, bar); // zero height, floats at the bottom edge: a bar that appears moves no row
     const empty = h('div', { class: 'dig-empty', hidden: true }, Fam.ui.emptyState({ icon: 'checklist', title: COPY.emptyTitle, text: COPY.emptyText }));
     const sectionsEl = h('div', { class: 'dig-sections' });
-    ctx.body.append(h('div', { class: 'dig-sheet' }, summaryEl, gateHost, empty, sectionsEl, barSlot));
+    const query = h('input', { type: 'search', class: 'dig-search', placeholder: COPY.search, autocomplete: 'off', aria: { label: COPY.search } });
+    const found = h('p', { class: 'dig-summary', role: 'status', hidden: true });
+    ctx.body.append(h('div', { class: 'dig-sheet' }, summaryEl, query, found, gateHost, empty, sectionsEl, barSlot));
+    let tokens = [];
+    const folded = new Map(); // rev and answer -> the folded text searched, so a keystroke does not fold every row again
+    const matchesQuery = (r) => {
+      if (!tokens.length) return true;
+      const id = r.rev + '|' + ((r.answer && r.answer.text) || '');
+      if (!folded.has(id)) folded.set(id, D().searchText(r));
+      return D().matches(folded.get(id), tokens);
+    };
 
     const recs = new Map(); // rev -> {el, sig}
     const limits = { waiting: PAGE_ROWS, decided: PAGE_ROWS, earlier: PAGE_ROWS };
@@ -367,9 +422,9 @@
     }
 
     function sectionNode(spec, byRev) {
-      const revs = layout[spec.id];
+      const revs = layout[spec.id].filter((rev) => byRev.has(rev) && matchesQuery(byRev.get(rev)));
       const shown = revs.slice(0, limits[spec.id]);
-      const collapsed = spec.collapsed && !openEarlier.value;
+      const collapsed = spec.collapsed && !openEarlier.value && !tokens.length;
       const head = spec.collapsed
         ? h('button', { type: 'button', class: 'dig-sechead dig-sechead--toggle', aria: { expanded: String(!collapsed) }, on: { click: () => { openEarlier.value = !openEarlier.value; draw(false, true); } } },
           h('span', null, spec.title + ' (' + revs.length + ')'), Fam.icon(collapsed ? 'chevron-right' : 'chevron-down', { size: 14 }))
@@ -383,6 +438,7 @@
     // Rows are keyed by revision; one is rebuilt only when its signature changes, so focus and scroll stay while state changes in place.
     function draw(relayout, rebuild) {
       host.gate = D().gate(sid);
+      host.awaiting = D().awaiting(sid);
       const { rows, counts } = D().rowsOf(sid);
       const byRev = new Map(rows.map((r) => [r.rev, r]));
       if (!layout || relayout || !rows.length) snapshot(rows);
@@ -401,6 +457,10 @@
         recs.set(rev, { el, sig });
       }));
       if (changed) { Fam.clear(sectionsEl); SECTION_ORDER.forEach((spec) => sectionsEl.append(sectionNode(spec, byRev))); }
+      const hits = tokens.length ? rows.filter(matchesQuery).length : 0;
+      query.hidden = rows.length === 0;
+      found.hidden = !tokens.length;
+      found.textContent = hits ? hits + ' of ' + rows.length : COPY.noMatch;
       empty.hidden = rows.length > 0;
       summaryEl.textContent = D().summary(counts);
       summaryEl.hidden = rows.length === 0;
@@ -423,6 +483,9 @@
       announceTimer = ctx.after(NEW_ANNOUNCE_MS, () => ctx.announce(text, 'polite'));
     }
 
+    query.addEventListener('input', () => { tokens = D().words(query.value); draw(false, true); });
+    // The first Escape clears the search, the next closes the sheet.
+    query.addEventListener('keydown', (e) => { if (e.key === 'Escape' && query.value) { e.preventDefault(); e.stopPropagation(); query.value = ''; tokens = []; draw(false, true); } });
     bar.addEventListener('click', () => { draw(true); const first = sectionsEl.querySelector('button.dig-opt:not([aria-disabled="true"])'); if (first) first.focus(); });
     ctx.subscribe('transcripts.' + sid, () => draw(false));
     ctx.subscribe('ui.digest.seen.' + sid, () => draw(false));

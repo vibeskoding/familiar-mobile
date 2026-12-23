@@ -46,7 +46,7 @@ module.exports = [
     ['tap', OPT('Yes, recommended', 'O-4: Yes')], SENT('s15', 'O-4: Yes'), ['see', 'Answered: Yes'],
     ['assert', 'the message is a plain prompt: no biometric sheet and no card was raised', () => !document.querySelector('[data-screen="SC-73"]') || 'a biometric sheet opened'],
     ['assert', 'the row collapsed to one line and the question has no buttons left', () => !window.__dg.row('q:O-4').querySelector('button.dig-opt') || 'buttons remain'],
-    ['do', 'tap Seen on decision 13', () => { window.__dg.row('d:13').querySelector('button.dig-btn').click(); }],
+    ['do', 'tap Seen on decision 13', () => { window.__dg.row('d:13').querySelector('[data-act="seen"]').click(); }],
     ['assert', 'Seen sent nothing (the last prompt is still the answer)', () => { const u = window.__dg.users('s15'); return u[u.length - 1] === 'O-4: Yes' || u[u.length - 1]; }]]),
   C('DG-3', A, 'DEC-152: a long press puts the text in the composer as a draft and sends nothing; a press shows the exact string and sliding off the button cancels; a short tap afterwards still sends', ['US-178'], ['SC-15'], 'P', [
     chat(CLI), DG, ['hold', OPT('No', 'O-4: No')],
@@ -130,7 +130,7 @@ module.exports = [
     chat(WAITING), DG, SEED_O4, ['assert', 'a card that blocks the CLI still counts: the session is waiting and the digest question is a separate thing', () => Fam.model.stateOf((Fam.store.get('sessions') || []).find((s) => s.id === 's02')) === 'waiting' || 'not waiting']]),
   C('DG-12', A, 'DEC-152: Undo is two steps: the tap puts exactly "undo #12" in the composer and sends nothing; Send in the composer sends it and the row reads "Undo requested"; a decision with undoable false has no Undo button', ['US-179'], ['SC-15', 'SC-102'], 'P', [
     chat(CLI), DG, OPEN_SHEET, SHEET_UP,
-    ['assert', 'decision 12 has Undo and Seen; decision 13 has Seen only and its note', () => /Undo/.test(window.__dg.row('d:12').innerText) && !/Undo/.test(window.__dg.row('d:13').querySelector('.dig-actions').innerText) && /Nothing changed, so there is nothing to undo\./.test(window.__dg.row('d:13').innerText) || 'wrong controls'],
+    ['assert', 'decision 12 has Undo and Seen; decision 13 has Seen only and its note', () => !!window.__dg.row('d:12').querySelector('[data-act="undo"]') && !window.__dg.row('d:13').querySelector('[data-act="undo"]') && /Nothing changed, so there is nothing to undo\./.test(window.__dg.row('d:13').innerText) || 'wrong controls'],
     ['do', 'tap Undo on decision 12', () => { window.__dg.row('d:12').querySelector('button.dig-btn').click(); }],
     DRAFT('s15', 'undo #12', 'step one: the composer holds exactly undo #12'), NOT_SENT('s15', 'undo #12', 'step one sent nothing'),
     ['assert', 'the sheet closed and focus is in the box', () => !window.__dg.sheet() && document.activeElement === window.__dg.field() || 'focus elsewhere'],
@@ -155,10 +155,10 @@ module.exports = [
     ['do', 'a draft with text, then Undo', (Fam) => { Fam.store.set('ui.drafts.s15', 'x'); }], ['adv', 6000],
     ['do', 'tap Undo', () => { window.__dg.row('d:12').querySelector('button.dig-btn').click(); }],
     DRAFT('s15', 'x', 'a draft of x is still refused by Undo and untouched'), ['see', 'Send or clear your message first, then Undo.']]),
-  C('DG-14', A, 'DEC-152: Seen is local: it collapses the decision to a muted line and lowers the decided count, and sends nothing to the session', ['US-179'], ['SC-15', 'SC-102'], 'P', [
+  C('DG-14', A, 'DEC-152: Seen is local: the row stays with a green check, the decided count goes down, and nothing is sent to the session', ['US-179'], ['SC-15', 'SC-102'], 'P', [
     chat(DOCS), DG, ['assert', 'the chip is quiet and says 3 decided', () => window.__dg.chip().getAttribute('aria-label') === '3 decisions decided. Open the list' || window.__dg.chip().getAttribute('aria-label')],
     ['do', 'tap Seen on decision 1', () => { window.__dg.row('d:1').querySelector('button.dig-btn:last-child').click(); }],
-    ['assert', 'the row is one muted line "Seen" and the count is 2', () => window.__dg.row('d:1').dataset.state === 'seen' && window.__dg.chip().getAttribute('aria-label') === '2 decisions decided. Open the list' || window.__dg.row('d:1').dataset.state],
+    ['assert', 'the row stays, its check is done, and the count is 2', () => window.__dg.row('d:1').dataset.state === 'seen' && window.__dg.chip().getAttribute('aria-label') === '2 decisions decided. Open the list' || window.__dg.row('d:1').dataset.state],
     ['assert', 'nothing was sent: the transcript holds no new prompt', () => window.__dg.users('s22').length === 1 || 'a prompt was sent'],
     ['assert', 'the Seen mark holds the key and the reply id only, never text', (Fam) => { const v = Fam.store.get('ui.digest.seen.s22'); return (Array.isArray(v) && v.length === 1 && v[0] === 'd:1|e-dg-f1') || JSON.stringify(v); }]]),
   C('DG-15', A, 'US-182: Settings has "Answer buttons send at once"; switched off, a tap puts the text in the composer and a long press sends it (the gestures swap); the default (on) is covered by DG-2 and DG-3', ['US-182'], ['SC-39', 'SC-15'], 'P', [

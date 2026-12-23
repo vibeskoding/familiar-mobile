@@ -397,6 +397,20 @@
     });
   }
 
+  // ---- The CLI's own prompts -------------------------------------------------------------------------------------
+
+  // A session the CLI reports as waiting on a dialog shows a card for it (system-11), never "Working". Observing sends nothing.
+  function watchPrompts(ctx, sessionId) {
+    let queued = false;
+    const observe = () => {
+      if (queued) return;
+      queued = true;
+      queueMicrotask(() => { queued = false; if (sessionOf(sessionId)) Fam.lib.system.confirmations.observe(sessionId); });
+    };
+    ['sessions', 'computers', Fam.lib.system.confirmations.screenPath(sessionId)].forEach((path) => ctx.subscribe(path, observe));
+    observe();
+  }
+
   // ---- Deleted session -------------------------------------------------------------------------------------------
 
   function showDeleted(ctx) {
@@ -445,6 +459,7 @@
     scroll.followTail();
     bindKeys(ctx, sessionId, scroll);
     dockActivityInTabletop(ctx, sessionId);
+    watchPrompts(ctx, sessionId);
 
     ctx.focusFirst = () => composer.focus();
     ctx.subscribe('sessions', () => { if (!sessionOf(sessionId)) showDeleted(ctx); });

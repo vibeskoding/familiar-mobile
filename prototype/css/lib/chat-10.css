@@ -15,12 +15,14 @@
 .chat10-row:hover { background: var(--fam-surface-2); }
 .chat10-row > .fam-icon:last-child { color: var(--fam-fg-muted); flex: none; }
 .chat10-row__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.chat10-row > .chat10-row__title { flex: 1 1 auto; }
+.chat10-row > .chat10-row__meta { flex: 0 999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat10-shell { display: inline-flex; flex: none; color: var(--fam-fg-muted); }
+.chat10-head__count { min-width: 0; text-align: end; }
 .chat10-main .chat10-row__text { flex-direction: row; gap: var(--fam-space-2); align-items: baseline; flex-wrap: wrap; }
-.chat10-row__line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--fam-space-2); min-width: 0; }
 .chat10-row__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fam-text-md); }
 .chat10-row__meta { color: var(--fam-fg-muted); font-size: var(--fam-text-sm); }
 .chat10-main .chat10-row__meta { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
-.chat10-row__action { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat10-time { flex: none; color: var(--fam-fg-muted); font-size: var(--fam-text-sm); font-variant-numeric: tabular-nums; }
 .chat10-mono { font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); }
 /* H-10: a finished agent and one with no result read quietly; only a running row keeps the full colour. */
@@ -35,7 +37,6 @@
 .chat10-tool { display: flex; align-items: center; gap: var(--fam-space-2); min-height: 1.75rem; min-width: 0; }
 .chat10-tool__line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); line-height: var(--fam-code-lh); }
 .chat10-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); }
-.chat10-row__meta > span:last-child { flex: none; white-space: nowrap; }
 .chat10-scroll:focus { outline: none; }
 .chat10-anchor { scroll-margin-top: var(--fam-space-2); }
-.chat10-row__meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+

@@ -64,3 +64,5 @@ prefix (`.fam-srow`, `.fam-card`, `.fv-`, ...). Screens use `[data-screen="SC-nn
 | system-08 | frontend (proto/reading) | `Fam.lib.system.replyLinks` (links inside replies: existence check, hits and weave, long-press menu, web sheet; DEC-168) with `css/lib/system-08.css` |
 | system-09 | frontend (proto/reading) | `Fam.lib.system.codeBlock` and `.ansi` (reply code blocks: header, wrap, fold, links, terminal colours; SC-103; DEC-169) with `css/lib/system-09.css`. Chat slots were full |
 | system-10 | frontend (proto/reading) | `Fam.lib.system.reply` (format detection, the Preview and Source box, draw.io, Excalidraw, SVG, CSV, TSV and math, SVG cleaning, script loading; DEC-170..DEC-172) with `css/lib/system-10.css` |
+| system-11 | frontend (proto/approvals) | `Fam.lib.system.confirmations` (the CLI's prompts answered in chat: recogniser, observe, the card kind `confirm`, the key gate, demo screens; scripts IS-21..IS-25; DEC-174) with `css/lib/system-11.css`. Chat slots were full |
+| system-12 | frontend (proto/approvals) | `Fam.lib.system.planReview` (comments on a plan and the feedback message of familiar-vscode; DEC-176) |

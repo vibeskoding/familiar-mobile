@@ -1,7 +1,8 @@
 /*
  * chat-10: the Agents panel (owner b09-chat-screen, addendum Y). Exposes Fam.lib.chat.activity; call at RENDER time.
- * One panel, one scroller: header ("Agents" + "14 agents, 3 running"), then Workflows, the tree (the main session row and the
- * subagents under a thin rule, newest first, finished ones beyond 10 fold into "N earlier agents"), and Background tasks.
+ * One panel, one scroller: header ("Agents" + "14 agents, 3 running, 1 background task"), then Workflows, the tree (the main session row and the
+ * subagents under a thin rule, newest first, the done ones folded behind "N done"), and Background tasks. One line per row: the state mark, the
+ * name and the time; the state word is in the row's accessible name and in its title (a long press on a phone). A shell icon marks a task.
  * A row drills down inside the same panel (header gets a back button): an agent shows status, type, Prompt, "Tool calls (N of M)",
  * "Open transcript" (a read-only transcript of that agent, chat-01 renderers) and "Stop agent" (one confirmation); a shell task
  * shows its Output (live tail on the simulated clock) and "Stop". Data comes from Fam.lib.chat.agents (chat-17).
@@ -23,7 +24,6 @@
 
   const TICK_MS = 1000;
   const TAIL_MS = 2000;
-  const FOLD_AFTER = 10;
   const TOOLS_SHOWN = 5;
   const OUTPUT_TAIL_LINES = 12;
   const PROMPT_PREVIEW_LINES = 12;
@@ -34,7 +34,7 @@
   const RUN_DOT = { running: 'running', done: 'finished', failed: 'failed', stopped: 'stopped' };
 
   const viewPath = (id) => 'ui.SC-85.view.' + id;
-  const earlierPath = (id) => 'ui.SC-85.earlier.' + id;
+  const donePath = (id) => 'ui.SC-85.done.' + id;
   const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id);
 
   // Tool-call and agent-run durations are precise below 10 s ("2.1s"); the session and turn clocks use the plain format.
@@ -65,11 +65,6 @@
 
   // ---- List view ------------------------------------------------------------------------------------------------------
 
-  function headerLine(sessionId) {
-    const { total, running } = agentsApi().counts(sessionId);
-    return Fam.format.count(total, 'agent') + (running ? ', ' + running + ' running' : '');
-  }
-
   function mainRow(sessionId) {
     const session = sessionOf(sessionId);
     const ctxApi = Fam.lib.chat.context;
@@ -79,23 +74,28 @@
       h('span', { class: 'chat10-row__text' }, h('span', { class: 'chat10-row__title' }, 'Main session'), h('span', { class: 'chat10-row__meta' }, meta)));
   }
 
+  // One line: the state mark, the name, the time. The rest (state word, what it does, tokens) is in the accessible name and the title.
+  function line(o) {
+    return h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-row', dataset: o.dataset, title: o.words.filter(Boolean).join(' \u00b7 '), on: { click: o.onClick } },
+      o.mark, o.icon || null, h('span', { class: ['chat10-row__title', o.mono ? 'chat10-mono' : ''] }, o.name), o.extra || null,
+      h('span', { class: 'fam-sr-only chat10-row__state' }, o.state), o.time, Fam.icon('chevron-right', { size: 14 })));
+  }
+
   function agentRow(sessionId, agent, open) {
-    const second = agent.status === 'running' ? (agent.action || STATUS_WORD.running) : STATUS_WORD[agent.status];
-    return h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-row', dataset: { agent: agent.id, status: agent.status }, on: { click: () => open({ agent: agent.id }) } },
-      dot(sessionId, agent.status),
-      h('span', { class: 'chat10-row__text' },
-        h('span', { class: 'chat10-row__line' }, h('span', { class: 'chat10-row__title' }, Fam.text.safe(agent.title)), elapsedNode(agent)),
-        h('span', { class: 'chat10-row__line chat10-row__meta' }, h('span', { class: 'chat10-row__action' }, Fam.text.safe(second)), h('span', null, tokensText(agent.tokens)))),
-      Fam.icon('chevron-right', { size: 14 })));
+    const state = STATUS_WORD[agent.status];
+    return line({
+      dataset: { agent: agent.id, status: agent.status }, mark: dot(sessionId, agent.status), name: Fam.text.safe(agent.title), state,
+      words: [state, agent.action && Fam.text.safe(agent.action), tokensText(agent.tokens)], time: elapsedNode(agent), onClick: () => open({ agent: agent.id }),
+    });
   }
 
   function taskRow(sessionId, task, open) {
-    return h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-row', dataset: { task: task.id, status: task.status }, on: { click: () => open({ task: task.id }) } },
-      dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
-      h('span', { class: 'chat10-row__text' },
-        h('span', { class: 'chat10-row__line' }, h('span', { class: 'chat10-row__title chat10-mono' }, Fam.text.safe(task.command)), elapsedNode(task)),
-        h('span', { class: 'chat10-row__line chat10-row__meta' }, h('span', null, TASK_WORD[task.status] + ' \u00b7 shell'))),
-      Fam.icon('chevron-right', { size: 14 })));
+    const state = TASK_WORD[task.status];
+    return line({
+      dataset: { task: task.id, status: task.status }, mark: dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
+      icon: h('span', { class: 'chat10-shell', role: 'img', aria: { label: 'Shell' } }, Fam.icon('terminal-bash', { size: 14 })),
+      name: Fam.text.safe(task.command), mono: true, state, words: [state, Fam.text.safe(task.command)], time: elapsedNode(task), onClick: () => open({ task: task.id }),
+    });
   }
 
   const section = (icon, title, children) => h('section', { class: 'chat10-section' },
@@ -104,34 +104,31 @@
   // The row strings come from the workflows lib (SC-98 and the transcript use the same ones): "Verify (2 of 2)", "3 of 6 agents done".
   function workflowRow(run, sessionId) {
     const labels = Fam.lib.chat.workflows.labels(run);
-    const live = run.status === 'running';
     const timeNode = h('span', { class: 'chat10-time' }, labels.elapsed);
-    if (live) timeNode.dataset.live = String(run.startedAt);
-    return h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-row', dataset: { run: run.id }, on: { click: () => Fam.ui.open('SC-98', { sessionId, runId: run.id, from: 'SC-85' }) } },
-      dot(sessionId, RUN_DOT[run.status] || 'finished'),
-      h('span', { class: 'chat10-row__text' },
-        h('span', { class: 'chat10-row__line' }, h('span', { class: 'chat10-row__title' }, Fam.text.safe(run.name)), timeNode),
-        h('span', { class: 'chat10-row__line chat10-row__meta' },
-          h('span', { class: 'chat10-row__action' }, [labels.phase, labels.agents].filter(Boolean).join(' \u00b7 ')), h('span', null, labels.tokens))),
-      Fam.icon('chevron-right', { size: 14 })));
+    if (run.status === 'running') timeNode.dataset.live = String(run.startedAt);
+    return line({
+      dataset: { run: run.id }, mark: dot(sessionId, RUN_DOT[run.status] || 'finished'), name: Fam.text.safe(run.name),
+      extra: h('span', { class: 'chat10-row__meta' }, labels.agents), state: run.status,
+      words: [labels.phase, labels.agents, labels.tokens], time: timeNode, onClick: () => Fam.ui.open('SC-98', { sessionId, runId: run.id, from: 'SC-85' }),
+    });
   }
 
   function listContent(sessionId, open) {
     const api = agentsApi();
     const all = api.view(sessionId);
-    const running = all.filter((a) => a.status === 'running');
-    const ended = all.filter((a) => a.status !== 'running');
-    const showAll = Boolean(Fam.store.get(earlierPath(sessionId)));
-    const shown = showAll ? ended : ended.slice(0, FOLD_AFTER);
-    const folded = ended.length - shown.length;
+    // Running first, then the ones that need a look (failed, stopped, no result); the done ones fold behind their count.
+    const unfinished = all.filter((a) => a.status !== 'finished').sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running'));
+    const done = all.filter((a) => a.status === 'finished');
+    const showDone = Boolean(Fam.store.get(donePath(sessionId)));
     const wf = Fam.lib.chat.workflows;
     const runs = wf && wf.list ? wf.list(sessionId) : [];
     const nodes = [];
     if (runs.length) nodes.push(h('div', { class: 'chat10-anchor', dataset: { section: 'workflows' } }, section('merge', 'Workflows', h('ul', { class: 'chat10-list' }, runs.map((r) => workflowRow(r, sessionId))))));
-    const tree = running.concat(shown).map((a) => agentRow(sessionId, a, open));
-    if (folded > 0 || showAll && ended.length > FOLD_AFTER) {
-      tree.push(h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-fold', aria: { expanded: String(showAll) }, on: { click: () => Fam.store.set(earlierPath(sessionId), !showAll) } },
-        Fam.icon(showAll ? 'chevron-up' : 'chevron-down', { size: 14 }), h('span', null, showAll ? 'Show fewer' : folded + (folded === 1 ? ' earlier agent' : ' earlier agents')))));
+    const tree = unfinished.map((a) => agentRow(sessionId, a, open));
+    if (done.length) {
+      tree.push(h('li', { class: 'chat10-item' }, h('button', { type: 'button', class: 'chat10-fold', aria: { expanded: String(showDone) }, on: { click: () => Fam.store.set(donePath(sessionId), !showDone) } },
+        Fam.icon(showDone ? 'chevron-up' : 'chevron-down', { size: 14 }), h('span', null, done.length + ' done'))));
+      if (showDone) done.forEach((a) => tree.push(agentRow(sessionId, a, open)));
     }
     nodes.push(mainRow(sessionId), h('ul', { class: 'chat10-tree' }, tree));
     const tasks = api.tasks(sessionId);
@@ -202,7 +199,7 @@
     const task = agentsApi().tasks(sessionId).find((t) => t.id === taskId);
     if (!task) return [h('p', { class: 'chat10-empty' }, 'This task is no longer listed.')];
     const status = h('p', { class: 'chat10-status' }, dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
-      h('span', null, TASK_WORD[task.status] + ' \u00b7 shell \u00b7 '), elapsedNode(task));
+      h('span', { class: 'chat10-shell', role: 'img', aria: { label: 'Shell' } }, Fam.icon('terminal-bash', { size: 14 })), h('span', null, TASK_WORD[task.status] + ' \u00b7 '), elapsedNode(task));
     return [h('h3', { class: 'chat10-agent-title chat10-mono' }, Fam.text.safe(task.command)), status,
       h('h4', { class: 'chat10-subtitle' }, 'Output'), h('pre', { class: 'chat10-pre chat10-output' }, Fam.text.safe(task.output.slice(-OUTPUT_TAIL_LINES).join('\n'))),
       h('div', { class: 'chat10-actions' }, task.status === 'running' ? button('Stop', 'danger', async () => {
@@ -244,7 +241,7 @@
       if (view && view.agent && view.transcript) { title.textContent = 'Transcript'; count.textContent = ''; body = transcriptContent(ctx, sessionId, view.agent, scroll, cleanups); }
       else if (view && view.agent) { title.textContent = 'Agent'; count.textContent = ''; body = agentContent(sessionId, view.agent, api); }
       else if (view && view.task) { title.textContent = 'Background task'; count.textContent = ''; body = taskContent(sessionId, view.task); }
-      else { title.textContent = 'Agents'; count.textContent = headerLine(sessionId); body = listContent(sessionId, api.open); }
+      else { title.textContent = 'Agents'; count.textContent = agentsApi().headline(sessionId); body = listContent(sessionId, api.open); }
       scroll.append(...body);
       scroll.scrollTop = keepTop;
       const live = scroll.querySelector('[data-live]');

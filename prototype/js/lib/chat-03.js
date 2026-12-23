@@ -1,12 +1,13 @@
 (function (Fam) {
   'use strict';
   // chat-03 (owner b08-cards): card frame and lifecycle, shared by SC-24 (permission), SC-26 (question),
-  // SC-27 (plan) and SC-28 (needs terminal). Exposes Fam.lib.chat.cards. Call it at render or click time.
+  // SC-27 (plan), SC-28 (needs terminal) and system-11 (a CLI prompt, kind 'confirm'). Exposes Fam.lib.chat.cards. Call it at render or click time.
   //
   // Lifecycle: pending -> sending -> answeredHere | failed -> (retry) sending ...
   //            pending -> answeredOnComputer | expired | superseded   (panel, scripts, terminal)
-  // Rules held here, once, for every kind: Allow, Submit and Approve need the biometric every time; Deny
-  // (and "Keep planning") never do; nothing from a notification carries a message; no "Always allow".
+  // Rules held here, once, for every kind: Allow, Submit and Approve need the biometric every time, as does feedback on a plan (US-037.3); a plain
+  // Deny or "Keep planning" never does; nothing from a notification carries a message; no "Always allow". With "Answer in chat" off (on by default)
+  // no card answers. A kind may give deliver(card) -> true to do its own write at the last moment, and retry(card) instead of a blind resend.
   const h = Fam.h;
   const chat = (Fam.lib.chat = Fam.lib.chat || {});
 
@@ -15,7 +16,7 @@
     EXPIRED: 'expired', SUPERSEDED: 'superseded', FAILED: 'failed', QUEUED: 'queued',
   });
   const STATUS_ALIAS = Object.freeze({ answered: STATUS.ANSWERED });
-  const KIND = Object.freeze({ PERMISSION: 'permission', QUESTION: 'question', PLAN: 'plan', NEEDS_TERMINAL: 'needsTerminal' });
+  const KIND = Object.freeze({ PERMISSION: 'permission', QUESTION: 'question', PLAN: 'plan', NEEDS_TERMINAL: 'needsTerminal', CONFIRM: 'confirm' });
   const DECISION = Object.freeze({ ALLOW: 'allow', DENY: 'deny', ANSWER: 'answer', APPROVE: 'approve', KEEP_PLANNING: 'keepPlanning', SKIP: 'skip' });
   const VIA = Object.freeze({ APP: 'app', NOTIFICATION: 'notification', TERMINAL: 'terminal' });
   const VARIANT = Object.freeze({ INLINE: 'inline', DETAIL: 'detail' });
@@ -24,7 +25,7 @@
   const INLINE_MAX_LINES = 6;
   const SUMMARY_MAX_CHARS = 60;
   const DETAIL_SCREEN = Object.freeze({ permission: 'SC-24', plan: 'SC-27' });
-  const WAITING_FOR = Object.freeze({ permission: 'permission', question: 'question', plan: 'plan', needsTerminal: 'terminal' });
+  const WAITING_FOR = Object.freeze({ permission: 'permission', question: 'question', plan: 'plan', needsTerminal: 'terminal', confirm: 'dialog open' });
   const HISTORY_DECISION = Object.freeze({ allow: 'allowed', deny: 'denied', answer: 'answered', approve: 'answered', keepPlanning: 'denied', skip: 'denied' });
   const ANSWER_ICON = Object.freeze({ allow: 'check', deny: 'circle-slash', answer: 'comment', approve: 'check', keepPlanning: 'comment', skip: 'circle-slash' });
   const TITLE_KEY = 'data-card-title';
@@ -36,6 +37,8 @@
   // A command is saved as a rule only when it is one plain command: no chaining, pipes, redirects or substitution.
   const COMPOUND = /[;&|`$<>(){}\\\n\r]/;
   const FAIL_NEXT_PATH = 'ui.cardsFailNext';
+  const ANSWER_SETTING = 'settings.answerInChat';
+  const CHAT_OFF = 'Answering in chat is off. Answer in Terminal.';
 
   // ---- store access ---------------------------------------------------------------------------------------------
   const allCards = () => Fam.store.get('cards') || [];
@@ -170,11 +173,19 @@
   }
   const stamp = (ts) => Fam.format.dateTime(ts) + ' ' + offsetLabel();
 
+  const askedBy = (card) => (card.agent ? 'From sub-agent ' + escapeText(card.agent) : '');
+
   function summary(card) {
+    const by = askedBy(card);
+    return ask(card) + (by ? ' ' + by : '');
+  }
+
+  function ask(card) {
     const kind = card.kind;
     if (kind === KIND.PERMISSION) return 'Allow `' + Fam.text.truncate(escapeText(firstLine(card.input || '')), SUMMARY_MAX_CHARS) + '`?';
     if (kind === KIND.QUESTION) return 'Answer: ' + Fam.text.truncate(escapeText(card.question || ''), SUMMARY_MAX_CHARS);
     if (kind === KIND.PLAN) return 'Review the plan: ' + escapeText(card.title || 'plan');
+    if (kind === KIND.CONFIRM) return 'Answer the prompt: ' + escapeText(card.title || '');
     return 'Open the Terminal: ' + escapeText(card.title || 'needs your input');
   }
 
@@ -252,6 +263,12 @@
       patchCard(card, { status: STATUS.FAILED });
       return;
     }
+    const def = kinds.get(card.kind);
+    if (def.deliver && !def.deliver(card)) {
+      // A kind that could not write and did not move the card itself leaves it "Not sent", with Retry.
+      if (statusOf(find(cardId)) === STATUS.SENDING) patchCard(find(cardId), { status: STATUS.FAILED });
+      return;
+    }
     const answer = Object.assign({}, card.outgoing, { at: Fam.clock.now() });
     Fam.store.batch(() => {
       patchCard(card, { status: STATUS.ANSWERED, answer, outgoing: null });
@@ -262,25 +279,29 @@
     Fam.bus.emit('chat:card:answered', { cardId, sessionId: card.sessionId, decision: answer.decision, source: answer.via });
   }
 
+  const answerInChat = () => !Fam.lib.system.settings || Fam.lib.system.settings.get(ANSWER_SETTING) !== false;
+
   // outgoing: {decision, via, reason?, label?, ...}. Only an open (pending or failed) card can be sent.
   function send(cardId, outgoing) {
     const card = find(cardId);
-    if (!card || !isOpenStatus(statusOf(card))) return false;
+    if (!card || !isOpenStatus(statusOf(card)) || !answerInChat()) return false;
     patchCard(card, { status: STATUS.SENDING, outgoing: Object.assign({ via: VIA.APP }, outgoing) });
     Fam.clock.after(SENDING_MS, () => settle(cardId));
     return true;
   }
 
   const confirming = new Set();
-  // Biometric gate. Fails closed: no helper, a cancel, a failure or a lockout all leave the card pending.
+  // Biometric gate. Fails closed: no helper, a cancel, a failure or a lockout all leave the card pending. A kind with strongBiometric takes the
+  // biometric itself: no device credential is offered, and a credential result does not count.
   async function confirmWithBiometric(card, subtitle) {
     const sys = Fam.lib.system;
     if (!sys || typeof sys.confirmBiometric !== 'function') { console.error('chat-03: system-02 confirmBiometric is missing'); return false; }
     if (confirming.has(card.id)) return false;
     confirming.add(card.id);
     try {
-      const result = await sys.confirmBiometric({ title: "Confirm it's you", subtitle, allowCredential: true });
-      return Boolean(result && result.ok === true);
+      const strong = Boolean((kinds.get(card.kind) || {}).strongBiometric);
+      const result = await sys.confirmBiometric({ title: "Confirm it's you", subtitle, allowCredential: !strong });
+      return Boolean(result && result.ok === true && (!strong || result.method === 'biometric'));
     } finally { confirming.delete(card.id); }
   }
 
@@ -332,7 +353,8 @@
     },
     approvePlan(cardId, mode) {
       const card = find(cardId);
-      if (!card) return Promise.resolve(false);
+      // Every approval states the permission mode it leaves the session in: one without a mode is refused.
+      if (!card || !mode || !mode.id) return Promise.resolve(false);
       return signedSend(cardId, 'Approve plan: ' + (card.title || 'plan') + ' (' + mode.label + ')' + onComputer(card),
         { decision: DECISION.APPROVE, mode: mode.id, modeLabel: mode.label });
     },
@@ -351,10 +373,10 @@
     failNext() { Fam.store.set(FAIL_NEXT_PATH, true); },
   };
 
-  // Pending or sending -> a terminal status decided outside the phone.
+  // Open or sending -> a terminal status decided outside the phone.
   function leave(cardId, status, sessionPatch) {
     const card = find(cardId);
-    if (!card || (statusOf(card) !== STATUS.PENDING && statusOf(card) !== STATUS.SENDING)) return false;
+    if (!card || (!isOpenStatus(statusOf(card)) && statusOf(card) !== STATUS.SENDING)) return false;
     Fam.store.batch(() => {
       patchCard(card, { status, outgoing: null, closedAt: Fam.clock.now() });
       releaseSession(find(cardId), sessionPatch);
@@ -416,7 +438,8 @@
 
   // ---- the frame -------------------------------------------------------------------------------------------------
   const kinds = new Map();
-  // def: {icon, title(card, variant), body(card, api), actions(card, api) -> Node[], menu?(card, api) -> menu items}
+  // def: {icon, title(card, variant), body(card, api), actions(card, api) -> Node[], menu?(card, api) -> menu items,
+  //       deliver?(card) -> boolean, retry?(card), exclusive?: true when it answers only as the one open request, strongBiometric?: true}
   function registerKind(kind, def) {
     if (kinds.has(kind)) throw new Error('chat-03: kind already registered: ' + kind);
     kinds.set(kind, def);
@@ -434,6 +457,7 @@
     const title = def.title(card, state.variant);
     const items = state.menuItems;
     const computer = computerOf(card);
+    const by = card.agent ? h('p', { class: 'fam-card__by' }, Fam.icon('hubot', { size: 12 }), h('span', null, 'From sub-agent ', visible(card.agent))) : null;
     const heading = h(state.variant === VARIANT.DETAIL ? 'h2' : 'h3', { class: 'fam-card__title', id: state.titleId, tabindex: -1, [TITLE_KEY]: '' }, title);
     const more = items && items.length ? keyed(Fam.ui.iconButton({
       icon: 'ellipsis', label: 'More actions: ' + Fam.text.truncate(title, MENU_TITLE_CHARS), onClick: (e) => Fam.ui.menu({ anchor: e.currentTarget, title: 'More actions', items }),
@@ -443,7 +467,7 @@
       h('span', [computerName(card), projectName(card)].filter(Boolean).join(' · '))) : null;
     return h('header', { class: 'fam-card__head' },
       h('span', { class: 'fam-card__icon' }, Fam.icon(def.icon, { size: 16 })),
-      h('div', { class: 'fam-card__heading' }, heading, where), more);
+      h('div', { class: 'fam-card__heading' }, heading, by, where), more);
   }
 
   function statusNodes(card, state) {
@@ -463,7 +487,15 @@
   }
 
   function retryNode(card) {
-    return keyed(Fam.ui.button({ label: 'Retry', icon: 'debug-restart', variant: 'filled', onClick: () => actions.retry(card.id) }), 'retry');
+    const def = kinds.get(card.kind);
+    const retry = () => (def.retry ? def.retry(card) : actions.retry(card.id));
+    return keyed(Fam.ui.button({ label: 'Retry', icon: 'debug-restart', variant: 'filled', onClick: retry }), 'retry');
+  }
+
+  // "Answer in chat" is off: the card shows what waits, and the one way to answer it.
+  function offNodes(card) {
+    return [h('p', { class: 'fam-card__note', role: 'status' }, CHAT_OFF),
+      buttonRow(keyed(Fam.ui.button({ label: 'Open Terminal', icon: 'terminal', variant: 'filled', onClick: () => openTerminal(card) }), 'terminal'))];
   }
 
   // Mounts one card (a live view of the store entry) and returns its root. ctx owns every subscription.
@@ -482,6 +514,9 @@
     const root = h('article', { class: 'fam-card', role: 'group', 'aria-labelledby': titleId, dataset: { cardId: id, cardKind: card.kind, variant } },
       headEl, bodyEl, statusEl);
     let latest = card;
+    // A kind that answers only while it is the one open request also redraws when another request of the session comes or goes.
+    const siblings = () => (def.exclusive ? pending(card.sessionId).length : 0);
+    let others = siblings();
 
     const api = {
       variant, ctx, titleId,
@@ -523,7 +558,9 @@
       bodyEl.hidden = collapsible && !view.expanded;
       bodyEl.replaceChildren(...(bodyEl.hidden ? [] : [def.body(current, api)]));
       statusEl.replaceChildren(...statusNodes(current, state));
-      const actionNodes = status === STATUS.PENDING ? def.actions(current, api) : status === STATUS.FAILED ? [retryNode(current)] : [];
+      const off = current.kind !== KIND.NEEDS_TERMINAL && !answerInChat();
+      const pendingNodes = () => (off ? offNodes(current) : def.actions(current, api));
+      const actionNodes = status === STATUS.PENDING ? pendingNodes() : status === STATUS.FAILED ? [off ? offNodes(current) : retryNode(current)].flat() : [];
       placeActions(actionNodes);
       if (hadFocus) restoreFocus(key);
       if (variant === VARIANT.INLINE) announceNew(current, ctx);
@@ -536,8 +573,13 @@
     }
 
     paint();
-    ctx.subscribe('cards', () => { if (find(id) !== latest) paint(); });
+    ctx.subscribe('cards', () => {
+      const now = siblings();
+      if (find(id) !== latest || now !== others) { others = now; paint(); }
+    });
     ctx.subscribe(draftPath(id) + '.view', paint);
+    ctx.subscribe(ANSWER_SETTING, paint);
+    ctx.subscribe('computers', paint);
     ctx.onDispose(() => actionsEl.remove());
     if (variant === VARIANT.INLINE) onFirstShow(card, ctx, root);
     return root;
@@ -562,7 +604,7 @@
   chat.cards = Object.freeze({
     STATUS, KIND, DECISION, VIA, VARIANT, INLINE_MAX_LINES, APPROVAL_CAP, SENDING_MS, logCopy,
     find, forSession, pending, summary, statusOf, computerName, sessionTitle, stamp,
-    registerKind, render, arrive, open, openDetail, openTerminal, focusCard, routeFor,
+    registerKind, render, arrive, open, openDetail, openTerminal, focusCard, routeFor, signedSend, patchDraft, answerInChat,
     commandView, agentNote, lineField, visible, escapeText, firstLine, keyed, buttonRow, decisionPair, withNote, gated,
     answerDeny: actions.answerDeny, allow: actions.allow, alwaysAllow: actions.alwaysAllow, ruleOf, laterEnabled, RULE_SCOPE, submitAnswer: actions.submitAnswer, approvePlan: actions.approvePlan,
     keepPlanning: actions.keepPlanning, retry: actions.retry, answerOnComputer: actions.answerOnComputer,

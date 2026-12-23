@@ -6,13 +6,11 @@
   const cards = Fam.lib.chat.cards;
   const gates = () => Fam.lib.sessions.gates;
 
-  function detailsDialog(card) {
-    const c = gates().copy(card);
-    Fam.ui.sheet({ title: 'Details', body: h('dl', { class: 'fam-card__facts' }, c.facts.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))) });
-  }
+  const LEAD = 'This question can only be answered in the Terminal.';
+  const DIALOG_LEAD = 'Answer in Terminal. Familiar does not recognise this prompt, so it sends nothing to it.';
 
   function body(card) {
-    if (!gates().is(card)) return h('p', { class: 'fam-card__lead' }, 'This question can only be answered in the Terminal.');
+    if (!gates().is(card)) return h('div', { class: 'fam-card__stack' }, h('p', { class: 'fam-card__lead' }, card.dialog ? DIALOG_LEAD : LEAD), Fam.lib.system.confirmations.setupNote(card));
     const lines = gates().mirror(card);
     return h('div', { class: 'fam-card__gate' }, h('p', { class: 'fam-card__lead' }, gates().copy(card).lead),
       lines ? h('pre', { class: 'fam-card__mirror', tabindex: '0', role: 'group', aria: { label: 'Read-only copy of the page' } }, lines.join('\n')) : null);
@@ -22,7 +20,7 @@
     const open = Fam.ui.button({ label: 'Open Terminal', icon: 'terminal', variant: 'filled', onClick: () => cards.openTerminal(card) });
     open.dataset.cardFocus = '';
     const row = [cards.keyed(open, 'terminal')];
-    if (gates().is(card)) row.push(cards.keyed(Fam.ui.button({ label: 'Details', variant: 'text', onClick: () => detailsDialog(card) }), 'details-gate'));
+    if (gates().is(card)) row.push(cards.keyed(Fam.ui.button({ label: 'Details', variant: 'text', onClick: () => gates().details(card) }), 'details-gate'));
     return [cards.buttonRow(...row)];
   }
 

@@ -284,6 +284,12 @@
         label: 'Clear copied paths and commands after 60 s',
         text: 'The clipboard is cleared a minute after you copy a path, command or file text.',
       }))),
+      group('Approvals', mount(switchSetting(ctx, {
+        path: 'settings.answerInChat',
+        icon: 'approvals',
+        label: 'Answer approvals and prompts in chat',
+        text: 'On: a card answers the computer after your fingerprint. Off: a card shows what is waiting and you answer in Terminal.',
+      }))),
       group('History', Fam.ui.button({
         label: 'Approval history', icon: 'checklist', variant: 'tonal',
         onClick: () => Fam.router.push('SC-61', {}),

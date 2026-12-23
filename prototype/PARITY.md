@@ -433,3 +433,32 @@ bundled unchanged (NOTICE.md 7). Checks `RD-01..RD-19` in `tools/acceptance/chec
 | Images in a reply (`![](...)`) and tool-result images | M | A host file read and its path rules; not part of B3 | Batch B7 |
 | A Markdown link target over 600 characters is shown as text (inline scan window) | S | The window keeps parsing linear; removing it needs an index of the closing marks | A parser task under the no-limits rule (F-125, batch B6) |
 | Links inside tool output and diffs | S | Tool rows keep their own path chips | Designer: decide with B5 |
+
+## 18. Parity batch B5 (2026-12-23): agents and approvals
+
+Source: familiar-vscode `feat/wave4-int` (F-117, F-118, F-123, F-124, F-126; `src/core/dialog-signatures.js`, `answer-keys.js`, CLI 2.1.348),
+`feat/plan-review` (3a6dbc9, `src/core/plan-review.js`, not yet tested there) and `fix/decisions-compact` (c67f4b9, `src/core/digest-text.js`).
+Checks `AP-1..AP-24` in `tools/acceptance/checks/approvals.js`.
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-171 | A card per waiting request, sub-agents included, with the agent's name; answering from chat is on by default | "From sub-agent {name}" on the card and its announcement; "Answer approvals and prompts in chat" on by default | SPEC SC-24, US-209, DEC-175 |
+| P-172 | A key is sent only when the screen shows exactly that dialog of one unresolved call, on a tested CLI version; otherwise "Open terminal" with the reason | The same for trust, MCP server, sandbox network and hook-less permission, plan and question prompts; a biometric for every key; no "don't ask again" button | SPEC SC-28, US-205, DEC-174 |
+| P-173 | A waiting dialog is not shown as working; a session without the approval hook says so | Card for "dialog open"; "Set up cards" on the card | US-206 |
+| P-174 | Plan review: comments on selected text, general note, "Send feedback", approve with manual edits or auto mode | The same message byte for byte; on a phone the comments sit under the plan, not beside it | SPEC SC-27, US-207, DEC-176 |
+| P-175 | Decision rows: icon Undo, Explain, Seen (green check, row stays), Show more after the ellipsis, search ignoring case and accents | The same; the same `explainText` string | SPEC SC-102, US-208 |
+| P-176 | Agents window: one line a row, mark colour for state, shell icon, finished folded behind counts; counts include background tasks | The same; state word in the accessible name and title | SPEC SC-85, US-209 |
+
+| Id | familiar-vscode | Mobile difference | Why |
+|---|---|---|---|
+| D-36 | `deny` is Esc; a permission "once" is the digit 1 | Every answer is the number of the tapped label, refusals too, and needs the biometric | One rule for all prompts; a refusal by key is still input to the computer |
+| D-37 | Trust, MCP and network prompts get no key (only tool permission, plan, question are signed) | Also trust, MCP server and network, once SPK-56 records their screens | Owner decision 2026-12-23 (option B) |
+| D-38 | Search marks the found words | No highlight | A phone list is short per result; not asked |
+
+### 18.1 Not done in batch B5 (kept open)
+
+| Item | Size | Why not now | Next step |
+|---|---|---|---|
+| Tool row "Waiting for permission" while a call is blocked; edit folder under `~`, middle-cut (F-128) | S | Not in the brief of this batch | Batch B6 |
+| Slash-command notes (F-148), side-question trusted-workspace gate (F-122) | S, S | Not in the brief of this batch | Batch B6 |
+| `/add-dir` asked by the agent itself | S | Phone-started add-directory already has its route (US-152) | With the guarded driver (TE-176) |
