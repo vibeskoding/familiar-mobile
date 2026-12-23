@@ -1372,7 +1372,7 @@
         case 'del': return h('del', null, inlineNodes(n.c, env));
         case 'link': return linkNode(n, env);
         case 'image': return h('span', { class: 'fam-tx-imgtext' }, '[image: ' + Fam.text.safe(n.alt) + '] ' + safeUrl(n.url).display);
-        case 'math': return Fam.lib.system.reply.math(n.v, n.display);
+        case 'math': return Fam.lib.system.reply.math(n.v, n.display, env.formulaBudget);
         case 'code': {
           const hit = existing(env.paths && Fam.vendor.paths.codePathOf(n.v), env);
           return hit ? replyPath(hit, env) : h('code', { class: 'fam-tx-ic' }, Fam.text.safe(n.v));
@@ -1387,19 +1387,27 @@
 
   // GFM table -> chat-20 (bar with copy, sideways-scrolling table, "Show all N rows" past 50 rows). Once one drawing (header and rows
   // together) has spent renderCost.TABLE_DRAW_WEIGHT on cell markup, its remaining cells show their Markdown source: nothing is left out.
+  // Its first drawing is part of the reply's and shares its formula budget; each further one the user asks for has its own.
   function tableNode(b, env, key) {
     const cost = Fam.lib.system.renderCost;
     let spent = 0;
+    let drawing = env;
+    let began = false;
+    const begin = () => {
+      spent = 0;
+      if (began) drawing = Object.assign({}, env, { formulaBudget: cost.budget() });
+      began = true;
+    };
     const cell = (text) => {
       if (spent < cost.TABLE_DRAW_WEIGHT) {
         const nodes = parseInline(text);
         spent += cost.inline(nodes);
-        if (spent <= cost.TABLE_DRAW_WEIGHT) return inlineNodes(nodes, env);
+        if (spent <= cost.TABLE_DRAW_WEIGHT) return inlineNodes(nodes, drawing);
       }
       return Fam.text.safe(text);
     };
     return chat.tables.render(b, env, {
-      key, paged, copy: copyText, begin: () => { spent = 0; }, inline: cell, plain: (text) => plainText(parseInline(text)),
+      key, paged, copy: copyText, begin, inline: cell, plain: (text) => plainText(parseInline(text)),
     });
   }
 
@@ -1443,7 +1451,7 @@
         case 'quote': return h('blockquote', { class: ['fam-tx-quote', contClass(b)] }, blockNodes(b.c, env, false));
         case 'hr': return h('hr', { class: 'fam-tx-hr' });
         case 'alert': return alertNode(b, env);
-        case 'math': return Fam.lib.system.reply.math(b.v, true);
+        case 'math': return Fam.lib.system.reply.math(b.v, true, env.formulaBudget);
         case 'code': return fenceNode(b, env, key);
         case 'table': return tableNode(b, env, key);
         default: return '';
@@ -1463,7 +1471,9 @@
     const drawing = Object.assign({}, env, { paths: Fam.lib.system.replyLinks.resolver(env.sessionId) });
     const cost = Fam.lib.system.renderCost;
     const units = cost.units(parseMarkdown(text));
-    const draw = (from, to) => blockNodes(units.slice(from, to).map((u) => u.block), drawing, false, from);
+    // The formulas of one page share one budget of what they may produce; the first page takes the budget of the drawing it is part of.
+    const first = env.formulaBudget || cost.budget();
+    const draw = (from, to) => blockNodes(units.slice(from, to).map((u) => u.block), Object.assign({}, drawing, { formulaBudget: from ? cost.budget() : first }), false, from);
     const frag = document.createDocumentFragment();
     if (cost.pageEnd(units, 0) === units.length) frag.append(...draw(0, units.length));
     else {
@@ -1568,7 +1578,8 @@
     else {
       // The decision digest (system-17/18): the fence of a main-thread reply becomes rows; the text around it stays Markdown.
       const digest = Fam.lib.system && Fam.lib.system.digestUi ? Fam.lib.system.digestUi.parts(entry, env) : null;
-      if (digest) digest.forEach((p, i) => root.append(p.node || mdFragment(p.md, Object.assign({}, env, { mdKey: entryKey(entry) + ':g' + i }))));
+      const formulaBudget = Fam.lib.system.renderCost.budget(); // one for all the segments of this reply
+      if (digest) digest.forEach((p, i) => root.append(p.node || mdFragment(p.md, Object.assign({}, env, { formulaBudget, mdKey: entryKey(entry) + ':g' + i }))));
       else root.append(mdFragment(text, Object.assign({}, env, { mdKey: entryKey(entry) })));
     }
     if (entry.streaming) root.append(h('span', { class: 'fam-tx-caret', 'aria-hidden': 'true' }));

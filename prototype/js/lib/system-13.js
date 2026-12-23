@@ -2,10 +2,10 @@
  * system-13: what a reply costs to draw, so that no reply can freeze the screen. Exposes Fam.lib.system.renderCost. Pure: no DOM.
  * Nothing is cut: a costly reply comes a page at a time, and a costly formula shows its source.
  *
- *   renderCost.formula(tex) -> {reason, weight, maxExpand?}
- *       reason: why Temml must not typeset it ('' = typeset). A formula is measured before Temml sees it: its length, the cells of its
- *       padded tables (Temml pads every row to the widest one: rows x columns), the commands that typeset their argument twice and, with its
- *       own macros, whether their output is bounded.
+ *   renderCost.formula(tex) -> {reason, weight}
+ *       reason: why the source shows without asking Temml ('' = typeset; only a very long source). weight: an estimate for paging.
+ *       What a formula may produce is not guessed from its source: Temml counts it while it works (renderCost.budget).
+ *   renderCost.budget() -> {cells, elements, tokens}, a fresh FORMULA_BUDGET; the formulas of one drawing share one object
  *   renderCost.inline(nodes) -> the weight of inline Markdown nodes (a table cell)
  *   renderCost.units(blocks) -> [{block, weight}]
  *       the Markdown AST with every paragraph, heading and list that costs more than UNIT_WEIGHT, and every quote, alert and list item that
@@ -24,88 +24,26 @@
 
   // ----- formulas ----------------------------------------------------------------------------------------------------
 
-  const TEX_MAX_CHARS = 8000;           // Temml needs about 12 microseconds per character: 8,000 take 0.1 s
-  const TEX_MAX_CELLS = 2000;           // rows x columns after padding, summed over every table
-  const TEX_MACRO_MAX_CHARS = 200;      // a formula with its own macros: the source can grow TEX_MACRO_MAX_EXPAND times
-  const TEX_MACRO_MAX_EXPAND = 60;      // Temml's own default is 1,000
-  const MACRO_DEFINITION = /\\(?:[gex]?def|(?:re)?newcommand|providecommand|(?:re)?newenvironment|let|futurelet|global|long|DeclareMathOperator|csname)(?![A-Za-z])/;
-  const DEFINITION = /\\(?:[gex]?def|(?:re)?newcommand\*?|providecommand\*?|DeclareMathOperator\*?|let|futurelet)(?![A-Za-z])\s*\{?\s*(\\[A-Za-z]+|[^\s{}])/g;
-  const CONTROL_WORD = /\\[A-Za-z]+/g;
-  // A macro whose uses cannot be bounded by its length: parameters copy their argument, a built name can call anything, an environment is two.
-  const UNBOUNDED = /(?:^|[^\\])(?:\\\\)*#|\\(?:csname|(?:re)?newenvironment)(?![A-Za-z])/;
-  // A table made inside a macro body is not seen by the cell count.
-  const TABLE_PART = /&|\\\\|\\(?:cr|newline|begin|end)(?![A-Za-z])/;
-  // Built-ins that typeset their argument twice (found by nesting every command Temml 0.14 knows): n of them can grow 2^n times.
-  const COPIES = /\\(?:llap|mathllap|cancelto|equilibriumRight|equilibriumLeft)(?![A-Za-z])/g;
-  // What the cell count reads. In order: an environment; a \left or \right with its delimiter; other groups; row breaks; \verb text; any
-  // other escape; an optional argument (it can hold its own line break); comments; braces, a bracket that may close an argument, the column mark.
-  const TEX_TOKEN = /(\\begin\s*\{[^{}]*\}|\\left\s*(?:\\[A-Za-z]+|\\[\s\S]|[^\\])|\\(?:begingroup|bgroup)(?![A-Za-z]))|(\\end\s*\{[^{}]*\}|\\right\s*(?:\\[A-Za-z]+|\\[\s\S]|[^\\])|\\(?:endgroup|egroup)(?![A-Za-z]))|(\\\\|\\(?:cr|newline)(?![A-Za-z]))|\\verb\*?([^A-Za-z\s*])[\s\S]*?\4|(\\[A-Za-z]+\s*\[)|\\[\s\S]|%[^\n]*|([{}\]&])/g;
+  // What all formulas of one drawing (a reply's page, a table step, a preview) may produce together; Temml counts it (vendor patch,
+  // tools/temml-budget.js). About 0.2 s of typesetting and layout.
+  const FORMULA_BUDGET = Object.freeze({ cells: 2000, elements: 30000, tokens: 20000 });
+  const TEX_MAX_CHARS = 8000;           // a cheap early exit: reading a longer source takes Temml more than 0.1 s before anything is produced
   const WEIGHT_FORMULA = 14;
-  const WEIGHT_MACRO_FORMULA = 2000;    // the worst case a macro formula may grow to fills much of a page
-  const WEIGHT_PER_CELL = 3;
+  const WEIGHT_PER_BREAK = 4;           // a column mark or a line break is likely a table cell
+  const WEIGHT_MACROS = 1000;           // a formula with its own macros may grow: few of them on a page
   const TEX_CHARS_PER_WEIGHT = 2;
+  const MACRO_DEFINITION = /\\(?:[gex]?def|(?:re)?newcommand|providecommand|let)(?![A-Za-z])/;
+  const CELL_HINT = /&|\\\\/g;
 
-  /**
-   * Cells of every table after padding: one counter per open environment or group, rows x widest row added when it closes, so that a line
-   * break inside a group does not start a row of the table around it. O(length).
-   */
-  function cellsOf(tex) {
-    const frame = (bracket) => ({ rows: 1, cols: 1, widest: 1, bracket });
-    const open = [frame(false)];
-    let total = 0;
-    const close = () => { const f = open.pop(); if (f.rows > 1 || f.widest > 1) total += f.rows * f.widest; };
-    TEX_TOKEN.lastIndex = 0;
-    for (let found = TEX_TOKEN.exec(tex); found; found = TEX_TOKEN.exec(tex)) {
-      const [, opens, closes, row, , argument, mark] = found;
-      const top = open[open.length - 1];
-      if (opens || argument || mark === '{') open.push(frame(Boolean(argument)));
-      else if (closes || mark === '}') { if (open.length > 1) close(); } else if (mark === ']') { if (top.bracket) close(); } else if (row) { top.rows += 1; top.cols = 1; } else if (mark === '&') { top.cols += 1; top.widest = Math.max(top.widest, top.cols); }
-    }
-    while (open.length) close();
-    return total;
-  }
+  const budget = () => Object.assign({}, FORMULA_BUDGET);
 
-  /** The text of the brace group that starts at or after `from`, or '' when there is none. O(length). */
-  function groupAfter(tex, from) {
-    const start = tex.indexOf('{', from);
-    let depth = 0;
-    for (let i = start; start >= 0 && i < tex.length; i += 1) {
-      if (tex[i] === '\\') i += 1;
-      else if (tex[i] === '{') depth += 1;
-      else if (tex[i] === '}') { depth -= 1; if (!depth) return tex.slice(start + 1, i); }
-    }
-    return '';
-  }
-
-  /**
-   * True when the formula's own macros cannot grow it past TEX_MACRO_MAX_EXPAND copies of one body: plain names, no parameter, no body that
-   * calls another of its macros or builds part of a table. Only called for a formula of at most TEX_MACRO_MAX_CHARS characters.
-   */
-  function boundedMacros(tex) {
-    if (UNBOUNDED.test(tex)) return false;
-    const definitions = Array.from(tex.matchAll(DEFINITION));
-    const names = new Set(definitions.map((d) => d[1]));
-    if (!definitions.length || definitions.some((d) => !/^\\[A-Za-z]+$/.test(d[1]))) return false;
-    return definitions.every((d) => {
-      if (/^\\(?:future)?let(?![A-Za-z])/.test(d[0])) return true; // an alias has no body; a body that calls it is caught by its name
-      const body = groupAfter(tex, d.index + d[0].length);
-      return !TABLE_PART.test(body) && !(body.match(CONTROL_WORD) || []).some((word) => names.has(word));
-    });
-  }
-
-  const source = (reason) => ({ reason, weight: 1 });
-
+  /** `reason`: why the source is shown without asking Temml. `weight`: an estimate for paging only, never a guard. O(length). */
   function formula(input) {
     const tex = String(input);
-    if (tex.length > TEX_MAX_CHARS) return source('it is too long to draw');
-    const cells = cellsOf(tex);
-    if (cells > TEX_MAX_CELLS) return source('its table is too large to draw');
-    const copying = (tex.match(COPIES) || []).length;
-    if (copying && tex.length * Math.pow(2, copying) > TEX_MAX_CHARS) return source('its repeated parts could make it too large to draw');
-    const weight = WEIGHT_FORMULA + Math.ceil(tex.length / TEX_CHARS_PER_WEIGHT) + cells * WEIGHT_PER_CELL;
-    if (!MACRO_DEFINITION.test(tex)) return { reason: '', weight };
-    if (copying || tex.length > TEX_MACRO_MAX_CHARS || !boundedMacros(tex)) return source('its macros could make it too large to draw');
-    return { reason: '', weight: WEIGHT_MACRO_FORMULA, maxExpand: TEX_MACRO_MAX_EXPAND };
+    if (tex.length > TEX_MAX_CHARS) return { reason: 'it is too long to draw', weight: 1 };
+    const cells = (tex.match(CELL_HINT) || []).length;
+    const macros = MACRO_DEFINITION.test(tex) ? WEIGHT_MACROS : 0;
+    return { reason: '', weight: WEIGHT_FORMULA + Math.ceil(tex.length / TEX_CHARS_PER_WEIGHT) + cells * WEIGHT_PER_BREAK + macros };
   }
 
   // ----- what a block costs ------------------------------------------------------------------------------------------
@@ -258,5 +196,5 @@
 
   const inline = (nodes) => sum(nodes, inlineWeight);
 
-  Fam.lib.system.renderCost = { PAGE_BLOCKS, PAGE_WEIGHT, LINE_MAX_TOKENS, TABLE_DRAW_WEIGHT, formula, inline, units, pageEnd };
+  Fam.lib.system.renderCost = { PAGE_BLOCKS, PAGE_WEIGHT, LINE_MAX_TOKENS, TABLE_DRAW_WEIGHT, FORMULA_BUDGET, budget, formula, inline, units, pageEnd };
 }(window.Fam = window.Fam || {}));

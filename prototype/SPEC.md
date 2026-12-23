@@ -882,11 +882,11 @@ and the relation rows of §C.4 and §D.1 are superseded.
       - a reply's page holds at most 200 blocks and about 50 ms of drawing ("Show N more blocks" / "Show all" appends the next); a paragraph, heading or
         list too large for a part of a page is cut into pieces, and a quote, alert or list item too large for a page into pieces that join (one alert
         title, one heading, one list number);
-      - a **formula** is measured before it is typeset, and shows the TeX source with the reason ("Formula error: …") when it has more than 8,000
-        characters; padded tables of more than 2,000 cells (rows x widest row, counted per environment or group, so a line break inside a group starts no
-        row); commands that typeset their argument twice (`\llap`, `\mathllap`, `\cancelto`, `\equilibriumLeft`/`Right`) in a number that would grow it
-        past 8,000 characters; or its own macros in more than 200 characters, with a parameter, `\csname` or a new environment, a body that calls another
-        of them or builds part of a table, or together with a doubling command;
+      - what a **formula** produces is counted **while it is typeset** (the vendored Temml is patched for this, `NOTICE.md` 9): the formulas of one page
+        (or table step, or preview) share a budget of **2,000 table cells**, **30,000 elements built or written** and **20,000 tokens put back by
+        macros**, whatever produced them (padded rows, CD diagrams, copying commands, macros). The formula that runs out, and the ones after it that
+        need more, show their TeX source with the reason ("Formula error: …"); so does a source of more than 8,000 characters. No formula is judged
+        by reading its source;
       - a **diff** and a **compaction summary** come 500 lines at a time; a **digest card** shows 20 rows and 20 answers per question, then more;
       - **your own message** draws up to 200 file chips and 500 quote blocks; the text after them shows as written (">" marks kept).
   - **App bar ⋮ menu (OF1, OF6, OF8)**: see the ⋮ menu bullet below; Bookmarks opens SC-86 for this session (with a one-tap switch to all sessions).
@@ -1383,8 +1383,9 @@ and the relation rows of §C.4 and §D.1 are superseded.
   A new MCP server also shows its **command or URL from the configuration of the session's own project** (its `.mcp.json`), and "Use this MCP server" has a
   button only when that project defines the name **exactly once**. A server of the same name set up for the computer or the user never stands in for it:
   with no project definition the command is unknown ("No command for this name in the project's configuration.") and only "Continue without using this
-  MCP server" and Open Terminal show; with two or more the card says so and offers the same; a same-named server elsewhere with **another command** has a
-  warning row. The card's fingerprint holds the project id, the scope and the commands, so a change of any of them is another card.
+  MCP server" and Open Terminal show; with two or more the card says so and offers the same; a same-named server elsewhere with **another command**, or with
+  **no command** ("its command is not known"), has a warning row. The card's fingerprint holds the project id, the scope, the command and the warnings,
+  so a change of any of them is another card, also right before the key.
   A server or host name with letters outside ASCII, a punycode host, or a server name that looks like a configured one has a warning row.
 
   Rules: (1) the CLI version is on the signed list and the bottom rows of the screen are exactly that prompt (rule line, texts, option numbers 1..n and labels,

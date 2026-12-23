@@ -199,10 +199,11 @@
     const own = project.filter((m) => m.name === found.subject);
     const command = (own.length === 1 && own[0].command) || null;
     const elsewhere = config.mcp.filter((m) => m.name === found.subject);
+    // Another server of the same name that runs something else, or whose command is not known, cannot be told apart from the project's.
     const other = command ? elsewhere.find((m) => m.command && m.command !== command) : null;
     return Object.assign(found, {
       command, scope: PROJECT_SCOPE, projectId: session.projectId, definitions: own.length, shared: elsewhere.length > 0,
-      collision: other ? String(other.command) : null,
+      collision: other ? String(other.command) : null, unknownTwin: Boolean(command) && elsewhere.some((m) => !m.command),
       names: project.concat(config.mcp).map((m) => m.name),
       offered: command ? found.offered : found.offered.filter((label) => label !== USE_SERVER),
     });
@@ -238,6 +239,7 @@
     const out = [];
     if (NOT_ASCII.test(found.subject)) out.push('This name uses letters outside plain ASCII that can look like others.');
     if (found.prompt === 'network' && PUNYCODE.test(found.subject)) out.push('This host is written in punycode and may look like another.');
+    if (found.unknownTwin) out.push('A server of the same name is set up for the whole computer or user, and its command is not known. The command below is this project’s.');
     if (typeof found.collision === 'string') {
       out.push('A server of the same name is set up for the whole computer or user and runs something else: "' + cards.escapeText(found.collision) + '". The command below is this project’s.');
     }

@@ -105,6 +105,9 @@ const DRAWN = (names) => ['do', 'draw each hostile record alone in the chat: ' +
     macroCopies: () => reply('$$\\def\\d#1{' + '#1'.repeat(7) + '}\\d{\\d{\\d{' + fill('\\frac{x}{y}', 150) + '}}}$$'),
     doubling: () => reply('$$' + '\\mathllap{'.repeat(14) + 'x' + '}'.repeat(14) + '$$'),
     tableFormulas: () => reply(('|' + fill('$a$ ', 200) + '|' + fill('$a$ ', 200) + '|\n|-|-|\n|' + fill('$a$ ', 200) + '|' + fill('$a$ ', 200) + '|\n\n').repeat(39)),
+    quadBracket: () => reply('$$\\begin{matrix}\\quad[' + 'a&'.repeat(999) + 'a]' + '\\\\'.repeat(999) + '\\end{matrix}$$'),
+    cdArrows: () => reply('$$\\begin{CD}a' + ' @>>> a'.repeat(400) + '\\\\'.repeat(901) + '\\end{CD}$$'),
+    tripled: () => reply('$$' + '\\cancelto{x}{'.repeat(5) + fill('\\frac{x}{y}', 180) + '}'.repeat(5) + '$$'),
   };
   window.__drawn = null;
   (async () => {
@@ -129,6 +132,29 @@ const DRAWN_IN_TIME = ['assert', 'each is on screen within ' + DRAW_MS + ' ms an
   const bad = Object.entries(window.__drawn).filter(([, d]) => d.ms > limit || d.elements > 10000);
   return bad.length === 0 || bad.map(([name, d]) => name + ' ' + d.ms + ' ms, ' + d.elements + ' elements').join('; ');
 }, DRAW_MS, { timeout: 25000 }];
+
+/** Typesets each formula of `make()`'s `yes` and `no` lists on its own and times it. */
+const TYPESET = (title, make) => ['do', 'typeset ' + title, (Fam, [source, limit]) => {
+  const lists = new Function('return (' + source + ')();')();
+  window.__typeset = null;
+  (async () => {
+    const wrong = [];
+    for (const [kind, list] of Object.entries(lists)) {
+      for (const [name, tex] of Object.entries(list)) {
+        const t0 = performance.now();
+        let drawn = true;
+        try { await Fam.lib.system.reply.draw('math', '$$' + tex + '$$', {}); } catch (error) { drawn = false; }
+        const ms = Math.round(performance.now() - t0);
+        if (drawn !== (kind === 'yes') || ms > limit) wrong.push(name + (drawn ? ' typeset' : ' refused') + ' in ' + ms + ' ms');
+      }
+    }
+    window.__typeset = wrong;
+  })();
+}, [make.toString(), DRAW_MS]];
+const TYPESET_OK = ['assert', 'each is typeset or refused as expected, within the time', () => {
+  if (!window.__typeset) return 'still running';
+  return window.__typeset.length === 0 || window.__typeset.join('; ');
+}, null, { timeout: 25000 }];
 
 /** Presses every "Show more" in the reply, page after page, until none is left. */
 const ALL_PAGES = ['do', 'press "Show more" until nothing is left', () => {
@@ -520,42 +546,93 @@ module.exports = [
     ['assert', '200 are chips, the rest stay as text', () => { const bubble = document.querySelector('.fam-tx-bubble'); return (bubble.querySelectorAll('.fam-tx-path').length === 200 && /@f999\.ts/.test(bubble.textContent)) || bubble.querySelectorAll('.fam-tx-path').length + ' chips'; }],
     ALONE('one code line of 30,000 characters', () => ({ text: '```js\n' + 'a.'.repeat(15000) + 'end\n```' }), 0),
     ['assert', 'the whole line is there as plain text', () => { const code = document.querySelector('.fam-cb code'); return (code.textContent.length === 30003 && !code.querySelector('[class^="fam-tx-tok"]')) || code.textContent.length; }]]),
-  C('RD-26', A, 'B3 formula guard: ordinary matrices, macros and formulas are typeset; a padded matrix, a long macro formula and an over-long formula show their source (true and false, limit and limit + 1)', ['US-203'], ['SC-15'], ['phone'], [
+  C('RD-26', A, 'B3 formula budget: 2,000 table cells, 8,000 characters and ordinary macros are typeset; a row past 2,000 cells, 8,001 characters and a macro that runs away show their source (TP and TN, limit and limit + 1)', ['US-203'], ['SC-15'], ['phone'], [
     CHAT,
-    ['assert', 'the limits: 2,000 cells, 200 characters with macros, 8,000 characters', (Fam) => {
-      const f = Fam.lib.system.renderCost.formula;
+    TYPESET('the limits and ordinary formulas', () => {
       const matrix = (rows, cols) => '\\begin{matrix}' + Array.from({ length: rows }, () => 'a' + '&a'.repeat(cols - 1)).join('\\\\') + '\\end{matrix}';
-      const macro = (n) => '\\def\\a{x}' + 'y'.repeat(n - 9);
-      const got = [matrix(40, 50), matrix(41, 50), macro(200), macro(201), 'x'.repeat(8000), 'x'.repeat(8001), 'a \\\\ b \\\\ c', 'a\\&b'.repeat(900)].map((t) => (f(t).reason ? 0 : 1)).join('');
-      return got === '10101011' || got;
-    }],
-    SAY('rd26', ['$$\\begin{pmatrix}1&2&3\\\\4&5&6\\end{pmatrix}$$', '', '$$\\def\\R{\\mathbb{R}} x\\in\\R$$', '', '$e^{i\\pi}+1=0$']),
-    ['assert', 'the three are MathML', (Fam, a) => document.querySelectorAll(a + ' math').length === 3 || document.querySelectorAll(a + ' math').length, ITEM('rd26'), { timeout: 8000 }],
-    ALONE('a padded matrix, a long macro formula and an over-long formula', () => ({ text: '$$\\begin{matrix}' + 'a&'.repeat(60) + 'a' + '\\\\a'.repeat(60) + '\\end{matrix}$$\n\n$$\\def\\a{' + 'x'.repeat(300) + '}\\a$$\n\n$$' + 'x+'.repeat(5000) + 'y$$' }), 0),
-    ['assert', 'none is typeset; each shows its source and says why', () => {
-      const boxes = Array.from(document.querySelectorAll('.fam-math'));
-      const why = boxes.map((b) => b.title).join(' / ');
-      return (!document.querySelector('.fam-tx-list math') && boxes.length === 3 && boxes.every((b) => b.querySelector('.fam-math__tex').textContent.length > 100)
-        && /table is too large.* \/ .*macros.* \/ .*too long/.test(why)) || why;
-    }, null, { timeout: 8000 }]]),
-
-  C('RD-27', A, 'B3 formula guard, evasions: a line break inside a group does not reset a table\'s columns; macros that copy their argument, call each other or build a table, and doubling commands, show the source (TN); ordinary ones are typeset (TP)', ['US-203'], ['SC-15'], ['phone'], [
-    CHAT, ['assert', 'each evasion is refused and each ordinary formula is not', (Fam) => {
-      const f = Fam.lib.system.renderCost.formula;
+      return {
+        yes: { cells2000: matrix(40, 50), chars8000: 'x'.repeat(8000), pmatrix: '\\begin{pmatrix}1&2&3\\\\4&5&6\\end{pmatrix}', abs: '\\newcommand{\\abs}[1]{|#1|}\\abs{x}+\\abs{y}', reals: '\\def\\R{\\mathbb{R}} x\\in\\R',
+          cancel: 'a + \\cancelto{0}{b} + \\llap{c}', cd: '\\begin{CD}a @>>> b \\\\ @VVV @VVV \\\\ c @>>> d\\end{CD}' },
+        no: { cells2050: matrix(41, 50), chars8001: 'x'.repeat(8001), runaway: '\\def\\a{' + 'x'.repeat(250) + '}\\def\\b{' + '\\a'.repeat(20) + '}' + '\\b'.repeat(40), forever: '\\def\\a{\\a\\a}\\a' },
+      };
+    }), TYPESET_OK,
+    SAY('rd26', ['$$\\begin{matrix}' + 'a&'.repeat(60) + 'a' + '\\\\a'.repeat(60) + '\\end{matrix}$$']),
+    ['assert', 'a refused formula shows its source and says why', (Fam, a) => {
+      const box = document.querySelector(a + ' .fam-math');
+      return Boolean(box) && !box.querySelector('math') && box.querySelector('.fam-math__tex').textContent.length > 100 && /too large to draw/.test(box.title) || (box ? box.title || box.innerHTML.slice(0, 120) : 'no box');
+    }, ITEM('rd26'), { timeout: 8000 }]]),
+  C('RD-27', A, 'B3 formula budget, evasions: padded rows hidden behind groups, comments and brackets, CD diagrams, and commands or macros that copy their argument are stopped where they are produced (TN)', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT,
+    TYPESET('every evasion', () => {
       const matrix = (cell) => '\\begin{matrix}' + ('a&' + cell).repeat(200) + 'a' + '\\\\'.repeat(200) + '\\end{matrix}';
-      const refused = {
+      const rows = '\\\\'.repeat(999) + '\\end{matrix}';
+      const copies = '\\def\\d#1{' + '#1'.repeat(7) + '}';
+      return { yes: {}, no: {
         brace: matrix('{\\\\}'), substack: matrix('\\substack{a\\\\b}'), left: matrix('\\left.\\\\\\right.'), optional: matrix('\\sqrt[\\\\]{x}'), comment: matrix('%{\n'),
-        copies: '\\def\\d#1{#1#1#1#1}\\d{\\d{x}}', calls: '\\def\\a{xxxx}\\def\\b{\\a\\a}\\b', alias: '\\def\\a{xxxx}\\let\\c\\a\\def\\b{\\c\\c}\\b', built: '\\def\\a{x}\\def\\b{\\csname a\\endcsname}\\b',
-        table: '\\def\\a{&&&&}\\begin{matrix}\\a\\a\\end{matrix}', tilde: '\\def~{aaaa}~~~~', doubled: '\\mathllap{'.repeat(12) + 'x' + '}'.repeat(12), cancel: '\\cancelto{a}{'.repeat(12) + 'x' + '}'.repeat(12),
-      };
-      const drawn = {
-        matrix: '\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}', many: '\\begin{matrix}a&b\\\\c&d\\end{matrix}'.repeat(60), macros: '\\def\\R{\\mathbb{R}}\\def\\N{\\mathbb{N}} x\\in\\R, n\\in\\N',
-        command: '\\newcommand{\\v}{\\vec{x}} \\v+\\v', once: 'a + \\cancelto{0}{b} + \\llap{c}', brackets: '[0,1) \\cup (1,2] + \\sqrt[3]{x}', delimiters: '\\left( \\frac{a}{b} \\right]',
-      };
-      const wrong = Object.entries(refused).filter(([, t]) => !f(t).reason).concat(Object.entries(drawn).filter(([, t]) => f(t).reason)).map(([name]) => name);
-      return wrong.length === 0 || wrong.join(', ');
-    }],
+        quad: '\\begin{matrix}\\quad[' + 'a&'.repeat(999) + 'a]' + rows, quadOpen: '\\begin{matrix}' + 'a&'.repeat(999) + 'a\\quad[' + rows,
+        cd: '\\begin{CD}a' + ' @>>> a'.repeat(400) + '\\\\'.repeat(901) + '\\end{CD}', copies: copies + '\\d{\\d{\\d{' + '\\frac{x}{y}'.repeat(12) + '}}}',
+        copiesDeep: copies + '\\d{'.repeat(8) + 'x' + '}'.repeat(8), doubled: '\\mathllap{'.repeat(16) + 'x' + '}'.repeat(16), tripled: '\\cancelto{x}{'.repeat(12) + 'x' + '}'.repeat(12),
+        alias: '\\let\\l\\mathllap' + '\\l{'.repeat(16) + 'x' + '}'.repeat(16), inTable: '\\def\\a{' + '&'.repeat(150) + '}\\begin{matrix}' + '\\a'.repeat(20) + '\\\\'.repeat(20) + '\\end{matrix}',
+      } };
+    }), TYPESET_OK,
     DRAWN(['nestedRows', 'leftRows', 'macroCopies', 'doubling']), DRAWN_IN_TIME]),
+  C('RD-31', A, 'B3 the three bypasses of a source scan (a bracket after \\quad, CD arrows, \\cancelto three times over) draw as source, in time', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT, DRAWN(['quadBracket', 'cdArrows', 'tripled']), DRAWN_IN_TIME,
+    ['assert', 'each shows its source, not a formula', () => Object.entries(window.__drawn).every(([, d]) => d.elements < 100) || JSON.stringify(window.__drawn)]]),
+  C('RD-32', A, 'B3 one budget for the formulas of one page: many that are each allowed stop together, the later ones as source (limit)', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT, ALONE('forty formulas of 243 fractions each', () => ({ text: Array.from({ length: 40 }, () => '$' + '\\cancelto{x}{'.repeat(4) + '\\frac{x}{y}'.repeat(3) + '}'.repeat(4) + '$').join(' ') }), 0),
+    ['assert', 'some are typeset, the rest show their source, and the page stays within one budget', () => {
+      const boxes = Array.from(document.querySelectorAll('.fam-tx-list .fam-math'));
+      const drawn = boxes.filter((b) => b.querySelector('math')).length;
+      const refused = boxes.filter((b) => b.classList.contains('fam-math--error')).length;
+      const elements = document.querySelector('.fam-tx-list').getElementsByTagName('*').length;
+      return (boxes.length === 40 && drawn >= 1 && refused >= 1 && drawn + refused === 40 && elements < 16000) || [boxes.length, drawn, refused, elements].join(' ');
+    }, null, { timeout: 10000 }],
+    ALONE('the same formulas, each between two digest blocks that cannot be read', () => ({ text: Array.from({ length: 30 }, () => '```familiar-digest\nnot json\n```\n\n$' + '\\cancelto{x}{'.repeat(4) + '\\frac{x}{y}'.repeat(3) + '}'.repeat(4) + '$').join('\n\n') }), 0),
+    ['assert', 'the segments of one reply share the budget', () => {
+      const boxes = Array.from(document.querySelectorAll('.fam-tx-list .fam-math'));
+      const elements = document.querySelector('.fam-tx-list').getElementsByTagName('*').length;
+      return (boxes.length === 30 && boxes.some((b) => b.querySelector('math')) && boxes.some((b) => b.classList.contains('fam-math--error')) && elements < 17000) || boxes.length + ' formulas, ' + elements + ' elements';
+    }, null, { timeout: 10000 }]]),
+  C('RD-33', A, 'B3 nesting fuzz (seeded, 300 formulas of random groups, environments, copying commands and macros): each is typeset or refused within 0.7 s and 30,000 elements', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT,
+    ['do', 'draw 300 random formulas', (Fam) => {
+      let seed = 20261223;
+      const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+      const atoms = ['x', 'a&', '&', '\\\\', '\\\\[1pt]', '\\quad[', ']', '[', ' @>>> a', ' @VVV', '%\n', '\\frac{x}{y}', '\\a', '\\hline ', '\\cr '];
+      const wraps = [['{', '}'], ['\\cancelto{x}{', '}'], ['\\mathllap{', '}'], ['\\llap{', '}'], ['\\begin{matrix}', '\\end{matrix}'], ['\\begin{CD}a', '\\end{CD}'], ['\\sqrt{', '}'], ['\\sqrt[\\\\]{', '}'],
+        ['\\left.', '\\right.'], ['\\substack{', '}'], ['\\def\\a{', '}\\a\\a\\a\\a'], ['\\def\\d#1{#1#1#1#1#1#1#1}\\d{', '}'], ['\\begin{array}{cccccccc}', '\\end{array}'], ['\\equilibriumRight{', '}'], ['\\quad[', ']']];
+      const build = (depth) => Array.from({ length: 1 + random(4) }, () => {
+        if (depth && random(2)) {
+          const [open, close] = wraps[random(wraps.length)];
+          const times = random(4) ? 1 : 1 + random(10);
+          return open.repeat(times) + build(depth - 1) + close.repeat(times);
+        }
+        return atoms[random(atoms.length)].repeat(random(3) ? 1 : 1 + random(300));
+      }).join('');
+      window.__fuzz = null;
+      (async () => {
+        const out = { drawn: 0, refused: 0, bad: [] };
+        for (let n = 0; n < 300; n += 1) {
+          let tex = build(1 + random(4));
+          if (tex.length > 7900) tex = tex.slice(0, 7900);
+          const t0 = performance.now();
+          let elements = 0;
+          try {
+            const { node } = await Fam.lib.system.reply.draw('math', '$$' + tex + '$$', {});
+            document.body.append(node); node.offsetHeight; elements = node.getElementsByTagName('*').length; node.remove(); out.drawn += 1;
+          } catch (error) { out.refused += 1; }
+          const ms = Math.round(performance.now() - t0);
+          if (ms > 700 || elements > 30000) out.bad.push(n + ': ' + ms + ' ms, ' + elements + ' elements, ' + tex.slice(0, 80));
+        }
+        window.__fuzz = out;
+      })();
+    }],
+    ['assert', 'none froze or ran past the budget, and both outcomes occurred', () => {
+      const f = window.__fuzz;
+      if (!f) return 'still running';
+      return (!f.bad.length && f.drawn >= 20 && f.refused >= 20) || f.drawn + ' drawn, ' + f.refused + ' refused; ' + f.bad.slice(0, 3).join(' | ');
+    }, null, { timeout: 25000 }]]),
   C('RD-28', A, 'B3 tables with formulas in their cells: the page weighs them, and header and rows share one budget, past which cells show their source', ['US-200', 'US-201'], ['SC-15'], ['phone'], [
     CHAT, DRAWN(['tableFormulas']), DRAWN_IN_TIME,
     ['assert', 'one page holds at most one budget of formulas, and more follow on request', () => {

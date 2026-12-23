@@ -3747,9 +3747,9 @@ Out of scope: editing formulas; chemistry and drawing packages.
   (U: true and false cases, C).
 - US-203.2 Given TeX that cannot be read or a macro that expands without end, then the source shows with the error and the app stays responsive (TN) (U, S).
 - US-203.3 Given a formula, then it can hold no link, image or raw attribute, and it cannot grow past the message column without scrolling (S, C).
-- US-203.4 Given a formula of more than 8,000 characters, a padded table of more than 2,000 cells (also when a group inside it holds a line break), doubling
-  commands that would grow it past 8,000 characters, or its own macros that are longer than 200 characters, take a parameter, call each other or build a
-  table, then it is not typeset: its source and the reason show; 2,000 cells, 200 and 8,000 characters are typeset (limit, limit + 1) (U, C).
+- US-203.4 Given formulas that would produce more than the budget of one drawing (2,000 table cells, 30,000 elements or 20,000 macro tokens, counted while
+  typesetting, however the source reaches them) or a source of more than 8,000 characters, then typesetting stops and the source and the reason show;
+  2,000 cells and 8,000 characters are typeset, and ordinary macros with parameters are too (limit, limit + 1; TP and TN) (U, C).
 - CAC: A11Y, TEXT, BUDGET.
 
 ## E-37 Full-text transcript search (M3)

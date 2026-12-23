@@ -312,10 +312,15 @@ module.exports = [
     SHOW('s06', 'mcp'), ['see', 'This project defines this name more than once'], BUTTONS('Continue without using this MCP server|Open Terminal'), NO_KEY('nothing was tapped')]),
   C('AP-32', A, 'DEC-174 negative: a look-alike server that appears after the card is shown sends nothing and makes a card that warns; a computer server of the same name without a command is not shown as an empty command', ['US-205'], ['SC-15'], 'P', [
     chat(TRUST_ON), PROBE, SERVERS('the computer\'s server of that name has no command', 'mcp', [{ id: 'm-x', name: 'postgres-readonly', transport: 'stdio', status: 'connected', tools: [] }]),
-    ['script', 'IS-22'], ['see', 'npx pg-mcp --readonly'], ['notsee', 'runs something else'],
+    ['script', 'IS-22'], ['see', 'npx pg-mcp --readonly'], ['notsee', 'runs something else'], ['see', 'set up for the whole computer or user, and its command is not known.'],
     ['tap', '=Use this MCP server'], ASKING,
     SERVERS('a look-alike name appears', 'mcp', [{ id: 'm-l', name: 'postgres-read0nly', command: 'z', transport: 'stdio', status: 'connected', tools: [] }]),
     ...CONFIRM, NO_KEY('a warning the user has not seen'), ['see', 'This prompt changed. Nothing was sent.'], ['see', 'This name looks like the configured server "postgres-read0nly" but is not it.']]),
+  C('AP-33', A, 'DEC-174 negative: a computer server of the same name without a command that appears after the card is shown sends nothing; the new card says its command is not known', ['US-205'], ['SC-15'], 'P', [
+    chat(TRUST_ON), PROBE, SERVERS('no server is set up for the computer', 'mcp', []), ['script', 'IS-22'], ['notsee', 'its command is not known'],
+    ['tap', '=Use this MCP server'], ASKING,
+    SERVERS('the computer gets a server of that name without a command', 'mcp', [{ id: 'm-x', name: 'postgres-readonly', transport: 'stdio', status: 'connected', tools: [] }]),
+    ...CONFIRM, NO_KEY('a server nobody can tell from the project\'s'), ['see', 'This prompt changed. Nothing was sent.'], ['see', 'set up for the whole computer or user, and its command is not known.']]),
   C('AP-29', A, 'DEC-174: a key needs the fingerprint itself: the prompt has no PIN, shows the option number and label it will send, and a device-credential result sends nothing (TP and TN)', ['US-205'], ['SC-15', 'SC-73'], 'P', [
     chat(TRUST_ON), PROBE, ['script', 'IS-22'], ['tap', '=Use this MCP server'], ASKING, ['see', 'Sends option 2, "Use this MCP server"'],
     ['assert', 'no way to a PIN', () => !/Use PIN|device credential/i.test(Fam.ui ? document.body.innerText : '') || 'PIN offered'], ['tap', 'Cancel'], ['adv', 500],

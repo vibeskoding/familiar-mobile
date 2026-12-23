@@ -25,7 +25,7 @@
 | system-03 | b17-connection | connection banners and helpers |
 | system-04 | b16-settings | settings, cache, usage |
 | system-05 | b18-shade | `Fam.lib.system.shade` |
-| system-13 | render cost (fix/render-dos) | `Fam.lib.system.renderCost` (pure: formula guard, page weights) |
+| system-13 | render cost (fix/render-dos) | `Fam.lib.system.renderCost` (pure: formula budget, page weights) |
 
 Each slot has a matching `css/lib/<slot>.css` (loaded after components.css, before screens). Selectors use the lib's own
 prefix (`.fam-srow`, `.fam-card`, `.fv-`, ...). Screens use `[data-screen="SC-nn"]`.
