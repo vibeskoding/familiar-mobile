@@ -45,7 +45,9 @@
     const openTerminal = () => chat().openTab(sessionId, 'terminal');
     if (kind === 'loading') return Fam.ui.skeleton({ rows: SKELETON_ROWS });
     if (kind === 'error') {
-      return Fam.ui.emptyState({
+      const report = Fam.lib.system.problemReport;
+      report.record('transcript.failed');
+      const view = Fam.ui.emptyState({
         icon: 'error', title: 'Could not read this session\u2019s transcript',
         text: 'The computer did not return the transcript. Try again, or use the Terminal.',
         actions: [
@@ -53,6 +55,8 @@
           { label: 'Open Terminal', onClick: openTerminal },
         ],
       });
+      if (report.enabled()) view.append(report.entryButton('transcript.failed'));
+      return view;
     }
     return Fam.ui.emptyState({ icon: 'comment', title: 'No messages yet', text: 'Send the first message below.' });
   }

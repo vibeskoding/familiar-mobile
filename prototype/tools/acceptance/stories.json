@@ -106,7 +106,7 @@
   "US-105": {"title":"Use the app in Indonesian","ms":"M3"},
   "US-106": {"title":"Pass a full accessibility audit","ms":"M3"},
   "US-107": {"title":"Join the beta","ms":"M3"},
-  "US-108": {"title":"Report a bug with a prefilled issue","ms":"M3"},
+  "US-108": {"title":"Report a problem with a prefilled issue","ms":"M3"},
   "US-109": {"title":"Let only one updater handle updates","ms":"M3"},
   "US-110": {"title":"Set up without help","ms":"M3"},
   "US-111": {"title":"Use a macOS computer","ms":"M3"},
@@ -198,5 +198,9 @@
   "US-206": {"title":"See a waiting dialog, and why a card is missing","ms":"M2"},
   "US-207": {"title":"Comment on a plan and send feedback","ms":"M2"},
   "US-208": {"title":"Act on decisions with one tap and find them","ms":"M2"},
-  "US-209": {"title":"See who asks, answer in the chat by default, and read agents at a glance","ms":"M2"}
+  "US-209": {"title":"See who asks, answer in the chat by default, and read agents at a glance","ms":"M2"},
+  "US-210": {"title":"Record problems on the phone","ms":"M1"},
+  "US-211": {"title":"Turn problem reports off","ms":"M3"},
+  "US-212": {"title":"Preview a redacted report","ms":"M3"},
+  "US-213": {"title":"Attach diagnostics and screenshots","ms":"M3"}
 }

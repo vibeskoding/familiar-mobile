@@ -1766,7 +1766,9 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   **Notifications** (channels list as on Android: Needs you, Finished, Failed or stopped, Connection, Background
   connection, Updates; "Show details on the lock screen" off) · **Privacy and security** (App lock on/off + "Lock after
   1 min in background"; "Protect all screens" off by default (US-072.2; approval cards and secret fields are always protected, US-072.1); "Clear copied folder paths after
-  60 s"; "Answer approvals and prompts in chat" (on, DEC-175); Approval history → SC-61) · **Keyboard** ("Enter sends" on; shortcuts → SC-67) · **Updates** (current
+  60 s"; "Answer approvals and prompts in chat" (on, DEC-175); Approval history → SC-61; **Problem reports** switch, on, "Record problems on this
+  phone so you can report them. Nothing leaves the phone unless you send it. Off deletes the record.", US-211) · **Report a problem** → SC-81 (hidden
+  while off) · **Keyboard** ("Enter sends" on; shortcuts → SC-67) · **Updates** (current
   version 0.4.0, "Check now", "Ask before installing" off, channel Stable/Beta (M3), "What's new" → SC-40) · **Storage**
   ("Cached lists 1.2 MiB", "Preview cache 18.4 MiB", **Clear cached data** → SC-80) · **Language** (M3: English,
   Bahasa Indonesia; switching shows a sample of translated strings) · **About** → SC-65.
@@ -1785,12 +1787,54 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   update server releases.vibeskoding.com (example)", open-source licences list incl. codicons CC BY 4.0) · **Usage**
   (on-device numbers only: sessions opened 42, prompts sent 17, approvals 9, data used this week 38.2 MiB) ·
   **Diagnostics** (last 200 log lines, redacted: no prompt text, tool input or tokens; **Export** → SC-79 save; **Report
-  a bug** → SC-81).
+  a problem** → SC-81, hidden while "Problem reports" is off).
 
-**SC-81 · Report a bug · Sh · M3 · proto-system**
-- Stories: US-108. Prefilled title, environment block (app version, Android level, device class), body cap 6,000
-  characters with counter (P-15), "Opens the issue page in your browser; nothing is sent from the app." **Open issue
-  page** (simulated: shows a toast "Would open the browser").
+**SC-81 · Report a problem · Sh · M3 · proto-system (the record behind it is M1)**
+- Stories: US-108, US-210, US-211, US-212, US-213. Format shared with Familiar for Visual Studio Code
+  (`docs/report-format.md` there: catalogue, issue layout, redaction classes, fingerprint, link limit); the phone adds the rules below. Target:
+  `github.com/vibeskoding/familiar-mobile/issues/new` (public). **Nothing is sent by the app**: the user submits a prefilled page with their own account.
+- **Record (M1).** A closed catalogue of problem codes (`send.failed`, `send.unconfirmed`, `start.failed`, `transcript.failed`, `load.stuck`,
+  `card.failed`, `sq.failed`, `diagram.failed`, `connect.lost`, `connect.hostKey`, `tap.noEffect`, `app.crash`), states (working, waiting), error
+  codes (timeout, refused, offline, closed, auth, notFound) and actions. The recorder accepts these values only: **no string of a chat, path, file,
+  session or computer can reach the record**. One entry per code, state and error with a count; a repeat within 60 s is not counted; 40 entries and
+  7 days (technical bound of a log that fills by itself). The prototype records a failed send (IS-26), a card that could not be sent, a failed start,
+  a transcript that cannot be read and a lost connection; the rest of the catalogue has no trigger in the prototype.
+- **Entry** (all gone when the setting is off): Settings category **Report a problem**; SC-65 › Diagnostics **Report a problem**; Command menu ›
+  Support; a **Report** button on an error row (message not sent, card not sent, start failed, transcript error), which opens the sheet with that
+  problem selected. No popup, toast or prompt announces a recorded problem, and the session ⋮ gets no entry.
+- **Content, in reading and focus order:** "Issues are public. Anyone can read what you submit." and "Nothing is sent from the app. You review and
+  submit on GitHub with your own account." · **Problem** radio list, newest first (cause → effect, local time, count), latest selected, plus
+  "None of these" (then a **Feature** list) · **What happened? (optional)**, never cut · **Preview** (title, body as it will be sent, every hidden
+  value a bordered chip such as `[host]`, a summary "7 items hidden: 3 paths, 2 hosts, …"; **Text to hide** + **Hide** for what a rule missed,
+  filled from a selection in the preview; the original value is never offered back in the preview) · **Attachments** · **I checked the preview and
+  the images** · footer **Copy report**, **Open issue page**. **Open issue page** stays disabled until the box is ticked; any change of title, body
+  or attachments clears the tick.
+- **Attachments.** `familiar-diagnostics.md` (environment table and the recorded codes) with **Save a copy**; **Add a screenshot** (system picker):
+  every picture goes through the **blackout editor** (drag a box; keyboard: Enter adds, arrows move, Shift+arrows resize, Delete removes; Undo),
+  is re-encoded as PNG (metadata and location dropped), the boxes painted into the pixels, listed as `screenshot-<n>.png` "Check before attaching"
+  with **Black out**, **Save a copy**, **Remove**. "Screenshots are not hidden automatically. Black out anything private." With "Protect all screens"
+  on, a note says screenshots of Familiar are blocked and links to the setting. Cancel attaches nothing; a file that is not a picture shows an error.
+- **Link and limit.** `template=bug_report.yml`, `title`, `feature` and one parameter per section. Up to 6,000 characters of address; a longer report
+  is not cut: the whole body goes on the clipboard and the link carries title, feature, summary and a request to paste it (**Save report** gives the
+  same text as a file). After opening, a checklist: attach the files, review, submit; "Text you add on the GitHub page is not hidden automatically."
+- **Title and fingerprint:** `[<feature>] <cause> → <effect>`; nothing recorded: "Reported by the user → No failure was recorded".
+  Summary begins with `<!-- familiar-report v=1 feature=<id> code=<code> -->`.
+- **Redaction** (runs on every change, also on typed text; 150 ms debounce). Shared classes of familiar-vscode, vendored unchanged
+  (`vendor/familiar-vscode/report-rules.js`), with the phone's own around them: names this phone knows as whole words (computer labels, hosts, user
+  names, project names and paths, session titles, device name; a plain-word folder name is not one) · a pasted chat line (24 characters or more,
+  whole line) → `[chat text]` · `ssh`/`scp` targets and `user@host` · private host names (`.local`, `.lan`, `.internal`, `.corp`, `.home.arpa`,
+  `.ts.net`), names with a port, dotted quads with leading zeros · key fingerprints (SHA256, MD5), public keys, key file names · push tokens and
+  endpoints (FCM, UnifiedPush, ntfy) · pairing codes, nonces, lease ids, key aliases · `content://` and `file://` addresses, quoted paths with
+  spaces, `~user`, absolute paths of two parts or more. Every rule is bounded: the pass is linear (200,000 hostile characters stay under 1.5 s).
+  Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative
+  paths, part of a chat line, everything inside a picture.
+- **States:** nothing recorded ("No problem recorded yet. You can still describe one.") · recorded · preview open · long report · offline (notice,
+  **Save report** primary) · opening (button "Opening…") · no browser ("No browser found. Copy the link instead." + **Copy link**) · after open ·
+  copy failed (notice, **Save report**) · unreadable picture · setting off (no sheet).
+- **Off** (Settings › Privacy and security › **Problem reports**, default on): the record and the draft are deleted, nothing is recorded, every entry
+  is hidden. The technical log of SC-65 (Export) is separate and stays.
+- **Layout:** bottom sheet at C, dialog at M; two panes (form, preview) from 840 dp when flat; in a folded posture one column inside one screen half.
+  One scroller (the sheet body). The draft survives close, resize and fold.
 
 **SC-101 · Code theme · Sh · M1 · frontend (owner feedback 2026-12-22; SC-99 is proto-chat's side question)**
 - Purpose: choose the syntax colours of the code viewer, diffs, Markdown and tree views, editors and chat code blocks (palette and rules: §D.1 "Code themes").
@@ -2575,6 +2619,10 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 **IS-21 to IS-25 · Agents and prompts** (SC-15; US-205, US-206, US-209)
 - On the session on screen, or README badges. IS-21 a sub-agent asks for permission; IS-22 a new MCP server; IS-23 a sandbox network connection; IS-24 a dialog Familiar does not recognise; IS-25 a permission prompt on a computer whose cards were declined.
 
+**IS-26 · A send fails** (SC-15, SC-81) (US-210)
+- Acts on Fix flaky login test: a user bubble "Run the login tests again" shows Sending, after 400 ms "Not sent" with **Retry** and **Report**; the
+  record gets `send.failed` while the session was working.
+
 **IS-19 · The computer ran /clear** and **IS-20 · The computer ran /cd** (SC-15, SC-09) (H-05, US-191)
 - Acts on the session on screen, or Fix flaky login test. IS-19: a new CLI session id, one muted row "Moved to the new session", the draft, queue and route stay.
   IS-20: the session moves to another folder of its computer (a project is added when none has it): one row "Now in {folder}", the sidebar row changes group.
@@ -2924,6 +2972,8 @@ behaviour); those parts are listed in H.4.
 
 R2 screens SC-86..SC-98 come from owner addenda T, Y and Z (brief §25, §30, §31); the plan covers them with **US-143..US-148**
 and **US-150**, mapped above from the SC references in `docs/plan/05-stories.md`. US-024 (drill-down) is covered by SC-15 and SC-85.
+
+Problem reports (2026-12-23): US-210 (M1) → SC-81's record, SC-14, SC-15 error rows; US-211, US-212, US-213 (M3) → SC-39, SC-81.
 
 Count: **141 of 141** M1–M3 stories mapped (80 M1, 46 M2, 15 M3), recounted against `docs/plan/05-stories.md` on 2026-12-21. Later/M4 surfaces also shown for parity: US-119
 (SC-25), auto-archive (SC-50). Delete to trash and restore (SC-56, SC-57) are M2 (US-142, US-149, DEC-88).

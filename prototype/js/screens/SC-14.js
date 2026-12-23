@@ -151,14 +151,19 @@
       const reachable = () => lib().isReachable(computer);
       const showNotice = (spec) => { Fam.clear(notice); if (spec) notice.append(Fam.ui.banner(spec)); };
 
+      let reported = false;
       function syncNotice() {
         const failing = lib().forcedState() === 'error';
+        const report = Fam.lib.system.problemReport;
         if (failing) {
           showNotice({
             tone: 'error', title: 'Could not start', text: 'The `claude` command was not found on ' + computer.name + '.',
             actions: [{ label: 'Run check', onClick: () => Fam.router.go(Fam.router.link('SC-07', { computerId: computer.id })) }],
           });
+          if (!reported) report.record('start.failed');
+          if (report.enabled()) notice.append(report.entryButton('start.failed'));
         } else showNotice(null);
+        reported = failing;
         note.textContent = START_LATER_TEXT;
         note.hidden = reachable() || failing;
         const label = reachable() ? 'Start session' : 'Queue session';
@@ -175,6 +180,7 @@
       }
 
       function launch(values) {
+        Fam.lib.system.problemReport.action('chat.new');
         const sessionId = startSession({ project, prompt: values.prompt, name: values.name, modeId: values.modeId });
         patchDraft({ prompt: '', name: '' });
         lib().touchRecent(project.id);

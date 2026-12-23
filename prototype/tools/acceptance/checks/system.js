@@ -96,8 +96,8 @@ module.exports = [
     ['go', '#/settings'], ['tap', 'About'], ['tap', 'What Familiar connects to'], ['see', 'MIT'], ['see', 'Works with Claude Code. Familiar is an independent, unofficial project.'], ['see', 'releases.vibeskoding.com'], ['see', 'Apache-2.0']]),
   C('Y-080-1', A, 'Usage tab: on-device numbers only', ['US-080'], ['SC-65'], 'P', [
     ['go', '#/settings'], ['tap', 'About'], ['tap', 'tab:Usage'], ['see', '42'], ['see', '17'], ['see', '/\\d+(\\.\\d+)? MiB/'], ['notsee', 'prompt text']]),
-  C('Y-081-1', A, 'Diagnostics: redacted, Export through the picker, Report a bug', ['US-081', 'US-108'], ['SC-65', 'SC-81', 'SC-79'], 'N', [
-    ['go', '#/settings'], ['tap', 'About'], ['tap', 'tab:Diagnostics'], ['see', 'Export'], ['tap', 'Export'], ['see', '/Save|Downloads/'], ['press', 'Escape'], ['tap', 'Report a bug'], ['notsee', 'of 6,000'], ['type', 'field:What happened?', 'x'.repeat(5000)], ['see', '5,000 of 6,000'], ['tap', 'Share (opens the issue page)'], ['see', 'Would open the browser']]),
+  C('Y-081-1', A, 'Diagnostics: redacted, Export through the picker, Report a problem', ['US-081', 'US-108'], ['SC-65', 'SC-81', 'SC-79'], 'N', [
+    ['go', '#/settings'], ['tap', 'About'], ['tap', 'tab:Diagnostics'], ['see', 'Export'], ['tap', 'Export'], ['see', '/Save|Downloads/'], ['press', 'Escape'], ['tap', 'Report a problem'], ['see', 'Issues are public'], ['see', 'What happened? (optional)']]),
   C('Y-082-1', A, 'Clear cached data: confirm, settings and computers stay', ['US-082'], ['SC-80', 'SC-39'], 'N', [
     ['go', '#/settings/storage'], ['see', 'Cached lists'], ['see', 'Preview cache'], ['tap', 'Clear cached data'], ['see', 'Clears cached lists and previews.'], ['see', 'Your computers, keys and settings stay.'], ['focus', 'Cancel'], ['tap', '=Clear'], ['adv', 900], ['notsee', 'Preview cache 18 MiB']]),
   C('Y-105-1', A, 'Language: Bahasa Indonesia shows a sample of translated strings', ['US-105'], ['SC-39'], 'P', [

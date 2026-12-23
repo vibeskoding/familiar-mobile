@@ -255,18 +255,23 @@
     Fam.store.update('approvals', (list) => (list.length > APPROVAL_CAP ? list.slice(list.length - APPROVAL_CAP) : list));
   }
 
+  function markNotSent(card) {
+    patchCard(card, { status: STATUS.FAILED });
+    Fam.lib.system.problemReport.record('card.failed', { state: 'waiting' });
+  }
+
   function settle(cardId) {
     const card = find(cardId);
     if (!card || statusOf(card) !== STATUS.SENDING) return;
     if (Fam.store.get(FAIL_NEXT_PATH)) {
       Fam.store.set(FAIL_NEXT_PATH, false);
-      patchCard(card, { status: STATUS.FAILED });
+      markNotSent(card);
       return;
     }
     const def = kinds.get(card.kind);
     if (def.deliver && !def.deliver(card)) {
       // A kind that could not write and did not move the card itself leaves it "Not sent", with Retry.
-      if (statusOf(find(cardId)) === STATUS.SENDING) patchCard(find(cardId), { status: STATUS.FAILED });
+      if (statusOf(find(cardId)) === STATUS.SENDING) markNotSent(find(cardId));
       return;
     }
     const answer = Object.assign({}, card.outgoing, { at: Fam.clock.now() });
@@ -560,7 +565,7 @@
       statusEl.replaceChildren(...statusNodes(current, state));
       const off = current.kind !== KIND.NEEDS_TERMINAL && !answerInChat();
       const pendingNodes = () => (off ? offNodes(current) : def.actions(current, api));
-      const actionNodes = status === STATUS.PENDING ? pendingNodes() : status === STATUS.FAILED ? [off ? offNodes(current) : retryNode(current)].flat() : [];
+      const actionNodes = status === STATUS.PENDING ? pendingNodes() : status === STATUS.FAILED ? [off ? offNodes(current) : retryNode(current), Fam.lib.system.problemReport.entryButton('card.failed')].flat() : [];
       placeActions(actionNodes);
       if (hadFocus) restoreFocus(key);
       if (variant === VARIANT.INLINE) announceNew(current, ctx);
