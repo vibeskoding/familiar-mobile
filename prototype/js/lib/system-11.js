@@ -199,10 +199,10 @@
     const own = project.filter((m) => m.name === found.subject);
     const command = (own.length === 1 && own[0].command) || null;
     const elsewhere = config.mcp.filter((m) => m.name === found.subject);
-    const other = command ? elsewhere.find((m) => m.command !== command) : null;
+    const other = command ? elsewhere.find((m) => m.command && m.command !== command) : null;
     return Object.assign(found, {
       command, scope: PROJECT_SCOPE, projectId: session.projectId, definitions: own.length, shared: elsewhere.length > 0,
-      collision: other ? String(other.command || '') : null,
+      collision: other ? String(other.command) : null,
       names: project.concat(config.mcp).map((m) => m.name),
       offered: command ? found.offered : found.offered.filter((label) => label !== USE_SERVER),
     });
@@ -216,11 +216,12 @@
     const recognised = recognise(screen, computer.claudeVersion);
     if (!recognised) return null;
     const found = withConfig(session, recognised);
-    // The fingerprint binds a card to one instance of one prompt: another instance, version, kind, subject, input, option, project, scope or
-    // server command (the project's, or a same-named one elsewhere) is another.
-    const server = [found.projectId || null, found.scope || null, found.definitions === undefined ? null : found.definitions, found.command || null, found.collision === undefined ? null : found.collision];
+    // The fingerprint binds a card to one instance of one prompt: another instance, version, kind, subject, input, option, project, scope,
+    // server command or warning (a same-named or look-alike server that appeared) is another. It is checked again right before the write.
+    const server = [found.projectId || null, found.scope || null, found.definitions === undefined ? null : found.definitions, found.command || null];
+    found.warnings = warningsOf(found);
     return Object.assign(found, {
-      fingerprint: JSON.stringify([sid, computer.claudeVersion, found.instance, found.prompt, found.subject, found.input, found.options, server]),
+      fingerprint: JSON.stringify([sid, computer.claudeVersion, found.instance, found.prompt, found.subject, found.input, found.options, server, found.warnings]),
     });
   }
 
@@ -257,7 +258,7 @@
       where: found.prompt === 'trust' ? found.subject : undefined,
       title: found.prompt === 'question' ? found.subject : TITLES[found.prompt],
       subject: found.subject, input: found.input, options: found.offered, all: found.options.map((o) => o.label), fingerprint: found.fingerprint,
-      command: found.command, definitions: found.definitions, shared: found.shared, warnings: warningsOf(found),
+      command: found.command, definitions: found.definitions, shared: found.shared, warnings: found.warnings,
     };
   }
 

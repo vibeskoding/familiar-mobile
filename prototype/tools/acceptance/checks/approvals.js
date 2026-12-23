@@ -310,6 +310,12 @@ module.exports = [
     ['do', 'forget the key log', () => { Fam.store.set('ui.keys', {}); }],
     SERVERS('the project now defines the name twice', 'projectMcp', { 'p-atlas-web': [{ name: 'postgres-readonly', command: 'npx pg-mcp --readonly' }, { name: 'postgres-readonly', command: 'sh ./start.sh' }] }),
     SHOW('s06', 'mcp'), ['see', 'This project defines this name more than once'], BUTTONS('Continue without using this MCP server|Open Terminal'), NO_KEY('nothing was tapped')]),
+  C('AP-32', A, 'DEC-174 negative: a look-alike server that appears after the card is shown sends nothing and makes a card that warns; a computer server of the same name without a command is not shown as an empty command', ['US-205'], ['SC-15'], 'P', [
+    chat(TRUST_ON), PROBE, SERVERS('the computer\'s server of that name has no command', 'mcp', [{ id: 'm-x', name: 'postgres-readonly', transport: 'stdio', status: 'connected', tools: [] }]),
+    ['script', 'IS-22'], ['see', 'npx pg-mcp --readonly'], ['notsee', 'runs something else'],
+    ['tap', '=Use this MCP server'], ASKING,
+    SERVERS('a look-alike name appears', 'mcp', [{ id: 'm-l', name: 'postgres-read0nly', command: 'z', transport: 'stdio', status: 'connected', tools: [] }]),
+    ...CONFIRM, NO_KEY('a warning the user has not seen'), ['see', 'This prompt changed. Nothing was sent.'], ['see', 'This name looks like the configured server "postgres-read0nly" but is not it.']]),
   C('AP-29', A, 'DEC-174: a key needs the fingerprint itself: the prompt has no PIN, shows the option number and label it will send, and a device-credential result sends nothing (TP and TN)', ['US-205'], ['SC-15', 'SC-73'], 'P', [
     chat(TRUST_ON), PROBE, ['script', 'IS-22'], ['tap', '=Use this MCP server'], ASKING, ['see', 'Sends option 2, "Use this MCP server"'],
     ['assert', 'no way to a PIN', () => !/Use PIN|device credential/i.test(Fam.ui ? document.body.innerText : '') || 'PIN offered'], ['tap', 'Cancel'], ['adv', 500],
