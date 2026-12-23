@@ -568,8 +568,8 @@ Out of scope: Mermaid (US-154, M3); linking paths to Files (US-026, E-14).
   escaped `\|`), and raw HTML and remote images stay text (SR-23). Copy table offers "Copy as Markdown" (the GFM source
   with its alignment row) and "Copy as TSV" (tabs and line breaks in a cell become a space), both with every row; the
   snackbar names the format. Above 50 body rows the first 50 render and "Show all N rows" reveals the rest, kept per
-  message; exactly 50 rows has no button (limit, limit + 1). A ragged row is padded or cut to the header width and a
-  header-only table renders its header (U, C).
+  message; exactly 50 rows has no button (limit, limit + 1). A ragged row is cut to the header width, padded when at most
+  3 cells are missing and otherwise left short, and a header-only table renders its header (U, C).
 - US-021.7 Given a code block or an inline code chip in assistant text (DEC-148), then CAC-CODE holds: code x-height is
   0.85 to 0.90 of the body x-height and the code line pitch is 0.80 or less of the body pitch, chips included (C:
   glyph-box check; limits 0.84, 0.85, 0.90, 0.91 and 0.80, 0.81).
@@ -3426,6 +3426,9 @@ As the owner, I want a long reply or a large item readable here, so that I never
 Out of scope: streaming; search inside a reply.
 - US-200.1 Given a reply of more than 200 blocks, then 200 show with "Show 200 more blocks"; no reply is cut or turned into unformatted text because of its
   length (limit, limit + 1) (U, C).
+- US-200.3 Given a hostile or very dense reply of 64,000 characters (unclosed brackets and marks, one huge list, quote, alert or paragraph, thousands of
+  links, formulas or pictures), then the first page and every further page are on screen within 200 ms on the reference desktop, a page holding about
+  50 ms of drawing; every part stays reachable by paging, or shows as source, and Copy takes the whole reply (U, C).
 - US-200.2 Given a large item, then Open shows it in the phone's code viewer, paged, with no "open on the computer" notice (C).
 - CAC: A11Y, TEXT, BUDGET.
 
@@ -3440,7 +3443,7 @@ Out of scope: editing; sorting; PDF or Office files in chat.
   a file that cannot be read shows Source and one line "Table error: …" (TN) (U, C).
 - US-201.4 Given 100,000 rows, then 50 show and the rest come 500 at a time (U, C).
 - US-201.5 Given more than 50 columns, or a wide header over short rows (2,000 by 2,000), then 50 columns show, the rest come 50 at a time, Copy holds
-  every cell and drawing takes under 100 ms (U, C).
+  every cell and drawing takes under 100 ms; past 1,000,000 shown positions the table shows its source (U, C).
 - CAC: A11Y, TEXT, ADAPTIVE, BUDGET.
 
 ### US-204 See terminal colours, alerts and my own quotes
@@ -3743,6 +3746,8 @@ Out of scope: editing formulas; chemistry and drawing packages.
   (U: true and false cases, C).
 - US-203.2 Given TeX that cannot be read or a macro that expands without end, then the source shows with the error and the app stays responsive (TN) (U, S).
 - US-203.3 Given a formula, then it can hold no link, image or raw attribute, and it cannot grow past the message column without scrolling (S, C).
+- US-203.4 Given a formula of more than 8,000 characters, a padded table of more than 2,000 cells or its own macros in more than 200 characters, then it is not
+  typeset: its source and the reason show; 2,000 cells, 200 and 8,000 characters are typeset (limit, limit + 1) (U, C).
 - CAC: A11Y, TEXT, BUDGET.
 
 ## E-37 Full-text transcript search (M3)

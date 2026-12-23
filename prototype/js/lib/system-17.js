@@ -50,10 +50,11 @@
   /** A run of 256 or more combining marks: normalising it takes quadratic time and no written language needs one. */
   const MARK_FLOOD = /(?<!\p{M})\p{M}{256}/u;
   const HEADING_MARK = 'decided for you';
-  const OPEN_FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+  // The lookahead keeps a run of marks whole: without it a line the rest cannot match is retried at every shorter run (quadratic).
+  const OPEN_FENCE_RE = /^ {0,3}(`{3,}(?!`)|~{3,}(?!~))(.*)$/;
   const CLOSE_FENCE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
   const HEADING_RE = /^\s{0,3}(?:#{1,6}\s+|\*\*)?decided for you(?:\*\*)?:?\s*$/i;
-  const NUMBERED_RE = /^\s*(?:#(\d{1,9})(?:[.):]|(?=\s))|(\d{1,9})[.):])\s+(.+)$/;
+  const NUMBERED_RE = /^\s*(?:#(\d{1,9})(?:[.):]|(?=\s))|(\d{1,9})[.):])\s+(\S.*)?$/; // the text starts at a non-space: linear
   const SOURCE_TEXT = 'text';
   const SECTIONS = Object.freeze({ waiting: 'waiting', decided: 'decided', earlier: 'earlier' });
   const MINUTE_MS = 60000;
@@ -295,7 +296,7 @@
         const m = NUMBERED_RE.exec(lines[j]);
         if (!m) break;
         const n = Number(m[1] || m[2]);
-        const text = m[3].trim();
+        const text = (m[3] || '').trim();
         if (n < 1 || !text) continue;
         items.delete(key.decision(n));
         items.set(key.decision(n), { kind: 'decision', key: key.decision(n), n, text, undoable: true, source: SOURCE_TEXT });

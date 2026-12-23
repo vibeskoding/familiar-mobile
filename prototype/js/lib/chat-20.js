@@ -5,16 +5,18 @@
  *   tables.MAX_ROWS                        50: a table with more body rows shows the first 50 and a "Show all N rows" button; more than
  *                                          PAGE_ROWS further rows come PAGE_ROWS at a time ("Show 500 more rows").
  *   tables.alignment(block, i, plain)      column i: 'right' when every filled body cell is a number or an amount, else the Markdown's own.
- *   tables.PAGE_COLS                       50: a wider table shows 50 columns and "Show 50 more columns". Rows are never padded: a row holds
- *                                          what it holds, so a wide header over short rows costs what is on screen, not rows x columns.
+ *   tables.PAGE_COLS                       50: a wider table shows 50 columns and "Show 50 more columns". Rows are not padded to a wide
+ *                                          header: a row holds its own cells (plus empty ones when at most PAD_CELLS are missing), so a
+ *                                          wide header over short rows costs the cells that exist, not rows x columns.
  *   tables.render(block, env, kit) -> Node a bar (size, copy menu), the table and, when cut, the button. Cells wrap; the table scrolls
  *                                          sideways only when its columns' minimum width (6 characters) does not fit.
- *                                          kit = {inline(text) -> Node[], plain(text) -> string, copy(text) -> Promise<bool>, truncated, key}.
+ *                                          kit = {inline(text) -> Node[], plain(text) -> string, copy(text) -> Promise<bool>, paged, key,
+ *                                          begin() (optional: rows or columns are about to be drawn)}.
  *   tables.toMarkdown(block) -> string     the table as GFM source (alignment row kept, "|" escaped).
  *   tables.toTsv(block, plain) -> string   tab-separated, one line per row; tabs and line breaks inside a cell become one space.
  *   tables.summary(block) -> string        "3 columns, 12 rows" (accessible name and bar text).
  *
- * Complexity: render is O(shown rows x shown columns + rows x shown columns for alignment); toMarkdown and toTsv O(cells in the source).
+ * Complexity: each drawing is O(new cells + rows x new columns for alignment); toMarkdown and toTsv O(cells in the source).
  */
 (function (Fam) {
   'use strict';
@@ -25,6 +27,8 @@
   const MAX_ROWS = 50;
   const PAGE_ROWS = 500;
   const PAGE_COLS = 50;
+  const PAD_CELLS = 3; // a row missing at most this many cells is padded; a shorter row is left as it is
+  const MAX_POSITIONS = 1000000; // shown rows x shown columns the table's layout can take (about 0.15 s); past it the table shows its source
   // A number, an amount or a quantity: sign, a currency mark or code, grouped or plain digits, decimals, a unit. Not a date, not "1.2.3".
   const RE_NUMERIC = /^\(?[+\-\u2212]?\s?(?:(?:[$\u20ac\u00a3\u00a5\u20b9]|Rp\.?|[A-Z]{3})\s?)?[+\-\u2212]?(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+|\d+)(?:[.,]\d+)?\s?(?:%|[$\u20ac\u00a3\u00a5\u20b9]|[A-Z]{3}|[kKMGT]i?B|B|ms|s|x|k|M)?\)?$/;
   const BLANK_CELLS = new Set(['', '-', '\u2013', '\u2014', 'n/a', 'N/A']);
@@ -43,9 +47,9 @@
     return plural(block.head.length, 'column') + ', ' + plural(block.rows.length, 'row');
   }
 
-  // The cells a copy writes for one row. A Markdown table's row is padded to the header; a CSV or TSV block (`sparse`) keeps its short rows
-  // (GFM reads the missing cells as empty), so a wide header over short rows does not become rows x columns of text.
-  const rowCells = (block, cells) => (block.sparse ? cells.slice(0, block.head.length) : block.head.map((_, i) => cells[i]));
+  // The cells a copy writes for one row. A short row stays short (GFM reads the missing cells as empty), so a wide header over short rows
+  // does not become rows x columns of text.
+  const rowCells = (block, cells) => cells.slice(0, block.head.length);
 
   function toMarkdown(block) {
     const line = (cells) => '| ' + rowCells(block, cells).map(escapePipe).join(' | ') + ' |';
@@ -63,7 +67,8 @@
   function alignment(block, i, plain) {
     let numbers = 0;
     const numeric = block.rows.every((row) => {
-      const text = cellText(plain ? plain(cellText(row[i])) : row[i]).trim();
+      const source = cellText(row[i]);
+      const text = (plain && source ? plain(source) : source).trim();
       if (BLANK_CELLS.has(text)) return true;
       numbers += 1;
       return RE_NUMERIC.test(text);
@@ -74,14 +79,6 @@
   function cellNode(tag, text, column, kit) {
     // The inner block carries the column's minimum width: a table cell ignores min-width of its own.
     return h(tag, { dataset: { align: column.align, numeric: column.numeric ? '' : null }, scope: tag === 'th' ? 'col' : null }, h('div', { class: 'fam-tx-cell' }, kit.inline(text)));
-  }
-
-  /** The first `limit` rows of the shown columns (`columns` = their alignments). */
-  function tableOf(block, limit, columns, kit) {
-    const rows = block.rows.slice(0, limit);
-    return h('table', { class: 'fam-tx-table' },
-      h('thead', null, h('tr', null, columns.map((column, i) => cellNode('th', cellText(block.head[i]), column, kit)))),
-      h('tbody', null, rows.map((row) => h('tr', null, columns.map((column, i) => cellNode('td', cellText(row[i]), column, kit))))));
   }
 
   function copyMenu(anchor, block, env, kit) {
@@ -98,7 +95,50 @@
     });
   }
 
-  /** One table: bar (size left, copy right), the table, "Show all N rows" past MAX_ROWS and "Show more columns" past PAGE_COLS. */
+  /**
+   * The table's body as it grows: rows and columns are appended, never drawn again, so each "Show more" costs what it adds. Rows are not
+   * padded to a wide header: a row holds its own cells and, when at most PAD_CELLS are missing, empty ones. (A cell spanning the gap would
+   * make the table's layout cost rows x columns.)
+   */
+  function grid(block, kit) {
+    const columns = [];
+    const rows = [];
+    const head = h('tr');
+    const body = h('tbody');
+    const table = h('table', { class: 'fam-tx-table' }, h('thead', null, head), body);
+    const begin = () => { if (kit.begin) kit.begin(); };
+    // Brings one row up to the shown columns. O(cells added).
+    const fill = (tr, row) => {
+      const last = columns.length - row.length > PAD_CELLS ? Math.min(columns.length, row.length) : columns.length;
+      for (let i = tr.childElementCount; i < last; i += 1) tr.append(cellNode('td', cellText(row[i]), columns[i], kit));
+    };
+    return {
+      table,
+      get columns() { return columns.length; },
+      widen(count) {
+        begin();
+        for (let i = columns.length; i < Math.min(block.head.length, count); i += 1) {
+          columns.push(alignment(block, i, kit.plain));
+          head.append(cellNode('th', cellText(block.head[i]), columns[i], kit));
+        }
+        rows.forEach((tr, r) => fill(tr, block.rows[r]));
+      },
+      addRows(to) {
+        begin();
+        for (let r = rows.length; r < to; r += 1) {
+          const tr = h('tr');
+          fill(tr, block.rows[r]);
+          rows.push(tr);
+          body.append(tr);
+        }
+      },
+    };
+  }
+
+  /**
+   * One table: bar (size left, copy right), the table, "Show all N rows" past MAX_ROWS and "Show more columns" past PAGE_COLS. Past
+   * MAX_POSITIONS the next page shows the table's source instead.
+   */
   function render(block, env, kit) {
     const total = block.rows.length;
     const copy = h('button', { type: 'button', class: 'fam-tx-ract', aria: { label: 'Copy table', haspopup: 'menu' } }, Fam.icon('copy'));
@@ -107,21 +147,42 @@
     const key = kit.key || Fam.id('fam-tx-table');
     const width = block.head.length;
     const colsKey = key + ':cols';
-    const columns = [];
-    let limit = 0;
-    const wrap = h('div', { class: 'fam-tx-table-wrap', tabindex: '0', role: 'group', aria: { label: 'Table, ' + summary(block) } });
-    const paint = () => wrap.replaceChildren(tableOf(block, limit, columns, kit));
-    const widen = (count) => { for (let i = columns.length; i < Math.min(width, count); i += 1) columns.push(alignment(block, i, kit.plain)); };
-    widen(env.state.isOpen(colsKey) ? PAGE_COLS * 2 : PAGE_COLS);
-    const body = kit.truncated(env, key, total, MAX_ROWS, (shown) => { limit = shown; paint(); return wrap; }, { unit: 'row', label: 'Show all ' + plural(total, 'row'), step: PAGE_ROWS });
+    const view = grid(block, kit);
+    let shownRows = 0;
+    let body = null;
+    view.widen(env.state.isOpen(colsKey) ? PAGE_COLS * 2 : PAGE_COLS);
+    const wrap = h('div', { class: 'fam-tx-table-wrap', tabindex: '0', role: 'group', aria: { label: 'Table, ' + summary(block) } }, view.table);
     const more = h('button', { type: 'button', class: 'fam-btn fam-btn--text fam-tx-tbl__cols' });
     const label = () => {
-      const rest = width - columns.length;
+      const rest = width - view.columns;
       more.hidden = rest <= 0;
       more.textContent = 'Show ' + Math.min(rest, PAGE_COLS) + ' more columns';
       more.setAttribute('aria-label', more.textContent + ' of ' + plural(width, 'column'));
     };
-    more.addEventListener('click', () => { widen(columns.length + PAGE_COLS); env.state.setOpen(colsKey, true); paint(); label(); });
+    // Too large to lay out as a table: every row and column is in the source.
+    const showSource = () => {
+      const source = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Table source, ' + summary(block) } }, Fam.text.safe(toMarkdown(block)));
+      const note = h('p', { class: 'fam-tx-tbl__meta', role: 'status' }, 'Too large to show as a table. This is its source.');
+      body.replaceWith(note, source);
+      more.hidden = true;
+    };
+    body = kit.paged(env, key, wrap, {
+      total, unit: 'row', all: 'Show all ' + plural(total, 'row'),
+      end: (from) => Math.min(total, from + (from ? PAGE_ROWS : MAX_ROWS)),
+      draw: (from, to) => {
+        // Only a click gets here: the pages drawn at once are far below the limit.
+        if (to * view.columns > MAX_POSITIONS) { showSource(); return []; }
+        shownRows = to;
+        view.addRows(to);
+        return [];
+      },
+    });
+    more.addEventListener('click', () => {
+      env.state.setOpen(colsKey, true);
+      if (shownRows * Math.min(width, view.columns + PAGE_COLS) > MAX_POSITIONS) { showSource(); return; }
+      view.widen(view.columns + PAGE_COLS);
+      label();
+    });
     label();
     return h('div', { class: 'fam-tx-tbl', dataset: { rows: String(total), cols: String(width) } }, bar, body, more);
   }

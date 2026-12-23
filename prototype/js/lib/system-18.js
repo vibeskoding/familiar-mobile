@@ -25,6 +25,10 @@
 
   const PREVIEW_DELAY_MS = 150;
   const PAGE_ROWS = 50;
+  const CARD_ROWS = 20;          // rows of a card in a reply, then more on request
+  const OPTION_ROWS = 20;        // answers of one question, likewise
+  const HIDDEN_CHIPS = 200;      // hidden characters drawn as chips in one text; the later ones show the same <U+XXXX> as plain text
+  const SHOWN = new Map();       // how many rows of a card or answers of a question the user has opened
   const CLAMP_CHARS = 240;
   const CLAMP_LINES = 3;
   const NEW_ANNOUNCE_MS = 1000;
@@ -79,16 +83,42 @@
     const out = [];
     const chars = D().hiddenChars(text).filter((c) => !(lines && (c.cp === 10 || c.cp === 9)));
     let at = 0;
-    chars.forEach((c) => {
-      if (c.at > at) out.push(text.slice(at, c.at));
-      out.push(h('span', { class: 'dig-hid', title: 'Hidden character ' + c.name }, '<' + c.name + '>'));
+    let rest = '';
+    chars.forEach((c, i) => {
+      const mark = '<' + c.name + '>';
+      if (i < HIDDEN_CHIPS) {
+        if (c.at > at) out.push(text.slice(at, c.at));
+        out.push(h('span', { class: 'dig-hid', title: 'Hidden character ' + c.name }, mark));
+      } else rest += text.slice(at, c.at) + mark;
       at = c.at + (c.cp > 0xffff ? 2 : 1);
     });
+    if (rest) out.push(rest);
     if (at < text.length) out.push(text.slice(at));
     return out;
   }
 
   const plainOf = (text) => showText(text, false).map((n) => (typeof n === 'string' ? n : n.textContent)).join('');
+
+  /**
+   * Draws the first page of `list` into `into` (two once more was asked under `key`) and returns "Show N more <unit>s", which the caller places
+   * after the rows and which is hidden when nothing is left. A click appends the next page, so no row is drawn again and focus stays on it.
+   */
+  function pagedInto(into, list, { key, page, unit, draw }) {
+    let shown = 0;
+    const more = h('button', { type: 'button', class: 'dig-link dig-page' });
+    const add = (to) => {
+      const before = more.parentNode === into ? more : null;
+      list.slice(shown, to).forEach((item, i) => into.insertBefore(draw(item, shown + i), before));
+      shown = Math.min(to, list.length);
+      const next = Math.min(page, list.length - shown);
+      more.hidden = !next;
+      more.textContent = 'Show ' + next + ' more ' + unit + (next === 1 ? '' : 's');
+      more.setAttribute('aria-label', more.textContent + ' of ' + list.length);
+    };
+    more.addEventListener('click', () => { SHOWN.set(key, shown + page); add(shown + page); });
+    add(Math.max(page, SHOWN.get(key) || 0));
+    return more;
+  }
 
   // ---- Press, long press, preview, menu ------------------------------------------------------------------------------------
 
@@ -239,7 +269,9 @@
   function questionRow(row, host) {
     const waiting = row.queued ? h('p', { class: 'dig-state', role: 'status' }, COPY.queued) : null;
     const stale = row.stale ? h('p', { class: 'dig-state dig-state--warn', role: 'status' }, D().COPY.stale) : null;
-    const opts = h('div', { class: 'dig-opts', role: 'group', aria: { label: 'Answers for ' + row.id } }, row.options.map((o, i) => option(row, i, host)), otherButton(row, host));
+    const opts = h('div', { class: 'dig-opts', role: 'group', aria: { label: 'Answers for ' + row.id } });
+    const more = pagedInto(opts, row.options, { key: row.rev, page: OPTION_ROWS, unit: 'answer', draw: (o, i) => option(row, i, host) });
+    opts.append(more, otherButton(row, host));
     if (row.queued) opts.setAttribute('aria-disabled', 'true');
     return [h('div', { class: 'dig-head' }, h('code', { class: 'dig-id' }, row.id), ageNode(row), h('div', { class: 'dig-actions' }, explainButton(row, host))),
       clampedText(row, host, row.text), stale, waiting, opts, h('p', { class: 'dig-hint' }, COPY.messageToAgent)];
@@ -337,8 +369,8 @@
         h('span', { class: 'dig-card__sum' }, D().summary(counts)), open));
       gateNote(host, true).forEach((n) => root.append(n));
       const list = h('div', { class: 'dig-rows', role: 'list', aria: { label: 'Items' } });
-      mine.forEach((r) => list.append(row(r, host)));
-      root.append(list);
+      const more = pagedInto(list, mine, { key: 'card:' + msgId, page: CARD_ROWS, unit: 'item', draw: (r) => row(r, host) });
+      root.append(list, more);
       if (block.invalid) root.append(h('p', { class: 'dig-note' }, Fam.icon('info', { size: 14 }), invalidNote(block.invalid)));
     }
     paint();

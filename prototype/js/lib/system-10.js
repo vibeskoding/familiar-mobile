@@ -145,7 +145,7 @@
     if (!header) throw new Error('there is no row');
     const width = rows.reduce((n, row) => Math.max(n, row.length), header.length);
     const head = header.concat(new Array(width - header.length).fill(''));
-    return { node: Fam.lib.chat.tableView({ t: 'table', sparse: true, align: [], head, rows }, o.env, o.key) };
+    return { node: Fam.lib.chat.tableView({ t: 'table', align: [], head, rows }, o.env, o.key) };
   }
 
   async function drawFormula(source) {
@@ -306,13 +306,17 @@
 
   // ---- math ----------------------------------------------------------------------------------------------------------
   const MAX_SIZE = [100, 1000]; // em and pt: the largest a formula may ask for, so it cannot cover the conversation
+  const MAX_EXPAND = 1000;      // Temml's own default; a formula with its own macros gets less (renderCost)
 
   /**
    * The MathML of `tex`, cleaned by familiar-vscode's allow-list. Temml's own DOM builder is quadratic in the formula's length (1.8 s for
-   * 32,000 characters), its string output is not, so the string is parsed. O(length).
+   * 32,000 characters), its string output is not, so the string is parsed. A formula that would take too long or too much memory (length,
+   * padded table cells, macro growth: renderCost) throws before Temml sees it, so its source shows. O(length).
    */
   function toMath(tex, display) {
-    const markup = window.temml.renderToString(tex, { displayMode: display, throwOnError: true, trust: false, maxSize: MAX_SIZE });
+    const cost = Fam.lib.system.renderCost.formula(tex);
+    if (cost.reason) throw new Error(cost.reason);
+    const markup = window.temml.renderToString(tex, { displayMode: display, throwOnError: true, trust: false, maxSize: MAX_SIZE, maxExpand: cost.maxExpand || MAX_EXPAND });
     const out = h('span', { class: 'math-out' });
     out.append(...new DOMParser().parseFromString(markup, 'text/html').body.childNodes);
     return vendor().typeset.clean(out);

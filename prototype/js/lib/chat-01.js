@@ -113,7 +113,11 @@
   const MAX_NESTING = 32;               // technical safeguard: each quote or list level recurses, so 10,000 `>` would overflow the stack
   const TOOL_OUTPUT_MAX_LINES = 12;     // tool input and output in a call's detail are cut here (+ "Show all")
   const INLINE_SCAN_MAX = 600;          // closing-delimiter search window (keeps inline parsing linear)
-  const PAGE_BLOCKS = 200;              // a longer reply shows this many blocks, then more on request (no length cut-off, DEC-168)
+  const TABLE_DRAW_WEIGHT = 6000;       // renderCost units of cell markup per drawing of a table; the cells after that show their source
+  const DIFF_PAGE_LINES = 500;          // a diff of more lines comes this many at a time
+  const SUMMARY_PAGE_LINES = 500;       // a compaction summary likewise
+  const MENTION_CHIPS = 200;            // a message naming more files keeps the later ones as text
+  const QUOTE_BLOCKS = 500;             // a message with more quote blocks keeps the later ones as text, ">" marks and all
   const HIGHLIGHT_MAX_CHARS = 100000;   // above this code is shown unhighlighted
   const COMMAND_PREVIEW_CHARS = 80;
   const ANNOUNCE_PREVIEW_CHARS = 120;
@@ -126,7 +130,7 @@
   const isString = (v) => typeof v === 'string';
   const str = (v) => (v === null || v === undefined ? '' : String(v));
   const splitLines = (text) => str(text).replace(/\r\n?/g, '\n').split('\n');
-  const stripAnsi = (text) => str(text).replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\u001b\][^\u0007]*\u0007/g, '');
+  const stripAnsi = (text) => str(text).replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\u001b\][^\u0007\u001b]*\u0007/g, '');
   const oneLine = (text) => str(text).replace(/\s+/g, ' ').trim();
   const clip = (text, max) => Fam.text.truncate(oneLine(text), max);
   const extOf = (path) => {
@@ -188,41 +192,53 @@
     return re.exec(text);
   }
 
-  const scanLimit = (text, from) => Math.min(text.length, from + INLINE_SCAN_MAX);
-
-  // Index of the next `token` in [from, limit), or -1. Code spans take no escapes (`literal`).
-  function findClose(text, from, token, literal, limit) {
-    for (let i = from; i < limit; i += 1) {
-      if (!literal && text[i] === '\\') { i += 1; continue; }
-      if (text.startsWith(token, i)) return i;
-    }
-    return -1;
+  /**
+   * The delimiter lookups of one run of text, each within INLINE_SCAN_MAX characters. O(length) over all the calls for that text: brackets
+   * and parentheses are paired in one pass, and a closer is not looked for again where it is already known not to be.
+   */
+  function delimiters(text) {
+    let pairs = null; // made on first use: most runs of text hold no delimiter
+    let missed = null;
+    // The index of the matching `close` of the `open` at `at`, else -1. A backslash escapes a bracket, never a parenthesis of a target.
+    const partner = (open, close, escapes, at) => {
+      pairs = pairs || new Map();
+      let ends = pairs.get(open);
+      if (!ends) {
+        ends = new Int32Array(text.length).fill(-1);
+        const stack = [];
+        for (let i = 0; i < text.length; i += 1) {
+          const c = text[i];
+          if (escapes && c === '\\') i += 1;
+          else if (c === open) stack.push(i);
+          else if (c === close && stack.length) ends[stack.pop()] = i;
+        }
+        pairs.set(open, ends);
+      }
+      return ends[at];
+    };
+    const within = (end, limit) => (end >= 0 && end < limit ? end : -1);
+    return {
+      bracket: (at) => within(partner('[', ']', true, at), at + 1 + INLINE_SCAN_MAX),
+      paren: (at) => within(partner('(', ')', false, at), at + INLINE_SCAN_MAX),
+      // The next `token` from `from` that `valid` accepts, else -1. Code spans take no escapes (`literal`). `from` never goes back.
+      close(token, from, literal, valid) {
+        const limit = Math.min(text.length, from + INLINE_SCAN_MAX);
+        let i = Math.max(from, (missed && missed.get(token)) || 0);
+        for (; i < limit; i += 1) {
+          if (!literal && text[i] === '\\') { i += 1; continue; }
+          if (text.startsWith(token, i) && (!valid || valid(i))) return i;
+        }
+        missed = missed || new Map();
+        missed.set(token, i);
+        return -1;
+      },
+    };
   }
 
-  function findMatchingBracket(text, from) {
-    let depth = 1;
-    const limit = Math.min(text.length, from + INLINE_SCAN_MAX);
-    for (let i = from; i < limit; i += 1) {
-      const c = text[i];
-      if (c === '\\') i += 1;
-      else if (c === '[') depth += 1;
-      else if (c === ']') { depth -= 1; if (depth === 0) return i; }
-    }
-    return -1;
-  }
-
-  function readLinkTarget(text, at) {          // text[at] === '(' ; returns {url, end} or null
-    let depth = 1;
-    let i = at + 1;
-    const limit = Math.min(text.length, at + INLINE_SCAN_MAX);
-    let url = '';
-    for (; i < limit; i += 1) {
-      const c = text[i];
-      if (c === '(') depth += 1;
-      else if (c === ')') { depth -= 1; if (depth === 0) return { url: url.trim().split(/\s+/)[0] || '', end: i + 1 }; }
-      url += c;
-    }
-    return null;
+  // `(url "title")` after a link's label: {url, end} or null. text[at] === '('.
+  function readLinkTarget(text, at, find) {
+    const end = find.paren(at);
+    return end < 0 ? null : { url: text.slice(at + 1, end).trim().split(/\s+/)[0] || '', end: end + 1 };
   }
 
   const isWordChar = (c) => Boolean(c) && /[A-Za-z0-9]/.test(c);
@@ -233,6 +249,7 @@
     let buf = '';
     const flush = () => { if (buf) { nodes.push({ t: 'text', v: buf }); buf = ''; } };
     const s = str(text);
+    const find = delimiters(s);
     let i = 0;
     while (i < s.length) {
       const c = s[i];
@@ -248,7 +265,7 @@
       }
       if (c === '`') {
         const run = matchAt(BACKTICKS, s, i)[0];
-        const close = findClose(s, i + run.length, run, true, scanLimit(s, i + run.length));
+        const close = find.close(run, i + run.length, true);
         if (close > 0) {
           flush();
           let code = s.slice(i + run.length, close).replace(/\n/g, ' ');
@@ -259,16 +276,16 @@
         buf += run; i += run.length; continue;
       }
       if (c === '!' && s[i + 1] === '[') {
-        const end = findMatchingBracket(s, i + 2);
+        const end = find.bracket(i + 1);
         if (end > 0 && s[end + 1] === '(') {
-          const target = readLinkTarget(s, end + 1);
+          const target = readLinkTarget(s, end + 1, find);
           if (target) { flush(); nodes.push({ t: 'image', alt: s.slice(i + 2, end), url: target.url }); i = target.end; continue; }
         }
       }
       if (c === '[') {
-        const end = findMatchingBracket(s, i + 1);
+        const end = find.bracket(i);
         if (end > 0 && s[end + 1] === '(') {
-          const target = readLinkTarget(s, end + 1);
+          const target = readLinkTarget(s, end + 1, find);
           if (target) { flush(); nodes.push({ t: 'link', label: parseInline(s.slice(i + 1, end)), url: target.url }); i = target.end; continue; }
         }
       }
@@ -283,7 +300,7 @@
           flush(); nodes.push({ t: 'link', label: null, url }); i += url.length; continue;
         }
       }
-      const emphasis = parseEmphasis(s, i);
+      const emphasis = parseEmphasis(s, i, find);
       if (emphasis) { flush(); nodes.push(emphasis.node); i = emphasis.end; continue; }
       buf += c; i += 1;
     }
@@ -292,7 +309,7 @@
   }
 
   // `**strong**`, `__strong__`, `~~del~~`, `*em*`, `_em_`. Returns {node, end} or null.
-  function parseEmphasis(s, i) {
+  function parseEmphasis(s, i, find) {
     const c = s[i];
     if (c !== '*' && c !== '_' && c !== '~') return null;
     const double = s[i + 1] === c;
@@ -301,11 +318,8 @@
     const innerStart = i + token.length;
     if (innerStart >= s.length || /\s/.test(s[innerStart])) return null;
     if (c === '_' && isWordChar(s[i - 1])) return null;
-    const limit = scanLimit(s, innerStart);
-    let close = findClose(s, innerStart, token, false, limit);
-    while (close > 0 && (/\s/.test(s[close - 1]) || (c === '_' && isWordChar(s[close + token.length])))) {
-      close = findClose(s, close + 1, token, false, limit);
-    }
+    const closes = (at) => !/\s/.test(s[at - 1]) && !(c === '_' && isWordChar(s[at + token.length]));
+    const close = find.close(token, innerStart, false, closes);
     if (close <= innerStart) return null;
     const children = parseInline(s.slice(innerStart, close));
     const t = c === '~' ? 'del' : (double ? 'strong' : 'em');
@@ -1102,28 +1116,51 @@
   const staticRow = (cls, lead, after, dataset, bare) => h('div', { class: rowClass(cls, bare), dataset }, h('div', { class: 'fam-tx-head' }, h('span', { class: bare ? 'fam-tx-tstatic' : 'fam-tx-toggle fam-tx-toggle-static' }, lead), after));
 
   // ===== Truncated blocks (output, code, diff) ==================================================================
-  // Paints `paint(limit)` into `host` with a "Show all" button when `total` exceeds `max`. The expanded flag
-  // lives in env.state under `${key}:more`. O(rendered lines).
-  // `labels` (optional) {unit, label, step}: the counted noun ("line" by default), the button text ("Show all") and, for
-  // very long content, how many more come at a time.
-  function truncated(env, key, total, max, paint, labels) {
+  // Paints `paint(limit)` into `host` with a "Show all" button when `total` lines exceed `max`. The expanded flag lives in env.state
+  // under `${key}:more`. O(rendered lines). A list that can run to very many elements uses `paged` instead.
+  function truncated(env, key, total, max, paint) {
     const host = h('div', { class: 'fam-tx-trunc' });
-    const unit = (labels && labels.unit) || 'line';
-    const step = (labels && labels.step) || total;
-    let shown = env.state.isOpen(key + ':more') ? Math.min(total, max + step) : Math.min(total, max);
+    let shown = env.state.isOpen(key + ':more') ? total : Math.min(total, max);
     const render = () => {
       Fam.clear(host);
-      const rest = Math.max(0, total - shown);
       host.append(paint(shown));
-      if (rest > 0) {
-        const paged = rest > step;
-        const text = paged ? 'Show ' + step + ' more ' + unit + 's' : (labels && labels.label) || 'Show all';
-        const more = textButton(text, () => { shown = Math.min(total, shown + step); env.state.setOpen(key + ':more', true); render(); });
-        more.setAttribute('aria-label', paged ? text + ' of ' + Fam.format.count(total, unit) : 'Show all ' + Fam.format.count(total, unit));
+      if (shown < total) {
+        const more = textButton('Show all', () => { shown = total; env.state.setOpen(key + ':more', true); render(); });
+        more.setAttribute('aria-label', 'Show all ' + Fam.format.count(total, 'line'));
         host.append(more);
       }
     };
     render();
+    return host;
+  }
+
+  // A long list drawn a page at a time into `into`. Each page is appended and never drawn again, so "Show more" costs one page.
+  // list = {total, unit, all (the last button's text, "Show all"), end(from) -> where the page from `from` stops, draw(from, to) -> Node[]
+  // (empty when it places the nodes itself)}. The expanded flag lives in env.state under `${key}:more`: a redraw brings two pages back.
+  function paged(env, key, into, list) {
+    const host = h('div', { class: 'fam-tx-trunc' }, into);
+    let shown = 0;
+    const more = textButton('', () => { env.state.setOpen(key + ':more', true); add(); });
+    const add = () => {
+      const to = list.end(shown);
+      into.append(...list.draw(shown, to));
+      shown = to;
+      const rest = list.total - shown;
+      if (rest <= 0) {
+        const focused = document.activeElement === more;
+        more.remove();
+        if (focused) { if (!into.hasAttribute('tabindex')) into.tabIndex = -1; into.focus({ preventScroll: true }); }
+        return;
+      }
+      const next = list.end(shown) - shown;
+      const some = rest > next;
+      const text = some ? 'Show ' + next + ' more ' + list.unit + 's' : list.all || 'Show all';
+      more.textContent = text;
+      more.setAttribute('aria-label', some ? text + ' of ' + Fam.format.count(list.total, list.unit) : 'Show all ' + Fam.format.count(list.total, list.unit));
+    };
+    host.append(more);
+    add();
+    if (env.state.isOpen(key + ':more') && shown < list.total) add();
     return host;
   }
 
@@ -1134,7 +1171,8 @@
     const frag = document.createDocumentFragment();
     lines.slice(0, limit).forEach((tokens, i) => {
       if (i > 0) frag.append('\n');
-      frag.append(h('span', { class: 'fam-tx-line' }, tokens.map(tokenNode)));
+      const nodes = tokens.length > Fam.lib.system.renderCost.LINE_MAX_TOKENS ? tokens.map((tok) => tok.text).join('') : tokens.map(tokenNode);
+      frag.append(h('span', { class: 'fam-tx-line' }, nodes));
     });
     return frag;
   }
@@ -1182,17 +1220,6 @@
     return [Fam.text.safe(text.slice(0, range[0])), h('mark', { class: 'fam-tx-word' }, Fam.text.safe(text.slice(range[0], range[1]))), Fam.text.safe(text.slice(range[1]))];
   }
 
-  // Word ranges per line of a change block: Map(line -> [from, to]).
-  function changeRanges(block) {
-    const ranges = new Map();
-    const pairs = Math.min(block.dels.length, block.adds.length);
-    for (let i = 0; i < pairs; i += 1) {
-      const r = wordRanges(block.dels[i].text, block.adds[i].text);
-      if (r) { ranges.set(block.dels[i], r.old); ranges.set(block.adds[i], r.neu); }
-    }
-    return ranges;
-  }
-
   const numCell = (n) => h('span', { class: 'fam-tx-no', 'aria-hidden': 'true' }, n ? String(n) : '');
 
   function unifiedLine(line, range) {
@@ -1210,40 +1237,55 @@
       h('span', { class: 'fam-tx-dtext' }, wordContent(line.text, range)));
   }
 
+  // The rows of one hunk as functions that draw them, so that only the shown ones are compared word by word and built.
   function hunkRows(hunk, split) {
-    const nodes = [];
+    const rows = [];
     pairHunk(hunk.lines).forEach((row) => {
       if (row.type === 'ctx') {
-        nodes.push(split ? h('div', { class: 'fam-tx-dsplit' }, splitCell(row.line, null, 'old'), splitCell(row.line, null, 'new')) : unifiedLine(row.line, null));
+        rows.push(() => (split ? h('div', { class: 'fam-tx-dsplit' }, splitCell(row.line, null, 'old'), splitCell(row.line, null, 'new')) : unifiedLine(row.line, null)));
         return;
       }
-      const ranges = changeRanges(row);
-      if (!split) { row.dels.concat(row.adds).forEach((line) => nodes.push(unifiedLine(line, ranges.get(line)))); return; }
+      const ranges = (i) => (row.dels[i] && row.adds[i] ? wordRanges(row.dels[i].text, row.adds[i].text) : null);
+      if (!split) {
+        row.dels.forEach((line, i) => rows.push(() => { const r = ranges(i); return unifiedLine(line, r && r.old); }));
+        row.adds.forEach((line, i) => rows.push(() => { const r = ranges(i); return unifiedLine(line, r && r.neu); }));
+        return;
+      }
       const count = Math.max(row.dels.length, row.adds.length);
       for (let i = 0; i < count; i += 1) {
-        const del = row.dels[i];
-        const add = row.adds[i];
-        nodes.push(h('div', { class: 'fam-tx-dsplit' }, splitCell(del, del && ranges.get(del), 'old'), splitCell(add, add && ranges.get(add), 'new')));
+        rows.push(() => {
+          const r = ranges(i);
+          return h('div', { class: 'fam-tx-dsplit' }, splitCell(row.dels[i], r && r.old, 'old'), splitCell(row.adds[i], r && r.neu, 'new'));
+        });
       }
     });
-    return nodes;
+    return rows;
   }
 
-  // The first `limit` lines of the parsed hunks (hunk headers kept), as DOM rows.
-  function diffRows(parsed, split, limit) {
-    const frag = document.createDocumentFragment();
-    let left = limit;
+  // Every row of the parsed hunks; a hunk header comes with the hunk's first row. O(lines), nothing is built yet.
+  function diffRows(parsed, split) {
+    const rows = [];
     parsed.hunks.forEach((hunk) => {
-      if (left <= 0) return;
-      const shown = Object.assign({}, hunk, { lines: hunk.lines.slice(0, left) });
-      left -= shown.lines.length;
-      if (hunk.header) frag.append(h('div', { class: 'fam-tx-dh' }, Fam.text.safe(hunk.header)));
-      hunkRows(shown, split).forEach((n) => frag.append(n));
+      const own = hunkRows(hunk, split);
+      if (hunk.header) {
+        const header = () => h('div', { class: 'fam-tx-dh' }, Fam.text.safe(hunk.header));
+        const first = own[0];
+        if (first) own[0] = () => [header(), first()]; else own.push(header);
+      }
+      own.forEach((row) => rows.push(row));
     });
-    return frag;
+    return rows;
   }
 
-  const diffLineTotal = (parsed) => parsed.hunks.reduce((n, hunk) => n + hunk.lines.length, 0);
+  // The diff body: `first` rows (the tool row's preview), then DIFF_PAGE_LINES at a time.
+  function diffBody(env, key, scroll, rows, first) {
+    Fam.clear(scroll);
+    return paged(env, key, scroll, {
+      total: rows.length, unit: 'line',
+      end: (from) => Math.min(rows.length, from + (from ? DIFF_PAGE_LINES : first)),
+      draw: (from, to) => [].concat(...rows.slice(from, to).map((row) => row())),
+    });
+  }
 
   // Unified diff -> block with file-name tap target, +/- counts, wrap toggle and optional side-by-side.
   // opts: {path, split, wrap = true, allowSplit, maxLines, hidePath, env, key}
@@ -1254,10 +1296,7 @@
     const parsed = parseDiff(text);
     const root = h('figure', { class: 'fam-tx-diff', dataset: { wrap: o.wrap === false ? 'off' : 'on', mode: o.split ? 'split' : 'unified' } });
     const scroll = h('div', { class: 'fam-tx-dbody', tabindex: '0', role: 'group', aria: { label: 'Diff' + (o.path ? ' of ' + Fam.text.safe(o.path) : '') } });
-    const paintBody = () => truncated(env, key, diffLineTotal(parsed), o.maxLines || Infinity, (limit) => {
-      Fam.clear(scroll).append(diffRows(parsed, root.dataset.mode === 'split', limit));
-      return scroll;
-    });
+    const paintBody = () => diffBody(env, key, scroll, diffRows(parsed, root.dataset.mode === 'split'), o.maxLines || DIFF_PAGE_LINES);
     let body = paintBody();
 
     const wrapButton = h('button', { type: 'button', class: 'fam-tx-iconbtn', aria: { label: 'Wrap long lines', pressed: String(o.wrap !== false) } }, Fam.icon('word-wrap'));
@@ -1344,24 +1383,37 @@
   const HEADING_TAG_OFFSET = 2;         // transcript headings start at h3: h1 is the app bar, h2 the pane
   const HEADING_TAG_MAX = 6;
 
-  // GFM table -> chat-20 (bar with copy, sideways-scrolling table, "Show all N rows" past 50 rows).
+  // GFM table -> chat-20 (bar with copy, sideways-scrolling table, "Show all N rows" past 50 rows). Once a drawing has spent
+  // TABLE_DRAW_WEIGHT on cell markup, the remaining cells show their Markdown source: nothing is left out.
   function tableNode(b, env, key) {
+    let spent = 0;
+    const cell = (text) => {
+      if (spent < TABLE_DRAW_WEIGHT) {
+        const nodes = parseInline(text);
+        spent += Fam.lib.system.renderCost.inline(nodes);
+        if (spent < TABLE_DRAW_WEIGHT) return inlineNodes(nodes, env);
+      }
+      return Fam.text.safe(text);
+    };
     return chat.tables.render(b, env, {
-      key, truncated, copy: copyText, inline: (text) => inlineNodes(parseInline(text), env), plain: (text) => plainText(parseInline(text)),
+      key, paged, copy: copyText, begin: () => { spent = 0; }, inline: cell, plain: (text) => plainText(parseInline(text)),
     });
   }
 
   // The rows of a CSV or TSV block: the same table, its cells never read as Markdown.
   function tableView(block, env, key) {
-    return chat.tables.render(block, env || makeEnv(), { key, truncated, copy: copyText, inline: (text) => Fam.text.safe(text), plain: (text) => text });
+    return chat.tables.render(block, env || makeEnv(), { key, paged, copy: copyText, inline: (text) => Fam.text.safe(text), plain: (text) => text });
   }
+
+  // A piece of a block that renderCost cut: it joins the piece above (no gap, no second mark or title).
+  const contClass = (b) => (b.cont ? 'fam-tx-cont' : null);
 
   const ALERTS = Object.freeze({ note: ['info', 'Note'], tip: ['lightbulb', 'Tip'], important: ['report', 'Important'], warning: ['warning', 'Warning'], caution: ['error', 'Caution'] });
 
   function alertNode(b, env) {
     const [icon, title] = ALERTS[b.kind];
-    return h('div', { class: 'fam-alert', role: 'note', dataset: { kind: b.kind } },
-      h('p', { class: 'fam-alert__title' }, Fam.icon(icon, { size: 16 }), title), blockNodes(b.c, env, false));
+    return h('div', { class: ['fam-alert', contClass(b)], role: 'note', dataset: { kind: b.kind } },
+      b.cont ? null : h('p', { class: 'fam-alert__title' }, Fam.icon(icon, { size: 16 }), title), blockNodes(b.c, env, false));
   }
 
   // A fence is a preview box when its format is drawn, else source. `key` keeps the fold, the wrap and the chosen view.
@@ -1374,21 +1426,23 @@
   function listItemNode(item, env) {
     const kids = item.c.length === 1 && item.c[0].t === 'p' ? inlineNodes(item.c[0].c, env) : blockNodes(item.c, env, true);
     const mark = item.checked === null ? null : h('span', { class: 'fam-tx-taskmark' }, Fam.icon(item.checked ? 'check' : 'circle-outline'), sr(item.checked ? 'Done: ' : 'To do: '));
-    return h('li', { class: item.checked === null ? null : 'fam-tx-task' }, mark, kids);
+    return h('li', { class: [item.checked === null ? null : 'fam-tx-task', contClass(item)] }, mark, kids);
   }
 
-  function blockNodes(blocks, env, tight) {
+  // `offset`: the index of the first block when it is not the start of the reply, so that keys stay unique across pages.
+  function blockNodes(blocks, env, tight, offset) {
     return blocks.map((b, i) => {
+      const key = env.mdKey ? env.mdKey + ':' + (b.t === 'table' ? 't' : 'c') + ((offset || 0) + i) : undefined;
       switch (b.t) {
         case 'h': return h('h' + Math.min(b.level + HEADING_TAG_OFFSET, HEADING_TAG_MAX), { class: 'fam-tx-h fam-tx-h' + b.level }, inlineNodes(b.c, env));
-        case 'p': return tight && i === 0 ? inlineNodes(b.c, env) : h('p', { class: 'fam-tx-p' }, inlineNodes(b.c, env));
-        case 'list': return h(b.ordered ? 'ol' : 'ul', { class: 'fam-tx-mdlist', start: b.ordered && b.start !== 1 ? b.start : null }, b.items.map((item) => listItemNode(item, env)));
-        case 'quote': return h('blockquote', { class: 'fam-tx-quote' }, blockNodes(b.c, env, false));
+        case 'p': return tight && i === 0 ? inlineNodes(b.c, env) : h('p', { class: ['fam-tx-p', contClass(b)] }, inlineNodes(b.c, env));
+        case 'list': return h(b.ordered ? 'ol' : 'ul', { class: ['fam-tx-mdlist', contClass(b)], start: b.ordered && b.start !== 1 ? b.start : null }, b.items.map((item) => listItemNode(item, env)));
+        case 'quote': return h('blockquote', { class: ['fam-tx-quote', contClass(b)] }, blockNodes(b.c, env, false));
         case 'hr': return h('hr', { class: 'fam-tx-hr' });
         case 'alert': return alertNode(b, env);
         case 'math': return Fam.lib.system.reply.math(b.v, true);
-        case 'code': return fenceNode(b, env, env.mdKey ? env.mdKey + ':c' + i : undefined);
-        case 'table': return tableNode(b, env, env.mdKey ? env.mdKey + ':t' + i : undefined);
+        case 'code': return fenceNode(b, env, key);
+        case 'table': return tableNode(b, env, key);
         default: return '';
       }
     }).flat();
@@ -1400,18 +1454,22 @@
   }
 
   // Each drawing of a reply asks again which paths exist (one stat per path), so a file made or removed since is seen.
-  // A reply of more than PAGE_BLOCKS blocks is drawn a page at a time: parsing is O(length), the page holds O(shown) nodes.
+  // A long reply is drawn a page at a time (renderCost: at most 200 blocks and about 50 ms of drawing; a large block is cut into pieces).
+  // Parsing is O(length), the page holds O(shown) nodes, and no reply is cut off.
   function mdFragment(text, env) {
     const drawing = Object.assign({}, env, { paths: Fam.lib.system.replyLinks.resolver(env.sessionId) });
-    const blocks = parseMarkdown(text);
-    const draw = (limit) => {
-      const frag = document.createDocumentFragment();
-      blockNodes(blocks.slice(0, limit), drawing, false).forEach((n) => frag.append(n));
-      return frag;
-    };
-    if (blocks.length <= PAGE_BLOCKS) return draw(blocks.length);
+    const cost = Fam.lib.system.renderCost;
+    const units = cost.units(parseMarkdown(text));
+    const draw = (from, to) => blockNodes(units.slice(from, to).map((u) => u.block), drawing, false, from);
     const frag = document.createDocumentFragment();
-    frag.append(truncated(drawing, (env.mdKey || Fam.id('fam-tx-md')) + ':blocks', blocks.length, PAGE_BLOCKS, (limit) => h('div', null, draw(limit)), { unit: 'block', step: PAGE_BLOCKS }));
+    if (cost.pageEnd(units, 0) === units.length) frag.append(...draw(0, units.length));
+    else {
+      frag.append(paged(drawing, (env.mdKey || Fam.id('fam-tx-md')) + ':blocks', h('div'), {
+        total: units.length, unit: 'block', end: (from) => cost.pageEnd(units, from),
+        // An appended page that is off screen is not laid out again when the next one is added.
+        draw: (from, to) => (from ? [h('div', { class: 'fam-tx-page' }, draw(from, to))] : draw(from, to)),
+      }));
+    }
     return frag;
   }
 
@@ -1424,12 +1482,13 @@
     return s ? h('span', { class: 'fam-tx-send', dataset: { send: entry.send } }, Fam.icon(s.icon), s.text + progress) : null;
   }
 
-  function mentionNodes(text, env) {
+  function mentionNodes(text, env, budget) {
     const out = [];
     const re = /(^|\s)@(?:"([^"\n]+)"|(\S+))/g; // @"path with spaces" (US-031.2) or @path
     let last = 0;
     let m = re.exec(text);
-    while (m) {
+    while (m && budget.chips > 0) {
+      budget.chips -= 1;
       const start = m.index + m[1].length;
       out.push(Fam.text.safe(text.slice(last, start + 1)), pathButton(m[2] !== undefined ? m[2] : m[3], env));
       last = m.index + m[0].length;
@@ -1440,15 +1499,28 @@
   }
 
   // Lines that start with ">" are quote blocks (nested ones too); Copy keeps the ">". No blank line is added around them.
-  function userNodes(text, env, depth) {
+  // `budget` = {chips, quotes}: what a message may still draw as elements; past it the rest of the text shows as written.
+  function userNodes(text, env, depth, budget) {
+    const lines = str(text).split('\n');
     const groups = [];
-    str(text).split('\n').forEach((line) => {
+    lines.forEach((line, from) => {
       const quoted = depth < MAX_NESTING && RE_QUOTE.test(line);
       const last = groups[groups.length - 1];
       const value = quoted ? RE_QUOTE.exec(line)[1] : line;
-      if (last && last.quoted === quoted) last.lines.push(value); else groups.push({ quoted, lines: [value] });
+      if (last && last.quoted === quoted) last.lines.push(value); else groups.push({ quoted, from, lines: [value] });
     });
-    return groups.map((g) => (g.quoted ? h('blockquote', { class: 'fam-tx-uquote' }, userNodes(g.lines.join('\n'), env, depth + 1)) : mentionNodes(g.lines.join('\n'), env)));
+    const out = [];
+    for (const g of groups) {
+      if (!g.quoted) out.push(...mentionNodes(g.lines.join('\n'), env, budget));
+      else if (budget.quotes > 0) {
+        budget.quotes -= 1;
+        out.push(h('blockquote', { class: 'fam-tx-uquote' }, userNodes(g.lines.join('\n'), env, depth + 1, budget)));
+      } else {
+        out.push(Fam.text.safe(lines.slice(g.from).join('\n')));
+        break;
+      }
+    }
+    return out;
   }
 
   const attachmentChips = (entry) => (Array.isArray(entry.attachments) && entry.attachments.length
@@ -1474,7 +1546,7 @@
       type: 'button', class: 'fam-tx-undo', aria: { label: 'Message actions', haspopup: 'menu' },
       on: { click: (ev) => env.handlers.messageMenu(entry, ev.currentTarget) },
     }, Fam.icon('discard'));
-    const bubble = h('div', { class: 'fam-tx-bubble' }, sr('You: '), attachmentChips(entry), imageTiles(entry, env), userNodes(Fam.lib.system.images.parse(entry).text, env, 0));
+    const bubble = h('div', { class: 'fam-tx-bubble' }, sr('You: '), attachmentChips(entry), imageTiles(entry, env), userNodes(Fam.lib.system.images.parse(entry).text, env, 0, { chips: MENTION_CHIPS, quotes: QUOTE_BLOCKS }));
     const meta = h('div', { class: 'fam-tx-meta' },
       entry.rewound ? h('span', { class: 'fam-tx-tag' }, Fam.icon('history'), 'Rewound') : null,
       entry.fromComputer ? h('span', { class: 'fam-tx-tag' }, Fam.icon('remote'), 'from computer') : null,
@@ -1788,7 +1860,11 @@
     if (!lines.length) return staticRow('fam-tx-cmp', lead, null, undefined, true);
     return collapsible(env, entryKey(entry), {
       cls: 'fam-tx-cmp', bare: true, toggleCls: 'fam-tx-cmpbtn', lead, label: text,
-      build: () => h('div', { class: 'fam-tx-cmpsummary' }, lines.map((line) => h('p', null, Fam.text.safe(line)))),
+      build: () => paged(env, entryKey(entry) + ':summary', h('div', { class: 'fam-tx-cmpsummary' }), {
+        total: lines.length, unit: 'line',
+        end: (from) => Math.min(lines.length, from + SUMMARY_PAGE_LINES),
+        draw: (from, to) => lines.slice(from, to).map((line) => h('p', null, Fam.text.safe(line))),
+      }),
     });
   }
 

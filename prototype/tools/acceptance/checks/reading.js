@@ -80,6 +80,62 @@ const IN_TIME = ['assert', 'each is answered within ' + HOSTILE_MS + ' ms', (Fam
 }, HOSTILE_MS, { timeout: 25000 }];
 const settled = (id) => ['assert', boxState[1], boxState[2], ITEM(id), { timeout: 8000 }];
 
+// One untrusted record of 4,000 to 64,000 characters each (the sizes at which the drawing before the fix took 0.7 s to 9 s, or ran out of memory).
+const DRAW_MS = 600;
+const DRAWN = (names) => ['do', 'draw each hostile record alone in the chat: ' + names.join(', '), (Fam, a) => {
+  const fill = (unit, n) => unit.repeat(Math.floor(n / unit.length));
+  const reply = (text) => ({ type: 'assistant', text });
+  const digest = (items) => reply('```familiar-digest\n' + JSON.stringify({ v: 1, items }) + '\n```');
+  const cases = {
+    matrix: () => reply('$$\\begin{matrix}' + 'a&'.repeat(500) + 'a\\\\' + 'a\\\\'.repeat(500) + '\\end{matrix}$$'),
+    macros: () => reply('$$\\def\\a{' + 'x'.repeat(250) + '}\\def\\b{' + '\\a'.repeat(20) + '}' + '\\b'.repeat(40) + '$$'),
+    formulas: () => reply(fill('$a$ ', 64000)),
+    longFormula: () => reply('$$' + fill('x+', 64000) + 'y$$'),
+    numberedFence: () => reply('decided for you\n\nDecided for you\n1.' + ' '.repeat(64000) + '\u2028 familiar-digest'),
+    openFence: () => reply('familiar-digest\n' + '`'.repeat(64000) + '\u2028'),
+    hidden: () => digest([{ kind: 'question', id: 'q', text: fill('a\u200b', 32000), options: [{ label: fill('a\u200b', 32000) }] }]),
+    mentions: () => ({ type: 'user', text: fill('@a ', 64000) }),
+    diff: () => ({ type: 'diff', path: 'src/app.ts', diff: '@@ -1,1 +1,1 @@\n' + fill('+a\n', 64000) }),
+    tasks: () => reply(fill('- [ ] a\n', 64000)),
+    pictures: () => reply(fill('```svg\n<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>\n```\n', 64000)),
+    codeLine: () => reply('```js\n' + fill('a.', 64000) + '\n```'),
+    quotes: () => ({ type: 'user', text: fill('> a\nb\n', 64000) }),
+  };
+  window.__drawn = null;
+  (async () => {
+    await Fam.lib.system.reply.loadScript('vendor/temml/temml.min.js');
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const out = {};
+    for (const name of a) {
+      Fam.store.set('transcripts.s01', []);
+      await tick();
+      const t0 = performance.now();
+      Fam.store.set('transcripts.s01', [Object.assign({ id: 'h-' + name, ts: Fam.clock.now() }, cases[name]())]);
+      document.body.offsetHeight;
+      await tick();
+      document.body.offsetHeight;
+      out[name] = { ms: Math.round(performance.now() - t0), elements: document.querySelector('.fam-tx-list').getElementsByTagName('*').length };
+    }
+    window.__drawn = out;
+  })();
+}, names];
+const DRAWN_IN_TIME = ['assert', 'each is on screen within ' + DRAW_MS + ' ms and as at most 10,000 elements', (Fam, limit) => {
+  if (!window.__drawn) return 'still running';
+  const bad = Object.entries(window.__drawn).filter(([, d]) => d.ms > limit || d.elements > 10000);
+  return bad.length === 0 || bad.map(([name, d]) => name + ' ' + d.ms + ' ms, ' + d.elements + ' elements').join('; ');
+}, DRAW_MS, { timeout: 25000 }];
+
+/** Presses every "Show more" in the reply, page after page, until none is left. */
+const ALL_PAGES = ['do', 'press "Show more" until nothing is left', () => {
+  const next = () => Array.from(document.querySelectorAll('.fam-tx-list .fam-tx-trunc > button, .fam-tx-list .fam-tx-tbl__cols, .fam-tx-list .dig-page'))
+    .find((b) => !b.hidden);
+  for (let b = next(), i = 0; b && i < 200; b = next(), i += 1) b.click();
+}];
+const ALONE = (title, make, arg) => ['do', title, (Fam, a) => {
+  const record = new Function('a', 'return (' + a.make + ')(a.arg);')(a);
+  Fam.store.set('transcripts.s01', [Object.assign({ id: 'p', type: 'assistant', ts: Fam.clock.now() }, record)]);
+}, { make: make.toString(), arg }];
+
 module.exports = [
   // ---------------------------------------------------------------- code blocks
   C('RD-01', A, 'B3 code blocks: a header with the file name (a link, the file exists) or the language, Copy, Wrap and Open; Copy takes the source; Wrap switches soft wrap', ['US-198'], ['SC-15'], BOTH, [
@@ -252,7 +308,7 @@ module.exports = [
       const w = window.__wide; if (!w) return 'not drawn yet';
       const cells = w.node.querySelectorAll('td, th').length;
       const names = Array.from(w.node.querySelectorAll('button')).map((b) => b.textContent);
-      return (w.ms < 100 && cells === 51 * 50 && names.includes('Show 50 more columns') && names.includes('Show 500 more rows')) || Math.round(w.ms) + ' ms, ' + cells + ' cells, ' + names.join('|');
+      return (w.ms < 100 && cells === 50 + 50 && names.includes('Show 50 more columns') && names.includes('Show 500 more rows')) || Math.round(w.ms) + ' ms, ' + cells + ' cells, ' + names.join('|');
     }],
     ['do', 'ask for more columns, then copy the table as Markdown', (Fam) => {
       window.__copied = null;
@@ -405,6 +461,78 @@ module.exports = [
       const kinds = ast.map((b) => b.t).join();
       return (kinds === 'h,table,p,p' && ast[0].c[0].v === 'Title' && ast[1].align.join() === 'left,right' && ast[2].c.some((n) => n.t === 'br')) || kinds;
     }]]),
+
+  C('RD-23', A, 'B3 hostile input, 64,000 repeats: unclosed brackets, images, emphasis, link targets and the two digest patterns are parsed within 150 ms each', ['US-200'], ['SC-15'], ['phone'], [
+    CHAT, ['assert', 'each parse is linear, and real links, emphasis and code spans still parse (true and false)', (Fam) => {
+      const parse = Fam.lib.chat.parseMarkdown;
+      const digest = Fam.lib.system.digest.parseMessage;
+      const cases = {
+        brackets: () => parse('[a'.repeat(64000)), images: () => parse('![['.repeat(64000)), underscores: () => parse('_a'.repeat(64000)),
+        emphasis: () => parse('*a '.repeat(21000)), targets: () => parse('[a]('.repeat(16000)), ticks: () => parse('``a`'.repeat(16000)),
+        numbered: () => digest('Decided for you\n1.' + ' '.repeat(64000) + '\u2028'), fence: () => digest('familiar-digest\n' + '`'.repeat(64000) + '\u2028'),
+      };
+      const slow = Object.entries(cases).map(([name, run]) => { const t0 = performance.now(); run(); return [name, Math.round(performance.now() - t0)]; }).filter(([, ms]) => ms > 150);
+      if (slow.length) return slow.map((x) => x.join(' ') + ' ms').join(', ');
+      const shape = JSON.stringify(parse('[a *b*](u(1)) ![i](p) **c** _d_ e_f_ ``g`h`` [open *x')[0].c.filter((n) => n.t !== 'text').map((n) => n.t));
+      const items = digest('Decided for you\n1.   Use pnpm\n2.    \n3. Keep npm').items.map((i) => i.n + ':' + i.text);
+      return (shape === '["link","image","strong","em","code"]' && items.join() === '1:Use pnpm,3:Keep npm') || shape + ' ' + items.join();
+    }]]),
+  C('RD-24', A, 'B3 hostile replies of up to 64,000 characters: matrices, macros, formulas, digest lines, hidden characters, mentions, diffs, task lists, pictures, a long code line and quotes are on screen within 0.6 s as one page', ['US-200', 'US-203'], ['SC-15'], ['phone'], [
+    CHAT, DRAWN(['matrix', 'macros', 'formulas', 'longFormula', 'numberedFence', 'openFence', 'hidden']), DRAWN_IN_TIME,
+    DRAWN(['mentions', 'diff', 'tasks', 'pictures', 'codeLine', 'quotes']), DRAWN_IN_TIME]),
+  C('RD-25', A, 'B3 paging keeps everything: numbered lists, long paragraphs, alerts, headings, wide tables, digest cards, mentions and code lines show all their content, page by page or as source (limit, limit + 1)', ['US-200', 'US-201'], ['SC-15'], ['phone'], [
+    CHAT,
+    ALONE('200 paragraphs', (n) => ({ text: Array.from({ length: n }, (_, i) => 'p' + i).join('\n\n') }), 200),
+    ['assert', '200 blocks are one page', () => (!document.querySelector('.fam-tx-trunc > button') && document.querySelectorAll('.fam-tx-p').length === 200) || 'paged'],
+    ALONE('201 paragraphs', (n) => ({ text: Array.from({ length: n }, (_, i) => 'p' + i).join('\n\n') }), 201),
+    ['assert', 'the 201st waits behind "Show all"', () => { const b = document.querySelector('.fam-tx-trunc > button'); return (b && b.textContent === 'Show all' && document.querySelectorAll('.fam-tx-p').length === 200) || 'not paged at 201'; }],
+    ALONE('a list of 3,000 numbered items', (n) => ({ text: Array.from({ length: n }, (_, i) => (i + 1) + '. item ' + (i + 1)).join('\n') }), 3000), ALL_PAGES,
+    ['assert', 'every item is there once, with its own number', () => {
+      const seen = [];
+      for (const list of document.querySelectorAll('.fam-tx-list ol.fam-tx-mdlist')) {
+        let n = Number(list.getAttribute('start') || 1);
+        for (const li of list.children) { if (li.textContent !== 'item ' + n) return 'number ' + n + ' shows "' + li.textContent + '"'; seen.push(n); n += 1; }
+      }
+      return (seen.length === 3000 && seen[2999] === 3000) || seen.length + ' items';
+    }],
+    ALONE('an alert of 3,000 paragraphs, one paragraph of 9,000 words and a heading of 2,000 links', () => ({ text: '> [!NOTE]\n' + Array.from({ length: 3000 }, (_, i) => '> a' + i).join('\n>\n') + '\n\n' + Array.from({ length: 9000 }, (_, i) => 'w' + i).join(' ') + '\n\n# ' + 'https://a.example/x '.repeat(2000) }), 0), ALL_PAGES,
+    ['assert', 'one alert title, one heading, and no word or link lost', () => {
+      const root = document.querySelector('.fam-tx-assistant');
+      const text = root.textContent;
+      const words = text.match(/w\d+/g) || [];
+      const got = [root.querySelectorAll('.fam-alert__title').length, root.querySelectorAll('h3').length, root.querySelectorAll('.fam-alert .fam-tx-p').length, words.length, root.querySelectorAll('.fam-tx-link').length];
+      return (got.join() === '1,1,3000,9000,2000' && words[8999] === 'w8999') || got.join();
+    }],
+    ALONE('a table of 1,000 columns over 200 short rows', () => ({ text: '|h'.repeat(1000) + '|\n' + '|-'.repeat(1000) + '|\n' + Array.from({ length: 200 }, (_, i) => '|r' + i + '|').join('\n') }), 0), ALL_PAGES,
+    ['assert', 'all 1,000 columns and 200 rows are a table', () => { const t = document.querySelector('.fam-tx-table'); return (t.querySelectorAll('th').length === 1000 && t.querySelectorAll('tbody tr').length === 200 && /r199/.test(t.textContent)) || 'columns ' + t.querySelectorAll('th').length; }],
+    ALONE('a table of 1,000 columns over 2,000 short rows', () => ({ text: '|h'.repeat(1000) + '|\n' + '|-'.repeat(1000) + '|\n' + Array.from({ length: 2000 }, (_, i) => '|r' + i + '|').join('\n') }), 0), ALL_PAGES,
+    ['assert', 'past a million positions the table shows its source, with every row', () => { const pre = document.querySelector('.fam-tx-tbl pre'); return (pre && /\| r0 \|/.test(pre.textContent) && /\| r1999 \|/.test(pre.textContent) && !document.querySelector('.fam-tx-table')) || 'no source'; }],
+    ALONE('a digest of 300 questions, the first with 100 answers', () => ({ text: '```familiar-digest\n' + JSON.stringify({ v: 1, items: Array.from({ length: 300 }, (_, i) => ({ kind: 'question', id: 'q' + i, text: 't', options: i ? [] : Array.from({ length: 100 }, (__, k) => ({ label: 'o' + k })) })) }) + '\n```' }), 0),
+    ['assert', 'the card starts with 20 rows and 20 answers', () => (document.querySelectorAll('.dig-row').length === 20 && document.querySelectorAll('.dig-opt[data-option]').length === 20) || document.querySelectorAll('.dig-row').length + ' rows'],
+    ALL_PAGES,
+    ['assert', 'every question and every answer can be reached', () => (document.querySelectorAll('.dig-row').length === 300 && document.querySelectorAll('.dig-opt[data-option]').length === 100) || document.querySelectorAll('.dig-row').length + ' rows'],
+    ALONE('a message naming 1,000 files', () => ({ type: 'user', text: Array.from({ length: 1000 }, (_, i) => '@f' + i + '.ts').join(' ') }), 0),
+    ['assert', '200 are chips, the rest stay as text', () => { const bubble = document.querySelector('.fam-tx-bubble'); return (bubble.querySelectorAll('.fam-tx-path').length === 200 && /@f999\.ts/.test(bubble.textContent)) || bubble.querySelectorAll('.fam-tx-path').length + ' chips'; }],
+    ALONE('one code line of 30,000 characters', () => ({ text: '```js\n' + 'a.'.repeat(15000) + 'end\n```' }), 0),
+    ['assert', 'the whole line is there as plain text', () => { const code = document.querySelector('.fam-cb code'); return (code.textContent.length === 30003 && !code.querySelector('[class^="fam-tx-tok"]')) || code.textContent.length; }]]),
+  C('RD-26', A, 'B3 formula guard: ordinary matrices, macros and formulas are typeset; a padded matrix, a long macro formula and an over-long formula show their source (true and false, limit and limit + 1)', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT,
+    ['assert', 'the limits: 2,000 cells, 200 characters with macros, 8,000 characters', (Fam) => {
+      const f = Fam.lib.system.renderCost.formula;
+      const matrix = (rows, cols) => '\\begin{matrix}' + Array.from({ length: rows }, () => 'a' + '&a'.repeat(cols - 1)).join('\\\\') + '\\end{matrix}';
+      const macro = (n) => '\\def\\a{x}' + 'y'.repeat(n - 9);
+      const got = [matrix(40, 50), matrix(41, 50), macro(200), macro(201), 'x'.repeat(8000), 'x'.repeat(8001), 'a \\\\ b \\\\ c', 'a\\&b'.repeat(900)].map((t) => (f(t).reason ? 0 : 1)).join('');
+      return got === '10101011' || got;
+    }],
+    SAY('rd26', ['$$\\begin{pmatrix}1&2&3\\\\4&5&6\\end{pmatrix}$$', '', '$$\\def\\R{\\mathbb{R}} x\\in\\R$$', '', '$e^{i\\pi}+1=0$']),
+    ['assert', 'the three are MathML', (Fam, a) => document.querySelectorAll(a + ' math').length === 3 || document.querySelectorAll(a + ' math').length, ITEM('rd26'), { timeout: 8000 }],
+    ALONE('a padded matrix, a long macro formula and an over-long formula', () => ({ text: '$$\\begin{matrix}' + 'a&'.repeat(60) + 'a' + '\\\\a'.repeat(60) + '\\end{matrix}$$\n\n$$\\def\\a{' + 'x'.repeat(300) + '}\\a$$\n\n$$' + 'x+'.repeat(5000) + 'y$$' }), 0),
+    ['assert', 'none is typeset; each shows its source and says why', () => {
+      const boxes = Array.from(document.querySelectorAll('.fam-math'));
+      const why = boxes.map((b) => b.title).join(' / ');
+      return (!document.querySelector('.fam-tx-list math') && boxes.length === 3 && boxes.every((b) => b.querySelector('.fam-math__tex').textContent.length > 100)
+        && /table is too large.* \/ .*macros.* \/ .*too long/.test(why)) || why;
+    }, null, { timeout: 8000 }]]),
 
   // ---------------------------------------------------------------- the page's own guard
   // The browser reports each refusal the check provokes as a console error: those, and only those, are expected.

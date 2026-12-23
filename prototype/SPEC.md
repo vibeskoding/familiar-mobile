@@ -836,15 +836,19 @@ and the relation rows of §C.4 and §D.1 are superseded.
     HTML and remote images stay text, `javascript:` links are blocked. **Copy table** opens a menu: **Copy as Markdown** (the GFM source with its
     alignment row, `|` escaped) and **Copy as TSV**; both copy **every row**; snackbar "Table copied as Markdown / TSV". **More than 50 body rows**
     (`tables.MAX_ROWS`): the first 50 render and "Show all 120 rows" reveals the rest; more than 500 further rows come 500 at a time ("Show 500 more
-    rows"). **More than 50 columns** (`tables.PAGE_COLS`): 50 show and **Show 50 more columns** adds the next. A short row shows empty cells and is
-    cut at the header width; the app never pads rows, so drawing costs what is on screen. A header-only table renders its header. Seed: session "Try new router (fork)" (s13)
+    rows"). **More than 50 columns** (`tables.PAGE_COLS`): 50 show and **Show 50 more columns** adds the next. A row is cut at the header width; a row
+    missing at most 3 cells is padded with empty ones, a shorter row is left as it is, so drawing and copying cost the cells that exist, not rows x
+    columns. Rows and columns are appended, never drawn again. Past **1,000,000 shown positions** (rows x columns) the next step shows the table's
+    **source** instead ("Too large to show as a table. This is its source."). Cell markup is drawn up to a budget per step; the cells after it show
+    their source text. A header-only table renders its header. Seed: session "Try new router (fork)" (s13)
     ends with four demo turns (§F.10).
   - **Reading replies (B3; DEC-168..DEC-173; libs `system-08`, `system-09`, `system-10`)**. All reply content is untrusted: nothing in it runs,
     nothing is fetched and nothing is written to disk.
     - **Code blocks** (US-198): a header that stays in view while the block scrolls (under the sticky prompt) with the **file name** from the fence
       ("ts src/app.ts", "ts title=x.ts", "ts:src/app.ts"; a link when the file exists) or else the language ("text" when none), and three buttons
       **Copy code**, **Wrap long lines** (on by default; kept per block), **Open in code viewer** (SC-103). More than **20 lines** fold behind **Show
-      more** / **Show less** (20 has none); an opened block grows 2,000 lines at a time. Monospace is never larger than the body text and never bold
+      more** / **Show less** (20 has none); an opened block grows a page at a time (2,000 lines or 6,000 highlighted tokens). A line of more than 500
+      tokens is plain text, and a line naming more than 100 paths or addresses has no links. Monospace is never larger than the body text and never bold
       (also inside headings and bold text). HTML, JavaScript, Go, Python, Bash, scripts and text are **source only**.
     - **Inline code**: its own colour (VS Code textPreformat in the default look; a selected code theme's string colour, moved until it reads at 4.5:1)
       on an 8 % tint, no underline, weight 400.
@@ -873,6 +877,15 @@ and the relation rows of §C.4 and §D.1 are superseded.
     - **Safety net** (DEC-173): the page policy refuses everything it does not name (`default-src 'none'`): no remote image, style, font or connection,
       no frame by address, form target or base address, no inline script or handler; drawn SVG loses scripts, handlers, outside references and links.
       Every renderer takes time linear in the reply: 200 KB of hostile input is drawn or refused within 2 s (a 200 KB address tail in 50 ms).
+    - **No reply freezes the screen** (US-200, US-203): a reply of up to 64,000 characters is on screen within 200 ms on the reference desktop, and so
+      is each further page. Nothing is cut; what is costly comes a page at a time, a window or as source, and stays reachable and copyable:
+      - a reply's page holds at most 200 blocks and about 50 ms of drawing ("Show N more blocks" / "Show all" appends the next); a paragraph, heading or
+        list too large for a part of a page is cut into pieces, and a quote, alert or list item too large for a page into pieces that join (one alert
+        title, one heading, one list number);
+      - a **formula** is measured before it is typeset: more than 8,000 characters, a padded table of more than 2,000 cells, or its own macros in more
+        than 200 characters show the TeX source with the reason ("Formula error: …");
+      - a **diff** and a **compaction summary** come 500 lines at a time; a **digest card** shows 20 rows and 20 answers per question, then more;
+      - **your own message** draws up to 200 file chips and 500 quote blocks; the text after them shows as written (">" marks kept).
   - **App bar ⋮ menu (OF1, OF6, OF8)**: see the ⋮ menu bullet below; Bookmarks opens SC-86 for this session (with a one-tap switch to all sessions).
   - **Bookmark toast (OF5)**: bookmarking a response shows the snackbar **Saved to Bookmarks** with **View**, which opens SC-86 on this session. Removing
     a bookmark shows no snackbar.
