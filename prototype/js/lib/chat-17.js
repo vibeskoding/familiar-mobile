@@ -15,7 +15,8 @@
  *   agents.view(sessionId)   -> list() as the user may read it: a registry agent that claims 'running' without that evidence reads 'unknown'
  *                               ("No result"), never Running; finished agents read "Done" (the panel's word). Read-only copy: the stop and
  *                               settle paths use list().
- *   agents.counts(sessionId) -> {total, running} over view(): the main agent is not counted; running only on evidence
+ *   agents.counts(sessionId) -> {total, running, tasks} over view(): the main agent is not counted; running only on evidence; tasks = background
+ *                               shell tasks still running (stopped and finished ones are not counted); agents.sentence(sessionId) (the chip) and agents.headline(sessionId) (the panel, no "0 running") say them
  *   agents.elapsed(entry)    -> ms (running: now - startedAt)
  *   agents.stop(sessionId, agentId) / agents.stopTask(sessionId, taskId) -> boolean; mark Stopped and resync the chip count
  *   agents.settle(sessionId, status) running agents end as 'finished' (turn done) or 'stopped' (turn interrupted)
@@ -148,9 +149,31 @@
     return list(sessionId).map((a) => (a.status === 'running' && !evidence ? Object.assign({}, a, { status: 'unknown', action: null }) : a));
   }
 
+  // A background shell command outlives its turn, so it runs as long as its computer can be asked.
+  function reachable(sessionId) {
+    const session = sessionOf(sessionId);
+    const system = Fam.lib.system;
+    return Boolean(session) && (!system || !system.connectionInfo || system.connectionInfo(session.computerId).writable !== false);
+  }
+
   function counts(sessionId) {
     const all = view(sessionId);
-    return { total: all.length, running: all.filter((a) => a.status === 'running').length };
+    const running = reachable(sessionId) ? tasks(sessionId).filter((t) => t.status === 'running').length : 0;
+    return { total: all.length, running: all.filter((a) => a.status === 'running').length, tasks: running };
+  }
+
+  const tasksText = (n) => (n.tasks ? ', ' + Fam.format.count(n.tasks, 'background task') : '');
+
+  /** The sentence of the composer chip: "14 agents, 3 running, 1 background task". */
+  function sentence(sessionId) {
+    const n = counts(sessionId);
+    return Fam.format.count(n.total, 'agent') + ', ' + n.running + ' running' + tasksText(n);
+  }
+
+  /** The panel header: the same without "0 running". */
+  function headline(sessionId) {
+    const n = counts(sessionId);
+    return Fam.format.count(n.total, 'agent') + (n.running ? ', ' + n.running + ' running' : '') + tasksText(n);
   }
 
   const elapsed = (entry) => {
@@ -205,5 +228,5 @@
     Fam.store.patchById(registryPath(sessionId) + '.tasks', taskId, { output: task.output.concat([line]).slice(-MAX_OUTPUT_LINES) });
   }
 
-  Fam.lib.chat.agents = { list, view, live, tasks, counts, elapsed, stop, stopTask, settle, syncCounts, appendTaskOutput };
+  Fam.lib.chat.agents = { list, view, live, tasks, counts, sentence, headline, elapsed, stop, stopTask, settle, syncCounts, appendTaskOutput };
 }(window.Fam = window.Fam || {}));
