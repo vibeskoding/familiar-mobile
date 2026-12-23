@@ -13,7 +13,6 @@
   const TAIL_SLACK_PX = 24;
   const SAVE_STEP_PX = 64;
   const PAGE_FRACTION = 0.9;
-  const SKELETON_ROWS = 5;
   const FILE_SCREEN = 'SC-31';
   const IMAGE_SCREEN = 'SC-69';
   const HOW_TO_SHEET = 'SC-18';
@@ -27,6 +26,9 @@
   const RUN_TICK_MS = 1000;
   const MAX_EARLIER_PAGES = 50;
   const JUMP_FLAG = 'ui.chatJump';
+  const IS27_SESSION = 's05';
+  const IS27_TEXT = 'Add the badge table for every package in the repository.';
+  const IS28_PROJECT = 'p-atlas-web';
   const IS17_SESSION = 's10';
   const IS17_ENTRY = 'is17-user';
   const IS17_TEXT = 'Continue with the empty state copy.';
@@ -43,7 +45,6 @@
 
   function stateView(ctx, kind, sessionId) {
     const openTerminal = () => chat().openTab(sessionId, 'terminal');
-    if (kind === 'loading') return Fam.ui.skeleton({ rows: SKELETON_ROWS });
     if (kind === 'error') {
       const report = Fam.lib.system.problemReport;
       report.record('transcript.failed');
@@ -81,6 +82,11 @@
       retry: (entry) => chat().turns.resend(sessionId, entry.id),
       cancelSend: (entry) => { if (chat().turns.cancelSend(sessionId, entry.id)) ctx.announce('Sending cancelled. The message is kept; use Retry.', 'polite'); },
       messageMenu: (entry, anchor) => openMessageMenu(sessionId, entry, anchor, parts),
+      compactNow: () => {
+        const turns = chat().turns;
+        const result = turns.requestCompact(sessionId);
+        if (!result.ok || result.queued) toast(result.ok ? turns.COMPACT_LATER_TEXT : result.reason);
+      },
       renderCard: (entry) => {
         const card = cardOf(entry.cardId);
         if (!card || !chat().cards) return null;
@@ -164,11 +170,21 @@
       onChange: () => { updateButtons(); parts.needs.refresh(); if (sticky) sticky.refresh(); },
     });
 
+    // Loading and starting have their own quiet state (no skeleton, no empty-chat words while they last).
+    const opening = chat().overlays.opening(ctx, { onRetry: () => chat().turns.start(sessionId) });
+    const starting = () => { const s = sessionOf(sessionId) || {}; return Boolean(s.starting || s.startFailed); };
+    function syncOpening() {
+      const s = sessionOf(sessionId) || {};
+      const loading = stateKindOf(Fam.store.get('transcripts.' + sessionId) || []) === 'loading' ? 'loading' : null;
+      opening.set(s.startFailed ? 'failed' : (s.starting ? 'starting' : loading));
+    }
+
     function onEntries(entries) {
       const list = entries || [];
       const kind = stateKindOf(list);
       Fam.clear(parts.state);
-      if (kind) parts.state.append(stateView(ctx, kind, sessionId));
+      syncOpening();
+      if (kind && kind !== 'loading' && !starting()) parts.state.append(stateView(ctx, kind, sessionId));
       count = list.length;
       view.el.hidden = Boolean(kind);
       view.sync(kind ? [] : list);
@@ -203,39 +219,23 @@
     // H-09: Send snaps to the end at once (so also under reduced motion) and follows the tail again.
     function snapToEnd() { toTail(); }
 
-    // A message-search hit (US-104.4): scroll to the entry, highlight it briefly and stop following the tail.
+    // A hit of Chat history or of message search (US-104.4): draw it if it is further up, scroll to it, tint it briefly, give it the
+    // focus and stop following the tail.
     let pendingJump = null;
-
-    function anchorKey(entryId) {
-      const list = Fam.store.get('transcripts.' + sessionId) || [];
-      for (let i = list.findIndex((e) => e.id === entryId); i >= 0; i -= 1) {
-        const key = [list[i].id, 'grp:' + list[i].id].find((k) => view.itemEl(k));
-        if (key) return key;
-      }
-      return null;
-    }
-
-    function revealEntry(entryId) {
-      if (!(Fam.store.get('transcripts.' + sessionId) || []).some((e) => e.id === entryId)) return null;
-      for (let page = 0; page <= MAX_EARLIER_PAGES; page += 1) {
-        const key = anchorKey(entryId);
-        if (key) return key;
-        view.loadEarlier();
-      }
-      return null;
-    }
 
     function applyJump() {
       if (!pendingJump || !ctx.isVisible()) return;
-      const key = revealEntry(pendingJump);
+      const key = view.keyOfEntry(pendingJump);
       pendingJump = null;
-      if (!key) return;
-      view.scrollToKey(key);
+      if (!key || !view.scrollToKey(key)) return;
       following = false;
       seen = count;
       save();
       const item = view.itemEl(key);
       item.classList.add('sc15-hit');
+      item.tabIndex = -1;
+      item.focus({ preventScroll: true });
+      ctx.announce('Showing the message.', 'polite');
       ctx.after(JUMP_HIGHLIGHT_MS, () => item.classList.remove('sc15-hit'));
     }
 
@@ -251,12 +251,14 @@
     let live = false;
     function syncRunTick() {
       const session = sessionOf(sessionId);
-      const working = Boolean(session) && Fam.model.stateOf(session) === 'working';
+      const working = Boolean(session) && Fam.model.shownStateOf(session) === 'working';
       if (view.setLive && working !== live) { live = working; view.setLive(working); }
       if (working && !runTick) runTick = ctx.every(RUN_TICK_MS, () => view.refreshRunning && view.refreshRunning());
       else if (!working && runTick) { runTick.cancel(); runTick = null; }
     }
     ctx.subscribe('sessions', syncRunTick, { immediate: true });
+    ctx.subscribe('sessions', syncOpening);
+    parts.state.before(opening.el);
 
     ctx.on('chat:compaction:start', (e) => { if (e.sessionId === sessionId) toTail(); });
     ctx.listen(scroller, 'scroll', onScroll, { passive: true });
@@ -347,7 +349,7 @@
       const kind = watcher.kind();
       if (kind) {
         composer.setReadOnlyReason(chat().readOnly.reasonFor(kind, sessionOf(sessionId)), {
-          label: CONTINUE_LABEL, onClick: () => Fam.ui.open(HOW_TO_SHEET, { sessionId }),
+          label: CONTINUE_LABEL, onClick: () => chat().readOnly.continueHere(sessionId, () => Fam.ui.open(HOW_TO_SHEET, { sessionId })),
         });
         composer.setMode('readonly');
       } else {
@@ -417,6 +419,34 @@
 
   // ---- Deleted session -------------------------------------------------------------------------------------------
 
+  // Deleted or dismissed from anywhere (familiar-vscode F-150): its pane, sheets and viewers close; a restore opens the chat again.
+  function closeViewsOf(sessionId) {
+    Fam.ui.closeForSession(sessionId);
+    const support = Fam.router.current().stack.find((e) => e.slot === 'support');
+    if (support && Fam.ui.namesSession(support.params, sessionId)) Fam.router.closeSupport();
+  }
+
+  function followSession(ctx, sessionId) {
+    let gone = false;
+    ctx.subscribe('sessions', () => {
+      const session = sessionOf(sessionId);
+      if (!session && !gone) { gone = true; showDeleted(ctx); closeViewsOf(sessionId); }
+      else if (session && gone) {
+        gone = false;
+        const top = Fam.router.current().top;
+        if (top && top.screen === SCREEN && top.params.sessionId === sessionId) Fam.router.replace(SCREEN, { sessionId });
+      }
+    });
+  }
+
+  // Opened on a session that does not exist (an old link, a deleted one): a restore draws the chat.
+  function followDeleted(ctx, sessionId) {
+    ctx.subscribe('sessions', () => {
+      const top = Fam.router.current().top;
+      if (sessionOf(sessionId) && top && top.screen === SCREEN && top.params.sessionId === sessionId) Fam.router.replace(SCREEN, { sessionId });
+    });
+  }
+
   function showDeleted(ctx) {
     Fam.clear(ctx.body);
     Fam.clear(ctx.dock);
@@ -431,7 +461,7 @@
   function render(ctx, el) {
     const sessionId = ctx.params.sessionId;
     const session = sessionOf(sessionId);
-    if (!session) { showDeleted(ctx); return; }
+    if (!session) { showDeleted(ctx); followDeleted(ctx, sessionId); return; }
 
     chat().sessionHeader(ctx, { sessionId });
 
@@ -461,12 +491,14 @@
     const composer = mountComposer(ctx, session, watcher, composerHost, Object.assign({ queueHost: parts.queue }, scroll));
     parts.composer = composer;
     scroll.followTail();
+    // A compaction held from a popover or an error row joins the end of the chat too; the composer has drawn it by now.
+    ctx.subscribe('ui.queue.' + sessionId, () => scroll.followTail());
     bindKeys(ctx, sessionId, scroll);
     dockActivityInTabletop(ctx, sessionId);
     watchPrompts(ctx, sessionId);
 
     ctx.focusFirst = () => composer.focus();
-    ctx.subscribe('sessions', () => { if (!sessionOf(sessionId)) showDeleted(ctx); });
+    followSession(ctx, sessionId);
   }
 
   Fam.registerScreen(SCREEN, {
@@ -490,6 +522,30 @@
       const bubble = turns.append(IS01_SESSION, { id: 'is01-user', type: 'user', text: IS01_BUBBLE, send: 'sending' });
       api.at(IS01_SENT_AT_MS, () => api.store.patchById('transcripts.' + IS01_SESSION, bubble, { send: 'sent' }));
       turns.run(IS01_SESSION, scenario.steps(), { schedule: (ms, fn) => api.at(IS01_SENT_AT_MS + ms, fn) });
+    },
+  });
+
+  // ---- IS-27: the conversation no longer fits (familiar-vscode F-084, F-086) ------------------------------------------
+
+  Fam.scripts.register('IS-27', {
+    title: 'A message is too long for the context',
+    description: 'README badges (s05): the reply is "Prompt is too long"; the row offers Compact now.',
+    run(api) {
+      api.store.update('transcripts.' + IS27_SESSION, (list) => (list || []).filter((e) => !String(e.id).startsWith('is27-')));
+      const turns = Fam.lib.chat.turns;
+      turns.append(IS27_SESSION, { id: 'is27-user', type: 'user', text: IS27_TEXT, send: 'sent' });
+      turns.append(IS27_SESSION, { id: 'is27-error', type: 'error', text: 'Prompt is too long.' });
+    },
+  });
+
+  // ---- IS-28: a new session that does not start (familiar-vscode F-107) ------------------------------------------------
+
+  Fam.scripts.register('IS-28', {
+    title: 'The next new session fails to start',
+    description: 'Start a session in atlas-web: after the starting line it says "Could not start the session." with Retry; nothing typed is lost.',
+    run(api) {
+      api.store.set('ui.startWillFail', true);
+      Fam.router.go(Fam.router.link('SC-14', { projectId: IS28_PROJECT }));
     },
   });
 

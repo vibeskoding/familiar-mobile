@@ -18,6 +18,15 @@
  *                                            tokens falling to ~11 % of the window), then a `compaction` transcript entry
  *                                            {before, after, auto, summary}, context set to `after`. Refused while the session
  *                                            works or is read-only. Typing /compact and sending runs it too.
+ *   turns.requestCompact(sessionId) -> {ok, queued?, reason?}   "Compact now" from the context popover, a menu or an error row: runs at
+ *                                            once, or is held as a queued item and runs when the turn ends (COMPACT_LATER_TEXT). Refused,
+ *                                            with a sentence to show, when the session is gone, read-only here or not connected.
+ *   turns.isCompactQueued(sessionId)         true while such a held compaction waits.
+ *   A reply appears line by line while it is written (setting `app.streamReplies`): the entry carries `streaming` until its last line,
+ *   and the turn ends after it. At most STREAM_MAX_STEPS drawings, so a reply of n characters costs O(n) per step, O(n) in all.
+ *   turns.start(sessionId)                   a new session starts (`starting`; its messages are held): after START_MS its first message is
+ *                                            sent once, or it is marked `startFailed` (store `ui.startWillFail`, one time) and keeps everything
+ *                                            until start is asked again.
  *   turns.isCompacting(sessionId)            true while a compaction turn runs (the composer must not send; bus 'chat:compaction:start').
  *   turns.interrupt(sessionId)               stop this turn: cancels the timeline, session -> done (idle), system row.
  *   turns.isBusy(sessionId)                  working or waiting.
@@ -49,6 +58,11 @@
   const ATTACHED_TEXT = 'Attached from this phone';
   const STOPPED_TEXT = 'You stopped this turn.';
   const CACHE_DEMO_TOKENS = 12000;
+  const START_MS = 1500;
+  const FIRST_SENT_MS = 3000;
+  const STREAM_STEP_MS = 100;
+  const STREAM_MAX_STEPS = 40;
+  const COMPACT_LATER_TEXT = 'Compacts when this turn ends.';
   const SIMULATED_REPLY = 'This is a simulated reply. The prototype is not connected to any agent, so nothing ran on the computer.';
 
   const active = new Map();
@@ -72,18 +86,63 @@
   ].join('\n');
 
   const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id);
-  const stateOf = (id) => (sessionOf(id) ? Fam.model.stateOf(sessionOf(id)) : 'saved');
+  const stateOf = (id) => (sessionOf(id) ? Fam.model.shownStateOf(sessionOf(id)) : 'saved');
   const isBusy = (id) => BUSY.has(stateOf(id));
   const pathOf = (id) => 'transcripts.' + id;
 
   function append(sessionId, entry) {
     const full = Object.assign({ id: Fam.id('e'), ts: Fam.clock.now() }, entry);
-    if (full.type === 'assistant' && !full.error && !full.cache) full.cache = { ttl: '5m', tokens: CACHE_DEMO_TOKENS }; // a real reply refreshed the cache (sessions-16)
+    if (full.type === 'assistant' && !full.error && !full.cache) full.cache = { ttl: cacheTtlOf(sessionId), tokens: CACHE_DEMO_TOKENS }; // a real reply refreshed the cache (sessions-16)
     Fam.store.append(pathOf(sessionId), full);
     return full.id;
   }
 
+  // The lifetime chosen for the computer (SC-105); without a choice a reply keeps the five minutes of the API.
+  const cacheTtlOf = (sessionId) => Fam.lib.sessions.cacheClock.settingOf((sessionOf(sessionId) || {}).computerId) || '5m';
+
   function patchEntry(sessionId, id, partial) { Fam.store.patchById(pathOf(sessionId), id, partial); }
+
+  // ---- A reply being written -------------------------------------------------------------------------------------
+  const streams = new Map(); // sessionId -> {id, text, scope, endsTurn}
+
+  function appendReply(sessionId, entry) {
+    const lines = String(entry.text || '').split('\n');
+    if (lines.length === 1 || Fam.store.get('app.streamReplies') === false) { append(sessionId, entry); return; }
+    stopStream(sessionId, true); // one reply is written at a time
+    const perStep = Math.ceil(lines.length / STREAM_MAX_STEPS);
+    const id = append(sessionId, Object.assign({}, entry, { text: lines.slice(0, perStep).join('\n'), streaming: true }));
+    const stream = { id, text: entry.text, scope: Fam.clock.scope(), endsTurn: false };
+    streams.set(sessionId, stream);
+    for (let shown = perStep * 2, step = 1; shown < lines.length + perStep; shown += perStep, step += 1) {
+      const last = shown >= lines.length;
+      stream.scope.after(step * STREAM_STEP_MS, () => Fam.store.batch(() => {
+        patchEntry(sessionId, id, last ? { text: entry.text, streaming: false } : { text: lines.slice(0, shown).join('\n') });
+        if (last) endStream(sessionId);
+      }));
+    }
+  }
+
+  function endStream(sessionId) {
+    const stream = streams.get(sessionId);
+    streams.delete(sessionId);
+    if (stream && stream.endsTurn && stateOf(sessionId) === 'working') finishTurn(sessionId);
+  }
+
+  // Ends the reply being written: a stopped turn keeps the lines already there, `whole` puts in the rest.
+  function stopStream(sessionId, whole) {
+    const stream = streams.get(sessionId);
+    if (!stream) return;
+    stream.scope.cancelAll();
+    streams.delete(sessionId);
+    patchEntry(sessionId, stream.id, whole ? { text: stream.text, streaming: false } : { streaming: false });
+  }
+
+  // A turn ends only once its reply is written out.
+  function endTurn(sessionId) {
+    const stream = streams.get(sessionId);
+    if (stream) stream.endsTurn = true;
+    else finishTurn(sessionId);
+  }
 
   function patchSession(sessionId, partial) {
     Fam.store.patchById('sessions', sessionId, Object.assign({ lastActivity: Fam.clock.now() }, partial));
@@ -95,7 +154,7 @@
 
   function startWorking(sessionId, activity) {
     const was = sessionOf(sessionId);
-    const continuing = Boolean(was) && Fam.model.stateOf(was) === 'working' && Boolean(was.workingSince);
+    const continuing = Boolean(was) && Fam.model.shownStateOf(was) === 'working' && Boolean(was.workingSince);
     const live = continuing && was.activityLive ? was.activityLive
       : { phase: 'thinking', verbSeed: sessionId + '-v' + (turnSeq += 1), tokens: 0 };
     patchSession(sessionId, { state: 'working', status: 'busy', hasProcess: true, activity, workingSince: continuing ? was.workingSince : Fam.clock.now(), activityLive: live });
@@ -136,10 +195,10 @@
     Fam.store.batch(() => {
       if (step.activity) startWorking(sessionId, step.activity);
       if (step.phase || step.tokens) advanceLive(sessionId, step);
-      (step.append || []).forEach((entry) => append(sessionId, entry));
+      (step.append || []).forEach((entry) => (entry.type === 'assistant' && !entry.error ? appendReply : append)(sessionId, entry));
       (step.patch || []).forEach((p) => patchEntry(sessionId, p.id, resolveFields(sessionId, p)));
       if ('current' in step) patchSession(sessionId, { currentTool: step.current });
-      if (step.end && stateOf(sessionId) === 'working') finishTurn(sessionId);
+      if (step.end && stateOf(sessionId) === 'working') endTurn(sessionId);
       syncAgents(sessionId);
     });
   }
@@ -324,7 +383,7 @@
         active.delete(sessionId);
         pendingCompactions.delete(sessionId);
         Fam.store.batch(() => {
-          append(sessionId, { type: 'compaction', before, after, auto, summary: summarize(sessionId) });
+          append(sessionId, { type: 'compaction', before, after, limit, auto, summary: summarize(sessionId) });
           if (Fam.lib.chat.context) Fam.lib.chat.context.set(sessionId, after);
           else Fam.store.set('context.' + sessionId, { used: after, limit });
           patchSession(sessionId, { state: 'done', status: 'idle', activity: null, workingSince: null, activityLive: null });
@@ -334,8 +393,50 @@
     });
   }
 
+  const isCompactQueued = (sessionId) => heldOf(sessionId).some((q) => q.compact);
+
+  // familiar-vscode F-086: compacting never waits for the user. During a turn the request is held like any queued message.
+  function requestCompact(sessionId) {
+    const session = sessionOf(sessionId);
+    if (!session) return { ok: false, reason: 'This session no longer exists.' };
+    if (Fam.lib.chat.readOnly.kindOf(session)) return { ok: false, reason: 'This session is read-only here, so it cannot be compacted.' };
+    const info = Fam.lib.system.connectionInfo(session.computerId);
+    if (!info.writable) return { ok: false, reason: 'Needs a connection to ' + Fam.text.safe(info.name) + '.' };
+    if (pendingCompactions.has(sessionId)) return { ok: true, queued: false };
+    if (isBusy(sessionId) || holdOf(sessionId)) {
+      if (!isCompactQueued(sessionId)) Fam.store.append('ui.queue.' + sessionId, { id: Fam.id('chat09-compact'), text: '/compact', compact: true });
+      Fam.a11y.announce(COMPACT_LATER_TEXT, 'polite');
+      return { ok: true, queued: true };
+    }
+    compact(sessionId, { auto: false });
+    return { ok: true, queued: false };
+  }
+
+  const markFirst = (sessionId, from, to) => Fam.store.update(pathOf(sessionId), (list) => (list || []).map((e) => (e.send === from ? Object.assign({}, e, { send: to }) : e)));
+
+  function start(sessionId) {
+    patchSession(sessionId, { starting: true, startFailed: false, state: 'working', status: 'busy', activity: 'Starting' });
+    markFirst(sessionId, null, 'sending');
+    Fam.clock.after(START_MS, () => {
+      const failed = Fam.store.get('ui.startWillFail') === true;
+      if (failed) Fam.store.set('ui.startWillFail', false);
+      if (!failed) { patchSession(sessionId, { starting: false }); return; }
+      Fam.store.batch(() => {
+        markFirst(sessionId, 'sending', null);
+        patchSession(sessionId, { starting: false, startFailed: true, state: 'failed', status: 'idle', hasProcess: false, pid: null, activity: null });
+      });
+    });
+    Fam.clock.after(FIRST_SENT_MS, () => {
+      const session = sessionOf(sessionId);
+      if (!session || session.starting || session.startFailed) return;
+      markFirst(sessionId, 'sending', 'sent');
+      patchSession(sessionId, { activity: 'Working', hasProcess: true });
+    });
+  }
+
   function interrupt(sessionId) {
     if (!isBusy(sessionId)) return;
+    stopStream(sessionId);
     const scope = active.get(sessionId);
     if (scope) scope.cancelAll();
     active.delete(sessionId);
@@ -411,6 +512,7 @@
     const session = sessionOf(sessionId);
     if (!session) return null;
     if (session.starting) return { kind: 'starting', reason: 'Starting the session...' };
+    if (session.startFailed) return { kind: 'starting', reason: 'Could not start the session.' };
     if (Fam.model.stateOf(session) === 'waiting') return { kind: 'card', reason: 'Answer the card first.' };
     return pendingCompactions.has(sessionId) ? { kind: 'compacting', reason: 'Compacting the conversation.' } : null;
   }
@@ -429,7 +531,7 @@
 
   function isBlocked(sessionId) {
     const session = sessionOf(sessionId);
-    if (!session || Fam.model.stateOf(session) === 'working' || holdOf(sessionId)) return true;
+    if (!session || Fam.model.shownStateOf(session) === 'working' || holdOf(sessionId)) return true;
     if (Fam.lib.chat.readOnly.kindOf(session)) return true;
     const info = Fam.lib.system.connectionInfo;
     return Boolean(info) && !info(session.computerId).writable;
@@ -439,6 +541,11 @@
     flushTimers.delete(sessionId);
     const head = heldOf(sessionId)[0];
     if (!head || isBlocked(sessionId)) return;
+    if (head.compact) {
+      Fam.store.removeById('ui.queue.' + sessionId, head.id);
+      compact(sessionId, { auto: false });
+      return;
+    }
     Fam.a11y.announce('Sending a queued message.', 'polite');
     Fam.store.batch(() => { // the block leaves and the bubble arrives in one change, so nothing shows twice or flashes
       Fam.store.removeById('ui.queue.' + sessionId, head.id);
@@ -461,7 +568,7 @@
   const pumpAll = () => Object.keys(Fam.store.get('ui.queue') || {}).forEach(pump);
 
   Fam.onBoot(() => ['sessions', 'computers', 'ui.forceState', 'ui.queue'].forEach((path) => Fam.store.subscribe(path, pumpAll)));
-  Fam.bus.on('app:reset', () => { active.clear(); free.clear(); flushTimers.clear(); });
+  Fam.bus.on('app:reset', () => { active.clear(); free.clear(); flushTimers.clear(); streams.clear(); });
 
-  Fam.lib.chat.turns = { dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+  Fam.lib.chat.turns = { start, requestCompact, isCompactQueued, COMPACT_LATER_TEXT, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

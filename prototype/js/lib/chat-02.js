@@ -32,6 +32,7 @@
 
   const DRAG_MIME = 'application/x-familiar-path';
   const QUEUE_PREVIEW_CHARS = 60;
+  const CLOCK_ACTION = 'Change the cache lifetime';
   const PICKER_RESULT_CAP = 100;
   const COMPOSER_MODES = ['normal', 'working', 'readonly', 'offline'];
   const DEFAULT_MODE_ID = 'default';
@@ -283,7 +284,7 @@
     const more = footerButton(Fam.icon('kebab-vertical'), 'More composer options', 'chat02-btn--more');
     more.hidden = true;
     more.setAttribute('aria-haspopup', 'menu');
-    const clock = h('span', { class: 'chat02-clock', hidden: true });
+    const clock = h('button', { class: 'chat02-clock', type: 'button', hidden: true, aria: { haspopup: 'dialog' } });
     const modeBtn = h('button', { class: 'chat02-modebtn', type: 'button', aria: { haspopup: 'dialog' } });
     const stop = footerButton(h('span', { class: 'chat02-stopglyph', 'aria-hidden': 'true' }), 'Stop this turn', 'chat02-btn--stop');
     stop.hidden = true;
@@ -414,7 +415,7 @@
     scope.onDispose(() => sizes.disconnect());
 
     function itemBlock(item, index, total, reason) {
-      const kind = item.shell ? 'command' : 'message';
+      const kind = item.shell || item.compact ? 'command' : 'message';
       const act = (label, onClick, disabled = false) => {
         const button = Fam.ui.button({ label, variant: 'text', disabled, onClick });
         button.classList.add('chat02-queue__act');
@@ -431,14 +432,16 @@
         more.textContent = expanded.has(item.id) ? 'Show less' : 'Show more';
         fold(text, more, item.id);
       });
+      // A held compaction has no text to edit and cannot run before the turn ends: it can only be taken back.
+      const tag = item.compact ? Fam.lib.chat.turns.COMPACT_LATER_TEXT : (cfg.isOffline() ? 'Will send when connected' : 'Queued');
       const li = h('li', { class: 'chat02-queue__item', dataset: { id: item.id, shell: item.shell ? 'true' : null } },
         h('div', { class: 'chat02-queue__bubble' }, h('span', { class: 'fam-sr-only' }, 'Queued ' + kind + ' ' + (index + 1) + ' of ' + total + ': '), text, more),
-        h('span', { class: 'chat02-queue__tag' }, cfg.isOffline() ? 'Will send when connected' : 'Queued'),
+        h('span', { class: 'chat02-queue__tag' }, tag),
         h('div', { class: 'chat02-queue__actions' },
-          act('Send now', () => sendNow(item), Boolean(reason)),
-          act('Edit', () => openQueueEdit(cfg, item, () => focusAction(item.id, 'Edit'))),
+          item.compact ? null : act('Send now', () => sendNow(item), Boolean(reason)),
+          item.compact ? null : act('Edit', () => openQueueEdit(cfg, item, () => focusAction(item.id, 'Edit'))),
           act('Remove', () => { Fam.store.removeById(cfg.path, item.id); ctx.announce('Queued ' + kind + ' removed.', 'polite'); cfg.focusField(); })),
-        reason ? h('span', { class: 'chat02-queue__why' }, reason) : null);
+        reason && !item.compact ? h('span', { class: 'chat02-queue__why' }, reason) : null);
       return { li, text };
     }
 
@@ -492,6 +495,104 @@
     return { render, enqueue };
   }
 
+  /**
+   * Whether the caret stands on the first (or last) drawn line of the box, wrapped lines included (familiar-vscode F-089): the text is
+   * laid out in a copy of the box and the lines of the caret and of that end are compared. O(length) per arrow press.
+   */
+  function onEdgeLine(field, edge) {
+    const caret = field.selectionStart;
+    const beside = edge === 'first' ? field.value.slice(0, caret) : field.value.slice(caret);
+    if (beside.includes('\n')) return false;
+    if (!beside) return true;
+    const style = getComputedStyle(field);
+    const marker = () => h('span', null, '\u200b');
+    const at = marker();
+    const end = marker();
+    const copy = h('div', { class: 'chat02-measure', 'aria-hidden': 'true' },
+      edge === 'first' ? end : null, field.value.slice(0, caret), at, field.value.slice(caret), edge === 'first' ? null : end);
+    ['font', 'letterSpacing', 'lineHeight', 'paddingLeft', 'paddingRight', 'wordBreak', 'overflowWrap'].forEach((name) => { copy.style[name] = style[name]; });
+    copy.style.width = field.clientWidth + 'px';
+    field.parentElement.append(copy);
+    const same = at.offsetTop === end.offsetTop;
+    copy.remove();
+    return same;
+  }
+
+  /**
+   * Prompt recall (familiar-vscode F-089). Hardware keyboard: Up on the first line walks back through the messages sent in this chat,
+   * newest first; Down on the last line walks forward and past the newest gives the draft back. Touch: a long press on the empty box
+   * (or "Previous prompts" in "+") opens the list (SC-104). A recalled text is never sent and never stored as the draft.
+   */
+  function createRecall(cfg) {
+    const { field } = cfg;
+    let at = -1; // -1: the box holds the draft
+    let draft = '';
+    let list = [];
+    let timer = null;
+    let touch = false;
+
+    const reset = () => { at = -1; };
+
+    function show(text, caret) {
+      field.value = text;
+      field.setSelectionRange(caret === 'start' ? 0 : text.length, caret === 'start' ? 0 : text.length);
+      cfg.show();
+    }
+
+    function older() {
+      if (at < 0) { list = Fam.lib.chat.messageHistory.prompts(cfg.sessionId); draft = field.value; }
+      if (at + 1 >= list.length) return false;
+      at += 1;
+      show(list[at].text, 'start');
+      return true;
+    }
+
+    function newer() {
+      at -= 1;
+      show(at < 0 ? draft : list[at].text, 'end');
+    }
+
+    /** True when the key was used for recall. */
+    function onKey(event) {
+      const plain = !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
+      if (!plain || event.isComposing || !cfg.hardwareKeyboard() || !cfg.enabled() || field.selectionStart !== field.selectionEnd) return false;
+      let used = false;
+      if (event.key === 'ArrowUp' && onEdgeLine(field, 'first')) used = older();
+      else if (event.key === 'ArrowDown' && at >= 0 && onEdgeLine(field, 'last')) { newer(); used = true; }
+      if (used) event.preventDefault();
+      return used;
+    }
+
+    function cancelPress() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+
+    const pressable = () => !field.value && cfg.enabled();
+
+    function pick() {
+      cancelPress();
+      return cfg.choose();
+    }
+
+    function wire() {
+      // Input-gesture timer (a real press duration, as in Fam.ui.contextMenu), not simulated behaviour.
+      cfg.scope.listen(field, 'pointerdown', (event) => {
+        touch = event.pointerType === 'touch';
+        if (touch && pressable()) timer = setTimeout(() => { timer = null; cfg.choose(); }, Fam.config.longPressMs);
+      });
+      ['pointerup', 'pointermove', 'pointercancel', 'pointerleave'].forEach((type) => cfg.scope.listen(field, type, cancelPress));
+      cfg.scope.listen(field, 'contextmenu', (event) => {
+        if (!touch || !pressable()) return;
+        event.preventDefault();
+        pick();
+      });
+      cfg.scope.onDispose(cancelPress);
+    }
+
+    return { reset, onKey, pick, wire };
+  }
+
   function createComposer(ctx, container, opts) {
     const sessionId = opts.sessionId;
     const scope = Fam.createScope();
@@ -503,7 +604,7 @@
 
     const storeWorking = () => {
       const session = (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
-      return Boolean(session) && Fam.model.stateOf(session) === 'working';
+      return Boolean(session) && Fam.model.shownStateOf(session) === 'working';
     };
     const isWorking = () => state.mode === 'working' || storeWorking();
     const messageText = () => sanitize(field.value).trim();
@@ -582,6 +683,20 @@
     }
 
     const editor = createFieldEditor(field, commitField, () => (sessionOf(sessionId) || {}).cwd);
+
+    const recall = createRecall({
+      scope, field, sessionId,
+      enabled: () => !state.shell && state.mode !== 'readonly',
+      hardwareKeyboard,
+      show: () => { state.lastValue = field.value; renderContext(); syncControls(); },
+      choose: async () => {
+        if (state.picking) return; // a long press reports itself twice (the timer and the context menu)
+        const result = await pick('SC-104', root, { recall: true });
+        if (scope.disposed) return;
+        if (result && result.text) putDraft(result.text);
+        else field.focus();
+      },
+    });
 
     /** Shell state (system-16). Entering is refused where Send is refused (read-only, offline); a waiting card still lets the command be typed, not sent. */
     function enterShell() {
@@ -690,6 +805,7 @@
           { label: 'Attach photo', icon: 'file-media', onClick: openAttach },
           { label: 'Mention a file', icon: 'mention', onClick: () => (opts.onOpenMention ? opts.onOpenMention() : openPicker('@', null)) },
           { separator: true },
+          { label: 'Previous prompts', icon: 'history', disabled: state.shell, onClick: () => recall.pick() },
           { label: 'Side question', icon: 'comment', onClick: () => openSideQuestion('') },
           shellMenuItem(),
         ],
@@ -708,6 +824,7 @@
     const openAgentsSheet = () => openOverlayFrom('SC-85', view.agents);
     const openDigestSheet = () => openOverlayFrom('SC-102', view.digest);
     const openContextPopover = () => openOverlayFrom('SC-88', view.ring);
+    const openCacheLifetime = () => openOverlayFrom('SC-105', view.clock);
 
     async function openModeSheet() {
       await pick('SC-64', view.modeBtn);
@@ -820,8 +937,8 @@
         Fam.clear(view.clock);
         view.clock.append(Fam.icon(result.state === 'cold' ? 'circle-slash' : 'clockface', { size: 14 }), ...(result.state === 'cold' ? [] : [chipText('chat02-clock__text', result.minutes + 'm')]));
         view.clock.title = label;
-        view.clock.setAttribute('role', 'img');
         view.clock.setAttribute('aria-label', label);
+        view.clock.setAttribute('aria-description', CLOCK_ACTION);
       }
       layoutFooter();
     }
@@ -896,7 +1013,7 @@
 
     function openMoreMenu() {
       const labels = {
-        clock: { label: view.clock.title, icon: 'clockface', onClick: openAgentsSheet },
+        clock: { label: view.clock.title, icon: 'clockface', onClick: openCacheLifetime },
         model: { label: 'Model: ' + modelName() + ' · ' + effortName(), icon: 'hubot', onClick: openModelSheet },
         ring: { label: Fam.lib.chat.context.describe(contextInfo()), icon: 'dashboard', onClick: openContextPopover },
         digest: { label: digestMenuLabel(), icon: 'checklist', onClick: openDigestSheet },
@@ -976,6 +1093,7 @@
     /** The composed message (attachments and pictures included); the box and the chips are emptied. */
     function takeMessage() {
       const text = images().compose(sessionId, withAttachments(messageText()));
+      recall.reset();
       field.value = '';
       Fam.store.set(paths.context, []);
       commitField();
@@ -1002,6 +1120,7 @@
     // -- events
     function onInput(event) {
       if (event.isComposing) return;
+      recall.reset(); // typed over: what stands in the box is now the draft
       const before = state.lastValue;
       editor.stripControlCharacters();
       const entry = state.shell ? null : shellLib().entryFor(before, field.value, event.inputType, event.data);
@@ -1030,6 +1149,7 @@
     const isCommandShortcut = (event) => hardwareKeyboard() && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
 
     function onKeydown(event) {
+      if (recall.onKey(event)) return;
       if (state.shell && event.key === 'Backspace' && !field.value && !event.isComposing) {
         event.preventDefault();
         leaveShell();
@@ -1102,6 +1222,8 @@
       scope.listen(view.digest, 'click', openDigestSheet);
       scope.listen(view.more, 'click', openMoreMenu);
       scope.listen(view.ring, 'click', openContextPopover);
+      scope.listen(view.clock, 'click', openCacheLifetime);
+      recall.wire();
       scope.subscribe('context.' + sessionId, renderRing);
       scope.onDispose(Fam.layout.subscribe(() => { renderModeButton(); renderRing(); renderAgents(); renderDigest(); }));
       scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { field.value = value || ''; state.lastValue = field.value; syncControls(); } });

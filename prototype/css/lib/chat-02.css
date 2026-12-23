@@ -134,10 +134,13 @@
   white-space: nowrap;
 }
 .chat02-chip::after,
+.chat02-clock::after,
 .chat02-modebtn::after { content: ""; position: absolute; inset: calc(-1 * var(--chat02-hit-extend-chip)) 0; }
 .chat02-chip:hover,
+.chat02-clock:hover,
 .chat02-modebtn:hover { background: var(--fam-surface-2); }
 .chat02-chip,
+.chat02-clock,
 .chat02-modebtn { cursor: pointer; }
 .chat02-agents__word { display: none; }
 .chat02-agents[data-labeled="true"] .chat02-agents__word { display: inline; }
@@ -260,3 +263,5 @@
 .chat02-picker__row { cursor: pointer; }
 .chat02-picker__row[aria-selected="true"] { background: var(--fam-surface-2); outline: 2px solid var(--fam-focus); outline-offset: -2px; }
 
+/* Off-screen copy of the box that says on which line the caret is (prompt recall). */
+.chat02-measure { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; white-space: pre-wrap; box-sizing: border-box; }

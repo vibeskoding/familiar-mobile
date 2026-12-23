@@ -116,7 +116,7 @@
   // H-10 (VS Code fix/agents-state, 2026-12-22): Running needs a sign of life. Here that is a working session on a connected computer.
   function live(sessionId) {
     const session = sessionOf(sessionId);
-    if (!session || Fam.model.stateOf(session) !== 'working') return false;
+    if (!session || Fam.model.shownStateOf(session) !== 'working') return false;
     const system = Fam.lib.system;
     return !system || !system.connectionInfo || system.connectionInfo(session.computerId).writable !== false;
   }

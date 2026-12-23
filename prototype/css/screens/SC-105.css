@@ -1,0 +1,12 @@
+/* SC-105 Prompt cache lifetime. Every selector starts with [data-screen="SC-105"]. Tokens only. */
+[data-screen="SC-105"] .sc105 { display: flex; flex-direction: column; gap: var(--fam-space-2); padding: var(--fam-space-3); }
+[data-screen="SC-105"] .sc105-title { margin: 0; font-weight: 600; }
+[data-screen="SC-105"] .sc105-choices { display: flex; border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm); overflow: hidden; }
+[data-screen="SC-105"] .sc105-choice { display: flex; flex: 1 1 0; align-items: center; justify-content: center; gap: var(--fam-space-1); min-height: var(--fam-touch); border: 0; background: transparent; color: var(--fam-fg); font: inherit; cursor: pointer; }
+[data-screen="SC-105"] .sc105-choice + .sc105-choice { border-inline-start: 1px solid var(--fam-border); }
+[data-screen="SC-105"] .sc105-choice[aria-pressed="true"] { background: var(--fam-surface-2); font-weight: 600; }
+[data-screen="SC-105"] .sc105-choice[aria-pressed="false"] svg { visibility: hidden; }
+[data-screen="SC-105"] .sc105-choice:disabled { opacity: 0.5; cursor: default; }
+[data-screen="SC-105"] .sc105-status, [data-screen="SC-105"] .sc105-note { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+[data-screen="SC-105"] .sc105-status:empty { display: none; }
+[data-screen="SC-105"] .sc105-status[data-state="failed"] { color: var(--fam-danger); }

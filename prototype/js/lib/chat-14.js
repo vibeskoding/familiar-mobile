@@ -86,6 +86,7 @@
         rule('r7', 'deny', 'Read(./.env)', 'project'), rule('r8', 'deny', 'Bash(rm -rf:*)', 'user'), rule('r9', 'deny', 'Edit(./.github/**)', 'project'),
       ],
       sandbox: { enabled: true, writePaths: ['{project}', '/tmp', '~/.cache'], network: ['registry.npmjs.org', 'github.com', '*.atlas.internal'] },
+      additionalDirectories: ['~/work/design-tokens', '~/work/shared-config'],
       usage: { tokensToday: 1284000 },
     }),
     'c-build': () => ({
@@ -96,6 +97,7 @@
         hook('h-stop', 'Stop', '*', '~/.familiar/hook stop', 'familiar', { note: 'Update available' }), hook('h-etl', 'PostToolUse', 'Bash', './ci/log-command.sh', 'project')],
       rules: [rule('r1', 'allow', 'Bash(make test)', 'project'), rule('r2', 'ask', 'Bash(psql:*)', 'user'), rule('r3', 'deny', 'Read(./secrets/**)', 'project')],
       sandbox: { enabled: false, writePaths: ['{project}', '/tmp'], network: ['pypi.org', 'files.pythonhosted.org'] },
+      additionalDirectories: ['/srv/fixtures'],
       usage: { tokensToday: 412000 },
     }),
     'c-travel': () => ({
@@ -104,6 +106,7 @@
       hooks: [hook('h-fmt', 'PreToolUse', 'Edit|Write', 'npx prettier --check "$FILE"', 'project')],
       rules: [rule('r1', 'allow', 'Bash(npm run dev)', 'project'), rule('r2', 'deny', 'Bash(rm -rf:*)', 'user')],
       sandbox: { enabled: true, writePaths: ['{project}', '/tmp'], network: ['registry.npmjs.org'] },
+      additionalDirectories: [],
       usage: { tokensToday: 96000 },
     }),
   };

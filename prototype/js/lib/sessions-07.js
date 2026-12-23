@@ -126,7 +126,7 @@
     return fits === undefined ? candidates[candidates.length - 1] : fits;
   }
 
-  const stateRank = (s) => L.STATUS_ORDER.indexOf(Fam.model.stateOf(s));
+  const stateRank = (s) => L.STATUS_ORDER.indexOf(Fam.model.shownStateOf(s));
   const byStateThenAge = (a, b) => stateRank(a) - stateRank(b) || L.recency(b) - L.recency(a);
 
   // The deepest project of the session's computer that contains its folder (atlas-web beats work), or null. O(P).

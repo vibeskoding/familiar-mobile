@@ -118,7 +118,7 @@
   function thirdLine(s, o) {
     if (o.ask) return o.ask;
     if (o.detail) return o.detail;
-    const state = Fam.model.stateOf(s);
+    const state = Fam.model.shownStateOf(s);
     if (state === 'waiting') return askOf(s);
     return state === 'working' ? workingLine(s) : '';
   }

@@ -69,3 +69,4 @@ prefix (`.fam-srow`, `.fam-card`, `.fv-`, ...). Screens use `[data-screen="SC-nn
 | system-12 | frontend (proto/approvals) | `Fam.lib.system.planReview` (comments on a plan and the feedback message of familiar-vscode; DEC-176) |
 | sessions-19, sessions-20 | frontend (feat/report-issue) | `Fam.lib.system.redaction` (shared redaction classes plus the phone's; pure) and `Fam.lib.system.problemReport` (catalogue, local record, fingerprint, issue layout and link; SC-81). System slots were full |
 | files-19 | frontend (feat/report-issue) | `Fam.lib.files.blackout` (black out and re-encode a picture) with `css/lib/files-19.css` |
+| files-20 | frontend (feat/composer-history) | `Fam.lib.chat.messageHistory` (the messages of one chat: of, prompts, search, fold; SC-104 and prompt recall). Chat and system slots were full |

@@ -955,7 +955,7 @@
       case 'diff': return 'Diff of ' + str(entry.path);
       case 'image': return 'Image ' + (entry.name || Fam.path.basename(str(entry.path)));
       case 'system': return clip(entry.text, max);
-      case 'compaction': return 'Earlier messages were summarised';
+      case 'compaction': return compactionText(entry);
       case 'subagent': { const a = agentParts(entry); return 'Agent \u00b7 ' + a.type + ' \u00b7 ' + a.task; }
       case 'unknown': return 'Unsupported item: ' + Fam.text.truncate(str(entry.recordType || entry.rawType), UNKNOWN_TYPE_MAX_CHARS);
       case 'large': return 'Large item (' + Fam.format.bytes(entry.bytes || 0) + ')';
@@ -1024,6 +1024,7 @@
     retry() { toast('Retrying'); },
     cancelSend() { toast('Sending cancelled'); },
     renderCard() { return null; },
+    compactNow() { toast('Compacts the conversation'); },
     announce,
   };
 
@@ -1049,6 +1050,7 @@
       handlers: Object.assign({}, DEFAULT_HANDLERS, o.handlers || {}),
       state: o.state || memoryState(),
       splitDiff: Boolean(o.splitDiff),
+      focus: false,
     };
   }
 
@@ -1566,16 +1568,28 @@
       sendState(entry),
       entry.send === 'failed' ? textButton('Retry', () => env.handlers.retry(entry)) : null,
       entry.send === 'failed' ? Fam.lib.system.problemReport.entryButton('send.failed') : null,
-      entry.send === 'sending' && typeof entry.sendProgress === 'number' ? textButton('Cancel', () => env.handlers.cancelSend(entry)) : null,
-      entry.ts ? h('time', { class: 'fam-tx-time' }, timeOf(entry.ts)) : null);
-    return h('div', { class: 'fam-tx-user' }, h('div', { class: 'fam-tx-urow' }, menu, bubble), meta.childNodes.length ? meta : null);
+      entry.send === 'sending' && typeof entry.sendProgress === 'number' ? textButton('Cancel', () => env.handlers.cancelSend(entry)) : null);
+    // The time stands above the bubble (familiar-vscode F-114); what happened to the message stays below it.
+    const time = entry.ts ? h('time', { class: 'fam-tx-time fam-tx-time--above' }, timeOf(entry.ts)) : null;
+    return h('div', { class: 'fam-tx-user' }, time, h('div', { class: 'fam-tx-urow' }, menu, bubble), meta.childNodes.length ? meta : null);
+  }
+
+  // The CLI's own words when the conversation no longer fits; the row then offers the compaction that makes room.
+  const TOO_LONG = /^prompt is too long\b/i;
+
+  function errorNodes(text, env) {
+    const nodes = [Fam.icon('error'), h('span', null, Fam.text.safe(text))];
+    if (TOO_LONG.test(text)) nodes.push(textButton('Compact now', () => env.handlers.compactNow()));
+    return nodes;
   }
 
   function renderAssistant(entry, env) {
     const text = str(entry.text);
     const failed = Boolean(entry.error) || entry.type === 'error';
     const root = h('div', { class: ['fam-tx-assistant', failed ? 'fam-tx-error' : null], aria: { busy: entry.streaming ? 'true' : null } }, sr(failed ? 'Error: ' : 'Assistant: '));
-    if (failed) root.append(Fam.icon('error'), h('span', null, Fam.text.safe(text)));
+    if (failed) root.append(...errorNodes(text, env));
+    // While it is written a reply is its lines as they are; the finished one is formatted once (O(length) per step).
+    else if (entry.streaming) root.append(h('div', { class: 'fam-tx-streaming' }, Fam.text.safe(text)));
     else {
       // The decision digest (system-17/18): the fence of a main-thread reply becomes rows; the text around it stays Markdown.
       const digest = Fam.lib.system && Fam.lib.system.digestUi ? Fam.lib.system.digestUi.parts(entry, env) : null;
@@ -1587,8 +1601,23 @@
     return root;
   }
 
+  // The focus view has its own open state, so it starts with everything closed and leaves the full view as it was.
+  const viewKey = (env, key) => (env.focus ? key + ':focus' : key);
+
+  // A diff of its own in the focus view: one line that opens into the diff.
+  function renderDiffLine(entry, env) {
+    const name = Fam.path.basename(str(entry.path)) || 'a file';
+    const stat = { added: entry.added || 0, removed: entry.removed || 0 };
+    return collapsible(env, viewKey(env, entryKey(entry) + ':line'), {
+      cls: ['fam-tx-thinking-row', 'fam-tx-line'],
+      lead: [Fam.icon('edit'), h('span', { class: 'fam-tx-verb' }, 'Edited ' + Fam.text.safe(name)), statNode(stat)],
+      label: 'Edited ' + Fam.text.safe(name),
+      build: () => renderDiff(str(entry.diff), { path: entry.path, env, key: entryKey(entry) + ':diff', allowSplit: env.splitDiff, split: env.splitDiff }),
+    });
+  }
+
   function renderThinking(entry, env) {
-    return collapsible(env, entryKey(entry), {
+    return collapsible(env, viewKey(env, entryKey(entry)), {
       cls: ['fam-tx-thinking-row', 'fam-tx-line'],
       lead: [Fam.icon('lightbulb'), h('span', { class: 'fam-tx-verb' }, 'Thinking')],
       label: 'Thinking',
@@ -1716,8 +1745,8 @@
     const failed = entries.some(isFailed);
     const header = groupHeader(entries);
     const label = header.title + (header.meta ? ', ' + header.meta : '');
-    return collapsible(env, key, {
-      cls: 'fam-tx-grp', bare: true, toggleCls: 'fam-tx-grphead', forceOpen: running, title: label,
+    return collapsible(env, viewKey(env, key), {
+      cls: 'fam-tx-grp', bare: true, toggleCls: 'fam-tx-grphead', forceOpen: running && !env.focus, title: label,
       dataset: { status: running ? 'running' : (failed ? 'failed' : 'ok') },
       lead: [h('span', { class: 'fam-tx-dot fam-tx-dot-ring', dataset: { status: failed ? 'failed' : 'idle' }, 'aria-hidden': 'true' }),
         h('span', { class: 'fam-tx-gtitle' }, h('span', { class: 'fam-tx-gmain' }, header.title), statNode(header.stat), header.meta ? h('span', { class: 'fam-tx-gmeta' }, header.meta) : null)],
@@ -1858,20 +1887,22 @@
   const compactCount = (n) => (n >= K_TOKENS ? Math.round(n / K_TOKENS) + 'k' : String(n));
   const summaryLines = (summary) => (Array.isArray(summary) ? summary : splitLines(str(summary))).filter(Boolean);
 
-  // T3: "Conversation compacted \u00b7 168k \u2192 21k tokens \u00b7 auto"; a tap shows the summary. Without numbers (older
-  // seed) it keeps the plain divider text.
+  // T3, familiar-vscode F-085: "Compacted \u00b7 97% of 1M context \u00b7 14:32" ("Auto-compacted" when the CLI did it); a tap shows the tokens
+  // and the summary. A record without the numbers keeps the words it has.
+  function compactionText(entry) {
+    const usage = chat.context;
+    const share = typeof entry.before === 'number' && entry.limit > 0 ? entry.before / entry.limit : null;
+    return [entry.auto ? 'Auto-compacted' : 'Compacted',
+      share === null || !usage ? null : usage.percent(share) + '% of ' + usage.format(entry.limit) + ' context',
+      entry.ts ? timeOf(entry.ts) : null].filter(Boolean).join(' \u00b7 ');
+  }
+
   function renderCompaction(entry, env) {
     const numbers = typeof entry.before === 'number' && typeof entry.after === 'number';
-    const range = numbers ? compactCount(entry.before) + ' \u2192 ' + compactCount(entry.after) : '';
-    const auto = entry.auto ? ' \u00b7 auto' : '';
-    const text = numbers ? 'Conversation compacted \u00b7 ' + range + ' tokens' + auto : 'Earlier messages were summarised';
-    const lines = summaryLines(entry.summary);
-    // Below 840 dp the words are shortened ("Compacted \u00b7 168k \u2192 21k \u00b7 auto"); the full text stays for screen readers.
-    const words = numbers
-      ? [h('span', { class: 'fam-sr-only' }, text), h('span', { class: 'fam-tx-cmpfull', 'aria-hidden': 'true' }, text),
-        h('span', { class: 'fam-tx-cmpshort', 'aria-hidden': 'true' }, 'Compacted \u00b7 ' + range + auto)]
-      : text;
-    const lead = [Fam.icon('fold'), h('span', { class: 'fam-tx-cmptext', title: text }, words)];
+    const text = compactionText(entry);
+    const summary = summaryLines(entry.summary);
+    const lines = numbers ? [compactCount(entry.before) + ' \u2192 ' + compactCount(entry.after) + ' tokens'].concat(summary) : summary;
+    const lead = [Fam.icon('fold'), h('span', { class: 'fam-tx-cmptext', title: text }, text)];
     if (!lines.length) return staticRow('fam-tx-cmp', lead, null, undefined, true);
     return collapsible(env, entryKey(entry), {
       cls: 'fam-tx-cmp', bare: true, toggleCls: 'fam-tx-cmpbtn', lead, label: text,
@@ -1943,7 +1974,8 @@
       case 'steps': return renderStepsSummary(entry);
       case 'thinking': return renderThinking(entry, env);
       case 'tool': return renderTool(entry, env);
-      case 'diff': return renderDiff(str(entry.diff), { path: entry.path, env, key: entryKey(entry) + ':diff', allowSplit: env.splitDiff, split: env.splitDiff });
+      case 'diff': return env.focus ? renderDiffLine(entry, env)
+        : renderDiff(str(entry.diff), { path: entry.path, env, key: entryKey(entry) + ':diff', allowSplit: env.splitDiff, split: env.splitDiff });
       case 'image': return renderImage(entry, env);
       case 'system': return renderSystem(entry, env);
       case 'compaction': return renderCompaction(entry, env);
@@ -2006,7 +2038,7 @@
     let initialized = false;
     let revealing = false; // older items being shown (Show earlier): they do not fade in
     const offs = [];
-    let focusView = Boolean(Fam.store && Fam.store.get('ui.focusView'));
+    env.focus = Boolean(Fam.store && Fam.store.get('ui.focusView'));
 
     const startIndex = () => {
       const kept = firstKey === null ? -1 : items.findIndex((it) => it.key === firstKey);
@@ -2113,7 +2145,6 @@
 
     function render() {
       items = groupSteps(entries);
-      if (focusView) items = items.filter((it) => it.kind !== 'steps');
       const start = startIndex();
       firstKey = items.length ? items[start].key : null;
       reconcile(items.slice(start));
@@ -2150,6 +2181,11 @@
       },
       keys() { return Array.from(rendered.keys()); },
       itemEl(key) { const rec = rendered.get(key); return rec ? rec.li : null; },
+      // The key of the item that draws an entry, also one not on the page yet (scrollToKey draws it). O(entries).
+      keyOfEntry(entryId) {
+        const found = items.find((it) => (it.entries ? it.entries.some((e) => e.id === entryId) : it.entry.id === entryId));
+        return found ? found.key : null;
+      },
       scrollToKey(key) {
         const at = items.findIndex((it) => it.key === key);
         if (at < 0) return false;
@@ -2172,8 +2208,13 @@
       },
       // True while a turn is live: its response row stays hidden until the turn finishes.
       setLive(live) { el.dataset.live = live ? 'true' : 'false'; render(); },
-      // T-focus: hide tool groups (text, cards and the working line stay).
-      setFocusView(value) { if (focusView !== Boolean(value)) { focusView = Boolean(value); render(); } },
+      // T-focus (familiar-vscode F-112): tool calls, diffs and thoughts collapse to one-line headers; a tap opens one.
+      setFocusView(value) {
+        if (env.focus === Boolean(value)) return;
+        env.focus = Boolean(value);
+        rendered.forEach((rec) => { rec.ref = null; });
+        render();
+      },
       setSplitDiff(value) {
         if (env.splitDiff === Boolean(value)) return;
         env.splitDiff = Boolean(value);

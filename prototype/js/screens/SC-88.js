@@ -2,18 +2,23 @@
   'use strict';
   // SC-88 Context window usage (owner b07b-composer, addendum T2): a small anchored popover opened from the ring in the
   // composer footer, the composer's ⋮ menu and the Command menu. Params: sessionId, anchor.
-  // It shows the share, the tokens, one 4 px bar, the session's context window and one action, "Compact now", which is
-  // disabled with a reason while the session works or is read-only. It redraws when the store's `context.<id>` changes.
+  // It shows the share, the tokens, one 4 px bar, the session's context window and one action, "Compact now". While a turn
+  // runs or a card waits it says "Compacts when this turn ends." and queues (familiar-vscode F-086); it is off, with the reason,
+  // when the session is read-only or not connected, or when a compaction already waits. Redraws with the store.
   const h = Fam.h;
   const BAR_LABEL = 'Context window used';
 
-  /** Why "Compact now" is unavailable, or null. Working and read-only are the two states chat-09's compaction refuses. */
-  function blockedReason(sessionId) {
+  /** {off, note}: whether "Compact now" can be asked, and the line under it. */
+  function compactState(sessionId) {
     const session = (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
-    if (!session) return 'This session is not available';
+    if (!session) return { off: true, note: 'This session is not available' };
     const readOnlyKind = Fam.lib.chat.readOnly.kindOf(session);
-    if (readOnlyKind) return Fam.lib.chat.readOnly.reasonFor(readOnlyKind, session);
-    return Fam.lib.chat.turns.isBusy(sessionId) ? 'Available when the agent is idle' : null;
+    if (readOnlyKind) return { off: true, note: Fam.lib.chat.readOnly.reasonFor(readOnlyKind, session) };
+    const info = Fam.lib.system.connectionInfo(session.computerId);
+    if (!info.writable) return { off: true, note: 'Needs a connection to ' + Fam.text.safe(info.name) };
+    const turns = Fam.lib.chat.turns;
+    const later = turns.isBusy(sessionId) || Boolean(turns.holdOf(sessionId));
+    return { off: turns.isCompactQueued(sessionId), note: later || turns.isCompactQueued(sessionId) ? turns.COMPACT_LATER_TEXT : '' };
   }
 
   function render(ctx, el) {
@@ -39,21 +44,25 @@
       headline.textContent = usage.percent(info.share) + ' % of context used';
       detail.textContent = usage.format(info.used) + ' of ' + usage.format(info.limit) + ' tokens';
       note.textContent = 'Context window: ' + usage.format(info.limit) + ' tokens';
-      const blocked = blockedReason(sessionId);
-      action.disabled = Boolean(blocked);
-      reason.textContent = blocked || '';
-      reason.hidden = !blocked;
-      if (blocked) action.setAttribute('aria-describedby', reason.id);
+      const state = compactState(sessionId);
+      action.disabled = state.off;
+      reason.textContent = state.note;
+      reason.hidden = !state.note;
+      if (state.note) action.setAttribute('aria-describedby', reason.id);
       else action.removeAttribute('aria-describedby');
     }
 
     function compactNow() {
       ctx.close({ compact: true });
-      usage.compact(sessionId, { auto: false });
+      const turns = Fam.lib.chat.turns;
+      if (turns.requestCompact(sessionId).queued) Fam.ui.toast({ text: turns.COMPACT_LATER_TEXT });
     }
 
     ctx.subscribe('context.' + sessionId, draw);
     ctx.subscribe('sessions', draw);
+    ctx.subscribe('computers', draw);
+    ctx.subscribe('ui.queue.' + sessionId, draw);
+    ctx.subscribe('ui.forceState', draw);
     draw();
   }
 

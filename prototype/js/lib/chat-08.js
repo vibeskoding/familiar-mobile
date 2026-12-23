@@ -28,6 +28,10 @@
  *   overlays.capVisible(ctx, host, max)                   Shows at most `max` naturally visible children of `host`
  *                                                         (priority = DOM order); the rest get data-capped="true" and
  *                                                         a "+N" chip at the right cycles through them.
+ *   overlays.opening(ctx, {onRetry}) -> {el, set(kind)}   What stands for a chat that is not there yet (familiar-vscode F-091, F-107):
+ *                                                         'loading' | 'starting' shows nothing for 150 ms, then one 2 dp bar and one
+ *                                                         line, after 10 s the slow line; 'failed' the refusal and Retry; null nothing.
+ *                                                         Setting the same kind again keeps its clock.
  * Complexity: needsYouBar.refresh is O(pending cards) with one selector query each; the ticker is O(1) per second.
  */
 (function (Fam) {
@@ -38,6 +42,10 @@
 
   const TICK_MS = 1000;
   const REVIEW_LABEL = 'Review';
+  const OPENING_SHOW_MS = 150;
+  const OPENING_SLOW_MS = 10000;
+  const OPENING_TEXT = Object.freeze({ loading: 'Loading this session...', starting: 'Starting the session...', failed: 'Could not start the session.' });
+  const OPENING_SLOW_TEXT = 'This is taking longer than usual.';
   const ON_SCREEN_SHARE = 0.5;
   const ACTIVITY_SCREEN = 'SC-85';
   const COMPACT_PHASE = 'compacting conversation';
@@ -134,7 +142,7 @@
 
     function sync() {
       const session = sessionOf(opts.sessionId);
-      if (!session || Fam.model.stateOf(session) !== 'working') { stop(); return; }
+      if (!session || Fam.model.shownStateOf(session) !== 'working') { stop(); return; }
       if (session.workingSince) since = session.workingSince;
       else if (since === null) since = session.lastActivity || Fam.clock.now();
       const snap = snapshot(opts.sessionId);
@@ -335,7 +343,40 @@
     apply();
   }
 
+  function opening(ctx, opts) {
+    const bar = h('div', { class: 'chat08-opening__bar', role: 'progressbar', aria: { label: 'Loading chat' } });
+    const text = h('p', { class: 'chat08-opening__text', role: 'status' });
+    const slow = h('p', { class: 'chat08-opening__slow', role: 'status' });
+    const retry = Fam.ui.button({ label: 'Retry', variant: 'tonal', onClick: () => opts.onRetry() });
+    const el = h('div', { class: 'chat08-opening', hidden: true }, bar, text, slow, retry);
+    let current = null;
+    let timers = [];
+
+    function paint(kind) {
+      const failed = kind === 'failed';
+      el.hidden = false;
+      el.dataset.kind = kind;
+      bar.hidden = failed;
+      retry.hidden = !failed;
+      text.textContent = OPENING_TEXT[kind];
+    }
+
+    function set(kind) {
+      if (kind === current) return;
+      current = kind;
+      timers.forEach((timer) => timer.cancel());
+      timers = [];
+      el.hidden = true;
+      slow.textContent = '';
+      if (kind === 'failed') paint(kind);
+      else if (kind) timers = [ctx.after(OPENING_SHOW_MS, () => paint(kind)), ctx.after(OPENING_SLOW_MS, () => { slow.textContent = OPENING_SLOW_TEXT; })];
+    }
+
+    return { el, set };
+  }
+
   Fam.lib.chat.overlays = {
+    opening,
     activityRow, scrollButtons, needsYouBar, cardSlot, capVisible, floatInsets, band,
     activitySnapshot: snapshot, openActivity, toolLine, toolIcon, childrenOf, isFailed,
   };

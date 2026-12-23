@@ -16,6 +16,10 @@
   const say = (text, tone) => Fam.lib.system.snackbar.show({ text, tone });
   const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
 
+  // Held messages of the sessions about to go: they are never sent.
+  const queuedOf = (sessions) => sessions.reduce((total, s) => total + (Fam.store.get('ui.queue.' + s.id) || []).filter((q) => !q.compact).length, 0);
+  const queuedText = (count) => (count ? count + ' queued ' + (count === 1 ? 'message' : 'messages') + ' will be discarded.' : '');
+
   function planList(session) {
     return h('ul', { class: 'sc56-plan', 'aria-label': 'Moves to the trash: ' + titleOf(session) },
       A().deletionPlan(session.id).map((item) => h('li', { class: 'sc56-item' },
@@ -61,7 +65,17 @@
         Promise.resolve().then(() => ctx.close(false));
       }
 
+      // The queue may be sent or grow while the question is open.
+      let queueLine = null;
+      let asked = [];
+      function syncQueueLine() {
+        if (!queueLine) return;
+        queueLine.textContent = queuedText(queuedOf(asked));
+        queueLine.hidden = !queueLine.textContent;
+      }
+
       function reset() {
+        queueLine = null;
         Fam.clear(ctx.body);
         Fam.clear(ctx.dock);
       }
@@ -132,16 +146,21 @@
         const stopping = deletable.filter((s) => A().deleteStopsFirst(s.id));
         ctx.setTitle(single ? (stopping.length ? 'Stop and delete permanently?' : 'Delete permanently?') : 'Delete ' + Fam.format.count(deletable.length, 'session') + '?');
         reset();
+        asked = deletable;
+        const queued = h('p', { class: 'sc56-queued' });
         ctx.body.append(h('div', { class: 'sc56-body' },
           single ? h('p', { class: 'sc56-name' }, '"' + titleOf(deletable[0]) + '"') : null,
           held.length ? h('p', { class: 'sc56-skip' }, held.length + ' skipped (' + holdReasons(held) + ').') : null,
           stopping.length ? h('p', { class: 'sc56-stop' }, stopNote(stopping, single)) : null,
+          queued,
           h('p', { class: 'sc56-lead' }, 'Moves to the trash on the computer, into ' + A().trashFolder() + ' with manifest.json:'),
           single ? planList(deletable[0]) : groupPlans(deletable),
           h('p', { class: 'sc56-note' }, NOTE)));
         ctx.dock.append(h('div', { class: 'sc56-actions' },
           Fam.ui.button({ label: 'Cancel', variant: 'text', autofocus: true, onClick: () => ctx.close(false) }),
           Fam.ui.button({ label: buttonLabel(single, stopping.length > 0), variant: 'danger', onClick: () => start(deletable, held) })));
+        queueLine = queued;
+        syncQueueLine();
       }
 
       function refresh() {
@@ -153,6 +172,7 @@
         notice(sessions.length === 1 ? A().deleteRefusal(sessions[0].id) : 'Nothing deleted · skipped ' + held.length + ' (' + holdReasons(held) + ')', 'warning');
       }
 
+      ctx.subscribe('ui.queue', syncQueueLine);
       refresh();
     },
   });

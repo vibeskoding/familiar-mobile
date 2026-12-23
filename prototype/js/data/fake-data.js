@@ -310,7 +310,7 @@
   ];
 
   const seed = {
-    app: { onboarded: true, locked: false, appLock: true, lockAfterMin: 5, notificationsAllowed: true, installPermission: false, backgroundPolicy: 'whileRunning', enterSends: true, lockScreenDetails: false, language: 'en' },
+    app: { onboarded: true, locked: false, appLock: true, lockAfterMin: 5, notificationsAllowed: true, installPermission: false, backgroundPolicy: 'whileRunning', enterSends: true, streamReplies: true, lockScreenDetails: false, language: 'en' },
     workspace: { folders: [] },
     models: [{ id: 'opus', label: 'Opus 5.5' }, { id: 'sonnet', label: 'Sonnet 5.5' }, { id: 'haiku', label: 'Haiku 5.5' }],
     efforts: ['Low', 'Medium', 'High', 'Extra high'],

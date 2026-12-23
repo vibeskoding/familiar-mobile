@@ -22,7 +22,7 @@
     ['SC-17', 'Session: Files', 'pane', 'files', 'session/:sessionId/files'],
     ['SC-18', 'Read-only banner and how to continue', 'sheet', 'chat', null],
     ['SC-19', 'Session menu', 'sheet', 'sessions', null],
-    ['SC-20', 'Move to folder: confirm and progress', 'sheet', 'sessions', null],
+    ['SC-20', 'Change directory: confirm and progress', 'sheet', 'sessions', null],
     ['SC-21', '@file picker', 'sheet', 'chat', null],
     ['SC-22', 'Commands', 'sheet', 'chat', null],
     ['SC-23', 'Model picker', 'sheet', 'chat', null],
@@ -106,13 +106,16 @@
     ['SC-101', 'Code theme', 'sheet', 'system', null],
     ['SC-102', 'Decisions', 'sheet', 'chat', null],
     ['SC-103', 'Code viewer', 'overlay', 'files', null],
+    ['SC-104', 'Chat history', 'sheet', 'chat', null],
+    ['SC-105', 'Prompt cache lifetime', 'sheet', 'chat', null],
+    ['SC-106', 'Manage directory', 'sheet', 'sessions', null],
   ];
   Fam.catalog = Object.freeze(ROWS.map((r) => Object.freeze({
     id: r[0], title: r[1], kind: r[2], module: r[3], route: r[4],
   })));
   Fam.catalogById = Object.freeze(Object.fromEntries(Fam.catalog.map((c) => [c.id, c])));
   Fam.SCREEN_ID_FIRST = 1;
-  Fam.SCREEN_ID_LAST = 103;
+  Fam.SCREEN_ID_LAST = 106;
   Fam.LIB_MODULES = Object.freeze(['sessions', 'chat', 'files', 'system']);
   Fam.LIB_SLOTS = 20;
   Fam.screenIds = function screenIds() {

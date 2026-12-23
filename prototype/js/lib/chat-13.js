@@ -13,7 +13,6 @@
   //   percent(share) -> whole percent; format(tokens) -> "124k" or "1M"; describe(info) -> "Context 62 % used"
   //   ring(info) -> {el, update(info)}         the 16 px SVG pie (DEC-167): a 2 px ring and a translucent wedge clockwise from 12 o'clock, at every
   //                                            level; colour = tone; styled in chat-13.css
-  //   compact(sessionId, {auto}) -> Promise    runs chat-09's compaction turn (turns.compact)
   const SVG_NS = 'http://www.w3.org/2000/svg';
   Fam.lib.chat = Fam.lib.chat || {};
 
@@ -113,10 +112,5 @@
     return { el, update };
   }
 
-  /** Runs chat-09's compaction turn. Resolves {ok: true, before, after} or {ok: false, reason: 'working' | 'read-only' | 'missing' | 'stopped'}. */
-  function compact(sessionId, opts) {
-    return Fam.lib.chat.turns.compact(sessionId, opts);
-  }
-
-  Fam.lib.chat.context = { get, set, thresholds: THRESHOLDS, toneOf, pieShare, percent, format, describe, ring, compact, LIMIT: CONTEXT_LIMIT };
+  Fam.lib.chat.context = { get, set, thresholds: THRESHOLDS, toneOf, pieShare, percent, format, describe, ring, LIMIT: CONTEXT_LIMIT };
 }(window.Fam = window.Fam || {}));

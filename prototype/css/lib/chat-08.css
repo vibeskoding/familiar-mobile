@@ -56,3 +56,14 @@
 .chat08-activity__frozen { color: var(--fam-fg-muted); font-size: var(--fam-text-md); }
 /* One separator before "· N agents": no row gap, the text carries its own "· " and a 4 px start margin like the other separators. */
 .chat08-activity__working .fam-tx-working { padding-inline-end: 0; }
+
+/* A chat that is loading or starting: one 2 px bar and one line. */
+.chat08-opening { display: flex; flex-direction: column; align-items: center; gap: var(--fam-space-2); padding: 0 var(--fam-pad) var(--fam-space-3); text-align: center; }
+.chat08-opening[hidden], .chat08-opening__bar[hidden], .chat08-opening .fam-btn[hidden] { display: none; }
+.chat08-opening__bar { align-self: stretch; height: 2px; margin-inline: calc(-1 * var(--fam-pad)); background: linear-gradient(90deg, transparent, var(--fam-accent), transparent) no-repeat; background-size: 40% 100%; animation: chat08-slide 1.2s linear infinite; }
+.chat08-opening__text, .chat08-opening__slow { margin: 0; color: var(--fam-fg-muted); }
+.chat08-opening__slow:empty { display: none; }
+.chat08-opening[data-kind="failed"] .chat08-opening__text { color: var(--fam-danger); }
+@keyframes chat08-slide { from { background-position: -70% 0; } to { background-position: 170% 0; } }
+[data-reduced-motion="true"] .chat08-opening__bar { animation: none; background-position: 50% 0; }
+@media (prefers-reduced-motion: reduce) { .chat08-opening__bar { animation: none; background-position: 50% 0; } }

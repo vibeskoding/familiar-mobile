@@ -34,11 +34,6 @@
     { name: '/lint-fix', source: 'project', text: 'Run the linter and fix what it can' },
     { name: '/release-notes', source: 'skill', text: 'Draft release notes from recent commits' },
   ];
-  const REFUSAL = {
-    working: 'Wait for the agent to finish, then compact.',
-    'read-only': 'This session is read-only here, so it cannot be compacted.',
-  };
-  const DEFAULT_REFUSAL = 'Could not compact the conversation.';
 
   const lib = () => Fam.lib.chat;
   const agentConfig = () => lib().agentConfig || {};
@@ -137,12 +132,11 @@
       if (result.ok && result.text) Fam.bus.emit('chat:composer:insert', { sessionId, text: result.text });
     };
 
-    env.compact = async () => {
+    env.compact = () => {
       const turns = lib().turns;
       env.done();
-      if (!turns || !turns.compact) { toast('Compacting is not available yet'); return; }
-      const result = await turns.compact(sessionId, { auto: false });
-      if (result && result.ok === false) toast(REFUSAL[result.reason] || DEFAULT_REFUSAL);
+      const result = turns.requestCompact(sessionId);
+      if (!result.ok || result.queued) toast(result.ok ? turns.COMPACT_LATER_TEXT : result.reason);
     };
 
     env.clear = async () => {
@@ -236,7 +230,7 @@
 
   function sessionItems(env) {
     const busy = isBusy(env.sessionId);
-    const compactHint = busy ? REFUSAL.working : contextHint(env.sessionId);
+    const compactHint = busy ? lib().turns.COMPACT_LATER_TEXT : contextHint(env.sessionId);
     return [
       { section: 'Session', icon: 'comment-discussion' },
       { label: 'Rewind', icon: 'history', hint: 'Code and conversation', next: true, onClick: () => env.showRewind() },
@@ -247,7 +241,7 @@
       shellRow(env),
       { label: 'Agents', icon: AGENT_ICON, hint: agentsHint(env.sessionId), keywords: 'subagents background tasks', next: true, onClick: () => env.openOver('SC-85', {}) },
       { label: 'Workflow runs', icon: 'merge', hint: workflowsHint(workflowRuns(env.sessionId)), keywords: 'workflow multi-agent', next: true, onClick: () => openWorkflowRuns(env) },
-      { label: 'Compact conversation', icon: 'fold', hint: compactHint, disabled: busy, onClick: env.compact },
+      { label: 'Compact conversation', icon: 'fold', hint: compactHint, onClick: env.compact },
       { label: 'Clear and start fresh', icon: 'clear-all', hint: 'Starts a new context', disabled: busy, onClick: env.clear },
     ];
   }
@@ -304,7 +298,7 @@
     ].concat(sessionItems(env), modelItems(env), customizeItems(env), [
       { section: 'Settings', icon: 'gear' },
       { label: 'App settings', icon: 'settings-gear', next: true, onClick: env.settings },
-      switchRow(env, { icon: 'eye', label: 'Focus view', hint: 'Hide tool calls', get: () => Fam.store.get('ui.focusView') === true, set: env.setFocusView }),
+      switchRow(env, { icon: 'eye', label: 'Focus view', hint: 'Collapse tool calls', get: () => Fam.store.get('ui.focusView') === true, set: env.setFocusView }),
       { section: 'Account', icon: 'account' },
       { label: 'Usage', icon: 'graph', hint: summary.usage || 'Tokens used on this computer', next: true, onClick: () => env.openOver('SC-96', {}) },
       accountNote(env),

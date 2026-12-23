@@ -377,29 +377,29 @@ module.exports = [
     ['assert', 'after the answer no glyph is printed', (Fam) => !/[\u2714\u2716\u2713\u2717]/.test(document.querySelector('#fam-app').innerText) || 'glyph found']]),
 
   // ---------------------------------------------------------------- OF8: Add folder and Move in the more menu
-  C('OF8-1', A, 'Owner feedback 2026-12-22 #8: the more menu has Add folder... (enabled on a live session) and the two Move items; Move to current project only where it applies', [], ['SC-15', 'SC-12'], OF, [
-    chat('Add rate limiter'), ['tap', '=More actions'], V('Add folder…'), V('Move to current project'), V('Move to folder…'),
-    ['assert', 'all three are enabled and in the order Details, Add folder, Move to current project, Move to folder, Session actions', (Fam) => {
-      const names = Array.from(document.querySelectorAll('[role=menu] [role=menuitem]')).map((b) => b.innerText.trim().replace(/\s+/g, ' ')); const i = names.indexOf('Details');
-      const dis = Array.from(document.querySelectorAll('[role=menu] [role=menuitem]')).filter((b) => /Add folder|Move to/.test(b.innerText) && b.disabled).length;
-      return (names.slice(i, i + 5).join('|') === 'Details|Add folder…|Move to current project|Move to folder…|Session actions…' && dis === 0) || names.join('|') + ' disabled ' + dis;
+  C('OF8-1', A, 'Owner feedback 2026-12-22 #8: the more menu has Add directory... (enabled on a live session) and the two Move items; Move to current project only where it applies', [], ['SC-15', 'SC-12'], OF, [
+    chat('Add rate limiter'), ['tap', '=More actions'], V('Add directory…'), V('Move to current project'), V('Change directory…'),
+    ['assert', 'all three are enabled and in the order Move to current project, Change directory, Add directory, with no submenu', (Fam) => {
+      const names = Array.from(document.querySelectorAll('[role=menu] [role=menuitem]')).map((b) => b.innerText.trim().replace(/\s+/g, ' ')); const i = names.indexOf('Move to current project');
+      const dis = Array.from(document.querySelectorAll('[role=menu] [role=menuitem]')).filter((b) => /Add directory|Move to|Change directory/.test(b.innerText) && b.disabled).length;
+      return (names.slice(i, i + 3).join('|') === 'Move to current project|Change directory…|Add directory…' && !names.includes('Session actions…') && dis === 0) || names.join('|') + ' disabled ' + dis;
     }],
-    ['press', 'Escape'], chat('Fix flaky login test'), ['tap', '=More actions'], V('Add folder…'), ['notsee', 'Move to current project'],
-    ['assert', 'a working session: Move to folder is disabled with its reason, Add folder is enabled', (Fam, a, X) => { const m = X.find('Move to folder…'); const f = X.find('Add folder…'); return (!!m && m.disabled && /working/i.test(m.title) && !!f && !f.disabled) || 'move ' + (m && m.disabled) + ' add ' + (f && f.disabled); }]]),
-  C('OF8-2', A, 'Owner feedback 2026-12-22 #8: Add folder is disabled with its reason when the session is not live here (not running, open in VS Code) or the computer is offline', [], ['SC-15', 'SC-12'], OF, [
+    ['press', 'Escape'], chat('Fix flaky login test'), ['tap', '=More actions'], V('Add directory…'), ['notsee', 'Move to current project'],
+    ['assert', 'a working session: Change directory is disabled with its reason, Add directory is enabled', (Fam, a, X) => { const m = X.find('Change directory…'); const f = X.find('Add directory…'); return (!!m && m.disabled && /working/i.test(m.title) && !!f && !f.disabled) || 'move ' + (m && m.disabled) + ' add ' + (f && f.disabled); }]]),
+  C('OF8-2', A, 'Owner feedback 2026-12-22 #8: Add directory is disabled with its reason when the session is not live here (not running, open in VS Code) or the computer is offline', [], ['SC-15', 'SC-12'], OF, [
     chat('Try new router (fork)'), ['tap', '=More actions'],
-    ['assert', 'not running: disabled, reason on the row', (Fam, a, X) => { const f = X.find('Add folder…'); return (!!f && f.disabled && /Continue the session first/.test(f.title)) || (f && f.title); }],
+    ['assert', 'not running: disabled, reason on the row', (Fam, a, X) => { const f = X.find('Add directory…'); return (!!f && f.disabled && /Continue the session first/.test(f.title)) || (f && f.title); }],
     ['press', 'Escape'], chat('Explore caching'), ['tap', '=More actions'],
-    ['assert', 'open in VS Code: disabled, read-only reason', (Fam, a, X) => { const f = X.find('Add folder…'); return (!!f && f.disabled && /Read-only here/.test(f.title)) || (f && f.title); }],
+    ['assert', 'open in VS Code: disabled, read-only reason', (Fam, a, X) => { const f = X.find('Add directory…'); return (!!f && f.disabled && /Read-only here/.test(f.title)) || (f && f.title); }],
     ['press', 'Escape'], chat('Update README badges'), ['do', 'go offline', (Fam) => { Fam.store.set('ui.forceState', 'offline'); }], ['tap', '=More actions'],
-    ['assert', 'offline: disabled, the connection reason', (Fam, a, X) => { const f = X.find('Add folder…'); return (!!f && f.disabled && /connect/i.test(f.title)) || (f && f.title); }],
+    ['assert', 'offline: disabled, the connection reason', (Fam, a, X) => { const f = X.find('Add directory…'); return (!!f && f.disabled && /connect/i.test(f.title)) || (f && f.title); }],
     ['assert', 'the lib refuses while offline', (Fam) => Fam.lib.sessions.folders.availability('s05').ok === false || 'allowed offline']]),
-  C('OF8-3', A, 'Owner feedback 2026-12-22 #8: Add folder: picker "Add a folder to this session" starts at the session folder (already part: off), a folder inside is added straight away, the transcript records it, Details and the subtitle list it; settings and the session row are untouched', [], ['SC-12', 'SC-15'], OF, [
+  C('OF8-3', A, 'Owner feedback 2026-12-22 #8: Add directory: picker "Add a directory to this session" starts at the session folder (already part: off), a folder inside is added straight away, the transcript records it, Details and the subtitle list it; settings and the session row are untouched', [], ['SC-12', 'SC-15'], OF, [
     chat('Update README badges'),
     ['do', 'remember settings and session row', (Fam) => { window.__before = JSON.stringify([Fam.store.get('settings'), Fam.store.get('sessions').find((s) => s.id === 's05')]); }],
-    ['tap', '=More actions'], ['tap', 'Add folder…'], ['see', 'Add a folder to this session'], ['see', 'Already part of this session'],
-    ['assert', 'the button is off for the session folder', (Fam, a, X) => { const b = X.find('=Add folder'); return (!!b && b.disabled) || 'enabled'; }],
-    ['tap', 'assets'], ['see', 'For this session only. Nothing is saved to settings.'], ['tap', '=Add folder'], ['see', 'Adding…'], ['adv', 1400], ['see', 'Added assets for this session'],
+    ['tap', '=More actions'], ['tap', 'Add directory…'], ['see', 'Add a directory to this session'], ['see', 'Already part of this session'],
+    ['assert', 'the button is off for the session folder', (Fam, a, X) => { const b = X.find('=Add directory'); return (!!b && b.disabled) || 'enabled'; }],
+    ['tap', 'assets'], ['see', 'For this session only. Nothing is saved to settings.'], ['tap', '=Add directory'], ['see', 'Adding…'], ['adv', 1400], ['see', 'Added assets for this session'],
     ['assert', 'back in the chat, the transcript recorded the folder and nothing else changed', (Fam) => {
       const rec = Fam.store.get('transcripts.s05').filter((e) => e.kind === 'folder-added');
       return (rec.length === 1 && rec[0].path === '/home/dev/work/atlas-web/assets' && window.__before === JSON.stringify([Fam.store.get('settings'), Fam.store.get('sessions').find((s) => s.id === 's05')])) || JSON.stringify(rec);
@@ -408,15 +408,15 @@ module.exports = [
     ['assert', 'Details lists the folders, cwd first', (Fam) => { const li = Array.from(document.querySelectorAll('.chat05-folders li')).map((e) => e.innerText.trim()); return (li.length === 2 && li[0] === '/home/dev/work/atlas-web' && /assets/.test(li[1])) || JSON.stringify(li); }],
     ['assert', 'the same folder cannot be added twice', (Fam) => Fam.lib.sessions.folders.check('s05', '/home/dev/work/atlas-web/assets') === Fam.lib.sessions.folders.REASON.already || 'allowed twice']]),
   C('OF8-4', A, 'Owner feedback 2026-12-22 #8: a folder outside the session folder triggers the CLI prompt, answered "Yes, for this session" only; a refusal shows its reason and adds nothing; the root and an added folder are refused', [], ['SC-12'], 'N', [
-    chat('Update README badges'), ['tap', '=More actions'], ['tap', 'Add folder…'], ['tap', 'work'],
-    ['assert', 'the parent folder is selectable', (Fam, a, X) => { const b = X.find('=Add folder'); return (!!b && !b.disabled) || 'disabled'; }],
-    ['tap', '=Add folder'], ['see', 'answering the folder prompt with \u201CYes, for this session\u201D'], ['adv', 1400], ['see', 'Added work for this session'],
-    chat('Update README badges'), ['tap', '=More actions'], ['tap', 'Add folder…'], ['tap', 'bin'], ['tap', '=Add folder'],
+    chat('Update README badges'), ['tap', '=More actions'], ['tap', 'Add directory…'], ['tap', 'work'],
+    ['assert', 'the parent folder is selectable', (Fam, a, X) => { const b = X.find('=Add directory'); return (!!b && !b.disabled) || 'disabled'; }],
+    ['tap', '=Add directory'], ['see', 'answering the folder prompt with \u201CYes, for this session\u201D'], ['adv', 1400], ['see', 'Added work for this session'],
+    chat('Update README badges'), ['tap', '=More actions'], ['tap', 'Add directory…'], ['tap', 'bin'], ['tap', '=Add directory'],
     ['do', 'the session refuses', (Fam) => { Fam.store.set('ui.forceState', 'error'); }], ['adv', 1400],
-    ['see', 'The session did not accept this folder. Try again.'],
+    ['see', 'The session did not accept this directory. Try again.'],
     ['assert', 'only the first folder was recorded', (Fam) => Fam.store.get('transcripts.s05').filter((e) => e.kind === 'folder-added').length === 1 || 'a refused folder was recorded'],
     ['assert', 'the root and an added folder are refused by the check, another folder is allowed', (Fam) => { const f = Fam.lib.sessions.folders; return (f.check('s05', '/') === f.REASON.root && f.check('s05', '/home/dev/work/atlas-web') === f.REASON.already && f.check('s05', '/home/dev/other') === '') || 'check mismatch'; }]]),
-  C('OF8-5', A, 'Owner feedback 2026-12-22 #8: Move to folder... in the more menu opens the same flow as the list (the folder picker in move mode); Move to current project is offered only outside the current project', [], ['SC-12', 'SC-20'], 'N', [
-    chat('Update README badges'), ['tap', '=More actions'], ['tap', 'Move to folder…'], ['see', 'Move to folder'], V('=Move here'), ['press', 'Escape'],
+  C('OF8-5', A, 'Owner feedback 2026-12-22 #8: Change directory... in the more menu opens the same flow as the list (the folder picker in move mode); Move to current project is offered only outside the current project', [], ['SC-12', 'SC-20'], 'N', [
+    chat('Update README badges'), ['tap', '=More actions'], ['tap', 'Change directory…'], ['see', 'Change directory'], V('=Move here'), ['press', 'Escape'],
     chat('Add rate limiter'), ['tap', '=More actions'], ['tap', 'Move to current project'], ['see', 'From ~/work/atlas-api to ~/work/atlas-web.'], ['press', 'Escape']]),
 ];

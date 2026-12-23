@@ -383,9 +383,6 @@ Source: `.cache/20261222_parity3/sweep.md` (H-03, H-04, H-05, H-07, H-14, H-16),
 |---|---|---|---|---|
 | R-23 | Streaming preview per row (spike `streaming.md`) | L | No decision on the VS Code side either; needs a terminal emulator per attached session | Defer until VS Code decides (H-17) |
 | F-084 | Auto-compact: on "Prompt is too long" the host sends `/compact` once and re-queues the failed message | M | A host action that sends text on the user's behalf; the rule that every prompt comes from a person (DEC-45) needs the owner's reading first; the reference behaviour has no capture | Owner question, then a state row on the existing compaction machine |
-| F-085 | The compaction divider reads "Compacted . 97% of 1M context . 14:32" | S | Mobile already shows "168k → 21k tokens" (more detail); adding percent and time needs the record fields (`preTokens` share) confirmed | Add with the corpus area of TE-196 |
-| F-087 | Chat history: search the messages of this chat, jump to one, highlight the words | M to L | The index is built on the host (shared function) and the phone needs its own gesture and screen; no mobile design exists | Tech lead: corpus function; designer: one entry point in the session ⋮ menu |
-| F-089 | Prompt recall (Up and Down walk this chat's sent prompts) | S | A hardware-keyboard gesture exists on VS Code; the touch form (a long press on Send? a history sheet?) is a design choice for the owner | Owner picks the gesture; the data is the same as F-087 |
 | N-02 | Slash-command bubble in monospace, weight 600 | S | Rule not yet recorded in DEC-148's type table; the injected record of a slash command is now one system line (US-189) | Confirm with the designer whether a typed `/model x` bubble changes |
 
 The remaining sweep rows are closed by batch A, intentional (INT) or "plan only" (stories exist, nothing to build here).
@@ -493,3 +490,38 @@ Reference: `docs/report-format.md`, `src/core/report.js`, `redact.js` and `repor
 | Mobile features `connection`, `files`, `terminal`, `notifications`, `updates` are not in the shared feature list | Adding a value is a change in both repos | familiar-vscode adds them to `docs/report-format.md` |
 | `.github/ISSUE_TEMPLATE/bug_report.yml` does not exist in familiar-mobile | Outside the prototype; without it GitHub ignores the field parameters | TE-210, before the first release with the entry |
 | Share through `ACTION_SEND` to the GitHub app | Unverified on a device | SPK-57 |
+
+## 20. Parity batches B4 and B6 (2026-12-23): composer, history and menu; states and sync
+
+Reference: familiar-vscode `release/2.0.0` at `b66b6540` (F-046, F-084..F-087, F-089..F-091, F-101, F-102, F-107, F-108, F-112,
+F-114..F-116, F-119, F-130, F-150, F-151). Checks: `BC-*` in `tools/acceptance/checks/composer.js`; `tools/model-check.js`
+(82 `stateOf` conformance cases).
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-183 | "Chat history" lists this chat; search over both sides, case and accents aside; click scrolls and flashes | The same, a sheet; paged by 50, no cap; also the first chat item of the ⋮ | SPEC SC-104, US-214 |
+| P-184 | Up and Down walk sent prompts, the draft returns | The same with a hardware keyboard; touch: long press on the empty box or "Previous prompts" | SPEC SC-15, US-215 |
+| P-185 | Session menu labels; Manage Directory dialog; Add Directory refuses invisible characters | One flat menu in chat and list; "Manage directory" dialog; the same refusal | SPEC SC-19, SC-106, US-216 |
+| P-186 | Focus view collapses tool calls and thoughts; time above your message; ">" lines are quotes; Quote leaves no blank line | The same | SPEC SC-15, US-217 |
+| P-187 | Divider "Compacted . 97% of 1M context . 14:32"; Compact now queues during a turn; "Prompt is too long" offers it | The same, the tokens and the summary under the divider | SPEC SC-15, SC-88, US-218 |
+| P-188 | Cache lifetime popover writes `promptCacheTtl` | The same two-part control from the clock | SPEC SC-105, US-219 |
+| P-189 | One calm loading state; a new session takes messages; failed start keeps them | 150 ms, bar and line, 10 s line, Retry | SPEC SC-15, US-220 |
+| P-190 | Continue here takes over the Claude Code panel | Confirm, then the tab closes; where it cannot, the steps sheet. In the app blocked on SPK-58 | SPEC SC-18, US-221 |
+| P-191 | Replies line by line, setting on | The same, at most 40 drawings per reply. Source in the app: SPK-59 | SPEC SC-15, US-222 |
+| P-192 | Delete names queued messages; viewers close; restore reopens; "Ungrouped" only with a group | The same | SPEC SC-15, SC-56, US-223 |
+
+| Id | familiar-vscode | Mobile difference | Why |
+|---|---|---|---|
+| D-44 | History button next to the header's other buttons at every width | From 600 dp; on a phone it is in the ⋮ | No header room (D-31) |
+| D-45 | Menu items only for the session on screen | The phone's own actions (Move to current project, groups, Archive, Stop, Kill, End session) stand in the same flat menu | The list and the chat share one menu |
+| D-46 | A held message can be released by a failed compaction and matched to a joined record by the host | Planned as host rules (US-224), not simulated | The prototype has no transcript writer |
+
+### 20.1 Kept open
+
+| Item | Why | Next step |
+|---|---|---|
+| F-084 auto-compact and re-queue on "Prompt is too long" | It sends on the user's behalf (DEC-45) | Owner question; the row already offers "Compact now" |
+| Long press on the empty box takes the system "Paste" menu from that box | The design names long press; paste still works once a character is typed, and from the keyboard's clipboard | Designer: keep, or recall only from "+" |
+| A terminal attach: US-159.2 says "Continue here" attaches beside it | Needs SPK-50; the sheet shows today | With US-159 |
+| F-095, F-098, F-125 and the sub-agent part of F-119 | Host rules, nothing to show in a prototype | US-224, US-225 |
+| Writing `promptCacheTtl` | A new write to a user settings file | TE-214 with a security review (RK-37) |

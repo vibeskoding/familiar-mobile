@@ -4,9 +4,9 @@ const A = 'chat';
 const chat = (t) => ['go', '#/session/{' + t + '}/chat'];
 const bio = (tap) => [['see', "/Confirm it.s you/"], ['tap', tap || 'Fingerprint sensor'], ['adv', 700], ['adv', 500]];
 const OK = () => bio();
-// Compact app bar: ⋮ is "More"; the session menu is its last item, and End session… sits inside it.
+// Compact app bar: ⋮ is "More"; the session's actions, End session… among them, are items of it.
 const more = ['tap', 'More'];
-const sessionActions = [['tap', 'More'], ['tap', 'Session actions']];
+const sessionActions = [['tap', 'More']];
 // The transcript renders the newest 80 items; reveal older ones until a text is in the DOM (self-contained: runs in the page).
 const EARLIER = (text) => ['do', 'load earlier items until "' + text + '" is rendered', (Fam, a, X) => { for (let i = 0; i < 40 && !X.sees(a); i += 1) { const b = X.find('earlier items'); if (!b) break; b.click(); } }, text];
 // The composer is a text area; its text is value or innerText.
@@ -48,7 +48,7 @@ module.exports = [
     ['assert', 'the elapsed time changed', (Fam, a, X) => { const w = document.querySelector('#fam-app .fam-tx-working'); return (!!w && w.textContent !== window.__w) || 'unchanged: ' + (w && w.textContent); }],
     ['see', '/vitest/']]),
   C('C-024-1', A, 'Compaction divider, subagent chip, unknown item, large item', ['US-024', 'US-020'], ['SC-15'], 'P', [
-    chat('Long investigation'), EARLIER('Large item (1.2 MiB)'), ['scrollto', 'Large item (1.2 MiB)'], EARLIER('Ran an agent'), ['notsee', 'Unsupported item'], ['notsee', 'telemetry_note'], ['scrollto', 'Ran an agent'], ['tap', 'Ran an agent'], ['assert', 'the subagent row shows its name and 7 steps or tools', (Fam, a, X) => (/Subagent/.test(X.text()) && /7 (steps|tools)/.test(X.text())) || 'no Subagent / 7 tools row'], EARLIER('Earlier messages were summarised'), ['scrollto', 'Earlier messages were summarised']]),
+    chat('Long investigation'), EARLIER('Large item (1.2 MiB)'), ['scrollto', 'Large item (1.2 MiB)'], EARLIER('Ran an agent'), ['notsee', 'Unsupported item'], ['notsee', 'telemetry_note'], ['scrollto', 'Ran an agent'], ['tap', 'Ran an agent'], ['assert', 'the subagent row shows its name and 7 steps or tools', (Fam, a, X) => (/Subagent/.test(X.text()) && /7 (steps|tools)/.test(X.text())) || 'no Subagent / 7 tools row'], EARLIER('Compacted \u00b7'), ['scrollto', 'Compacted \u00b7']]),
   C('C-027-1', A, 'Send: Sending then Sent; on-screen Enter is a newline', ['US-027'], ['SC-15'], 'CORE', [
     chat('Sketch onboarding copy'), ['type', 'field:Message', 'Draft the empty state'], ['tap', 'Send'], ['see', 'Sending'], ['adv', 500], ['see', 'Sent'], ['see', 'Draft the empty state']]),
   C('C-027-2', A, 'Hardware Enter sends, Shift+Enter is a newline', ['US-027', 'US-126'], ['SC-15'], 'P', [
@@ -180,9 +180,10 @@ module.exports = [
   C('C-043-1', A, 'Trust a new folder in the Terminal, then return to chat', ['US-043', 'US-099'], ['SC-13', 'SC-16', 'SC-15'], 'N', [
     ['go', '#/project/p-kite/new'], ['type', 'field:What should it work on?', 'Review the flags'], ['tap', '=Start session'], ['see', 'The computer asks whether you trust'], ['tap', 'Open Terminal'], ['adv', 1500],
     ['see', 'Do you trust the files in this folder?'], ['press', '1'], ['press', 'Enter'], ['see', 'Folder trusted']]),
-  C('C-049-1', A, 'Session open in VS Code is read-only with the how-to sheet', ['US-049'], ['SC-18', 'SC-15'], 'CORE', [
+  C('C-049-1', A, 'Session open in VS Code is read-only; Continue here asks first, and offline shows the how-to sheet', ['US-049'], ['SC-18', 'SC-15'], 'CORE', [
     chat('Explore caching'), ['see', '/Read-only . open in Visual Studio Code on Studio desktop/'], ['assert', 'the composer slot is one read-only line: no text field and no Send', (Fam, a, X) => (!X.find('field:Message') && !X.find('=Send')) || 'composer still shown'],
-    ['tap', 'Continue here'], ['see', 'close the chat tab'], ['tap', 'Got it'], ['notsee', 'Got it']]),
+    ['tap', 'Continue here'], ['see', 'The tab on Studio desktop closes.'], ['tap', 'Cancel'], ['see', '/Read-only . open in Visual Studio Code/'],
+    ['do', 'the computer goes offline', (Fam) => Fam.store.set('ui.forceState', 'offline')], ['tap', 'Continue here'], ['see', 'close the chat tab'], ['tap', 'Got it'], ['notsee', 'Got it']]),
   C('C-050-1', A, 'Session attached in a terminal elsewhere stays read-only', ['US-050'], ['SC-18'], 'P', [
     chat('Nightly ETL watch'), ['see', '/Read-only . attached in Terminal on Build box/'], ['see', 'Continue here'], ['assert', 'no composer while attached elsewhere', (Fam, a, X) => !X.find('field:Message') || 'composer shown']]),
   C('C-051-1', A, 'Continue a saved session: Resumed banner is dismissible', ['US-051'], ['SC-15'], 'P', [
@@ -274,14 +275,14 @@ module.exports = [
     ['assert', 'the Command menu is open', (Fam, a, X) => { const m = X.modalRoot(); return (!!m && /Command menu/i.test(m.getAttribute('aria-label') || '')) || 'not open'; }]]),
   C('C-145-1', A, 'T2: the context ring names its share per session and opens a popover with Compact now', ['US-024', 'US-145'], ['SC-15', 'SC-88'], 'N', [
     chat('Fix flaky login test'), V('Context 62 % used'), ['tap', 'Context 62 % used'], ['see', '62 % of context used'], ['see', '620k of 1M tokens'], ['see', 'Context window: 1M tokens'], ['notsee', 'Auto-compacts'], V('Compact now'),
-    ['assert', 'Compact now is disabled while the agent is working', (Fam, a, X) => { const b = X.find('=Compact now'); return (!!b && (b.disabled || b.getAttribute('aria-disabled') === 'true')) || 'enabled while working'; }],
+    ['see', 'Compacts when this turn ends.'],
     ['go', '#/session/{Workspace-wide lint}/chat'], V('Context 88 % used'), ['go', '#/session/{Update README badges}/chat'], V('Context 31 % used')]),
-  C('C-145-2', A, 'T3: Compact now on an idle session shows the working line with the verb "Compacting conversation" (cannot be queued behind)', ['US-024', 'US-145'], ['SC-15', 'SC-88'], 'N', [
+  C('C-145-2', A, 'T3: Compact now on an idle session runs at once and shows the working line with the verb "Compacting conversation"', ['US-024', 'US-145'], ['SC-15', 'SC-88'], 'N', [
     chat('Update README badges'), ['tap', 'Commands'], ['tap', 'Compact conversation'],
     ['assert', 'the working line verb is "Compacting conversation…" with elapsed time', (Fam, a, X) => { const w = document.querySelector('#fam-app .fam-tx-working'); return (!!w && /^Compacting conversation…/.test(X.norm(w.innerText))) || (w ? X.norm(w.innerText) : 'no working line'); }]]),
-  C('C-145-3', A, 'T3: when compaction ends the transcript gets "Conversation compacted · Nk → Nk tokens" and the ring falls', ['US-024', 'US-145'], ['SC-15', 'SC-88'], 'N', [
+  C('C-145-3', A, 'T3: when compaction ends the transcript gets "Compacted · N% of 1M context · HH:MM", its tokens under it, and the ring falls', ['US-024', 'US-145'], ['SC-15', 'SC-88'], 'N', [
     chat('Update README badges'), ['tap', 'Commands'], ['tap', 'Compact conversation'], ['adv', 8000],
-    ['see', '/Conversation compacted . \\d+k . \\d+k tokens/'],
+    ['see', '/Compacted . \\d+% of 1M context . \\d\\d:\\d\\d/'], ['tap', '/Compacted . \\d+%/'], ['see', '/\\d+k . \\d+k tokens/'],
     ['assert', 'the ring dropped below its old 31 %', (Fam, a, X) => { const r = X.find('/^Context \\d+ % used$/'); const m = r && /(\d+) %/.exec(r.getAttribute('aria-label')); return (!!m && Number(m[1]) < 31) || (r ? r.getAttribute('aria-label') : 'no ring'); }]]),
   C('C-146-1', A, 'T4: from 600 dp every footer item shows and there is no composer overflow; on a phone the overflow lists the rest with live values', ['US-129'], ['SC-15'], 'N', [
     chat('Fix flaky login test'), V('Commands'), V('Context'), V('Mode:'), V('Stop this turn'),

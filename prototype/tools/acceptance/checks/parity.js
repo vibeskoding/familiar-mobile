@@ -26,7 +26,7 @@ module.exports = [
   C('P-cmd-moveHere-hidden', A, 'familiar.moveHere hidden for a session inside the project', ['US-099'], ['SC-19'], 'P', [
     INBOX, lp('Fix flaky login test'), ['see', 'Copy title'], ['notsee', 'Move to current project']]),
   C('P-cmd-moveToFolder', A, 'familiar.moveToFolder: Move to folder... picks a folder then confirms', ['US-099'], ['SC-19', 'SC-12', 'SC-20'], 'N', [
-    INBOX, lp('CLI flags review'), ['tap', 'Move to folder'], ['see', 'Move to folder'], ['type', 'Filter this folder', 'atlas-web'], ['tap', 'atlas-web'], ['tap', 'Move here'], ['see', 'It will be stopped first']]),
+    INBOX, lp('CLI flags review'), ['tap', 'Change directory'], ['see', 'Change directory'], ['type', 'Filter this folder', 'atlas-web'], ['tap', 'atlas-web'], ['tap', 'Move here'], ['see', 'It will be stopped first']]),
   C('P-cmd-attach', A, 'familiar.attach: Open in Terminal', ['US-041'], ['SC-19', 'SC-16'], 'N', [
     INBOX, lp('Fix flaky login test'), ['tap', 'Open in Terminal'], ['adv', 1500], ['see', 'Terminal'], ['see', 'esc to interrupt']]),
   C('P-cmd-rename', A, 'familiar.rename: Rename session', ['US-093'], ['SC-19', 'SC-54'], 'N', [
@@ -62,18 +62,18 @@ module.exports = [
   C('P-cmd-kill-focus', A, 'familiar.kill: confirm focuses Cancel, not the destructive button', ['US-098'], ['SC-58'], 'P', [
     INBOX, lp('Fix flaky login test'), ['tap', 'Kill'], ['focus', 'Cancel']]),
   C('P-cmd-respawn', A, 'familiar.respawn: Restart on current version', ['US-098'], ['SC-19'], 'P', [
-    INBOX, lp('Fix flaky login test'), ['tap', 'Restart on current version'], ['see', 'Restarted on version 2.4.1']]),
+    INBOX, lp('Fix flaky login test'), ['tap', '=Restart'], ['see', 'Restarted on version 2.4.1']]),
   C('P-cmd-remove', A, 'familiar.remove: Remove from Background with a Restore snackbar', ['US-097'], ['SC-55'], 'N', [
-    INBOX, lp('Bump dependencies'), ['tap', 'Remove from Background'], ['see', 'Removed "Bump dependencies"'], ['see', 'Restore'], ['tap', 'Restore'], ['see', 'Bump dependencies']]),
+    INBOX, lp('Bump dependencies'), ['tap', 'Dismiss background'], ['see', 'Removed "Bump dependencies"'], ['see', 'Restore'], ['tap', 'Restore'], ['see', 'Bump dependencies']]),
   C('P-cmd-remove-disabled', A, 'familiar.remove: disabled with a reason for working and worktree sessions', ['US-097'], ['SC-19', 'SC-55'], 'P', [
-    INBOX, lp('Fix flaky login test'), ['assert', 'Remove from Background is disabled for a working session',
-      (Fam, a, A) => { const e = A.find('Remove from Background'); return e && (e.disabled || e.getAttribute('aria-disabled') === 'true') ? true : 'not disabled'; }], ['see', 'Stop it first']]),
+    INBOX, lp('Fix flaky login test'), ['assert', 'Dismiss background is disabled for a working session',
+      (Fam, a, A) => { const e = A.find('Dismiss background'); return e && (e.disabled || e.getAttribute('aria-disabled') === 'true') ? true : 'not disabled'; }], ['see', 'Stop it first']]),
   C('P-cmd-remove-worktree', A, 'familiar.remove: disabled for a session with its own worktree', ['US-097'], ['SC-19'], 'P', [
     INBOX, lp('Split auth module'), ['see', 'It has its own worktree'], ]),
   C('P-cmd-deletePermanently', A, 'familiar.deletePermanently: plan then Delete moves to trash', ['US-098'], ['SC-56'], 'N', [
-    INBOX, lp('Sketch onboarding copy'), ['tap', 'Delete permanently'], ['see', 'Delete permanently?'], ['see', '"Sketch onboarding copy"'], ['see', 'Nothing is erased'], ['tap', '=Delete'], ['adv', 1200], ['see', 'Deleted']]),
+    INBOX, lp('Sketch onboarding copy'), ['tap', 'Delete session'], ['see', 'Delete permanently?'], ['see', '"Sketch onboarding copy"'], ['see', 'Nothing is erased'], ['tap', '=Delete'], ['adv', 1200], ['see', 'Deleted']]),
   C('P-cmd-deletePermanently-refuse', A, 'P-133: Delete permanently on a running session offers one step, Stop and Delete, with the plan; Cancel is focused', ['US-098'], ['SC-56', 'SC-58'], 'P', [
-    INBOX, lp('Fix flaky login test'), ['tap', 'Delete permanently'], ['see', 'Stop and delete permanently?'], ['see', '"Fix flaky login test"'], V('Stop and Delete'), ['focus', 'Cancel']]),
+    INBOX, lp('Fix flaky login test'), ['tap', 'Delete session'], ['see', 'Stop and delete permanently?'], ['see', '"Fix flaky login test"'], V('Stop and Delete'), ['focus', 'Cancel']]),
   C('P-cmd-restoreDeleted', A, 'familiar.restoreDeleted: Restore deleted session from trash; corrupt manifest disabled', ['US-098'], ['SC-57'], 'N', [
     INBOX, ...VIEW, ['tap', 'Restore deleted session'], ['see', 'Scratch: regex tester'], ['see', 'Old prototype'], ['see', 'Manifest unreadable'],
     ['tap', 'Scratch: regex tester'], ['tap', '=Restore'], ['adv', 1200], ['see', 'Restored']]),
@@ -86,10 +86,10 @@ module.exports = [
     INBOX, lp('Fix flaky login test'), ['tap', 'Show recent output'], ['adv', 800], V('Copy'), V('Open in Terminal')]),
   C('P-cmd-logs-hidden', A, 'familiar.logs: not offered for a saved session', ['US-097'], ['SC-19'], 'P', [
     INBOX, lp('Sketch onboarding copy'), ['see', 'Copy title'], ['notsee', 'Show recent output']]),
-  C('P-cmd-copyId', A, 'familiar.copyId: Copy session id', ['US-019'], ['SC-19'], 'P', [INBOX, lp('Fix flaky login test'), ['tap', 'Copy session id'], ['see', 'Copied']]),
+  C('P-cmd-copyId', A, 'familiar.copyId: Copy session id', ['US-019'], ['SC-19'], 'P', [INBOX, lp('Fix flaky login test'), ['tap', 'Copy session ID'], ['see', 'Copied']]),
   C('P-cmd-copyTitle', A, 'familiar.copyTitle: Copy title', ['US-019'], ['SC-19'], 'P', [INBOX, lp('Fix flaky login test'), ['tap', 'Copy title'], ['see', 'Copied']]),
   C('P-cmd-copyPath', A, 'familiar.copyPath: Copy folder (sensitive, cleared after 60 s)', ['US-019', 'US-072'], ['SC-19', 'SC-59'], 'P', [
-    INBOX, lp('Fix flaky login test'), ['tap', 'Copy folder'], ['see', 'Copied']]),
+    INBOX, lp('Fix flaky login test'), ['tap', 'Copy directory'], ['see', 'Copied']]),
   C('P-cmd-openAgentView', A, 'familiar.openAgentView: Open agent view in Terminal', ['US-041'], ['SC-49', 'SC-16'], 'P', [
     INBOX, ['tap', 'More actions for Working'], ['tap', 'Open agent view in Terminal'], ['see', 'Terminal']]),
   C('P-cmd-openSettings', A, 'familiar.openSettings: Settings from Computers overflow', ['US-078'], ['SC-37', 'SC-39'], 'N', [
@@ -123,15 +123,15 @@ module.exports = [
   C('P-cmd-group-unarchive', A, 'familiar.group.unarchive: Unarchive all in the Archived section menu', ['US-094'], ['SC-59', 'SC-50'], 'P', [
     INBOX, ...SECTION('Archived', 'Unarchive all sessions'), ['see', '/Unarchived \\d+ session/']]),
   C('P-cmd-group-remove', A, 'familiar.group.remove: Remove all from Background, one Restore', ['US-097'], ['SC-59', 'SC-55'], 'P', [
-    INBOX, ...SECTION('Recent', 'Remove all from Background'), ['see', 'Restore']]),
+    INBOX, ...SECTION('Recent', 'Dismiss all background'), ['see', 'Restore']]),
   C('P-cmd-group-removeArchived', A, 'familiar.group.removeArchived: Remove all from Archived', ['US-094'], ['SC-59', 'SC-55'], 'P', [
-    INBOX, ...SECTION('Archived', 'Remove all from Archived'), ['see', 'Restore']]),
+    INBOX, ...SECTION('Archived', 'Dismiss all archived'), ['see', 'Restore']]),
   C('P-cmd-group-delete', A, 'familiar.group.delete: Delete all sessions shows the plan, Cancel focused', ['US-098'], ['SC-59', 'SC-56'], 'P', [
     INBOX, ...SECTION('Recent', 'Delete all sessions'), ['see', '/Delete \\d+ sessions?\\?/'], ['focus', 'Cancel']]),
   C('P-cmd-group-moveHere', A, 'familiar.group.moveHere: Move all to current project', ['US-099'], ['SC-59', 'SC-20'], 'P', [
     INBOX, ...SECTION('Recent', 'Move all to current project'), ['see', '/Move \\d+ sessions?/'], ['tap', '=Move'], ['adv', 4000], ['see', '/Moved \\d+/']]),
   C('P-cmd-group-moveToFolder', A, 'familiar.group.moveToFolder: Move all to folder opens the folder picker', ['US-099'], ['SC-59', 'SC-12', 'SC-20'], 'P', [
-    INBOX, ...SECTION('Recent', 'Move all to folder'), ['see', 'Move to folder']]),
+    INBOX, ...SECTION('Recent', 'Change directory of all'), ['see', 'Change directory']]),
   C('P-view-projects', A, 'View Projects: folder tree with In Visual Studio Code node first', ['US-044'], ['SC-10', 'SC-11'], 'N', [
     ['go', '#/project/p-atlas-web'], ['see', 'In Visual Studio Code'], ['see', 'Explore caching'], ['see', 'docs'], ['see', 'Docs sweep'],
     ['assert', 'the In Visual Studio Code node precedes the other sessions', (Fam, a, A) => { const t = document.querySelector('[data-screen="SC-11"]').innerText; return t.indexOf('In Visual Studio Code') < t.indexOf('Fix flaky login test') || 'order'; }]]),
@@ -190,15 +190,15 @@ module.exports = [
   C('P-beh-oneRow', A, 'One row per conversation: Details shows hidden older jobs', ['US-017'], ['SC-19'], 'P', [
     INBOX, lp('Fix flaky login test'), ['tap', 'Details'], ['see', 'In Familiar for Visual Studio Code']]),
   C('P-beh-removeUseCancels', A, 'Remove from Background: using the session cancels the removal', ['US-097'], ['SC-55'], 'P', [
-    INBOX, lp('Bump dependencies'), ['tap', 'Remove from Background'], ['go', '#/search?q=Bump'], ['tap', 'row:Bump dependencies'], ['see', 'Removal cancelled: you used this session']]),
+    INBOX, lp('Bump dependencies'), ['tap', 'Dismiss background'], ['go', '#/search?q=Bump'], ['tap', 'row:Bump dependencies'], ['see', 'Removal cancelled: you used this session']]),
   C('P-beh-removeBoundary', A, 'Remove from Background: Restore works at 59 s and is gone at 61 s', ['US-097'], ['SC-55'], 'P', [
-    INBOX, lp('Bump dependencies'), ['tap', 'Remove from Background'], ['adv', 59000], ['see', 'Restore'], ['adv', 2000], ['notsee', 'Restore'], ['notsee', 'Bump dependencies']]),
+    INBOX, lp('Bump dependencies'), ['tap', 'Dismiss background'], ['adv', 59000], ['see', 'Restore'], ['adv', 2000], ['notsee', 'Restore'], ['notsee', 'Bump dependencies']]),
   C('P-beh-move-workingRefused', A, 'Move: a working session is refused, a VS Code session is refused', ['US-099'], ['SC-20'], 'P', [
-    INBOX, lp('Fix flaky login test'), ['assert', 'Move to folder is disabled for a working session', (Fam, a, X) => { const e = X.find('Move to folder'); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true') || 'not disabled or missing'; }]]),
+    INBOX, lp('Fix flaky login test'), ['assert', 'Change directory is disabled for a working session', (Fam, a, X) => { const e = X.find('Change directory'); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true') || 'not disabled or missing'; }]]),
   C('P-beh-archive-unarchive-ungrouped', A, 'Unarchive returns a session to Ungrouped', ['US-094'], ['SC-50'], 'P', [
     ARCH, lp('Logo experiments'), ['tap', '=Unarchive'], ['adv', 500], ['see', 'Logo experiments']]),
   C('P-130-archivedMenu', A, 'P-130: archived row menu has Unarchive, Move to folder, Rename, Delete permanently, Copy title, Copy folder', ['US-094', 'US-098'], ['SC-19'], 'P', [
-    INBOX, ['tap', 'Archived'], lp('Logo experiments'), V('=Unarchive'), V('Move to folder'), V('Rename'), V('Delete permanently'), V('Copy title'), V('Copy folder')]),
+    INBOX, ['tap', 'Archived'], lp('Logo experiments'), V('=Unarchive'), V('Change directory'), V('Rename session'), V('Delete session'), V('Copy title'), V('Copy directory')]),
   C('P-131-sectionMenu', A, 'P-131: section menus end with Kill all then Delete all (destructive last); Archived has Delete all', ['US-098'], ['SC-59'], 'P', [
     INBOX, ['tap', 'More actions for Working'],
     model('Stop all, Kill all and Delete all are present and Delete all is last', (Fam, a, A) => { const t = Array.from(document.querySelectorAll('[role=menuitem]')).filter(A.isVisible).map((e) => (e.getAttribute('aria-label') || e.innerText).trim()); const k = t.findIndex((x) => /^kill all/i.test(x)); const d = t.findIndex((x) => /^delete all/i.test(x)); return (t.some((x) => /^stop all/i.test(x)) && k >= 0 && d === t.length - 1 && k < d) || t.join(' | '); })]),
@@ -206,7 +206,7 @@ module.exports = [
     INBOX,
     model('Fam.icons.forAction', (Fam) => { const m = { 'Stop': 'debug-stop', 'Stop all sessions': 'debug-stop', 'Kill': 'circle-slash', 'Kill all sessions': 'circle-slash', 'Delete': 'trash', 'Delete all sessions': 'trash', 'Delete permanently': 'trash' }; const bad = Object.keys(m).filter((k) => Fam.icons.forAction(k) !== m[k]); return bad.length ? bad.map((k) => k + ' => ' + Fam.icons.forAction(k)).join('; ') : true; }),
     lp('Fix flaky login test'),
-    model('the Stop, Kill and Delete menu items each carry an svg icon', (Fam, a, A) => { const f = (re) => Array.from(document.querySelectorAll('[role=menuitem]')).filter(A.isVisible).find((e) => re.test((e.getAttribute('aria-label') || e.innerText).trim())); return ['^Stop$', '^Kill', '^Delete permanently'].every((r) => { const e = f(new RegExp(r)); return e && e.querySelector('svg'); }) || 'a menu item has no icon'; })]),
+    model('the Stop, Kill and Delete menu items each carry an svg icon', (Fam, a, A) => { const f = (re) => Array.from(document.querySelectorAll('[role=menuitem]')).filter(A.isVisible).find((e) => re.test((e.getAttribute('aria-label') || e.innerText).trim())); return ['^Stop$', '^Kill', '^Delete session'].every((r) => { const e = f(new RegExp(r)); return e && e.querySelector('svg'); }) || 'a menu item has no icon'; })]),
   C('P-134-deleteAll', A, 'P-134: Delete all sessions of a section says how many are stopped first and offers one Stop and Delete all', ['US-098'], ['SC-56'], 'P', [
     INBOX, ...SECTION('Working', 'Delete all sessions'), ['see', '/stopped first/'], V('Stop and Delete all'), ['focus', 'Cancel']]),
   C('P-137-brand', A, 'P-137: the app mark is present and copy names Familiar for Visual Studio Code in full', ['US-017'], ['SC-09'], 'P', [
