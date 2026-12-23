@@ -502,7 +502,13 @@ builds and a hardware-held key are proven (SR-47, SR-48).
 Structured local log ring (JSON lines, UTC, correlation ids per connection, channel and event), host hook log (1 MB
 ring), on-device usage counters (PM-35), `ApplicationExitInfo` reasons, and a user-initiated "Export diagnostics" zip
 (≤ 2 MB, delivered through "Save a copy") with versions, probe results and the last 1,000 redacted lines: no prompt
-text, file content or tool input; paths hashed; host names as aliases; token shapes masked; no logcat in release builds.
+text, file content or tool input; paths removed; host names as aliases; token shapes masked; no logcat in release builds.
+
+Problem record (US-210, DEC-178): a second, smaller store for "Report a problem", holding catalogue codes, counts and
+times only (40 entries, 7 days). Never recorded: chat or prompt text, tool input or output, file names or contents,
+paths, session titles, computer labels, host names or addresses, user names, keys, fingerprints, passphrases, tokens,
+push endpoints, pairing codes, Wi-Fi or device names, exception messages (class names only) and URLs. The report is
+built on the phone and leaves it only through a link, the clipboard or a file the user chooses.
 
 ## 12. NFR budget: the only budget table in the plan
 

@@ -1,6 +1,6 @@
 # Familiar for Mobile: milestones
 
-- Owner: `plan-tl` (tech lead; dates computed by `tools/sizes.py`, story placement from `plan-pm`). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-177; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan. This file replaces `03-mvp.md`.
+- Owner: `plan-tl` (tech lead; dates computed by `tools/sizes.py`, story placement from `plan-pm`). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-181; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan. This file replaces `03-mvp.md`.
 - The HTML prototype is **done** (GitHub PR #2, branch `prototype/v1`; DEC-100). It is the UX source of truth for every
   screen below; no milestone schedules prototype work. Where a SPEC milestone tag differs from this file, this file wins.
 - Epic IDs come from `04-epics.md` (plan-tl); story IDs from `05-stories.md`; DEC and OB IDs from
@@ -27,9 +27,9 @@ flowchart LR
 | Milestone | Outcome | Epics (build order in `04-epics.md`) | Stories |
 |---|---|---|---|
 | M0 | Foundation and spikes: the risky parts are proven; the harness and gates exist | E-01, E-02, E-19 + M0 gate spikes | TE only |
-| M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 81 |
+| M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 82 |
 | M2 (alias MVP) | Work on files and large screens: edit, HTML, CSV, changes, organisation, several computers, adaptive panes and fold postures, and parity with Familiar for Visual Studio Code 2.0 | E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 101 |
-| M3 | Public Android beta | E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 18 |
+| M3 | Public Android beta | E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 21 |
 | M4 | iOS | E-34 | 1 (epic-level) |
 | Later | After M4, unordered until scheduled | E-32, E-33, E-35, E-40, E-41 | 8 |
 
@@ -70,7 +70,7 @@ Rule (reproducible with `python3 -I docs/plan/tools/sizes.py`, by plan-tl):
 - **Anchor as a sanity bound only.** The owner plus agents shipped `familiar-vscode` 0.1.0 → 0.1.4 on 2026-12-19 in a
   16 h span with commits in 9 distinct clock hours (git log, checked 2026-12-21). It is one sample, on a known stack and
   without device or security work, so it is not converted to T (`04-epics.md` §2). Holding M1 on 2027-01-29 needs
-  T ≈ 6.8.
+  T ≈ 6.9.
 - **Risk:** 2027 Indonesian public holidays and collective leave are not counted. They can add about 1-2 weeks after
   February. Owner: plan-pm. Check against the published 2027 government holiday decree by M0 exit, then add the days
   as calendar adds.
@@ -78,9 +78,9 @@ Rule (reproducible with `python3 -I docs/plan/tools/sizes.py`, by plan-tl):
 | Milestone | Cumulative ideal days (low / mid / high) | Fast date | **Forecast** | Slow date | Earlier proposal |
 |---|---|---|---|---|---|
 | M0 | 27.5 / 41.05 / 53.75 | 2027-01-19 | **2027-02-09** | 2027-03-09 | 2027-01-08 |
-| M1 | 105.75 / 170.25 / 232.5 | 2027-04-05 | **2027-07-06** | 2027-11-17 | 2027-01-29 |
-| M2 (alias MVP) | 166 / 273.2 / 376.25 | 2027-06-01 | **2027-10-29** | 2028-06-06 | 2027-02-26 |
-| M3 | 182 / 299.05 / 411.5 | 2027-06-23 | **2027-12-06** | 2028-08-02 | 2027-03-26 |
+| M1 | 106.25 / 171.25 / 234 | 2027-04-05 | **2027-07-06** | 2027-11-18 | 2027-01-29 |
+| M2 (alias MVP) | 166.5 / 274.2 / 377.75 | 2027-06-01 | **2027-11-01** | 2028-06-08 | 2027-02-26 |
+| M3 | 185.25 / 304.55 / 419.25 | 2027-06-25 | **2027-12-13** | 2028-08-14 | 2027-03-26 |
 | M4 | E-34 top-down only | not dated | not dated (after DEC-20, DEC-62, OB-11) | — | — |
 
 Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (2027-02-09), M1 2027-06-25 → 2027-07-02
@@ -99,7 +99,7 @@ Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (20
 choice is the owner's (OB-01, deferred to M0 exit):
 - **A** Keep the scope, plan with the forecast column, and commit dates at M0 exit with the measured T.
 - **B** A thin M1 (E-03..E-10, E-13, E-16). It fails owner requirements 3 and 5 and principle P2 at M1.
-- **C** Keep M1 on 2027-01-29 (wd 27). That needs T ≈ 6.8 (170.25 ÷ (27 − 2)). Not credible.
+- **C** Keep M1 on 2027-01-29 (wd 27). That needs T ≈ 6.9 (171.25 ÷ (27 − 2)). Not credible.
 
 **Recommendation: A**, plus the "first dogfood build" checkpoint when E-03..E-09 pass. Daily use then starts early, and T
 gets its second measurement there.
@@ -267,7 +267,7 @@ Exit: X1-X6, and all eight owner requirements are traced to accepted stories (`0
 
 | Part | Content |
 |---|---|
-| Scope in | Attachments (US-103); full-text transcript search (US-104); Indonesian and the a11y audit (US-105, 106); beta package, bug report, single updater, guided setup (US-107-110); macOS and Windows hosts where their checks pass (US-111, 112); Android 17 local-network permission (US-113); PDF, media, notebooks, zoom (US-114-117); Mermaid diagrams (US-154, proposed: after SPK-52 and the owner's risk call OB-22); compliance and OSS governance (E-28: licences, NOTICE, privacy notice, trademark guard, clean-room route record) |
+| Scope in | Attachments (US-103); full-text transcript search (US-104); Indonesian and the a11y audit (US-105, 106); beta package, problem reports (US-108, US-211-213), single updater, guided setup (US-107-110); macOS and Windows hosts where their checks pass (US-111, 112); Android 17 local-network permission (US-113); PDF, media, notebooks, zoom (US-114-117); Mermaid diagrams (US-154, proposed: after SPK-52 and the owner's risk call OB-22); compliance and OSS governance (E-28: licences, NOTICE, privacy notice, trademark guard, clean-room route record) |
 | Scope out | iOS (M4); Later items (§10) |
 | Owner and external inputs | Developer verification account and package registration (deferred owner item OB-10, SPK-32); counsel answers L-01, L-02, L-03, L-05, L-06, L-07 and L-09 (OB-07) |
 
@@ -278,7 +278,7 @@ Exit: X1-X6, and all eight owner requirements are traced to accepted stories (`0
 | 3.1 | Developer verification status of both package names | Android Developer Console status | Registered |
 | 3.2 | 3 external testers, each with a fresh computer that has Tailscale and Claude Code, unaided (R6) | Moderator timer; on-device timestamps | 3 of 3 reach a first prompt in 15 min or less |
 | 3.3 | Device language Indonesian; run the M1 steps 1.3-1.11 | Screenshots | 0 untranslated strings; 0 clipped strings |
-| 3.4 | Report a bug | The GitHub draft body | Redacted, with no canary present |
+| 3.4 | Report a problem after a failed send, with a canary in the prompt and a host name in the note | The preview and the GitHub draft | Redacted, with no canary present; the failed send is preselected; nothing is posted until I submit |
 | 3.5 | Install the beta package next to stable | Launcher; both apps' About screens | Both installed; separate data |
 | 3.6 | The host OS list | README support table | Each listed OS passed its US-111 or US-112 steps |
 | 3.7 | Only if OB-22 chose Mermaid in M3: `demo-files/docs/architecture.md` with a valid diagram, an invalid one, a 250-node one and a hostile one (script in a label, a remote image); `tcpdump` on the hotspot | Screen; capture summary | The valid diagram draws and Source shows its text; the invalid one shows Source with a one-line error; the 250-node one waits for "Show preview"; the hostile one executes nothing and 0 requests leave the phone (US-154; DEC-143) |

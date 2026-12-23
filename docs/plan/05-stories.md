@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-177; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-181; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -1739,7 +1739,8 @@ Out of scope: the prefilled GitHub issue (US-108, M3).
 - US-081.1 Given Export diagnostics, then a zip is saved through Save a copy. It holds app and computer versions, probe
   results, the connection health log and the last 1,000 log lines, and stays within NFR-O1.
 - US-081.2 Given a canary prompt, file text, token shapes (`ghp_…`, UUIDs, runs of 24 or more token characters) and host
-  names, then none appears in the zip, and host names become aliases (QA-30).
+  names, then none appears in the zip, and host names become aliases (QA-30). Push tokens and key fingerprints are hidden
+  by the rules of US-212.2.
 - CAC: A11Y, LOG.
 
 ### US-082 Clear cached data
@@ -1751,6 +1752,16 @@ Out of scope: deleting profiles (US-009).
 - US-082.2 Given the cache caps of `02-architecture.md` §8, then the oldest entries are evicted first: one byte over a cap
   evicts the oldest entry, and at the cap nothing is evicted (limit).
 - CAC: A11Y.
+
+### US-210 Record problems on the phone
+M1 | M | VS Code parity `feat/report-issue` (`docs/report-format.md`), DEC-178..DEC-181, SEC-38 | SR-31, SR-30 | US-081, TE-207, TE-208 | U, I
+As the owner, I want the app to remember what went wrong as codes only, so that a later report can name it without carrying my work.
+Out of scope: any screen (US-108, US-211..US-213); crash SDKs and any upload (DEC-33).
+- US-210.1 Given a catalogued problem (message not delivered or unconfirmed, start failed, transcript unreadable or still loading, card not sent, side question failed, diagram failed, connection lost, host key changed, tap without effect, app closed), then one entry holds code, state, error code, count, first and last time and the last 8 catalogued actions; the recorder API takes catalogue values only and has no `String` parameter (U).
+- US-210.2 Given the same code, state and error within 60 s, then it is not counted again; at most 40 entries and 7 days (technical bound of a log that fills by itself; TP at the limit, TN one past it) (U).
+- US-210.3 Given canaries in a prompt, a tool input, a file name, a path, a session title, a host name and an exception message, then none appears in the record (U, I).
+- US-210.4 Given "Problem reports" off (US-211), then nothing is recorded and the record is deleted; the setting is honoured from M1, default on.
+- CAC: LOG.
 
 ## E-20 Text editing with conflict guard (M2)
 
@@ -3588,17 +3599,17 @@ Out of scope: switching one installed app between channels (DEC-38).
   separate, and each shows its computer label (CAC-HOST).
 - CAC: A11Y, HOST.
 
-### US-108 Report a bug with a prefilled issue
-M3 | S | PM-36, PM-50, DEC-33 | SR-31, SR-30 | US-081 | U, E
-As a user, I want "Report a bug" to prepare a GitHub issue I can review, so that I report problems without leaking my
+### US-108 Report a problem with a prefilled issue
+M3 | M | PM-36, PM-50, DEC-33, DEC-178, DEC-179 | SR-31, SR-30 | US-081, US-210, US-212, TE-211 | U, C, E
+As a user, I want "Report a problem" to prepare a GitHub issue I can review, so that I report problems without leaking my
 work.
-Out of scope: any automatic upload; crash SDKs (DEC-33).
-- US-108.1 Given Report a bug, then the browser opens a new-issue URL on the Familiar repository with a prefilled body:
-  app version, Android version, computer OS and Claude Code version, plus the redacted diagnostics summary. Nothing is
-  sent before I submit on GitHub.
-- US-108.2 Given the US-081.2 canaries, then none appears in the URL or the body (U). A body over 6,000 characters
-  (Proposal P-15) is cut, and the user is told to attach the exported file instead.
-- CAC: A11Y, LOG.
+Out of scope: any automatic upload; crash SDKs (DEC-33); an entry in the session ⋮.
+- US-108.1 Given Settings, About › Diagnostics, the command menu or **Report** on an error row, then the sheet opens (the row's problem selected); it lists recorded problems newest first with "None of these", a note that is optional, and "Issues are public" and "Nothing is sent from the app" (C).
+- US-108.2 Given the preview is ticked and I tap **Open issue page**, then the browser opens `github.com/vibeskoding/familiar-mobile/issues/new` (no other host or path) with the fixed layout of familiar-vscode: title `[feature] cause → effect`, one field per section and the fingerprint line; the same problem gives the same fingerprint on both products (U: the shared vectors).
+- US-108.3 Given an address over 6,000 characters, then nothing is cut: the whole body goes to the clipboard and can be saved as a file, and the link holds title, feature, summary and a request to paste (U: limit - 1, limit, limit + 1; ASCII, CJK, emoji, newlines). The limit is a technical safeguard: GitHub answers 414 or 500 above it (measured by familiar-vscode, 2026-12-22).
+- US-108.4 Given offline, no browser or a failed clipboard, then I can save the report or copy the link, and my note is still there after a close, a resize or a fold (C, E).
+- US-108.5 Given the US-081.2 canaries, then none appears in the URL, the clipboard or the file (U).
+- CAC: A11Y, ADAPTIVE, LOG, STATES, TEXT.
 
 ### US-109 Let only one updater handle updates
 M3 | S | DI-07, DI-29, DEC-37 | SR-40 | US-073 | U, E
@@ -3620,6 +3631,32 @@ Out of scope: setting up Tailscale for the user.
 - US-110.2 Given 3 external testers on a fresh computer with Tailscale installed, then 3 of 3 reach a first prompt in 15 min
   or less, unaided (R6) `[release]`. A failure is recorded with the step where they stopped.
 - CAC: A11Y, STATES.
+
+### US-211 Turn problem reports off
+M3 | S | DEC-178, DEC-181 | SR-31, SR-07 | US-078, US-210 | U, C
+As a user, I want one switch for problem reports, so that nothing is recorded if I do not want it.
+Out of scope: the diagnostics export and the technical log (US-081), which stay.
+- US-211.1 Given Settings › Privacy and security › **Problem reports** (default on), when I turn it off, then the record and any draft are deleted at once, nothing is recorded, and every entry is gone: the Settings row, the About button, the command menu row and every **Report** on an error row; no prompt appears (C). It survives a restart.
+- US-211.2 Given I turn it on again, then the record starts empty (TN: an old problem does not return).
+- CAC: A11Y.
+
+### US-212 Preview a redacted report
+M3 | L | DEC-178, DEC-179 | SR-31, SR-30 | US-210, TE-209, TE-210 | U, C
+As a user, I want to see exactly what will be posted with private values hidden, so that I decide with my eyes open.
+Out of scope: detecting private prose; redacting pictures (US-213).
+- US-212.1 Given the preview, then it shows the title and body as they will be sent, every hidden value a labelled chip, a count by kind, and **Text to hide** for what a rule missed; **Open issue page** stays disabled until "I checked the preview and the images", and any change clears the tick (C).
+- US-212.2 Given any text, typed text included, then the shared redaction classes of familiar-vscode run unchanged (their vectors pass; a difference is allowed only where the phone also hides a host) and the phone classes hide: hosts and addresses, `user@host`, key fingerprints and keys, paths and `content://` addresses, push tokens and endpoints, pairing secrets, the names this phone knows (computers, projects, session titles, device) and pasted chat lines (U: true and false positives and negatives per class).
+- US-212.3 Given 200,000 hostile characters, then redaction is linear, the sheet stays responsive and the note is whole (U).
+- CAC: A11Y, ADAPTIVE, COMPACT, TEXT.
+
+### US-213 Attach diagnostics and screenshots
+M3 | M | VS Code parity "Attachments", DEC-14, DEC-179 | SR-31, SR-32 | US-108, TE-212, SPK-57 | U, C, I
+As a user, I want to add the diagnostics file and pictures I have blacked out, so that the maintainer sees the problem and not my data.
+Out of scope: automatic capture; automatic redaction of pictures; upload by the app.
+- US-213.1 Given the sheet, then **Save a copy** writes `familiar-diagnostics.md` (environment table and recorded codes) through the system picker; cancel saves nothing and says nothing (I).
+- US-213.2 Given **Add a screenshot**, then the Photo Picker (no storage permission) opens and every picture passes the blackout editor before it is listed: boxes by drag or keyboard, undo, burned into the pixels, re-encoded as PNG with no metadata, the original untouched (U: EXIF and marker bytes absent, boxed pixels black).
+- US-213.3 Given a listed picture, then it reads "Check before attaching" and the sheet states that screenshots are not hidden automatically; with "Protect all screens" on it says screenshots of Familiar are blocked and links to the setting (C).
+- CAC: A11Y, ADAPTIVE.
 
 ## E-29 Host OS expansion (M3)
 
@@ -3808,7 +3845,7 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-14 Files and preview | 12 (US-026, 059-068, 141) | | | | 12 |
 | E-15 App lock | 2 (US-071, 072) | | | | 2 |
 | E-16 Self-update | 5 (US-073-077) | | | | 5 |
-| E-18 Settings and privacy | 5 (US-078-082) | | | | 5 |
+| E-18 Settings and privacy | 6 (US-078-082, 210) | | | | 6 |
 | E-20 Text editing | | 4 (US-083-086) | | | 4 |
 | E-21 Rich formats | | 5 (US-087-091) | | | 5 |
 | E-22 Changes view | | 1 (US-092) | | | 1 |
@@ -3819,19 +3856,19 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
 | E-44 Parity with Familiar for Visual Studio Code 2.0 | | 52 (US-155-194, 196-201, 204-209) | | | 52 |
-| E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 18 (US-103-117, 154, 202, 203) | | 18 |
+| E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 21 (US-103-117, 154, 202, 203, 211-213) | | 21 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **81** | **101** | **18** | **9** | **209** |
+| **Total** | **82** | **101** | **21** | **9** | **213** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
-- M1, 81 stories = 21 S, 43 M, 17 L ≈ 89.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23);
+- M1, 82 stories = 21 S, 44 M, 17 L ≈ 90.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, 2026-12-23);
 - M2, 101 stories = 37 S, 60 M, 4 L ≈ 83.8 d mid (recounted from `tools/sizes.py` on 2026-12-23; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
   requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167) and US-198..US-201 and US-204 from parity batch B3 (2026-12-23, DEC-168..DEC-173), sizes not yet verified by the tech lead, IS-06);
-- M3, 18 stories = 4 S, 12 M, 2 L ≈ 18.1 d mid (US-154 added 2026-12-22; US-202 and US-203 on 2026-12-23).
+- M3, 21 stories = 4 S, 14 M, 3 L ≈ 22.35 d mid (US-154 added 2026-12-22; US-202 and US-203, and US-211..US-213 with US-108 grown from S to M for problem reports, on 2026-12-23).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).
 
@@ -3855,7 +3892,7 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | P-12 | Withdrawn 2026-12-22 (DEC-150): no query length limit | US-095.1 | plan-pm |
 | P-13 | Battery 3 %/h or less with 2 computers | US-101.2 | QA with tech lead |
 | P-14 | Withdrawn 2026-12-22 (DEC-150): no attachment size limit; progress and Cancel | US-103.3 | plan-pm |
-| P-15 | Bug-report body cap 6,000 characters | US-108.2 | plan-pm |
+| P-15 | Superseded 2026-12-23 (DEC-179): nothing is cut; the link is limited to 6,000 characters and a longer report goes to the clipboard | US-108.3 | tech lead |
 | P-16 | Image zoom up to 8× | US-117.1 | UX |
 | P-17 | Metric targets marked "Proposal" in `01-product.md` §8 | north star, time to first prompt, crash-free days, update reach | plan-pm, with the owner at the M1 demo |
 | P-18 | No interactive control within 24 dp of a fold in tabletop posture | US-130.2 | UX (tune on the foldable emulators, SPK-40) |

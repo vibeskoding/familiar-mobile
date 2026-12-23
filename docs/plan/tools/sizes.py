@@ -35,7 +35,7 @@ EPICS = {
     "E-14": ("M1", "US-026:S US-059:M US-060:L US-061:L US-062:M US-063:M US-064:M US-065:M US-066:M US-067:S US-068:S US-141:M", "TE-140:M"),
     "E-17": ("M1", "", "TE-71:L TE-72:M TE-73:S TE-152:S"),
     "E-16": ("M1", "US-073:M US-074:S US-075:M US-076:M US-077:S", "TE-78:S TE-162:S"),
-    "E-18": ("M1", "US-078:M US-079:S US-080:S US-081:M US-082:S", ""),
+    "E-18": ("M1", "US-078:M US-079:S US-080:S US-081:M US-082:S US-210:M", ""),
     "E-20": ("M2", "US-083:L US-084:M US-085:M US-086:S", ""),
     "E-21": ("M2", "US-087:M US-088:M US-089:M US-090:M US-091:M", ""),
     "E-22": ("M2", "US-092:M", ""),
@@ -52,7 +52,7 @@ EPICS = {
                    "US-188:M US-189:S US-190:M US-191:M US-192:M US-193:S US-194:M US-196:M US-197:S "
                    "US-198:M US-199:M US-200:S US-201:S US-204:S "
                    "US-205:M US-206:S US-207:M US-208:S US-209:S", "TE-204:M TE-205:M TE-206:S"),
-    "E-27": ("M3", "US-107:M US-108:S US-109:S US-110:M", "TE-98:S TE-100:M"),
+    "E-27": ("M3", "US-107:M US-108:M US-109:S US-110:M US-211:S US-212:L US-213:M", "TE-98:S TE-100:M"),
     "E-28": ("M3", "", "TE-102:S TE-103:S TE-104:M TE-138:S TE-153:S"),
     "E-26": ("M3", "US-105:M US-106:M", ""),
     "E-29": ("M3", "US-111:M US-112:L", ""),
@@ -67,7 +67,7 @@ EPICS = {
 }
 
 # Spike time boxes per milestone (06-spikes-raid.md section 1.1)
-SPIKES = {"M0": 10.75, "M1": 7.25, "M2": 9.25, "M3": 3.75}
+SPIKES = {"M0": 10.75, "M1": 7.25, "M2": 9.25, "M3": 4.0}
 # Owner-attention calendar adds in working days (04-epics.md section 6): acceptance demo 0.25 per milestone,
 # release gate 0.5 per release (M1-M3), device soaks 1.0 (M1), developer-verification wait 5 working days (M3)
 CAL_ADD = {"M0": 0.25, "M1": 1.75, "M2": 0.75, "M3": 5.75}
