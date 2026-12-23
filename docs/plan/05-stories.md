@@ -3281,7 +3281,7 @@ Out of scope: showing bookkeeping in a debug view; changing how a failure is dra
   may stay collapsed (the prototype draws nothing for them) (C: three in a row give three rows, skipped records between them change nothing; TN: a failure row (US-157) is never hidden).
 - US-188.3 Given an assistant record, then its **first block** decides: text, thinking, redacted_thinking, tool_use, server_tool_use and mcp_tool_use are known; any other first-block type is "Unsupported item"; a record with no
   block is skipped (U: each of the six, an image or document first, a known first block with an unknown second one, no block). A meta user record whose text is `[Image: source: <path>]` is not drawn.
-- US-188.4 Given the rule, then it is one function of the shared corpus, so both products draw the same rows from the same file (the corpus proposal is TE-196; the prototype shows it in the session "Explore caching"). These rules
+- US-188.4 Given the rule, then it is one function of the shared corpus, so both products draw the same rows from the same file (the corpus area is TE-196, DEC-189; the prototype shows it in the session "Explore caching"). These rules
   are the ones familiar-vscode sent on 2026-12-22 (CONVERSATION_TYPES, assistantKind).
 - CAC: A11Y (the row is read as plain text), STATES, TEXT.
 
@@ -3289,7 +3289,7 @@ Out of scope: showing bookkeeping in a debug view; changing how a failure is dra
 M2 | S | VS Code parity H-03 (R-57, `feat/panel-polish`), DEC-159, P7 | SR-21 | US-188, TE-196 | U, C
 As the owner, I want text the CLI put into my turns to be cleaned up, so that I see my own words and a short line for what the CLI did, and I can still read a hidden note when I want to.
 Out of scope: editing or deleting a hidden block; HTML rendering of any of it (the text stays inert).
-- US-189.1 Given a prompt that holds a system reminder, a local-command caveat or editor-context blocks, then those blocks are cut from the bubble; a prompt that held nothing else draws no row (C, U).
+- US-189.1 Given a prompt that holds a system reminder, a local-command caveat or editor-context blocks, then those blocks are cut from the bubble; a prompt that held nothing else draws no row; Copy and the message details of a bubble show the record as written, so a block the person pasted is not lost (DEC-189) (C, U).
 - US-189.2 Given a task notification, a slash-command record or a local command's output, then each is **one compact muted line**: "Background task: {summary}", "Ran /cmd args", and the first line of the output with " …" when it
   has more (C: the three; U: a very long summary is clipped at 160 characters with an ellipsis, and the full text stays one tap away in the computer's session, not here).
 - US-189.3 Given a tool result that contains a hidden-tag block, then the block is never deleted: it leaves the output and stays under the row as a collapsed **System note** (a 48 dp toggle) that shows it whole as inert text

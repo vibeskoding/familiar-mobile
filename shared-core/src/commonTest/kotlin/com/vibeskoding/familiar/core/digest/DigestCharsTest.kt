@@ -1,5 +1,8 @@
 package com.vibeskoding.familiar.core.digest
 
+import com.vibeskoding.familiar.core.text.isBlankJs
+import com.vibeskoding.familiar.core.text.isJsSpace
+import com.vibeskoding.familiar.core.text.trimJs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

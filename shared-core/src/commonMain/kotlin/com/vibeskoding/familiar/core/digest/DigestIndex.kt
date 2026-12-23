@@ -1,5 +1,8 @@
 package com.vibeskoding.familiar.core.digest
 
+import com.vibeskoding.familiar.core.text.isJsSpace
+import com.vibeskoding.familiar.core.text.skipJsSpace
+
 private const val MIN_UNDO_PROMPT = 6
 private const val MAX_SAFE_DIGITS = 16
 private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991L

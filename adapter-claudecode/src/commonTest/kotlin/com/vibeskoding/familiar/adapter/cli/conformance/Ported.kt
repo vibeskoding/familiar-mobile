@@ -56,6 +56,8 @@ internal object Ported {
         "cacheClock" to CacheClockPort::call,
         "workingClock" to WorkingClockPort::call,
         "shellRecord" to ShellRecordPort::call,
+        "renderDetect" to RenderDetectPort::call,
+        "transcriptView" to TranscriptViewPort::call,
         "digestParse" to DigestPort::parse,
         "digestBlock" to DigestPort::block,
         "digestRows" to DigestPort::rows,

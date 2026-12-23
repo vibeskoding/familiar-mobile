@@ -31,6 +31,16 @@ if (process.env.FAMILIAR_VSC_DIGEST) {
   const digest = require(path.resolve(process.env.FAMILIAR_VSC_DIGEST));
   Object.assign(adapter, { digestParse: digest.digestParse, digestBlock: digest.digestBlock, digestRows: digest.digestRows });
 }
+// familiar-vscode has not mapped renderer detection to the corpus yet: FAMILIAR_VSC_RENDER_DETECT optionally points at a module that
+// exports its `detect(input)`, which returns `{ kind, confidence }` (src/webview/renderers/detect.js); the corpus pins the kind.
+if (process.env.FAMILIAR_VSC_RENDER_DETECT) {
+  const { detect } = require(path.resolve(process.env.FAMILIAR_VSC_RENDER_DETECT));
+  adapter.renderDetect = (input) => detect(input).kind;
+}
+// The transcript view has no single function in familiar-vscode (an index and an item builder over a file):
+// FAMILIAR_VSC_TRANSCRIPT_VIEW optionally points at a module that exports a synchronous `transcriptView(records)`.
+if (process.env.FAMILIAR_VSC_TRANSCRIPT_VIEW) adapter.transcriptView = require(path.resolve(process.env.FAMILIAR_VSC_TRANSCRIPT_VIEW)).transcriptView;
+
 const DIGEST_PENDING = 'familiar-vscode has not mapped the decision digest yet (set FAMILIAR_VSC_DIGEST to a module exporting digestParse, digestBlock and digestRows)';
 adapter.pending = {
   workingClock: 'pending until the sibling\'s module is available (set FAMILIAR_VSC_WORKING_CLOCK, or FAMILIAR_VSC_CACHE_CLOCK, to a module exporting workingClock(records, now, context) that reads context.working)',
@@ -38,6 +48,8 @@ adapter.pending = {
   digestParse: DIGEST_PENDING,
   digestBlock: DIGEST_PENDING,
   digestRows: DIGEST_PENDING,
+  renderDetect: 'familiar-vscode has not mapped renderer detection yet (set FAMILIAR_VSC_RENDER_DETECT to its src/webview/renderers/detect.js)',
+  transcriptView: 'familiar-vscode has not mapped the transcript view yet (set FAMILIAR_VSC_TRANSCRIPT_VIEW to a module exporting transcriptView)',
 };
 
 module.exports = adapter;
