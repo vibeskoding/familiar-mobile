@@ -3582,7 +3582,7 @@ Out of scope: a separate setting per tool.
 M2 | M | VS Code parity F-084, F-085, F-086, DEC-186 | — | US-145, US-194, TE-178 | U, C, I
 As the owner, I want to ask for compaction at any moment and see where it happened, so that a long chat never stops me.
 Out of scope: compacting and sending again by itself after "Prompt is too long" (an owner question, DEC-45).
-- US-218.1 Given a turn that runs or a card that waits, then "Compact now" says "Compacts when this turn ends.", is held once as a queued item that can only be removed, and runs when the turn ends without a `/compact` bubble (U, C).
+- US-218.1 Given a turn that runs or a card that waits, then "Compact now" says "Compacts when this turn ends.", is held once as a queued item that can only be removed, and runs when the turn ends without a `/compact` bubble; with queued messages ahead of it, it says "Compacts after the queued messages are sent or removed." and runs after them (U, C).
 - US-218.2 Given a compaction, then the divider reads "Compacted · <pct>% of <window> context · <HH:mm>", "Auto-compacted" when the CLI did it, with the tokens and the summary under it; a record without the numbers says what it has and never "null" (U).
 - US-218.3 Given the error "Prompt is too long", then its row offers "Compact now"; another error does not (C: TP and TN).
 - US-218.4 Given a read-only or unreachable session, then nothing is sent and the reason is shown (U).

@@ -136,7 +136,7 @@
       const turns = lib().turns;
       env.done();
       const result = turns.requestCompact(sessionId);
-      if (!result.ok || result.queued) toast(result.ok ? turns.COMPACT_LATER_TEXT : result.reason);
+      if (!result.ok || result.queued) toast(result.ok ? turns.compactLaterText(sessionId) : result.reason);
     };
 
     env.clear = async () => {
@@ -230,7 +230,7 @@
 
   function sessionItems(env) {
     const busy = isBusy(env.sessionId);
-    const compactHint = busy ? lib().turns.COMPACT_LATER_TEXT : contextHint(env.sessionId);
+    const compactHint = busy ? lib().turns.compactLaterText(env.sessionId) : contextHint(env.sessionId);
     return [
       { section: 'Session', icon: 'comment-discussion' },
       { label: 'Rewind', icon: 'history', hint: 'Code and conversation', next: true, onClick: () => env.showRewind() },

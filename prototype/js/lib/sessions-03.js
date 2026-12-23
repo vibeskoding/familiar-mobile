@@ -644,7 +644,7 @@
       const turns = Fam.lib.chat.turns;
       const result = turns.requestCompact(ids[0]);
       if (!result.ok) say(result.reason, { tone: 'warning' });
-      else if (result.queued) say(turns.COMPACT_LATER_TEXT);
+      else if (result.queued) say(turns.compactLaterText(ids[0]));
     },
     [ACTION.MOVE_TO_GROUP]: (ids) => openWith('SC-78', { sessionId: ids[0] }),
     [ACTION.DELETE]: (ids, plan) => openWith('SC-56', { sessionIds: idsParam(ids.concat(plan.skipped.map((x) => x.id).filter((id) => deleteHold(id)))) }),

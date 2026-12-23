@@ -791,7 +791,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
   - **Context and compaction** (§25 T2-T3; US-218, DEC-186): a 16 px ring in the composer footer after `/`; tapping it opens SC-88.
     **Compact now** (ring popover, command menu, session menu, the error row) runs at once when the session is idle; while a turn
     runs or a card waits it is held as the last block of the transcript, "Compacts when this turn ends.", once, with only
-    **Remove**, and runs at the turn end without a `/compact` bubble. The divider reads "Compacted · 97% of 1M context · 14:32"
+    **Remove**, and runs at the turn end without a `/compact` bubble. With queued messages ahead of it, it reads "Compacts after
+    the queued messages are sent or removed." until none is left ahead. The divider reads "Compacted · 97% of 1M context · 14:32"
     ("Auto-compacted" when the CLI did it); a tap shows "168k → 21k tokens" and the summary; a record without the numbers says
     what it has (never "null"); long words wrap. An error "Prompt is too long." has a **Compact now** button under it; other
     errors do not. Refused with the reason when read-only or not connected. The phone never compacts before a send (SPK-43), and
@@ -1518,7 +1519,8 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 **SC-88 · Context window usage · Popover · M2 · proto-chat (b07b)**
 - Brief §25 T2-T3. A small anchored popover opened from the composer's context ring, the composer ⋮ menu and the Command menu row.
   Content: "62 % of context used · 620k of 1M tokens", one thin 4 px bar, "Context window: 1M tokens" (the session's own window, 1M on the seeded models; real CLI 2.1.348, SPK-43: the window is per model and the CLI compacts by itself at the start of a turn, so there is no "auto-compacts at" figure), and one action **Compact now**
-  (while a turn runs or a card waits the line under it reads "Compacts when this turn ends." and the tap holds it; off, with the
+  (while a turn runs or a card waits the line under it reads "Compacts when this turn ends.", or "Compacts after the queued
+  messages are sent or removed." with messages ahead, and the tap holds it; off, with the
   reason, when the session is read-only or not connected, or while one is already held). It redraws with the store. **Compact now**
   runs the compaction turn of SC-15; the ring then drops to the new share and the transcript gets the divider of US-218.
 

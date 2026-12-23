@@ -439,7 +439,7 @@
       });
       // A held compaction has no text to edit and cannot run before the turn ends: it can only be taken back. What a takeover
       // kept (`manual`) goes only on "Send now", a compaction too.
-      const waiting = item.manual ? HELD_TEXT : (item.compact ? Fam.lib.chat.turns.COMPACT_LATER_TEXT : null);
+      const waiting = item.manual ? HELD_TEXT : (item.compact ? Fam.lib.chat.turns.compactLaterText(cfg.sessionId) : null);
       const tag = waiting || (cfg.isOffline() ? 'Will send when connected' : 'Queued');
       const li = h('li', { class: 'chat02-queue__item', dataset: { id: item.id, shell: item.shell ? 'true' : null } },
         h('div', { class: 'chat02-queue__bubble' }, h('span', { class: 'fam-sr-only' }, 'Queued ' + kind + ' ' + (index + 1) + ' of ' + total + ': '), text, more),
@@ -1040,6 +1040,7 @@
 
     // -- queue
     const queue = createQueue(ctx, scope, {
+      sessionId,
       path: paths.queue,
       listEl: view.queueList,
       isReadOnly: () => state.mode === 'readonly',
