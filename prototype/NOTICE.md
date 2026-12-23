@@ -181,8 +181,11 @@ SOFTWARE.
 
 ## 9. Temml (math)
 
-- **Title:** Temml 0.14.1 (https://github.com/ronkok/Temml), TeX to MathML, `vendor/temml/temml.min.js` unmodified and loaded on the first formula;
-  `temml.css` is the package's `Temml-Local.css` without its `@font-face` rule (the one font file is not included).
+- **Title:** Temml 0.14.1 (https://github.com/ronkok/Temml), TeX to MathML, `vendor/temml/temml.min.js`, **modified by Familiar** and loaded on the first
+  formula; `temml.css` is the package's `Temml-Local.css` without its `@font-face` rule (the one font file is not included).
+- **Modification (2026-12-23):** an output budget. `renderToString(tex, {budget: {cells, elements, tokens}})` counts table cells and MathML elements
+  where they are built and written, and macro tokens where they are expanded, and throws a `ParseError` when one runs out; nothing else changes.
+  The edits are exact replacements in `tools/temml-budget.js`, applied by `tools/gen-reply-vendor.js`; a Temml version they do not fit fails there.
 - **Licence:** MIT, `vendor/temml/LICENSE`. Loaded with `trust: false` (no links, images or raw attributes from a formula); the MathML is cleaned as well.
   The prototype parses Temml's MathML string: its DOM builder (`temml.render`) is quadratic in the formula's length (32,000 characters 1.8 s in
   Chromium, measured 2026-12-23), the string output is linear.

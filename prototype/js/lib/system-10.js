@@ -145,12 +145,12 @@
     if (!header) throw new Error('there is no row');
     const width = rows.reduce((n, row) => Math.max(n, row.length), header.length);
     const head = header.concat(new Array(width - header.length).fill(''));
-    return { node: Fam.lib.chat.tableView({ t: 'table', sparse: true, align: [], head, rows }, o.env, o.key) };
+    return { node: Fam.lib.chat.tableView({ t: 'table', align: [], head, rows }, o.env, o.key) };
   }
 
-  async function drawFormula(source) {
+  async function drawFormula(source, o) {
     await loadMath();
-    return { node: h('div', { class: 'fam-math fam-math--block' }, toMath(vendor().math.bodyOf(source).tex, true)) };
+    return { node: h('div', { class: 'fam-math fam-math--block' }, toMath(vendor().math.bodyOf(source).tex, true, o.budget || Fam.lib.system.renderCost.budget())) };
   }
 
   /** noun: the accessible names; zoom: a picture in a pan and zoom box; themed: drawn again when the app turns dark or light. */
@@ -213,6 +213,7 @@
     const format = FORMATS[kind];
     const o = options || {};
     const env = o.env || null;
+    const budget = env ? env.formulaBudget : undefined; // the budget of the drawing this box is part of
     const key = o.key || Fam.id('fam-pv');
     const text = String(source).replace(/\n+$/, '');
     const state = { mode: env && env.state.isOpen(key + ':source') ? 'source' : 'preview', phase: 'loading', error: '', drawnMode: '', type: '' };
@@ -272,7 +273,7 @@
       say(h('div', { class: 'fam-pv__status', role: 'status' }, Fam.icon('loading~spin', { size: ICON_PX }), h('span', null, 'Drawing ' + format.noun + '…')));
       paint();
       try {
-        const out = await draw(kind, text, { page, env, key: key + ':table' });
+        const out = await draw(kind, text, { page, env, key: key + ':table', budget });
         state.phase = 'preview';
         state.drawnMode = isDark();
         paint();
@@ -309,10 +310,13 @@
 
   /**
    * The MathML of `tex`, cleaned by familiar-vscode's allow-list. Temml's own DOM builder is quadratic in the formula's length (1.8 s for
-   * 32,000 characters), its string output is not, so the string is parsed. O(length).
+   * 32,000 characters), its string output is not, so the string is parsed. `budget` (renderCost.budget) is what the formulas of this drawing
+   * may still produce: Temml uses it up and throws when it runs out, so the source shows. O(length + what is produced).
    */
-  function toMath(tex, display) {
-    const markup = window.temml.renderToString(tex, { displayMode: display, throwOnError: true, trust: false, maxSize: MAX_SIZE });
+  function toMath(tex, display, budget) {
+    const cost = Fam.lib.system.renderCost.formula(tex);
+    if (cost.reason) throw new Error(cost.reason);
+    const markup = window.temml.renderToString(tex, { displayMode: display, throwOnError: true, trust: false, maxSize: MAX_SIZE, budget });
     const out = h('span', { class: 'math-out' });
     out.append(...new DOMParser().parseFromString(markup, 'text/html').body.childNodes);
     return vendor().typeset.clean(out);
@@ -327,10 +331,12 @@
     return mathReady;
   }
 
-  function math(tex, display) {
+  /** `budget`: what the drawing this formula is part of may still produce; a formula on its own gets a fresh one. */
+  function math(tex, display, budget) {
+    const shared = budget || Fam.lib.system.renderCost.budget();
     const el = h(display ? 'div' : 'span', { class: ['fam-math', display ? 'fam-math--block' : null], tabindex: display ? '0' : null }, h('code', { class: 'fam-math__tex' }, Fam.text.safe(tex)));
     loadMath().then(() => {
-      const out = toMath(tex, display);
+      const out = toMath(tex, display, shared);
       Fam.clear(el).append(out);
     }).catch((error) => {
       el.classList.add('fam-math--error');

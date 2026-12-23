@@ -41,7 +41,11 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 .fam-alert[data-kind="warning"] { --fam-alert: var(--fam-warning); }
 .fam-alert[data-kind="caution"] { --fam-alert: var(--fam-danger); }
 .fam-alert__title { display: flex; align-items: center; gap: var(--fam-space-2); margin: var(--fam-space-1) 0; color: var(--fam-alert, var(--fam-accent)); font-weight: 600; font-size: var(--fam-text-sm); }
+/* A piece of a block that was cut for drawing: it continues the piece above without a gap, a second mark or a second number. */
+.fam-tx-mdlist > li.fam-tx-cont { list-style: none; counter-increment: list-item 0; }
+.fam-tx-page { content-visibility: auto; contain-intrinsic-size: auto 600px; }
 .fam-tx-quote { margin: var(--fam-space-2) 0; padding-inline-start: var(--fam-space-3); border-inline-start: 3px solid var(--fam-border); color: var(--fam-fg-muted); }
+.fam-tx-p.fam-tx-cont, .fam-tx-mdlist.fam-tx-cont, .fam-tx-quote.fam-tx-cont, .fam-alert.fam-tx-cont { margin-top: calc(-1 * var(--fam-space-2)); }
 .fam-tx-hr { border: 0; border-top: 1px solid var(--fam-border); margin: var(--fam-space-3) 0; }
 .fam-tx-ic { font-family: var(--fam-font-mono); line-height: calc(0.78 * 1lh); padding: 0 var(--fam-space-1); border-radius: var(--fam-radius-sm); }
 .fam-tx-imgtext, .fam-tx-unsafe { color: var(--fam-fg-muted); }

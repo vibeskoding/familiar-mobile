@@ -3,12 +3,14 @@
 // Writes the vendored reply renderers of the prototype (owner batch B3, "Reading replies"):
 //   vendor/familiar-vscode/reply-rules.js  the pure format rules and diagram writers of Familiar for Visual Studio Code (MIT, our own),
 //                                          unchanged, from one pinned commit, with rough.js and perfect-freehand (both MIT) inside;
-//   vendor/temml/                          Temml (MIT): the minified script, its local-font style sheet without the font file, its licence.
+//   vendor/temml/                          Temml (MIT): the minified script with Familiar's output budget (temml-budget.js), its local-font style
+//                                          sheet without the font file, its licence.
 // One CommonJS shim joins the modules; no bundler runs and no package script is executed.
 //
 //   node prototype/tools/gen-reply-vendor.js --famivs <repo> --rev <commit> --rough <pkg dir> --freehand <pkg dir> --temml <pkg dir>
 const fs = require('fs');
 const path = require('path');
+const { patch } = require('./temml-budget.js');
 const { execFileSync } = require('child_process');
 
 const OUT = path.resolve(__dirname, '..', 'vendor');
@@ -99,7 +101,7 @@ function temmlFiles(dir) {
   const noFont = css.replace(/@font-face\s*\{[^}]*Temml\.woff2[^}]*\}\n?/g, '');
   if (/url\(\s*['"]?(?!data:)/.test(noFont.replace(/url\("data:[^"]*"\)/g, ''))) throw new Error('the style sheet still loads a file');
   return {
-    'temml.min.js': read(path.join(dir, 'dist/temml.min.js')),
+    'temml.min.js': patch(read(path.join(dir, 'dist/temml.min.js'))), // the output budget: temml-budget.js
     'temml.css': '/* Temml ' + versionOf(dir) + ', Temml-Local.css without its font file. MIT: see LICENSE. Generated; do not edit. */\n' + noFont,
     LICENSE: read(path.join(dir, 'LICENSE')),
   };

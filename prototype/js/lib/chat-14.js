@@ -56,6 +56,14 @@
         mcp('m-pg', 'postgres-readonly', 'stdio', 'failed', PG_TOOLS, { command: 'npx pg-mcp --readonly', error: 'Connection refused: 127.0.0.1:5432', recoverAfter: 1 }),
         mcp('m-br', 'browser', 'stdio', 'disabled', BROWSER_TOOLS, { command: 'npx browser-mcp --headless' }),
       ],
+      // What each project's own .mcp.json defines. The list above is the computer's and the user's; a name in both is two servers.
+      projectMcp: {
+        'p-atlas-web': [
+          { name: 'filesystem', command: 'npx @modelcontextprotocol/server-filesystem ~/work' },
+          { name: 'github', command: 'https://mcp.github.example/v1' },
+          { name: 'postgres-readonly', command: 'npx pg-mcp --readonly' },
+        ],
+      },
       plugins: [
         plugin('pl-commit', 'commit-helper', '0.8.2', 'team-marketplace', true, 'Drafts commit messages from the staged diff.'),
         plugin('pl-sql', 'sql-tools', '2.1.0', 'team-marketplace', true, 'Schema lookups and query review.'),

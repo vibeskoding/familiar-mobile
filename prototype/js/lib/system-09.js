@@ -6,7 +6,8 @@
  *     env    the renderer's environment {sessionId, handlers, state, paths}; paths and web addresses in the code become links
  *     bare   no header: the source view of a preview box
  *     A header (file name or language, Copy, Wrap, Open) stays in view while the block scrolls by. More than FOLD_LINES lines fold behind
- *     "Show more"; an opened block grows PAGE_LINES at a time. Nothing is executed or written to disk. O(length); DOM: O(shown lines).
+ *     "Show more"; an opened block grows a page at a time (PAGE_LINES lines or PAGE_TOKENS tokens). A line with very many tokens or links is
+ *     plain text. Nothing is executed or written to disk. O(length); DOM: O(shown lines).
  *   codeBlock.parseInfo(info) -> {lang, file}
  *   ansi.has(text) -> bool; ansi.lines(text) -> [[{text, style}]]; ansi.node(run) -> Node   SGR colours only; other sequences are dropped
  */
@@ -18,6 +19,8 @@
 
   const FOLD_LINES = 20;
   const PAGE_LINES = 2000;
+  const PAGE_TOKENS = 6000;        // a page of an opened block also ends here: each token is an element (about 60 ms)
+  const LINE_MAX_LINKS = 100;      // a line naming more paths and addresses is drawn without links
   const VIEWER_SCREEN = 'SC-103';
   const COPIED = 'Code copied';
   // Every escape sequence that is not a colour: cursor moves, line clears, window titles.
@@ -96,11 +99,27 @@
     return chat().highlight(Fam.text.safe(text), lang).map((tokens) => tokens.map((tok) => ({ text: tok.text, node: tokenNode(tok.cls) })));
   }
 
+  const maxTokens = () => Fam.lib.system.renderCost.LINE_MAX_TOKENS;
+
   function lineNode(pieces, env) {
     const links = Fam.lib.system.replyLinks;
-    const found = env ? links.hits(pieces.map((p) => p.text).join(''), env.paths) : [];
-    const nodes = found.length ? links.weave(pieces, found, env) : pieces.map((p) => p.node(p.text));
+    const plain = pieces.length > maxTokens();
+    const text = plain || env ? pieces.map((p) => p.text).join('') : '';
+    const found = env ? links.hits(text, env.paths) : [];
+    const shown = plain ? [{ text, node: (part) => document.createTextNode(part) }] : pieces;
+    const nodes = found.length && found.length <= LINE_MAX_LINKS ? links.weave(shown, found, env) : shown.map((p) => p.node(p.text));
     return h('span', { class: 'fam-tx-line' }, nodes);
+  }
+
+  /** Where the page that starts at line `from` ends: PAGE_LINES lines or PAGE_TOKENS tokens, at least one line. O(page). */
+  function pageEnd(lines, from) {
+    let tokens = 0;
+    let end = from;
+    while (end < lines.length && end - from < PAGE_LINES && tokens < PAGE_TOKENS) {
+      tokens += Math.min(lines[end].length, maxTokens());
+      end += 1;
+    }
+    return end;
   }
 
   // ---- the block -----------------------------------------------------------------------------------------------------
@@ -113,16 +132,25 @@
     const state = o.env && o.env.state;
     const key = o.key + ':more';
     let drawn = 0;
-    let shown = state && state.isOpen(key) ? Math.min(lines.length, PAGE_LINES) : Math.min(lines.length, FOLD_LINES);
+    let tail = code; // where the last drawn line sits: the code element, then one block per further page
+    const folded = Math.min(lines.length, FOLD_LINES);
+    const opened = () => Math.max(folded, pageEnd(lines, 0));
+    let shown = state && state.isOpen(key) ? opened() : folded;
+
+    // A further page is a block of its own: the lines above, off screen, are not laid out again when it is added.
+    function append(to) {
+      const page = drawn ? h('span', { class: 'fam-cb__page' }) : code;
+      if (drawn && to > drawn) { tail.append('\n'); code.append(page); tail = page; }
+      for (let i = 0; drawn < to; drawn += 1, i += 1) {
+        if (i) tail.append('\n');
+        tail.append(lineNode(lines[drawn], o.env));
+      }
+    }
 
     function paint() {
-      if (shown < drawn) { Fam.clear(code); drawn = 0; }
-      const frag = document.createDocumentFragment();
-      for (; drawn < shown; drawn += 1) {
-        if (drawn > 0) frag.append('\n');
-        frag.append(lineNode(lines[drawn], o.env));
-      }
-      code.append(frag);
+      if (shown < drawn) { Fam.clear(code); drawn = 0; tail = code; }
+      if (!drawn) { append(folded); }
+      if (shown > drawn) append(shown);
       const rest = lines.length - shown;
       more.hidden = lines.length <= FOLD_LINES;
       more.textContent = rest > 0 ? 'Show more' : 'Show less';
@@ -131,7 +159,7 @@
     }
 
     more.addEventListener('click', () => {
-      shown = shown >= lines.length ? FOLD_LINES : Math.min(lines.length, shown + PAGE_LINES);
+      shown = shown >= lines.length ? folded : pageEnd(lines, shown);
       if (state) state.setOpen(key, shown > FOLD_LINES);
       paint();
       if (shown === FOLD_LINES) more.scrollIntoView({ block: 'nearest' });

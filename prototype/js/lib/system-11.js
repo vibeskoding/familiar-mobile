@@ -13,7 +13,9 @@
    *      (the tool_use id, or the host's id of the screen), so an identical prompt that follows is another card.
    *   4. One key: the number of the option that carries the tapped label in that last read. Never a bare Enter, never typed text.
    *   5. No button grants more than once ("don't ask again", "all future servers", auto mode) or needs typing: those stay in the Terminal. A new
-   *      MCP server shows its command or URL from the project's configuration and can be used only when it has one; a look-alike name is flagged.
+   *      MCP server shows its command or URL from the configuration of the session's own project and can be used only when that project defines
+ *      the name exactly once: a computer or user server of the same name is another server, and never stands in for it. A same-named server
+ *      elsewhere that runs something else, and a look-alike name, are flagged.
    *   6. No button while another request of the session is open, while offline, or with "Answer in chat" off.
    * A permission, plan or question prompt also needs the transcript's one unresolved call, and the screen must show exactly that call; the card shows
    * the call, not the screen. The layouts are placeholders until SPK-56 records the real ones: the shipped table holds recorded screens only.
@@ -184,19 +186,26 @@
   };
 
   const USE_SERVER = 'Use this MCP server';
-  const serversOf = (sid) => {
-    const config = Fam.lib.chat.agentConfig;
-    return config.read(config.contextOf(sid).computerId).mcp;
-  };
+  const PROJECT_SCOPE = 'project';
 
-  // What the project's configuration says about a new server: its command or URL (null when it has none) and the other configured names.
-  function withConfig(sid, found) {
+  /**
+   * What the configuration says about a new server. The prompt is about the session's own project, so only that project's definitions name its
+   * command (null unless there is exactly one). Servers set up for the computer or the user only feed the warnings. O(configured servers).
+   */
+  function withConfig(session, found) {
     if (found.prompt !== 'mcp') return found;
-    const servers = serversOf(sid);
-    const own = servers.find((m) => m.name === found.subject);
-    const command = (own && own.command) || null;
+    const config = Fam.lib.chat.agentConfig.read(session.computerId);
+    const project = (config.projectMcp && config.projectMcp[session.projectId]) || [];
+    const own = project.filter((m) => m.name === found.subject);
+    const command = (own.length === 1 && own[0].command) || null;
+    const elsewhere = config.mcp.filter((m) => m.name === found.subject);
+    // Another server of the same name that runs something else, or whose command is not known, cannot be told apart from the project's.
+    const other = command ? elsewhere.find((m) => m.command && m.command !== command) : null;
     return Object.assign(found, {
-      command, names: servers.map((m) => m.name), offered: command ? found.offered : found.offered.filter((label) => label !== USE_SERVER),
+      command, scope: PROJECT_SCOPE, projectId: session.projectId, definitions: own.length, shared: elsewhere.length > 0,
+      collision: other ? String(other.command) : null, unknownTwin: Boolean(command) && elsewhere.some((m) => !m.command),
+      names: project.concat(config.mcp).map((m) => m.name),
+      offered: command ? found.offered : found.offered.filter((label) => label !== USE_SERVER),
     });
   }
 
@@ -207,10 +216,13 @@
     const screen = Fam.store.get(screenPath(sid));
     const recognised = recognise(screen, computer.claudeVersion);
     if (!recognised) return null;
-    const found = withConfig(sid, recognised);
-    // The fingerprint binds a card to one instance of one prompt: another instance, version, kind, subject, input, option or server command is another.
+    const found = withConfig(session, recognised);
+    // The fingerprint binds a card to one instance of one prompt: another instance, version, kind, subject, input, option, project, scope,
+    // server command or warning (a same-named or look-alike server that appeared) is another. It is checked again right before the write.
+    const server = [found.projectId || null, found.scope || null, found.definitions === undefined ? null : found.definitions, found.command || null];
+    found.warnings = warningsOf(found);
     return Object.assign(found, {
-      fingerprint: JSON.stringify([sid, computer.claudeVersion, found.instance, found.prompt, found.subject, found.input, found.options, found.command || null]),
+      fingerprint: JSON.stringify([sid, computer.claudeVersion, found.instance, found.prompt, found.subject, found.input, found.options, server, found.warnings]),
     });
   }
 
@@ -227,6 +239,10 @@
     const out = [];
     if (NOT_ASCII.test(found.subject)) out.push('This name uses letters outside plain ASCII that can look like others.');
     if (found.prompt === 'network' && PUNYCODE.test(found.subject)) out.push('This host is written in punycode and may look like another.');
+    if (found.unknownTwin) out.push('A server of the same name is set up for the whole computer or user, and its command is not known. The command below is this project’s.');
+    if (typeof found.collision === 'string') {
+      out.push('A server of the same name is set up for the whole computer or user and runs something else: "' + cards.escapeText(found.collision) + '". The command below is this project’s.');
+    }
     const shape = skeleton(found.subject);
     const twin = (found.names || []).find((name) => name !== found.subject && skeleton(name) === shape);
     if (twin) out.push('This name looks like the configured server "' + cards.escapeText(twin) + '" but is not it.');
@@ -244,7 +260,7 @@
       where: found.prompt === 'trust' ? found.subject : undefined,
       title: found.prompt === 'question' ? found.subject : TITLES[found.prompt],
       subject: found.subject, input: found.input, options: found.offered, all: found.options.map((o) => o.label), fingerprint: found.fingerprint,
-      command: found.command, warnings: warningsOf(found),
+      command: found.command, definitions: found.definitions, shared: found.shared, warnings: found.warnings,
     };
   }
 
@@ -355,10 +371,17 @@
 
   const warningRow = (text) => h('p', { class: 'fam-card__warn fam-card__confusable' }, Fam.icon('warning'), h('span', text));
 
+  /** Why the command of a new server is not known. */
+  function unknownCommand(card) {
+    if (card.definitions > 1) return 'This project defines this name more than once, so its command is not known. Check it in the Terminal.';
+    const elsewhere = card.shared ? ' A server of this name set up for the computer or user is a different one.' : '';
+    return 'No command for this name in the project’s configuration.' + elsewhere;
+  }
+
   // A new server runs as a program: what it runs is shown from the project's configuration, not from the prompt.
   function commandRows(card, api) {
     if (card.prompt !== 'mcp') return null;
-    if (!card.command) return h('p', { class: 'fam-card__text' }, 'No command for this name in the project’s configuration.');
+    if (!card.command) return h('p', { class: 'fam-card__text' }, unknownCommand(card));
     return h('div', { class: 'fam-card__stack' }, h('p', { class: 'fam-card__label' }, 'Command or URL, from the project’s configuration'),
       cards.commandView(card.command, { limit: cards.INLINE_MAX_LINES, expanded: api.view().showAll, label: 'Command or URL, verbatim', onToggle: () => api.setView({ showAll: !api.view().showAll }) }));
   }

@@ -836,15 +836,19 @@ and the relation rows of §C.4 and §D.1 are superseded.
     HTML and remote images stay text, `javascript:` links are blocked. **Copy table** opens a menu: **Copy as Markdown** (the GFM source with its
     alignment row, `|` escaped) and **Copy as TSV**; both copy **every row**; snackbar "Table copied as Markdown / TSV". **More than 50 body rows**
     (`tables.MAX_ROWS`): the first 50 render and "Show all 120 rows" reveals the rest; more than 500 further rows come 500 at a time ("Show 500 more
-    rows"). **More than 50 columns** (`tables.PAGE_COLS`): 50 show and **Show 50 more columns** adds the next. A short row shows empty cells and is
-    cut at the header width; the app never pads rows, so drawing costs what is on screen. A header-only table renders its header. Seed: session "Try new router (fork)" (s13)
+    rows"). **More than 50 columns** (`tables.PAGE_COLS`): 50 show and **Show 50 more columns** adds the next. A row is cut at the header width; a row
+    missing at most 3 cells is padded with empty ones, a shorter row is left as it is, so drawing and copying cost the cells that exist, not rows x
+    columns. Rows and columns are appended, never drawn again. Past **1,000,000 shown positions** (rows x columns) the next step shows the table's
+    **source** instead ("Too large to show as a table. This is its source."). Cell markup, formulas included, is drawn up to one budget per step (the first drawing's header and
+    rows share it); the cells after it show their source text, and the page holds fewer such tables. A header-only table renders its header. Seed: session "Try new router (fork)" (s13)
     ends with four demo turns (§F.10).
   - **Reading replies (B3; DEC-168..DEC-173; libs `system-08`, `system-09`, `system-10`)**. All reply content is untrusted: nothing in it runs,
     nothing is fetched and nothing is written to disk.
     - **Code blocks** (US-198): a header that stays in view while the block scrolls (under the sticky prompt) with the **file name** from the fence
       ("ts src/app.ts", "ts title=x.ts", "ts:src/app.ts"; a link when the file exists) or else the language ("text" when none), and three buttons
       **Copy code**, **Wrap long lines** (on by default; kept per block), **Open in code viewer** (SC-103). More than **20 lines** fold behind **Show
-      more** / **Show less** (20 has none); an opened block grows 2,000 lines at a time. Monospace is never larger than the body text and never bold
+      more** / **Show less** (20 has none); an opened block grows a page at a time (2,000 lines or 6,000 highlighted tokens). A line of more than 500
+      tokens is plain text, and a line naming more than 100 paths or addresses has no links. Monospace is never larger than the body text and never bold
       (also inside headings and bold text). HTML, JavaScript, Go, Python, Bash, scripts and text are **source only**.
     - **Inline code**: its own colour (VS Code textPreformat in the default look; a selected code theme's string colour, moved until it reads at 4.5:1)
       on an 8 % tint, no underline, weight 400.
@@ -873,6 +877,18 @@ and the relation rows of §C.4 and §D.1 are superseded.
     - **Safety net** (DEC-173): the page policy refuses everything it does not name (`default-src 'none'`): no remote image, style, font or connection,
       no frame by address, form target or base address, no inline script or handler; drawn SVG loses scripts, handlers, outside references and links.
       Every renderer takes time linear in the reply: 200 KB of hostile input is drawn or refused within 2 s (a 200 KB address tail in 50 ms).
+    - **No reply freezes the screen** (US-200, US-203): a reply of up to 64,000 characters is on screen within 200 ms on the reference desktop, and so
+      is each further page. Nothing is cut; what is costly comes a page at a time, a window or as source, and stays reachable and copyable:
+      - a reply's page holds at most 200 blocks and about 50 ms of drawing ("Show N more blocks" / "Show all" appends the next); a paragraph, heading or
+        list too large for a part of a page is cut into pieces, and a quote, alert or list item too large for a page into pieces that join (one alert
+        title, one heading, one list number);
+      - what a **formula** produces is counted **while it is typeset** (the vendored Temml is patched for this, `NOTICE.md` 9): the formulas of one page
+        (or table step, or preview) share a budget of **2,000 table cells**, **30,000 elements built or written** and **20,000 tokens put back by
+        macros**, whatever produced them (padded rows, CD diagrams, copying commands, macros). The formula that runs out, and the ones after it that
+        need more, show their TeX source with the reason ("Formula error: …"); so does a source of more than 8,000 characters. No formula is judged
+        by reading its source;
+      - a **diff** and a **compaction summary** come 500 lines at a time; a **digest card** shows 20 rows and 20 answers per question, then more;
+      - **your own message** draws up to 200 file chips and 500 quote blocks; the text after them shows as written (">" marks kept).
   - **App bar ⋮ menu (OF1, OF6, OF8)**: see the ⋮ menu bullet below; Bookmarks opens SC-86 for this session (with a one-tap switch to all sessions).
   - **Bookmark toast (OF5)**: bookmarking a response shows the snackbar **Saved to Bookmarks** with **View**, which opens SC-86 on this session. Removing
     a bookmark shows no snackbar.
@@ -1364,7 +1380,12 @@ and the relation rows of §C.4 and §D.1 are superseded.
   | Plan (no hook card) | Plan approval on the computer | the whole plan | Yes, manually approve edits | auto mode, text input |
   | Question (no hook card) | the question | the question | its options | free text |
 
-  A new MCP server also shows its **command or URL from the project's configuration**; without one, only "Continue without using this MCP server" has a button.
+  A new MCP server also shows its **command or URL from the configuration of the session's own project** (its `.mcp.json`), and "Use this MCP server" has a
+  button only when that project defines the name **exactly once**. A server of the same name set up for the computer or the user never stands in for it:
+  with no project definition the command is unknown ("No command for this name in the project's configuration.") and only "Continue without using this
+  MCP server" and Open Terminal show; with two or more the card says so and offers the same; a same-named server elsewhere with **another command**, or with
+  **no command** ("its command is not known"), has a warning row. The card's fingerprint holds the project id, the scope, the command and the warnings,
+  so a change of any of them is another card, also right before the key.
   A server or host name with letters outside ASCII, a punycode host, or a server name that looks like a configured one has a warning row.
 
   Rules: (1) the CLI version is on the signed list and the bottom rows of the screen are exactly that prompt (rule line, texts, option numbers 1..n and labels,
@@ -1658,6 +1679,9 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   time; simulated, no real media) · Office (metadata only: "Spreadsheet (OOXML), 3 sheets") · archive → SC-70 ·
   notebook (M3: cells, outputs as text) · diff/patch (coloured hunks) · ANSI log (Later: colours; M1: escapes stripped)
   · SQLite (Later: table list) · font (Later: sample text) · unknown binary → SC-36.
+- **Rendered Markdown of a file** (`files-08`): the file's text is untrusted and drawn in time linear in its length. A table row is cut to the header's
+  width and padded only when at most 3 cells are missing; a table of more than 1,000,000 positions (rows x columns) shows its source. An address in
+  `<…>` holds no "<". The file type is judged line by line.
 - Special states: **large** (48 MiB log: "Showing the first 1 MiB of 48 MiB" + Load more, US-065); **slow** (preview
   read timeout 30 s → error "The computer did not answer within 30 s" + Retry, P-08); **protected** (`.env`, private
   keys, Claude credential files: "Protected file. Familiar does not open secrets or sign-in files." no content shown,

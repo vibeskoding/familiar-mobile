@@ -568,8 +568,8 @@ Out of scope: Mermaid (US-154, M3); linking paths to Files (US-026, E-14).
   escaped `\|`), and raw HTML and remote images stay text (SR-23). Copy table offers "Copy as Markdown" (the GFM source
   with its alignment row) and "Copy as TSV" (tabs and line breaks in a cell become a space), both with every row; the
   snackbar names the format. Above 50 body rows the first 50 render and "Show all N rows" reveals the rest, kept per
-  message; exactly 50 rows has no button (limit, limit + 1). A ragged row is padded or cut to the header width and a
-  header-only table renders its header (U, C).
+  message; exactly 50 rows has no button (limit, limit + 1). A ragged row is cut to the header width, padded when at most
+  3 cells are missing and otherwise left short, and a header-only table renders its header (U, C).
 - US-021.7 Given a code block or an inline code chip in assistant text (DEC-148), then CAC-CODE holds: code x-height is
   0.85 to 0.90 of the body x-height and the code line pitch is 0.80 or less of the body pitch, chips included (C:
   glyph-box check; limits 0.84, 0.85, 0.90, 0.91 and 0.80, 0.81).
@@ -3426,6 +3426,9 @@ As the owner, I want a long reply or a large item readable here, so that I never
 Out of scope: streaming; search inside a reply.
 - US-200.1 Given a reply of more than 200 blocks, then 200 show with "Show 200 more blocks"; no reply is cut or turned into unformatted text because of its
   length (limit, limit + 1) (U, C).
+- US-200.3 Given a hostile or very dense reply of 64,000 characters (unclosed brackets and marks, one huge list, quote, alert or paragraph, thousands of
+  links, formulas or pictures), then the first page and every further page are on screen within 200 ms on the reference desktop, a page holding about
+  50 ms of drawing; every part stays reachable by paging, or shows as source, and Copy takes the whole reply (U, C).
 - US-200.2 Given a large item, then Open shows it in the phone's code viewer, paged, with no "open on the computer" notice (C).
 - CAC: A11Y, TEXT, BUDGET.
 
@@ -3440,7 +3443,7 @@ Out of scope: editing; sorting; PDF or Office files in chat.
   a file that cannot be read shows Source and one line "Table error: …" (TN) (U, C).
 - US-201.4 Given 100,000 rows, then 50 show and the rest come 500 at a time (U, C).
 - US-201.5 Given more than 50 columns, or a wide header over short rows (2,000 by 2,000), then 50 columns show, the rest come 50 at a time, Copy holds
-  every cell and drawing takes under 100 ms (U, C).
+  every cell and drawing takes under 100 ms; past 1,000,000 shown positions the table shows its source (U, C).
 - CAC: A11Y, TEXT, ADAPTIVE, BUDGET.
 
 ### US-204 See terminal colours, alerts and my own quotes
@@ -3462,7 +3465,8 @@ plan or question without a hook card) from the chat, so that I do not have to ty
 Out of scope: any prompt the recorded table does not hold; a choice that grants for later ("don't ask again", all future servers); typed answers; answering from a notification.
 - US-205.1 Given a prompt of a recorded screen on a CLI version of the known-good set, then the card shows the folder, server, host, command or plan **verbatim**, with control and bidirectional
   characters made visible and counted, and one button per offered choice; no button is preselected and no timer or notification answers. A plan offers manual edits only; a new MCP
-  server shows its command or URL from the project's configuration and has no "use" button without one; a server or host name with letters outside ASCII, a
+  server shows its command or URL from the session's own project-scoped configuration and has no "use" button unless that project defines the name exactly
+  once (a computer or user server of that name never supplies the command, and one with another command has a warning row); a server or host name with letters outside ASCII, a
   punycode host or a look-alike of a configured server has a warning row; a trust prompt for another folder than the session's is unrecognised (C, S).
 - US-205.2 Given a tap, then a **strong biometric** (no device credential) is asked for every choice, a refusal included, on a prompt that shows the option number and label; then the screen is read
   again and **one key** is sent: the number the tapped label has in that read, only for the same instance of the prompt (U: label moved to another number; I: fake TUI oracle sees exactly one key, and
@@ -3743,6 +3747,9 @@ Out of scope: editing formulas; chemistry and drawing packages.
   (U: true and false cases, C).
 - US-203.2 Given TeX that cannot be read or a macro that expands without end, then the source shows with the error and the app stays responsive (TN) (U, S).
 - US-203.3 Given a formula, then it can hold no link, image or raw attribute, and it cannot grow past the message column without scrolling (S, C).
+- US-203.4 Given formulas that would produce more than the budget of one drawing (2,000 table cells, 30,000 elements or 20,000 macro tokens, counted while
+  typesetting, however the source reaches them) or a source of more than 8,000 characters, then typesetting stops and the source and the reason show;
+  2,000 cells and 8,000 characters are typeset, and ordinary macros with parameters are too (limit, limit + 1; TP and TN) (U, C).
 - CAC: A11Y, TEXT, BUDGET.
 
 ## E-37 Full-text transcript search (M3)

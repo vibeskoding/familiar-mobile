@@ -80,6 +80,93 @@ const IN_TIME = ['assert', 'each is answered within ' + HOSTILE_MS + ' ms', (Fam
 }, HOSTILE_MS, { timeout: 25000 }];
 const settled = (id) => ['assert', boxState[1], boxState[2], ITEM(id), { timeout: 8000 }];
 
+// One untrusted record of 4,000 to 64,000 characters each (the sizes at which the drawing before the fix took 0.7 s to 9 s, or ran out of memory).
+const DRAW_MS = 600;
+const DRAWN = (names) => ['do', 'draw each hostile record alone in the chat: ' + names.join(', '), (Fam, a) => {
+  const fill = (unit, n) => unit.repeat(Math.floor(n / unit.length));
+  const reply = (text) => ({ type: 'assistant', text });
+  const digest = (items) => reply('```familiar-digest\n' + JSON.stringify({ v: 1, items }) + '\n```');
+  const cases = {
+    matrix: () => reply('$$\\begin{matrix}' + 'a&'.repeat(500) + 'a\\\\' + 'a\\\\'.repeat(500) + '\\end{matrix}$$'),
+    macros: () => reply('$$\\def\\a{' + 'x'.repeat(250) + '}\\def\\b{' + '\\a'.repeat(20) + '}' + '\\b'.repeat(40) + '$$'),
+    formulas: () => reply(fill('$a$ ', 64000)),
+    longFormula: () => reply('$$' + fill('x+', 64000) + 'y$$'),
+    numberedFence: () => reply('decided for you\n\nDecided for you\n1.' + ' '.repeat(64000) + '\u2028 familiar-digest'),
+    openFence: () => reply('familiar-digest\n' + '`'.repeat(64000) + '\u2028'),
+    hidden: () => digest([{ kind: 'question', id: 'q', text: fill('a\u200b', 32000), options: [{ label: fill('a\u200b', 32000) }] }]),
+    mentions: () => ({ type: 'user', text: fill('@a ', 64000) }),
+    diff: () => ({ type: 'diff', path: 'src/app.ts', diff: '@@ -1,1 +1,1 @@\n' + fill('+a\n', 64000) }),
+    tasks: () => reply(fill('- [ ] a\n', 64000)),
+    pictures: () => reply(fill('```svg\n<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>\n```\n', 64000)),
+    codeLine: () => reply('```js\n' + fill('a.', 64000) + '\n```'),
+    quotes: () => ({ type: 'user', text: fill('> a\nb\n', 64000) }),
+    nestedRows: () => reply('$$\\begin{matrix}' + 'a&{\\\\}'.repeat(500) + 'a' + '\\\\'.repeat(450) + '\\end{matrix}$$'),
+    leftRows: () => reply('$$\\begin{matrix}' + 'a&\\left.\\\\\\right.'.repeat(200) + 'a' + '\\\\'.repeat(200) + '\\end{matrix}$$'),
+    macroCopies: () => reply('$$\\def\\d#1{' + '#1'.repeat(7) + '}\\d{\\d{\\d{' + fill('\\frac{x}{y}', 150) + '}}}$$'),
+    doubling: () => reply('$$' + '\\mathllap{'.repeat(14) + 'x' + '}'.repeat(14) + '$$'),
+    tableFormulas: () => reply(('|' + fill('$a$ ', 200) + '|' + fill('$a$ ', 200) + '|\n|-|-|\n|' + fill('$a$ ', 200) + '|' + fill('$a$ ', 200) + '|\n\n').repeat(39)),
+    quadBracket: () => reply('$$\\begin{matrix}\\quad[' + 'a&'.repeat(999) + 'a]' + '\\\\'.repeat(999) + '\\end{matrix}$$'),
+    cdArrows: () => reply('$$\\begin{CD}a' + ' @>>> a'.repeat(400) + '\\\\'.repeat(901) + '\\end{CD}$$'),
+    tripled: () => reply('$$' + '\\cancelto{x}{'.repeat(5) + fill('\\frac{x}{y}', 180) + '}'.repeat(5) + '$$'),
+  };
+  window.__drawn = null;
+  (async () => {
+    await Fam.lib.system.reply.loadScript('vendor/temml/temml.min.js');
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const out = {};
+    for (const name of a) {
+      Fam.store.set('transcripts.s01', []);
+      await tick();
+      const t0 = performance.now();
+      Fam.store.set('transcripts.s01', [Object.assign({ id: 'h-' + name, ts: Fam.clock.now() }, cases[name]())]);
+      document.body.offsetHeight;
+      await tick();
+      document.body.offsetHeight;
+      out[name] = { ms: Math.round(performance.now() - t0), elements: document.querySelector('.fam-tx-list').getElementsByTagName('*').length };
+    }
+    window.__drawn = out;
+  })();
+}, names];
+const DRAWN_IN_TIME = ['assert', 'each is on screen within ' + DRAW_MS + ' ms and as at most 10,000 elements', (Fam, limit) => {
+  if (!window.__drawn) return 'still running';
+  const bad = Object.entries(window.__drawn).filter(([, d]) => d.ms > limit || d.elements > 10000);
+  return bad.length === 0 || bad.map(([name, d]) => name + ' ' + d.ms + ' ms, ' + d.elements + ' elements').join('; ');
+}, DRAW_MS, { timeout: 25000 }];
+
+/** Typesets each formula of `make()`'s `yes` and `no` lists on its own and times it. */
+const TYPESET = (title, make) => ['do', 'typeset ' + title, (Fam, [source, limit]) => {
+  const lists = new Function('return (' + source + ')();')();
+  window.__typeset = null;
+  (async () => {
+    const wrong = [];
+    for (const [kind, list] of Object.entries(lists)) {
+      for (const [name, tex] of Object.entries(list)) {
+        const t0 = performance.now();
+        let drawn = true;
+        try { await Fam.lib.system.reply.draw('math', '$$' + tex + '$$', {}); } catch (error) { drawn = false; }
+        const ms = Math.round(performance.now() - t0);
+        if (drawn !== (kind === 'yes') || ms > limit) wrong.push(name + (drawn ? ' typeset' : ' refused') + ' in ' + ms + ' ms');
+      }
+    }
+    window.__typeset = wrong;
+  })();
+}, [make.toString(), DRAW_MS]];
+const TYPESET_OK = ['assert', 'each is typeset or refused as expected, within the time', () => {
+  if (!window.__typeset) return 'still running';
+  return window.__typeset.length === 0 || window.__typeset.join('; ');
+}, null, { timeout: 25000 }];
+
+/** Presses every "Show more" in the reply, page after page, until none is left. */
+const ALL_PAGES = ['do', 'press "Show more" until nothing is left', () => {
+  const next = () => Array.from(document.querySelectorAll('.fam-tx-list .fam-tx-trunc > button, .fam-tx-list .fam-tx-tbl__cols, .fam-tx-list .dig-page'))
+    .find((b) => !b.hidden);
+  for (let b = next(), i = 0; b && i < 200; b = next(), i += 1) b.click();
+}];
+const ALONE = (title, make, arg) => ['do', title, (Fam, a) => {
+  const record = new Function('a', 'return (' + a.make + ')(a.arg);')(a);
+  Fam.store.set('transcripts.s01', [Object.assign({ id: 'p', type: 'assistant', ts: Fam.clock.now() }, record)]);
+}, { make: make.toString(), arg }];
+
 module.exports = [
   // ---------------------------------------------------------------- code blocks
   C('RD-01', A, 'B3 code blocks: a header with the file name (a link, the file exists) or the language, Copy, Wrap and Open; Copy takes the source; Wrap switches soft wrap', ['US-198'], ['SC-15'], BOTH, [
@@ -252,7 +339,7 @@ module.exports = [
       const w = window.__wide; if (!w) return 'not drawn yet';
       const cells = w.node.querySelectorAll('td, th').length;
       const names = Array.from(w.node.querySelectorAll('button')).map((b) => b.textContent);
-      return (w.ms < 100 && cells === 51 * 50 && names.includes('Show 50 more columns') && names.includes('Show 500 more rows')) || Math.round(w.ms) + ' ms, ' + cells + ' cells, ' + names.join('|');
+      return (w.ms < 100 && cells === 50 + 50 && names.includes('Show 50 more columns') && names.includes('Show 500 more rows')) || Math.round(w.ms) + ' ms, ' + cells + ' cells, ' + names.join('|');
     }],
     ['do', 'ask for more columns, then copy the table as Markdown', (Fam) => {
       window.__copied = null;
@@ -404,6 +491,188 @@ module.exports = [
       const ast = Fam.lib.chat.parseMarkdown('# Title ##\n\n| a | b |\n|:--|--:|\n| 1 | 2 |\n\nx  \ny\n\n| c |\n| not a rule |');
       const kinds = ast.map((b) => b.t).join();
       return (kinds === 'h,table,p,p' && ast[0].c[0].v === 'Title' && ast[1].align.join() === 'left,right' && ast[2].c.some((n) => n.t === 'br')) || kinds;
+    }]]),
+
+  C('RD-23', A, 'B3 hostile input, 64,000 repeats: unclosed brackets, images, emphasis, link targets and the two digest patterns are parsed within 150 ms each', ['US-200'], ['SC-15'], ['phone'], [
+    CHAT, ['assert', 'each parse is linear, and real links, emphasis and code spans still parse (true and false)', (Fam) => {
+      const parse = Fam.lib.chat.parseMarkdown;
+      const digest = Fam.lib.system.digest.parseMessage;
+      const cases = {
+        brackets: () => parse('[a'.repeat(64000)), images: () => parse('![['.repeat(64000)), underscores: () => parse('_a'.repeat(64000)),
+        emphasis: () => parse('*a '.repeat(21000)), targets: () => parse('[a]('.repeat(16000)), ticks: () => parse('``a`'.repeat(16000)),
+        numbered: () => digest('Decided for you\n1.' + ' '.repeat(64000) + '\u2028'), fence: () => digest('familiar-digest\n' + '`'.repeat(64000) + '\u2028'),
+      };
+      const slow = Object.entries(cases).map(([name, run]) => { const t0 = performance.now(); run(); return [name, Math.round(performance.now() - t0)]; }).filter(([, ms]) => ms > 150);
+      if (slow.length) return slow.map((x) => x.join(' ') + ' ms').join(', ');
+      const shape = JSON.stringify(parse('[a *b*](u(1)) ![i](p) **c** _d_ e_f_ ``g`h`` [open *x')[0].c.filter((n) => n.t !== 'text').map((n) => n.t));
+      const items = digest('Decided for you\n1.   Use pnpm\n2.    \n3. Keep npm').items.map((i) => i.n + ':' + i.text);
+      return (shape === '["link","image","strong","em","code"]' && items.join() === '1:Use pnpm,3:Keep npm') || shape + ' ' + items.join();
+    }]]),
+  C('RD-24', A, 'B3 hostile replies of up to 64,000 characters: matrices, macros, formulas, digest lines, hidden characters, mentions, diffs, task lists, pictures, a long code line and quotes are on screen within 0.6 s as one page', ['US-200', 'US-203'], ['SC-15'], ['phone'], [
+    CHAT, DRAWN(['matrix', 'macros', 'formulas', 'longFormula', 'numberedFence', 'openFence', 'hidden']), DRAWN_IN_TIME,
+    DRAWN(['mentions', 'diff', 'tasks', 'pictures', 'codeLine', 'quotes']), DRAWN_IN_TIME]),
+  C('RD-25', A, 'B3 paging keeps everything: numbered lists, long paragraphs, alerts, headings, wide tables, digest cards, mentions and code lines show all their content, page by page or as source (limit, limit + 1)', ['US-200', 'US-201'], ['SC-15'], ['phone'], [
+    CHAT,
+    ALONE('200 paragraphs', (n) => ({ text: Array.from({ length: n }, (_, i) => 'p' + i).join('\n\n') }), 200),
+    ['assert', '200 blocks are one page', () => (!document.querySelector('.fam-tx-trunc > button') && document.querySelectorAll('.fam-tx-p').length === 200) || 'paged'],
+    ALONE('201 paragraphs', (n) => ({ text: Array.from({ length: n }, (_, i) => 'p' + i).join('\n\n') }), 201),
+    ['assert', 'the 201st waits behind "Show all"', () => { const b = document.querySelector('.fam-tx-trunc > button'); return (b && b.textContent === 'Show all' && document.querySelectorAll('.fam-tx-p').length === 200) || 'not paged at 201'; }],
+    ALONE('a list of 3,000 numbered items', (n) => ({ text: Array.from({ length: n }, (_, i) => (i + 1) + '. item ' + (i + 1)).join('\n') }), 3000), ALL_PAGES,
+    ['assert', 'every item is there once, with its own number', () => {
+      const seen = [];
+      for (const list of document.querySelectorAll('.fam-tx-list ol.fam-tx-mdlist')) {
+        let n = Number(list.getAttribute('start') || 1);
+        for (const li of list.children) { if (li.textContent !== 'item ' + n) return 'number ' + n + ' shows "' + li.textContent + '"'; seen.push(n); n += 1; }
+      }
+      return (seen.length === 3000 && seen[2999] === 3000) || seen.length + ' items';
+    }],
+    ALONE('an alert of 3,000 paragraphs, one paragraph of 9,000 words and a heading of 2,000 links', () => ({ text: '> [!NOTE]\n' + Array.from({ length: 3000 }, (_, i) => '> a' + i).join('\n>\n') + '\n\n' + Array.from({ length: 9000 }, (_, i) => 'w' + i).join(' ') + '\n\n# ' + 'https://a.example/x '.repeat(2000) }), 0), ALL_PAGES,
+    ['assert', 'one alert title, one heading, and no word or link lost', () => {
+      const root = document.querySelector('.fam-tx-assistant');
+      const text = root.textContent;
+      const words = text.match(/w\d+/g) || [];
+      const got = [root.querySelectorAll('.fam-alert__title').length, root.querySelectorAll('h3').length, root.querySelectorAll('.fam-alert .fam-tx-p').length, words.length, root.querySelectorAll('.fam-tx-link').length];
+      return (got.join() === '1,1,3000,9000,2000' && words[8999] === 'w8999') || got.join();
+    }],
+    ALONE('a table of 1,000 columns over 200 short rows', () => ({ text: '|h'.repeat(1000) + '|\n' + '|-'.repeat(1000) + '|\n' + Array.from({ length: 200 }, (_, i) => '|r' + i + '|').join('\n') }), 0), ALL_PAGES,
+    ['assert', 'all 1,000 columns and 200 rows are a table', () => { const t = document.querySelector('.fam-tx-table'); return (t.querySelectorAll('th').length === 1000 && t.querySelectorAll('tbody tr').length === 200 && /r199/.test(t.textContent)) || 'columns ' + t.querySelectorAll('th').length; }],
+    ALONE('a table of 1,000 columns over 2,000 short rows', () => ({ text: '|h'.repeat(1000) + '|\n' + '|-'.repeat(1000) + '|\n' + Array.from({ length: 2000 }, (_, i) => '|r' + i + '|').join('\n') }), 0), ALL_PAGES,
+    ['assert', 'past a million positions the table shows its source, with every row', () => { const pre = document.querySelector('.fam-tx-tbl pre'); return (pre && /\| r0 \|/.test(pre.textContent) && /\| r1999 \|/.test(pre.textContent) && !document.querySelector('.fam-tx-table')) || 'no source'; }],
+    ALONE('a digest of 300 questions, the first with 100 answers', () => ({ text: '```familiar-digest\n' + JSON.stringify({ v: 1, items: Array.from({ length: 300 }, (_, i) => ({ kind: 'question', id: 'q' + i, text: 't', options: i ? [] : Array.from({ length: 100 }, (__, k) => ({ label: 'o' + k })) })) }) + '\n```' }), 0),
+    ['assert', 'the card starts with 20 rows and 20 answers', () => (document.querySelectorAll('.dig-row').length === 20 && document.querySelectorAll('.dig-opt[data-option]').length === 20) || document.querySelectorAll('.dig-row').length + ' rows'],
+    ALL_PAGES,
+    ['assert', 'every question and every answer can be reached', () => (document.querySelectorAll('.dig-row').length === 300 && document.querySelectorAll('.dig-opt[data-option]').length === 100) || document.querySelectorAll('.dig-row').length + ' rows'],
+    ALONE('a message naming 1,000 files', () => ({ type: 'user', text: Array.from({ length: 1000 }, (_, i) => '@f' + i + '.ts').join(' ') }), 0),
+    ['assert', '200 are chips, the rest stay as text', () => { const bubble = document.querySelector('.fam-tx-bubble'); return (bubble.querySelectorAll('.fam-tx-path').length === 200 && /@f999\.ts/.test(bubble.textContent)) || bubble.querySelectorAll('.fam-tx-path').length + ' chips'; }],
+    ALONE('one code line of 30,000 characters', () => ({ text: '```js\n' + 'a.'.repeat(15000) + 'end\n```' }), 0),
+    ['assert', 'the whole line is there as plain text', () => { const code = document.querySelector('.fam-cb code'); return (code.textContent.length === 30003 && !code.querySelector('[class^="fam-tx-tok"]')) || code.textContent.length; }]]),
+  C('RD-26', A, 'B3 formula budget: 2,000 table cells, 8,000 characters and ordinary macros are typeset; a row past 2,000 cells, 8,001 characters and a macro that runs away show their source (TP and TN, limit and limit + 1)', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT,
+    TYPESET('the limits and ordinary formulas', () => {
+      const matrix = (rows, cols) => '\\begin{matrix}' + Array.from({ length: rows }, () => 'a' + '&a'.repeat(cols - 1)).join('\\\\') + '\\end{matrix}';
+      return {
+        yes: { cells2000: matrix(40, 50), chars8000: 'x'.repeat(8000), pmatrix: '\\begin{pmatrix}1&2&3\\\\4&5&6\\end{pmatrix}', abs: '\\newcommand{\\abs}[1]{|#1|}\\abs{x}+\\abs{y}', reals: '\\def\\R{\\mathbb{R}} x\\in\\R',
+          cancel: 'a + \\cancelto{0}{b} + \\llap{c}', cd: '\\begin{CD}a @>>> b \\\\ @VVV @VVV \\\\ c @>>> d\\end{CD}' },
+        no: { cells2050: matrix(41, 50), chars8001: 'x'.repeat(8001), runaway: '\\def\\a{' + 'x'.repeat(250) + '}\\def\\b{' + '\\a'.repeat(20) + '}' + '\\b'.repeat(40), forever: '\\def\\a{\\a\\a}\\a' },
+      };
+    }), TYPESET_OK,
+    SAY('rd26', ['$$\\begin{matrix}' + 'a&'.repeat(60) + 'a' + '\\\\a'.repeat(60) + '\\end{matrix}$$']),
+    ['assert', 'a refused formula shows its source and says why', (Fam, a) => {
+      const box = document.querySelector(a + ' .fam-math');
+      return Boolean(box) && !box.querySelector('math') && box.querySelector('.fam-math__tex').textContent.length > 100 && /too large to draw/.test(box.title) || (box ? box.title || box.innerHTML.slice(0, 120) : 'no box');
+    }, ITEM('rd26'), { timeout: 8000 }]]),
+  C('RD-27', A, 'B3 formula budget, evasions: padded rows hidden behind groups, comments and brackets, CD diagrams, and commands or macros that copy their argument are stopped where they are produced (TN)', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT,
+    TYPESET('every evasion', () => {
+      const matrix = (cell) => '\\begin{matrix}' + ('a&' + cell).repeat(200) + 'a' + '\\\\'.repeat(200) + '\\end{matrix}';
+      const rows = '\\\\'.repeat(999) + '\\end{matrix}';
+      const copies = '\\def\\d#1{' + '#1'.repeat(7) + '}';
+      return { yes: {}, no: {
+        brace: matrix('{\\\\}'), substack: matrix('\\substack{a\\\\b}'), left: matrix('\\left.\\\\\\right.'), optional: matrix('\\sqrt[\\\\]{x}'), comment: matrix('%{\n'),
+        quad: '\\begin{matrix}\\quad[' + 'a&'.repeat(999) + 'a]' + rows, quadOpen: '\\begin{matrix}' + 'a&'.repeat(999) + 'a\\quad[' + rows,
+        cd: '\\begin{CD}a' + ' @>>> a'.repeat(400) + '\\\\'.repeat(901) + '\\end{CD}', copies: copies + '\\d{\\d{\\d{' + '\\frac{x}{y}'.repeat(12) + '}}}',
+        copiesDeep: copies + '\\d{'.repeat(8) + 'x' + '}'.repeat(8), doubled: '\\mathllap{'.repeat(16) + 'x' + '}'.repeat(16), tripled: '\\cancelto{x}{'.repeat(12) + 'x' + '}'.repeat(12),
+        alias: '\\let\\l\\mathllap' + '\\l{'.repeat(16) + 'x' + '}'.repeat(16), inTable: '\\def\\a{' + '&'.repeat(150) + '}\\begin{matrix}' + '\\a'.repeat(20) + '\\\\'.repeat(20) + '\\end{matrix}',
+      } };
+    }), TYPESET_OK,
+    DRAWN(['nestedRows', 'leftRows', 'macroCopies', 'doubling']), DRAWN_IN_TIME]),
+  C('RD-31', A, 'B3 the three bypasses of a source scan (a bracket after \\quad, CD arrows, \\cancelto three times over) draw as source, in time', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT, DRAWN(['quadBracket', 'cdArrows', 'tripled']), DRAWN_IN_TIME,
+    ['assert', 'each shows its source, not a formula', () => Object.entries(window.__drawn).every(([, d]) => d.elements < 100) || JSON.stringify(window.__drawn)]]),
+  C('RD-32', A, 'B3 one budget for the formulas of one page: many that are each allowed stop together, the later ones as source (limit)', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT, ALONE('forty formulas of 243 fractions each', () => ({ text: Array.from({ length: 40 }, () => '$' + '\\cancelto{x}{'.repeat(4) + '\\frac{x}{y}'.repeat(3) + '}'.repeat(4) + '$').join(' ') }), 0),
+    ['assert', 'some are typeset, the rest show their source, and the page stays within one budget', () => {
+      const boxes = Array.from(document.querySelectorAll('.fam-tx-list .fam-math'));
+      const drawn = boxes.filter((b) => b.querySelector('math')).length;
+      const refused = boxes.filter((b) => b.classList.contains('fam-math--error')).length;
+      const elements = document.querySelector('.fam-tx-list').getElementsByTagName('*').length;
+      return (boxes.length === 40 && drawn >= 1 && refused >= 1 && drawn + refused === 40 && elements < 16000) || [boxes.length, drawn, refused, elements].join(' ');
+    }, null, { timeout: 10000 }],
+    ALONE('the same formulas, each between two digest blocks that cannot be read', () => ({ text: Array.from({ length: 30 }, () => '```familiar-digest\nnot json\n```\n\n$' + '\\cancelto{x}{'.repeat(4) + '\\frac{x}{y}'.repeat(3) + '}'.repeat(4) + '$').join('\n\n') }), 0),
+    ['assert', 'the segments of one reply share the budget', () => {
+      const boxes = Array.from(document.querySelectorAll('.fam-tx-list .fam-math'));
+      const elements = document.querySelector('.fam-tx-list').getElementsByTagName('*').length;
+      return (boxes.length === 30 && boxes.some((b) => b.querySelector('math')) && boxes.some((b) => b.classList.contains('fam-math--error')) && elements < 17000) || boxes.length + ' formulas, ' + elements + ' elements';
+    }, null, { timeout: 10000 }]]),
+  C('RD-33', A, 'B3 nesting fuzz (seeded, 300 formulas of random groups, environments, copying commands and macros): each is typeset or refused within 0.7 s and 30,000 elements', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT,
+    ['do', 'draw 300 random formulas', (Fam) => {
+      let seed = 20261223;
+      const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+      const atoms = ['x', 'a&', '&', '\\\\', '\\\\[1pt]', '\\quad[', ']', '[', ' @>>> a', ' @VVV', '%\n', '\\frac{x}{y}', '\\a', '\\hline ', '\\cr '];
+      const wraps = [['{', '}'], ['\\cancelto{x}{', '}'], ['\\mathllap{', '}'], ['\\llap{', '}'], ['\\begin{matrix}', '\\end{matrix}'], ['\\begin{CD}a', '\\end{CD}'], ['\\sqrt{', '}'], ['\\sqrt[\\\\]{', '}'],
+        ['\\left.', '\\right.'], ['\\substack{', '}'], ['\\def\\a{', '}\\a\\a\\a\\a'], ['\\def\\d#1{#1#1#1#1#1#1#1}\\d{', '}'], ['\\begin{array}{cccccccc}', '\\end{array}'], ['\\equilibriumRight{', '}'], ['\\quad[', ']']];
+      const build = (depth) => Array.from({ length: 1 + random(4) }, () => {
+        if (depth && random(2)) {
+          const [open, close] = wraps[random(wraps.length)];
+          const times = random(4) ? 1 : 1 + random(10);
+          return open.repeat(times) + build(depth - 1) + close.repeat(times);
+        }
+        return atoms[random(atoms.length)].repeat(random(3) ? 1 : 1 + random(300));
+      }).join('');
+      window.__fuzz = null;
+      (async () => {
+        const out = { drawn: 0, refused: 0, bad: [] };
+        for (let n = 0; n < 300; n += 1) {
+          let tex = build(1 + random(4));
+          if (tex.length > 7900) tex = tex.slice(0, 7900);
+          const t0 = performance.now();
+          let elements = 0;
+          try {
+            const { node } = await Fam.lib.system.reply.draw('math', '$$' + tex + '$$', {});
+            document.body.append(node); node.offsetHeight; elements = node.getElementsByTagName('*').length; node.remove(); out.drawn += 1;
+          } catch (error) { out.refused += 1; }
+          const ms = Math.round(performance.now() - t0);
+          if (ms > 700 || elements > 30000) out.bad.push(n + ': ' + ms + ' ms, ' + elements + ' elements, ' + tex.slice(0, 80));
+        }
+        window.__fuzz = out;
+      })();
+    }],
+    ['assert', 'none froze or ran past the budget, and both outcomes occurred', () => {
+      const f = window.__fuzz;
+      if (!f) return 'still running';
+      return (!f.bad.length && f.drawn >= 20 && f.refused >= 20) || f.drawn + ' drawn, ' + f.refused + ' refused; ' + f.bad.slice(0, 3).join(' | ');
+    }, null, { timeout: 25000 }]]),
+  C('RD-28', A, 'B3 tables with formulas in their cells: the page weighs them, and header and rows share one budget, past which cells show their source', ['US-200', 'US-201'], ['SC-15'], ['phone'], [
+    CHAT, DRAWN(['tableFormulas']), DRAWN_IN_TIME,
+    ['assert', 'one page holds at most one budget of formulas, and more follow on request', () => {
+      const math = document.querySelectorAll('.fam-tx-list math').length;
+      return (math > 0 && math <= 420 && Boolean(document.querySelector('.fam-tx-trunc > button'))) || math + ' formulas';
+    }, null, { timeout: 8000 }],
+    ALONE('a table whose header spends the budget', () => ({ text: '|' + '$a$ '.repeat(500) + '|h|\n|-|-|\n|$b$|c|' }), 0),
+    ['assert', 'the body cell after it shows its source', () => { const cell = document.querySelector('.fam-tx-table tbody td'); return (cell.textContent === '$b$' && !cell.querySelector('.fam-math')) || cell.innerHTML.slice(0, 80); }]]),
+  C('RD-29', A, 'B3 a long code block: each "Show more" appends its lines as a page of its own, the earlier lines are not drawn again, and every line is there', ['US-198', 'US-200'], ['SC-15'], ['phone'], [
+    CHAT, ALONE('30,000 code lines', () => ({ text: '```js\n' + Array.from({ length: 30000 }, (_, i) => 'a' + i).join('\n') + '\n```' }), 0),
+    ['assert', 'eight presses add eight pages, each within 250 ms, and keep the first line element', () => {
+      const code = document.querySelector('.fam-cb code'); const first = code.querySelector('.fam-tx-line');
+      const times = [];
+      for (let i = 0; i < 8; i += 1) { const t0 = performance.now(); document.querySelector('.fam-cb__more').click(); document.body.offsetHeight; times.push(Math.round(performance.now() - t0)); }
+      const lines = code.querySelectorAll('.fam-tx-line').length;
+      const text = code.textContent.split('\n');
+      return (code.querySelectorAll('.fam-cb__page').length === 8 && code.querySelector('.fam-tx-line') === first && Math.max(...times) < 250 && text.length === lines && text[lines - 1] === 'a' + (lines - 1))
+        || [code.querySelectorAll('.fam-cb__page').length, Math.max(...times), lines, text.length].join(' ');
+    }]]),
+  C('RD-30', 'files', 'B3 file viewer: hostile Markdown is drawn and the file type is read within 500 ms each; links, code spans, emphasis, headings and ragged tables still read as written (TP and TN)', [], ['SC-31'], ['phone'], [
+    CHAT, ['assert', 'each pattern is linear', (Fam) => {
+      const render = Fam.lib.files.markdown.render;
+      const detect = (content) => Fam.lib.files.registry.detect({ name: 'n.txt', path: 'n.txt', type: 'file', size: content.length, mtime: 1, content, ownerId: 'p-atlas-web' });
+      const cases = {
+        emphasis: () => render('*a '.repeat(21000)), strong: () => render('**a '.repeat(16000)), autolink: () => render('<https://a'.repeat(6400)), tableCells: () => render('|h'.repeat(1000) + '|\n' + '|-'.repeat(1000) + '|\n' + '|\n'.repeat(2000)),
+        heading: () => render('# a' + ' '.repeat(4000) + 'b'), list: () => render('- ' + ' '.repeat(64000) + ' '), rule: () => render('a|b\n' + ' '.repeat(16000) + '-x'),
+        typeBlankLines: () => detect('\n'.repeat(8000) + 'x'), typeBrackets: () => detect('['.repeat(64000)),
+      };
+      for (const [name, run] of Object.entries(cases)) { const t0 = performance.now(); run(); const ms = Math.round(performance.now() - t0); if (ms > 500) return name + ' ' + ms + ' ms'; }
+      return true;
+    }],
+    ['assert', 'the same text still reads the same way', (Fam) => {
+      const box = document.createElement('div');
+      box.append(...Fam.lib.files.markdown.render('## Title ##\n\n``a`b`` and `c` and ```d``` *e* **f** _g_ h_i_ ~~j~~ [k](u) <https://x.test/a> [no *open\n\n| a | b | c |\n|:--|:-:|--:|\n| 1 |\n| 1 | 2 | 3 | 4 |'));
+      const all = (selector) => Array.from(box.querySelectorAll(selector)).map((e) => e.textContent);
+      const got = JSON.stringify([all('h3'), all('code'), all('em'), all('strong'), all('del'), all('.files-md__link'), Array.from(box.querySelectorAll('tbody tr')).map((r) => r.children.length)]);
+      const want = JSON.stringify([['Title'], ['a`b', 'c', 'd'], ['e', 'g'], ['f'], ['j'], ['k', 'https://x.test/a'], [3, 3]]);
+      const score = (content) => Fam.lib.files.registry.detect({ name: 'n.txt', path: 'n.txt', type: 'file', size: content.length, mtime: 1, content, ownerId: 'p-atlas-web' }).family;
+      const kinds = [score('# A\n\n- one\n\n- two\n'), score('see [a](b)\n\n| x |\n|---|\n'), score('just a note about [brackets] and #hashes\n')].join();
+      return (got === want && kinds === 'markdown,markdown,text') || got + ' ' + kinds;
     }]]),
 
   // ---------------------------------------------------------------- the page's own guard
