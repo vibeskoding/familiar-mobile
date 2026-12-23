@@ -58,7 +58,8 @@
     close: 'Close',
   });
 
-  const readDraft = () => Object.assign({ note: '', pick: null, feature: 'other', hide: [], files: [], diagnostics: false, shots: 0, opened: null }, Fam.store.get(PATH));
+  // The typed words stay in memory (problemReport.draft); the store holds choices and the blacked-out pictures only.
+  const readDraft = () => Object.assign({ pick: null, feature: 'other', files: [], diagnostics: false, shots: 0 }, Fam.store.get(PATH), report().draft());
   const patchDraft = (partial) => Fam.store.patch(PATH, partial);
 
   // The problem asked for by an error row, else the newest one; a saved choice stays while its entry is in the log.
@@ -118,7 +119,7 @@
     const title = h('p', { class: 'sc81-title' });
     const body = h('pre', { class: 'sc81-body', tabindex: '0', aria: { label: TEXT.previewLabel } });
     const field = Fam.ui.textField({ label: TEXT.hideField, showLabel: true });
-    const unhide = Fam.ui.button({ label: TEXT.unhide, variant: 'text', onClick: () => { patchDraft({ hide: readDraft().hide.slice(0, -1) }); onChange(); } });
+    const unhide = Fam.ui.button({ label: TEXT.unhide, variant: 'text', onClick: () => { report().editDraft({ hide: readDraft().hide.slice(0, -1) }); onChange(); } });
 
     function takeSelection() {
       const selection = window.getSelection();
@@ -128,7 +129,7 @@
     function hide() {
       const text = field.value().trim();
       if (!text) return;
-      patchDraft({ hide: readDraft().hide.concat([text]) });
+      report().editDraft({ hide: readDraft().hide.concat([text]) });
       field.set('');
       onChange();
     }
@@ -223,7 +224,7 @@
       : null;
     const el = h('section', { class: 'sc81-attach', aria: { label: TEXT.attachments } },
       heading(TEXT.attachments), list, add, chooser, error, h('p', { class: 'sc81-note' }, TEXT.imageWarning), blocked);
-    return { el, paint, saveDiagnostics };
+    return { el, paint };
   }
 
   // A wrapping notice (the one-line banner would cut these instructions off).
@@ -238,16 +239,19 @@
     return { el, show };
   }
 
-  // What is left to do on GitHub, shown once the page was opened.
-  function afterCard(link, onSaveDiagnostics, onClose) {
-    return h('section', { class: 'sc81-after', aria: { label: TEXT.afterTitle } },
+  // What is left to do on GitHub, shown once the page was opened, in place of the form. o: {link, diagnostics, files, onClose}.
+  function afterCard(o) {
+    const diagnostics = Fam.ui.button({
+      label: TEXT.saveDiagnostics, icon: 'save', variant: 'tonal',
+      onClick: () => saveFile(report().DIAGNOSTICS_FILE, bytesOf(o.diagnostics), 'text/markdown'),
+    });
+    const copies = [diagnostics].concat(o.files.map((file) => fileButton(TEXT.saveCopy, file.name, () => saveFile(file.name, file.blob.size, 'image/png'))));
+    return h('section', { class: 'sc81-after', tabindex: '-1', aria: { label: TEXT.afterTitle } },
       heading(TEXT.afterTitle),
-      link.clipboard ? h('p', null, TEXT.tooLong) : null,
+      o.link.clipboard ? h('p', null, TEXT.tooLong) : null,
       h('ol', null, TEXT.after.map((step) => h('li', null, step))),
       h('p', { class: 'sc81-typed' }, TEXT.typedOnPage),
-      h('div', { class: 'sc81-after__actions' },
-        Fam.ui.button({ label: TEXT.saveDiagnostics, icon: 'save', variant: 'tonal', onClick: onSaveDiagnostics }),
-        Fam.ui.button({ label: TEXT.close, variant: 'text', onClick: onClose })));
+      h('div', { class: 'sc81-after__actions' }, copies, Fam.ui.button({ label: TEXT.close, variant: 'text', onClick: o.onClose })));
   }
 
   // The report of the draft as it stands, and a signature that changes with anything the user confirmed.
@@ -272,7 +276,6 @@
     let timer = null;
 
     const preview = previewPanel(refresh);
-    const afterHost = h('div');
     const confirm = Fam.ui.checkboxRow({
       label: TEXT.confirm, text: TEXT.confirmHelp, icon: 'check',
       onChange: (on) => { flush(); confirmedFor = on ? current.signature : null; confirm.set(on); syncActions(); },
@@ -285,6 +288,7 @@
     function cancelTimer() { if (timer !== null) { window.clearTimeout(timer); timer = null; } }
     function refresh() {
       cancelTimer();
+      if (o.isSent()) return;
       current = o.build();
       preview.paint(current);
       if (confirmedFor !== current.signature) unconfirm();
@@ -316,15 +320,6 @@
       saveFile(report().REPORT_FILE, bytesOf(text), 'text/markdown');
     }
 
-    function opened(link) {
-      patchDraft({ opened: link });
-      o.notice.show(null);
-      afterHost.replaceChildren(afterCard(link, o.saveDiagnostics, () => ctx.close()));
-      afterHost.scrollIntoView({ block: 'nearest' });
-      Fam.ui.toast({ text: TEXT.wouldOpen });
-      ctx.announce(link.clipboard ? TEXT.tooLong : TEXT.wouldOpen, 'polite');
-    }
-
     // Only the previewed and confirmed report opens: a pending edit repaints first and clears the confirmation.
     function openIssue() {
       const shown = latest();
@@ -335,14 +330,14 @@
         o.notice.show({ tone: 'error', text: TEXT.noBrowser, action: copyLink });
         return;
       }
-      if (!link.clipboard) { opened(link); return; }
+      if (!link.clipboard) { o.onOpened(link); return; }
       copyText(link.clipboard).then((ok) => {
-        if (ok) opened(link); else o.notice.show({ tone: 'error', text: TEXT.copyFailed });
+        if (ok) o.onOpened(link); else o.notice.show({ tone: 'error', text: TEXT.copyFailed });
       });
     }
 
     ctx.onDispose(cancelTimer);
-    return { preview: preview.el, confirm: confirm.el, after: afterHost, actions: [copy, save, open], refresh, schedule, latest };
+    return { preview: preview.el, confirm: confirm.el, actions: [copy, save, open], refresh, schedule, latest };
   }
 
   function render(ctx) {
@@ -354,25 +349,27 @@
     patchDraft({ pick, feature: asked && pick === NONE ? asked[0] : readDraft().feature, opened: null });
 
     const notice = notices();
-    let attached = null;
+    let sent = false;
     const sender = createSender(ctx, {
       notice,
       build: () => buildReport(problems, names),
-      saveDiagnostics: () => attached.saveDiagnostics(),
+      isSent: () => sent,
+      onOpened: showSent,
     });
     const choice = problemChoice(sender.refresh);
-    attached = attachments({
+    const attached = attachments({
       diagnosticsText: () => report().diagnosticsFile(sender.latest().report, problems),
       onChange: sender.refresh,
       onPrivacy: () => { ctx.close(); Fam.router.push('SC-39', { section: 'privacy' }); },
     });
     const note = Fam.ui.textField({
       label: TEXT.note, showLabel: true, multiline: true, rows: NOTE_ROWS, value: readDraft().note, helper: TEXT.noteHelp,
-      onInput: (value) => { patchDraft({ note: value }); sender.schedule(); },
+      onInput: (value) => { report().editDraft({ note: value }); sender.schedule(); },
     });
 
     const syncOffline = () => notice.show(Fam.store.get('ui.forceState') === 'offline' ? { tone: 'warning', text: TEXT.offline } : null);
     const relist = () => {
+      if (sent) return;
       problems = problemsNow();
       patchDraft({ pick: firstPick(problems, readDraft()) });
       choice.paint(problems);
@@ -383,13 +380,31 @@
       h('div', { class: 'sc81-intro' },
         h('p', { class: 'sc81-public' }, Fam.icon('globe', { size: 16 }), h('span', null, TEXT.public)),
         h('p', { class: 'sc81-note' }, TEXT.nothingSent),
-        notice.el, sender.after),
+        notice.el),
       h('div', { class: 'sc81-what' }, choice.nodes, note.el),
       sender.preview,
       h('div', { class: 'sc81-rest' }, attached.el, sender.confirm)));
     ctx.dock.append(...sender.actions);
 
+    // The page is open: the typed words are forgotten and the form gives way to what is left to do.
+    function showSent(link) {
+      const last = sender.latest();
+      const card = afterCard({
+        link, diagnostics: report().diagnosticsFile(last.report, problems), files: readDraft().files, onClose: () => ctx.close(),
+      });
+      sent = true;
+      report().clearDraft();
+      Fam.store.set(PATH, { opened: link });
+      ctx.body.replaceChildren(card);
+      ctx.dock.replaceChildren();
+      ctx.body.parentElement.dataset.panes = '1';
+      card.focus();
+      Fam.ui.toast({ text: TEXT.wouldOpen });
+      ctx.announce(link.clipboard ? TEXT.tooLong : TEXT.wouldOpen, 'polite');
+    }
+
     ctx.onLayout((layout) => {
+      if (sent) return;
       const two = layout.width >= TWO_PANES_MIN_WIDTH_DP && layout.posture === 'flat';
       ctx.body.parentElement.dataset.panes = two ? '2' : '1';
       if (two) sender.preview.open = true;

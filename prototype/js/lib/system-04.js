@@ -214,6 +214,8 @@
       });
     };
     swap(FIELD_RULE, (all, key) => key + '=<redacted>');
+    // Token shapes of the shared redactor, short ones included, as familiar-vscode's source preview masks them.
+    Fam.famivsReport.redaction.CLASSES.filter((each) => each.shape).forEach((each) => each.rules({}).forEach(([pattern]) => swap(pattern, TOKEN_PLACEHOLDER)));
     Object.keys(aliases || {}).forEach((host) => swap(new RegExp(escapeRegExp(host), 'gi'), aliases[host]));
     swap(UUID_RULE, '<id>');
     swap(TOKEN_RULE, TOKEN_PLACEHOLDER);

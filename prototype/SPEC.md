@@ -1816,18 +1816,32 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   on, a note says screenshots of Familiar are blocked and links to the setting. Cancel attaches nothing; a file that is not a picture shows an error.
 - **Link and limit.** `template=bug_report.yml`, `title`, `feature` and one parameter per section. Up to 6,000 characters of address; a longer report
   is not cut: the whole body goes on the clipboard and the link carries title, feature, summary and a request to paste it (**Save report** gives the
-  same text as a file). After opening, a checklist: attach the files, review, submit; "Text you add on the GitHub page is not hidden automatically."
+  same text as a file). After opening, the form gives way to a checklist (attach the files, review, submit) with **Save diagnostics again**, **Save a copy** per picture and **Close**; "Text you add on the GitHub page is not hidden automatically." The typed note and hidden texts are never stored: they live in memory until the page opens, the app resets or the setting goes off.
 - **Title and fingerprint:** `[<feature>] <cause> → <effect>`; nothing recorded: "Reported by the user → No failure was recorded".
   Summary begins with `<!-- familiar-report v=1 feature=<id> code=<code> -->`.
-- **Redaction** (runs on every change, also on typed text; 150 ms debounce). Shared classes of familiar-vscode, vendored unchanged
-  (`vendor/familiar-vscode/report-rules.js`), with the phone's own around them: names this phone knows as whole words (computer labels, hosts, user
-  names, project names and paths, session titles, device name; a plain-word folder name is not one) · a pasted chat line (24 characters or more,
-  whole line) → `[chat text]` · `ssh`/`scp` targets and `user@host` · private host names (`.local`, `.lan`, `.internal`, `.corp`, `.home.arpa`,
-  `.ts.net`), names with a port, dotted quads with leading zeros · key fingerprints (SHA256, MD5), public keys, key file names · push tokens and
-  endpoints (FCM, UnifiedPush, ntfy) · pairing codes, nonces, lease ids, key aliases · `content://` and `file://` addresses, quoted paths with
-  spaces, `~user`, absolute paths of two parts or more. Every rule is bounded: the pass is linear (200,000 hostile characters stay under 1.5 s).
-  Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative
-  paths, part of a chat line, everything inside a picture.
+- **Redaction** (runs on every change, also on typed text; 150 ms debounce). As the shared pass does, the rules run over several forms of the text
+  and what any of them takes out is taken out, so a normalisation can only add redaction. **Forms:** the text as it is; its matching form with
+  terminal sequences, controls and invisible characters each removed or made a space, in all eight combinations; every rule also tried at each place
+  where something was removed; and, when it hides a word the others show, the percent-decoded text. Matching form: NFKC per character (a look-alike keeps its own character when NFKC would add a space), and Cyrillic or
+  Greek look-alikes folded in a word that also holds Latin letters. Bidi marks never stay in the result. With nothing to hide the text keeps its own
+  characters (emoji joiners, typography). In each form, in this order:
+  1. **Secrets:** the shared pass of familiar-vscode, vendored unchanged (`vendor/familiar-vscode/report-rules.js`), with the phone's patterns as
+     its extra class, after the shared secret rules (the split tokens of other kinds and the MD5 form run by themselves): `ssh`/`scp` targets · key fingerprints (SHA256 over several lines, MD5), public keys · tokens
+     of other kinds split by a space or a line (`github_pat_`, `glpat-`, `hf_`, `tskey-` and the like; the shared rules join `ghp_`, `sk-ant-` and
+     JSON web tokens) · "pw is", "sandi saya", "passwordku" · push tokens and endpoints (FCM, UnifiedPush, ntfy) · pairing codes (labelled, in
+     letters, or 8 digits that are not a date), nonces, lease ids, key aliases · `content://` and `file://` addresses, quoted paths with spaces,
+     `~user`.
+  2. **What the user chose to hide, then what this phone knows** (so neither can break a word a secret rule needs): a pasted or retyped piece of chat
+     (a whole line of 24 characters or more, or any 5 words in a row, also reflowed) from the transcripts, cards and agents, read recursively up to
+     4,000,000 characters, newest first (memory bound) → `[chat text]` · computer labels, hosts, user names, project names and paths, session titles
+     and two long words in a row of a title, device name; any spaces, line breaks, `_` or `-` between the parts count; a name of one or two
+     characters only where it is used as a name (`as ci`, `ci@`); a plain-word folder name is not one.
+  3. **What is left:** `user@host`, private host names (`.local`, `.lan`, `.internal`, `.corp`, `.home.arpa`, `.ts.net`), names with a port, dotted
+     quads with leading zeros, dotted MAC addresses, absolute paths of two parts or more, key file names.
+  The environment table gets the same pass with the known names. Versions (`v1.2.3.4`,
+  `1.2.3.4-beta`) and error or exit codes stay. Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 2.2 s on the development machine, most of it the shared pass).
+  Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative paths,
+  an encoded value (base64, hex), a word written wholly in look-alike letters, fewer than 5 words of a chat line, everything inside a picture.
 - **States:** nothing recorded ("No problem recorded yet. You can still describe one.") · recorded · preview open · long report · offline (notice,
   **Save report** primary) · opening (button "Opening…") · no browser ("No browser found. Copy the link instead." + **Copy link**) · after open ·
   copy failed (notice, **Save report**) · unreadable picture · setting off (no sheet).

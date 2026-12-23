@@ -465,15 +465,15 @@ Checks `AP-1..AP-24` in `tools/acceptance/checks/approvals.js`.
 
 ## 19. Problem reports (2026-12-23): "Report Issue" of familiar-vscode 2.0
 
-Reference: `docs/report-format.md`, `src/core/report.js`, `redact.js` and `report-features.js` of familiar-vscode at `6762be25` (branch
-`feat/report-issue`, MIT, our own). The redactor, the feature list and the shared vectors are vendored unchanged
+Reference: `docs/report-format.md`, `src/core/report.js`, `redact.js` and `report-features.js` of familiar-vscode at `712fa009` (branch
+`release/2.0.0`, MIT, our own). The redactor, the feature list and the shared vectors are vendored unchanged
 (`tools/gen-report-vendor.js`). Checks: `tools/report-check.js` (node) and `RP-1..RP-12` in `tools/acceptance/checks/report.js`.
 
 | Id | familiar-vscode | Mobile | Where |
 |---|---|---|---|
 | P-177 | Closed catalogue, local log of codes (40 entries, 7 days, one repeat a minute); no message text | The same bounds and shared codes with their words; adds connection, app and tap codes; errors are a closed list too | SPEC SC-81, US-210 |
 | P-178 | Fixed issue layout, title, fingerprint; prefilled GitHub page; 6,000 characters of address, else clipboard | The same; repository `vibeskoding/familiar-mobile` | SPEC SC-81, US-108 |
-| P-179 | Redaction classes 0..18 on every text, `extra` classes per platform | The shared classes unchanged plus phone classes; 167 of 167 redact vectors hide their secret (165 byte-identical, 2 also hide the host), 30 of 30 keep, 4 of 4 fingerprint | SPEC SC-81, US-212 |
+| P-179 | Redaction classes 0..18 on every text, matched on a folded form; `extra` classes per platform after the secret rules | The shared pass unchanged, phone patterns as its extra class; 196 of 196 redact vectors hide their secret (194 byte-identical, 2 also hide the host), 37 of 37 keep, 4 of 4 fingerprint. Bidi marks are removed even with nothing to hide | SPEC SC-81, US-212 |
 | P-180 | Preview of the exact title and body; "I checked the preview and the images"; any change clears the tick; "issues are public" | The same; hidden values are chips with a count by kind; **Text to hide** | US-212 |
 | P-181 | Images never captured, can be blacked out, re-encoded as PNG, never attached by the app | The same with the system picker; keyboard boxes; each file has Save a copy | US-213 |
 | P-182 | `familiar.reportIssue.enabled`, default on; off deletes the log and shows nothing | Settings › Privacy and security › **Problem reports** | US-211 |

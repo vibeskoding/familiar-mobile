@@ -4,6 +4,7 @@
  * prefilled link. Nothing here sends anything.
  *
  *   problemReport.enabled()                      the setting "Problem reports" (default on)
+ *   problemReport.draft(), .editDraft(partial), .clearDraft()   the typed words {note, hide}: kept in memory only, never stored
  *   problemReport.record(code, {state, error})   logs a catalogued problem; anything else is refused -> boolean
  *   problemReport.action(code)                   remembers a catalogued step -> boolean
  *   problemReport.problems()                     the log, newest first, read field by field
@@ -13,7 +14,7 @@
  *   problemReport.entryButton(code)              the "Report" button of an error row, hidden by CSS while reports are off
  *
  * The log holds codes, counts and times only: no string of a chat, a path, a file, a session or a computer can reach it.
- * Time: record O(entries), render O(patterns x length), names O(store). Space O(length).
+ * Time: record O(entries), render O(patterns x length), names O(store, capped chat). Space O(length).
  */
 (function (Fam) {
   'use strict';
@@ -40,7 +41,13 @@
   const NO_EFFECT = 'No failure was recorded';
   const APP_VERSION = '0.4.0';
   const APP_BUILD = 40;
-  const DEVICE_NAMES = Object.freeze(['Pixel Fold', 'Pixel-Fold']);
+  const DEVICE_NAMES = Object.freeze(['Pixel Fold']);
+  // Everything a screen draws chat from. The index lives in memory, so it stops at this many characters, newest first
+  // (a technical bound of the phone; older lines are then not recognised when pasted).
+  const CHAT_PATHS = Object.freeze(['transcripts', 'cards', 'agents', 'ui.btw']);
+  const CHAT_INDEX_MAX_CHARS = 4000000;
+  const PART_WORD_MIN = 5;
+  const SHORT_NAME_MAX = 2;
   const SECTIONS = Object.freeze([
     ['summary', 'Summary'], ['cause', 'Cause'], ['effect', 'Effect'], ['expected', 'Expected'], ['steps', 'Steps to reproduce'],
     ['notes', 'User notes'], ['environment', 'Environment'], ['attachments', 'Attachments'],
@@ -183,7 +190,8 @@
     const feature = featureOf(problem ? problem.feature : form.feature);
     const note = lib.redaction.redact(form.note || '', { names: form.names, hide: form.hide });
     const notes = clean(note.text);
-    const app = lib.redaction.redact(form.environment || '', { hide: form.hide });
+    const known = form.names && { literals: form.names.literals, short: form.names.short };
+    const app = lib.redaction.redact(form.environment || '', { names: known, hide: form.hide });
     const environment = clean(app.text);
     const cause = problem ? problem.cause : NO_CAUSE;
     const effect = problem ? problem.effect : NO_EFFECT;
@@ -243,46 +251,71 @@
   // A folder name is a literal only when it is not a plain word: hiding every "work" would leave the report unreadable.
   const distinctive = (name) => /[^\p{L}]/u.test(name);
 
-  function chatLines(transcripts) {
-    const lines = new Set();
-    Object.values(transcripts || {}).forEach((entries) => (entries || []).forEach((entry) => {
-      [entry.text, entry.input && entry.input.command].forEach((text) => {
-        if (typeof text !== 'string') return;
-        text.split('\n').forEach((line) => {
-          const key = lib.redaction.lineKey(line);
-          if (key) lines.add(key);
-        });
-      });
-    }));
-    return lines;
+  // Every string under a value, newest (last) first, until the budget is spent. Iterative: no depth limit to overflow.
+  function stringsOf(roots, budget) {
+    const texts = [];
+    const stack = roots.slice();
+    let left = budget;
+    while (stack.length && left > 0) {
+      const value = stack.pop();
+      if (typeof value === 'string') {
+        texts.push(value);
+        left -= value.length;
+      } else if (value && typeof value === 'object') {
+        Object.values(value).forEach((child) => stack.push(child));
+      }
+    }
+    return texts;
+  }
+
+  // "invoice rounding" of the title "Fix Zephyr invoice rounding" names the session too.
+  function titleParts(title) {
+    const words = String(title || '').split(/\s+/);
+    return words.slice(1).map((word, i) => [words[i], word]).filter((pair) => pair.every((w) => w.length >= PART_WORD_MIN)).map((pair) => pair.join(' '));
   }
 
   function names() {
     const literals = DEVICE_NAMES.map((n) => [n, '[device]']);
+    const short = [];
+    const add = (value, mark) => (String(value || '').length <= SHORT_NAME_MAX ? value && short.push([value, mark]) : literals.push([value, mark]));
     (Fam.store.get('computers') || []).forEach((c) => {
-      literals.push([c.name, '[computer]'], [c.user, '[user]']);
-      (c.addresses || []).forEach((a) => literals.push([a.host, '[host]']));
+      add(c.name, '[computer]');
+      add(c.user, '[user]');
+      (c.addresses || []).forEach((a) => add(a.host, '[host]'));
     });
     (Fam.store.get('projects') || []).forEach((p) => {
       const base = Fam.path.basename(p.path || '');
-      literals.push([p.name, '[project]'], [p.path, '[path]']);
-      if (distinctive(base)) literals.push([base, '[project]']);
+      add(p.name, '[project]');
+      add(p.path, '[path]');
+      if (distinctive(base)) add(base, '[project]');
     });
-    (Fam.store.get('sessions') || []).forEach((s) => literals.push([s.title, '[session]']));
-    return { literals, lines: chatLines(Fam.store.get('transcripts')) };
+    (Fam.store.get('sessions') || []).forEach((s) => [s.title].concat(titleParts(s.title)).forEach((t) => add(t, '[session]')));
+    const chat = lib.redaction.chatIndex(stringsOf(CHAT_PATHS.map((path) => Fam.store.get(path)).reverse(), CHAT_INDEX_MAX_CHARS));
+    return { literals, short, chat };
   }
+
+  // ---- the draft: the raw words of the user stay in memory, never in the store -----------------------------------
+  const EMPTY_DRAFT = Object.freeze({ note: '', hide: Object.freeze([]) });
+  let held = EMPTY_DRAFT;
+  const draft = () => held;
+  function editDraft(partial) { held = Object.freeze(Object.assign({}, held, partial)); }
+  function clearDraft() { held = EMPTY_DRAFT; }
 
   // ---- off means silent: the log, the steps and the draft are deleted, and every entry point is hidden ------------
   function applySetting() {
     const off = !enabled();
     if (typeof document !== 'undefined') document.documentElement.dataset.reports = off ? 'off' : 'on';
     if (!off) return;
+    clearDraft();
     [RING_PATH, ACTIONS_PATH, DRAFT_PATH].forEach((path) => { if (Fam.store.get(path) !== undefined) Fam.store.set(path, undefined); });
   }
-  Fam.store.subscribe(SETTING_PATH, applySetting);
+  Fam.store.subscribe(SETTING_PATH, applySetting, { immediate: true });
 
   const LOSS_CODES = Object.freeze({ reconnecting: 'connect.lost', unreachable: 'connect.lost', hostKeyChanged: 'connect.hostKey' });
   if (Fam.bus) {
+    // A stored "off" is applied as soon as the app has its data; a reset forgets the draft.
+    Fam.bus.on('app:boot', applySetting);
+    Fam.bus.on('app:reset', clearDraft);
     Fam.bus.on('system:connection:changed', (change) => { if (change.prevStatus === 'connected' && own(LOSS_CODES, change.status)) record(LOSS_CODES[change.status]); });
     Fam.bus.on('route:change', (change) => { if (change.top && change.top.screen === 'SC-15') action('session.open'); });
     Fam.bus.on('chat:card:answered', () => action('card.answer'));
@@ -298,6 +331,6 @@
   lib.problemReport = Object.freeze({
     SETTING_PATH, RING_PATH, DRAFT_PATH, MAX_URL_CHARS, ISSUE_URL, PASTE_NOTE, DIAGNOSTICS_FILE, REPORT_FILE, SECTIONS,
     CATALOGUE, ACTIONS, ERRORS, features, featureOf, enabled, record, action, problems, fingerprint, render, bodyOf, linkOf,
-    diagnosticsFile, reportFile, environment, names, entryButton,
+    diagnosticsFile, reportFile, environment, names, entryButton, draft, editDraft, clearDraft,
   });
 }(window.Fam = window.Fam || {}));

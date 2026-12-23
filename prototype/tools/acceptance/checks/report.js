@@ -148,6 +148,18 @@ module.exports = [
     }),
     ['press', 'Escape'], ['notsee', 'Issues are public'],
     store('focus is back on the row\'s Report', () => (document.activeElement && document.activeElement.textContent.includes('Report')) || 'focus on ' + (document.activeElement && document.activeElement.tagName))]),
+  C('RP-13', A, 'Typed words are never stored; after the page opens the form is gone and the words are forgotten; off applies at once', ['US-211', 'US-212'], ['SC-81'], 'N', [
+    ['go', '#/settings'], ['tap', 'Report a problem'], note('password=CANARY-TYPED-NOTE and more words'), PREVIEW, ['type', 'field:Text to hide', 'CANARY-TYPED-HIDE'], ['tap', '=Hide'],
+    store('neither the note nor the hidden text is in the store', (Fam) => !JSON.stringify(Fam.store.get()).includes('CANARY-TYPED') || 'stored'),
+    ['press', 'Escape'], ['tap', 'Report a problem'],
+    store('a closed sheet keeps the words in memory', () => document.querySelector('[data-screen="SC-81"] textarea').value.includes('CANARY-TYPED-NOTE') || 'lost'),
+    CONFIRM, ['tap', 'Open issue page'], ['see', 'On the issue page'], V('Save diagnostics again'), ['notsee', 'What happened? (optional)'], ['notsee', 'Copy report'],
+    store('the words are forgotten', (Fam) => {
+      const held = Fam.lib.system.problemReport.draft();
+      return (held.note === '' && held.hide.length === 0 && !JSON.stringify(Fam.store.get()).includes('CANARY-TYPED')) || JSON.stringify(held);
+    }),
+    ['tap', '=Close'], ['tap', 'Report a problem'],
+    store('a new report starts empty', () => document.querySelector('[data-screen="SC-81"] textarea').value === '' || 'kept')]),
   C('RP-12', A, 'A hostile 200,000 character note stays responsive and whole', ['US-212'], ['SC-81'], 'P', [
     ['go', '#/settings'], ['tap', 'Report a problem'], PREVIEW,
     ['do', 'type 200k characters and time the next preview', () => {

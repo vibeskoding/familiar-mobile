@@ -15,13 +15,21 @@ const Fam = window.Fam;
 let now = Date.parse('2026-12-23T12:00:00+07:00');
 Fam.clock = { now: () => now };
 Fam.lib = {};
-['vendor/familiar-vscode/report-rules.js', 'js/lib/sessions-19.js', 'js/lib/sessions-20.js'].forEach((f) => require(path.join(ROOT, f)));
+['vendor/familiar-vscode/report-rules.js', 'js/lib/sessions-19.js', 'js/lib/sessions-20.js', 'js/lib/system-04.js'].forEach((f) => require(path.join(ROOT, f)));
 const R = Fam.lib.system.redaction;
 const P = Fam.lib.system.problemReport;
 Fam.store.init({ settings: {} });
 
 const results = [];
-const check = (name, fn) => { fn(); results.push(name); };
+const failures = [];
+const check = (name, fn) => {
+  try {
+    fn();
+    results.push(name);
+  } catch (error) {
+    failures.push(name + ': ' + String(error.message).split('\n').slice(0, 2).join(' '));
+  }
+};
 const vectorsFile = fs.readFileSync(path.join(ROOT, 'vendor/familiar-vscode/report-vectors.json'), 'utf8');
 const vectors = JSON.parse(vectorsFile);
 
@@ -227,7 +235,7 @@ check('the sections stay the same and in order, the note stays in a fence, nothi
   const outside = body.replace(/(`{3,})text\n[\s\S]*?\n\1(?=\n|$)/g, 'FENCE');
   assert.deepStrictEqual(outside.match(/^### .*$/gm), P.SECTIONS.map(([, heading]) => '### ' + heading));
   assert.ok(report.sections.notes.startsWith('`````text\n') && report.sections.notes.endsWith('\n`````'));
-  assert.ok(!body.includes('hunter2') && !body.includes('‮') && body.includes('<U+202E>'));
+  assert.ok(!body.includes('hunter2') && !body.includes('\u202E') && body.includes('bidi  here'));
   assert.doesNotMatch(outside, /@(octocat|team)|(?<!\\)<img/);
   assert.strictEqual(report.title, '[Something else] Reported by the user → No failure was recorded');
   assert.match(report.sections.summary, /^<!-- familiar-report v=1 feature=other code=none -->/);
@@ -269,28 +277,196 @@ check('a text the user chooses to hide goes wherever it stands, and is counted',
   assert.deepStrictEqual(report.hidden, { 'hidden text': 2 });
 });
 
+// ---- security review of 2026-12-23: each block failed before its fix ----
+const SECRET = 'Hunter2Canary';
+const gone = (out, part, label) => assert.ok(!out.toLowerCase().includes(part.toLowerCase()), label + ': ' + JSON.stringify(out));
+const world = (extra) => Fam.store.init(Object.assign({ settings: {}, sessions: [], computers: [], projects: [], transcripts: {} }, extra));
+
+check('H1: a hidden text or a known name never uncovers a secret', () => {
+  ['password', 'pass', 'ghp_'].forEach((hide) => {
+    gone(R.redact('password: ' + SECRET, { hide: [hide] }).text, SECRET, 'hide ' + hide);
+    gone(R.redact('ghp_Canary' + 'a1B2c3D4'.repeat(3), { hide: [hide] }).text, 'Canary', 'hide ' + hide);
+  });
+  [['Reset password', 'Reset password: '], ['Authorization', 'Authorization: Basic ']].forEach(([title, lead]) => {
+    world({ sessions: [{ id: 's', title }] });
+    gone(R.redact(lead + SECRET, { names: P.names() }).text, SECRET, 'title ' + title);
+  });
+  world({ computers: [{ name: 'token', user: 'xyz', addresses: [] }] });
+  gone(R.redact('token=' + SECRET, { names: P.names() }).text, SECRET, 'computer token');
+});
+
+const ESC = String.fromCharCode(27);
+const DISGUISED = [
+  ['ANSI around the name', ESC + '[31mpassword' + ESC + '[0m=' + SECRET], ['ANSI after =', 'password=' + ESC + '[1m' + SECRET],
+  ['OSC inside the word', 'pass' + ESC + ']0;title\u0007word=' + SECRET], ['zero width space before =', 'password​=' + SECRET],
+  ['U+2063', 'pass⁣word=' + SECRET], ['U+034F', 'pass͏word=' + SECRET], ['U+FE0F', 'pass️word=' + SECRET],
+  ['tag character', 'pass\u{E0041}word=' + SECRET], ['NUL', 'pass\u0000word=' + SECRET], ['C1 control', 'pass\u0085word=' + SECRET],
+  ['full width', 'ｐａｓｓｗｏｒｄ=' + SECRET], ['Cyrillic a', 'pаssword=' + SECRET], ['Greek o', 'passwοrd=' + SECRET],
+  ['U+2063 in a token', 'ghp_Ab12⁣Canaryx9Y8z7W6v5U4t3S2'], ['bidi in the value', 'password=‮' + SECRET],
+];
+check('H2: escapes, invisible, width and look-alike characters do not slip past', () => {
+  DISGUISED.forEach(([label, input]) => gone(R.redact(input).text, 'Canary', label));
+  gone(R.redact('ip 100.88' + ESC + '[0m.12.7 ok').text, '12.7', 'ANSI split address');
+  world({ computers: [{ name: 'Studio desktop', user: 'rahmat', addresses: [{ host: 'kirana-srv' }] }] });
+  const names = P.names();
+  gone(R.redact('Ｓｔｕｄｉｏ desktop', { names }).text, 'desktop', 'full width name');
+  gone(R.redact('Ѕtudio desktop', { names }).text, 'desktop', 'Cyrillic S name');
+  gone(R.redact('rahmat＠kirana-srv', { names }).text, 'rahmat', 'full width at sign');
+  assert.strictEqual(R.redact('Привет мир').text, 'Привет мир', 'a word wholly in another script stays');
+  assert.strictEqual(R.redact('abc\u202Edef').text, 'abcdef', 'a bidi mark goes even with nothing to hide');
+  assert.strictEqual(R.redact('line one\n\tline two\r\n').text, 'line one\n\tline two\n', 'tab and newline stay');
+});
+
+check('H3: credential shapes the shared rules do not know yet', () => {
+  [['my pw: ' + SECRET, 'Canary'], ['pw is ' + SECRET, 'Canary'], ['sandi saya ' + SECRET, 'Canary'], ['passwordku ' + SECRET, 'Canary'],
+    ['tskey-auth-kAbC123CNTRL-xYz', 'kAbC123'], ['dop_v1_0123456789abcdef', '0123456789abcdef'], ['dor_v1_0123456789abcdef', '0123456789abcdef'],
+    ['ghp_ABCDEF1234 5678abcdEFGH9876zz', '5678abcd'], ['ghp_ABCDEF1234\n5678abcdEFGH9876zz', '5678abcd'],
+    ['sk-ant-api03-\nAbCdEf1234567890XyZ', 'AbCdEf1234567890'], ['eyJhbGciOiJIUzI1NiJ9\n.eyJzdWIiOiIxIn0.sigPart', 'eyJzdWIi'],
+    ['eyJhbGciOiJIUzI1NiJ9.\n  eyJzdWIiOiIxIn0.\n  sigPart1234', 'sigPart'], ['github_pat_11ABCDEF\n0123456789abcdefgh', '0123456789abc'], ['pwku ' + SECRET, 'Canary'], ['sandi saya ' + SECRET, 'Canary'], ['ghp_Ab1cD', 'Ab1cD'], ['sk-ant-oat01-Ab', 'oat01']].forEach(([input, part]) => gone(R.redact(input).text, part, input));
+  ['the ghp_ prefix was in the log', 'ghp_ then nothing else', 'sandi salah terus', 'the pwa opened', 'a risk-free change'].forEach((text) => assert.strictEqual(R.redact(text).text, text));
+});
+
+const LINE = (field) => 'Canary ' + field + ' field line that is long enough to match';
+check('M1: chat text is recognised from every rendered string, also partial or reflowed', () => {
+  const fields = ['text', 'output', 'result', 'preview', 'summary', 'content', 'prompt', 'old', 'step', 'card', 'agent'];
+  world({
+    transcripts: { s: [{ type: 'tool', text: LINE('text'), output: LINE('output'), result: LINE('result'), preview: LINE('preview'), summary: LINE('summary'),
+      input: { content: LINE('content'), prompt: LINE('prompt'), edits: [{ old_string: LINE('old') }] }, steps: [{ lines: [LINE('step')] }] },
+    { type: 'user', text: 'Please refactor the billing module for the Zephyr client today' }] },
+    cards: [{ id: 'k', command: LINE('card') }], agents: { s: { agents: [{ prompt: LINE('agent') }] } },
+  });
+  const names = P.names();
+  fields.forEach((field) => gone(R.redact(LINE(field), { names }).text, 'Canary', field));
+  gone(R.redact('I asked: refactor the billing module for the Zephyr client', { names }).text, 'billing module', 'partial');
+  gone(R.redact('Please refactor the billing module\nfor the Zephyr client today', { names }).text, 'billing module', 'reflowed');
+  assert.strictEqual(R.redact('the billing module broke for a client', { names }).text, 'the billing module broke for a client', 'own words stay');
+});
+
+check('M2: a known name in other spellings, short user names and a wrapped fingerprint', () => {
+  world({ computers: [{ name: 'Studio desktop', user: 'ci', addresses: [{ host: 'kirana-srv' }] }, { name: 'Build box', user: 'rahmat', addresses: [] }],
+    sessions: [{ id: 's', title: 'Fix Zephyr invoice rounding' }] });
+  const names = P.names();
+  const run = (text) => R.redact(text, { names }).text;
+  [['Studio  desktop', 'studio'], ['Studio\ndesktop', 'studio'], ['studio_desktop', 'studio'], ['Studio-desktop', 'studio'], ['kirana_srv', 'kirana'],
+    ['GET /?n=Studio%20desktop', 'studio'], ['ssh%20rahmat%40kirana-srv', 'rahmat'], ['%2Fhome%2Frahmat%2Fwork%2Fsecret', 'rahmat'],
+    ['logged in as ci on the box', ' ci '], ['user ci failed', ' ci '], ['ci@buildbox', 'ci@'], ['/home/ci/x', '/ci/'], ['ssh -l ci host', ' ci '],
+    ['invoice rounding in Zephyr fails', 'invoice rounding']].forEach(([input, part]) => gone(run(input), part, input));
+  assert.strictEqual(run('Ubuntu 26.04 with ci tools'), 'Ubuntu 26.04 with ci tools');
+  assert.strictEqual(run('50%25 done, %20 kept'), '50%25 done, %20 kept', 'decoding that reveals nothing changes nothing');
+  gone(R.redact('SHA256:nThbg6kXUpJW\nGl7E1IGOCspRo\nmTxdCARLviKw6E5SY8').text, 'mTxdCARL', 'three lines');
+});
+
+check('Low: the environment gets the names too; pairing codes spaced or unlabelled; fewer false positives', () => {
+  world({ computers: [{ name: 'Ubuntu box', user: 'abc', addresses: [] }] });
+  const report = P.render({ environment: 'Computer system: Ubuntu box 26.04', names: P.names() });
+  gone(report.sections.environment, 'Ubuntu box', 'environment');
+  [['pairing: 123 456 78', '456'], ['the 8 digits were 12345678', '12345678'], ['it showed 4821 9377 on screen', '9377'],
+    ['pairing code ABCD-EFGH', 'ABCD-EFGH'], ['mac a4b1.c2d3.e4f5', 'a4b1']].forEach(([input, part]) => gone(R.redact(input).text, part, input));
+  ['error code 4040404 from the server', 'exit code 12345678', 'v2.4.1 at 10.2.3.4-beta', 'version 1.2.3.4', 'a@b', 'run 20261223 failed',
+    'commit 1a2b3c4'].forEach((text) => assert.strictEqual(R.redact(text).text, text));
+});
+
+check('Low: "off" stored before the app starts deletes the record at boot', () => {
+  world({ settings: { problemReports: false }, problemReports: { ring: [{}], actions: ['composer.send'] } });
+  Fam.bus.emit('app:boot');
+  assert.strictEqual(Fam.store.get('problemReports.ring'), undefined);
+  assert.strictEqual(Fam.store.get('problemReports.actions'), undefined);
+});
+
+check('the issue form has a field for every section and the features of the report', () => {
+  const form = fs.readFileSync(path.join(ROOT, '..', '.github/ISSUE_TEMPLATE/bug_report.yml'), 'utf8');
+  const ids = Array.from(form.matchAll(/^ {4}id: ([a-z]+)$/gm), (m) => m[1]);
+  assert.deepStrictEqual(ids, ['feature'].concat(P.SECTIONS.map(([id]) => id)));
+  assert.deepStrictEqual(Array.from(form.matchAll(/^ {8}- "(.+)"$/gm), (m) => m[1]), P.features().map((f) => f.label));
+  assert.match(form, /^labels: \["bug"\]$/m);
+});
+
+// The three ways a normalisation took redaction away in the shared rules (their fix f92e7b7a), against the phone's own.
+check('a split-token rule does not swallow the next line\'s key name', () => {
+  ['github_pat_11ABCDEF012345', 'glpat-AbC123xyz', 'hf_AbC123xyzAbC123', 'ghp_Ab12Cd34'].forEach((token) => ['password1', 'token2', 'Secret3key'].forEach((name) => {
+    gone(R.redact(token + '\n' + name + ': ' + SECRET).text, 'Canary', token + ' then ' + name);
+  }));
+});
+check('a look-alike that becomes a space does not end a value early', () => {
+  const DIAERESIS = String.fromCharCode(0xA8);
+  [['ntfy topic: abc' + DIAERESIS + 'Canary1', 'Canary'], ['nonce 9F2C4E1A' + DIAERESIS + 'Canary12345', 'Canary'], ['lease id: hook7' + DIAERESIS + 'Canary', 'Canary'],
+    ['password=abc' + DIAERESIS + SECRET, 'Canary']].forEach(([input, part]) => gone(R.redact(input).text, part, JSON.stringify(input)));
+});
+check('a removed control does not join two words so that a rule or a name misses them', () => {
+  const SOH = String.fromCharCode(1);
+  world({ computers: [{ name: 'Studio desktop', user: 'rahmat', addresses: [{ host: 'kirana-srv' }] }] });
+  const names = P.names();
+  [['x' + SOH + 'pw is ' + SECRET, 'Canary'], ['nonce' + SOH + '9F2C4E1ACanary99', 'Canary'], ['pairing code' + SOH + 'ABCD-EFGH', 'ABCD'],
+    ['cd' + SOH + '~rahmatx', 'rahmatx']].forEach(([input, part]) => gone(R.redact(input).text, part, JSON.stringify(input)));
+  gone(R.redact('Studio' + SOH + 'desktop dropped', { names }).text, 'desktop', 'name split by a control');
+  gone(R.redact('my' + SOH + 'kirana-srv', { names }).text, 'kirana', 'host after a control');
+});
+check('normalising only adds: the phone hides at least what the shared pass hides', () => {
+  const shared = Fam.famivsReport.redaction.redactReport;
+  vectors.redact.concat(DISGUISED.map(([, input]) => ({ in: input }))).forEach((v) => {
+    const theirs = shared(v.in, {});
+    const mine = R.redact(v.in).text;
+    (v.in.match(/Zq7[A-Za-z0-9]+|Canary[A-Za-z0-9]*/g) || []).forEach((part) => { if (!theirs.includes(part)) assert.ok(!mine.includes(part), part + ' in ' + JSON.stringify(mine)); });
+  });
+});
+
+// The source preview masking of familiar-vscode covers the "short-token" class; here the report preview and the log preview do.
+check('a short token is a chip in the report preview and masked in the diagnostics log preview', () => {
+  ['ghp_Ab1cD', 'tskey-auth-kAb1-Cd2', 'dop_v1_0a1b2c3d4e'].forEach((token) => {
+    const out = R.redact('got ' + token + ' here');
+    assert.deepStrictEqual(R.segments(out.text).filter((part) => part.chip).map((part) => part.text), ['[redacted]'], token);
+    assert.deepStrictEqual(out.hidden, { secret: 1 }, token);
+    gone(Fam.lib.system.diagnostics.redactLine('got ' + token + ' here', {}).text, token.slice(-4), 'log ' + token);
+  });
+  assert.strictEqual(Fam.lib.system.diagnostics.redactLine('the ghp_ prefix was in the log', {}).text, 'the ghp_ prefix was in the log');
+});
+
 // ---- hostile sizes ----
 const units = ['a', 'a.', '1.', 'a:', 'a@', ' -u ', 'ssh ', 'ssh -a ', 'ssh -a b ', 'ssh a@', 'scp -P 1 ', '~ab/', '~abc ', 'cd ~abc', '"/', '"/a/', '\'~/', '/a/', '/a', 'C:\\a\\', 'C:\\',
   'SHA256:', 'SHA256:abcdef\n', 'MD5:aa:', 'aa:', 'ssh-ed25519 ', 'ssh-ed25519 AAAA', 'ntfy ', 'ntfy topic ', 'https://a.', 'http://ntfy.', 'ntfy.sh', 'code ', 'code 1 ', 'pin 1-', '1 ', 'nonce ', 'nonce AAAAAAAA ', 'lease id ',
   '.local', 'a.local.', 'a-b.', 'host=', 'hostname: ', '1.2.3.', 'id_rsa.', 'a.pem.', 'content://', 'file://', 'abcdef:APA91', '_', ' ', '1', '-----BEGIN ', 'password=', '@', '/home/', 'a­', 'é', '[path]', '~'];
 // The hostile units of familiar-vscode's own redaction test.
-units.push('-eyJ', 'aa://', 'mysql ', '_key', 'A1/', 'password ', 'aa://a:', 'password:\n ', '+1 ', 'a@a:', '<token', 'sshpass ', 'define("', '<a.', '<', 'AUTH a ', '>',
+units.push('\u001b[', '\u001b]', '\u001b', '%41', '%2', '%', 'eyJab.', 'ghp_ a1b2 ', 'ghp_\n', 'sk-ant- ', 'SHA256:abcdef\nab\n', 'pw ', 'pw: ', 'sandi saya ', 'sandi',
+  '1234 ', '1234 5678 ', 'pairing ', 'pairing code ABCD ', 'v1.2.3.4 ', '1.2.3.4-beta ', 'a b c d e ', '\u0405a', '\u200b', '\uff50', 'e\u0301', 'a\u0301', 'studio ',
+  '-eyJ', 'aa://', 'mysql ', '_key', 'A1/', 'password ', 'aa://a:', 'password:\n ', '+1 ', 'a@a:', '<token', 'sshpass ', 'define("', '<a.', '<', 'AUTH a ', '>',
   'net use ', 'vault login -a ', 'mongo ', 'keytool ', '-key-', 'login ', 'redis-cli ', 'name="key', 'secrets:\n- ', ' -p', 'a:1:', '~/a', '\\\\a\\', '<token' + 'token'.repeat(30));
-const timings = units.map((unit) => {
-  const input = unit.repeat(Math.ceil(200000 / unit.length)).slice(0, 200000);
+const timeOf = (unit, length) => {
+  const input = unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
   const started = process.hrtime.bigint();
   R.redact(input);
-  return [Number(process.hrtime.bigint() - started) / 1e6, unit];
-}).sort((a, b) => b[0] - a[0]);
-const SLOWEST_ALLOWED_MS = 1500;
-check('hostile 200k inputs stay linear', () => assert.ok(timings[0][0] < SLOWEST_ALLOWED_MS, JSON.stringify(timings.slice(0, 5))));
+  return Number(process.hrtime.bigint() - started) / 1e6;
+};
+const timings = units.map((unit) => [timeOf(unit, 200000), unit]).sort((a, b) => b[0] - a[0]);
+// The shared pass alone takes about 2.1 s on 200k full-width characters (it reads every form of a text), so the ceiling
+// is 4 s; what must hold is that four times the text costs about four times as much.
+const SLOWEST_ALLOWED_MS = 4000;
+const LINEAR_FACTOR = 6;
+const TIMER_NOISE_MS = 150;
+check('hostile 200k inputs stay under the ceiling', () => assert.ok(timings[0][0] < SLOWEST_ALLOWED_MS, JSON.stringify(timings.slice(0, 5))));
+check('the slowest inputs grow linearly', () => timings.slice(0, 6).forEach(([long, unit]) => {
+  const short = timeOf(unit, 50000);
+  assert.ok(long < short * LINEAR_FACTOR + TIMER_NOISE_MS, JSON.stringify(unit) + ': ' + Math.round(short) + ' ms at 50k, ' + Math.round(long) + ' ms at 200k');
+}));
+check('a 200k note against 2 million characters of chat stays linear', () => {
+  const chat = R.chatIndex(['alpha beta gamma delta epsilon zeta eta theta '.repeat(45000)]);
+  let started = Date.now();
+  R.redact('alpha beta gamma delta epsilon zeta eta theta '.repeat(4400), { names: { chat } });
+  assert.ok(Date.now() - started < SLOWEST_ALLOWED_MS, (Date.now() - started) + ' ms');
+  started = Date.now();
+  R.chatIndex(['one two three four five six '.repeat(75000)]);
+  assert.ok(Date.now() - started < SLOWEST_ALLOWED_MS, 'index ' + (Date.now() - started) + ' ms');
+});
 check('200k against 200 names stays linear', () => {
   const literals = Array.from({ length: 200 }, (unused, i) => ['name-number-' + i, '[session]']);
   const started = Date.now();
-  R.redact('name-number- '.repeat(16000), { names: { literals, lines: new Set() } });
+  R.redact('name-number- '.repeat(16000), { names: { literals, short: [['ci', '[user]']] } });
   assert.ok(Date.now() - started < SLOWEST_ALLOWED_MS, (Date.now() - started) + ' ms');
 });
 
+if (failures.length) {
+  console.log('report-check FAILED ' + failures.length + ' of ' + (failures.length + results.length) + ':\n  ' + failures.join('\n  '));
+  process.exit(1);
+}
 console.log('report-check ok: ' + results.length + ' checks; shared vectors ' + shared.redact + '/' + vectors.redact.length + ' redact ('
   + shared.identical + ' byte-identical, ' + (shared.redact - shared.identical) + ' also hide a host), ' + shared.keep + '/' + vectors.keep.length
   + ' keep, ' + shared.fingerprint + '/' + vectors.fingerprint.length + ' fingerprint; mobile ' + HIDE.length + ' hide, ' + KEEP.length

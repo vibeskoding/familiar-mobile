@@ -1,0 +1,72 @@
+name: Bug report
+description: Something in Familiar does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        "Report a problem" in the app fills this form for you. Issues are public: remove secrets and private text from anything you add. Do not describe a security problem here.
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Feature
+      options:
+        - "Session list and sidebar"
+        - "Search"
+        - "Opening a session or starting a chat"
+        - "Message box and sending"
+        - "Chat transcript"
+        - "Approvals, questions and plans"
+        - "Agents pane"
+        - "Decisions"
+        - "Side question (/btw)"
+        - "Bookmarks"
+        - "History"
+        - "Diffs and file changes"
+        - "Background sessions and terminal"
+        - "Move, rename, delete and restore"
+        - "Settings, startup and Claude Code CLI"
+        - "Connection to a computer"
+        - "Files and previews"
+        - "Terminal"
+        - "Notifications"
+        - "App updates"
+        - "Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+  - type: textarea
+    id: cause
+    attributes:
+      label: Cause
+      description: 'What you did.'
+  - type: textarea
+    id: effect
+    attributes:
+      label: Effect
+      description: 'What happened.'
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: notes
+    attributes:
+      label: User notes
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: '"Report a problem" in the app fills this.'
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Attachments
+      description: 'Attach screenshots or familiar-diagnostics.md here.'
