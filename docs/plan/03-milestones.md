@@ -1,6 +1,6 @@
 # Familiar for Mobile: milestones
 
-- Owner: `plan-tl` (tech lead; dates computed by `tools/sizes.py`, story placement from `plan-pm`). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-181; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan. This file replaces `03-mvp.md`.
+- Owner: `plan-tl` (tech lead; dates computed by `tools/sizes.py`, story placement from `plan-pm`). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-188; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan. This file replaces `03-mvp.md`.
 - The HTML prototype is **done** (GitHub PR #2, branch `prototype/v1`; DEC-100). It is the UX source of truth for every
   screen below; no milestone schedules prototype work. Where a SPEC milestone tag differs from this file, this file wins.
 - Epic IDs come from `04-epics.md` (plan-tl); story IDs from `05-stories.md`; DEC and OB IDs from
@@ -28,7 +28,7 @@ flowchart LR
 |---|---|---|---|
 | M0 | Foundation and spikes: the risky parts are proven; the harness and gates exist | E-01, E-02, E-19 + M0 gate spikes | TE only |
 | M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 83 |
-| M2 (alias MVP) | Work on files and large screens: edit, HTML, CSV, changes, organisation, several computers, adaptive panes and fold postures, and parity with Familiar for Visual Studio Code 2.0 | E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 101 |
+| M2 (alias MVP) | Work on files and large screens: edit, HTML, CSV, changes, organisation, several computers, adaptive panes and fold postures, and parity with Familiar for Visual Studio Code 2.0 | E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 113 |
 | M3 | Public Android beta | E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 20 |
 | M4 | iOS | E-34 | 1 (epic-level) |
 | Later | After M4, unordered until scheduled | E-32, E-33, E-35, E-40, E-41 | 8 |
@@ -79,8 +79,8 @@ Rule (reproducible with `python3 -I docs/plan/tools/sizes.py`, by plan-tl):
 |---|---|---|---|---|---|
 | M0 | 27.5 / 41.05 / 53.75 | 2027-01-19 | **2027-02-09** | 2027-03-09 | 2027-01-08 |
 | M1 | 106.5 / 171.65 / 234.5 | 2027-04-05 | **2027-07-07** | 2027-11-19 | 2027-01-29 |
-| M2 (alias MVP) | 166.75 / 274.6 / 378.25 | 2027-06-01 | **2027-11-01** | 2028-06-08 | 2027-02-26 |
-| M3 | 185.25 / 304.55 / 419.25 | 2027-06-25 | **2027-12-13** | 2028-08-14 | 2027-03-26 |
+| M2 (alias MVP) | 173.75 / 287.35 / 396.5 | 2027-06-08 | **2027-11-15** | 2028-07-05 | 2027-02-26 |
+| M3 | 192.25 / 317.3 / 437.5 | 2027-07-02 | **2027-12-27** | 2028-09-07 | 2027-03-26 |
 | M4 | E-34 top-down only | not dated | not dated (after DEC-20, DEC-62, OB-11) | — | — |
 
 Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (2027-02-09), M1 2027-06-25 → 2027-07-02
