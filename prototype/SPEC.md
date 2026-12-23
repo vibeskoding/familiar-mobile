@@ -1333,8 +1333,9 @@ and the relation rows of §C.4 and §D.1 are superseded.
   numbered in the order of the text they quote as "On:\n> excerpt\n\ncomment", then "General note:\n{note}" when written; control, bidi and zero-width
   characters are removed from what the user typed. It needs the biometric (US-037.3), as does inline feedback with words; **Keep planning** with nothing
   written is a plain deny without one. Enter in a note or a comment never answers the card (US-037.4).
-- **Approve** mirrors the CLI dialog: the plain approval keeps manual edits; **use auto mode** also switches the session's mode (system row "Permission mode:
-  Auto mode"). Both need the biometric.
+- **Approve** mirrors the CLI dialog, and **every approval states its mode**: "ask before edits" (the card's plain **Approve** too) leaves the session in the
+  default mode, also when it was in auto or accept-edits mode; **use auto mode** in auto. A changed mode shows the system row "Permission mode: …". Both need the
+  biometric. Auto mode is offered by the hook card only, never by a prompt card.
 - Layout: C full screen; M full screen capped; E/L plan in the support pane (70/30, plan 70), Chat visible when both fit,
   else it replaces the chat; TT plan upper, buttons lower.
 
@@ -1360,17 +1361,24 @@ and the relation rows of §C.4 and §D.1 are superseded.
   | New MCP server | Use a new MCP server? | the server name | Continue without using this MCP server · Use this MCP server | all future servers |
   | Sandbox network | Allow a network connection? | the host | No · Yes | don't ask again |
   | Permission (no hook card) | Permission prompt on the computer | the whole command of the unresolved call | No · Yes | don't ask again |
-  | Plan (no hook card) | Plan approval on the computer | the whole plan | the two approvals | text input |
+  | Plan (no hook card) | Plan approval on the computer | the whole plan | Yes, manually approve edits | auto mode, text input |
   | Question (no hook card) | the question | the question | its options | free text |
 
+  A new MCP server also shows its **command or URL from the project's configuration**; without one, only "Continue without using this MCP server" has a button.
+  A server or host name with letters outside ASCII, a punycode host, or a server name that looks like a configured one has a warning row.
+
   Rules: (1) the CLI version is on the signed list and the bottom rows of the screen are exactly that prompt (rule line, texts, option numbers 1..n and labels,
-  footer); anything else is "A dialog is open on the computer" / "Answer in Terminal." with **Open Terminal** only, and **no key is ever sent**; (2) nothing
-  without a tap and a biometric, for a refusal too; (3) the screen is read again right before the key: changed, the card shows the new prompt and "This prompt
+  footer), and the prompt has an instance id (the tool_use id; for trust, MCP and network the host's request id or screen generation), which the card's
+  fingerprint holds, so an identical prompt that follows gets no key; anything else is "A dialog is open on the computer" / "Answer in Terminal." with **Open Terminal** only, and **no key is ever sent**; (2) nothing
+  without a tap and a biometric, for a refusal too: **the fingerprint or face itself, never the device PIN**, on a prompt that says "Sends option {n},
+  "{label}""; (3) the screen is read again right before the key: changed, the card shows the new prompt and "This prompt
   changed. Nothing was sent."; gone, "No longer waiting. Nothing was sent."; (4) one key, the number the tapped label has in that read; never Enter, never
   typed text; (5) no button grants beyond this request except trust and MCP, which the CLI remembers and the card says so; (6) no button while another
   request of the session is open, offline, or with "Answer in chat" off; a failed send needs a new biometric on Retry. Control and bidi characters of the
   folder, server, host or command are shown as escapes with a count. The screen layouts in the prototype are placeholders: the shipped table holds only the
-  screens SPK-56 records. Scripts IS-18 (trust), IS-18u (trust in an unknown layout: the needs-terminal gate card), IS-22 (MCP), IS-23 (network), IS-24
+  screens SPK-56 records. **Required in the app and not simulated here** (DEC-174, TE-205): the rendered screen grid only (never raw bytes or scrollback), with
+  its attributes, cursor row and visibility; `agents --json` `waitingFor` of the same kind as the recognised prompt; a signed answer bound to the instance and
+  checked by the host gateway in the step that writes; no Retry when delivery is unknown; a trust folder equal to the session's folder. Scripts IS-18 (trust), IS-18u (trust in an unknown layout: the needs-terminal gate card), IS-22 (MCP), IS-23 (network), IS-24
   (unrecognised), IS-25 (permission on a computer without the hook).
 - **Waiting dialog and missing cards** (US-206): a session the CLI reports as waiting on a dialog (`waitingFor: "dialog open"`) gets the card, never "Working";
   the card closes when the dialog leaves ("Answered on {computer}"). Where the computer has no hook package, a dialog card, and a permission, plan or

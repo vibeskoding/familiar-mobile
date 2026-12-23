@@ -3461,14 +3461,17 @@ As the owner, I want to answer the prompts the computer shows (folder trust, a n
 plan or question without a hook card) from the chat, so that I do not have to type in the terminal.
 Out of scope: any prompt the recorded table does not hold; a choice that grants for later ("don't ask again", all future servers); typed answers; answering from a notification.
 - US-205.1 Given a prompt of a recorded screen on a CLI version of the known-good set, then the card shows the folder, server, host, command or plan **verbatim**, with control and bidirectional
-  characters made visible and counted, and one button per offered choice; no button is preselected and no timer or notification answers (C, S).
-- US-205.2 Given a tap, then the biometric is asked for every choice, a refusal included; then the screen is read again and **one key** is sent: the number the tapped label has in that read (U: label
-  moved to another number; I: fake TUI oracle sees exactly one key).
+  characters made visible and counted, and one button per offered choice; no button is preselected and no timer or notification answers. A plan offers manual edits only; a new MCP
+  server shows its command or URL from the project's configuration and has no "use" button without one; a server or host name with letters outside ASCII, a
+  punycode host or a look-alike of a configured server has a warning row; a trust prompt for another folder than the session's is unrecognised (C, S).
+- US-205.2 Given a tap, then a **strong biometric** (no device credential) is asked for every choice, a refusal included, on a prompt that shows the option number and label; then the screen is read
+  again and **one key** is sent: the number the tapped label has in that read, only for the same instance of the prompt (U: label moved to another number; I: fake TUI oracle sees exactly one key, and
+  none when an identical prompt took its place).
 - US-205.3 Given an unrecognised prompt (unknown version, layout, label, order or casing; a wrapped or injected subject; a dialog quoted above the input box; a command or plan that is not the one unresolved call),
   then the card says "Answer in Terminal." with Open Terminal only and **0 keys** are sent by any path (U and I with hostile screens, S).
 - US-205.4 Given the prompt changes or leaves before the key, then 0 keys are sent; a changed one is shown with "This prompt changed. Nothing was sent.", a gone one says "No longer waiting. Nothing was sent." (I).
 - US-205.5 Given a wrong finger, a lock-out, a cancel or no biometric, then 0 keys are sent and the card stays; given offline, another open request of the session or "Answer in chat" off, then there is no usable
-  button; a send that failed asks the biometric again on Retry (C, I).
+  button; a send the host reports as not written asks the biometric again on Retry; **when delivery is unknown there is no Retry**: the card says so and offers Open Terminal (C, I).
 - US-205.6 Given the computer has the hook package, then a permission, plan or question is answered through its hook card and no prompt card is made for it (TN).
 - US-205.7 `[release]` Given the security review of DEC-174 (RK-35) is GO and SPK-56 passed, then the table holds only the recorded screens; without both, US-205 ships as US-192 (no button).
 - CAC: A11Y, STATES, TEXT, HUMAN.
@@ -3491,7 +3494,8 @@ Out of scope: editing the plan text; comments kept after the card is answered.
 - US-207.2 Given comments and a **General note**, when I tap **Send feedback** and confirm with the biometric, then the deny message is "Feedback on the plan (keep planning, revise it and present it again):",
   the comments numbered in the order of the quoted text as "On:\n> excerpt\n\ncomment", then "General note:\n<note>", byte for byte the string familiar-vscode builds (U: the shared cases of TE-206).
 - US-207.3 Given nothing written, then **Keep planning** is a plain deny without a biometric; given Enter in a note or comment field, then nothing answers the card (TN).
-- US-207.4 Given the plan review, then **Approve, ask before edits** and **Approve, use auto mode** (only when the session offers auto) both need the biometric; the second also leaves the session in auto mode (C, I).
+- US-207.4 Given the plan review, then **Approve, ask before edits** and **Approve, use auto mode** (only when the session offers auto, hook card only) both need the biometric and **each states its
+  mode**: the first applies `default`, also to a session in auto or acceptEdits (TP: start in auto, approve with ask, the mode reads default), the second `auto`; an approval without a mode is refused (C, I).
 - CAC: A11Y, TEXT, HUMAN.
 
 ### US-208 Act on decisions with one tap and find them
