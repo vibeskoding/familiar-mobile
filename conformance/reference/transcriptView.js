@@ -183,15 +183,22 @@ const viewText = (text) => trimBlankLines(text.replace(PASTE_TAG_LINE, ''));
 /** A block of a prompt that is neither text nor picture: the reader has no way to show it. */
 const isUnreadableBlock = (block) => !isTextBlock(block) && !isBlock(block, 'image');
 
-/** The item of a prompt (`content`: a string or blocks), or undefined when it holds nothing to draw. */
-function promptItem(record, content) {
+/** What a prompt's text and pictures draw, or undefined when there is nothing to show. */
+function bubbleOf(record, content) {
   const read = contentText(content);
   const split = splitMentions(read.text);
   const images = read.images + split.imagePaths.length;
   if (!images && INTERRUPT_MARKER.test(split.text.trim())) return { kind: 'interrupted', record };
   const text = viewText(split.text);
-  if (text.trim() || images || split.files.length) return { kind: 'user', record, text, images, imagePaths: split.imagePaths, files: split.files };
-  return Array.isArray(content) && content.some(isUnreadableBlock) ? { kind: 'unsupported', record } : undefined;
+  const shows = text.trim() || images || split.files.length;
+  return shows ? { kind: 'user', record, text, images, imagePaths: split.imagePaths, files: split.files } : undefined;
+}
+
+/** The items of a prompt (`content`: a string or blocks): its bubble, then one row when it also holds a block that cannot be shown. */
+function promptItems(record, content) {
+  const bubble = bubbleOf(record, content);
+  const unread = Array.isArray(content) && content.some(isUnreadableBlock);
+  return [...(bubble ? [bubble] : []), ...(unread ? [{ kind: 'unsupported', record }] : [])];
 }
 
 /** The outer tag of a user record: of its string, or of its first block when that is text. */
@@ -201,18 +208,18 @@ function outerTag(content) {
   return m ? m[1] : '';
 }
 
-function userItem(record, line) {
-  if (line.isMeta === true || line.isCompactSummary === true) return undefined;
+function userItems(record, line) {
+  if (line.isMeta === true || line.isCompactSummary === true) return [];
   const content = isObject(line.message) ? line.message.content : undefined;
-  if (!isContent(content)) return { kind: 'unsupported', record };
+  if (!isContent(content)) return [{ kind: 'unsupported', record }];
   if (typeof content === 'string' && content.startsWith('<bash-')) {
     const shell = shellRecord(content);
-    return shell ? { kind: 'shell', record, stream: shell.kind } : promptItem(record, content);
+    return shell ? [{ kind: 'shell', record, stream: shell.kind }] : promptItems(record, content);
   }
   // A tool result belongs to the row of its call.
-  if (Array.isArray(content) && content.some((b) => isBlock(b, 'tool_result'))) return undefined;
+  if (Array.isArray(content) && content.some((b) => isBlock(b, 'tool_result'))) return [];
   const variant = NOTICES.get(outerTag(content));
-  return variant ? { kind: 'notice', record, variant } : promptItem(record, content);
+  return variant ? [{ kind: 'notice', record, variant }] : promptItems(record, content);
 }
 
 function assistantItem(record, line) {
@@ -230,21 +237,21 @@ function assistantItem(record, line) {
 }
 
 /** A message a person sent while a turn ran: the CLI records it as an attachment, not as a user record. */
-function midTurnItem(record, line) {
+function midTurnItems(record, line) {
   const attachment = line.attachment;
-  if (!isObject(attachment) || attachment.type !== 'queued_command' || attachment.commandMode !== 'prompt') return undefined;
-  if (isObject(attachment.origin) && attachment.origin.kind !== 'human') return undefined;
-  return isContent(attachment.prompt) ? promptItem(record, attachment.prompt) : { kind: 'unsupported', record };
+  if (!isObject(attachment) || attachment.type !== 'queued_command' || attachment.commandMode !== 'prompt') return [];
+  if (isObject(attachment.origin) && attachment.origin.kind !== 'human') return [];
+  return isContent(attachment.prompt) ? promptItems(record, attachment.prompt) : [{ kind: 'unsupported', record }];
 }
 
-const compactionItem = (record, line) => (line.subtype === 'compact_boundary' ? { kind: 'compaction', record } : undefined);
+const compactionItems = (record, line) => (line.subtype === 'compact_boundary' ? [{ kind: 'compaction', record }] : []);
 
 /** The record types that can be drawn; every other type is the CLI writing about itself. */
 const DRAWN = new Map([
-  ['user', userItem],
-  ['assistant', assistantItem],
-  ['system', compactionItem],
-  ['attachment', midTurnItem],
+  ['user', userItems],
+  ['assistant', (record, line) => [assistantItem(record, line)].filter(Boolean)],
+  ['system', compactionItems],
+  ['attachment', midTurnItems],
 ]);
 
 /** The items to draw for `records` (parsed transcript lines in order); `record` of an item is the index of its line. */
@@ -253,8 +260,7 @@ function transcriptView(records) {
   (Array.isArray(records) ? records : []).forEach((line, record) => {
     if (!isObject(line) || line.isSidechain === true) return;
     const read = DRAWN.get(line.type);
-    const item = read && read(record, line);
-    if (item) items.push(item);
+    if (read) items.push(...read(record, line));
   });
   return items;
 }

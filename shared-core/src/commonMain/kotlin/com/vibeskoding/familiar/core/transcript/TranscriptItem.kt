@@ -15,7 +15,8 @@ public enum class ShellStream(public val key: String) {
 
 /**
  * One item of the chat view. [record] is the index of the transcript line it is drawn from, so a view can fetch the
- * line's details and keep a stable key. Contract: `conformance/FORMAT.md`, "Transcript view".
+ * line's details. A line gives at most one item of a kind (a prompt may be followed by an [Unsupported] of the same
+ * line), so [record] and the kind make a stable key. Contract: `conformance/FORMAT.md`, "Transcript view".
  */
 public sealed interface TranscriptItem {
     public val record: Int
@@ -45,7 +46,7 @@ public sealed interface TranscriptItem {
     /** The conversation was compacted here. */
     public data class Compaction(override val record: Int) : TranscriptItem
 
-    /** A prompt or reply whose content cannot be read. One each, never merged. */
+    /** A prompt or reply, or a part of a prompt, that cannot be shown. One for each line, never merged. */
     public data class Unsupported(override val record: Int) : TranscriptItem
 
     /** A line the computer's program wrote in the person's name. */

@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.core.render
 
+import com.vibeskoding.familiar.core.text.asciiLower
 import com.vibeskoding.familiar.core.text.isJsSpace
 import com.vibeskoding.familiar.core.text.skipJsSpace
 
@@ -59,8 +60,6 @@ private fun String.hasRootAfterComment(open: Int, isRoot: (Int) -> Boolean): Boo
     generateSequence(indexOf(COMMENT_CLOSE, open + COMMENT_OPEN.length)) { indexOf(COMMENT_CLOSE, it + 1) }
         .takeWhile { it >= 0 }
         .any { isRoot(skipJsSpace(it + COMMENT_CLOSE.length)) }
-
-private fun Char.asciiLower(): Char = if (this in 'A'..'Z') lowercaseChar() else this
 
 /**
  * True when [lowerAscii] stands at [at]. With [ignoreAsciiCase] only A to Z are folded: a Unicode comparison would

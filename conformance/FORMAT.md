@@ -332,14 +332,15 @@ an argument that is not an array is an empty session; an event whose required st
 `transcriptView(records)` turns the parsed lines of one session's transcript, in order, into the items a chat view draws.
 Source: familiar-vscode (MIT), `release/2.0.0`: `src/core/transcript-index.js`, `transcript-items.js`, `message-images.js`,
 `notice.js`, `queued-command.js`, restated per record; familiar-mobile DEC-159 and DEC-189. Every item has `kind` and `record`
-(the index of its line). It never fails, and no text is cut or refused for its size.
+(the index of its line; a line gives at most one item of a kind, so `record` and `kind` identify an item). It never fails,
+and no text is cut or refused for its size.
 
 | `kind` | Other fields | Drawn for |
 |---|---|---|
 | `user` | `text`, `images`, `imagePaths`, `files` | a prompt, typed or taken mid-turn |
 | `assistant` | `block`: `text` (with `text`), `thinking` or `tool` | a reply record |
 | `compaction` | | a `system` record with subtype `compact_boundary` |
-| `unsupported` | | a user or assistant record that cannot be read: **one each, never merged** |
+| `unsupported` | | a user or assistant record that cannot be read, or a prompt with a block that cannot be shown: **one for each line, never merged** |
 | `notice` | `variant`: `task`, `command`, `output` | a user record that starts with the tag of an injected notice |
 | `shell` | `stream`: `input`, `output` | a user record that is one shell record ("Shell records") |
 | `interrupted` | | the stop marker |
@@ -362,7 +363,8 @@ skipped records, the function never emits one.
 - **Hidden blocks** `<system-reminder>`, `<local-command-caveat>`, `<ide_opened_file>`, `<ide_selection>` are cut from the
   string, or from each text block (the non-empty ones are then joined with a blank line). The tag is matched exactly; a block ends
   at the first closer of its tag; an unclosed opener stays. Only when something was cut: runs of 3 or more line feeds become 2
-  and the text is trimmed.
+  and the text is trimmed (white space of "Strings and numbers"). A block a person pasted cannot be told from an injected one and
+  is cut too: the transcript keeps it, and Copy and the message details of a view take the record as written, not `text`.
 - **Attachment lines.** Blank lines and one `<pasted_content ...>` wrapper line at each end are dropped. A mention line is, once
   trimmed, `@path` (no white space) or `@"path"`. In the trailing run of mention lines, a name ending `.png`, `.jpg`, `.jpeg`,
   `.gif` or `.webp` (any ASCII case) is a picture, and a file Familiar wrote or an absolute path without a `#L3-5` or `#12` suffix
@@ -371,12 +373,14 @@ skipped records, the function never emits one.
   may join queued messages into one record, each numbering its pictures from 1, so after such a run `[Image #N]` in later lines
   is raised by the pictures taken out so far (a number above 2^53 - 1 is left as written).
 - **The bubble**: lines that are only `<pasted_content id="...">` or its closer (1 to 16 letters or digits) are emptied, then
-  blank lines at both ends go.
+  blank lines at both ends go. For the emptying a line ends at LF, CR, U+2028 or U+2029; for the blank lines at the ends only at
+  LF or CRLF (a lone CR does not end one).
 - `imagePaths` are the pictures named by lines, `files` the other files, `images` the image blocks plus `imagePaths`.
 - No picture and the text (before the bubble step, trimmed) is exactly `[Request interrupted by user]` or
   `[Request interrupted by user for tool use]`: `interrupted`.
-- Nothing to show (blank text, no picture, no file): nothing; but `unsupported` when the array also holds a block that is neither
-  text nor image.
+- Nothing to show (blank text, no picture, no file): no bubble.
+- **A block that cannot be shown** (neither a text block with a string nor an image, a document for example) gives one
+  `unsupported` item for the line, after the bubble when there is one: it is never dropped in silence.
 
 **Assistant records**: `isApiErrorMessage` is `error`. A string content is a text reply. Content that is neither a string nor an
 array is `unsupported`. An array: no block is nothing; else the **first block decides**: `text` (the text of every text block,
@@ -388,8 +392,8 @@ or `origin.kind` `human` is a prompt made from `attachment.prompt` (rules 1 to 5
 nor an array is `unsupported`.
 
 **Where familiar-vscode differs today** (its own code on the cases, 2026-12-23; to align when it maps the area): it draws an
-empty bubble for unreadable or empty user content and skips an unreadable reply or a first block without a type; it rounds a
-token number above 2^53; its page splits the attachment lines a second time, which can drop one more line; its `viewText` is
+empty bubble for unreadable or empty user content and skips an unreadable reply or a first block without a type; it drops a
+block that is neither text nor picture sent with text; its Copy cuts hidden blocks too; it rounds a token number above 2^53; its page splits the attachment lines a second time, which can drop one more line; its `viewText` is
 quadratic on a long run of blank lines (40,000 take 5 s), so a port must scan instead.
 
 **Not pinned**: which lines form the conversation after a rewind; grouping of consecutive thinking and tool items; pairing a

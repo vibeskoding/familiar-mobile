@@ -9,7 +9,9 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 private const val SHELL_PREFIX = "<bash-"
-private const val MAX_TAG_CHARS = 40
+
+/** A tag is one letter and up to 40 more characters. */
+private const val MAX_TAG_CHARS = 41
 
 /** The outer tag of an injected user record to the compact line it is drawn as. */
 private val NOTICE_TAGS: Map<String, NoticeVariant> = mapOf(
@@ -21,23 +23,23 @@ private val NOTICE_TAGS: Map<String, NoticeVariant> = mapOf(
 )
 
 /** What a user record draws: a prompt, a notice, a shell half, or nothing. */
-internal fun userItem(record: Int, line: JsonObject): TranscriptItem? {
-    if (line["isMeta"].isTrue() || line["isCompactSummary"].isTrue()) return null
+internal fun userItems(record: Int, line: JsonObject): List<TranscriptItem> {
+    if (line["isMeta"].isTrue() || line["isCompactSummary"].isTrue()) return emptyList()
     val content = line.messageContent()
-    return if (content == null) TranscriptItem.Unsupported(record) else contentItem(record, content)
+    return if (content == null) listOf(TranscriptItem.Unsupported(record)) else contentItems(record, content)
 }
 
-private fun contentItem(record: Int, content: JsonElement): TranscriptItem? {
+private fun contentItems(record: Int, content: JsonElement): List<TranscriptItem> {
     val command = content.string()?.takeIf { it.startsWith(SHELL_PREFIX) }
     return when {
-        command != null -> shellItem(record, command) ?: promptItem(record, content)
+        command != null -> shellItem(record, command)?.let(::listOf) ?: promptItems(record, content)
 
         // A tool result belongs to the row of its call.
-        content is JsonArray && content.any { it.isBlock("tool_result") } -> null
+        content is JsonArray && content.any { it.isBlock("tool_result") } -> emptyList()
 
         else -> NOTICE_TAGS[outerTag(content)]
-            ?.let { TranscriptItem.Notice(record, it) }
-            ?: promptItem(record, content)
+            ?.let { listOf(TranscriptItem.Notice(record, it)) }
+            ?: promptItems(record, content)
     }
 }
 

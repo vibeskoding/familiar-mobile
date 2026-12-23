@@ -64,7 +64,7 @@
     },
     {
       "path": "cases/transcriptView.json",
-      "sha256": "79c2ff1066b4176f66f48233ba77d3b43099332eee28db94875b78ce76345244"
+      "sha256": "edfb9f4bdc36425963d5e245ff192e6e9232ce5ca376759f05be18c6752c0183"
     },
     {
       "path": "cases/workingClock.json",
@@ -75,5 +75,5 @@
       "sha256": "1acf0a53b605652b9e04f8ca63ec16e29dcd59b1dcbdf369158754b6cae3b525"
     }
   ],
-  "corpusSha256": "b11a9fbbee84506acdc82381fdcc0fd723414a88da7a5af2c6f7f3a1fad607e2"
+  "corpusSha256": "c6ac563d318987c59d740802304c3921af9728a8d9386ea3246f851f5be56628"
 }

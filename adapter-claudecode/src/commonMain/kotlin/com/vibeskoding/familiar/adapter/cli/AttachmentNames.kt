@@ -1,5 +1,7 @@
 package com.vibeskoding.familiar.adapter.cli
 
+import com.vibeskoding.familiar.core.text.asciiLower
+
 // The shapes of the names an attachment line can hold. Each check is one pass over the name:
 // the names come from the transcript, which is untrusted, so no backtracking pattern is used.
 
@@ -11,12 +13,13 @@ private const val OWN_HEX_DIGITS = 16
 private const val PASTE_SEGMENTS = 3
 private const val DROP_SEGMENTS = 4
 
+/** Where `attachments` stands in the path of a dropped file, counted from the end: folder, name. */
+private const val DROP_ROOT_FROM_END = 3
+
 internal fun isImageName(name: String): Boolean = IMAGE_SUFFIXES.any { suffix ->
     val start = name.length - suffix.length
     start >= 0 && suffix.indices.all { name[start + it].asciiLower() == suffix[it] }
 }
-
-private fun Char.asciiLower(): Char = if (this in 'A'..'Z') lowercaseChar() else this
 
 /**
  * A file Familiar wrote for a pasted or dropped attachment, by the shape of its path:
@@ -27,7 +30,7 @@ internal fun isOwnFile(name: String): Boolean {
     val last = parts.last()
     val pasted = parts.size >= PASTE_SEGMENTS && parts[parts.size - 2] == OWN_FOLDER && isPasteName(last)
     val dropped = parts.size >= DROP_SEGMENTS && last.isNotEmpty() &&
-        parts[parts.size - PASTE_SEGMENTS] == OWN_FOLDER && isDropFolder(parts[parts.size - 2])
+        parts[parts.size - DROP_ROOT_FROM_END] == OWN_FOLDER && isDropFolder(parts[parts.size - 2])
     return pasted || dropped
 }
 

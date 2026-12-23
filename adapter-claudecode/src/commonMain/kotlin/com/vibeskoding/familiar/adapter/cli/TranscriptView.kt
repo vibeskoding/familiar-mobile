@@ -15,17 +15,16 @@ import kotlinx.serialization.json.JsonObject
  * Records are untrusted host data: a field of the wrong type counts as absent, and no text is ever refused or cut for
  * its size. Time O(n) for n = the total characters of the records: every step is one forward pass. Space O(output).
  */
-internal fun transcriptView(records: List<JsonElement>): List<TranscriptItem> =
-    records.mapIndexedNotNull { index, line ->
-        (line as? JsonObject)?.takeUnless { it["isSidechain"].isTrue() }?.let { itemOf(index, it) }
-    }
+internal fun transcriptView(records: List<JsonElement>): List<TranscriptItem> = records.flatMapIndexed { index, line ->
+    (line as? JsonObject)?.takeUnless { it["isSidechain"].isTrue() }?.let { itemsOf(index, it) }.orEmpty()
+}
 
-private fun itemOf(record: Int, line: JsonObject): TranscriptItem? = when (line["type"].string()) {
-    "user" -> userItem(record, line)
-    "assistant" -> assistantItem(record, line)
-    "system" -> compactionItem(record, line)
-    "attachment" -> midTurnItem(record, line)
-    else -> null
+private fun itemsOf(record: Int, line: JsonObject): List<TranscriptItem> = when (line["type"].string()) {
+    "user" -> userItems(record, line)
+    "assistant" -> listOfNotNull(assistantItem(record, line))
+    "system" -> listOfNotNull(compactionItem(record, line))
+    "attachment" -> midTurnItems(record, line)
+    else -> emptyList()
 }
 
 private fun compactionItem(record: Int, line: JsonObject): TranscriptItem? =
@@ -38,13 +37,13 @@ internal fun JsonElement?.asContent(): JsonElement? = takeIf { it is JsonArray |
 internal fun JsonObject.messageContent(): JsonElement? = (this["message"] as? JsonObject)?.get("content").asContent()
 
 /** A message a person sent while a turn ran: the program records it as an attachment, not as a user record. */
-private fun midTurnItem(record: Int, line: JsonObject): TranscriptItem? {
+private fun midTurnItems(record: Int, line: JsonObject): List<TranscriptItem> {
     val attachment = (line["attachment"] as? JsonObject)?.takeIf { it.isPersonsMessage() }
     val prompt = attachment?.get("prompt").asContent()
     return when {
-        attachment == null -> null
-        prompt == null -> TranscriptItem.Unsupported(record)
-        else -> promptItem(record, prompt)
+        attachment == null -> emptyList()
+        prompt == null -> listOf(TranscriptItem.Unsupported(record))
+        else -> promptItems(record, prompt)
     }
 }
 

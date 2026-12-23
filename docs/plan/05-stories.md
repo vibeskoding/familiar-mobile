@@ -3289,7 +3289,7 @@ Out of scope: showing bookkeeping in a debug view; changing how a failure is dra
 M2 | S | VS Code parity H-03 (R-57, `feat/panel-polish`), DEC-159, P7 | SR-21 | US-188, TE-196 | U, C
 As the owner, I want text the CLI put into my turns to be cleaned up, so that I see my own words and a short line for what the CLI did, and I can still read a hidden note when I want to.
 Out of scope: editing or deleting a hidden block; HTML rendering of any of it (the text stays inert).
-- US-189.1 Given a prompt that holds a system reminder, a local-command caveat or editor-context blocks, then those blocks are cut from the bubble; a prompt that held nothing else draws no row (C, U).
+- US-189.1 Given a prompt that holds a system reminder, a local-command caveat or editor-context blocks, then those blocks are cut from the bubble; a prompt that held nothing else draws no row; Copy and the message details of a bubble show the record as written, so a block the person pasted is not lost (DEC-189) (C, U).
 - US-189.2 Given a task notification, a slash-command record or a local command's output, then each is **one compact muted line**: "Background task: {summary}", "Ran /cmd args", and the first line of the output with " …" when it
   has more (C: the three; U: a very long summary is clipped at 160 characters with an ellipsis, and the full text stays one tap away in the computer's session, not here).
 - US-189.3 Given a tool result that contains a hidden-tag block, then the block is never deleted: it leaves the output and stays under the row as a collapsed **System note** (a 48 dp toggle) that shows it whole as inert text

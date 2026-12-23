@@ -74,6 +74,11 @@ test('mutant: unreadable records collapsed into one row are caught', () => {
   caughtAll({ transcriptView: collapsed }, ['transcriptView/unreadable-prompts-are-one-row-each', 'transcriptView/skipped-records-between-unreadable-ones-change-nothing']);
 });
 
+test('mutant: a block that cannot be shown dropped beside the bubble is caught', () => {
+  const silent = (records) => reference.transcriptView(records).filter((item, i, all) => item.kind !== 'unsupported' || !all[i - 1] || all[i - 1].record !== item.record);
+  caughtAll({ transcriptView: silent }, ['transcriptView/a-document-sent-with-text-is-not-dropped']);
+});
+
 test('mutant: hidden blocks left in the bubble are caught', () => {
   caughtAll(view(retext((t) => t.replace(/<system-reminder>/g, '<kept-reminder>'))), [
     'transcriptView/a-reminder-before-the-prompt-is-cut',
