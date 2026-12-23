@@ -915,7 +915,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
     | Block | Items are `question` (`id` matching `^[A-Za-z0-9][A-Za-z0-9._:-]*$`, `text`, `options[{label, recommended?}]`) and `decision` (`n` 1..2^53-1, `text`, `choice?`, `evidence?`, `undoable?`, `undoNote?`). Other kinds are skipped, extra fields ignored, one bad item is dropped and counted ("N items could not be read"), a key used twice in a reply drops both, `multi` is invalid, only the first `recommended: true` counts. `v` other than 1, not JSON or a fence never closed: the block stays an ordinary code block followed by a note ("This list uses a newer format. Update Familiar to use it" or "This list could not be read."). JSON deeper than 256 levels is not a digest (the one technical safeguard; nothing else is limited, DEC-150) |
     | Fences | CommonMark style: an opening line of at most 3 spaces then 3 or more backticks (info string without backtick) or tildes; closing line of the same character, at least as long, nothing after it; a fence inside a fence is text; an indented (4 spaces) fence and a fence in a list item or quote are not looked for. The info string must be exactly `familiar-digest`. Only **assistant records of the main thread** are read: never a user prompt, shell record, tool result, file content or subagent text |
     | Fallback | With no fence in the reply, a numbered list after the heading "Decided for you" (outside any fence; `1.`, `2)` or `#7` forms) gives **decided items only**, tagged "Read from text"; a question is never guessed from prose. The list stays readable in the reply |
-    | Card | The fence is replaced by a card (column <= 720 dp, 8 px corners): header "Decisions", summary ("2 decisions waiting · 6 decided"), text button **Open all** (opens SC-102), rows. Question row: id chip (monospace), the text in full (clamped at 6 lines with **Show more**), age, option buttons (48 dp high, 8 dp gaps, they wrap, never scroll sideways, **a button never truncates what it sends**), **Something else…** (or **Reply…** when there are no options), hint line "Message to the agent". Recommended = filled accent **and** the word "Recommended" (never colour alone). Decided row: `#n`, text, "Chosen: …", "Evidence: …" (plain text, never a link), **Undo** (absent when `undoable` is false: the `undoNote` shows instead) and **Seen**. Rows that are no longer open are one muted line (Answered: text · Answered in the session: text · Undo requested · Seen · Replaced by a newer version); a tap expands it |
+    | Card | The fence is replaced by a card (column <= 720 dp, 8 px corners): header "Decisions", summary ("2 decisions waiting · 6 decided"), text button **Open all** (opens SC-102), rows. Question row: id chip (monospace), the text in full (a long one ends in "…" followed by **Show more** in the same paragraph, after 3 lines or about 240 characters), age, an **Explain** icon button, option buttons (48 dp high, 8 dp gaps, they wrap, never scroll sideways, **a button never truncates what it sends**), **Something else…** (or **Reply…** when there are no options), hint line "Message to the agent". Recommended = filled accent **and** the word "Recommended" (never colour alone). Decided row: `#n`, text, "Chosen: …", "Evidence: …" (plain text, never a link), and 48 dp **icon actions** at the head: **Undo** (absent when `undoable` is false: the `undoNote` shows instead), **Explain**, **Seen**. A seen row **stays** where it is with a green check. Rows that are no longer open are one muted line (Answered: text · Answered in the session: text · Undo requested · Replaced by a newer version); a tap expands it, and a decision still offers Explain |
+    | Explain (US-208) | Sends **one visible message** of the user's own, the string familiar-vscode's `explainText` builds ("Explain decision #12 (\"title\") in plain, simple language before I decide: what changes for me, why, and what Undo would do. Do not change anything yet. Answer in the language I have been writing in."; the title is left out when the composer would have to show it first). It marks nothing. In draft mode, bypass, or where a tap cannot send, the text goes in the box. Once until the agent replies: the row says "Asked" and the button is off |
     | Hidden characters | Every string the assistant supplies (text, label, choice, evidence) is shown in full with control, bidi, zero-width, tag, separator and other default-ignorable characters made **visible** as `<U+200B>` chips, as in approvals. An option with such a character is **not a button** (plain text and "This option has hidden characters. Use "Something else…"") and is **never marked recommended**, also when the assistant marked it |
     | What a tap sends | Only `{id}: {label}` or `undo #{n}`, built by the app from visible parsed fields (`system-17` `answerText`, `undoText`; the UI names an item, an option index and a revision, never text). A plain prompt: **no biometric**, because biometric only signs approvals; it **never answers a permission or question card**; it appears at once as a visible user message and a user bubble, then the row reads Answered |
     | Gestures | **Tap** (release on the button) sends; **press** shows after 150 ms the exact string above the finger ("Sends" and `O-4: yes`), sliding off cancels; **long press** (500 ms, haptic tick) takes the other route and the preview reads "Put in the composer"; **Shift+click**, Shift+Enter, right-click and the context-menu key do the same on a keyboard or mouse (right-click opens "Send" / "Put in the composer"); **TalkBack custom actions "Send" and "Put in the composer"** on every option (the Android contract; the prototype shows them as that menu), and the button name reads "yes, recommended. Sends O-4: yes". A one-time hint under the first row ("Touch and hold to edit before sending") disappears after the first use. Double tap: one flight per item, the second is ignored |
@@ -924,7 +925,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
     | Bypass | In **bypass-permissions mode a tap puts the text in the composer as a draft instead of sending** (mobile only; a line says so). Reason: in that mode no approval card can stand between a misleading label and an action |
     | Undo | Two steps. Step one: **Undo** puts exactly `undo #{n}` in an **empty** composer (a whitespace-only draft counts as empty and is replaced, so the box holds exactly `undo #{n}`) and sends nothing; with a **draft** in the box Undo is **refused** (nothing is written, the draft is untouched) and says "Send or clear your message first, then Undo.", because the sent text must be only `undo #{n}`; step two: the user sends it from the composer. The row then reads "Undo requested". The verb is fixed and not localised |
     | Something else… | Puts the quoted question (`> line` per line, hidden characters removed) and `{id}: ` in the composer; nothing is sent |
-    | Seen | Local, per client, per revision (`ui.digest.seen.<sessionId>`: key and reply id only, never text); collapses a decision and lowers the count; no message is sent; there is no "Accept" |
+    | Seen | Local, per client, per revision (`ui.digest.seen.<sessionId>`: key and reply id only, never text); turns the check green and lowers the count, the row stays; no message is sent; there is no "Accept" |
     | Revisions | Every action carries the row's revision (reply id and a fingerprint of the item, client-local). A tap on an older revision **sends nothing**, the rows redraw from the latest and the snackbar and a polite announcement say "This changed. Review it again." A later reply with the same key supersedes an open one; an answered one stays answered. A queued tap whose item changed lands as the user's message (the text they saw), does not answer the newer revision, and that row shows "This changed. Review it again."; one answered in the meantime shows "Answered in the session" |
     | Answer detection | A prompt answers an item when it starts (after blanks) with the exact id, blanks and `:` (case sensitive; the longest open id wins), or with `undo`, blanks, an optional `#` and the number; only the latest open revision; a prompt without this app's record is "Answered in the session" |
     | Guards (US-181) | **A card is pending**: a tap is refused ("A card is waiting for your answer. Answer it first; nothing is sent to a session that waits on a card."), one line at the top of the card or sheet and `aria-disabled` buttons; the box still takes a long press. **Offline**: buttons disabled with "Not connected to <computer>. You can put the answer in the composer."; a digest tap is **never held in the offline outbox** (its revision cannot be checked); the draft route works. **Read-only**: both routes off, "Read-only: attached in Terminal on <computer>. Continue it here first." **Working**: the tap is queued (queue row `O-4: yes`, tag Queued; the row says "Queued until the agent is free"). **Shell state**: a tap still sends and leaves the shell draft and the Shell state alone; putting text in the composer is refused. A digest string cannot start with `!` (the id starts with a letter or digit), so it can never become a shell command |
@@ -1087,7 +1088,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21), then after a separator **Side question** (SC-99, OF2) and **Shell command** (enters Shell state, §SC-15 Shell mode; disabled with its reason where Send is refused) |
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
   | context ring | A 16 px **pie** at every level (DEC-167): a 2 px ring and the same colour at 40 % clockwise from 12 o'clock for the share of the context window used; purple (`#8B6CF0` dark, `#6A45D9` light) below 80 %, orange from 80 %, red from 95 %, on the figure the name says; between 0 and 100 % the drawn wedge stays within 4 to 96 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
-  | agents chip | agent glyph + number on a phone (the running ones while any runs, else all), the sentence "{n} agents, {m} running" from 840 dp and as its accessible name (H-10: the main agent is not counted; Running only on evidence, see SC-85); brand colour while any agent runs, muted otherwise, hidden when the session never ran one; opens SC-85; the **last item to overflow** (§30 #53) |
+  | agents chip | agent glyph + number on a phone (the running agents and background tasks while any runs, else all agents), from 840 dp "{n} agents, {m} running", or "{live} running" while a background task runs; accessible name "{n} agents, {m} running, {k} background task(s)" (H-10: the main agent is not counted; Running only on evidence, see SC-85); brand colour while any runs, muted otherwise, hidden when no agent ever ran and no task runs; opens SC-85; the **last item to overflow** (§30 #53) |
   | decisions chip | checklist glyph + count ("3"; `99+`; the word "waiting" from 840 dp) after the agents chip, visible only while a digest question waits (quiet "decided" while only unseen decisions stand, hidden at 0 and 0); a 7 px warning dot; opens SC-102 (owner request 2026-12-22, DEC-153; §SC-15 Decision digest) |
   | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
   | clock | **The prompt-cache clock** (H-02, US-164, DEC-146, DEC-156; sessions-16, demos s01, s05, s06, s09, s10, s15, s17); it replaces the elapsed run clock (the elapsed time stays in the working line). Chip: clock glyph and "4m"; cooling is emphasised; cold shows the glyph `circle-slash` and no number; accessible name "Prompt cache: 4 minutes left" / "Prompt cache: cold"; it is the first item to overflow. While a turn works it shows the full lifetime of the last real reply's TTL ("60m" or "5m"; five minutes when unknown), warm, never cooling or cold; after the turn ends it counts down from the timestamp of the last real reply (an error reply of a failed or stopped turn does not count: the last real reply before it does); between turns as before; hidden when there is nothing to show (no counting reply, no cache tokens, a compaction, only error replies); cooling in the last fifth of the TTL, cold at 0. Entries carry `cache: {ttl: '1h'|'5m', tokens}` on real replies; a reply from a simulated turn gets a 5-minute one; error replies carry `error: true` and never count; the minutes refresh once a simulated minute and on every transcript change. |
@@ -1293,6 +1294,10 @@ and the relation rows of §C.4 and §D.1 are superseded.
   ("Deletes files", "Uses the network", "Outside the project") as one muted text line, since they carry a decision [the brief
   does not say whether they stay; kept as a line, not chips]. Edits show a diff. Border 1 px neutral; no red or orange
   border, no tint; a failed card shows a red left icon only.
+- **Sub-agent** (DEC-175, US-209): a request of a sub-agent carries one muted line under its title, "From sub-agent {name}" (name verbatim, hidden characters
+  escaped), also in its announcement; a request of the main session has no such line. Script IS-21.
+- **Answer in chat** (DEC-175): on by default (Settings › Privacy and security › Approvals, "Answer approvals and prompts in chat"). Off: every card that would
+  answer shows "Answering in chat is off. Answer in Terminal." and **Open Terminal** only, and nothing answers, a notification Deny included.
 - Actions, one row: `[Deny] [Allow once]` as **the decision pair** (§0.6): both text only, **no icon on either**, the same height (32 dp, 48 dp hit), font
   size, weight and line height, the same 8 px radius and the same width; Deny is the outlined one and Allow once the filled one, that is the only
   difference. Allow once asks for the biometric (SC-73) every time, US-035; never default focus. **Deny** opens an optional reason field "Tell it why (optional)". More choices ("Always allow…" SC-25, "Deny with
@@ -1317,9 +1322,19 @@ and the relation rows of §C.4 and §D.1 are superseded.
   red). TT: choices in the lower half.
 
 **SC-27 · Plan review · S · M1 · proto-chat**
-- Brief §17 M2. Stories: US-037, US-038. Inline card: title "Plan ready: 6 steps" + the first 3 lines + **Open plan** +
-  `[Keep planning] [Approve]`. Full view: Markdown plan; **Keep planning** (opens a feedback field, sent as the deny message)
-  and **Approve** (with a mode choice: "Approve and ask before edits" / "Approve and edit automatically") → biometric.
+- Brief §17 M2. Stories: US-037, US-038, US-207 (DEC-176). Inline card: title "Plan ready: 6 steps" + the first 3 lines + **Open plan** +
+  `[Keep planning] [Approve]`; the ⋯ menu has **Approve, use auto mode**. Full view: the Markdown plan, the comments, then **Comment**, a
+  **General note (optional)** field, **Message to send** (a disclosure with the exact text, shown once something is written), `[Keep planning | Send feedback]
+  [Approve, ask before edits]` and **Approve, use auto mode** (second choice; absent when the session does not offer auto mode).
+- **Comments**: select text in the plan (the last selection is remembered) and tap **Comment**; on a keyboard or TalkBack the plan is one tab stop, Up and Down
+  move between its lines and Enter comments the line in focus; **Comment** with nothing picked says so. The form shows the excerpt and one field
+  (**Add comment** / **Save comment**, Cancel, Esc). Each comment lists its excerpt and text with **Edit** and **Remove**; "Comments: n".
+- **Send feedback** denies with the message familiar-vscode builds: "Feedback on the plan (keep planning, revise it and present it again):", the comments
+  numbered in the order of the text they quote as "On:\n> excerpt\n\ncomment", then "General note:\n{note}" when written; control, bidi and zero-width
+  characters are removed from what the user typed. It needs the biometric (US-037.3), as does inline feedback with words; **Keep planning** with nothing
+  written is a plain deny without one. Enter in a note or a comment never answers the card (US-037.4).
+- **Approve** mirrors the CLI dialog: the plain approval keeps manual edits; **use auto mode** also switches the session's mode (system row "Permission mode:
+  Auto mode"). Both need the biometric.
 - Layout: C full screen; M full screen capped; E/L plan in the support pane (70/30, plan 70), Chat visible when both fit,
   else it replaces the chat; TT plan upper, buttons lower.
 
@@ -1333,12 +1348,33 @@ and the relation rows of §C.4 and §D.1 are superseded.
   computer" ("Familiar never handles sign-in."), and for a page "{The Config page} is open on the computer" with a **read-only copy** of its lines (plain
   monospace text, `<pre>`, focusable, scrolls inside itself, max 40 % of the window height; control and bidi characters made visible).
   Actions: **Open Terminal** (filled, initial focus, opens SC-16 for the session) and **Details** (text button; a dialog with Step, Folder or Page,
-  "What Familiar does: Nothing is sent from this phone for this step.", and why). The card is a Needs-you item like any needs-terminal card. Scripts IS-18,
-  IS-18f, IS-18k, IS-18l, IS-18p show them.
-- **Pending owner decision (DEC-162): "Answer here".** Not built, not drawn, no key is sent. Options: **A** never (Open Terminal only); **B** for a
-  recognised prompt only (the closed set of the four gates), by an explicit button on the card that shows the real folder or server and asks the biometric,
-  one key from a closed table, never typed text, never sent twice; **C** any prompt and any key (rejected by familiar-vscode, listed for completeness).
-  Recommendation **B**. The mirror's **Close** (an Esc key) is covered by the same decision and is not built either.
+  "What Familiar does: Nothing is sent from this phone for this step.", and why). The card is a Needs-you item like any needs-terminal card. Scripts IS-18u,
+  IS-18f, IS-18k, IS-18l, IS-18p show them. A workspace-trust screen that is recognised is answered in the chat instead (below); its Details says one key is
+  sent only after a tap and a fingerprint.
+- **The CLI's prompts answered in chat** (US-205, US-206, DEC-174; decided by the owner, option B; `js/lib/system-11.js`, card kind `confirm`). Only a
+  **recognised** prompt has buttons:
+
+  | Prompt | Card title | Shown verbatim | Buttons (each one a key) | Terminal only |
+  |---|---|---|---|---|
+  | Workspace trust | Trust this folder? | the folder | No, exit · Yes, proceed | |
+  | New MCP server | Use a new MCP server? | the server name | Continue without using this MCP server · Use this MCP server | all future servers |
+  | Sandbox network | Allow a network connection? | the host | No · Yes | don't ask again |
+  | Permission (no hook card) | Permission prompt on the computer | the whole command of the unresolved call | No · Yes | don't ask again |
+  | Plan (no hook card) | Plan approval on the computer | the whole plan | the two approvals | text input |
+  | Question (no hook card) | the question | the question | its options | free text |
+
+  Rules: (1) the CLI version is on the signed list and the bottom rows of the screen are exactly that prompt (rule line, texts, option numbers 1..n and labels,
+  footer); anything else is "A dialog is open on the computer" / "Answer in Terminal." with **Open Terminal** only, and **no key is ever sent**; (2) nothing
+  without a tap and a biometric, for a refusal too; (3) the screen is read again right before the key: changed, the card shows the new prompt and "This prompt
+  changed. Nothing was sent."; gone, "No longer waiting. Nothing was sent."; (4) one key, the number the tapped label has in that read; never Enter, never
+  typed text; (5) no button grants beyond this request except trust and MCP, which the CLI remembers and the card says so; (6) no button while another
+  request of the session is open, offline, or with "Answer in chat" off; a failed send needs a new biometric on Retry. Control and bidi characters of the
+  folder, server, host or command are shown as escapes with a count. The screen layouts in the prototype are placeholders: the shipped table holds only the
+  screens SPK-56 records. Scripts IS-18 (trust), IS-18u (trust in an unknown layout: the needs-terminal gate card), IS-22 (MCP), IS-23 (network), IS-24
+  (unrecognised), IS-25 (permission on a computer without the hook).
+- **Waiting dialog and missing cards** (US-206): a session the CLI reports as waiting on a dialog (`waitingFor: "dialog open"`) gets the card, never "Working";
+  the card closes when the dialog leaves ("Answered on {computer}"). Where the computer has no hook package, a dialog card, and a permission, plan or
+  question prompt card, say "Cards are not set up on {computer}, so approvals, questions and plans wait in the Terminal." with **Set up cards** (SC-08).
 
 **SC-61 · Approval history · S · M1 · proto-chat**
 - Stories: US-040. Entry: Settings › Privacy and security › Approval history; session app bar ⋮ › Approval history (brief
@@ -1356,15 +1392,15 @@ and the relation rows of §C.4 and §D.1 are superseded.
   (scrolls to Workflows); tap an agent row in the transcript (opens its drill-down).
 - Layout: a centred popup modal like the pickers (§27): 520 px on wide windows, phone width − 32 px, max height 80 %, **ONE
   scroller**. In tabletop it can fill the lower half under the composer (§21 P4) as compact rows.
-- Header: "Agents" + a count line ("12 agents, 3 running"; the main agent is not counted; only "12 agents" when none runs).
-- **Workflows** section above the tree (§31): each run is one row (name, phase k/n, running / done agents, elapsed, tokens, ›
-  to SC-98); agents that belong to a run are grouped under it, not repeated.
-- **Tree**: the main session row (model · tokens in context) and its subagents indented under a thin rule. Each row = one title
-  line + one muted line: status icon (§D.2: its status with the session's place and fork) · title ·
-  elapsed right; second line the current action or "Running" (running), "Done", "Stopped", "Failed" or "No result" · tokens right; › drills in. Newest
-  first; finished ones beyond 10 fold into "N earlier agents ⌄". **Honest states (H-10, US-185)**: a row says Running only on evidence (here: the
-  session works on a connected computer); an agent that claims Running without it reads "No result" (hollow dot, muted); finished rows are muted.
-- **Background tasks** section: each shell task with status, command, elapsed, › to its output.
+- Header: "Agents" + a count line ("14 agents, 3 running, 1 background task"; the main agent is not counted; finished and stopped tasks are not counted;
+  a task counts while its computer is connected).
+- **Workflows** section above the tree (§31): each run is one line (name, running / done agents, elapsed, ›
+  to SC-98; phase and tokens in its title); agents that belong to a run are grouped under it, not repeated.
+- **Tree**: the main session row (model · tokens in context) and its subagents indented under a thin rule. **One line a row** (US-209): status icon (§D.2: its
+  status with the session's place and fork) · title · elapsed · ›; the state word, the current action and the tokens are in the row's accessible name and in
+  its title (long press). Running rows first, then failed, stopped and no-result ones; done ones fold behind **"{n} done"**. **Honest states (H-10, US-185)**:
+  a row says Running only on evidence (here: the session works on a connected computer); an agent that claims Running without it reads "No result".
+- **Background tasks** section: one line a task: status icon, a **shell icon** (named "Shell", never the word on screen), command, elapsed, ›.
 - **Agent drill-down** (same modal, ‹ back): the title; "Working · 1h 52m · 608.9k tokens"; "general-purpose · Sonnet 5.5 ·
   background"; **Prompt** (collapsed; mono; one scroller); "Tool calls (N of M)" as one-line rows with state dots and "Show
   all"; actions **Open transcript** (a read-only transcript of that agent) and **Stop agent** (one confirmation). **Shell task
@@ -1522,14 +1558,16 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
   only by a user action**, never by itself.
 - Layout: title "Decisions" with Close (44 dp head, drag handle on a bottom sheet), summary line ("3 decisions waiting · 2 decided", zero waiting: "Nothing
   waiting · 2 decided"), one gate note when taps cannot send (§SC-15 Guards), then three sections with headings level 3: **Waiting for you (n)**, **Decided for you (n)**,
-  **Earlier (n)** (collapsed; answered, seen, undone and superseded rows). Newest first, the items of one reply in block order. Each row is the **same component as the card**
+  **Earlier (n)** (collapsed; answered, undone and superseded rows; a seen decision stays under Decided). Newest first, the items of one reply in block order. Each row is the **same component as the card**
   (one component, two hosts). 50 rows per section, then **Show 50 more** (render cost only, nothing is dropped). Bottom sheet: at most 85 % of the window height, ONE scroller (the body).
   Expanded and large: centred modal, width min(520, window - 32). Book posture: in the right half; tabletop: in the lower half, 24 dp clear of the fold; never across a hinge.
+- **Search** (US-208): a "Search decisions" field under the summary filters every row by its number or id, text, choice, reason (evidence) and answer,
+  ignoring case and accents, every word; it says "n of total" or "No decisions match", opens Earlier while it searches, and the first Esc clears it.
 - **Stable while open**: a row that arrives while the sheet is open is counted in the **"N new. Show"** bar (floating at the bottom edge, zero layout height) and inserted
   when the user taps it or reopens the sheet, so no row moves under the finger; a state change (an answer, Seen, a newer revision) happens **in place** and does not reorder.
 - States: content · empty (title "No decisions yet", body "When the agent asks you something or decides for you, it appears here.", no card is drawn for `items: []`) ·
   card pending / offline / read-only (the gate note, `aria-disabled` buttons) · bypass (note, taps go to the box) · queued · stale ("This changed. Review it again.") ·
-  unsafe option · answered / elsewhere / undone / seen / superseded lines · not sent (Retry).
+  unsafe option · answered / elsewhere / undone / superseded lines · seen (green check) · asked · no search result · not sent (Retry).
 - After a send, focus moves to the **next waiting item's options**, never into the composer, and the sheet stays open; after a draft (long press, Undo, Something else…) the
   sheet closes and the focus is in the box. Initial focus: the first enabled option of the first waiting item (the sheet when empty). Esc, Back and the scrim close it and
   return the focus to the chip (or to the Command menu's opener). One polite live region "{n} decisions waiting" (debounced 1 s); "Not sent" is assertive.
@@ -1696,7 +1734,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   **Notifications** (channels list as on Android: Needs you, Finished, Failed or stopped, Connection, Background
   connection, Updates; "Show details on the lock screen" off) · **Privacy and security** (App lock on/off + "Lock after
   1 min in background"; "Protect all screens" off by default (US-072.2; approval cards and secret fields are always protected, US-072.1); "Clear copied folder paths after
-  60 s"; Approval history → SC-61) · **Keyboard** ("Enter sends" on; shortcuts → SC-67) · **Updates** (current
+  60 s"; "Answer approvals and prompts in chat" (on, DEC-175); Approval history → SC-61) · **Keyboard** ("Enter sends" on; shortcuts → SC-67) · **Updates** (current
   version 0.4.0, "Check now", "Ask before installing" off, channel Stable/Beta (M3), "What's new" → SC-40) · **Storage**
   ("Cached lists 1.2 MiB", "Preview cache 18.4 MiB", **Clear cached data** → SC-80) · **Language** (M3: English,
   Bahasa Indonesia; switching shows a sample of translated strings) · **About** → SC-65.
@@ -2499,8 +2537,11 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
   tasks) → **Delete** → 1,000 "Moving 3 items to the trash…" → Snackbar "Deleted. Restore from ⋮ › Restore deleted
   session…" → trash gains `t-04`. Refusal variant: s01 → "Stop it first…" with **Stop**.
 
-**IS-18 · Setup gates and a mirrored page** (SC-15, SC-28; IS-18 trust, IS-18f first run, IS-18k API key, IS-18l sign-in, IS-18p the Config page) (H-07, US-192)
-- Acts on the session on screen, or Tide UI prototype. A needs-terminal card named for the step arrives; Open Terminal and Details only; nothing is sent.
+**IS-18 · Setup gates and a mirrored page** (SC-15, SC-28; IS-18 trust, IS-18u trust in an unknown layout, IS-18f first run, IS-18k API key, IS-18l sign-in, IS-18p the Config page) (H-07, US-192, US-205)
+- Acts on the session on screen, or Tide UI prototype. IS-18 shows a recognised trust prompt (answered in chat); the others a needs-terminal card named for the step, Open Terminal and Details only, nothing sent.
+
+**IS-21 to IS-25 · Agents and prompts** (SC-15; US-205, US-206, US-209)
+- On the session on screen, or README badges. IS-21 a sub-agent asks for permission; IS-22 a new MCP server; IS-23 a sandbox network connection; IS-24 a dialog Familiar does not recognise; IS-25 a permission prompt on a computer whose cards were declined.
 
 **IS-19 · The computer ran /clear** and **IS-20 · The computer ran /cd** (SC-15, SC-09) (H-05, US-191)
 - Acts on the session on screen, or Fix flaky login test. IS-19: a new CLI session id, one muted row "Moved to the new session", the draft, queue and route stay.
