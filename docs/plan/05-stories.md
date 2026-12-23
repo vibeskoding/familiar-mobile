@@ -1,6 +1,6 @@
 # Familiar for Mobile: user stories and acceptance criteria
 
-- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-173; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
+- Owner: `plan-pm`. Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0, DEC-138..DEC-177; round 8: real-CLI spike results, DEC-120..DEC-137; prototype accepted as the UX source of truth, DEC-100; owner design decisions DEC-69..DEC-99 and prototype alignment DEC-100..DEC-119). Status: plan. Grouped by the epic IDs in `04-epics.md` (plan-tl).
 - UX source of truth: the HTML prototype in `prototype/` (SPEC.md screens SC-01..SC-98; SC-99, the side question, SC-100, the diagram viewer, and SC-101, the code theme picker, are on the prototype branches of 2026-12-22 that are being merged, DEC-138; ACCEPTANCE.md checks, PARITY.md
   deliberate differences), built in GitHub PR #2 of `vibeskoding/familiar-mobile` and accepted by the owner on 2026-12-21
   ("the prototype is good enough"). Where a story and the prototype differ, the story was amended to the prototype; the
@@ -961,7 +961,7 @@ US-102).
   from 840 dp (US-133.3).
 - US-037.2 Given Approve plan in M1, then a biometric is required, and the session continues in its current permission mode.
   The hook output contains no `setMode` and no `updatedPermissions` (SR-13, DEC-06). The prototype's "Ask first /
-  Edit freely" choice next to Approve plan arrives with US-102.6.
+  Edit freely" choice next to Approve plan is replaced by the second choice "Approve, use auto mode" (US-207.4, DEC-176).
 - US-037.3 Given "Keep planning" without text, then a plain deny is signed with the deny key. Given "Keep planning" with
   feedback, then a biometric is required and the deny with the feedback is signed with the approval key (SR-12). In both
   cases the session keeps planning.
@@ -1102,6 +1102,8 @@ Out of scope: auto-answering any dialog.
   shows "Nothing started".
 - US-043.3 Given a repository with a `.claude/settings.json` hook that writes a canary, then the canary is absent until I
   accept in the terminal; the app never sends keys to the dialog (S: AC3).
+  Amended by DEC-174 (M2, US-205): a recognised trust prompt may also be accepted in the chat by a tap and the biometric; the canary
+  stays absent until one of the two, and no key is ever sent without the tap.
 - CAC: A11Y, HUMAN.
 
 ## E-11 Project directory picker and switching
@@ -2330,11 +2332,7 @@ Out of scope: launching a session with bypass allowed that was not allowed at th
 - US-102.5 Given a session in bypassPermissions, then the mode button shows `lock_open` + "Bypass" in the warning colour,
   the composer border is danger, the row shows "Bypass" on line 2, and nothing else is blocked; no card appears because
   the CLI asks nothing (DEC-73).
-- US-102.6 Given the full plan review (US-037) of a session whose modes include acceptEdits, then two choices sit next to
-  Approve plan: "Ask first" (default) and "Edit freely" (mode names, DEC-145); Approve plan still needs the biometric of US-037.2, and with
-  "Edit freely" the session continues in acceptEdits through the US-102.3 mechanism, never through `setMode` or
-  `updatedPermissions` in the signed answer (TN: hook output of the approval contains neither). A session without
-  acceptEdits shows no choice (TN); if SPK-28 failed, no choice shows.
+- US-102.6 Given the full plan review (US-037), then the two approvals are the ones of the CLI dialog: manual edits (default) and auto mode (US-207.4, DEC-176).
 - CAC: A11Y, HUMAN.
 
 ## E-39 Chat, composer and explorer extras (M2)
@@ -3146,7 +3144,7 @@ Out of scope: an "Accept" button, a server-side Seen, undoing from outside the s
   "Undo requested"; the verb is fixed and not translated, and the tap never sends.
 - US-179.2 Given the composer holds a draft with text, when I tap Undo, then it is refused with "Send or clear your message first, then Undo.", nothing is written to the composer and the draft is untouched (the sent text is only `undo #{n}`); once the box is empty the same tap puts it there.
 - US-179.3 Given a decision with `undoable` false, then there is no Undo button and its `undoNote` shows; given the composer cannot take text (Shell state, read-only), then Undo is refused with the reason.
-- US-179.4 Given I tap **Seen**, then the row collapses to one muted line and the decided count goes down, nothing is sent to the session, and the mark is stored on this phone only as the item key and the reply id, never the text.
+- US-179.4 Given I tap **Seen**, then its check turns green, the row stays (DEC-177) and the decided count goes down, nothing is sent to the session, and the mark is stored on this phone only as the item key and the reply id, never the text.
 - CAC: A11Y, ADAPTIVE, COMPACT, STATES, TEXT.
 
 ### US-180 Open everything that waits from a chip and a sheet
@@ -3314,7 +3312,7 @@ Out of scope: showing the earlier conversation of a cleared session (it stays on
 ### US-192 Name the step when a session waits for the terminal before it starts
 M2 | M | VS Code parity H-07 (N-01, `feat/e5b-hook`; owner orders O-2 and O-3 of familiar-vscode), DEC-162, P7 | SR-17 | US-039, US-043, US-041, TE-199 | I, C, S
 As the owner, I want a session that is stuck before it starts, or a page open on the computer, to say what it is, so that I know why nothing moves and go to the terminal with one tap.
-Out of scope: answering any prompt from the phone (pending the owner, DEC-162); sending a key; the install flow (US-013).
+Out of scope: answering a gate or page that is not recognised (US-205 answers a recognised workspace-trust prompt, DEC-174); the install flow (US-013).
 - US-192.1 Given a gate that exists before a session does (workspace trust, first-run setup, a custom API key, sign-in), then the needs-terminal card is **named for the step**: "Workspace trust is waiting on the computer"
   with the folder, "First-run setup is waiting on the computer", "The API key question is waiting on the computer" (never shows or reads the key), "Sign-in is waiting on the computer" (never handles sign-in) (C: the four).
 - US-192.2 Given such a card, then it has only **Open Terminal** and **Details**: Open Terminal opens the terminal view of that session; Details lists the step, the folder or page, "Nothing is sent from this phone for this
@@ -3322,8 +3320,8 @@ Out of scope: answering any prompt from the phone (pending the owner, DEC-162); 
 - US-192.3 Given an interactive page open on the computer (for example `/config`), then the card shows a **read-only copy** of its lines as plain monospace text that scrolls inside itself, with Open Terminal and Details and no
   Close (C; U: markup and bidi characters in a line stay inert text). The copy comes from the terminal view when it already renders the page (spike, IS-12).
 - US-192.4 Given an ordinary needs-terminal card (US-039), then it is unchanged (TN).
-- US-192.5 **Owner decision pending (DEC-162): "Answer here" and the mirror's "Close".** Not built, not drawn. Options: A never; B recognised prompts only, by an explicit button that shows the real folder or server and asks the
-  biometric, one key from a closed table; C any prompt. Recommendation B. Until the owner decides, this story ships without it.
+- US-192.5 Decided 2026-12-23 (option B, DEC-174): "Answer here" is US-205, for recognised prompts only. This story stays without it: an
+  unrecognised gate and the page mirror have Open Terminal and Details only, and the mirror has no Close (TN).
 - CAC: A11Y, STATES, TEXT.
 
 ### US-193 See the git branch of a session
@@ -3456,6 +3454,65 @@ Out of scope: cursor movement and other terminal sequences (removed); editing a 
 - US-204.3 Given my message with lines that start with ">", then they are quote blocks; Quote inserts the lines without a blank line; Copy keeps ">" (U, C).
 - US-204.4 Given thousands of nested quote or list marks, then the reply is drawn and nesting stops at 32 levels (technical safeguard) (U).
 - CAC: A11Y, TEXT.
+
+### US-205 Answer a recognised prompt of the CLI in the chat
+M2 | M | VS Code parity F-124, F-126, F-127, owner decision 2026-12-23 (option B), DEC-174, P7 | SR-17 | US-041, US-043, US-192, TE-205, SPK-56 | U, I, C, S
+As the owner, I want to answer the prompts the computer shows (folder trust, a new MCP server, a sandbox network connection, and a permission,
+plan or question without a hook card) from the chat, so that I do not have to type in the terminal.
+Out of scope: any prompt the recorded table does not hold; a choice that grants for later ("don't ask again", all future servers); typed answers; answering from a notification.
+- US-205.1 Given a prompt of a recorded screen on a CLI version of the known-good set, then the card shows the folder, server, host, command or plan **verbatim**, with control and bidirectional
+  characters made visible and counted, and one button per offered choice; no button is preselected and no timer or notification answers (C, S).
+- US-205.2 Given a tap, then the biometric is asked for every choice, a refusal included; then the screen is read again and **one key** is sent: the number the tapped label has in that read (U: label
+  moved to another number; I: fake TUI oracle sees exactly one key).
+- US-205.3 Given an unrecognised prompt (unknown version, layout, label, order or casing; a wrapped or injected subject; a dialog quoted above the input box; a command or plan that is not the one unresolved call),
+  then the card says "Answer in Terminal." with Open Terminal only and **0 keys** are sent by any path (U and I with hostile screens, S).
+- US-205.4 Given the prompt changes or leaves before the key, then 0 keys are sent; a changed one is shown with "This prompt changed. Nothing was sent.", a gone one says "No longer waiting. Nothing was sent." (I).
+- US-205.5 Given a wrong finger, a lock-out, a cancel or no biometric, then 0 keys are sent and the card stays; given offline, another open request of the session or "Answer in chat" off, then there is no usable
+  button; a send that failed asks the biometric again on Retry (C, I).
+- US-205.6 Given the computer has the hook package, then a permission, plan or question is answered through its hook card and no prompt card is made for it (TN).
+- US-205.7 `[release]` Given the security review of DEC-174 (RK-35) is GO and SPK-56 passed, then the table holds only the recorded screens; without both, US-205 ships as US-192 (no button).
+- CAC: A11Y, STATES, TEXT, HUMAN.
+
+### US-206 See a waiting dialog, and why a card is missing
+M2 | S | VS Code parity F-153, DEC-174, P7 | SR-17 | US-039, US-013, US-192 | U, C
+As the owner, I want a session stuck on a dialog to say so and to tell me how to get cards, so that I never watch a session that only looks busy.
+Out of scope: installing the hook package without consent (US-013).
+- US-206.1 Given `agents --json` reports `waitingFor: "dialog open"`, then the chat shows the card "A dialog is open on the computer" with Open Terminal and the session reads Needs you, never Working; when the dialog leaves the card closes (I, C).
+- US-206.2 Given a computer without the hook package (missing or declined), then a waiting session's dialog card, and a permission, plan or question prompt card, say "Cards are not set up on <computer>,
+  so approvals, questions and plans wait in the Terminal." with **Set up cards**, which opens the consent sheet (C).
+- US-206.3 Given the hook package is installed, then no such line shows and a waiting permission adds no card of this story (TN).
+- CAC: A11Y, STATES, TEXT.
+
+### US-207 Comment on a plan and send feedback
+M2 | M | VS Code parity `feat/plan-review` 3a6dbc9 (not yet tested there), DEC-176, P7 | SR-11, SR-13 | US-037, US-102, TE-206 | U, C, I
+As the owner, I want to comment on the parts of a plan I disagree with, so that the agent revises exactly those.
+Out of scope: editing the plan text; comments kept after the card is answered.
+- US-207.1 Given the full plan, when I select text and tap **Comment**, or move to a line with Up and Down and press Enter, then a field shows the excerpt and **Add comment**; comments list with Edit and Remove (C).
+- US-207.2 Given comments and a **General note**, when I tap **Send feedback** and confirm with the biometric, then the deny message is "Feedback on the plan (keep planning, revise it and present it again):",
+  the comments numbered in the order of the quoted text as "On:\n> excerpt\n\ncomment", then "General note:\n<note>", byte for byte the string familiar-vscode builds (U: the shared cases of TE-206).
+- US-207.3 Given nothing written, then **Keep planning** is a plain deny without a biometric; given Enter in a note or comment field, then nothing answers the card (TN).
+- US-207.4 Given the plan review, then **Approve, ask before edits** and **Approve, use auto mode** (only when the session offers auto) both need the biometric; the second also leaves the session in auto mode (C, I).
+- CAC: A11Y, TEXT, HUMAN.
+
+### US-208 Act on decisions with one tap and find them
+M2 | S | VS Code parity F-106, `fix/decisions-compact`, DEC-177, P7 | — | US-179, US-180, TE-206 | U, C
+As the owner, I want icon actions, an explanation on request and a search on the decisions, so that the list stays short and I understand before I decide.
+Out of scope: marking found words; searching other sessions.
+- US-208.1 Given a decided row, then **Undo**, **Explain** and **Seen** are icon buttons of 48 dp with names; Seen turns its check green and the row stays (C).
+- US-208.2 Given **Explain** on a decision or a waiting question, then one visible message is sent, the string familiar-vscode's `explainText` builds, and the row says "Asked" until the agent replies; a second tap sends nothing (U, C).
+- US-208.3 Given a query in "Search decisions", then rows whose number, id, text, choice, reason or answer hold every word show, ignoring case and accents, with "n of total"; none says "No decisions match" (U: 200,000-character rows within 500 ms).
+- US-208.4 Given a long item text, then it ends in "…" followed by **Show more** in the same paragraph (C).
+- CAC: A11Y, COMPACT, TEXT.
+
+### US-209 See who asks, answer in the chat by default, and read agents at a glance
+M2 | S | VS Code parity F-117, F-118, F-123, owner decision 2026-12-22 ("approvals on by default"), DEC-175, DEC-177, P7 | — | US-034, US-035, US-185 | U, C
+As the owner, I want a card to name the sub-agent that asks and the agents list to be short and correct, so that I know what I approve and what still runs.
+Out of scope: stopping an agent from a card.
+- US-209.1 Given a request of a sub-agent, then its card and announcement say "From sub-agent <name>", the name verbatim with hidden characters visible; a request of the main session has no such line (C).
+- US-209.2 Given a new install, then cards answer in the chat without a further setting; given "Answer approvals and prompts in chat" off, then cards show what waits with Open Terminal and nothing answers (C, TN).
+- US-209.3 Given the Agents panel, then each row is one line (state mark, name, time) with the state word in its accessible name, done agents fold behind "<n> done", and a background task carries a shell icon instead of the word (C).
+- US-209.4 Given running agents and background tasks, then the composer chip counts both and the header says "<a> agents, <r> running, <k> background task(s)"; stopped and finished tasks are not counted (U, C).
+- CAC: A11Y, COMPACT.
 
 ## E-24 Prompt attachments (M3)
 
@@ -3729,7 +3786,7 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-03 Connection and profiles | 7 (US-001, 003-007, 009) | | | | 7 |
 | E-04 Host onboarding | 3 (US-010-012) | | | | 3 |
 | E-05 Hooks with consent | 4 (US-013-016) | | | | 4 |
-| E-06 Session list | 3 (US-017-019) | | | | 3 |
+| E-06 Session list | 4 (US-017-019, 195) | | | | 4 |
 | E-07 Chat view | 7 (US-020-024, 134, 140) | | | | 7 |
 | E-08 Composer | 5 (US-027-031) | | | | 5 |
 | E-09 Dialog cards | 9 (US-034-040, 129, 135) | | | | 9 |
@@ -3750,17 +3807,17 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
-| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 32 (US-155-182, 198-201, 204) | | | 32 |
+| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 52 (US-155-194, 196-201, 204-209) | | | 52 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 18 (US-103-117, 154, 202, 203) | | 18 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **80** | **81** | **18** | **9** | **188** |
+| **Total** | **81** | **101** | **18** | **9** | **209** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 81 stories = 21 S, 43 M, 17 L ≈ 89.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23);
-- M2, 96 stories = 34 S, 58 M, 4 L ≈ 80.6 d mid (recounted from `tools/sizes.py` on 2026-12-22) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 101 stories = 37 S, 60 M, 4 L ≈ 83.8 d mid (recounted from `tools/sizes.py` on 2026-12-23; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
   requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167) and US-198..US-201 and US-204 from parity batch B3 (2026-12-23, DEC-168..DEC-173), sizes not yet verified by the tech lead, IS-06);
 - M3, 18 stories = 4 S, 12 M, 2 L ≈ 18.1 d mid (US-154 added 2026-12-22; US-202 and US-203 on 2026-12-23).
@@ -3812,7 +3869,7 @@ Ids `PP-nn` are plan proposals made from round 9 on; the prototype's own parity 
 | 4 | Local notifications | US-054-058, 101 |
 | 5 | Files: preview every type by content, edit text, render and edit HTML and CSV | US-026, 059-068, 069, 070, 083-091, 092 |
 | 6 | Auto-update outside the stores | US-073-077 |
-| 7 | Like VS Code but for prompting | `01-product.md` §6 capability map: US-032 (command menu), US-143 and US-150 (the computer's setup), US-069 (Quick Open), US-092 (Source Control view), US-100 (multi-root), US-041 (terminal), US-078 (settings), US-126 (keybindings), US-133 (split editor); parity with the extension's 2.0 chat panel: US-155-173 (E-44), plus US-151 (side question) and US-152 (add folder) |
+| 7 | Like VS Code but for prompting | `01-product.md` §6 capability map: US-032 (command menu), US-143 and US-150 (the computer's setup), US-069 (Quick Open), US-092 (Source Control view), US-100 (multi-root), US-041 (terminal), US-078 (settings), US-126 (keybindings), US-133 (split editor); parity with the extension's 2.0 chat panel: US-155-173 and US-205-209 (E-44), plus US-151 (side question) and US-152 (add folder) |
 | 8 | Big screens: foldables and tablets with proper layouts | M1: CAC-ADAPTIVE on every UI story, US-134, 135, 136, plus US-027.5, US-035.7, US-041.5-.7. M2: US-125, 126, 130, 131, 132, 133, 137, 138. LS trace below |
 
 ### Large-screen aspect coverage (LS-01..LS-35, `aspects/ux-large-screens.md`)
@@ -3858,7 +3915,7 @@ Ids `PP-nn` are plan proposals made from round 9 on; the prototype's own parity 
 | SR-11-13 | US-035, US-036, US-037, US-102, US-163 | SR-31 | US-081, US-151, CAC-LOG |
 | SR-14 | US-013, US-015 | SR-32 | US-072, US-042, US-066 |
 | SR-15, SR-16 | US-016 | SR-33 | US-003, US-019, US-072 |
-| SR-17 | US-043 | SR-34 | US-005, US-027, US-041 |
+| SR-17 | US-043, US-205 | SR-34 | US-005, US-027, US-041 |
 | SR-18 (confirmation part; the bypass clause is superseded by DEC-73) | US-037, US-129, US-102 | SR-35 | US-042 |
 | SR-19 | US-066, US-011, US-031, US-069, US-152 | SR-36 | US-035.5 |
 | SR-20 | US-027, US-159 | SR-37 | US-002, US-068 |
