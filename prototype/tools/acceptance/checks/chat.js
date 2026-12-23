@@ -54,6 +54,12 @@ module.exports = [
   C('C-027-2', A, 'Hardware Enter sends, Shift+Enter is a newline', ['US-027', 'US-126'], ['SC-15'], 'P', [
     ['toggle', 'Hardware keyboard attached', true], chat('Sketch onboarding copy'), ['tap', 'field:Message'], ['press', 'a'], ['press', 'Shift+Enter'], ['press', 'b'],
     ['assert', 'Shift+Enter inserted a newline', (Fam, a, X) => { const e = X.find('field:Message'); return /a\nb/.test(e.value || e.innerText) || JSON.stringify(e.value); }], ['press', 'Enter'], ['see', 'Sending']]),
+  C('C-027-8', A, 'DEC-64: "Enter sends" off in Settings reaches the composer: hardware Enter is a newline and Ctrl+Enter sends', ['US-027', 'US-126'], ['SC-39', 'SC-15'], 'P', [
+    ['toggle', 'Hardware keyboard attached', true], ['go', '#/settings/keyboard'],
+    ['do', 'switch "Enter sends the message" off', () => { Array.from(document.querySelectorAll('label')).find((l) => /Enter sends the message/.test(l.textContent)).querySelector('input').click(); }],
+    ['assert', 'the setting is off', (Fam) => Fam.lib.system.settings.get('app.enterSends') === false || 'still on'],
+    chat('Sketch onboarding copy'), ['tap', 'field:Message'], ['press', 'a'], ['press', 'Enter'], ['press', 'b'], ['notsee', 'Sending'],
+    ['assert', 'Enter inserted a newline', (Fam, a, X) => { const e = X.find('field:Message'); return /a\nb/.test(e.value) || JSON.stringify(e.value); }], ['press', 'Control+Enter'], ['see', 'Sending']]),
   C('C-027-3', A, 'DEC-150: no message size limit; 102,401 bytes is sent: no counter, no "Message too long", Send enabled (TN: the old refusal is gone)', ['US-027'], ['SC-15'], 'P', [
     chat('Sketch onboarding copy'), ['type', 'field:Message', 'x'.repeat(102401)], ['notsee', 'Message too long'], ['notsee', '/of 102,400 bytes/'],
     ['assert', 'Send is enabled above the old 102,400-byte cap (TP)', (Fam, a, X) => { const e = X.find('=Send'); return !!e && !e.disabled && e.getAttribute('aria-disabled') !== 'true' || 'disabled'; }],

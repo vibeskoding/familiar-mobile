@@ -127,6 +127,12 @@ module.exports = [
     ['do', 'the turn ends', (Fam) => Fam.store.patchById('sessions', 's01', { state: 'done', status: 'idle', workingSince: null })], ['adv', 600], ['see', 'Compacting conversation'], ['adv', 5000],
     ['scrollto', '/Compacted · \\d+% of 1M context · \\d\\d:\\d\\d/'],
     ['assert', 'no /compact bubble and nothing held', () => (!(Fam.store.get('transcripts.s01') || []).some((e) => e.text === '/compact') && !(Fam.store.get('ui.queue.s01') || []).length) || 'left'], NO_NULL]),
+  C('BC-CP3', A, 'US-218: with a queued message ahead, a held compaction says it waits for the queued messages; once that one is removed it says it runs at the turn end', ['US-218'], ['SC-15', 'SC-88'], 'N', [
+    chat(BUSY), ['type', 'field:Message', 'first this'], ['tap', 'Queue message'],
+    ['tap', 'Context 62'], ['see', 'Compacts after the queued messages are sent or removed.'], ['notsee', 'Compacts when this turn ends.'], ['tap', 'Compact now'], ['see', 'Compacts after the queued messages are sent or removed.'], ['notsee', 'Compacts when this turn ends.'],
+    ['do', 'remove the queued message', () => { document.querySelector('.chat02-queue__act[data-act="Remove"]').click(); }], ['adv', 300],
+    
+    ['assert', 'the held compaction is alone and reads that it runs at the turn end', () => { const tags = Array.from(document.querySelectorAll('.chat02-queue__tag'), (e) => e.textContent); return tags.join('|') === 'Compacts when this turn ends.' || tags.join('|'); }]]),
   C('BC-CP2', A, 'US-218: a "Prompt is too long" row offers Compact now; another error does not (TP and TN); an automatic compaction reads "Auto-compacted"', ['US-218'], ['IS-27', 'SC-15'], 'N', [
     chat(IDLE), ['script', 'IS-27'], ['see', 'Prompt is too long.'], ['tap', 'Compact now'], ['see', 'Compacting conversation'], ['adv', 5000], ['see', '/Compacted · \\d+% of 1M context/'],
     PUT('s05', [YOU('x'), { type: 'error', text: 'Overloaded. Try again.' }, { type: 'compaction', auto: true, before: 970000, after: 90000, limit: 1000000 }, { type: 'compaction' }]),

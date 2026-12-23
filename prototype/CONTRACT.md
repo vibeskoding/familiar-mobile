@@ -157,6 +157,8 @@ follows SPEC (f) and `proto-spec`'s shape: `computers[] projects[] sessions[] gr
 `iconOf(session, folders, {archived})` -> `{state, relation, status, location, fork, name, label}` (DEC-165), `describeIcon(icon, stateWord)` -> the accessible name,
 `headerGitOf(session, project)` -> `{folderPath, folder, tree, branch, pr}` (DEC-166), `workspaceFolders(computerId)` (the computer's current project). Sorting and grouping live in `js/lib/sessions-*.js` (owned by the sessions builders).
 
+`Fam.nameMatcher(names, {separated, never})` (`js/core/name-matcher.js`, pure) finds many names in a text in one pass; see its header.
+
 ## 6. Bus (`Fam.bus`)
 `on(event, fn) -> off`, `once(event, fn) -> off`, `off(event, fn)`, `emit(event, payload)`. Events: `layout:change`, `route:change`,
 `overlay:open|close`, `clock:play|pause|speed|reset`, `app:before-reset`, `app:reset`, `lock:change`, `shade:post|cancel|action`,

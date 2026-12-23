@@ -19,9 +19,10 @@
  *                                            {before, after, auto, summary}, context set to `after`. Refused while the session
  *                                            works or is read-only. Typing /compact and sending runs it too.
  *   turns.requestCompact(sessionId) -> {ok, queued?, reason?}   "Compact now" from the context popover, a menu or an error row: runs at
- *                                            once, or is held as a queued item and runs when the turn ends (COMPACT_LATER_TEXT). Refused,
+ *                                            once, or is held as a queued item and runs after what is ahead of it. Refused,
  *                                            with a sentence to show, when the session is gone, read-only here or not connected.
  *   turns.isCompactQueued(sessionId)         true while such a held compaction waits.
+ *   turns.compactLaterText(sessionId)        what a compaction that is held, or asked for now, waits for.
  *   turns.keepHeld(sessionId) -> count       marks what is held `manual`: it waits for "Send now" and holds back what is queued after it
  *                                            (a takeover sends nothing by itself).
  *   A reply appears line by line while it is written (setting `app.streamReplies`): the entry carries `streaming` until its last line,
@@ -65,6 +66,7 @@
   const STREAM_STEP_MS = 100;
   const STREAM_MAX_STEPS = 40;
   const COMPACT_LATER_TEXT = 'Compacts when this turn ends.';
+  const COMPACT_AFTER_QUEUE_TEXT = 'Compacts after the queued messages are sent or removed.';
   const SIMULATED_REPLY = 'This is a simulated reply. The prototype is not connected to any agent, so nothing ran on the computer.';
 
   const active = new Map();
@@ -397,6 +399,13 @@
 
   const isCompactQueued = (sessionId) => heldOf(sessionId).some((q) => q.compact);
 
+  // The queue is released in order, so messages ahead of the compaction come first. O(held messages).
+  function compactLaterText(sessionId) {
+    const held = heldOf(sessionId);
+    const at = held.findIndex((q) => q.compact);
+    return (at < 0 ? held.length : at) > 0 ? COMPACT_AFTER_QUEUE_TEXT : COMPACT_LATER_TEXT;
+  }
+
   function keepHeld(sessionId) {
     const held = heldOf(sessionId);
     if (held.length) Fam.store.set('ui.queue.' + sessionId, held.map((q) => Object.assign({}, q, { manual: true })));
@@ -413,7 +422,7 @@
     if (pendingCompactions.has(sessionId)) return { ok: true, queued: false };
     if (isBusy(sessionId) || holdOf(sessionId)) {
       if (!isCompactQueued(sessionId)) Fam.store.append('ui.queue.' + sessionId, { id: Fam.id('chat09-compact'), text: '/compact', compact: true });
-      Fam.a11y.announce(COMPACT_LATER_TEXT, 'polite');
+      Fam.a11y.announce(compactLaterText(sessionId), 'polite');
       return { ok: true, queued: true };
     }
     compact(sessionId, { auto: false });
@@ -579,5 +588,5 @@
   Fam.onBoot(() => ['sessions', 'computers', 'ui.forceState', 'ui.queue'].forEach((path) => Fam.store.subscribe(path, pumpAll)));
   Fam.bus.on('app:reset', () => { active.clear(); free.clear(); flushTimers.clear(); streams.clear(); });
 
-  Fam.lib.chat.turns = { start, keepHeld, requestCompact, isCompactQueued, COMPACT_LATER_TEXT, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+  Fam.lib.chat.turns = { start, keepHeld, requestCompact, isCompactQueued, compactLaterText, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

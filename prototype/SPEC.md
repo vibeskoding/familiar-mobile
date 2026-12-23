@@ -363,7 +363,7 @@ Step order (brief §20 overrides the I4 numbering, because the host key is pinne
 **SC-05 · Verify computer (first-use fingerprint) · Sh · M1 · proto-system**
 - Purpose: trust on first use. Stories: US-004.
 - Brief §13 I4, §20. Wizard step 3 of 7 ("Say hi"). Security wording is exact; the guide bubble is serious here.
-- Entry: first connect of a new computer.
+- Entry: first connect of a new computer. Cancelling changes the connection only while the key is not trusted yet.
 - Layout: C bottom sheet over the wizard (or the step body); M/E/L dialog ≤ 560; CH full screen. The fingerprint never
   truncates: it wraps in 4-character groups in monospace.
 - Content: "Check that this is your computer", `SHA256:` fingerprint, "On the computer, run:" `ssh-keygen -lf
@@ -791,7 +791,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
   - **Context and compaction** (§25 T2-T3; US-218, DEC-186): a 16 px ring in the composer footer after `/`; tapping it opens SC-88.
     **Compact now** (ring popover, command menu, session menu, the error row) runs at once when the session is idle; while a turn
     runs or a card waits it is held as the last block of the transcript, "Compacts when this turn ends.", once, with only
-    **Remove**, and runs at the turn end without a `/compact` bubble. The divider reads "Compacted · 97% of 1M context · 14:32"
+    **Remove**, and runs at the turn end without a `/compact` bubble. With queued messages ahead of it, it reads "Compacts after
+    the queued messages are sent or removed." until none is left ahead. The divider reads "Compacted · 97% of 1M context · 14:32"
     ("Auto-compacted" when the CLI did it); a tap shows "168k → 21k tokens" and the summary; a record without the numbers says
     what it has (never "null"); long words wrap. An error "Prompt is too long." has a **Compact now** button under it; other
     errors do not. Refused with the reason when read-only or not connected. The phone never compacts before a send (SPK-43), and
@@ -1518,7 +1519,8 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 **SC-88 · Context window usage · Popover · M2 · proto-chat (b07b)**
 - Brief §25 T2-T3. A small anchored popover opened from the composer's context ring, the composer ⋮ menu and the Command menu row.
   Content: "62 % of context used · 620k of 1M tokens", one thin 4 px bar, "Context window: 1M tokens" (the session's own window, 1M on the seeded models; real CLI 2.1.348, SPK-43: the window is per model and the CLI compacts by itself at the start of a turn, so there is no "auto-compacts at" figure), and one action **Compact now**
-  (while a turn runs or a card waits the line under it reads "Compacts when this turn ends." and the tap holds it; off, with the
+  (while a turn runs or a card waits the line under it reads "Compacts when this turn ends.", or "Compacts after the queued
+  messages are sent or removed." with messages ahead, and the tap holds it; off, with the
   reason, when the session is read-only or not connected, or while one is already held). It redraws with the store. **Compact now**
   runs the compaction turn of SC-15; the ring then drops to the new share and the transcript gets the divider of US-218.
 
@@ -1904,8 +1906,8 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   3. **What is left:** `user@host`, private host names (`.local`, `.lan`, `.internal`, `.corp`, `.home.arpa`, `.ts.net`), names with a port, dotted
      quads with leading zeros, dotted MAC addresses, absolute paths of two parts or more, key file names.
   The environment table gets the same pass with the known names. Versions of three parts (`v1.2.3`) and error or exit codes stay;
-  four dotted numbers are an address, also written like a version (the shared rules at familiar-vscode `4d54337e`). Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine, and about 20 s with 4,000 known names and a matching name at every seam; a second form is built only for noise the text holds).
-  Percent-decoded text is read in every noise form too (`%00` inside a name), and an address after a word and a dot
+  four dotted numbers are an address, also written like a version (the shared rules at familiar-vscode `64ea5c9b`). Every rule is bounded and the known names are found all at once: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine, also with 4,000 known names; a second form is built only for noise the text holds).
+  Percent-encoded control bytes are noise (`%00` inside a name, also beside a percent run that cannot be decoded), percent-decoded text is read in every noise form, and an address after a word and a dot
   (`ver.10.0.0.1`) is hidden; `3.1.4.1.5` reads `[ip].5`, as in the shared rules (a dot port).
   Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative paths,
   a word written wholly in look-alike letters, fewer than 5 words of a chat line, everything inside a picture.

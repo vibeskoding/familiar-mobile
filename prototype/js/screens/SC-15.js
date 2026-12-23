@@ -85,7 +85,7 @@
       compactNow: () => {
         const turns = chat().turns;
         const result = turns.requestCompact(sessionId);
-        if (!result.ok || result.queued) toast(result.ok ? turns.COMPACT_LATER_TEXT : result.reason);
+        if (!result.ok || result.queued) toast(result.ok ? turns.compactLaterText(sessionId) : result.reason);
       },
       renderCard: (entry) => {
         const card = cardOf(entry.cardId);

@@ -3,7 +3,7 @@
   // SC-88 Context window usage (owner b07b-composer, addendum T2): a small anchored popover opened from the ring in the
   // composer footer, the composer's ⋮ menu and the Command menu. Params: sessionId, anchor.
   // It shows the share, the tokens, one 4 px bar, the session's context window and one action, "Compact now". While a turn
-  // runs or a card waits it says "Compacts when this turn ends." and queues (familiar-vscode F-086); it is off, with the reason,
+  // runs or a card waits it says what the compaction waits for and queues (familiar-vscode F-086); it is off, with the reason,
   // when the session is read-only or not connected, or when a compaction already waits. Redraws with the store.
   const h = Fam.h;
   const BAR_LABEL = 'Context window used';
@@ -18,7 +18,7 @@
     if (!info.writable) return { off: true, note: 'Needs a connection to ' + Fam.text.safe(info.name) };
     const turns = Fam.lib.chat.turns;
     const later = turns.isBusy(sessionId) || Boolean(turns.holdOf(sessionId));
-    return { off: turns.isCompactQueued(sessionId), note: later || turns.isCompactQueued(sessionId) ? turns.COMPACT_LATER_TEXT : '' };
+    return { off: turns.isCompactQueued(sessionId), note: later || turns.isCompactQueued(sessionId) ? turns.compactLaterText(sessionId) : '' };
   }
 
   function render(ctx, el) {
@@ -55,7 +55,7 @@
     function compactNow() {
       ctx.close({ compact: true });
       const turns = Fam.lib.chat.turns;
-      if (turns.requestCompact(sessionId).queued) Fam.ui.toast({ text: turns.COMPACT_LATER_TEXT });
+      if (turns.requestCompact(sessionId).queued) Fam.ui.toast({ text: turns.compactLaterText(sessionId) });
     }
 
     ctx.subscribe('context.' + sessionId, draw);
