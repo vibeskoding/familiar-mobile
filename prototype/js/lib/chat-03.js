@@ -291,15 +291,17 @@
   }
 
   const confirming = new Set();
-  // Biometric gate. Fails closed: no helper, a cancel, a failure or a lockout all leave the card pending.
+  // Biometric gate. Fails closed: no helper, a cancel, a failure or a lockout all leave the card pending. A kind with strongBiometric takes the
+  // biometric itself: no device credential is offered, and a credential result does not count.
   async function confirmWithBiometric(card, subtitle) {
     const sys = Fam.lib.system;
     if (!sys || typeof sys.confirmBiometric !== 'function') { console.error('chat-03: system-02 confirmBiometric is missing'); return false; }
     if (confirming.has(card.id)) return false;
     confirming.add(card.id);
     try {
-      const result = await sys.confirmBiometric({ title: "Confirm it's you", subtitle, allowCredential: true });
-      return Boolean(result && result.ok === true);
+      const strong = Boolean((kinds.get(card.kind) || {}).strongBiometric);
+      const result = await sys.confirmBiometric({ title: "Confirm it's you", subtitle, allowCredential: !strong });
+      return Boolean(result && result.ok === true && (!strong || result.method === 'biometric'));
     } finally { confirming.delete(card.id); }
   }
 
@@ -351,7 +353,8 @@
     },
     approvePlan(cardId, mode) {
       const card = find(cardId);
-      if (!card) return Promise.resolve(false);
+      // Every approval states the permission mode it leaves the session in: one without a mode is refused.
+      if (!card || !mode || !mode.id) return Promise.resolve(false);
       return signedSend(cardId, 'Approve plan: ' + (card.title || 'plan') + ' (' + mode.label + ')' + onComputer(card),
         { decision: DECISION.APPROVE, mode: mode.id, modeLabel: mode.label });
     },
@@ -436,7 +439,7 @@
   // ---- the frame -------------------------------------------------------------------------------------------------
   const kinds = new Map();
   // def: {icon, title(card, variant), body(card, api), actions(card, api) -> Node[], menu?(card, api) -> menu items,
-  //       deliver?(card) -> boolean, retry?(card), exclusive?: true when it answers only as the one open request}
+  //       deliver?(card) -> boolean, retry?(card), exclusive?: true when it answers only as the one open request, strongBiometric?: true}
   function registerKind(kind, def) {
     if (kinds.has(kind)) throw new Error('chat-03: kind already registered: ' + kind);
     kinds.set(kind, def);

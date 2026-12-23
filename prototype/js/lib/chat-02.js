@@ -233,7 +233,7 @@
   /** A switch the user already confirmed elsewhere (a plan approved with auto mode): no second question. */
   function applyModeId(sessionId, modeId) {
     const mode = availableModes(sessionId).find((m) => m.id === modeId);
-    if (!mode) return;
+    if (!mode || mode.id === currentModeId(sessionId)) return;
     setComposerMeta(sessionId, { mode: mode.label, modeId: mode.id });
     postSystemRow(sessionId, 'Permission mode: ' + mode.label);
     Fam.a11y.announce('Mode: ' + mode.label, 'polite');

@@ -240,10 +240,11 @@
 
   cards.registerKind('plan', { icon: 'checklist', title: headingOf, body, actions, menu: menuItems });
 
-  // "Approve, use auto mode" also switches the session's mode, as the CLI dialog does.
+  // Every approval leaves the session in the mode it names, as the CLI dialog does: a session that was in auto or accept-edits mode asks again
+  // after "ask before edits".
   Fam.bus.on('chat:card:answered', (payload) => {
     const card = payload.decision === 'approve' ? cards.find(payload.cardId) : null;
-    if (card && card.answer.mode === AUTO.id) Fam.lib.chat.composer.modes.apply(card.sessionId, AUTO.id);
+    if (card) Fam.lib.chat.composer.modes.apply(card.sessionId, card.answer.mode);
   });
 
   Fam.registerScreen('SC-27', {

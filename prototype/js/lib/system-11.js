@@ -7,16 +7,19 @@
    * Security rules, all held here:
    *   1. Only a RECOGNISED prompt has buttons: a screen of a CLI version on the signed list whose bottom rows are exactly one of the kinds below.
    *      Anything else gets the "Open Terminal" card and no key is ever sent.
-   *   2. Nothing is sent without a tap on a button and a biometric.
-   *   3. The screen is read again right before the key; a prompt that changed or left sends nothing.
+   *   2. Nothing is sent without a tap on a button and a biometric; a key needs the biometric itself (no device credential), and the prompt says
+   *      which option number and label will be sent.
+   *   3. The screen is read again right before the key; a prompt that changed or left sends nothing. A card is bound to one instance of a prompt
+   *      (the tool_use id, or the host's id of the screen), so an identical prompt that follows is another card.
    *   4. One key: the number of the option that carries the tapped label in that last read. Never a bare Enter, never typed text.
-   *   5. No button grants more than once ("don't ask again", "all future servers") or needs typing: those stay in the Terminal.
+   *   5. No button grants more than once ("don't ask again", "all future servers", auto mode) or needs typing: those stay in the Terminal. A new
+   *      MCP server shows its command or URL from the project's configuration and can be used only when it has one; a look-alike name is flagged.
    *   6. No button while another request of the session is open, while offline, or with "Answer in chat" off.
    * A permission, plan or question prompt also needs the transcript's one unresolved call, and the screen must show exactly that call; the card shows
    * the call, not the screen. The layouts are placeholders until SPK-56 records the real ones: the shipped table holds recorded screens only.
    *
-   *   confirmations.recognise(screen, version) -> {prompt, subject, input, options:[{n,label}], offered:[label]} | null
-   *       screen = {rows: [string], call?: {tool, input}} (the computer's terminal, bottom aligned). O(total row length).
+   *   confirmations.recognise(screen, version) -> {prompt, instance, subject, input, options:[{n,label}], offered:[label]} | null
+   *       screen = {rows: [string], instance: string, call?: {id, tool, input}} (the computer's terminal, bottom aligned). O(total row length).
    *   confirmations.observe(sessionId)  the host reports the session's state: makes, replaces or closes the card. Sends nothing.
    *   confirmations.answer(cardId, label) -> Promise<boolean>   the only route to a key.
    *   confirmations.present(sessionId, screen)  demo and tests: the computer shows `screen` and reports the session as waiting.
@@ -44,6 +47,9 @@
   const QUESTION_FREE = 'Type something else';
   // A rendered terminal row holds no control character: one that does is not a screen, and nothing is read from it.
   const CONTROL = /[\u0000-\u001F\u007F-\u009F]/;
+
+  // Prompts a hook card would have carried, had the hook package been installed. Their instance is the tool_use id of the unresolved call.
+  const HOOKABLE = Object.freeze(['permission', 'plan', 'question']);
 
   /** Strips ASCII spaces only: what is left is shown verbatim, so no other character may be dropped. O(length). */
   function strip(row) {
@@ -108,7 +114,8 @@
         return ok ? { subject: first, input: plan } : null;
       },
       labels: () => ['Yes, and use auto mode', 'Yes, manually approve edits', 'Tell Claude what to change'],
-      offered: () => ['Yes, and use auto mode', 'Yes, manually approve edits'],
+      // Auto mode is offered by the hook card only (DEC-174, rule 6).
+      offered: () => ['Yes, manually approve edits'],
     },
     question: {
       footer: '↑/↓ to navigate · Enter to select · Esc to cancel',
@@ -158,7 +165,10 @@
     const rows = screen.rows.map(strip).filter(Boolean);
     if (rows.length < 4 || rows.some((row) => CONTROL.test(row))) return null;
     const found = Object.keys(KINDS).map((prompt) => matchKind(prompt, rows, screen.call)).filter(Boolean);
-    return found.length === 1 ? found[0] : null;
+    if (found.length !== 1) return null;
+    // Without the id of this instance, an identical prompt that follows could not be told apart: nothing is recognised.
+    const instance = HOOKABLE.includes(found[0].prompt) ? screen.call && screen.call.id : screen.instance;
+    return typeof instance === 'string' && instance ? Object.assign(found[0], { instance }) : null;
   }
 
   // ---- the session, its screen and its card -----------------------------------------------------------------------
@@ -173,14 +183,54 @@
     return info ? info(computerId).writable !== false : true;
   };
 
+  const USE_SERVER = 'Use this MCP server';
+  const serversOf = (sid) => {
+    const config = Fam.lib.chat.agentConfig;
+    return config.read(config.contextOf(sid).computerId).mcp;
+  };
+
+  // What the project's configuration says about a new server: its command or URL (null when it has none) and the other configured names.
+  function withConfig(sid, found) {
+    if (found.prompt !== 'mcp') return found;
+    const servers = serversOf(sid);
+    const own = servers.find((m) => m.name === found.subject);
+    const command = (own && own.command) || null;
+    return Object.assign(found, {
+      command, names: servers.map((m) => m.name), offered: command ? found.offered : found.offered.filter((label) => label !== USE_SERVER),
+    });
+  }
+
   function readPrompt(sid) {
     const session = sessionOf(sid);
     const computer = session && computerOf(session);
     if (!computer || !isWaiting(session)) return null;
     const screen = Fam.store.get(screenPath(sid));
-    const found = recognise(screen, computer.claudeVersion);
-    // The fingerprint binds a card to one prompt: any change of version, kind, subject, input or option makes another.
-    return found ? Object.assign(found, { version: computer.claudeVersion, fingerprint: JSON.stringify([sid, computer.claudeVersion, found.prompt, found.subject, found.input, found.options]) }) : null;
+    const recognised = recognise(screen, computer.claudeVersion);
+    if (!recognised) return null;
+    const found = withConfig(sid, recognised);
+    // The fingerprint binds a card to one instance of one prompt: another instance, version, kind, subject, input, option or server command is another.
+    return Object.assign(found, {
+      fingerprint: JSON.stringify([sid, computer.claudeVersion, found.instance, found.prompt, found.subject, found.input, found.options, found.command || null]),
+    });
+  }
+
+  // ---- names that can pass for other names ------------------------------------------------------------------------
+
+  const NOT_ASCII = /[^\x20-\x7e]/;
+  const PUNYCODE = /(^|\.)xn--/i;
+  /** What a name looks like at a glance: case, separators and the usual stand-ins (rn for m; i, 1 and | for l; 0 for o) folded. O(length). */
+  const skeleton = (name) => String(name).toLowerCase().replace(/rn/g, 'm').replace(/[i1|]/g, 'l').replace(/0/g, 'o').replace(/[-_. ]/g, '');
+
+  /** The warnings of a server or host name; none for a plain one. O(configured names x length). */
+  function warningsOf(found) {
+    if (found.prompt !== 'mcp' && found.prompt !== 'network') return [];
+    const out = [];
+    if (NOT_ASCII.test(found.subject)) out.push('This name uses letters outside plain ASCII that can look like others.');
+    if (found.prompt === 'network' && PUNYCODE.test(found.subject)) out.push('This host is written in punycode and may look like another.');
+    const shape = skeleton(found.subject);
+    const twin = (found.names || []).find((name) => name !== found.subject && skeleton(name) === shape);
+    if (twin) out.push('This name looks like the configured server "' + cards.escapeText(twin) + '" but is not it.');
+    return out;
   }
 
   const TITLES = Object.freeze({
@@ -194,6 +244,7 @@
       where: found.prompt === 'trust' ? found.subject : undefined,
       title: found.prompt === 'question' ? found.subject : TITLES[found.prompt],
       subject: found.subject, input: found.input, options: found.offered, all: found.options.map((o) => o.label), fingerprint: found.fingerprint,
+      command: found.command, warnings: warningsOf(found),
     };
   }
 
@@ -247,7 +298,8 @@
   function answer(cardId, label) {
     const card = cards.find(cardId);
     if (!card || card.kind !== 'confirm' || !card.options.includes(label) || others(card).length || !connected(card)) return Promise.resolve(false);
-    const what = label + ': ' + cards.escapeText(card.subject) + ' on ' + cards.computerName(card);
+    // The number is that of the screen the card was made from; `deliver` sends nothing unless the screen still has the same options.
+    const what = 'Sends option ' + (card.all.indexOf(label) + 1) + ', "' + cards.escapeText(label) + '": ' + cards.escapeText(card.subject) + ' on ' + cards.computerName(card);
     return cards.signedSend(cardId, what, { decision: cards.DECISION.ANSWER, label });
   }
 
@@ -273,6 +325,8 @@
       Fam.store.append(keysPath(card.sessionId), String(option.n));
       Fam.store.set(screenPath(card.sessionId), null);
     });
+    // The only plan approval a key gives is "manually approve edits": the session asks before edits from here on.
+    if (card.prompt === 'plan') Fam.lib.chat.composer.modes.apply(card.sessionId, 'default');
     return true;
   }
 
@@ -289,9 +343,6 @@
     plan: 'The computer asks you to approve this plan.',
     question: 'The computer asks a question.',
   });
-  // Prompts a hook card would have carried, had the hook package been installed.
-  const HOOKABLE = Object.freeze(['permission', 'plan', 'question']);
-
   /** Why there is no full card, with the way to get one; null when the computer's hook is installed. */
   function setupNote(card) {
     const approvals = Fam.lib.sessions.approvals;
@@ -302,6 +353,16 @@
       cards.keyed(button, 'setup'));
   }
 
+  const warningRow = (text) => h('p', { class: 'fam-card__warn fam-card__confusable' }, Fam.icon('warning'), h('span', text));
+
+  // A new server runs as a program: what it runs is shown from the project's configuration, not from the prompt.
+  function commandRows(card, api) {
+    if (card.prompt !== 'mcp') return null;
+    if (!card.command) return h('p', { class: 'fam-card__text' }, 'No command for this name in the project’s configuration.');
+    return h('div', { class: 'fam-card__stack' }, h('p', { class: 'fam-card__label' }, 'Command or URL, from the project’s configuration'),
+      cards.commandView(card.command, { limit: cards.INLINE_MAX_LINES, expanded: api.view().showAll, label: 'Command or URL, verbatim', onToggle: () => api.setView({ showAll: !api.view().showAll }) }));
+  }
+
   function body(card, api) {
     const view = api.view();
     return h('div', { class: 'fam-card__stack' },
@@ -309,6 +370,8 @@
       cards.commandView(card.input, {
         limit: cards.INLINE_MAX_LINES, expanded: view.showAll, label: INPUT_LABEL[card.prompt], onToggle: () => api.setView({ showAll: !view.showAll }),
       }),
+      card.warnings.map(warningRow),
+      commandRows(card, api),
       card.all.length > card.options.length ? h('p', { class: 'fam-card__agent' }, TERMINAL_ONLY) : null,
       HOOKABLE.includes(card.prompt) ? setupNote(card) : null);
   }
@@ -335,14 +398,17 @@
   }
 
   cards.registerKind('confirm', {
-    icon: 'shield', title: (card) => cards.escapeText(card.title), body, actions, deliver, retry: (card) => answer(card.id, card.outgoing.label), exclusive: true,
+    icon: 'shield', title: (card) => cards.escapeText(card.title), body, actions, deliver, retry: (card) => answer(card.id, card.outgoing.label), exclusive: true, strongBiometric: true,
   });
 
   // ---- demo data ----------------------------------------------------------------------------------------------------
 
   const rule = '────────────────────────';
   const numbered = (labels) => labels.map((label, i) => (i ? '  ' : '❯ ') + (i + 1) + '. ' + label);
-  const screenOf = (prompt, head, labels, call) => ({ rows: ['  earlier output of the session', rule].concat(head, numbered(labels), [KINDS[prompt].footer]), call: call || null });
+  const screenOf = (prompt, head, labels, call) => ({
+    rows: ['  earlier output of the session', rule].concat(head, numbered(labels), [KINDS[prompt].footer]),
+    instance: Fam.id('screen'), call: call ? Object.assign({ id: Fam.id('tool-use') }, call) : null,
+  });
   const DEMO = Object.freeze({
     trust: { subject: '/home/dev/work/atlas-web' },
     mcp: { subject: 'postgres-readonly' },
