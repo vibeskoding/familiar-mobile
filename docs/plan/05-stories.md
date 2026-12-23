@@ -1756,12 +1756,21 @@ Out of scope: deleting profiles (US-009).
 ### US-210 Record problems on the phone
 M1 | M | VS Code parity `feat/report-issue` (`docs/report-format.md`), DEC-178..DEC-181, SEC-38 | SR-31, SR-30 | US-081, TE-207, TE-208 | U, I
 As the owner, I want the app to remember what went wrong as codes only, so that a later report can name it without carrying my work.
-Out of scope: any screen (US-108, US-211..US-213); crash SDKs and any upload (DEC-33).
+Out of scope: the sheet (US-108, US-212, US-213); the switch is US-211; crash SDKs and any upload (DEC-33).
 - US-210.1 Given a catalogued problem (message not delivered or unconfirmed, start failed, transcript unreadable or still loading, card not sent, side question failed, diagram failed, connection lost, host key changed, tap without effect, app closed), then one entry holds code, state, error code, count, first and last time and the last 8 catalogued actions; the recorder API takes catalogue values only and has no `String` parameter (U).
 - US-210.2 Given the same code, state and error within 60 s, then it is not counted again; at most 40 entries and 7 days (technical bound of a log that fills by itself; TP at the limit, TN one past it) (U).
 - US-210.3 Given canaries in a prompt, a tool input, a file name, a path, a session title, a host name and an exception message, then none appears in the record (U, I).
 - US-210.4 Given "Problem reports" off (US-211), then nothing is recorded and the record is deleted; the setting is honoured from M1, default on.
 - CAC: LOG.
+
+### US-211 Turn problem reports off
+M1 | S | DEC-178, DEC-180, DEC-181 | SR-31, SR-07 | US-078, US-210 | U, C
+As a user, I want one switch for problem reports, so that nothing is recorded if I do not want it.
+Out of scope: the diagnostics export and the technical log (US-081), which stay.
+- US-211.1 Given Settings › Privacy and security › **Problem reports** (default on), when I turn it off, then the record and any draft are deleted at once, nothing is recorded, and every entry is gone: the Settings row, the About button, the command menu row and every **Report** on an error row; no prompt appears (C). It survives a restart.
+- US-211.2 Given I turn it on again, then the record starts empty (TN: an old problem does not return).
+- US-211.3 Given M1, then the switch is there from the first build that records, so recording can be refused before the sheet exists (DEC-180).
+- CAC: A11Y.
 
 ## E-20 Text editing with conflict guard (M2)
 
@@ -3632,14 +3641,6 @@ Out of scope: setting up Tailscale for the user.
   or less, unaided (R6) `[release]`. A failure is recorded with the step where they stopped.
 - CAC: A11Y, STATES.
 
-### US-211 Turn problem reports off
-M3 | S | DEC-178, DEC-181 | SR-31, SR-07 | US-078, US-210 | U, C
-As a user, I want one switch for problem reports, so that nothing is recorded if I do not want it.
-Out of scope: the diagnostics export and the technical log (US-081), which stay.
-- US-211.1 Given Settings › Privacy and security › **Problem reports** (default on), when I turn it off, then the record and any draft are deleted at once, nothing is recorded, and every entry is gone: the Settings row, the About button, the command menu row and every **Report** on an error row; no prompt appears (C). It survives a restart.
-- US-211.2 Given I turn it on again, then the record starts empty (TN: an old problem does not return).
-- CAC: A11Y.
-
 ### US-212 Preview a redacted report
 M3 | L | DEC-178, DEC-179 | SR-31, SR-30 | US-210, TE-209, TE-210 | U, C
 As a user, I want to see exactly what will be posted with private values hidden, so that I decide with my eyes open.
@@ -3647,6 +3648,11 @@ Out of scope: detecting private prose; redacting pictures (US-213).
 - US-212.1 Given the preview, then it shows the title and body as they will be sent, every hidden value a labelled chip, a count by kind, and **Text to hide** for what a rule missed; **Open issue page** stays disabled until "I checked the preview and the images", and any change clears the tick (C).
 - US-212.2 Given any text, typed text included, then the shared redaction classes of familiar-vscode run unchanged (their vectors pass; a difference is allowed only where the phone also hides a host) and the phone classes hide: hosts and addresses, `user@host`, key fingerprints and keys, paths and `content://` addresses, push tokens and endpoints, pairing secrets, the names this phone knows (computers, projects, session titles, device) and pasted chat lines (U: true and false positives and negatives per class).
 - US-212.3 Given 200,000 hostile characters, then redaction is linear, the sheet stays responsive and the note is whole (U).
+- US-212.4 Given text written to slip past a rule (terminal escapes, default-ignorable and control characters, full-width or look-alike letters,
+  percent escapes, a token split over a space or a line), then every rule reads the text as it is and in its plain forms and the redactions are
+  united, so normalising only adds; the secret rules run before the hidden texts and the known names; a pasted or reflowed chat line is
+  recognised by 5 words in a row (U: fail-before cases of the security review of 2026-12-23).
+- US-212.5 Given I type a note or a text to hide, then it is kept in memory only, never stored, and forgotten once the issue page opens (U, C).
 - CAC: A11Y, ADAPTIVE, COMPACT, TEXT.
 
 ### US-213 Attach diagnostics and screenshots
@@ -3845,7 +3851,7 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-14 Files and preview | 12 (US-026, 059-068, 141) | | | | 12 |
 | E-15 App lock | 2 (US-071, 072) | | | | 2 |
 | E-16 Self-update | 5 (US-073-077) | | | | 5 |
-| E-18 Settings and privacy | 6 (US-078-082, 210) | | | | 6 |
+| E-18 Settings and privacy | 7 (US-078-082, 210, 211) | | | | 7 |
 | E-20 Text editing | | 4 (US-083-086) | | | 4 |
 | E-21 Rich formats | | 5 (US-087-091) | | | 5 |
 | E-22 Changes view | | 1 (US-092) | | | 1 |
@@ -3856,19 +3862,19 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
 | E-44 Parity with Familiar for Visual Studio Code 2.0 | | 52 (US-155-194, 196-201, 204-209) | | | 52 |
-| E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 21 (US-103-117, 154, 202, 203, 211-213) | | 21 |
+| E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 20 (US-103-117, 154, 202, 203, 212, 213) | | 20 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **82** | **101** | **21** | **9** | **213** |
+| **Total** | **83** | **101** | **20** | **9** | **213** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
-- M1, 82 stories = 21 S, 44 M, 17 L ≈ 90.65 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, 2026-12-23);
+- M1, 83 stories = 22 S, 44 M, 17 L ≈ 91.05 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, and US-211, its switch, 2026-12-23);
 - M2, 101 stories = 37 S, 60 M, 4 L ≈ 83.8 d mid (recounted from `tools/sizes.py` on 2026-12-23; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
   requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167) and US-198..US-201 and US-204 from parity batch B3 (2026-12-23, DEC-168..DEC-173), sizes not yet verified by the tech lead, IS-06);
-- M3, 21 stories = 4 S, 14 M, 3 L ≈ 22.35 d mid (US-154 added 2026-12-22; US-202 and US-203, and US-211..US-213 with US-108 grown from S to M for problem reports, on 2026-12-23).
+- M3, 20 stories = 3 S, 14 M, 3 L ≈ 21.95 d mid (US-154 added 2026-12-22; US-202 and US-203, and US-212 and US-213 with US-108 grown from S to M for problem reports, on 2026-12-23).
 
 The milestone sums in `04-epics.md` add the P TEs and the spike boxes to these (`04-epics.md` §2 sizing rule).
 

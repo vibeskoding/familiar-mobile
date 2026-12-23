@@ -27,9 +27,9 @@ flowchart LR
 | Milestone | Outcome | Epics (build order in `04-epics.md`) | Stories |
 |---|---|---|---|
 | M0 | Foundation and spikes: the risky parts are proven; the harness and gates exist | E-01, E-02, E-19 + M0 gate spikes | TE only |
-| M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 82 |
+| M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 83 |
 | M2 (alias MVP) | Work on files and large screens: edit, HTML, CSV, changes, organisation, several computers, adaptive panes and fold postures, and parity with Familiar for Visual Studio Code 2.0 | E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 101 |
-| M3 | Public Android beta | E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 21 |
+| M3 | Public Android beta | E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 20 |
 | M4 | iOS | E-34 | 1 (epic-level) |
 | Later | After M4, unordered until scheduled | E-32, E-33, E-35, E-40, E-41 | 8 |
 
@@ -78,8 +78,8 @@ Rule (reproducible with `python3 -I docs/plan/tools/sizes.py`, by plan-tl):
 | Milestone | Cumulative ideal days (low / mid / high) | Fast date | **Forecast** | Slow date | Earlier proposal |
 |---|---|---|---|---|---|
 | M0 | 27.5 / 41.05 / 53.75 | 2027-01-19 | **2027-02-09** | 2027-03-09 | 2027-01-08 |
-| M1 | 106.25 / 171.25 / 234 | 2027-04-05 | **2027-07-06** | 2027-11-18 | 2027-01-29 |
-| M2 (alias MVP) | 166.5 / 274.2 / 377.75 | 2027-06-01 | **2027-11-01** | 2028-06-08 | 2027-02-26 |
+| M1 | 106.5 / 171.65 / 234.5 | 2027-04-05 | **2027-07-07** | 2027-11-19 | 2027-01-29 |
+| M2 (alias MVP) | 166.75 / 274.6 / 378.25 | 2027-06-01 | **2027-11-01** | 2028-06-08 | 2027-02-26 |
 | M3 | 185.25 / 304.55 / 419.25 | 2027-06-25 | **2027-12-13** | 2028-08-14 | 2027-03-26 |
 | M4 | E-34 top-down only | not dated | not dated (after DEC-20, DEC-62, OB-11) | — | — |
 
@@ -99,7 +99,7 @@ Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (20
 choice is the owner's (OB-01, deferred to M0 exit):
 - **A** Keep the scope, plan with the forecast column, and commit dates at M0 exit with the measured T.
 - **B** A thin M1 (E-03..E-10, E-13, E-16). It fails owner requirements 3 and 5 and principle P2 at M1.
-- **C** Keep M1 on 2027-01-29 (wd 27). That needs T ≈ 6.9 (171.25 ÷ (27 − 2)). Not credible.
+- **C** Keep M1 on 2027-01-29 (wd 27). That needs T ≈ 6.9 (171.65 ÷ (27 − 2)). Not credible.
 
 **Recommendation: A**, plus the "first dogfood build" checkpoint when E-03..E-09 pass. Daily use then starts early, and T
 gets its second measurement there.
@@ -267,7 +267,7 @@ Exit: X1-X6, and all eight owner requirements are traced to accepted stories (`0
 
 | Part | Content |
 |---|---|
-| Scope in | Attachments (US-103); full-text transcript search (US-104); Indonesian and the a11y audit (US-105, 106); beta package, problem reports (US-108, US-211-213), single updater, guided setup (US-107-110); macOS and Windows hosts where their checks pass (US-111, 112); Android 17 local-network permission (US-113); PDF, media, notebooks, zoom (US-114-117); Mermaid diagrams (US-154, proposed: after SPK-52 and the owner's risk call OB-22); compliance and OSS governance (E-28: licences, NOTICE, privacy notice, trademark guard, clean-room route record) |
+| Scope in | Attachments (US-103); full-text transcript search (US-104); Indonesian and the a11y audit (US-105, 106); beta package, problem reports (US-108, US-212, US-213), single updater, guided setup (US-107-110); macOS and Windows hosts where their checks pass (US-111, 112); Android 17 local-network permission (US-113); PDF, media, notebooks, zoom (US-114-117); Mermaid diagrams (US-154, proposed: after SPK-52 and the owner's risk call OB-22); compliance and OSS governance (E-28: licences, NOTICE, privacy notice, trademark guard, clean-room route record) |
 | Scope out | iOS (M4); Later items (§10) |
 | Owner and external inputs | Developer verification account and package registration (deferred owner item OB-10, SPK-32); counsel answers L-01, L-02, L-03, L-05, L-06, L-07 and L-09 (OB-07) |
 

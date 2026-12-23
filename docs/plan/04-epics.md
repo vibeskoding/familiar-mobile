@@ -14,14 +14,14 @@ is never reopened.
 | Milestone | Epics | Epic size, low – high (mid), ideal days | Spike boxes | Milestone total, low – high (mid) |
 |---|---|---|---|---|
 | M0 Foundation and spikes | 3: E-01, E-02, E-19 | 16.75 – 43 (30.3) | 10.75 (15 gate spikes) | 27.5 – 53.75 (41.05) |
-| M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 71.5 – 173 (122.95) | 7.25 (14 spikes) | 78.75 – 180.25 (130.2) |
+| M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 71.75 – 173.5 (123.35) | 7.25 (14 spikes) | 79 – 180.75 (130.6) |
 | M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 51 – 134.5 (93.7) | 9.25 (20 spikes) | 60.25 – 143.75 (102.95) |
-| M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 14.75 – 37.5 (26.35) | 4.0 (8 spikes) | 18.75 – 41.5 (30.35) |
+| M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 14.5 – 37 (25.95) | 4.0 (8 spikes) | 18.5 – 41 (29.95) |
 | M4 | 1: E-34 | top-down placeholder 25 – 45, **not summed** (§5, E-34) | — | — |
 | Later | 5: E-32, E-33, E-35, E-40, E-41 | 5.5 – 13 (9.3) without E-35 (placeholder 6 – 10, not summed) | — | 5.5 – 13 (9.3) |
 | **Total M0-M3** | 38 | | 31.25 (57 spikes) | **185.25 – 419.25 (304.55)** cumulative |
 
-Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 106.25 / 171.25 / 234 · M2 166.5 / 274.2 / 377.75 ·
+Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 106.5 / 171.65 / 234.5 · M2 166.75 / 274.6 / 378.25 ·
 M3 185.25 / 304.55 / 419.25. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
 the owner sets the milestone dates at M0 exit (deferred item OB-01). Overhead (§6) is outside these sums; its
 owner-attention part is added as calendar days (§2.1).
@@ -53,10 +53,10 @@ between forecasts; only T does.
 | Calendar adds (working days, cumulative) | M0 0.25 · M1 2.0 · M2 2.75 · M3 8.5 | From §6: acceptance demo 0.25 per milestone; release gate 0.5 per release (M1-M3); device soaks 1.0 (M1); developer-verification wait 5 working days (M3, Google states up to 7 calendar days, DI-11). Counsel turnaround is unknown and not added | Actual durations, logged by the tech lead |
 | Composition factor F3 (M1 only) | 1.08 | Computed: security-critical epics E-05, E-09, E-15, E-16, E-17 are 26.8 % of M1 epic-mid days (32.65 of 121.95); the +30 % extra effort on them is an **assumption**. Not applied to M0 (M0 has no security-critical feature work) | Measured at the dogfood checkpoint (after E-03..E-09) by the tech lead: actual ÷ planned on those epics vs the rest |
 | Formula | working day = ceil(cumulative ÷ T + calendar adds); day 1 = 2026-12-22; 2026-12-25 and 2027-01-01 off | `tools/sizes.py` | — |
-| Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 171.25 ÷ (27 − 2.0) ≈ 6.9 | Computed | If T_M0 > 6.9, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
+| Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 171.65 ÷ (27 − 2.0) ≈ 6.9 | Computed | If T_M0 > 6.9, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
 
 Forecast (slow / mid / fast T gives the slow / forecast / fast date): M0 2027-03-09 / 2027-02-09 / 2027-01-19 ·
-M1 2027-11-18 / 2027-07-06 / 2027-04-05 · M2 2028-06-08 / 2027-11-01 / 2027-06-01 · M3 2028-08-14 / 2027-12-13 /
+M1 2027-11-19 / 2027-07-07 / 2027-04-05 · M2 2028-06-08 / 2027-11-01 / 2027-06-01 · M3 2028-08-14 / 2027-12-13 /
 2027-06-25. The sizes of the 63 stories added on 2026-12-22 and 2026-12-23 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
 
 **Re-baseline at M0 exit (tech lead, from the accepted-unit log):**
@@ -96,7 +96,7 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-14 | File explorer, detection, isolated decoding and read-only preview | M1 | 14 | E-11, E-07; SPK-21..SPK-24, SPK-37 | 7.75 – 19.5 (13.7) |
 | E-17 | Release engineering and key ceremony | M1 | 15 | E-01; SPK-20, SPK-30, SPK-36; owner approval of the GitHub settings batch at E-17 start (OB-06.2) | 2.5 – 5.5 (4.05) |
 | E-16 | In-app self-update | M1 | 16 | E-17; SPK-18, SPK-19 | 2.5 – 6.5 (4.6) |
-| E-18 | Settings, diagnostics and privacy | M1 | 17 | E-16 | 2.25 – 6 (4.2) |
+| E-18 | Settings, diagnostics and privacy | M1 | 17 | E-16 | 2.5 – 6.5 (4.6) |
 | E-20 | Text editing with conflict guard | M2 | 1 | E-14; SPK-25, SPK-26 | 2.75 – 6.5 (4.65) |
 | E-21 | Rich formats: HTML static preview and source edit, CSV, JSON/XML | M2 | 2 | E-20; SPK-27 | 2.5 – 7.5 (5) |
 | E-22 | Changes view (read-only git diff) | M2 | 3 | E-14 | 0.5 – 1.5 (1) |
@@ -107,7 +107,7 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-42 | Agents, context and workflow visibility | M2 | 9 | E-07, E-08, E-39 (US-032, TE-176); SPK-43, SPK-44, SPK-45 | 2 – 6 (4) |
 | E-36 | Adaptive layouts: supporting panes, fold postures, keyboard and mouse extras | M2 | 8 | E-01 (TE-154, TE-156..TE-158), E-02 (TE-155), E-43, every M1 UI epic; SPK-39, SPK-47 | 4.5 – 13.5 (9) |
 | E-44 | Parity with Familiar for Visual Studio Code 2.0 | M2 | 10 | E-07, E-08, E-12, E-22, E-23, E-36, E-38, E-39, E-42; SPK-50, SPK-51, SPK-53, SPK-54, SPK-55, SPK-56 | 20.75 – 53 (37.65) |
-| E-27 | Public Android distribution | M3 | 1 | E-16, E-17; SPK-29, SPK-31, SPK-32, SPK-57 | 4.75 – 12 (8.45) |
+| E-27 | Public Android distribution | M3 | 1 | E-16, E-17; SPK-29, SPK-31, SPK-32, SPK-57 | 4.5 – 11.5 (8.05) |
 | E-28 | Compliance and OSS governance | M3 | 2 | E-17, E-27 | 1.5 – 3.5 (2.6) |
 | E-26 | Accessibility and internationalisation audit | M3 | 3 | all M1/M2 UI epics | 1 – 3 (2) |
 | E-29 | Host OS expansion: macOS, Windows | M3 | 4 | E-05; SPK-33 | 2 – 4.5 (3.25) |
@@ -514,9 +514,9 @@ PM-48, LC-13. SR: SR-39, SR-40. Stories: US-073 … US-077.
 | TE-78 | After `MY_PACKAGE_REPLACED`: restart FGS, reconnect, check the host hook protocol, show release notes | Service running ≤ 60 s after update (SPK-18) | E | S | P |
 | TE-162 | Pre-release channel for acceptance demos (DEC-66): Settings → "Receive pre-releases" (off by default) adds `pre` to the stable build's accepted channels (the rule in TE-75; with the stable manifest unavailable or invalid it fails closed and installs nothing from `pre`), published as a GitHub pre-release signed with the production keys; debug builds may override the manifest URL and say "debug build" on screen; release builds have no URL override | A release build with the setting off ignores `pre` manifests; on, it installs N+1 from a pre-release; a release build exposes no manifest-URL setting (S check) | U, E, S | S | P |
 
-### E-18 Settings, diagnostics and privacy (M1, order 17, 2.25 – 6 d)
+### E-18 Settings, diagnostics and privacy (M1, order 17, 2.5 – 6.5 d)
 Goal: the user can see, export and erase what the app keeps; the owner can debug without telemetry. Aspects: AR-40,
-PM-34..PM-36, PM-50, PM-55, SEC-37, SEC-38, QA-30, LC-33, LC-43. SR: SR-30, SR-31. Stories: US-078 … US-082, US-210.
+PM-34..PM-36, PM-50, PM-55, SEC-37, SEC-38, QA-30, LC-33, LC-43. SR: SR-30, SR-31. Stories: US-078 … US-082, US-210, US-211.
 
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
@@ -606,9 +606,9 @@ DEC-87; SPK-41), US-143 and US-144 (setup, usage and status in the command menu,
 | TE-176 | Guarded PTY driver core and conversation flows (DEC-127): a screen model of the CLI's modal menus, option choice by label only, version gate against a known-good set built from recorded screens, refusal while a permission or question dialog shows, degrade to hidden; flows for rewind (conversation, code, both), fork from an older message and edit and resend | Recorded-screen tests from the SPK-41 runs: every flow picks the right option 20/20; a shifted option order still picks by label (TP); a screen with a permission dialog or an unknown version ⇒ no key sent (TN); 0 leftover processes; `secure-code-review` | U, I, S | L | P |
 | TE-177 | Host read helper `familiar-read` (DEC-128), part of the hook bundle and the drift check: user-scope settings through a key allowlist; transcript reads with an attachment allowlist that keeps original offsets; size caps and a timeout; the phone parser repeats the allowlist | Canary `env`, `apiKeyHelper` and token-shaped values: 0 hits in the output (TP and TN with a plain value); a canary `instructions` and `prompt_snapshot` attachment never leaves the host; offsets after filtering equal the original file's; a changed helper blocks signatures (drift); `secure-code-review` | U, I, S | L | P |
 
-### E-27 Public Android distribution (M3, order 1, 4.75 – 12 d + wall-clock wait)
+### E-27 Public Android distribution (M3, order 1, 4.5 – 11.5 d + wall-clock wait)
 Goal: strangers can install and keep updating the app. Aspects: DI-01, DI-02, DI-11, DI-15, DI-16, DI-23, DI-29,
-DI-30, LC-01..LC-04, LC-06, PM-46, PM-50, QA-32, QA-36. Stories: US-107 … US-110, US-211 … US-213.
+DI-30, LC-01..LC-04, LC-06, PM-46, PM-50, QA-32, QA-36. Stories: US-107 … US-110, US-212, US-213.
 
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
@@ -616,9 +616,9 @@ DI-30, LC-01..LC-04, LC-06, PM-46, PM-50, QA-32, QA-36. Stories: US-107 … US-1
 | TE-99 | Beta package `com.vibeskoding.familiar.beta` (DEC-38): own signing key, own manifest, installs side by side | Stable never receives beta manifests; both apps coexist | U, I | M | US-107 |
 | TE-100 | Key-rotation rehearsals: APK v3.1 lineage (method from SPK-30) and manifest key {current → next} drill; Obtainium compatibility | Both drills pass on a throwaway package | D | M | P |
 | TE-101 | Install guide (SPK-31 dialogs) and redacted bug-report prefill | Guide matches recorded dialogs | S | M | US-108, US-110 |
-| TE-209 | Redactor in `shared`: the classes of familiar-vscode in Kotlin with the same order, then the phone classes (hosts, users, keys, fingerprints, paths, push tokens, pairing secrets, known names, chat lines) (DEC-179) | True and false positives and negatives per class; 200,000 hostile characters in under 1 s per pass | U | L | US-212 |
+| TE-209 | Redactor in `shared`: the classes of familiar-vscode in Kotlin with the same order, text forms and union of redactions; the phone patterns (keys, fingerprints, paths, push tokens, pairing secrets) as its extra class after the secret rules; then hidden texts, known names and chat lines, then hosts and users (DEC-179) | True and false positives and negatives per class, the fail-before cases of the security review of 2026-12-23; 200,000 hostile characters linear, under 1 s per text form, off the main thread | U | L | US-212 |
 | TE-210 | The shared report vectors vendored with a pinned sha256 and a drift test, run by the Kotlin redactor and fingerprint | Every redact, keep and fingerprint vector passes (a difference only where the phone also hides a host, listed by name) | U | S | US-212 |
-| TE-211 | Issue layout, fingerprint and link builder (6,000 characters, clipboard and file fallback, one fixed host and path), the issue form `.github/ISSUE_TEMPLATE/bug_report.yml` of this repository and its `feature:` labels | Form field ids equal the sections (test); limit - 1, limit, limit + 1; no other host can be built | U | M | US-108 |
+| TE-211 | Issue layout, fingerprint and link builder (6,000 characters, clipboard and file fallback, one fixed host and path), the issue form `.github/ISSUE_TEMPLATE/bug_report.yml` of this repository (added with the prototype, 2026-12-23) and its `feature:` labels | Form field ids equal the sections and its features the feature list (test); limit - 1, limit, limit + 1; no other host can be built | U | M | US-108 |
 | TE-212 | Diagnostics writer through "Save a copy", Photo Picker, blackout editor and PNG re-encoding | No EXIF or marker bytes in the output; boxed pixels are black; the original is unchanged | U, I | M | US-213 |
 
 ### E-28 Compliance and OSS governance (M3, order 2, 1.5 – 3.5 d)
