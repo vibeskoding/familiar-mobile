@@ -131,7 +131,7 @@ Every screen with remote data shows these. A screen entry lists only what differ
 | Key | Pattern |
 |---|---|
 | empty | Icon (Material Symbol, 32 dp, `fg.muted`), one-line title, one-line reason collapsed behind "Why?" when longer than one line (brief §17 M1), one primary action. Two kinds: first use and no results ("No match for "…"" + Clear) |
-| loading | Nothing for the first 300 ms, then a skeleton of 3–6 grey rows (no shimmer loop beyond 2 s, UX-85); never a bare spinner longer than the operation timeout |
+| loading | Nothing for the first 300 ms, then a skeleton of 3–6 grey rows (no shimmer loop beyond 2 s, UX-85); never a bare spinner longer than the operation timeout. The chat has its own quiet state instead (§SC-15 Opening) |
 | error | Inline panel: cause in one sentence + fix + **Retry** (and **Open Terminal** where a terminal fixes it). Cause words come from the SSH error catalogue (UX-86, §F.9) |
 | offline | Cached content stays, read-only actions stay enabled, write actions are disabled with the reason on focus/hover; a stamp "Updated hh:mm" in the app bar subtitle |
 | reconnecting | Same as offline plus the global connection banner SC-66 "Reconnecting to Studio · attempt 2 · Retry now" |
@@ -588,20 +588,22 @@ and the relation rows of §C.4 and §D.1 are superseded.
   frequent first, destructive last. Every item has its icon from `Fam.icons.forAction` (Open `go-to-file`, Rename `edit`,
   Archive `archive`, Unarchive `inbox`, Stop `debug-stop`, Kill `circle-slash`, Delete `trash`, Remove from Background
   `close`, Restore `discard`, Move `move`, Copy `copy`, Details `info`, Open in Terminal `terminal`).
-- Entry: long-press or right-click a row (any list); in a session, app bar ⋯ › **Session actions…**, which opens this
-  menu (brief §7.3).
+- Entry: long-press or right-click a row (any list). In a session the same items stand in the app bar ⋮ itself, one flat
+  list with no submenu (US-216, DEC-182).
 - Layout: an anchored popover at every size (next to the row or the ⋯ button), max 280 dp wide; no title bar. On compact
   with no anchor, or when the menu exceeds 10 items, a bottom sheet with a header (status icon, title, state word, project ·
   computer).
 - Items, grouped as in familiar-vscode `view/item/context` (groups separated by dividers); items not applicable to the
   session are **hidden**, except Remove and Move which show **disabled with the reason** (US-097.2, US-099.1):
-  1. Open · Open in Terminal (= Attach to Terminal) · Show recent output (SC-60, background only) · Move to current
-     project (only when outside/overlap) · Move to folder… (SC-12 in move mode → SC-20)
-  2. Rename… (SC-54) · Move to group… (SC-78, custom mode) · Remove from group · Archive / Unarchive
-  3. Stop (running background) · Kill… (SC-58) · Restart on current version · End session… (SC-58, US-029)
-  4. Remove from Background (SC-55) · Delete permanently… (SC-56)
-  5. Copy title · Copy folder · Copy session id (Snackbar "Copied"; folder copy marked sensitive, cleared after 60 s,
-     US-019.2)
+  1. Open · **Open in Terminal** · **Rename session…** (SC-54) · Move to current project (only when outside/overlap) ·
+     **Change directory…** (SC-12 in move mode → SC-20) · **Add directory…** (SC-12 add mode; off with its reason when the
+     session is not running or is open elsewhere) · **Manage directory…** (SC-106) · **Compact conversation** (held while a
+     turn runs) · **Restart** · **Dismiss background…** (SC-55, the 60 s Restore stays, D-09)
+  2. Show recent output (SC-60, background only) · Move to group… (SC-78, custom mode) · Remove from group · Archive /
+     Unarchive · Stop (running background)
+  3. **Copy title** · **Copy session ID** · **Copy directory** (Snackbar "Copied"; the directory copy is marked sensitive,
+     cleared after 60 s, US-019.2)
+  4. Danger, last and red: Kill… (SC-58) · End session… (SC-58, US-029) · **Delete session…** (SC-56)
   6. Details: the tooltip content (§D.5) as a read-only list.
 - States: offline — every item that needs the computer is disabled with "Needs a connection to Studio desktop"; Copy
   and Details stay enabled.
@@ -694,7 +696,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   like `buildProjectTree()`: a "In Visual Studio Code" node first when panel sessions exist (`comment-discussion`
   icon), then sessions at the root, then sub-folders compacted ("src/api") with their sessions. Expand all / Collapse
   all action.
-- **Move (OF8)**: "Move to current project" and "Move to folder…" are also in the session's ⋮ menu (same names, rules and reasons as the list's long-press menu).
+- **Move (OF8)**: "Move to current project" and "Change directory…" are also in the session's ⋮ menu (same names, rules and reasons as the list's long-press menu).
   Behaviour note: when the session is **live**, Move sends `/cd <path>` to it (the turn is not interrupted; the transcript is re-resolved by session id after its
   `relocated` record); otherwise it stops, moves and resumes as in SC-20. The prototype keeps today's stop, move, resume flow.
 - Brief §1: opens in **main** (E/L, beside the sidebar) or full screen (C, M), from a project group in SC-09. Single
@@ -707,10 +709,12 @@ and the relation rows of §C.4 and §D.1 are superseded.
 **SC-12 · Folder picker · S · M1 · proto-sessions**
 - Purpose: browse the computer's folders; also used to pick a move target. Stories: US-044, US-045, US-047, US-099
   (move mode), US-067 (symlink).
-- Modes: **pick** (title "Choose a folder", button "Use this folder"), **move** (title "Move to folder", button
-  "Move here") and, from owner feedback 2026-12-22 (OF8), **add** (title **"Add a folder to this session"**, button **Add folder**).
+- Modes: **pick** (title "Choose a folder", button "Use this folder"), **move** (title "Change directory", button
+  "Move here") and, from owner feedback 2026-12-22 (OF8), **add** (title **"Add a directory to this session"**, button **Add directory**).
+  A directory name with a control or invisible character is refused: "This directory name has invisible characters. Add it in
+  the terminal if you trust it." (US-216.3).
 - **Add mode** (lib `sessions-12`, `Fam.lib.sessions.folders`; parity: familiar-vscode 2.0 panel `familiar.addFolder`, planned): reached from the session's ⋮ ›
-  **Add folder…**, params `{mode:'add', sessionId, computerId, path}`; it starts at the **session's folder** (where Add folder is off with "Already part of this
+  **Add directory…**, params `{mode:'add', sessionId, computerId, path}`; it starts at the **session's folder** (where Add folder is off with "Already part of this
   session") and has no computer chip. The dock shows one line and the button: the line is "For this session only. Nothing is saved to settings." until
   something else applies. States: **picking**; **adding** (button "Adding…" with a spinner, ~1.2 s; for a folder outside the session's folder the line reads
   "Adding… answering the folder prompt with “Yes, for this session”"); **added** (snackbar "Added <name> for this session", back to the chat; the transcript
@@ -784,11 +788,14 @@ and the relation rows of §C.4 and §D.1 are superseded.
     group**: "label: current action" ("Explore: Reading migrations/0042.sql"), muted, ellipsized. A **workflow call** is one
     group: running "Running workflow review-changes · Verify (2 of 2) · 4 agents" with the dots, done "Ran workflow
     review-changes · 2 phases · 6 agents · 4m 12s"; › opens SC-98 (§31).
-  - **Context and compaction** (§25 T2-T3): a 16 px ring in the composer footer after `/`; tapping it opens SC-88; "Compact now"
-    runs a compaction turn (it cannot be queued behind); the transcript then gets a divider "Conversation compacted · 168k →
-    21k tokens" (+ "auto" when automatic) whose tap expands a 3-5 line summary; below 840 dp the divider reads "Compacted · 168k →
-    21k · auto" on one line (#69). The phone never compacts before a send: the CLI compacts at the start of a turn (SPK-43), and the
-    transcript shows that as the same divider with "auto".
+  - **Context and compaction** (§25 T2-T3; US-218, DEC-186): a 16 px ring in the composer footer after `/`; tapping it opens SC-88.
+    **Compact now** (ring popover, command menu, session menu, the error row) runs at once when the session is idle; while a turn
+    runs or a card waits it is held as the last block of the transcript, "Compacts when this turn ends.", once, with only
+    **Remove**, and runs at the turn end without a `/compact` bubble. The divider reads "Compacted · 97% of 1M context · 14:32"
+    ("Auto-compacted" when the CLI did it); a tap shows "168k → 21k tokens" and the summary; a record without the numbers says
+    what it has (never "null"); long words wrap. An error "Prompt is too long." has a **Compact now** button under it; other
+    errors do not. Refused with the reason when read-only or not connected. The phone never compacts before a send (SPK-43), and
+    it never sends `/compact` on its own (auto-compact and re-queue is an owner question, PARITY 20.1).
   - **Composer** (§25 T4, §32): see the composer bullet; the footer order and the overflow ⋮ are in the composer toolbar.
   - **Agents** (§30): the agents chip is the live count and the last item to overflow; SC-85 is the Agents panel.
 - **R4 amendment: floating layout (owner requirement 2026-12-22, typed in this project's session and confirmed "follow the
@@ -1101,13 +1108,13 @@ and the relation rows of §C.4 and §D.1 are superseded.
   ```
   | Item | Behaviour |
   |---|---|
-  | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21), then after a separator **Side question** (SC-99, OF2) and **Shell command** (enters Shell state, §SC-15 Shell mode; disabled with its reason where Send is refused) |
+  | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21), then after a separator **Previous prompts** (SC-104 in recall form, off in Shell state), **Side question** (SC-99, OF2) and **Shell command** (enters Shell state, §SC-15 Shell mode; disabled with its reason where Send is refused) |
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
   | context ring | A 16 px **pie** at every level (DEC-167): a 2 px ring and the same colour at 40 % clockwise from 12 o'clock for the share of the context window used; purple (`#8B6CF0` dark, `#6A45D9` light) below 80 %, orange from 80 %, red from 95 %, on the figure the name says; between 0 and 100 % the drawn wedge stays within 4 to 96 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
   | agents chip | agent glyph + number on a phone (the running agents and background tasks while any runs, else all agents), from 840 dp "{n} agents, {m} running", or "{live} running" while a background task runs; accessible name "{n} agents, {m} running, {k} background task(s)" (H-10: the main agent is not counted; Running only on evidence, see SC-85); brand colour while any runs, muted otherwise, hidden when no agent ever ran and no task runs; opens SC-85; the **last item to overflow** (§30 #53) |
   | decisions chip | checklist glyph + count ("3"; `99+`; the word "waiting" from 840 dp) after the agents chip, visible only while a digest question waits (quiet "decided" while only unseen decisions stand, hidden at 0 and 0); a 7 px warning dot; opens SC-102 (owner request 2026-12-22, DEC-153; §SC-15 Decision digest) |
   | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
-  | clock | **The prompt-cache clock** (H-02, US-164, DEC-146, DEC-156; sessions-16, demos s01, s05, s06, s09, s10, s15, s17); it replaces the elapsed run clock (the elapsed time stays in the working line). Chip: clock glyph and "4m"; cooling is emphasised; cold shows the glyph `circle-slash` and no number; accessible name "Prompt cache: 4 minutes left" / "Prompt cache: cold"; it is the first item to overflow. While a turn works it shows the full lifetime of the last real reply's TTL ("60m" or "5m"; five minutes when unknown), warm, never cooling or cold; after the turn ends it counts down from the timestamp of the last real reply (an error reply of a failed or stopped turn does not count: the last real reply before it does); between turns as before; hidden when there is nothing to show (no counting reply, no cache tokens, a compaction, only error replies); cooling in the last fifth of the TTL, cold at 0. Entries carry `cache: {ttl: '1h'|'5m', tokens}` on real replies; a reply from a simulated turn gets a 5-minute one; error replies carry `error: true` and never count; the minutes refresh once a simulated minute and on every transcript change. |
+  | clock | **The prompt-cache clock** (H-02, US-164, DEC-146, DEC-156; sessions-16, demos s01, s05, s06, s09, s10, s15, s17); it replaces the elapsed run clock (the elapsed time stays in the working line). Chip: clock glyph and "4m"; cooling is emphasised; cold shows the glyph `circle-slash` and no number; accessible name "Prompt cache: 4 minutes left" / "Prompt cache: cold"; it is a button (description "Change the cache lifetime") that opens SC-105, also from the ⋮ when it has overflowed; it is the first item to overflow. While a turn works it shows the full lifetime of the last real reply's TTL ("60m" or "5m"; five minutes when unknown), warm, never cooling or cold; after the turn ends it counts down from the timestamp of the last real reply (an error reply of a failed or stopped turn does not count: the last real reply before it does); between turns as before; hidden when there is nothing to show (no counting reply, no cache tokens, a compaction, only error replies); cooling in the last fifth of the TTL, cold at 0. Entries carry `cache: {ttl: '1h'|'5m', tokens}` on real replies; a reply from a simulated turn gets a 5-minute one; error replies carry `error: true` and never count; the minutes refresh once a simulated minute and on every transcript change. |
   | mode | icon, plus the mode name only from 840 dp (#59); opens SC-64; Shift+Tab cycles the session's modes |
   | Send / Stop | Send is ghost and muted when disabled, filled accent when the draft has text; Stop is a filled danger square glyph in a ghost 32 dp button while working with an empty draft; with text, **Stop**, **Queue** and **Send** show. **Send** (and hardware Enter) writes into the running turn at once (DEC-164); **Queue** (outline button, clock glyph, name "Queue message", never in the ⋮; while it shows, `/` is the first item to overflow) holds the message and no key does. When nothing may be written into the session (a card waits, the session is starting, a compaction runs) Send is replaced by Queue and Enter holds |
   | box border | danger colour in bypass, accent colour in acceptEdits or auto, neutral otherwise |
@@ -1142,6 +1149,31 @@ and the relation rows of §C.4 and §D.1 are superseded.
     A typed `/something` that is not a known command is sent as typed (US-027.14). Exactly `/exit` or `/quit` **detaches**
     (US-175): nothing is sent or queued, the draft is cleared and a system row reads "Detached. The session keeps running."
     A file or image dropped on the box opens Attach (SC-72) instead of being refused (US-138.3). Composer API: `composer.insertQuote(text)`.
+  - **Prompt recall** (US-215, DEC-188). Hardware keyboard: **Up** on the first drawn line (wrapped lines counted) or in an empty
+    box puts the previous message of this chat in the box, newest first, a message sent twice in a row once; **Down** on the last
+    line goes back, and past the newest the unsent draft returns. Modifiers, composition, a later line, Shell state and no
+    hardware keyboard leave the arrows to the box. Touch: a **long press on the empty box** or "Previous prompts" in `+` opens the
+    list (SC-104); a tap puts the text in the box (after a draft, on a new paragraph) and **never sends**. A recalled text is not
+    stored as the draft until it is edited. Text the app adds meanwhile (Quote, an answer button, a mention, a picture, a
+    command) goes into the draft, which returns first. **Send or Queue of a recalled prompt drops the draft that waited behind
+    it**, as familiar-vscode does.
+  - **Chat history** (US-214): the first chat item of the ⋮, and from 600 dp a **Chat history** button (`history`) in the app bar
+    of the chat view; SC-104.
+  - **Focus view** (US-217, DEC-183; Command menu, hint "Collapse tool calls"): tool groups, diffs and thoughts are one-line
+    headers, closed, also while a call runs; a tap opens one; off again the view is as before. Nothing is hidden.
+  - **Your messages**: the time stands **above** the bubble; "Sent", tags and Retry stay below. Lines starting `>` draw as quote
+    blocks; Quote puts the caret on the line under the quote.
+  - **Replies line by line** (US-222, DEC-187; setting Settings › Sessions › Chat › **Show replies as they are written**, default
+    on): the reply appears as plain lines, at most 40 steps however long it is, and the finished message replaces it; the turn
+    ends after its last line; Stop keeps what is there.
+  - **Opening** (US-220): a transcript being read shows nothing for 150 ms, then one 2 dp bar and "Loading this session...", after
+    10 s also "This is taking longer than usual.". A new session shows "Starting the session..." and takes messages (held, sent
+    once). A failed start replaces the bar with "Could not start the session." and **Retry**; typed text and held messages stay.
+  - **Actions from elsewhere** (US-223): a session deleted or dismissed from anywhere shows "This session no longer exists", and
+    its support pane and the sheets and viewers that name it close (never the app lock or a prompt that cannot be dismissed); its
+    held messages are dropped (SC-56 says so); a restore opens the chat again.
+  - **State word** (US-223.4): a job listed as working with no state and nothing busy reads "Idle" everywhere its icon is idle, and
+    the composer treats it as idle.
   - **Read-only, attached elsewhere** (SC-18; brief §19 O3): no banner; the composer slot shows one 40 dp line `👁 Read-only ·
     attached in Terminal on Build box [Continue here]` instead of the composer.
   - Compact height: one text line plus the footer; context chips collapse to a count ("2 attached").
@@ -1153,7 +1185,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   the lower half (24 dp below the fold, full pane width, 12 px margins), then the session's live activity filling the rest
   (SC-85's Now / Agents / Recent tools as compact rows); no floating centred card and no empty half; **BK** sidebar on the
   left screen, chat on the right, support pane replaces chat.
-- States: loading (cached tail instantly; skeleton only without cache); empty "No messages yet" (new session before
+- States: loading (the cached tail instantly; without cache the quiet state above); empty "No messages yet" (new session before
   the first transcript write); error "Could not read this session's transcript" + Retry + Open Terminal; offline:
   cached tail, composer stays enabled with outbox ("Will send when connected"); reconnecting: one-line banner; stale: stamp;
   read-only (SC-18); deleted ("This session no longer exists" + **Go to Sessions**, UX-05); content.
@@ -1208,6 +1240,12 @@ and the relation rows of §C.4 and §D.1 are superseded.
 - Brief §19 O3: **no banner**. The composer slot shows ONE 40 dp line instead of the composer: `👁 Read-only · attached in
   Terminal on Build box [Continue here]` (variant US-050, attached in a terminal) or `👁 Read-only · open in Visual Studio
   Code [How to continue here]` (US-049, with the explanation in the sheet below).
+- **Continue here** (US-221, DEC-184, blocked on SPK-58 in the app): for a session held by a Visual Studio Code panel on a
+  connected computer the button asks "Continue here?" · "The tab on <computer> closes." (plus "A turn is running there; it
+  stops."; plus "Queued messages stay held until you send them." when there are any), Cancel focused; confirmed, the chat turns
+  writable and **nothing is sent**: each held message reads "Held until you send it" and goes only on **Send now** (what is
+  queued afterwards waits behind it). Where the tab cannot be closed (another window, a terminal
+  attach, no connection) the sheet below shows and nothing changes.
 - Sheet: 3 numbered steps ("On Studio desktop, close the chat tab of "Explore caching"." · "With Familiar for Visual
   Studio Code, it keeps running in Background." · "This screen switches to live within a few seconds.") + **Got it**.
   Content that was in the old banner text ("You can read here; to continue on this phone, close its chat tab there")
@@ -1259,7 +1297,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   | Session | Rewind (code and conversation) · Bookmarks (SC-86, this session first) · Export session (SC-87) · **Side question** (SC-99, hint "/btw", OF2) · **Decisions** (SC-102; hint "{n} waiting", "{m} decided" or "None"; always reachable, DEC-153) · **Shell command** (hint "! runs a command on <computer>"; closes the menu and enters Shell state; disabled with the reason where Send is refused) · Compact conversation (hint "62 % of context used", SC-88) · Clear and start fresh (`/clear`, one confirmation) · Agents (hint "N running", SC-85) · Workflow runs (hint "1 running", SC-85 scrolled to Workflows) |
   | Model | Model (value on the right, SC-23) · Effort (inline 5-step slider, value in the label) · Fast mode (switch) · Fall back when a message is flagged (switch) |
   | Customize | MCP servers (SC-89) · Plugins (SC-90) · Slash commands (the session's commands list) · Hooks (SC-91) · Instructions (SC-92, CLAUDE.md files) · Memory (SC-92) · Output style (SC-93) · Permission rules (SC-94) · Sandbox (SC-95) · Open in Terminal (switches the view) |
-  | Settings | App settings · Focus view (switch, hint "Hide tool calls", default off) |
+  | Settings | App settings · Focus view (switch, hint "Collapse tool calls", default off) |
   | Account | Usage (SC-96). No sign-in, switch-account or sign-out rows: Familiar never offers a login (project rule); a muted line reads "Sign-in is managed by claude on the computer · Open Terminal" |
   | Support | Status (SC-97) · Help docs · Report a problem (SC-81) · footer "Familiar 0.1.0 · claude 2.5.3" |
 - Filtering matches labels, hints and the session's slash commands, shown as a "Commands" section while filtering (source is
@@ -1480,9 +1518,33 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 **SC-88 · Context window usage · Popover · M2 · proto-chat (b07b)**
 - Brief §25 T2-T3. A small anchored popover opened from the composer's context ring, the composer ⋮ menu and the Command menu row.
   Content: "62 % of context used · 620k of 1M tokens", one thin 4 px bar, "Context window: 1M tokens" (the session's own window, 1M on the seeded models; real CLI 2.1.348, SPK-43: the window is per model and the CLI compacts by itself at the start of a turn, so there is no "auto-compacts at" figure), and one action **Compact now**
-  (disabled with a reason while the session works or is read-only). It redraws when `context.<id>` changes. **Compact now** runs
-  the compaction turn of SC-15; the ring then drops to the new share and the transcript gets the "Conversation compacted · 880k →
-  110k tokens" divider.
+  (while a turn runs or a card waits the line under it reads "Compacts when this turn ends." and the tap holds it; off, with the
+  reason, when the session is read-only or not connected, or while one is already held). It redraws with the store. **Compact now**
+  runs the compaction turn of SC-15; the ring then drops to the new share and the transcript gets the divider of US-218.
+
+**SC-104 · Chat history and Previous prompts · Sheet (bottom sheet, dialog from 600 dp, side sheet from 840 dp) · M2 · frontend (parity batch B4; US-214, US-215)**
+- "Search this chat"; a count line ("2 messages"). Empty query: your messages newest first (first line, at most two drawn lines),
+  a picture mark, time (HH:mm today, else the age; full date and time on hover). With words: messages of both sides that hold every
+  word, case and accents aside, each with "You" or "AI", a snippet around the first hit and the words marked. Thoughts, tool input
+  and output, shell records, errors and compaction summaries are never searched.
+- A tap closes the sheet, scrolls the chat to the message (drawn first when it is further up), tints it 1.5 s and focuses it.
+- Pages of 50 with **Show more**, no cap. **Recall form** ("Previous prompts"): your messages only; a tap closes with the text for
+  the box. It reads the phone's copy, so it needs no computer.
+- States: "Loading..." · "No messages yet." · "No matches." · "The chat could not be read." · "Needs a connection to <computer>."
+  (history only). Keyboard: Down and Up walk the rows, Enter in the box takes the first; on a touch phone the box is not focused
+  first, so the keyboard does not cover the list.
+
+**SC-105 · Cache lifetime · Popover · M2 · frontend (parity batch B4; US-219, DEC-185)**
+- From the cache clock. Two-part control "5 min | 1 hour", the current one marked with a check and `aria-pressed` (the chosen
+  setting, else what the last reply used). A choice writes the CLI's `promptCacheTtl` user setting (CLI 2.1.242 or later).
+- States: "Saving..." · "Saved" · "Could not save." (the old choice stays) · not connected (both off, "Needs a connection to
+  <computer>."). Note: "Applies from the next request, in every session on <computer>.". Not simulated: a locked environment
+  variable and a CLI that is too old (US-219.3).
+
+**SC-106 · Manage directory · Dialog · M2 · frontend (parity batch B4; US-216, DEC-182)**
+- "Primary" (the session's directory) · "Added in this session" (`/add-dir`, or kept by a move) · "From settings"
+  (`permissions.additionalDirectories` of the computer); "None" for an empty one. It follows changes. Note "To remove a
+  directory, run /permissions in the terminal." and **Open Terminal**. Offline: the last read, said so.
 
 **SC-89 · MCP servers · Sh · M2 · proto-chat (b21)**
 - Brief §25 T1 (Customize). One row per server of the computer's `claude` configuration: transport and status dot. There is no tool
@@ -1836,11 +1898,15 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
      (a whole line of 24 characters or more, or any 5 words in a row, also reflowed) from the transcripts, cards and agents, read recursively up to
      4,000,000 characters, newest first (memory bound) → `[chat text]` · computer labels, hosts, user names, project names and paths, session titles
      and two long words in a row of a title, device name; any spaces, line breaks, `_` or `-` between the parts count; a name of one or two
-     characters only where it is used as a name (`as ci`, `ci@`); a plain-word folder name is not one.
+     characters only where it is used as a name (`as ci`, `ci@`); a plain-word folder name is not one. Names are read at every place where noise was
+     removed, too, and a known IPv4 address is hidden wherever no octet is cut through: with a letter beside it (`version10.20.30.40`, `v10.20.30.40x`) or a
+     dotted port or prefix (`10.20.30.40.22`).
   3. **What is left:** `user@host`, private host names (`.local`, `.lan`, `.internal`, `.corp`, `.home.arpa`, `.ts.net`), names with a port, dotted
      quads with leading zeros, dotted MAC addresses, absolute paths of two parts or more, key file names.
-  The environment table gets the same pass with the known names. Versions (`v1.2.3.4`,
-  `1.2.3.4-beta`) and error or exit codes stay. Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine; a second form is built only for noise the text holds).
+  The environment table gets the same pass with the known names. Versions of three parts (`v1.2.3`) and error or exit codes stay;
+  four dotted numbers are an address, also written like a version (the shared rules at familiar-vscode `4d54337e`). Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine, and about 20 s with 4,000 known names and a matching name at every seam; a second form is built only for noise the text holds).
+  Percent-decoded text is read in every noise form too (`%00` inside a name), and an address after a word and a dot
+  (`ver.10.0.0.1`) is hidden; `3.1.4.1.5` reads `[ip].5`, as in the shared rules (a dot port).
   Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative paths,
   a word written wholly in look-alike letters, fewer than 5 words of a chat line, everything inside a picture.
 - **Accepted residuals of the security review (2026-12-23): needs the owner's acceptance before release.** Not hidden: a host or other value
@@ -2605,7 +2671,7 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
   appears; status icon orange arc → green. Variant s19 (attached in a terminal): panel "Detach on computer" does the same.
 
 **IS-13 · Move to folder** (SC-19, SC-12, SC-20, SC-13)
-- s15 (outside, done with process) → SC-19 **Move to folder…** → SC-12 move mode → pick `~/work/atlas-web` →
+- s15 (outside, done with process) → SC-19 **Change directory…** → SC-12 move mode → pick `~/work/atlas-web` →
   SC-20 confirm "It is running. It will be stopped first…" → **Move**.
 | t | Event | Visible result |
 |---|---|---|
@@ -2616,10 +2682,10 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
   "Trust needed" → SC-13 → Terminal answer → back; panel "Move times out" → at 20,000 "Not moved" + Retry / Open
   Terminal. Batch: SC-59 on folder "kite-cli" → Move all to current project → "Moved 2 · skipped 0".
 
-**IS-14 · Remove from Background with the 60 s Restore** (SC-19, SC-55, SC-09)
+**IS-14 · Dismiss background with the 60 s Restore** (SC-19, SC-55, SC-09)
 | t | Event | Visible result |
 |---|---|---|
-| User | s06 → SC-19 **Remove from Background** | row hidden; SC-55 "Removed "Bump dependencies"…" **Restore** · 60 s |
+| User | s06 → SC-19 **Dismiss background…** | row hidden; SC-55 "Removed "Bump dependencies"…" **Restore** · 60 s |
 | every 1,000 | countdown text −1 | "59 s", "58 s"… (announced only at 30 s and 10 s) |
 | User (path A) | **Restore** at any time ≤ 59 s | row returns at its sorted place; snackbar closes |
 | 60,000 (path B) | `claude rm` (activity log) | snackbar "Removed" 4 s; s06 gone from every list |
@@ -2627,7 +2693,7 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 - Boundary demo (panel "Jump to 59 s" / "Jump to 61 s"): at 59 s Restore works; at 61 s it is gone (US-097.1).
 
 **IS-15 · Delete permanently with its plan** (SC-19, SC-56)
-- s10 (saved, no process) → **Delete permanently…** → plan with 3 existing items (transcript, file-history,
+- s10 (saved, no process) → **Delete session…** → plan with 3 existing items (transcript, file-history,
   tasks) → **Delete** → 1,000 "Moving 3 items to the trash…" → Snackbar "Deleted. Restore from ⋮ › Restore deleted
   session…" → trash gains `t-04`. Refusal variant: s01 → "Stop it first…" with **Stop**.
 
@@ -2640,6 +2706,12 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 **IS-26 · A send fails** (SC-15, SC-81) (US-210)
 - Acts on Fix flaky login test: a user bubble "Run the login tests again" shows Sending, after 400 ms "Not sent" with **Retry** and **Report**; the
   record gets `send.failed` while the session was working.
+
+**IS-27 · A message is too long** (SC-15) (US-218)
+- README badges: a sent message, then "Prompt is too long." with **Compact now**.
+
+**IS-28 · The next new session fails to start** (SC-14, SC-15) (US-220)
+- Opens New session in Atlas web; after **Start session**: "Starting the session...", then "Could not start the session." and **Retry**.
 
 **IS-19 · The computer ran /clear** and **IS-20 · The computer ran /cd** (SC-15, SC-09) (H-05, US-191)
 - Acts on the session on screen, or Fix flaky login test. IS-19: a new CLI session id, one muted row "Moved to the new session", the draft, queue and route stay.
@@ -2897,12 +2969,12 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 
 | Module | SC IDs | Count |
 |---|---|---|
-| **proto-sessions** | SC-09, SC-10, SC-11, SC-12, SC-14, SC-19, SC-20, SC-37, SC-49, SC-50, SC-51, SC-52, SC-53, SC-54, SC-55, SC-56, SC-57, SC-58, SC-59, SC-76, SC-78 | 21 |
-| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99, SC-102 | 23 |
+| **proto-sessions** | SC-09, SC-10, SC-11, SC-12, SC-14, SC-19, SC-20, SC-37, SC-49, SC-50, SC-51, SC-52, SC-53, SC-54, SC-55, SC-56, SC-57, SC-58, SC-59, SC-76, SC-78, SC-106 | 22 |
+| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99, SC-102, SC-104, SC-105 | 25 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
 | **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79, SC-100 | 16 |
 | **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-101 | 33 |
-| **Total** | | **102** |
+| **Total** | | **105** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin
@@ -2978,6 +3050,9 @@ behaviour); those parts are listed in H.4.
 | US-143 | SC-22, SC-89..SC-95 | US-144 | SC-22, SC-96, SC-97 | US-145 | SC-15, SC-88 |
 | US-146 | SC-15, SC-86, SC-87 | US-147 | SC-85, SC-15 | US-148 | SC-98 |
 | US-150 | SC-22, SC-89..SC-95 | | | | |
+| US-214, US-215 | SC-104, SC-15 | US-216 | SC-19, SC-106 | US-217, US-218 | SC-15, SC-88 |
+| US-219 | SC-105 | US-220 | SC-14, SC-15 | US-221 | SC-15, SC-18 |
+| US-222 | SC-15, SC-39 | US-223 | SC-56, SC-15, SC-09 | | |
 
 ### H.3 M3 (15)
 | Story | SC | Story | SC | Story | SC |

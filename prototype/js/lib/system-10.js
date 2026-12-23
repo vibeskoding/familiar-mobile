@@ -232,7 +232,7 @@
     const head = h('div', { class: 'fam-pv__head' }, switcher, h('span', { class: 'fam-pv__spacer' }), copyButton(text, format.noun), full);
     const el = h('figure', { class: ['fam-pv', 'fam-pv--' + kind], dataset: { format: kind } }, head, errorLine, viewHost, sourceNode);
 
-    const openFull = () => Fam.ui.open(FULL_SCREEN, { source: text, title: o.title, format: kind });
+    const openFull = () => Fam.ui.open(FULL_SCREEN, { source: text, title: o.title, format: kind, sessionId: env && env.sessionId });
 
     function paint() {
       el.dataset.state = state.phase;

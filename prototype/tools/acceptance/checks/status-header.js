@@ -342,10 +342,10 @@ module.exports = [
     }]]),
   C('HD-5', 'chat', 'DEC-166: the right group sits in the bar and its ⋮ menu (Decisions, Bookmarks, Approval history, New session here) within the icon budget; no context figure in the header (TN)', ['US-196'], ['SC-15', 'SC-102', 'SC-14'], 'N', [
     chat('Fix flaky login test'),
-    ['assert', 'two icon buttons on compact, three from 840 dp, no pill among them and no percent in the bar', () => {
+    ['assert', 'two icon buttons on compact, four from 600 dp (Chat history, US-214), no pill among them and no percent in the bar', () => {
       const bar = document.querySelector('[data-screen="SC-15"] .fam-appbar');
       const n = Array.from(bar.querySelectorAll('.fam-appbar__actions button')).filter((b) => b.getBoundingClientRect().width > 0).length;
-      const want = Fam.layout.get().sizeClass === 'compact' ? 2 : 3;
+      const want = Fam.layout.get().sizeClass === 'compact' ? 2 : 4;
       return (n === want && !bar.querySelector('.fam-appbar__actions .chat05-pill') && !/%|context/i.test(bar.textContent)) || n + ' ' + bar.textContent;
     }],
     MORE, ['see', 'Decisions'], ['see', 'Bookmarks'], ['see', 'Approval history'], ['see', 'New session here'], ['tap', 'Decisions'], ['see', 'No decisions yet'], ['press', 'Escape'],

@@ -44,7 +44,8 @@
    *       [{key, root, workspace, unknown, name, label, aliased, description, path, computerId, states, count,
    *         items:[{session, subpath}]}]          this window's (current project) folders first, then the others by label,
    *                                               'Unknown folder' last
-   *   groupBackground(sessions, groups, compare) -> [{id, name, sessions}]   stored order, 'Ungrouped' (id null) last
+   *   groupBackground(sessions, groups, compare) -> [{id, name, sessions}]   stored order; the sessions in no group (id null) last,
+   *                                                    named 'Ungrouped' only when a group exists, else 'Sessions'
    *   buildProjectTree(rootPath, sessions, compare) -> {name, path, folders:[node], sessions:[s]}
    *   countSessions(node) -> number
    * INBOX
@@ -67,19 +68,20 @@
   const ELLIPSIS = '…';
   const JUST_NOW = 'now';
   const UNGROUPED = 'Ungrouped';
+  const NO_GROUPS = 'Sessions'; // with no group there is nothing to be outside of
   const UNKNOWN_FOLDER = 'Unknown folder';
   const HOME_RE = /^\/(?:home|Users)\/[^/]+/;
   const ONLINE = 'connected';
   const DEFAULT_SORT = 'statusAsc';
 
   const STATE_WORDS = Object.freeze({
-    panel: 'In Visual Studio Code', waiting: 'Needs you', working: 'Working', done: 'Done', stopped: 'Stopped or failed',
+    panel: 'In Visual Studio Code', waiting: 'Needs you', working: 'Working', idle: 'Idle', done: 'Done', stopped: 'Stopped or failed',
     saved: 'Saved', interrupted: 'Interrupted', rewound: 'Rewound',
   });
   const FAILED_WORD = 'Failed';
   const ATTENTION_STATES = new Set(['waiting', 'interrupted', 'rewound']);
   const STATE_NOUNS = Object.freeze({
-    waiting: 'needs you', stopped: 'stopped', working: 'working', panel: 'in Visual Studio Code', done: 'done',
+    waiting: 'needs you', stopped: 'stopped', working: 'working', idle: 'idle', panel: 'in Visual Studio Code', done: 'done',
     interrupted: 'interrupted', saved: 'saved', rewound: 'rewound',
   });
   // What the Inbox filter chips stand for (SC-09, US-095).
@@ -87,10 +89,10 @@
     'needs-you': ['waiting'], working: ['working'], done: ['done'], stopped: ['stopped'], saved: ['saved', 'interrupted', 'rewound'],
   });
   // Needs input first, then failed; same status: by name (familiar-vscode STATUS_ORDER).
-  const STATUS_ORDER = Object.freeze(['waiting', 'stopped', 'working', 'panel', 'done', 'interrupted', 'saved', 'rewound']);
+  const STATUS_ORDER = Object.freeze(['waiting', 'stopped', 'working', 'idle', 'panel', 'done', 'interrupted', 'saved', 'rewound']);
 
   const nowMs = () => Fam.clock.now();
-  const stateOf = (s) => Fam.model.stateOf(s);
+  const stateOf = (s) => Fam.model.shownStateOf(s);
   const pad2 = (n) => String(n).padStart(2, '0');
   const collate = (x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
   const trimSlash = (p) => String(p).replace(/\/+$/, '');
@@ -185,7 +187,7 @@
   function extensionStateText(s) {
     const state = stateOf(s);
     if (state === 'rewound') return 'Rewound or forked into a newer chat (' + String(s.rewoundTo).slice(0, SHORT_ID_CHARS) + ')';
-    return Fam.model.STATES[state].label;
+    return Fam.model.stateLabelOf(s);
   }
 
   function processText(s) {
@@ -410,7 +412,7 @@
     const loose = [];
     sessions.forEach((s) => (by.has(s.groupId) ? by.get(s.groupId) : loose).push(s));
     const out = groups.map((g) => ({ id: g.id, name: g.name, sessions: by.get(g.id).sort(cmp) }));
-    if (loose.length) out.push({ id: null, name: UNGROUPED, sessions: loose.sort(cmp) });
+    if (loose.length) out.push({ id: null, name: groups.length ? UNGROUPED : NO_GROUPS, sessions: loose.sort(cmp) });
     return out;
   }
 

@@ -163,10 +163,19 @@
   }
 
   ui.topOverlay = () => stack[stack.length - 1] || null;
+  ui.isOpen = (screen) => stack.some((rec) => rec.screen === screen);
   // Esc and Back close the top overlay unless its screen is not dismissible (app lock).
   ui.dismissTop = function dismissTop() { const t = ui.topOverlay(); if (!t) return false; if (t.dismissible === false) return true; t.close(undefined); return true; };
   ui.close = function close(result) { const t = ui.topOverlay(); if (t) t.close(result); };
   ui.closeAll = function closeAll() { while (stack.length) stack[stack.length - 1].close(undefined); };
+  /** True when screen params name the session (its chat, its files, a picture of its chat). */
+  ui.namesSession = (params, sessionId) => Boolean(params) && (params.sessionId === sessionId || params.ownerId === sessionId
+    || String(params.chat || '').startsWith(sessionId + ':'));
+  // A session that is gone takes the screens that name it along. One the user cannot dismiss (the app lock, a system prompt) stays,
+  // whatever it names: only its own way out closes it. O(open overlays).
+  ui.closeForSession = function closeForSession(sessionId) {
+    stack.filter((rec) => rec.dismissible !== false && ui.namesSession(rec.params, sessionId)).reverse().forEach((rec) => rec.close(undefined));
+  };
 
   ui.sheet = function sheet(o) {
     const rec = buildOverlay({ kind: o.kind || 'sheet', presentation: o.presentation, size: o.size, dismissible: o.dismissible, anchor: o.anchor, headless: o.headless, menu: o.menu, picker: o.picker, popoverFallback: o.popoverFallback });
@@ -200,7 +209,7 @@
     if (!def) throw new Error('Unknown screen ' + id);
     const kind = def.kind === 'popover' || def.kind === 'overlay' ? def.kind : 'sheet';
     const p = Object.freeze(Object.assign({}, params));
-    const rec = buildOverlay({ kind, screen: id, presentation: def.presentation, size: def.size, dismissible: def.dismissible, anchor: p.anchor, topAligned: def.topAligned, headless: def.headless, menu: def.menu, picker: def.picker, popoverFallback: def.popoverFallback });
+    const rec = buildOverlay({ kind, screen: id, params: p, presentation: def.presentation, size: def.size, dismissible: def.dismissible, anchor: p.anchor, topAligned: def.topAligned, headless: def.headless, menu: def.menu, picker: def.picker, popoverFallback: def.popoverFallback });
     const entry = { key: Fam.id('overlay'), screen: id, params: p, slot: 'overlay', dest: null, overlay: rec, visible: true };
     const scope = Fam.createScope();
     rec.scope = scope;

@@ -16,9 +16,9 @@
  * at every place where something was removed; what any of them takes out is taken out of the input, so a normalisation
  * can only add redaction. In each form the secret rules run first, then the phone's patterns, then the shared generic runs,
  * then hosts and paths. What the user chose to hide, the known names and the chat are read by themselves (in the input and
- * in every form, with the dots of versions in place), so they cannot break a word a secret rule needs.
- * Time O(forms x (patterns + hidden texts) x length + total length of the names), space O(length): every pattern starts at
- * a literal or a look-behind and repeats only bounded or non-overlapping runs.
+ * in every form), so they cannot break a word a secret rule needs.
+ * Time O(forms x (patterns + hidden texts) x length + forms x total length of the names x length), space O(length): every
+ * pattern starts at a literal or a look-behind and repeats only bounded or non-overlapping runs.
  */
 (function (Fam) {
   'use strict';
@@ -33,9 +33,8 @@
   // ---- forms of a text ---------------------------------------------------------------------------------------------
   const shared = () => Fam.famivsReport.redaction.internals;
   const classes = () => Fam.famivsReport.redaction.CLASSES;
-  // Line separators become newlines; private-use characters (this file marks version dots with one) go. Bidi marks, which
-  // can reorder the lines a reader sees, never stay in the result.
-  const LINE_STEPS = Object.freeze([[/\r\n?|[\u2028\u2029]/g, '\n'], [/\uE000/g, '']]);
+  // Line separators become newlines. Bidi marks, which can reorder the lines a reader sees, never stay in the result.
+  const LINE_STEPS = Object.freeze([[/\r\n?|[\u2028\u2029]/g, '\n']]);
   const BIDI_MARKS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
   // Cyrillic and Greek letters that read as Latin ones, folded only in a word that also holds Latin letters.
   const LOOKALIKES = Object.freeze(Object.fromEntries([
@@ -46,18 +45,13 @@
   const LOOKALIKE = new RegExp('[' + Object.keys(LOOKALIKES).join('') + ']', 'g');
   const unmask = (word) => (/[A-Za-z]/.test(word) ? word.replace(LOOKALIKE, (letter) => LOOKALIKES[letter]) : word);
   const UNMASK_STEP = Object.freeze([/[\p{L}\p{M}]+/gu, unmask]);
-  // A dotted quad that is a version (v1.2.3.4, 1.2.3.4-beta) keeps its dots out of the address rules' sight.
-  const VERSION_STEP = Object.freeze([/(?<=\b(?:v|version[ \t]{0,4}))\d{1,3}(?:\.\d{1,3}){3}(?![.\d])|(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?=-(?:alpha|beta|rc|dev|snapshot)\b)/gi,
-    (quad) => quad.replace(/\./g, '\uE000')]);
-  const VERSION_DOT = /\uE000/g;
-
   const plainClass = () => classes().slice(0, 1);
   // The matching form of a document: invisible characters out, look-alikes made plain (as the shared rules do it, and the
-  // letters of other scripts), versions set apart.
+  // letters of other scripts).
   const foldedDoc = (doc, context) => {
     const s = shared();
     const first = s.apply(plainClass(), doc, context);
-    return s.apply(plainClass(), s.normalised(first, [s.IGNORABLES, s.LOOK_ALIKES, UNMASK_STEP, VERSION_STEP]), context);
+    return s.apply(plainClass(), s.normalised(first, [s.IGNORABLES, s.LOOK_ALIKES, UNMASK_STEP]), context);
   };
   // Terminal sequences, controls and invisible characters of what the user typed, each kind removed or made a space, as the
   // shared pass forms its texts. The first combination removes all three.
@@ -76,7 +70,6 @@
   const SOURCE_EXTENSIONS = /\.(?:js|jsx|ts|tsx|kt|kts|java|py|go|rs|rb|php|c|h|cpp|swift|vue|md|json|yml|yaml|toml|xml|css|html|sh|txt|log|gradle)$/i;
   const octetsValid = (run) => run.split('.').every((part) => Number(part) <= 255);
   const DATE_DIGITS = /^(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;
-  // A dotted quad that is a version (v1.2.3.4, 1.2.3.4-beta) keeps its dots out of the address rules' sight.
   const TOKEN_PREFIX = 'github_pat_|glpat-|ovsx[a-z]{0,4}_|xox[abposr]-|tskey-|do[opr]_v1_|hf_';
   // A piece after the break is not the name of the next line: an identifier before ":" or "=" (the shared rule's own test).
   const NOT_A_NAME = '(?![A-Za-z]{1,40}\\d{0,3}(?:[_-][A-Za-z]{1,40}\\d{0,3}){0,8}["\']?[ \\t]{0,8}[:=])';
@@ -149,8 +142,9 @@
     // Eight digits on their own that are not a date: a pairing code. Cards and phone numbers are gone already.
     [/(?<![\w.:/+-])(?<!\d[ -])(?<!\b(?:error|exit|status)[ \t_-]{0,3}code[ \t:=]{0,4})\d{4}[ -]?\d{4}(?![\w:/+-]|\.\d|[ -]?\d)/gi,
       (run) => (DATE_DIGITS.test(run.replace(/\D/g, '')) ? run : '[pairing secret]')],
-    // Dotted quads with leading zeros, and MAC addresses in the dotted form.
-    [/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)/g, (run) => (octetsValid(run) ? '[ip]' : run)],
+    // Dotted quads with leading zeros or after a word and a dot ("ver.10.0.0.1"), and MAC addresses in the dotted form. A part
+    // of a longer dotted number stays.
+    [/(?<!\d\.?)\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)/g, (run) => (octetsValid(run) ? '[ip]' : run)],
     [/(?<![\w.])(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}(?![\w.])/gi, '[mac]'],
     // Any other absolute path of two parts or more, and a two-part Windows path.
     [/(?<![\w~.:/\\<\]-])\/[^/\s"'<>|()[\]]{1,255}\/[^\s"'<>|()]*/g, '[path]'],
@@ -184,13 +178,23 @@
   // ---- known names ---------------------------------------------------------------------------------------------
   const SEPARATORS = /[\s_-]+/;
   const spelled = (value) => value.toLowerCase().split(SEPARATORS).filter(Boolean).join(' ');
-  // A name starts a word; one that starts with a digit (an address) may also follow the "v" that makes it read as a version.
-  const NAME_START = '(?:(?<![\\p{L}\\p{N}_])|(?<=(?<![\\p{L}\\p{N}_])v)(?=\\d))';
+  // A name is a whole word, or ends where noise was removed. A known IPv4 address only never cuts through an octet: it may
+  // stand after "v" or "version" with nothing between, before any letter, and with a dotted port or prefix.
+  const NAME_START = '(?<![\\p{L}\\p{N}_])';
+  const NAME_END = '(?![\\p{L}\\p{N}_])';
+  const WORD_CHAR = /[\p{L}\p{N}_]/u;
+  const QUAD = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+  const QUAD_START = '(?<!\\d)';
+  const QUAD_END = '(?!\\d)';
   const compiled = new WeakMap();
 
-  // One alternation of every literal, the longest first, so "Atlas web" wins over "Atlas". Between the parts of a name any
-  // run of spaces, line breaks, "_" or "-" counts. Compiled once per names object.
-  function literalRule(literals) {
+  // The longest first, so "Atlas web" wins over "Atlas".
+  const oneOf = (names) => names.sort((a, b) => b.length - a.length).map((name) => name.split(SEPARATORS).filter(Boolean).map(escapeRegex).join('[\\s_-]+')).join('|');
+  const alternation = (start, names, end) => (names.length ? [start + '(?:' + oneOf(names) + ')' + end] : []);
+
+  // One alternation of every literal. Between the parts of a name any run of spaces, line breaks, "_" or "-" counts.
+  // `rule` reads whole words; `edges` finds the names wherever they stand, for readEdges. Compiled once per names object.
+  function literalRules(literals) {
     if (compiled.has(literals)) return compiled.get(literals);
     const marks = new Map();
     literals.forEach(([value, mark]) => {
@@ -198,12 +202,17 @@
       const key = spelled(name);
       if (name.length >= MIN_NAME && key && !marks.has(key)) marks.set(key, [name, mark]);
     });
-    const patterns = Array.from(marks.values()).map(([name]) => name).sort((a, b) => b.length - a.length)
-      .map((name) => name.split(SEPARATORS).filter(Boolean).map(escapeRegex).join('[\\s_-]+'));
-    const rule = patterns.length ? [new RegExp(NAME_START + '(?:' + patterns.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu'),
-      (found) => (marks.get(spelled(found)) || [found, '[hidden]'])[1]] : null;
-    compiled.set(literals, rule);
-    return rule;
+    const names = Array.from(marks.values(), ([name]) => name);
+    const words = names.filter((name) => !QUAD.test(name));
+    const patterns = [...alternation(NAME_START, words, NAME_END), ...alternation(QUAD_START, names.filter((name) => QUAD.test(name)), QUAD_END)];
+    const markOf = (found) => (marks.get(spelled(found)) || [found, '[hidden]'])[1];
+    const rules = {
+      rule: patterns.length ? [new RegExp(patterns.join('|'), 'giu'), markOf] : null,
+      edges: words.length ? new RegExp('(?=(' + oneOf(words) + '))', 'giu') : null,
+      markOf,
+    };
+    compiled.set(literals, rules);
+    return rules;
   }
 
   // A name of one or two characters is hidden only where it is used as a name ("as ci", "ci@host"): "ci tools" stays.
@@ -265,16 +274,25 @@
   // What the user chose to hide, then the names this phone knows, as one class of the pass.
   function knownClass(names, hide) {
     const chosen = hide.map((part) => plain(part)).filter(Boolean).map((part) => [new RegExp(escapeRegex(part), 'g'), '[hidden]']);
-    const literal = names && names.literals ? literalRule(names.literals) : null;
-    const rules = chosen.concat(literal ? [literal] : [], shortRules((names && names.short) || []));
-    return { id: 'known', rules: () => rules };
+    const literal = names && names.literals ? literalRules(names.literals) : null;
+    const rules = chosen.concat(literal && literal.rule ? [literal.rule] : [], shortRules((names && names.short) || []));
+    return { id: 'known', rules: () => rules, literal };
+  }
+
+  // A name counts where noise was removed at either of its ends, as the shared pass reads this machine's names: one kind of
+  // noise can join at one place what it has to separate at another, which no form reads. O(length x length of the names).
+  function readEdges(doc, literal, hidden) {
+    const { text, from, to } = doc;
+    if (!from.some((at, i) => i > 0 && at > to[i - 1])) return; // nothing was removed: the whole-word rule has read it all
+    const open = (i, beside) => i <= 0 || i >= text.length || from[i] > to[i - 1] || !WORD_CHAR.test(text[beside]);
+    for (const { index, 1: found } of text.matchAll(literal.edges)) {
+      const end = index + found.length;
+      if (open(index, index - 1) && open(end, end)) hidden.push({ from: from[index], to: to[end - 1], mark: literal.markOf(found) });
+    }
   }
 
   // ---- the pass ------------------------------------------------------------------------------------------------
-  // The same document with the dots of versions put back (one character for one, so the input positions hold).
-  const restored = (doc) => ({ text: doc.text.replace(VERSION_DOT, '.'), from: doc.from, to: doc.to });
-
-  // What the user chose to hide, the names this phone knows and its chat, in a text whose dots are all there.
+  // What the user chose to hide, the names this phone knows and its chat.
   function readKnown(doc, known, context, chat, hidden) {
     if (chat) chatRanges(doc, chat, hidden);
     shared().apply([known], doc, context, hidden);
@@ -288,8 +306,9 @@
     const chain = all.filter((each) => !each.alone);
     const at = chain.findIndex((each) => each.id === 'base64-run');
     const chains = [[FIRST], [...chain.slice(0, at), PHONE_CLASS, ...chain.slice(at), AFTER_CLASS], ...all.filter((each) => each.alone).map((each) => [each])];
-    readKnown(restored(doc), known, context, chat, hidden);
+    readKnown(doc, known, context, chat, hidden);
     chains.forEach((each) => s.apply(each, doc, context, hidden));
+    s.atEdges(doc, context, hidden);
     return chains.flat();
   }
 
@@ -321,13 +340,35 @@
     try { return decodeURIComponent(run); } catch (error) { return run; }
   }
 
-  // Percent escapes can carry a name or a secret: the decoded form counts when it hides a word the others show.
+  // The noise forms of a document of lines (the joined one first), folded for matching.
+  const noiseForms = (lines, context) => noiseGaps(lines.text).map((gaps) => foldedDoc(strippedDoc(lines, gaps), context));
+
+  // Every rule over each distinct form, `[doc, context]`. Where something was removed from `joined`, a token may start although
+  // the joined text shows no boundary; so may a known name, which may end there too.
+  function readForms(forms, joined, context, known, chat, hidden) {
+    const s = shared();
+    const read = new Set();
+    let rules = [];
+    forms.forEach(([doc, names]) => {
+      // A form equal to one already read has nothing new to show the rules.
+      if (read.has(doc.text)) return;
+      read.add(doc.text);
+      rules = readForm(doc, known, names, chat, hidden);
+    });
+    s.atSeams(rules, joined, context, hidden);
+    s.atSeams([known], joined, context, hidden);
+    if (known.literal && known.literal.edges) readEdges(joined, known.literal, hidden);
+  }
+
+  // Percent escapes can carry a name, a secret or noise ("%00" inside a name): the decoded text is read in every noise form
+  // like the input, and what it takes out counts when that hides a word the others show.
   function readDecoded(main, known, context, chat, hidden) {
     const s = shared();
-    const decoded = foldedDoc(s.normalised(main, [[PERCENT_RUN, decodeRun]]), context);
+    const forms = noiseForms(s.normalised(main, [[PERCENT_RUN, decodeRun]]), context);
+    const [joined] = forms;
     const found = [];
-    readForm(decoded, known, context, chat, found);
-    if (found.length && shown(s.masked(decoded, hidden.slice())) !== shown(s.masked(decoded, hidden.concat(found)))) hidden.push(...found);
+    readForms(forms.map((doc) => [doc, context]), joined, context, known, chat, found);
+    if (found.length && shown(s.masked(joined, hidden.slice())) !== shown(s.masked(joined, hidden.concat(found)))) hidden.push(...found);
   }
 
   function redact(input, options) {
@@ -339,26 +380,16 @@
     const chat = o.names && o.names.chat;
     const known = knownClass(o.names, o.hide || []);
     const lines = lineDoc(input);
-    const [joined, ...others] = noiseGaps(lines.text).map((gaps) => strippedDoc(lines, gaps));
-    const main = foldedDoc(joined, own);
-    const asIs = s.normalised(s.apply(plainClass(), s.documentOf(input), context), [VERSION_STEP]);
+    const [main, ...others] = noiseForms(lines, own);
+    const asIs = s.apply(plainClass(), s.documentOf(input), context);
     const hidden = [];
-    const read = new Set();
-    let rules = null;
     // The text as typed, before any form of it: a name or a hidden text stands there as the user wrote it.
     readKnown(s.documentOf(input), known, context, chat, hidden);
-    [[asIs, context], [main, own], ...others.map((doc) => [foldedDoc(doc, own), own])].forEach(([doc, names]) => {
-      // A form equal to one already read has nothing new to show the rules.
-      if (read.has(doc.text)) return;
-      read.add(doc.text);
-      rules = readForm(doc, known, names, chat, hidden);
-    });
-    // Where something was removed, a token may start although the joined text shows no boundary.
-    s.atSeams(rules, main, own, hidden);
+    readForms([[asIs, context], [main, own], ...others.map((doc) => [doc, own])], main, own, known, chat, hidden);
     if (PERCENT_ANY.test(main.text)) readDecoded(main, known, own, chat, hidden);
     // With nothing taken out, the text keeps its own characters (emoji joiners, typography), as the shared pass does.
     if (!hidden.length) return { text: s.apply(plainClass(), strippedDoc(lines, ['', '']), own).text.replace(BIDI_MARKS, ''), hidden: {} };
-    const text = s.masked(main, hidden).replace(VERSION_DOT, '.');
+    const text = s.masked(main, hidden);
     return { text, hidden: hiddenBetween(main.text, text) };
   }
 

@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
 const OUT = path.resolve(__dirname, '..', 'vendor', 'familiar-vscode');
-const INTERNALS = ['CONTROLS', 'IGNORABLES', 'LOOK_ALIKES', 'SEQUENCES', 'apply', 'atSeams', 'documentOf', 'folded', 'foldedContext', 'masked', 'normalised'];
+const INTERNALS = ['CONTROLS', 'IGNORABLES', 'LOOK_ALIKES', 'SEQUENCES', 'apply', 'atEdges', 'atSeams', 'documentOf', 'folded', 'foldedContext', 'masked', 'normalised'];
 const MODULES = [['redaction', 'src/core/redact.js', INTERNALS], ['features', 'src/core/report-features.js', []]];
 const VECTORS = 'test/fixtures/report-vectors.json';
 

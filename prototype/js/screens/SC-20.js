@@ -26,7 +26,7 @@
   }
 
   Fam.registerScreen('SC-20', {
-    title: 'Move to folder',
+    title: 'Change directory',
     module: 'sessions',
     kind: 'sheet',
     presentation: { compact: 'bottom-sheet', medium: 'dialog', expanded: 'dialog' },

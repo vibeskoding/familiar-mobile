@@ -15,13 +15,14 @@
  *         toggles with aria-pressed and an accent tint while their view shows; pressing again returns to Chat.
  *         On compact widths (below 600 dp) Files moves into the more menu. At font scale >= 1.5 the title may take two lines and the
  *         subtitle is hidden (it lives in the more menu under Details).
- *       More menu, in order: [Newer claude version (warning tone, only on version drift),] [Files on compact widths,] Changes, Recent output,
- *         Decisions, Bookmarks, Approval history, New session here, Details, Add folder..., [Move to current project,] Move to folder...,
- *         Session actions.... It stands for the header's right group of familiar-vscode (its task list and chat history are not built
- *         on the phone yet). A small
- *         warning dot sits on the more button while the drift item is there, and while approvals are not watched (H-01: Details > Approvals
- *         says why; no icon in the bar). Add folder is disabled with its reason when
- *         the session is not live here; the two Move items are the session menu's own (same names, same rules).
+ *       From 600 dp the chat view also has a "Chat history" button (SC-104) before the more menu.
+ *       More menu, one flat list in this order: [Newer claude version (warning tone, only on version drift),] Chat history, [Files on
+ *         compact widths,] Changes, Recent output, Decisions, Bookmarks, Approval history, New session here, Details, rule, then the
+ *         session's own actions as the list's long-press menu has them (sessions-03, familiar-vscode labels): Open in Terminal, Rename
+ *         session..., [Move to current project,] Change directory..., Add directory..., Manage directory..., Compact conversation,
+ *         Restart, Dismiss background..., Stop and the list's other own actions, Copy title, Copy session ID, Copy directory, and the
+ *         destructive ones last (Delete session...). A small warning dot sits on the more button while the drift item is there, and while
+ *         approvals are not watched (H-01: Details > Approvals says why; no icon in the bar). A session that is gone has no buttons.
  *       menuItems: optional function returning the screen's own more-menu items (SC-16 keeps Paste, Page up, Page down and the text
  *         size there, not in the key row). They come first, then a rule.
  *       Pane mode (SC-16/17 from 840 dp, in the support pane): a 40 dp header with `paneIcon` + `paneTitle`
@@ -64,12 +65,12 @@
   const BOOKMARKS_LABEL = 'Bookmarks';
   const BOOKMARKS_SCREEN = 'SC-86';
   const DRIFT_TITLE = 'Newer claude version';
-  const ADD_FOLDER_LABEL = 'Add folder\u2026';
-  const ADD_FOLDER_SCREEN = 'SC-12';
-  const MOVE_ACTIONS = ['moveHere', 'moveToFolder'];
+  const HISTORY_LABEL = 'Chat history';
+  const HISTORY_SCREEN = 'SC-104';
+  // Session actions the chat's own menu already offers under another name, or cannot (the session is open).
+  const OWN_ACTIONS = ['open', 'logs', 'details'];
   const TESTED_RANGE = '2.5.x'; // keep in step with TESTED_CLAUDE in system-03
   const TAP_TOP_HINT = 'Tap to go to the previous turn';
-  const SESSION_ACTIONS_LABEL = 'Session actions\u2026';
 
   const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id);
   const byId = (list, id) => (Fam.store.get(list) || []).find((x) => x.id === id);
@@ -224,7 +225,6 @@
     const git = headerGit(session);
     const project = byId('projects', session.projectId);
     const computer = byId('computers', session.computerId);
-    const state = Fam.model.STATES[Fam.model.stateOf(session)];
     const folders = Fam.lib.sessions && Fam.lib.sessions.folders ? Fam.lib.sessions.folders.of(session.id) : null;
     const claude = computer && computer.claudeVersion ? 'claude ' + computer.claudeVersion + (driftOf(session.id) ? ' \u00b7 newer than tested (\u2264 ' + TESTED_RANGE + ')' : '') : null;
     return [
@@ -234,7 +234,7 @@
       git.tree ? ['Worktree', git.tree] : null,
       git.branch ? ['Branch', git.branch] : null,
       git.pr ? ['Pull request', '#' + git.pr.number + ' \u00b7 ' + git.pr.word] : null,
-      ['State', state.label],
+      ['State', Fam.model.stateLabelOf(session)],
       claude ? ['Version', claude] : null,
       ['Session id', session.sessionId || session.id],
     ].filter(Boolean);
@@ -264,26 +264,17 @@
     handle = Fam.ui.dialog({ title: DETAILS_LABEL, body: list, actions: [{ label: 'Close', variant: 'filled', autofocus: true }] });
   }
 
-  // The session menu's own Move items (same labels, rules and reasons as the list's long-press menu; they hide when they do not apply).
-  function moveItems(sessionId) {
+  // The list's own session menu, flat: the same actions, labels, rules and reasons.
+  function sessionActionItems(sessionId) {
     const actions = Fam.lib.sessions && Fam.lib.sessions.actions;
-    const model = actions && actions.sessionMenuModel ? actions.sessionMenuModel(sessionId, { section: 'chat' }) : null;
+    const model = actions ? actions.sessionMenuModel(sessionId, { section: 'chat' }) : null;
     if (!model) return [];
-    return model.groups.reduce((all, g) => all.concat(g), []).filter((item) => MOVE_ACTIONS.includes(item.id))
-      .map((item) => ({ label: item.label, icon: item.icon, disabled: !item.enabled, hint: item.reason || undefined, onClick: () => { item.run(); } }));
+    const groups = model.groups.map((group) => group.filter((item) => !OWN_ACTIONS.includes(item.id))).filter((group) => group.length);
+    const items = actions.uiMenuItems(Object.assign({}, model, { groups }));
+    return items.length ? [{ separator: true }].concat(items) : [];
   }
 
-  // Add folder... (the CLI's /add-dir, for this session only): opens the folder picker in add mode at the session's folder.
-  function addFolderItem(sessionId) {
-    const folders = Fam.lib.sessions && Fam.lib.sessions.folders;
-    const session = sessionOf(sessionId);
-    if (!folders || !session) return [];
-    const gate = folders.availability(sessionId);
-    return [{
-      label: ADD_FOLDER_LABEL, icon: 'new-folder', disabled: !gate.ok, hint: gate.reason || undefined,
-      onClick: () => Fam.router.push(ADD_FOLDER_SCREEN, { mode: 'add', sessionId, computerId: session.computerId, path: session.cwd }),
-    }];
-  }
+  const openHistory = (sessionId) => Fam.ui.open(HISTORY_SCREEN, { sessionId });
 
   function moreButton(sessionId, narrow, menuItems, noLine) {
     const more = Fam.ui.iconButton({ icon: 'kebab-vertical', label: MORE_LABEL, size: BAR_ICON_PX, onClick: () => openMoreMenu(sessionId, more, narrow, menuItems && menuItems(), noLine) });
@@ -310,14 +301,12 @@
     return [{ label: NEW_SESSION_LABEL, icon: 'add', onClick: () => Fam.router.go(Fam.router.link(NEW_SESSION_SCREEN, { projectId: session.projectId })) }];
   }
 
-  // Exactly: [the open screen's own items, rule,] [Newer claude version,] [Files when the bar is narrow,] Changes, Recent output,
-  // Decisions, Bookmarks, Approval history, New session here, Details, Add folder..., [Move to current project,] Move to folder...,
-  // Session actions... `own` are the open screen's own items (SC-16: Paste, Page up, Page down, text size); they come first, then a rule.
-  // `noLine` (large font, the folder and git line is hidden): the Changes row carries the edit counts.
+  // See the header comment for the order. `own` are the open screen's own items (SC-16: Paste, Page up, Page down, text size);
+  // they come first, then a rule. `noLine` (large font, the folder and git line is hidden): the Changes row carries the edit counts.
   function openMoreMenu(sessionId, anchor, narrow, own, noLine) {
-    const sessions = Fam.lib.sessions && Fam.lib.sessions.actions;
     const items = own && own.length ? own.concat([{ separator: true }]) : [];
     if (driftOf(sessionId)) items.push({ label: DRIFT_TITLE, icon: 'warning', tone: 'warning', onClick: () => openDriftNotice(sessionId, anchor) }, { separator: true });
+    items.push({ label: HISTORY_LABEL, icon: 'history', onClick: () => openHistory(sessionId) });
     if (narrow) items.push({ label: VIEWS.files.label, icon: VIEWS.files.icon, shortcut: VIEWS.files.shortcut, onClick: () => toggleView(sessionId, 'files') });
     const diff = noLine ? editCounts(sessionId) : null;
     const support = (screen) => () => Fam.router.setSupport(screen, { sessionId });
@@ -329,13 +318,19 @@
       { label: 'Approval history', icon: 'history', onClick: support('SC-61') },
       ...newSessionItem(sessionId),
       { label: DETAILS_LABEL, icon: 'info', onClick: () => openDetails(sessionId) },
-      ...addFolderItem(sessionId), ...moveItems(sessionId),
+      ...sessionActionItems(sessionId),
     );
-    if (sessions) items.push({ label: SESSION_ACTIONS_LABEL, icon: 'kebab-vertical', onClick: () => sessions.openSessionMenu(sessionId, { anchor, section: 'chat' }) });
     Fam.ui.menu({ anchor, title: MORE_LABEL, items });
   }
 
-  function drawActions(host, sessionId, menuItems) {
+  function historyButton(sessionId) {
+    const button = Fam.ui.iconButton({ icon: 'history', label: HISTORY_LABEL, size: BAR_ICON_PX, onClick: () => openHistory(sessionId) });
+    button.classList.add('chat05-toggle');
+    button.dataset.view = 'history';
+    return button;
+  }
+
+  function drawActions(host, sessionId, menuItems, withHistory) {
     const focused = host.contains(document.activeElement) ? document.activeElement.dataset.view || 'more' : null;
     const view = viewOf();
     const layout = Fam.layout.get();
@@ -344,6 +339,7 @@
     Fam.clear(host);
     host.append(toggleButton(sessionId, 'terminal', view === 'terminal'));
     if (!narrow) host.append(toggleButton(sessionId, 'files', view === 'files'));
+    if (!narrow && withHistory && view === 'chat') host.append(historyButton(sessionId));
     host.append(more);
     const again = focused && host.querySelector('[data-view="' + focused + '"]');
     if (again) again.focus();
@@ -386,7 +382,8 @@
       if (pane) { drawPaneTitle(ctx, titleEl, opts); Fam.clear(actionsEl); if (opts.menuItems) actionsEl.append(paneMoreButton(opts.menuItems, opts.menuLabel || MORE_LABEL)); return; }
       drawSessionTitle(ctx, titleEl, sessionId);
       drawHead(line, sessionId, opts.active !== 'terminal');
-      drawActions(actionsEl, sessionId, opts.menuItems);
+      if (sessionOf(sessionId)) drawActions(actionsEl, sessionId, opts.menuItems, primary);
+      else Fam.clear(actionsEl);
     }
 
     ctx.onLayout(draw);

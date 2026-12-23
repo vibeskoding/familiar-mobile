@@ -629,9 +629,8 @@ As the owner, I want special records shown plainly and the agents and tools of a
 version never breaks the chat and I always know what the session is doing.
 Out of scope: stopping a single agent, agent transcripts and background tasks (US-147, M2); compacting on demand
 (US-145, M2).
-- US-024.1 Given a compaction boundary, then a divider "Conversation compacted" shows, with "· <before> → <after>
-  tokens" when the record has the counts and "auto" when the CLI compacted by itself; below 840 dp it reads on one line
-  "Compacted · 168k → 21k · auto". A tap expands the summary when the record has one (C at 839/840 dp).
+- US-024.1 Given a compaction boundary, then the divider of US-218.2 shows ("Compacted · 17% of 1M context · 14:32",
+  "Auto-compacted" when the CLI compacted by itself); a tap shows the tokens and the summary when the record has them (C).
 - US-024.2 Given sidechain (subagent) records, then each subagent is one row in its turn: agent type, task in one line,
   tool count, elapsed time, tokens when the record has them, and a state dot; a tap opens the agents panel at that agent's
   drill-down (formerly Later, now in scope by DEC-78).
@@ -2389,8 +2388,8 @@ Out of scope: running a command without sending it; any sign-in, account switch 
   never a dead entry (TN). Each row is one 32 dp line (40 dp touch) with icon, label, muted hint and a right-side value,
   switch, slider or ›; a source such as "Built-in", "Project" or "Skill" is muted text, never a tag box.
 - US-032.4 Given a row that opens another screen (for example Bookmarks or Status), then the menu hides while that screen
-  is open and returns when its back button closes it. Given Focus view on, then tool groups are hidden from the
-  transcript of that session until it is turned off (phone-local; TN: assistant text and cards still show).
+  is open and returns when its back button closes it. Given Focus view on, then tool groups, diffs and thoughts collapse to
+  one-line headers until it is turned off (phone-local, DEC-183, US-217; TN: assistant text and cards still show).
 - US-032.5 Given the command menu's Model section, then it has no Workflows switch (it would write the user's settings;
   DEC-135), and the Fast mode and "Fall back when a message is flagged" switches are hidden until a spike lists a
   documented route for each (SPK-46 did not test them; orchestrator decision 2026-12-21, option (a)). Once a route is
@@ -2560,7 +2559,7 @@ Out of scope: syncing bookmarks to the computer or to Visual Studio Code.
 - US-146.3 Given Export session (SC-87), then exactly two actions show with the export size: "Copy as text" (sensitive
   clipboard, US-072) and "Save as Markdown file" (the system save picker, named after the session; DEC-14), under the hint
   "Copy or save to a file" (shared wording, DEC-145); there is no Share (TN).
-- US-146.4 Given a quote (US-139.1), then the text lands in the composer text itself as `> line` lines plus a blank line,
+- US-146.4 Given a quote (US-139.1), then the text lands in the composer text itself as `> line` lines, the caret on the next line,
   never as an attachment chip, on phone and tablet (C).
 - US-146.5 Given Bookmarks (SC-86), then each row shows the response's first line, its session and time, newest first;
   the row's end button removes the bookmark with an Undo snackbar. Empty: "No bookmarks yet" with "Use the bookmark
@@ -2674,9 +2673,9 @@ Out of scope: choosing the auto-compaction threshold (the CLI's own).
   the CLI's auto-compact window for the session's model (read from the CLI, not a fixed 95 %; DEC-135) and "Compact
   now"; the command menu row "Compact conversation" shows the same value.
 - US-145.3 Given Compact now (ring, command menu or `/compact` typed), then a compaction turn runs by the SPK-43
-  mechanism: the working line reads "Compacting conversation" with elapsed and the falling token count, and nothing can
-  be queued behind it. At the end a divider "Conversation compacted · before → after tokens" (plus "auto" when automatic)
-  expands to the summary, and the ring drops (I on the fake host).
+  mechanism: the working line reads "Compacting conversation" with elapsed and the falling token count, and a message
+  sent meanwhile is held (US-194). At the end the divider of US-218.2 shows and the ring drops (I on the fake host).
+  Asked during a turn it is held until the turn ends (US-218.1, DEC-186).
 - US-145.4 Given a send in a session at or above the threshold, then the phone sends it once and adds no compaction step
   of its own; the CLI compacts at turn start and the divider shows it (I: exactly one send, TN: no phone-side
   compaction; CAC-HUMAN: the send is the user's tap) (DEC-135).
@@ -2801,8 +2800,8 @@ Out of scope: starting a second chat panel; the other vendor's chat panel stays 
 - US-159.1 Given a session held by another client, then the composer slot shows one line "Open in <client>. You can read
   it here." with Continue here (C).
 - US-159.2 Given the holder is a terminal attach, then Continue here attaches (US-050). Given the holder is the other
-  vendor's chat panel in Visual Studio Code, which forks a session, then it stays read-only and "How to continue here"
-  opens the steps sheet (US-049). Given the holder is the Familiar 2.0 panel and SPK-50 passed (DEC-147), then there is no
+  vendor's chat panel in Visual Studio Code, which forks a session, then it stays read-only until US-221 closes that
+  tab (DEC-184); where it cannot, "How to continue here" opens the steps sheet (US-049). Given the holder is the Familiar 2.0 panel and SPK-50 passed (DEC-147), then there is no
   read-only state: the phone attaches live, a muted system row says "Also open in Visual Studio Code", and text typed at
   the other client shows the "typed elsewhere" notice (I: 3 clients, 20 sends rotating, each lands once, 0 forks).
 - US-159.3 Given a holder whose heartbeat is older than 10 min (PP-24), then Continue here is enabled after the
@@ -2836,8 +2835,8 @@ As the owner, I want the context ring to appear once the window is filling, so t
 things I use all the time.
 - US-161.1 Given the setting "Show context use from" (0 to 90 %, default 0 % = at every level, DEC-167; PP-22), then the ring is hidden
   below the value and shown at or above it (U: 49 % and 50 % at 50; 0 % at 0).
-- US-161.2 Given a tap on the ring, then SC-88 shows the figure line and "Compact conversation", disabled with its reason
-  while the session works or is read-only. The ring colours stay as in US-145.1. The command menu's "Compact
+- US-161.2 Given a tap on the ring, then SC-88 shows the figure line and "Compact conversation", off with its reason
+  when the session is read-only or unreachable and held while it works (US-218). The ring colours stay as in US-145.1. The command menu's "Compact
   conversation" row stays available at every level (C).
 - CAC: A11Y.
 
@@ -2867,7 +2866,7 @@ Out of scope: "Always allow…" (US-119, Later); number keys and Esc as decision
 ### US-164 Show how long the prompt cache stays warm
 M2 | S | VS Code parity G-11 (P2-080), DEC-146 | — | US-027, TE-184, TE-186, SPK-51 (passed 2026-12-22) | U, C
 As the owner, I want to see how many minutes my next message is still cheap and fast, so that I know when waiting costs me.
-Out of scope: changing the cache lifetime. The shared, measured definition is DEC-146.
+Out of scope: choosing the cache lifetime (US-219, DEC-185). The shared, measured definition is DEC-146.
 - US-164.1 Given an idle session, then a clock in the composer footer shows the minutes left, such as "4m", named "Prompt
   cache: 4 minutes left". The elapsed-time clock that used the same slot is removed (elapsed time stays in the working
   line) (C).
@@ -3256,7 +3255,7 @@ M2 | S | VS Code parity H-11 (R-32), DEC-158, P7 | — | US-020, US-027, US-151 
 As the owner, I want to select text in the conversation and copy it, quote it or ask about it, so that I do not retype what I am looking at.
 Out of scope: selection in the message box (the system menu keeps it); selecting across several messages into one quote.
 - US-186.1 Given text selected inside the transcript, then a floating menu next to it shows **Copy**, **Quote** and **Ask about this**, each at least 44 dp tall; with no selection, or a selection in the message box, no menu shows (C, TN).
-- US-186.2 Given Copy, then the selection is copied as plain text with the toast "Copied"; given Quote, then it is inserted as `> line` per line and a blank line at the caret and the box takes focus (US-027); given
+- US-186.2 Given Copy, then the selection is copied as plain text with the toast "Copied"; given Quote, then it is inserted as `> line` per line at the caret, the caret on the next line, and the box takes focus (US-027); given
   **Ask about this**, then the side question (US-151) opens with its input starting "About “<selection>”: " and the caret at its end, so the user types the question; nothing is asked until Ask is pressed (C, U).
 - US-186.3 Given a block that arrives while a selection stands, then the selection survives and the menu follows it (C). Given US-151.6 (side questions unavailable), then **Ask about this** is hidden (TN).
 - CAC: A11Y, ADAPTIVE, TEXT.
@@ -3397,7 +3396,7 @@ Out of scope: switching branches; tags that act on a tap (reveal the folder, cop
   tag shows and nothing reads "null" (TN).
 - US-196.3 Given too little width, then the pull request goes first, then "wtree", then the branch keeps its glyph; the folder is cut and the diff stays; the
   bar stays 48 dp (C at 320 and 360 dp).
-- US-196.4 Given the header of familiar-vscode, then the app bar keeps Terminal, Files and ⋮ only, ⋮ holds Decisions, Bookmarks, Approval history and New
+- US-196.4 Given the header of familiar-vscode, then the app bar keeps Terminal, Files and ⋮, and from 600 dp Chat history (US-214.1), ⋮ holds Decisions, Bookmarks, Approval history and New
   session here, and no context figure shows in the header (C).
 - US-196.5 Given text at 200 %, then the line is hidden, Details lists Worktree, Branch and Pull request, and the Changes row carries the counts (C).
 - CAC: A11Y, ADAPTIVE, TEXT.
@@ -3541,6 +3540,114 @@ Out of scope: stopping an agent from a card.
 - US-209.3 Given the Agents panel, then each row is one line (state mark, name, time) with the state word in its accessible name, done agents fold behind "<n> done", and a background task carries a shell icon instead of the word (C).
 - US-209.4 Given running agents and background tasks, then the composer chip counts both and the header says "<a> agents, <r> running, <k> background task(s)"; stopped and finished tasks are not counted (U, C).
 - CAC: A11Y, COMPACT.
+
+### US-214 Search the messages of this chat and jump to one
+M2 | M | VS Code parity F-087, F-100, DEC-188 | — | US-020, US-023, TE-213 | U, C
+As the owner, I want a history of this chat that I can search, so that I find what was asked or answered without scrolling.
+Out of scope: searching other sessions (US-104).
+- US-214.1 Given a chat, then **Chat history** is the first chat item of the ⋮ and, from 600 dp, a button of the app bar; it opens a sheet titled "Chat history" with "Search this chat" (C).
+- US-214.2 Given an empty query, then my messages show newest first with their time (HH:mm today, else the age) and a picture mark; given words, then messages of both sides that hold every word show, ignoring case and accents, each with "You" or "AI" and the words marked; thoughts, tool input and output and compaction summaries are never searched (U: true and false matches, Unicode, empty query).
+- US-214.3 Given a row, then the sheet closes, the chat draws and scrolls to the message, also one far up, tints it for 1.5 s (a still tint) and gives it the focus (C).
+- US-214.4 Given 120 matches, then they come in pages of 50 with "Show more" and no cap (U: limit - 1, limit, limit + 1).
+- US-214.5 Given no match, no message, a read in progress or no connection, then it says "No matches.", "No messages yet.", "Loading..." or "Needs a connection to <computer>." (C).
+- CAC: A11Y, COMPACT.
+
+### US-215 Bring back a message I sent
+M2 | S | VS Code parity F-089, DEC-188 | — | US-214, US-027 | U, C
+As the owner, I want my earlier messages back in the box, so that I can send one again or change it without typing it anew.
+Out of scope: recalling attachments of a sent message.
+- US-215.1 Given a hardware keyboard, then Up on the first drawn line or an empty box walks my messages newest first, a message sent twice in a row once, and Down on the last line walks back and past the newest gives the draft back; with a modifier, during composition, on a later line or without a keyboard the arrows are the box's own (U, C: TP and TN).
+- US-215.2 Given touch, then "Previous prompts" in "+" and a long press on the empty box open the same list; a tap puts the text in the box, after a draft when there is one, and never sends (C).
+- US-215.3 Given a recalled text, then the stored draft is unchanged until I type; text the app adds goes into the draft; sending or queueing the recalled text drops the draft, as familiar-vscode does (U, C).
+- CAC: A11Y.
+
+### US-216 Use one session menu and manage its directories
+M2 | M | VS Code parity F-090, F-101, F-102, F-119, DEC-182 | — | US-015, US-099, US-152 | U, C
+As the owner, I want the same session menu and words in both products, so that I find an action without opening a second menu.
+Out of scope: removing a directory from the phone.
+- US-216.1 Given the chat ⋮ or a row's long press, then the session's actions are one flat list labelled "Open in Terminal", "Rename session...", "Change directory...", "Add directory...", "Manage directory...", "Compact conversation", "Restart", "Dismiss background...", "Copy title", "Copy session ID", "Copy directory", "Delete session..." in that order, the phone's own actions between, destructive ones last in red; "Dismiss background..." keeps the 60 s Restore (D-09) (C).
+- US-216.2 Given **Manage directory**, then "Primary", "Added in this session" and "From settings" show and follow changes, with "To remove a directory, run /permissions in the terminal." and **Open Terminal** (C).
+- US-216.3 Given a session that is not running or is open elsewhere, then "Add directory..." is off with the reason; given a directory name with a control or invisible character, then it is refused (U: true and false positives and negatives).
+- CAC: A11Y, COMPACT.
+
+### US-217 Read a chat in Focus view and see when I wrote
+M2 | S | VS Code parity F-112, F-114, DEC-183 | — | US-022 | C
+As the owner, I want tool calls folded and not gone, so that I can read the conversation and still open what was done.
+Out of scope: a separate setting per tool.
+- US-217.1 Given Focus view on (hint "Collapse tool calls"), then tool groups, diffs and thoughts are one-line headers, closed, also while running, and a tap opens one; given it is turned off, then the view is as before (C).
+- US-217.2 Given my message, then its time stands above the bubble and what happened to it below (C).
+- CAC: A11Y.
+
+### US-218 Compact without waiting and see that it happened
+M2 | M | VS Code parity F-084, F-085, F-086, DEC-186 | — | US-145, US-194, TE-178 | U, C, I
+As the owner, I want to ask for compaction at any moment and see where it happened, so that a long chat never stops me.
+Out of scope: compacting and sending again by itself after "Prompt is too long" (an owner question, DEC-45).
+- US-218.1 Given a turn that runs or a card that waits, then "Compact now" says "Compacts when this turn ends.", is held once as a queued item that can only be removed, and runs when the turn ends without a `/compact` bubble (U, C).
+- US-218.2 Given a compaction, then the divider reads "Compacted · <pct>% of <window> context · <HH:mm>", "Auto-compacted" when the CLI did it, with the tokens and the summary under it; a record without the numbers says what it has and never "null" (U).
+- US-218.3 Given the error "Prompt is too long", then its row offers "Compact now"; another error does not (C: TP and TN).
+- US-218.4 Given a read-only or unreachable session, then nothing is sent and the reason is shown (U).
+- CAC: A11Y, HUMAN.
+
+### US-219 Choose how long the prompt cache lives
+M2 | M | VS Code parity F-046, DEC-185 | SR-21 | US-164, TE-214 | U, C, I, S
+As the owner, I want to switch between a five minute and a one hour cache from the clock, so that a pause does not cost me the cache.
+Out of scope: the lifetime of sub-agents (`subagentPromptCacheTtl`).
+- US-219.1 Given a tap on the cache clock, then a popover "Cache lifetime" shows "5 min | 1 hour" with the current one marked and "Applies from the next request, in every session on <computer>." (C).
+- US-219.2 Given a choice, then `promptCacheTtl` is written to the user settings of the computer by the writer of TE-214 (CLI 2.1.242 or later), with "Saving...", "Saved" or "Could not save."; every other setting keeps its value (I: fake host; U: limit cases of the file).
+- US-219.3 Given no connection, a CLI before 2.1.242 or an environment variable that sets the lifetime, then the choices are off and say why (U).
+- CAC: A11Y, HOST.
+
+### US-220 See one quiet state while a chat loads or starts
+M2 | M | VS Code parity F-091, F-107, F-109 | — | US-030, US-194 | U, C
+As the owner, I want a chat that is not there yet to say so calmly and to take my messages, so that I do not wait or type twice.
+Out of scope: progress in percent.
+- US-220.1 Given a load under 150 ms, then nothing shows; longer, then one 2 dp bar and "Loading this session...", after 10 s also "This is taking longer than usual." (U: 149 ms and 150 ms).
+- US-220.2 Given a new session that is starting, then "Starting the session..." shows, a message I send is held and sent once (C).
+- US-220.3 Given a failed start, then "Could not start the session." with **Retry** shows, typed text and held messages stay, and Retry sends each once (C, E).
+- CAC: A11Y, STATES.
+
+### US-221 Take over a chat that is open in Visual Studio Code
+M2 | M | VS Code parity F-108, DEC-184 | SR-20 | US-159, SPK-58 | C, I, E
+As the owner, I want **Continue here** to close the tab on the computer for me, so that I do not have to walk to it.
+Out of scope: closing a terminal attach or a panel of another window.
+- US-221.1 Given SPK-58 passed and a session held by a panel of this computer's Visual Studio Code, then **Continue here** asks "Continue here? The tab on <computer> closes." (and says that a running turn stops), and only a confirmation closes it and makes the chat writable; nothing is sent by it, and queued messages stay held until "Send now" (C, I: 0 forks).
+- US-221.2 Given the tab cannot be closed (another window, a terminal attach, no connection, or SPK-58 failed), then the how-to sheet of US-049 shows and nothing changes (C: TN).
+- CAC: A11Y, HUMAN.
+
+### US-222 Read a reply while it is written
+M2 | M | VS Code parity F-130, DEC-187 | — | US-023, TE-215, SPK-59 | U, C, I
+As the owner, I want the reply to appear line by line, so that I can stop a wrong turn early.
+Out of scope: formatting a line before the reply is complete.
+- US-222.1 Given "Show replies as they are written" on (default), then a reply appears line by line and the final message replaces it; the turn is over only then (C).
+- US-222.2 Given the setting off, then the reply appears when it is complete (C: TN).
+- US-222.3 Given Stop, then the lines already there stay; a reply of 20,000 lines is drawn in at most 40 steps (U: linear).
+- CAC: A11Y.
+
+### US-223 See in the open chat what was done elsewhere
+M2 | S | VS Code parity F-150, F-151 | — | US-097, US-098, US-191 | U, C
+As the owner, I want a delete or another action from any place to reach the open chat, so that I never write into something that is gone.
+Out of scope: undoing a delete from the chat.
+- US-223.1 Given held messages, then the delete question says "<n> queued messages will be discarded."; a deleted or dismissed session drops them (C, U: 0, 1, 2).
+- US-223.2 Given a session deleted or dismissed from anywhere, then its chat says it no longer exists, its pane and the screens that name it close (never the app lock or a prompt that cannot be dismissed); a restore opens the chat again (C: TP and TN).
+- US-223.3 Given no custom group, then loose sessions are not headed "Ungrouped" (U).
+- US-223.4 Given a job listed as working with no state and nothing busy, then it reads "Idle" wherever its icon is idle (U: conformance `stateOf`).
+- CAC: A11Y.
+
+### US-224 Trust that a queued message is sent once
+M2 | S | VS Code parity F-095, F-098 | — | US-194, TE-201 | U, I
+As the owner, I want what I queued to survive and to arrive once, so that nothing is lost or said twice.
+Out of scope: ordering across two phones.
+- US-224.1 Given one transcript record that joins several held messages, then each of them is marked delivered (U: shared cases).
+- US-224.2 Given held messages of a new session, then they survive its getting an id; given a compaction that fails, then the queue is released in order; given the app restarts, then each held message is sent at most once (U, I).
+- CAC: HOST.
+
+### US-225 Stop, move and read without being tricked or stuck
+M2 | S | VS Code parity F-119, F-125 | SR-19 | US-099, TE-176, TE-201 | U, I
+As the owner, I want stop and move to see everything that still runs and long text never to freeze the app, so that I act on the truth.
+Out of scope: stopping one sub-agent.
+- US-225.1 Given a background command started by a sub-agent, then Stop and Change directory see it and say so before they act (I: fake host; TP and TN).
+- US-225.2 Given a hostile reply or record of 200,000 characters, then reading it on the computer and on the phone takes time linear in its length (U: the budgets of 02-architecture §12).
+- CAC: HOST.
 
 ## E-24 Prompt attachments (M3)
 
@@ -3861,17 +3968,17 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
-| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 52 (US-155-194, 196-201, 204-209) | | | 52 |
+| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 64 (US-155-194, 196-201, 204-209, 214-225) | | | 64 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 20 (US-103-117, 154, 202, 203, 212, 213) | | 20 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **83** | **101** | **20** | **9** | **213** |
+| **Total** | **83** | **113** | **20** | **9** | **225** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 83 stories = 22 S, 44 M, 17 L ≈ 91.05 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, and US-211, its switch, 2026-12-23);
-- M2, 101 stories = 37 S, 60 M, 4 L ≈ 83.8 d mid (recounted from `tools/sizes.py` on 2026-12-23; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 113 stories = 42 S, 67 M, 4 L ≈ 92.8 d mid (recounted from `tools/sizes.py` on 2026-12-23; US-214..US-225 added with parity batches B4 and B6; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
   requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167) and US-198..US-201 and US-204 from parity batch B3 (2026-12-23, DEC-168..DEC-173), sizes not yet verified by the tech lead, IS-06);
 - M3, 20 stories = 3 S, 14 M, 3 L ≈ 21.95 d mid (US-154 added 2026-12-22; US-202 and US-203, and US-212 and US-213 with US-108 grown from S to M for problem reports, on 2026-12-23).

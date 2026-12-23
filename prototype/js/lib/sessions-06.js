@@ -92,15 +92,15 @@
     const ids = sessions.map((s) => s.id);
     const batch = (action) => () => L.actions.runBatch(action, ids, { section: p.section });
     const removal = p.section === 'archived'
-      ? archived.length && { label: 'Remove all from Archived', icon: 'remove', onClick: batch('remove') }
-      : active.length && { label: 'Remove all from Background', icon: 'remove', onClick: batch('remove') };
+      ? archived.length && { label: 'Dismiss all archived…', icon: 'remove', onClick: batch('remove') }
+      : active.length && { label: 'Dismiss all background…', icon: 'remove', onClick: batch('remove') };
     const connected = [
       p.section === 'working' && { label: 'Open agent view in Terminal', icon: 'terminal', onClick: () => Fam.router.push('SC-16', agentViewParams(p)) },
       running.length && { label: 'Stop all sessions', icon: 'debug-stop', onClick: batch('stop') },
       active.length && { label: 'Archive all sessions', icon: 'archive', onClick: batch('archive') },
       archived.length && { label: 'Unarchive all sessions', icon: 'inbox', onClick: batch('unarchive') },
       elsewhere.length && { label: 'Move all to current project', icon: 'move', onClick: batch('moveHere') },
-      (active.length || archived.length) && { label: 'Move all to folder…', icon: 'folder', onClick: batch('moveToFolder') },
+      (active.length || archived.length) && { label: 'Change directory of all…', icon: 'folder', onClick: batch('moveToFolder') },
       removal,
       running.length && { label: 'Kill all sessions…', icon: 'circle-slash', danger: true, onClick: batch('kill') },
       deletable.length && { label: 'Delete all sessions…', icon: 'trash', danger: true, onClick: batch('delete') },

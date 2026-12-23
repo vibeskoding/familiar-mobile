@@ -10,9 +10,9 @@
 
   const MODES = {
     pick: { title: 'Choose a folder', button: 'Use this folder' },
-    move: { title: 'Move to folder', button: 'Move here' },
+    move: { title: 'Change directory', button: 'Move here' },
     current: { title: 'Choose current project', button: 'Use as current project' },
-    add: { title: 'Add a folder to this session', button: 'Add folder' },
+    add: { title: 'Add a directory to this session', button: 'Add directory' },
   };
   const ADD_NOTE = 'For this session only. Nothing is saved to settings.';
   const ADDING_TEXT = 'Adding\u2026';

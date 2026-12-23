@@ -200,7 +200,19 @@
   "US-208": {"title":"Act on decisions with one tap and find them","ms":"M2"},
   "US-209": {"title":"See who asks, answer in the chat by default, and read agents at a glance","ms":"M2"},
   "US-210": {"title":"Record problems on the phone","ms":"M1"},
-  "US-211": {"title":"Turn problem reports off","ms":"M3"},
+  "US-211": {"title":"Turn problem reports off","ms":"M1"},
   "US-212": {"title":"Preview a redacted report","ms":"M3"},
-  "US-213": {"title":"Attach diagnostics and screenshots","ms":"M3"}
+  "US-213": {"title":"Attach diagnostics and screenshots","ms":"M3"},
+  "US-214": {"title":"Search the messages of this chat and jump to one","ms":"M2"},
+  "US-215": {"title":"Bring back a message I sent","ms":"M2"},
+  "US-216": {"title":"Use one session menu and manage its directories","ms":"M2"},
+  "US-217": {"title":"Read a chat in Focus view and see when I wrote","ms":"M2"},
+  "US-218": {"title":"Compact without waiting and see that it happened","ms":"M2"},
+  "US-219": {"title":"Choose how long the prompt cache lives","ms":"M2"},
+  "US-220": {"title":"See one quiet state while a chat loads or starts","ms":"M2"},
+  "US-221": {"title":"Take over a chat that is open in Visual Studio Code","ms":"M2"},
+  "US-222": {"title":"Read a reply while it is written","ms":"M2"},
+  "US-223": {"title":"See in the open chat what was done elsewhere","ms":"M2"},
+  "US-224": {"title":"Trust that a queued message is sent once","ms":"M2"},
+  "US-225": {"title":"Stop, move and read without being tricked or stuck","ms":"M2"}
 }

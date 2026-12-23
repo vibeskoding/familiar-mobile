@@ -18,7 +18,7 @@
     const connected = new Set((Fam.store.get('computers') || []).filter((c) => c.status === 'connected').map((c) => c.id));
     const states = (Fam.store.get('sessions') || [])
       .filter((s) => connected.has(s.computerId) && s.kind === 'background')
-      .map((s) => Fam.model.stateOf(s));
+      .map((s) => Fam.model.shownStateOf(s));
     return {
       computers: connected.size,
       working: states.filter((s) => s === 'working').length,

@@ -36,7 +36,7 @@ module.exports = [
     ['assert', 'no skeleton at 0 ms', (Fam, a, X) => !document.querySelector('.fam-skeleton') || 'skeleton shown at once'],
     ['adv', 400], ['assert', 'skeleton rendered after 300 ms (it is aria-hidden by design)', (Fam, a, X) => Array.from(document.querySelectorAll('.fam-skeleton')).some((e) => e.getBoundingClientRect().height > 0) || 'no skeleton']]),
   C('S-019-1', A, 'Long-press a row: Copy title, folder, id; confirmation shown', ['US-019'], ['SC-19', 'SC-75'], 'N', [
-    INBOX, ['longpress', 'row:Fix flaky login test'], ['see', 'Copy title'], ['see', 'Copy folder'], ['see', 'Copy session id'], ['tap', 'Copy title'], ['see', 'Copied']]),
+    INBOX, ['longpress', 'row:Fix flaky login test'], ['see', 'Copy title'], ['see', 'Copy directory'], ['see', 'Copy session ID'], ['tap', 'Copy title'], ['see', 'Copied']]),
   // ---- R1 information architecture
   C('R1-001', A, 'No Inbox, Background, Archived tabs and no bottom navigation bar', ['US-017'], ['SC-09'], 'CORE', [
     INBOX, ['assert', 'no segmented control with Background or Archived', (Fam, a, X) => !Array.from(document.querySelectorAll('[role=radio],[role=tab]')).some((e) => X.isVisible(e) && /^(background|archived)$/i.test((e.innerText || e.getAttribute('aria-label') || '').trim())) || 'segmented tab found'],
@@ -59,7 +59,7 @@ module.exports = [
     INBOX, ['assert', 'Archived is collapsed (aria-expanded=false)', (Fam, a, X) => { const t = Array.from(document.querySelectorAll('.fam-sb__toggle')).find((e) => /^archived/i.test(e.innerText.trim())); return (!!t && t.getAttribute('aria-expanded') === 'false') || 'not collapsed'; }],
     ['tap', 'Archived'], ['see', 'Logo experiments'], ['see', 'Old spike: GraphQL'],
     ['assert', 'Archived is expanded', (Fam, a, X) => { const t = Array.from(document.querySelectorAll('.fam-sb__toggle')).find((e) => /^archived/i.test(e.innerText.trim())); return (!!t && t.getAttribute('aria-expanded') === 'true') || 'not expanded'; }],
-    ['tap', 'More actions for Archived'], V('Unarchive all sessions'), V('Remove all from Archived'), V('Delete all sessions')]),
+    ['tap', 'More actions for Archived'], V('Unarchive all sessions'), V('Dismiss all archived'), V('Delete all sessions')]),
   C('R1-007', A, 'Old routes map to the new home: background, archived, projects, search', ['US-096', 'US-094', 'US-044', 'US-095'], ['SC-49', 'SC-50', 'SC-10', 'SC-51'], 'P', [
     ['go', '#/background'], ['see', 'Fix flaky login test'], ['notsee', 'Sketch onboarding copy'],
     ['go', '#/archived'], ['see', 'Logo experiments'],
@@ -92,6 +92,6 @@ module.exports = [
     INBOX, ['tap', 'row:Fix flaky login test'], F('Message'), ['see', 'Needs you', { when: 'wide,!tabletop' }], ['notsee', 'Migrate invoices table', { when: 'narrow' }]]),
   C('S-100-1', A, 'Group by Project lists a header per computer when several computers exist', ['US-100'], ['SC-09'], 'N', [
     INBOX, ...VIEW, ['tap', '=Project'], ['see', 'Ledger ETL'], ['see', 'Harbor config'], ['see', 'Tide UI']]),
-  C('S-cmd-isDisabled', A, 'Remove from Background is disabled for a working session', ['US-097'], ['SC-19'], 'P', [
-    INBOX, ['longpress', 'row:Fix flaky login test'], isDisabled('Remove from Background'), ['see', 'Stop it first']]),
+  C('S-cmd-isDisabled', A, 'Dismiss background is disabled for a working session', ['US-097'], ['SC-19'], 'P', [
+    INBOX, ['longpress', 'row:Fix flaky login test'], isDisabled('Dismiss background'), ['see', 'Stop it first']]),
 ];

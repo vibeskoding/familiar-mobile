@@ -78,8 +78,8 @@ module.exports = [
   C('X-T2b', A, 'T2 Context ring thresholds: 88 % is warning-coloured, 96 % is error-coloured', ['US-023', 'US-145'], ['SC-88'], 'P', [
     ['go', '#/session/{Workspace-wide lint}/chat'], ['assert', 'ring for 88 % exists', (Fam) => !!Array.from(document.querySelectorAll('#fam-app [aria-label]')).find((x) => /context\s*88/i.test(x.getAttribute('aria-label'))) || 'missing'],
     ['go', '#/session/{Add rate limiter}/chat'], ['assert', 'ring for 96 % exists', (Fam) => !!Array.from(document.querySelectorAll('#fam-app [aria-label]')).find((x) => /context\s*96/i.test(x.getAttribute('aria-label'))) || 'missing']]),
-  C('X-T3', A, 'T3 Compacting (idle session; disabled while working): working line verb, then a divider "Conversation compacted · a → b tokens", ring drops', ['US-024', 'US-023', 'US-145'], ['SC-88', 'SC-15'], 'N', [
-    ['go', '#/session/{Update README badges}/chat'], ['tap', 'Context 31'], ['tap', 'Compact now'], ['see', 'Compacting conversation'], ['adv', 8000], ['scrollto', 'Conversation compacted', 'down'], ['see', '→'],
+  C('X-T3', A, 'T3 Compacting (idle session): working line verb, then a divider "Compacted · N% of 1M context · HH:MM" with the tokens under it, ring drops', ['US-024', 'US-023', 'US-145'], ['SC-88', 'SC-15'], 'N', [
+    ['go', '#/session/{Update README badges}/chat'], ['tap', 'Context 31'], ['tap', 'Compact now'], ['see', 'Compacting conversation'], ['adv', 8000], ['scrollto', '/Compacted . \\d+% of 1M context/', 'down'], ['tap', '/Compacted . \\d+%/'], ['see', '→'],
     ['assert', 'the ring now reads a lower share', (Fam) => { const e = Array.from(document.querySelectorAll('#fam-app [aria-label]')).find((x) => /context\s*\d+\s*% used/i.test(x.getAttribute('aria-label'))); const n = e && Number(/(\d+)\s*%/.exec(e.getAttribute('aria-label'))[1]); return (n !== null && n < 31) || 'ring ' + (e && e.getAttribute('aria-label')); }]]),
   C('X-T4', A, 'T4 Composer footer: all items visible from 600 dp; below that a vertical menu inside the toolbar lists the overflow', ['US-027'], ['SC-15'], 'CORE', [
     ['go', '#/session/{Fix flaky login test}/chat'],

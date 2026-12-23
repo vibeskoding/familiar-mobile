@@ -5,6 +5,10 @@
  * There is no read-only banner (Addendum O): the composer slot shows one line instead (chat-02 setReadOnlyReason).
  *
  *   readOnly.kindOf(session)                 -> null | 'vscode' | 'terminal'
+ *   readOnly.continueHere(sessionId, howTo)  "Continue here" (familiar-vscode F-108): a session held by the Visual Studio Code panel of a
+ *                                             connected computer is taken over after "Continue here?"; the tab there closes and nothing is
+ *                                             sent: queued messages stay held until "Send now". Where it cannot be (a terminal attach,
+ *                                             another window, no connection) `howTo()` shows the steps instead.
  *   readOnly.reasonFor(kind, session)        -> composer line text, e.g. "Read-only \u00b7 attached in Terminal on Build box"
  *   readOnly.watch(ctx, sessionId)           -> watcher {kind(), onChange(fn(kind, prevKind))}; store-driven, disposed with ctx
  *   readOnly.banner(ctx, watcher, {sessionId}) -> Node: the one-line notice "Now running in the background" shown for
@@ -42,6 +46,28 @@
     if (!session) return null;
     if (session.inPanel || session.inOtherWindow) return KIND_VSCODE;
     return session.attachedElsewhere ? KIND_TERMINAL : null;
+  }
+
+  const canTakeOver = (session) => Boolean(session) && session.inPanel === true && Fam.lib.system.connectionInfo(session.computerId).writable;
+
+  function continueHere(sessionId, howTo) {
+    const session = sessionOf(sessionId);
+    if (!canTakeOver(session)) { howTo(); return; }
+    const running = session.status === 'busy';
+    const queued = (Fam.store.get('ui.queue.' + sessionId) || []).length > 0;
+    Fam.ui.confirm({
+      title: 'Continue here?', confirmLabel: 'Continue here',
+      text: 'The tab on ' + computerNameOf(session) + ' closes.' + (running ? ' A turn is running there; it stops.' : '')
+        + (queued ? ' Queued messages stay held until you send them.' : ''),
+    }).then((ok) => {
+      const live = sessionOf(sessionId);
+      if (!ok) return;
+      if (!canTakeOver(live)) { howTo(); return; } // it changed while the question was open
+      Fam.store.batch(() => { // held first: the session turning writable must not send anything
+        Fam.lib.chat.turns.keepHeld(sessionId);
+        Fam.store.patchById('sessions', sessionId, { inPanel: false, kind: 'background', state: 'done', status: 'idle', hasProcess: true, stoppedWhileWorking: running });
+      });
+    });
   }
 
   function watch(ctx, sessionId) {
@@ -104,6 +130,7 @@
   }
 
   Fam.lib.chat.readOnly = {
+    continueHere,
     resumedBanner,
     NOTICE_MS,
     kindOf,

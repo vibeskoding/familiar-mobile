@@ -84,3 +84,5 @@
 .fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] > .fam-dock > .sc15-composer { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
 .fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] .sc15-composer > .chat02 { flex: 1 1 auto; min-height: 0; }
 .fam-app:not([data-posture="tabletop"]) [data-screen="SC-15"] .chat02-box { flex: none; }
+/* A message reached from Chat history: a still tint for 1.5 s. */
+[data-screen="SC-15"] .fam-tx-item.sc15-hit { background: color-mix(in srgb, var(--fam-accent) 14%, transparent); border-radius: var(--fam-radius-sm); }

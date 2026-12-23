@@ -27,8 +27,9 @@
    * runAction(actionId, id, {section?}) -> Promise<result>  one session; confirms and hand-offs included.
    * runBatch(actionId, ids, {section?}) -> Promise<{ok, done:[id], skipped:[{id, reason, code}], text, cancelled?}>
    *     text is the snackbar copy, e.g. "Archived 3 sessions · skipped 1 that is working".
-   * ACTION: stable action ids (open attach logs moveHere moveToFolder rename moveToGroup ungroup archive
-   *     unarchive stop kill restart end remove delete copyTitle copyFolder copyId).
+   * ACTION: stable action ids (open attach logs moveHere moveToFolder addDirectory manageDirectory compact rename moveToGroup ungroup archive
+   *     unarchive stop kill restart end remove delete copyTitle copyFolder copyId). Labels are those of familiar-vscode's session menu.
+   *     A deleted or removed session loses its held messages.
    *
    * ---- Mutations (store only, no UI) ---------------------------------------------------------------------
    * archive(id) unarchive(id)       store.archived[id] is the truth, session.archivedAt mirrors it; unarchive marks
@@ -57,6 +58,7 @@
    * SC-78 {sessionId}   SC-58 {mode:'kill'|'end'|'kill-all', sessionIds:'a,b'} (closes true on confirm)
    * SC-12 push {mode:'move', computerId, sessionIds:'a,b'}   SC-20 {sessionIds:'a,b', targetPath, computerId}
    * SC-56 {sessionIds:'a,b'}   SC-55 (no params: pending removals list)   router: SC-15 (open), SC-16 (Open in Terminal), SC-60 (recent output)
+   * SC-12 push {mode:'add', sessionId, computerId, path}   SC-106 {sessionId}
    */
   const S = (Fam.lib.sessions = Fam.lib.sessions || {});
   const A = {};
@@ -78,14 +80,15 @@
     RENAME: 'rename', MOVE_TO_GROUP: 'moveToGroup', UNGROUP: 'ungroup', ARCHIVE: 'archive', UNARCHIVE: 'unarchive',
     STOP: 'stop', KILL: 'kill', RESTART: 'restart', END: 'end', REMOVE: 'remove', DELETE: 'delete',
     COPY_TITLE: 'copyTitle', COPY_FOLDER: 'copyFolder', COPY_ID: 'copyId', DETAILS: 'details',
+    ADD_DIR: 'addDirectory', MANAGE_DIR: 'manageDirectory', COMPACT: 'compact',
   });
-  // Menu order and dividers (owner brief I3): frequent first, other items next, copy, then destructive items in
-  // danger colour behind a separator. Details is a separate list in SC-19.
+  // Menu order and dividers: the items of familiar-vscode's session menu in its order, then the phone's own, copy, and the
+  // destructive items in danger colour last (ui.menu moves them there). One flat list, no submenu.
   const MENU_GROUPS = Object.freeze([
-    [ACTION.OPEN, ACTION.RENAME, ACTION.ARCHIVE, ACTION.UNARCHIVE, ACTION.STOP],
-    [ACTION.ATTACH, ACTION.LOGS, ACTION.MOVE_HERE, ACTION.MOVE_TO_FOLDER, ACTION.MOVE_TO_GROUP, ACTION.UNGROUP, ACTION.RESTART],
-    [ACTION.COPY_TITLE, ACTION.COPY_FOLDER, ACTION.COPY_ID, ACTION.DETAILS],
-    [ACTION.KILL, ACTION.END, ACTION.REMOVE, ACTION.DELETE],
+    [ACTION.OPEN, ACTION.ATTACH, ACTION.RENAME, ACTION.MOVE_HERE, ACTION.MOVE_TO_FOLDER, ACTION.ADD_DIR, ACTION.MANAGE_DIR, ACTION.COMPACT, ACTION.RESTART, ACTION.REMOVE],
+    [ACTION.LOGS, ACTION.MOVE_TO_GROUP, ACTION.UNGROUP, ACTION.ARCHIVE, ACTION.UNARCHIVE, ACTION.STOP],
+    [ACTION.COPY_TITLE, ACTION.COPY_ID, ACTION.COPY_FOLDER, ACTION.DETAILS],
+    [ACTION.KILL, ACTION.END, ACTION.DELETE],
   ]);
   const BATCH_MENU = Object.freeze([ACTION.STOP, ACTION.KILL, ACTION.ARCHIVE, ACTION.UNARCHIVE, ACTION.REMOVE, ACTION.MOVE_HERE, ACTION.MOVE_TO_FOLDER, ACTION.DELETE]);
   const BATCHABLE = new Set(BATCH_MENU);
@@ -151,6 +154,7 @@
       running: bg && S.isRunningJob(s),
       live: !panel && s.kind === 'background' && S.isRunningJob(s),
       working: Fam.model.stateOf(s) === 'working',
+      process: Fam.model.hasProcess(s),
       attached: Boolean(s.attachedElsewhere),
       worktree: Boolean(s.worktree),
       offline: Boolean(env.offline && env.computer),
@@ -162,14 +166,17 @@
     };
   }
 
-  function moveBlock(f) {
-    if (f.panel) return { code: CODE.PANEL, reason: MSG.panel };
-    if (f.attached) return { code: CODE.ATTACHED, reason: MSG.attached };
-    if (f.working) return { code: CODE.WORKING, reason: MSG.working };
-    return null;
-  }
+  const moveBlock = (f) => heldElsewhere(f) || (f.working ? { code: CODE.WORKING, reason: MSG.working } : null);
 
   const canMove = (f) => f.bg || f.saved || f.panel || f.archived;
+  const isListed = (f) => f.bg || f.saved || f.panel;
+  // Another client holds the conversation: nothing may be written into it from here.
+  const heldElsewhere = (f) => (f.panel ? { code: CODE.PANEL, reason: MSG.panel } : (f.attached ? { code: CODE.ATTACHED, reason: MSG.attached } : null));
+  function addBlock(f) {
+    const held = heldElsewhere(f);
+    if (held) return { code: held.code, reason: S.folders.REASON.readonly };
+    return f.process ? null : { code: CODE.NOT_APPLICABLE, reason: S.folders.REASON.notLive };
+  }
   const inList = (f) => f.bg && !f.archived;
 
   // show: visible when true. block: null or {code, reason} (disabled). local: works without the computer.
@@ -178,25 +185,29 @@
     [ACTION.ATTACH]: { label: 'Open in Terminal', icon: 'terminal', show: (f) => f.bg || f.saved },
     [ACTION.LOGS]: { label: 'Show recent output', icon: 'output', local: true, show: (f) => f.bg },
     [ACTION.MOVE_HERE]: { label: 'Move to current project', icon: 'move', show: (f) => canMove(f) && !f.archived && f.relation !== 'inside', block: moveBlock },
-    [ACTION.MOVE_TO_FOLDER]: { label: 'Move to folder…', icon: 'move', show: canMove, block: moveBlock },
-    [ACTION.RENAME]: { label: 'Rename…', icon: 'rename', show: (f) => f.bg || f.saved || f.panel || f.archived },
+    [ACTION.MOVE_TO_FOLDER]: { label: 'Change directory…', icon: 'move', show: canMove, block: moveBlock },
+    [ACTION.ADD_DIR]: { label: 'Add directory…', icon: 'new-folder', show: isListed, block: addBlock },
+    [ACTION.MANAGE_DIR]: { label: 'Manage directory…', icon: 'folder-opened', local: true, show: isListed },
+    // While a turn runs or a card waits it is held and runs when the turn ends (turns.requestCompact).
+    [ACTION.COMPACT]: { label: 'Compact conversation', icon: 'fold', show: isListed, block: heldElsewhere },
+    [ACTION.RENAME]: { label: 'Rename session…', icon: 'rename', show: (f) => f.bg || f.saved || f.panel || f.archived },
     [ACTION.MOVE_TO_GROUP]: { label: 'Move to group…', icon: 'list-tree', local: true, show: inList },
     [ACTION.UNGROUP]: { label: 'Remove from group', icon: 'remove', local: true, show: (f) => inList(f) && f.grouped },
     [ACTION.ARCHIVE]: { label: 'Archive', icon: 'archive', local: true, show: inList },
     [ACTION.UNARCHIVE]: { label: 'Unarchive', icon: 'inbox', local: true, show: (f) => f.archived },
     [ACTION.STOP]: { label: 'Stop', icon: 'debug-stop', show: (f) => f.live },
     [ACTION.KILL]: { label: 'Kill…', icon: 'circle-slash', danger: true, show: (f) => f.live },
-    [ACTION.RESTART]: { label: 'Restart on current version', icon: 'debug-restart', show: (f) => f.running },
+    [ACTION.RESTART]: { label: 'Restart', icon: 'debug-restart', show: (f) => f.running },
     [ACTION.END]: { label: 'End session…', icon: 'stop-circle', danger: true, show: (f) => f.running },
     [ACTION.REMOVE]: {
-      label: 'Remove from Background', icon: 'close', danger: true, show: (f) => inList(f) || (f.batch && f.archived && f.job),
+      label: 'Dismiss background…', icon: 'close', show: (f) => inList(f) || (f.batch && f.archived && f.job),
       block: (f) => (f.working ? { code: CODE.WORKING, reason: MSG.removeWorking } : f.worktree ? { code: CODE.WORKTREE, reason: MSG.worktree } : null),
     },
-    [ACTION.DELETE]: { label: 'Delete permanently…', icon: 'trash', danger: true, show: (f) => f.bg || f.saved || f.archived },
+    [ACTION.DELETE]: { label: 'Delete session…', icon: 'trash', danger: true, show: (f) => f.bg || f.saved || f.archived },
     [ACTION.COPY_TITLE]: { label: 'Copy title', icon: 'copy', local: true, show: () => true },
-    [ACTION.COPY_FOLDER]: { label: 'Copy folder', icon: 'copy', local: true, show: () => true },
+    [ACTION.COPY_FOLDER]: { label: 'Copy directory', icon: 'copy', local: true, show: () => true },
     [ACTION.DETAILS]: { label: 'Details', icon: 'info', local: true, show: () => true },
-    [ACTION.COPY_ID]: { label: 'Copy session id', icon: 'copy', local: true, show: (f) => !f.archived },
+    [ACTION.COPY_ID]: { label: 'Copy session ID', icon: 'copy', local: true, show: (f) => !f.archived },
   });
   const ACTION_IDS = Object.freeze(Object.keys(RULES));
   const HIDDEN = Object.freeze({ visible: false, enabled: false, reason: '', code: '' });
@@ -431,9 +442,13 @@
     if (ids.length) showSnack(removalSnackbarSpec(ids));
   }
 
+  // Messages held for a session that is gone are never sent: the delete question said so.
+  const discardHeld = (id) => { if ((read('ui.queue.' + id) || []).length) Fam.store.set('ui.queue.' + id, []); };
+
   function finishRemoval(id) {
     removalTimers.delete(id);
     if (!find(id)) return;
+    discardHeld(id);
     Fam.store.removeById('sessions', id);
     Fam.bus.emit('sessions:session:removed', { sessionId: id });
     if (removalTimers.size) { syncRemovalSnackbar(); return; }
@@ -548,6 +563,7 @@
       deletedAt: now(), items: deletionPlan(id).length, manifest: 'ok', trashFolder: trashFolder(), session: g.s,
     };
     Fam.store.batch(() => {
+      discardHeld(id);
       Fam.store.removeById('sessions', id);
       Fam.store.append('trash', entry);
     });
@@ -619,6 +635,17 @@
     },
     [ACTION.MOVE_TO_FOLDER]: (ids) => Fam.router.push('SC-12', { mode: 'move', computerId: find(ids[0]).computerId, sessionIds: idsParam(ids) }),
     [ACTION.RENAME]: (ids) => openWith('SC-54', { mode: 'session', sessionId: ids[0] }),
+    [ACTION.ADD_DIR]: (ids) => {
+      const s = find(ids[0]);
+      Fam.router.push('SC-12', { mode: 'add', sessionId: s.id, computerId: s.computerId, path: s.cwd });
+    },
+    [ACTION.MANAGE_DIR]: (ids) => openWith('SC-106', { sessionId: ids[0] }),
+    [ACTION.COMPACT]: (ids) => {
+      const turns = Fam.lib.chat.turns;
+      const result = turns.requestCompact(ids[0]);
+      if (!result.ok) say(result.reason, { tone: 'warning' });
+      else if (result.queued) say(turns.COMPACT_LATER_TEXT);
+    },
     [ACTION.MOVE_TO_GROUP]: (ids) => openWith('SC-78', { sessionId: ids[0] }),
     [ACTION.DELETE]: (ids, plan) => openWith('SC-56', { sessionIds: idsParam(ids.concat(plan.skipped.map((x) => x.id).filter((id) => deleteHold(id)))) }),
     [ACTION.DETAILS]: (ids) => Fam.ui.dialog({ title: safeTitle(find(ids[0])), body: S.detailsList(find(ids[0])), actions: [{ label: 'Close', variant: 'text', autofocus: true }] }),

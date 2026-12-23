@@ -1,5 +1,5 @@
 /*
- * sessions-12: folders of a live session, "Add folder" (owner feedback 2026-12-22 #4; claimed in LIB-CLAIMS). Exposes Fam.lib.sessions.folders.
+ * sessions-12: the directories of a session, "Add directory" (owner feedback 2026-12-22 #4; claimed in LIB-CLAIMS). Exposes Fam.lib.sessions.folders.
  * Mirrors familiar-vscode 2.0's decided `familiar.addFolder` (planned): the app sends the CLI's `/add-dir <absolute path>` to the live PTY. A folder
  * outside the session's working folder makes the CLI ask "Add directory to workspace"; the app answers "Yes, for this session" and NEVER the
  * remember option, and never writes any settings: the folder lives only as long as the session.
@@ -8,7 +8,9 @@
  *                                       system records {kind: 'folder-added', path}; `all` = cwd first, deduplicated; `count` = added + extra (the "+N").
  *   folders.availability(sessionId)  -> {ok, reason}  not ok when the session is gone, read-only here (open in VS Code or attached elsewhere), not
  *                                       running on this phone's connection (no live process) or its computer is offline.
- *   folders.check(sessionId, path)   -> '' | reason   already part of the session, or the whole disk.
+ *   folders.check(sessionId, path)   -> '' | reason   already part of the session, the whole disk, or a name with invisible characters (F-119).
+ *   folders.kinds(sessionId)         -> {primary, added: [path], settings: [path]}  "Manage directory": the session's own folder; what was
+ *                                       added in it (kept by a move, or by /add-dir); permissions.additionalDirectories of its computer's settings.
  *   folders.state(sessionId)         -> {status: 'idle' | 'adding', path, prompt}   store `ui.addFolder.<sessionId>`
  *   folders.add(sessionId, path)     -> Promise<{ok: true, path, name} | {ok: false, reason}>  resolves after the (simulated) CLI round trip.
  *   folders.nameOf(path)             -> last path segment.
@@ -26,11 +28,12 @@
   const REASON = Object.freeze({
     gone: 'This session no longer exists.',
     readonly: 'Read-only here: this session is open elsewhere. Continue it here first.',
-    notLive: 'Continue the session first: adding a folder needs the running session.',
+    notLive: 'Continue the session first: adding a directory needs the running session.',
+    hidden: 'This directory name has invisible characters. Add it in the terminal if you trust it.',
     offline: 'Not connected to the computer.',
     already: 'Already part of this session',
     root: 'Choose a folder below the root',
-    refused: 'The session did not accept this folder. Try again.',
+    refused: 'The session did not accept this directory. Try again.',
     lost: 'The connection was lost before the session answered.',
   });
 
@@ -38,6 +41,8 @@
   const transcriptOf = (id) => Fam.store.get('transcripts.' + id) || [];
   const nameOf = (path) => String(path || '').replace(/\/+$/, '').split('/').pop() || ROOT_PATH;
   const insideOrSame = (path, base) => path === base || path.startsWith(base.replace(/\/+$/, '') + '/');
+  // Controls and characters that are not drawn: a name holding one could read as another directory.
+  const HIDDEN_IN_NAME = /[\p{Cc}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u;
 
   function of(sessionId) {
     const s = sessionOf(sessionId);
@@ -58,7 +63,15 @@
     return { ok: true, reason: '' };
   }
 
+  function kinds(sessionId) {
+    const { cwd, extra, added } = of(sessionId);
+    const s = sessionOf(sessionId);
+    const config = s && Fam.lib.chat.agentConfig ? Fam.lib.chat.agentConfig.read(s.computerId) : null;
+    return { primary: cwd, added: Array.from(new Set(extra.concat(added))).filter((p) => p !== cwd), settings: (config && config.additionalDirectories) || [] };
+  }
+
   function check(sessionId, path) {
+    if (HIDDEN_IN_NAME.test(path)) return REASON.hidden;
     if (path === ROOT_PATH) return REASON.root;
     return of(sessionId).all.includes(path) ? REASON.already : '';
   }
@@ -87,5 +100,5 @@
     return new Promise((resolve) => { Fam.clock.after(ADD_DELAY_MS, () => finish(sessionId, path, resolve)); });
   }
 
-  Fam.lib.sessions.folders = { REASON, RECORD_KIND, of, availability, check, state: stateOf, add, nameOf };
+  Fam.lib.sessions.folders = { REASON, RECORD_KIND, of, kinds, availability, check, state: stateOf, add, nameOf };
 }(window.Fam = window.Fam || {}));

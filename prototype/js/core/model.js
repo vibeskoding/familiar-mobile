@@ -19,33 +19,55 @@
   const END_STATE = { done: 'done', failed: 'stopped', waiting: 'waiting', interrupted: 'interrupted' };
   const PR_STATUSES = Object.freeze({ open: 'open', draft: 'draft', review: 'review required', approved: 'approved', changes: 'changes requested', merged: 'merged', closed: 'closed' });
 
-  function hasProcess(s) { return s.pid !== undefined && s.pid !== null ? Boolean(s.pid) : Boolean(s.hasProcess); }
+  // The rules of conformance/cases/stateOf.json: a flag is true only as JSON true, a text only as a non-empty string, a process id
+  // only as a positive safe integer. A row without the field carries the demo data's own `hasProcess`.
+  const isText = (value) => typeof value === 'string' && value !== '';
+  function hasProcess(s) { return s.pid !== undefined && s.pid !== null ? Number.isSafeInteger(s.pid) && s.pid > 0 : Boolean(s.hasProcess); }
+  const endStateOf = (s) => (isText(s.endState) && Object.hasOwn(END_STATE, s.endState) ? END_STATE[s.endState] : 'saved');
+  // A conversation continued in a newer chat after a compaction, its job record left behind.
+  const isSuperseded = (s) => s.continued === true && isText(s.rewoundTo) && !hasProcess(s);
 
-  function stateOf(s) {
-    if (!s) return 'saved';
-    if (s.inPanel || s.inOtherWindow) return 'panel';
-    if (s.kind !== 'background') {
-      if (s.state && STATES[s.state] && s.state !== 'done' && s.state !== 'stopped') return s.state;
-      return s.rewoundTo ? 'rewound' : END_STATE[s.endState] || 'saved';
-    }
-    if (s.status === 'waiting' || s.waitingFor || s.state === 'blocked' || s.state === 'waiting') return 'waiting';
+  function jobStateOf(s) {
+    if (s.status === 'waiting' || isText(s.waitingFor) || s.state === 'blocked' || s.state === 'waiting') return 'waiting';
     if (s.state === 'working' || s.status === 'busy') return 'working';
     if (s.state === 'failed' || s.state === 'stopped') return 'stopped';
     if (s.state === 'done') return 'done';
     return hasProcess(s) ? 'working' : 'stopped';
   }
 
-  // A conversation continued in a newer chat after a compaction, its job record left behind.
-  const isSuperseded = (s, state) => Boolean(s) && s.continued === true && Boolean(s.rewoundTo) && !hasProcess(s) && state !== 'working' && state !== 'waiting';
+  function stateOf(s) {
+    if (!s) return 'saved';
+    if (s.inPanel === true || s.inOtherWindow === true) return 'panel';
+    if (s.kind !== 'background') {
+      // The demo data names a state on rows that are not background jobs.
+      if (isText(s.state) && Object.hasOwn(STATES, s.state) && s.state !== 'done' && s.state !== 'stopped') return s.state;
+      return isText(s.rewoundTo) ? 'rewound' : endStateOf(s);
+    }
+    const state = jobStateOf(s);
+    return isSuperseded(s) && state !== 'working' && state !== 'waiting' ? 'rewound' : state;
+  }
+
+  // The state a list, a header or the composer tells: a job listed as working with no state of its own and nothing busy is idle, as
+  // its icon says. Safety gates (move, kill, remove) keep stateOf.
+  function shownStateOf(s) {
+    const state = stateOf(s);
+    return state === 'working' && s.kind === 'background' && s.state !== 'working' && s.status !== 'busy' ? 'idle' : state;
+  }
+
+  // The words for that state ('idle' is never a stateOf result, so it has no entry in STATES).
+  function stateLabelOf(s) {
+    const state = shownStateOf(s);
+    return state === 'idle' ? STATUSES.idle : STATES[state].label;
+  }
 
   // What the icon's colour says, in familiar-vscode's order (statusOf): the archive first, also for a session that needs you (the list
   // keeps it under "Needs you", US-094.1). A chat panel is not a status: the row shows what its process does.
   function statusOf(s, opts) {
     if (opts && opts.archived) return 'archived';
     const state = stateOf(s && Object.assign({}, s, { inPanel: false, inOtherWindow: false }));
-    if (state === 'rewound' || isSuperseded(s, state)) return 'archived';
+    if (state === 'rewound') return 'archived';
     if (s && s.kind !== 'background' && hasProcess(s)) {
-      if (s.status === 'waiting' || Boolean(s.waitingFor)) return 'input';
+      if (s.status === 'waiting' || isText(s.waitingFor)) return 'input';
       if (s.status === 'busy') return 'running';
       // A live process whose last turn is not known to have ended is idle, not killed.
       if (state === 'stopped' && s.status !== 'idle') return 'idle';
@@ -119,5 +141,5 @@
     };
   }
 
-  Fam.model = { STATES, STATUSES, PLACES, PR_STATUSES, stateOf, statusOf, locationOf, isForked, relationOf, iconOf, describeIcon, workspaceFolders, hasProcess, headerGitOf };
+  Fam.model = { STATES, STATUSES, PLACES, PR_STATUSES, stateOf, shownStateOf, stateLabelOf, statusOf, locationOf, isForked, relationOf, iconOf, describeIcon, workspaceFolders, hasProcess, headerGitOf };
 }(window.Fam = window.Fam || {}));

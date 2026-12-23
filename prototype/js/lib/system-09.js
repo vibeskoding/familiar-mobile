@@ -207,8 +207,9 @@
     return Fam.text.safe(info.file || info.lang || 'text');
   }
 
-  function openViewer(text, info) {
-    Fam.ui.open(VIEWER_SCREEN, { title: info.file ? Fam.path.basename(info.file) : info.lang || 'Code', text });
+  // The viewer names the chat it shows, so it closes with it.
+  function openViewer(text, info, env) {
+    Fam.ui.open(VIEWER_SCREEN, { title: info.file ? Fam.path.basename(info.file) : info.lang || 'Code', text, sessionId: env && env.sessionId });
   }
 
   /** What Copy and Open hand on: hidden characters made visible, terminal colour codes left out. */
@@ -227,7 +228,7 @@
     const head = h('figcaption', { class: 'fam-cb__head' },
       h('span', { class: 'fam-cb__name' }, nameNode(info, o.env)),
       copyButton(plain), wrapButton(figure, o),
-      h('button', { type: 'button', class: 'fam-cb__btn', title: 'Open in code viewer', aria: { label: 'Open in code viewer' }, on: { click: () => openViewer(plain, info) } }, Fam.icon('go-to-file', { size: 16 })));
+      h('button', { type: 'button', class: 'fam-cb__btn', title: 'Open in code viewer', aria: { label: 'Open in code viewer' }, on: { click: () => openViewer(plain, info, o.env) } }, Fam.icon('go-to-file', { size: 16 })));
     figure.append(head, ...parts);
     return figure;
   }

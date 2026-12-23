@@ -45,5 +45,12 @@
 
   const describe = (result) => (result.state === 'cold' ? 'Prompt cache: cold' : 'Prompt cache: ' + result.minutes + (result.minutes === 1 ? ' minute' : ' minutes') + ' left');
 
-  Fam.lib.sessions.cacheClock = { compute, describe, TTL_MS, DEFAULT_TTL_MS };
+  // The CLI's `promptCacheTtl` user setting of a computer ('5m' | '1h'; needs CLI 2.1.242), or null when nobody chose one.
+  const SETTING = 'promptCacheTtl';
+  function settingOf(computerId) {
+    const value = computerId ? Fam.store.get('ui.agentConfig.' + computerId + '.' + SETTING) : null;
+    return value && Object.hasOwn(TTL_MS, value) ? value : null;
+  }
+
+  Fam.lib.sessions.cacheClock = { compute, describe, settingOf, SETTING, TTL_MS, DEFAULT_TTL_MS };
 }(window.Fam = window.Fam || {}));

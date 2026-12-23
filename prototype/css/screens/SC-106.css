@@ -1,0 +1,10 @@
+/* SC-106 Manage directory. Every selector starts with [data-screen="SC-106"]. Tokens only. */
+[data-screen="SC-106"] .sc106 { display: flex; flex-direction: column; align-items: flex-start; gap: var(--fam-space-3); }
+[data-screen="SC-106"] .sc106-groups { display: flex; flex-direction: column; gap: var(--fam-space-3); width: 100%; }
+[data-screen="SC-106"] .sc106-group__title { margin: 0 0 var(--fam-space-1); font-size: var(--fam-text-sm); font-weight: 600; color: var(--fam-fg-muted); }
+[data-screen="SC-106"] .sc106-list { margin: 0; padding: 0; list-style: none; }
+[data-screen="SC-106"] .sc106-path { font-family: var(--fam-font-mono); overflow-wrap: anywhere; }
+[data-screen="SC-106"] .sc106-none, [data-screen="SC-106"] .sc106-note, [data-screen="SC-106"] .sc106-stale { margin: 0; }
+[data-screen="SC-106"] .sc106-none { color: var(--fam-fg-muted); }
+[data-screen="SC-106"] .sc106-note { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+[data-screen="SC-106"] .sc106-stale { color: var(--fam-warning); }

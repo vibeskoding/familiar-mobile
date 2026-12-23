@@ -362,7 +362,7 @@ check('Low: the environment gets the names too; pairing codes spaced or unlabell
   gone(report.sections.environment, 'Ubuntu box', 'environment');
   [['pairing: 123 456 78', '456'], ['the 8 digits were 12345678', '12345678'], ['it showed 4821 9377 on screen', '9377'],
     ['pairing code ABCD-EFGH', 'ABCD-EFGH'], ['mac a4b1.c2d3.e4f5', 'a4b1']].forEach(([input, part]) => gone(R.redact(input).text, part, input));
-  ['error code 4040404 from the server', 'exit code 12345678', 'v2.4.1 at 10.2.3.4-beta', 'version 1.2.3.4', 'a@b', 'run 20261223 failed',
+  ['error code 4040404 from the server', 'exit code 12345678', 'v2.4.1 at 12:04', 'version 1.2.3-beta', 'a@b', 'run 20261223 failed',
     'commit 1a2b3c4'].forEach((text) => assert.strictEqual(R.redact(text).text, text));
 });
 
@@ -421,8 +421,8 @@ check('a short token is a chip in the report preview and masked in the diagnosti
   assert.strictEqual(Fam.lib.system.diagnostics.redactLine('the ghp_ prefix was in the log', {}).text, 'the ghp_ prefix was in the log');
 });
 
-// Delta review M1: versions keep their dots from the address rules only; a known name or a hidden text still sees them.
-check('a known host or a hidden text that looks like a version is still hidden', () => {
+// Four dotted numbers are an address, also written like a version (the shared rules); a known name or a hidden text goes first.
+check('a known host or a hidden text that looks like a version is hidden; three-part versions stay', () => {
   world({ computers: [{ name: 'Lab', user: 'abc', addresses: [{ host: '10.20.30.40' }, { host: 'v1.2.3.4' }] }],
     transcripts: { s: [{ type: 'user', text: 'upgrade to v5.6.7.8 before tonight please' }] } });
   const names = P.names();
@@ -431,7 +431,55 @@ check('a known host or a hidden text that looks like a version is still hidden',
   gone(run('at v1.2.3.4 now'), '1.2.3.4', 'a host called v1.2.3.4');
   gone(R.redact('built v9.9.9.9', { hide: ['9.9.9.9'] }).text, '9.9.9', 'hidden text');
   gone(run('upgrade to v5.6.7.8 before tonight please'), 'tonight', 'a chat line with a version');
-  assert.strictEqual(run('v2.4.1.0 and 3.4.5.6-rc stay'), 'v2.4.1.0 and 3.4.5.6-rc stay', 'other versions stay');
+  assert.strictEqual(run('v2.4.1.0 and 3.4.5.6-rc'), 'v[ip] and [ip]-rc', 'four parts are an address');
+  assert.strictEqual(run('v2.4.1 and 3.4.5-rc stay'), 'v2.4.1 and 3.4.5-rc stay', 'three-part versions stay');
+});
+
+// Automated review 2026-12-23: the known names are read at the seams too, and a known address is found in every spelling VERSION_STEP sets apart.
+check('a known name after and around the same kind of noise is hidden (the seams)', () => {
+  world({ computers: [{ name: 'Studio desktop', user: 'rahmat', addresses: [{ host: 'kirana-srv' }, { host: '10.20.30.40' }] }] });
+  const names = P.names();
+  [String.fromCharCode(1), '\u200b', ESC + '[0m'].forEach((mark) => {
+    gone(R.redact('my' + mark + 'kirana-s' + mark + 'rv', { names }).text, 'kirana', 'host ' + JSON.stringify(mark));
+    gone(R.redact('my' + mark + 'Studio desk' + mark + 'top', { names }).text, 'studio', 'computer ' + JSON.stringify(mark));
+    gone(R.redact('at' + mark + '10.20.30' + mark + '.40', { names }).text, '20.30', 'address ' + JSON.stringify(mark));
+  });
+});
+check('a known address takes its own mark wherever no octet is cut through; another address is only an address', () => {
+  world({ computers: [{ name: 'Lab', user: 'abc', addresses: [{ host: '10.20.30.40' }] }] });
+  const names = P.names();
+  const run = (input) => R.redact(input, { names }).text;
+  ['version10.20.30.40', 'VERSION10.20.30.40', 'v10.20.30.40x', 'version 10.20.30.40rc1', 'v10.20.30.40-beta', 'v10.20.30.40_2', 'x10.20.30.40',
+    'host.10.20.30.40.', 'v10.20.30.40.5', '10.20.30.40.22 > 192.0.2.7.51000', 'port.1.10.20.30.40'].forEach((input) => gone(run('at ' + input), '20.30.40', input));
+  assert.strictEqual(run('at version10.20.30.41 and v110.20.30.40x'), 'at version[ip] and v[ip]x', 'other octets are not the known host');
+  assert.strictEqual(run('at v10.20.30.401'), 'at v10.20.30.401', 'no octet of 401');
+});
+
+check('a known name ends where noise was removed, also when the same kind of noise broke it', () => {
+  world({ computers: [{ name: 'Studio desktop', user: 'rahmat', addresses: [{ host: 'kirana-srv' }] }] });
+  const names = P.names();
+  [String.fromCharCode(1), '\u200b', ESC + '[0m'].forEach((mark) => {
+    gone(R.redact('on kirana-s' + mark + 'rv' + mark + 'now', { names }).text, 'kirana', 'host before a word ' + JSON.stringify(mark));
+    gone(R.redact('see' + mark + 'Studio desk' + mark + 'top' + mark + 'more', { names }).text, 'studio', 'computer between words ' + JSON.stringify(mark));
+  });
+  assert.strictEqual(R.redact('the kirana-srvnow log', { names }).text, 'the kirana-srvnow log', 'a longer word without noise is another word');
+});
+
+// Review of 2026-12-23: percent-encoded noise inside a name or an address, and an address written after "ver.".
+check('a %00 inside a known name or address does not save it', () => {
+  world({ computers: [{ name: 'Studio desktop', user: 'rahmat', addresses: [{ host: 'kirana-srv' }, { host: '10.20.30.40' }] }] });
+  const names = P.names();
+  [['on kirana%00-srv', 'kirana'], ['kira%00na-srv', 'na-srv'], ['Studio des%00ktop', 'studio'], ['Studio%00desktop', 'desktop'], ['rah%00mat@box', 'mat@'],
+    ['ssh%20kirana-s%00rv%00now', 'kirana'], ['ip 10.20.3%000.40', '20.3'], ['kirana%01-srv', 'kirana'], ['password%00=' + SECRET, 'Canary']]
+    .forEach(([input, part]) => gone(R.redact(input, { names }).text, part, input));
+  assert.strictEqual(R.redact('100%00 done, %00 kept', { names }).text, '100%00 done, %00 kept', 'decoding that reveals nothing changes nothing');
+});
+check('an address after "ver." or another word and a dot is hidden; a longer dotted number stays', () => {
+  ['ver.192.168.7.9', 'Ver.192.168.7.9', 'v.192.168.7.9', 'host.192.168.7.9', '.192.168.7.9'].forEach((input) => gone(R.redact('at ' + input).text, '168.7', input));
+  ['1.2.3.4.5.6', 'build 2.1.353.22.1 of x', 'OID 1.3.6.1.4.1.311'].forEach((input) => assert.strictEqual(R.redact(input).text, input));
+  // As the shared rules do: ".5" behind four numbers reads as a dot port.
+  assert.strictEqual(R.redact('OID 3.1.4.1.5').text, 'OID [ip].5');
+  assert.strictEqual(Fam.famivsReport.redaction.redactReport('OID 3.1.4.1.5'), 'OID [ip].5');
 });
 
 // ---- hostile sizes ----
@@ -442,7 +490,7 @@ const units = ['a', 'a.', '1.', 'a:', 'a@', ' -u ', 'ssh ', 'ssh -a ', 'ssh -a b
 units.push('\u001b[', '\u001b]', '\u001b', '%41', '%2', '%', 'eyJab.', 'ghp_ a1b2 ', 'ghp_\n', 'sk-ant- ', 'SHA256:abcdef\nab\n', 'pw ', 'pw: ', 'sandi saya ', 'sandi',
   '1234 ', '1234 5678 ', 'pairing ', 'pairing code ABCD ', 'v1.2.3.4 ', '1.2.3.4-beta ', 'a b c d e ', '\u0405a', '\u200b', '\uff50', 'e\u0301', 'a\u0301', 'studio ',
   '-eyJ', 'aa://', 'mysql ', '_key', 'A1/', 'password ', 'aa://a:', 'password:\n ', '+1 ', 'a@a:', '<token', 'sshpass ', 'define("', '<a.', '<', 'AUTH a ', '>',
-  'net use ', 'vault login -a ', 'mongo ', 'keytool ', '-key-', 'login ', 'redis-cli ', 'name="key', 'secrets:\n- ', ' -p', 'a:1:', '~/a', '\\\\a\\', '<token' + 'token'.repeat(30));
+  'net use ', '%00', 'a%00', 'vault login -a ', 'mongo ', 'keytool ', '-key-', 'login ', 'redis-cli ', 'name="key', 'secrets:\n- ', ' -p', 'a:1:', '~/a', '\\\\a\\', '<token' + 'token'.repeat(30));
 const timeOf = (unit, length) => {
   const input = unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
   const started = process.hrtime.bigint();

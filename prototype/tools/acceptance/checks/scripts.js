@@ -69,17 +69,17 @@ module.exports = [
   C('IS-12b', A, 'IS-12 variant: Detach on computer for a terminal-attached session', ['US-050'], ['IS-12', 'SC-18'], 'P', [
     chat('Nightly ETL watch'), ['script', 'IS-12b'], ['adv', 1600], F('')]),
   C('IS-13', A, 'IS-13 Move to folder: stop, move, listed, bullet turns inside', ['US-099'], ['IS-13', 'SC-19', 'SC-12', 'SC-20'], 'N', [
-    INBOX, ['longpress', 'row:CLI flags review'], ['tap', 'Move to folder'], ['type', 'Filter this folder', 'atlas-web'], ['tap', 'atlas-web'], ['tap', 'Move here'], ['see', 'It is running. It will be stopped first'], ['tap', '=Move'],
+    INBOX, ['longpress', 'row:CLI flags review'], ['tap', 'Change directory'], ['type', 'Filter this folder', 'atlas-web'], ['tap', 'atlas-web'], ['tap', 'Move here'], ['see', 'It is running. It will be stopped first'], ['tap', '=Move'],
     ['see', 'Stopping'], ['adv', 800], ['see', 'Moving… waiting for the computer to list it in the new folder'], ['adv', 2300], ['see', 'Moved to ~/work/atlas-web · same session']]),
   C('IS-13b', A, 'IS-13 variant: a session open in Visual Studio Code cannot be moved (menu item disabled)', ['US-099'], ['IS-13', 'SC-20'], 'P', [
-    INBOX, ['longpress', 'row:Explore caching'], ['assert', 'Move to folder is offered but disabled for a session open in Visual Studio Code', (Fam, a, X) => { const e = X.find('Move to folder'); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true') || 'not disabled or missing'; }]]),
+    INBOX, ['longpress', 'row:Explore caching'], ['assert', 'Change directory is offered but disabled for a session open in Visual Studio Code', (Fam, a, X) => { const e = X.find('Change directory'); return !!e && (e.disabled || e.getAttribute('aria-disabled') === 'true') || 'not disabled or missing'; }]]),
   C('IS-13c', A, 'IS-13 move times out: Not moved with Retry and Open Terminal', ['US-099'], ['IS-13', 'SC-20'], 'P', [
     ['do', 'make the next move time out (flag read by SC-20)', (Fam) => Fam.store.set('ui.moveTimesOut', true)], INBOX, ['longpress', 'row:CLI flags review'], ['tap', 'Move to current project'], ['tap', '=Move'], ['adv', 21000], ['see', 'Not listed in the new folder after 20 s'], V('Retry'), V('Open Terminal')]),
   C('IS-14', A, 'IS-14 Remove from Background: countdown, Restore, 60 s expiry, use cancels', ['US-097'], ['IS-14', 'SC-19', 'SC-55', 'SC-49'], 'CORE', [
-    INBOX, ['longpress', 'row:Bump dependencies'], ['tap', 'Remove from Background'], ['see', 'Removed "Bump dependencies"'], ['see', '60 s'], ['adv', 1000], ['see', '59 s'], ['adv', 29000], ['see', '30 s'],
-    ['tap', 'Restore'], ['see', 'Bump dependencies'], ['longpress', 'row:Bump dependencies'], ['tap', 'Remove from Background'], ['adv', 60500], ['see', 'Removed'], ['adv', 4100], ['notsee', 'Bump dependencies']]),
+    INBOX, ['longpress', 'row:Bump dependencies'], ['tap', 'Dismiss background'], ['see', 'Removed "Bump dependencies"'], ['see', '60 s'], ['adv', 1000], ['see', '59 s'], ['adv', 29000], ['see', '30 s'],
+    ['tap', 'Restore'], ['see', 'Bump dependencies'], ['longpress', 'row:Bump dependencies'], ['tap', 'Dismiss background'], ['adv', 60500], ['see', 'Removed'], ['adv', 4100], ['notsee', 'Bump dependencies']]),
   C('IS-15', A, 'IS-15 Delete permanently with its plan and the refusal variant', ['US-098', 'US-142'], ['IS-15', 'SC-56'], 'N', [
-    INBOX, ['longpress', 'row:Sketch onboarding copy'], ['tap', 'Delete permanently'], ['see', 'transcript'], ['see', 'file-history'], ['see', 'tasks'], ['see', 'Your shared prompt history is not edited.'], ['focus', 'Cancel'], ['tap', '=Delete'],
+    INBOX, ['longpress', 'row:Sketch onboarding copy'], ['tap', 'Delete session'], ['see', 'transcript'], ['see', 'file-history'], ['see', 'tasks'], ['see', 'Your shared prompt history is not edited.'], ['focus', 'Cancel'], ['tap', '=Delete'],
     ['see', 'Moving 3 items to the trash'], ['adv', 1100], ['see', 'Deleted. Restore from Inbox'], ['notsee', 'Sketch onboarding copy']]),
   C('IS-16', A, 'IS-16 Restore from trash: confirm lists items, row appears, corrupt entry disabled', ['US-098', 'US-149'], ['IS-16', 'SC-57'], 'N', [
     INBOX, ['tap', '=More actions', { when: 'narrow' }], ['tap', 'View: group and filter', { when: 'wide' }], ['tap', 'Restore deleted session'], ['tap', 'Scratch: regex tester'], ['see', '5 items'], ['tap', '=Restore'], ['adv', 1300], ['go', '#/project/p-atlas-web'], ['see', 'Scratch: regex tester']]),

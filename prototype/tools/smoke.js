@@ -46,6 +46,7 @@ const SPECIAL = {
   'SC-19': { sessionId: 's01' }, 'SC-20': { sessionIds: ['s01'] }, 'SC-58': { mode: 'kill', sessionIds: 's14' }, 'SC-54': { target: 'session', id: 's01' },
   'SC-55': { sessionId: 's06' }, 'SC-56': { sessionIds: 's10' }, 'SC-60': { sessionId: 's01' },
   'SC-98': { sessionId: 's01', runId: 'wf-s01-review-changes' },
+  'SC-104': { sessionId: 's01' }, 'SC-105': { sessionId: 's01' }, 'SC-106': { sessionId: 's01' },
   'SC-68': { computerId: 'c-build' }, 'SC-77': { computerId: 'c-studio', gapMs: 360000, offlineSinceTs: 0 }, 'SC-66': { computerId: 'c-travel' },
 };
 

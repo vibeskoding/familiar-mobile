@@ -85,7 +85,7 @@
   }
 
   function passesView(s, view) {
-    const state = Fam.model.stateOf(s);
+    const state = Fam.model.shownStateOf(s);
     if (view === 'needs-you') return state === 'waiting';
     if (view === 'working') return state === 'working';
     if (view === 'background') return s.kind === 'background';
@@ -96,7 +96,7 @@
   function sectionCompare(sortBy) { return !sortBy || STATUS_SORTS.has(sortBy) ? L.byRecency : L.comparator(sortBy); }
 
   function byStateThenAge(a, b) {
-    return (L.STATUS_ORDER.indexOf(Fam.model.stateOf(a)) - L.STATUS_ORDER.indexOf(Fam.model.stateOf(b))) || L.byRecency(a, b);
+    return (L.STATUS_ORDER.indexOf(Fam.model.shownStateOf(a)) - L.STATUS_ORDER.indexOf(Fam.model.shownStateOf(b))) || L.byRecency(a, b);
   }
 
   function projectCompare(sortBy) { return !sortBy || STATUS_SORTS.has(sortBy) ? byStateThenAge : L.comparator(sortBy); }
@@ -137,7 +137,7 @@
   }
 
   function statusSections(sessions, env) {
-    const state = (s) => Fam.model.stateOf(s);
+    const state = (s) => Fam.model.shownStateOf(s);
     // A session of a computer that is not connected keeps its state section (dimmed), so counts match what the rows say.
     const needs = sessions.filter((s) => state(s) === 'waiting').sort(L.byWaitingSince);
     const working = sessions.filter((s) => state(s) === 'working').sort(env.compare);

@@ -5,7 +5,6 @@
   const lib = () => Fam.lib.sessions;
 
   const TITLE_MAX_CHARS = 60;
-  const SENT_AFTER_MS = 3000;
   const PROMPT_ROWS = 2;
   const FAKE_PID = 41200;
   const PROMPT_PLACEHOLDER = 'What should it work on?';
@@ -31,7 +30,7 @@
     return { id: 's' + String(n).padStart(2, '0'), sessionId: UUID_PREFIX + String(n).padStart(UUID_TAIL_DIGITS, '0'), n };
   }
 
-  // Creates the session and its first message ("Sending", then sent after SENT_AFTER_MS). Returns the short id ('s25'): routes and chat use it.
+  // Creates the session and its first message and starts it (chat-09 turns.start). Returns the short id ('s25'): routes and chat use it.
   function startSession({ project, prompt, name, modeId }) {
     const { id, sessionId, n } = nextSessionIds();
     const now = Fam.clock.now();
@@ -47,10 +46,7 @@
       });
       Fam.store.set('transcripts.' + id, [{ id: id + '-e1', type: 'user', text: prompt.trim(), ts: now, send: 'sending' }]);
     });
-    Fam.clock.after(SENT_AFTER_MS, () => {
-      Fam.store.update('transcripts.' + id, (entries) => (entries || []).map((e) => (e.send === 'sending' ? Object.assign({}, e, { send: 'sent' }) : e)));
-      Fam.store.patchById('sessions', id, { activity: 'Working' });
-    });
+    Fam.lib.chat.turns.start(id);
     Fam.bus.emit('sessions:session:changed', { sessionId: id });
     return id;
   }

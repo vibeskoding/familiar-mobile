@@ -166,6 +166,8 @@
       group('Archive', mount(archiveDaysField(ctx))),
       group('Alerts',
         mount(switchSetting(ctx, { path: sys().settings.channelPath('needs-you'), icon: 'channel:needs-you', label: 'Notify when a session needs you', text: 'Same switch as the Needs you alert type in Notifications.' }))),
+      group('Chat',
+        mount(switchSetting(ctx, { path: 'app.streamReplies', icon: 'streamReplies', label: 'Show replies as they are written', text: 'A reply appears line by line while it is written. Off: it appears when it is finished.' }))),
       group('Decisions',
         mount(switchSetting(ctx, { path: 'settings.digestAnswerSends', icon: 'send', label: 'Answer buttons send at once', text: 'A tap on an answer sends it. Off: a tap puts it in the message box and a long press sends it. In bypass permissions mode a tap always puts it in the box.' }))),
       group('Moving',

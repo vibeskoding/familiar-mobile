@@ -377,7 +377,7 @@
       }
 
       function agentViewItems(computer) {
-        const wordOf = (s) => Fam.model.STATES[Fam.model.stateOf(s)].label;
+        const wordOf = (s) => Fam.model.stateLabelOf(s);
         return (Fam.store.get('sessions') || [])
           .filter((s) => computer && s.computerId === computer.id && s.kind === 'background' && !s.archivedAt)
           .map((s) => ({ id: s.id, title: Fam.text.safe(s.title), state: wordOf(s), activity: s.activity || '' }));

@@ -9,7 +9,7 @@
   const keyOf = (computerId) => 'conn:' + computerId;
 
   function workingSessionsOn(computerId) {
-    return (Fam.store.get('sessions') || []).filter((s) => s.computerId === computerId && Fam.model.stateOf(s) === 'working');
+    return (Fam.store.get('sessions') || []).filter((s) => s.computerId === computerId && Fam.model.shownStateOf(s) === 'working');
   }
 
   // "1 session is working there." / "2 sessions are working there."
