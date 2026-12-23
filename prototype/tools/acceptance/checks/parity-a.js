@@ -134,15 +134,16 @@ module.exports = [
   // ---------------------------------------------------------------- H-10 honest running states
   C('PA-19', A, 'H-10, US-185: the Agents panel and the chip count the sub-agents only: "14 agents, 3 running"; running rows read Running, finished rows read Done and never Finished (TP)', ['US-185'], ['SC-15', 'SC-85'], 'N', [
     chat('Fix flaky login test'),
-    ['assert', 'the chip says the sentence', () => { const c = document.querySelector('.chat02-agents'); return (!!c && c.getAttribute('aria-label') === '14 agents, 3 running. Open') || (c && c.getAttribute('aria-label')); }],
-    ['tap', '14 agents, 3 running'], ['see', '14 agents, 3 running'],
-    ['assert', 'running rows read Running, finished rows read Done, none reads Finished or Working', () => { const rows = Array.from(document.querySelectorAll('.chat10-row[data-agent]')); const w = rows.map((r) => r.dataset.status + ':' + r.querySelector('.chat10-row__action').innerText); return (rows.length > 0 && w.some((x) => x === 'finished:Done') && !w.some((x) => /Finished|Working/.test(x)) && w.filter((x) => x.startsWith('running:')).length === 3) || w.join(); }]]),
+    ['assert', 'the chip says the sentence', () => { const c = document.querySelector('.chat02-agents'); return (!!c && c.getAttribute('aria-label') === '14 agents, 3 running, 1 background task. Open') || (c && c.getAttribute('aria-label')); }],
+    ['tap', '14 agents, 3 running'], ['see', '14 agents, 3 running'], ['tap', '9 done'],
+    ['assert', 'running rows read Running, finished rows read Done, none reads Finished or Working', () => { const rows = Array.from(document.querySelectorAll('.chat10-row[data-agent]')); const w = rows.map((r) => r.dataset.status + ':' + r.querySelector('.chat10-row__state').textContent); return (rows.length > 0 && w.some((x) => x === 'finished:Done') && !w.some((x) => /Finished|Working/.test(x)) && w.filter((x) => x.startsWith('running:')).length === 3) || w.join(); }]]),
   C('PA-20', A, 'H-10, US-185 negative: when the session no longer works, agents that claimed Running read "No result", the header drops the running count and nothing says Running (TN)', ['US-185'], ['SC-15', 'SC-85'], 'N', [
     chat('Fix flaky login test'),
     ['do', 'the session stopped working without the agents being settled', (Fam) => { Fam.store.patchById('sessions', 's01', { state: 'done', status: 'idle', workingSince: null }); }], ['adv', 300],
-    ['assert', 'the chip says 0 running', () => { const c = document.querySelector('.chat02-agents'); return (!!c && c.getAttribute('aria-label') === '14 agents, 0 running. Open') || (c && c.getAttribute('aria-label')); }],
-    ['tap', '14 agents, 0 running'], ['see', '14 agents'], ['notsee', '3 running'],
-    ['assert', 'three rows read No result and none reads Running', () => { const w = Array.from(document.querySelectorAll('.chat10-row[data-agent] .chat10-row__action')).map((e) => e.innerText); return (w.filter((x) => x === 'No result').length === 3 && !w.includes('Running')) || w.join(); }]]),
+    ['assert', 'the chip says 0 running', () => { const c = document.querySelector('.chat02-agents'); return (!!c && c.getAttribute('aria-label') === '14 agents, 0 running, 1 background task. Open') || (c && c.getAttribute('aria-label')); }],
+    ['tap', '14 agents, 0 running'], ['see', '14 agents'],
+    ['assert', 'the header counts no running agent, and still the background task', () => { const c = document.querySelector('.chat10-head__count').textContent; return c === '14 agents, 1 background task' || c; }],
+    ['assert', 'three rows read No result and none reads Running', () => { const w = Array.from(document.querySelectorAll('.chat10-row[data-agent] .chat10-row__state')).map((e) => e.textContent); return (w.filter((x) => x === 'No result').length === 3 && !w.includes('Running')) || w.join(); }]]),
 
   // ---------------------------------------------------------------- H-11 selection menu
   C('PA-21', A, 'H-11, US-186: selecting text in the transcript shows Copy, Quote and "Ask about this", each at least 44 dp; Copy copies the selection; "Ask about this" opens the side question with the quote in the input (TP)', ['US-186'], ['SC-15', 'SC-99'], 'N', [

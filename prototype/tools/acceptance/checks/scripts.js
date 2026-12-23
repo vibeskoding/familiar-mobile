@@ -25,8 +25,8 @@ module.exports = [
     ['toggle', 'Phone locked (keyguard)', true], ['script', 'IS-02'], ['adv', 400], ['see', 'A session needs you'], ['assert', 'the lock screen shows no command text', (Fam, a, X) => { const k = document.querySelector('[data-screen="SC-84"],[class*=keyguard],[class*=lockscreen]'); return !!k && !/curl/.test(k.innerText) || (k ? 'command text on the lock screen' : 'no lock screen element'); }], ['tap', 'Unlock phone'], ['see', 'Familiar is locked']]),
   C('IS-03', A, 'IS-03 Question then plan review', ['US-036', 'US-037', 'US-038'], ['IS-03', 'SC-26', 'SC-27', 'SC-73'], 'N', [
     ['script', 'IS-03'], ['adv', 100], ['see', 'Which strategy for the invoices migration?'], ['tap', 'Create a new table and backfill'], ['tap', '=Submit'], ...bio(), ['see', 'Answered here'],
-    ['adv', 2000], ['see', 'Creating invoices_v2'], ['adv', 4000], stateOf('Migrate invoices table', 'done'), ['script', 'IS-3-next'], ['see', 'Plan ready: 6 steps'], ['tap', 'Open plan'], ['tap', 'Keep planning'],
-    ['type', 'field:feedback', 'Skip the docs step'], ['tap', 'Send'], ['see', 'Feedback sent'], ['adv', 3000], ['see', 'Plan ready: 5 steps']]),
+    ['adv', 2000], ['see', 'Creating invoices_v2'], ['adv', 4000], stateOf('Migrate invoices table', 'done'), ['script', 'IS-3-next'], ['see', 'Plan ready: 6 steps'], ['tap', 'Open plan'],
+    ['type', 'field:General note', 'Skip the docs step'], ['tap', '=Send feedback'], ...bio(), ['see', 'Feedback sent'], ['adv', 3000], ['see', 'Plan ready: 5 steps']]),
   C('IS-04', A, 'IS-04 Connection lost, reconnecting, restored, catch-up', ['US-007', 'US-058', 'US-100'], ['IS-04', 'SC-66', 'SC-46', 'SC-77'], 'CORE', [
     INBOX, ['script', 'IS-04'], ['adv', 100], ['see', 'Reconnecting to Studio desktop · attempt 1'], ['adv', 900], ['see', 'Lost connection to Studio desktop'], ['adv', 2000], ['see', 'attempt 2'], ['adv', 4000], ['see', 'Is your VPN on?'],
     ['adv', 5100], ['see', 'Connected again'], ['see', 'Tailscale'], ['adv', 500], ['see', 'While you were away']]),

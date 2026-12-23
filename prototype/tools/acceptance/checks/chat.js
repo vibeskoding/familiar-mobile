@@ -134,10 +134,10 @@ module.exports = [
     chat('Migrate invoices table'), ['scrollto', 'Which strategy for the invoices migration?'], ['tap', 'Create a new table and backfill'], ['tap', '=Submit'], ...OK(), ['see', 'Answered here']]),
   C('C-036-2', A, 'Question card: Other with text', ['US-036'], ['SC-26'], 'P', [
     chat('Migrate invoices table'), ['scrollto', 'Other'], ['tap', 'Other'], ['type', 'field:Your own answer', 'Dual write for a week'], ['tap', '=Submit'], ...OK(), ['see', 'Answered here']]),
-  C('C-037-1', A, 'Plan review: summary card, Open plan link, Keep planning with feedback', ['US-037'], ['SC-27'], 'N', [
-    chat('Plan dark mode'), ['scrollto', 'Plan ready: 6 steps'], ['tap', 'Open plan'], ['see', 'Dark mode for the settings page'], ['tap', 'Keep planning'], ['type', 'field:feedback', 'Skip the docs step'], ['tap', 'Send'], ['see', 'Feedback sent']]),
-  C('C-037-2', A, 'Plan review: choose Ask before edits or Accept edits next to Approve, then biometric', ['US-037'], ['SC-27', 'SC-73'], 'N', [
-    chat('Plan dark mode'), ['scrollto', 'Plan ready: 6 steps'], ['tap', 'Open plan'], V('Ask before edits'), V('Accept edits'), ['tap', 'Accept edits'], ['tap', '=Approve'], ...OK(), ['see', 'Answered here']]),
+  C('C-037-1', A, 'Plan review: summary card, Open plan link, a general note sent as feedback after the fingerprint (US-037.3)', ['US-037'], ['SC-27'], 'N', [
+    chat('Plan dark mode'), ['scrollto', 'Plan ready: 6 steps'], ['tap', 'Open plan'], ['see', 'Dark mode for the settings page'], ['type', 'field:General note', 'Skip the docs step'], ['tap', '=Send feedback'], ...OK(), ['see', 'Feedback sent']]),
+  C('C-037-2', A, 'Plan review: approve with manual edits or with auto mode, both behind the biometric (DEC-176)', ['US-037'], ['SC-27', 'SC-73'], 'N', [
+    chat('Plan dark mode'), ['scrollto', 'Plan ready: 6 steps'], ['tap', 'Open plan'], V('Approve, ask before edits'), V('Approve, use auto mode'), ['tap', 'Approve, ask before edits'], ...OK(), ['see', 'Answered here']]),
   C('C-038-1', A, 'Card lifecycle: expired, answered on computer', ['US-038'], ['SC-24'], 'P', [
     chat('Refactor parser'), ['scrollto', 'Timed out. Answer it in the Terminal.'], V('Open Terminal'),
     chat('Update README badges'), ['scrollto', 'Answered on Studio desktop']]),

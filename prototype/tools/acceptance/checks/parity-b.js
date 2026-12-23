@@ -152,7 +152,7 @@ module.exports = [
 
   // ---------------------------------------------------------------- H-07 setup gates
   C('PB-14', A, 'H-07, US-192: a workspace-trust gate is a needs-terminal card named for the step with Open Terminal and Details only; Details lists step, folder and that nothing is sent (TP)', ['US-192'], ['SC-15', 'SC-28'], 'N', [
-    chat('Tide UI prototype'), ['script', 'IS-18'],
+    chat('Tide UI prototype'), ['script', 'IS-18u'],
     ['see', 'Workspace trust is waiting on the computer'], ['see', 'The computer asks whether you trust /Users/dev/sketches/tide-ui.'],
     ['assert', 'the card has exactly two buttons, Open Terminal and Details, and no button that answers or sends anything', () => { const c = Array.from(document.querySelectorAll('[data-card-id]')).pop(); const b = Array.from(c.querySelectorAll('.fam-card__buttons button')).map((x) => x.innerText.trim()); return (b.join('|') === 'Open Terminal|Details' && !/allow|deny|yes|trust|answer|send|enter|accept/i.test(b.join(' '))) || b.join('|'); }],
     ['tap', 'Details'], ['see', 'Workspace trust'], ['see', 'Nothing is sent from this phone for this step.'], ['see', '/Users/dev/sketches/tide-ui'],
