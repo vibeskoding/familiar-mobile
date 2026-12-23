@@ -363,7 +363,7 @@ Step order (brief §20 overrides the I4 numbering, because the host key is pinne
 **SC-05 · Verify computer (first-use fingerprint) · Sh · M1 · proto-system**
 - Purpose: trust on first use. Stories: US-004.
 - Brief §13 I4, §20. Wizard step 3 of 7 ("Say hi"). Security wording is exact; the guide bubble is serious here.
-- Entry: first connect of a new computer.
+- Entry: first connect of a new computer. Cancelling changes the connection only while the key is not trusted yet.
 - Layout: C bottom sheet over the wizard (or the step body); M/E/L dialog ≤ 560; CH full screen. The fingerprint never
   truncates: it wraps in 4-character groups in monospace.
 - Content: "Check that this is your computer", `SHA256:` fingerprint, "On the computer, run:" `ssh-keygen -lf

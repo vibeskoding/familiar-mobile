@@ -39,6 +39,9 @@ module.exports = [
   C('Y-004-1', A, 'First-use fingerprint: Cancel is focused, no default on Trust', ['US-004'], ['SC-05'], 'N', [
     ['newuser'], ['tap', 'Add a computer'], ['type', 'field:Address', 'home-server.home.arpa'], ['type', 'field:User', 'dev'], ['tap', '=Save'], ['adv', 1000],
     ['see', 'Check that this is your computer'], ['see', 'SHA256:'], ['see', 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'], ['focus', 'Cancel'], ['press', 'Enter'], ['notsee', 'Trust and connect']]),
+  C('Y-004-2', A, 'First-use fingerprint: dismissing it for a computer whose key is already trusted leaves the connection and starts no timer', ['US-004'], ['SC-05'], 'P', [
+    ['do', 'open the sheet for a trusted computer', (Fam) => { window.__timersBefore = Fam.clock.stats().pending; Fam.ui.open('SC-05', { computerId: 'c-studio' }); }], ['see', 'Check that this is your computer'], ['tap', 'Cancel'], ['adv', 0],
+    ['assert', 'still connected, no new timer', (Fam) => { const c = Fam.store.get('computers').find((x) => x.id === 'c-studio'); return (c.status === 'connected' && Fam.clock.stats().pending <= window.__timersBefore) || JSON.stringify([c.status, window.__timersBefore, Fam.clock.stats().pending]); }]]),
   C('Y-006-1', A, 'Changed identity blocks with only Close', ['US-006'], ['SC-06', 'SC-38'], 'N', [
     ['script', 'IS-05'], ['adv', 100], INBOX, ['tap', 'row:Migrate invoices table'], ["see", "This computer's identity changed"], ['see', 'Saved fingerprint'], ['see', 'SHA256: FAKE'], V('Close'),
     ['assert', 'no Trust or Connect shortcut exists on the block', (Fam, a, X) => !X.find('Trust and connect') || 'Trust offered']]),

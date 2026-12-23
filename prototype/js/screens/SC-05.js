@@ -4,7 +4,8 @@
   // Hand-off: Fam.ui.open('SC-05', {computerId}).closed resolves {trusted:true} or {trusted:false} (undefined when the
   // sheet is dismissed, which counts as Cancel). On trust it pins the host key (computers[].hostKey.pinned = true) and
   // sets the connection status 'authFailed' (the key of this phone is not on the computer yet); on Cancel nothing is
-  // pinned and no sign-in is tried: the status goes to 'disconnected' ("Not verified"). Callers: SC-02, SC-04.
+  // pinned and no sign-in is tried: the status goes to 'disconnected' ("Not verified"). A computer whose key is already
+  // trusted has nothing to verify: cancelling leaves its connection as it is. Callers: SC-02, SC-04.
   const h = Fam.h;
   const T = Object.freeze({
     title: 'Verify this computer',
@@ -33,17 +34,20 @@
       const computer = (Fam.store.get('computers') || []).find((c) => c.id === ctx.params.computerId);
       if (!computer) { ctx.body.append(Fam.ui.banner({ tone: 'error', title: T.missing })); return; }
       let decided = false;
+      const leaveUnverified = () => {
+        if (computer.hostKey.pinned === false) Fam.lib.system.setConnection(computer.id, { status: 'disconnected' });
+      };
       const decide = (trusted) => {
         decided = true;
         if (trusted) {
           Fam.store.patchById('computers', computer.id, { hostKey: Object.assign({}, computer.hostKey, { pinned: true, pinnedAt: Fam.clock.now() }) });
           Fam.lib.system.setConnection(computer.id, { status: 'authFailed' });
         } else {
-          Fam.lib.system.setConnection(computer.id, { status: 'disconnected' });
+          leaveUnverified();
         }
         ctx.close({ trusted });
       };
-      ctx.onDispose(() => { if (!decided) Fam.lib.system.setConnection(computer.id, { status: 'disconnected' }); });
+      ctx.onDispose(() => { if (!decided) leaveUnverified(); });
 
       const w = Fam.lib.system.wizard.mount(ctx, el, {
         step: 'hi', tone: 'calm', guide: T.guide, lead: T.lead,

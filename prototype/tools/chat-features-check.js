@@ -20,11 +20,14 @@ const eq = (actual, want, label) => { cases += 1; assert.deepStrictEqual(actual,
 const block = { t: 'table', align: ['left', 'right', 'center', ''], head: ['A', 'B', 'C', 'D'], rows: [['x | y', '1', '', 'tab\there'], ['only one'], ['\u65e5\u672c', '\ud83d\ude00', 'line\nbreak', 'z']] };
 eq(tables.MAX_ROWS, 50, 'row cap');
 eq(tables.toMarkdown(block).split('\n'), [
-  '| A | B | C | D |', '| :--- | ---: | :---: | --- |', '| x \\| y | 1 |  | tab\there |', '| only one |  |  |  |', '| \u65e5\u672c | \ud83d\ude00 | line break | z |', '',
-], 'markdown: alignment row, escaped pipe, ragged row padded, newline flattened');
-eq(tables.toTsv(block, (t) => t).split('\n'), ['A\tB\tC\tD', 'x | y\t1\t\ttab here', 'only one\t\t\t', '\u65e5\u672c\t\ud83d\ude00\tline break\tz', ''], 'tsv: tabs and newlines in cells become a space, every line has 4 columns');
+  '| A | B | C | D |', '| :--- | ---: | :---: | --- |', '| x \\| y | 1 |  | tab\there |', '| only one |', '| \u65e5\u672c | \ud83d\ude00 | line break | z |', '',
+], 'markdown: alignment row, escaped pipe, a short row stays short, newline flattened');
+eq(tables.toTsv(block, (t) => t).split('\n'), ['A\tB\tC\tD', 'x | y\t1\t\ttab here', 'only one', '\u65e5\u672c\t\ud83d\ude00\tline break\tz', ''], 'tsv: tabs and newlines in cells become a space, a short row stays short');
 eq(tables.toTsv(block, (t) => t.toUpperCase()).split('\n')[1].split('\t')[0], 'X | Y', 'tsv uses the plain-text function');
 eq(tables.toMarkdown({ align: [], head: ['h'], rows: [] }), '| h |\n| --- |\n', 'header only');
+eq(tables.toMarkdown({ align: [], head: ['h'], rows: [['kept', 'cut']] }), '| h |\n| --- |\n| kept |\n', 'cells past the header are dropped');
+const wide = { align: [], head: Array(1000).fill('h'), rows: Array(1000).fill(['x']) };
+eq([tables.toMarkdown(wide).length, tables.toTsv(wide).length].map((length) => length < 20000), [true, true], 'a wide header over short rows costs the cells that exist, not rows x columns');
 eq(tables.summary({ head: ['a'], rows: [] }), '1 column, 0 rows', 'summary singular and zero');
 eq(tables.summary({ head: ['a', 'b'], rows: [[1]] }), '2 columns, 1 row', 'summary plural and singular');
 
