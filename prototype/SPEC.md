@@ -1836,11 +1836,13 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
      (a whole line of 24 characters or more, or any 5 words in a row, also reflowed) from the transcripts, cards and agents, read recursively up to
      4,000,000 characters, newest first (memory bound) → `[chat text]` · computer labels, hosts, user names, project names and paths, session titles
      and two long words in a row of a title, device name; any spaces, line breaks, `_` or `-` between the parts count; a name of one or two
-     characters only where it is used as a name (`as ci`, `ci@`); a plain-word folder name is not one.
+     characters only where it is used as a name (`as ci`, `ci@`); a plain-word folder name is not one. Names are read at every place where noise was
+     removed, too, and a known IPv4 address is hidden wherever no octet is cut through: with a letter beside it (`version10.20.30.40`, `v10.20.30.40x`) or a
+     dotted port or prefix (`10.20.30.40.22`).
   3. **What is left:** `user@host`, private host names (`.local`, `.lan`, `.internal`, `.corp`, `.home.arpa`, `.ts.net`), names with a port, dotted
      quads with leading zeros, dotted MAC addresses, absolute paths of two parts or more, key file names.
-  The environment table gets the same pass with the known names. Versions (`v1.2.3.4`,
-  `1.2.3.4-beta`) and error or exit codes stay. Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine; a second form is built only for noise the text holds).
+  The environment table gets the same pass with the known names. Versions of three parts (`v1.2.3`) and error or exit codes stay;
+  four dotted numbers are an address, also written like a version (the shared rules at familiar-vscode `4d54337e`). Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine, and about 20 s with 4,000 known names and a matching name at every seam; a second form is built only for noise the text holds).
   Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative paths,
   a word written wholly in look-alike letters, fewer than 5 words of a chat line, everything inside a picture.
 - **Accepted residuals of the security review (2026-12-23): needs the owner's acceptance before release.** Not hidden: a host or other value
