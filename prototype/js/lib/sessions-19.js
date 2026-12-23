@@ -142,8 +142,9 @@
     // Eight digits on their own that are not a date: a pairing code. Cards and phone numbers are gone already.
     [/(?<![\w.:/+-])(?<!\d[ -])(?<!\b(?:error|exit|status)[ \t_-]{0,3}code[ \t:=]{0,4})\d{4}[ -]?\d{4}(?![\w:/+-]|\.\d|[ -]?\d)/gi,
       (run) => (DATE_DIGITS.test(run.replace(/\D/g, '')) ? run : '[pairing secret]')],
-    // Dotted quads with leading zeros, and MAC addresses in the dotted form.
-    [/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)/g, (run) => (octetsValid(run) ? '[ip]' : run)],
+    // Dotted quads with leading zeros or after a word and a dot ("ver.10.0.0.1"), and MAC addresses in the dotted form. A part
+    // of a longer dotted number stays.
+    [/(?<!\d\.?)\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)/g, (run) => (octetsValid(run) ? '[ip]' : run)],
     [/(?<![\w.])(?:[0-9a-f]{4}\.){2}[0-9a-f]{4}(?![\w.])/gi, '[mac]'],
     // Any other absolute path of two parts or more, and a two-part Windows path.
     [/(?<![\w~.:/\\<\]-])\/[^/\s"'<>|()[\]]{1,255}\/[^\s"'<>|()]*/g, '[path]'],
@@ -339,13 +340,35 @@
     try { return decodeURIComponent(run); } catch (error) { return run; }
   }
 
-  // Percent escapes can carry a name or a secret: the decoded form counts when it hides a word the others show.
+  // The noise forms of a document of lines (the joined one first), folded for matching.
+  const noiseForms = (lines, context) => noiseGaps(lines.text).map((gaps) => foldedDoc(strippedDoc(lines, gaps), context));
+
+  // Every rule over each distinct form, `[doc, context]`. Where something was removed from `joined`, a token may start although
+  // the joined text shows no boundary; so may a known name, which may end there too.
+  function readForms(forms, joined, context, known, chat, hidden) {
+    const s = shared();
+    const read = new Set();
+    let rules = [];
+    forms.forEach(([doc, names]) => {
+      // A form equal to one already read has nothing new to show the rules.
+      if (read.has(doc.text)) return;
+      read.add(doc.text);
+      rules = readForm(doc, known, names, chat, hidden);
+    });
+    s.atSeams(rules, joined, context, hidden);
+    s.atSeams([known], joined, context, hidden);
+    if (known.literal && known.literal.edges) readEdges(joined, known.literal, hidden);
+  }
+
+  // Percent escapes can carry a name, a secret or noise ("%00" inside a name): the decoded text is read in every noise form
+  // like the input, and what it takes out counts when that hides a word the others show.
   function readDecoded(main, known, context, chat, hidden) {
     const s = shared();
-    const decoded = foldedDoc(s.normalised(main, [[PERCENT_RUN, decodeRun]]), context);
+    const forms = noiseForms(s.normalised(main, [[PERCENT_RUN, decodeRun]]), context);
+    const [joined] = forms;
     const found = [];
-    readForm(decoded, known, context, chat, found);
-    if (found.length && shown(s.masked(decoded, hidden.slice())) !== shown(s.masked(decoded, hidden.concat(found)))) hidden.push(...found);
+    readForms(forms.map((doc) => [doc, context]), joined, context, known, chat, found);
+    if (found.length && shown(s.masked(joined, hidden.slice())) !== shown(s.masked(joined, hidden.concat(found)))) hidden.push(...found);
   }
 
   function redact(input, options) {
@@ -357,25 +380,12 @@
     const chat = o.names && o.names.chat;
     const known = knownClass(o.names, o.hide || []);
     const lines = lineDoc(input);
-    const [joined, ...others] = noiseGaps(lines.text).map((gaps) => strippedDoc(lines, gaps));
-    const main = foldedDoc(joined, own);
+    const [main, ...others] = noiseForms(lines, own);
     const asIs = s.apply(plainClass(), s.documentOf(input), context);
     const hidden = [];
-    const read = new Set();
-    let rules = null;
     // The text as typed, before any form of it: a name or a hidden text stands there as the user wrote it.
     readKnown(s.documentOf(input), known, context, chat, hidden);
-    [[asIs, context], [main, own], ...others.map((doc) => [foldedDoc(doc, own), own])].forEach(([doc, names]) => {
-      // A form equal to one already read has nothing new to show the rules.
-      if (read.has(doc.text)) return;
-      read.add(doc.text);
-      rules = readForm(doc, known, names, chat, hidden);
-    });
-    // Where something was removed, a token may start although the joined text shows no boundary; so may a known name, which
-    // may end there too.
-    s.atSeams(rules, main, own, hidden);
-    s.atSeams([known], main, own, hidden);
-    if (known.literal && known.literal.edges) readEdges(main, known.literal, hidden);
+    readForms([[asIs, context], [main, own], ...others.map((doc) => [doc, own])], main, own, known, chat, hidden);
     if (PERCENT_ANY.test(main.text)) readDecoded(main, known, own, chat, hidden);
     // With nothing taken out, the text keeps its own characters (emoji joiners, typography), as the shared pass does.
     if (!hidden.length) return { text: s.apply(plainClass(), strippedDoc(lines, ['', '']), own).text.replace(BIDI_MARKS, ''), hidden: {} };

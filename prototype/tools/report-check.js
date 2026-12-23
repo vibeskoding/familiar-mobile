@@ -465,6 +465,23 @@ check('a known name ends where noise was removed, also when the same kind of noi
   assert.strictEqual(R.redact('the kirana-srvnow log', { names }).text, 'the kirana-srvnow log', 'a longer word without noise is another word');
 });
 
+// Review of 2026-12-23: percent-encoded noise inside a name or an address, and an address written after "ver.".
+check('a %00 inside a known name or address does not save it', () => {
+  world({ computers: [{ name: 'Studio desktop', user: 'rahmat', addresses: [{ host: 'kirana-srv' }, { host: '10.20.30.40' }] }] });
+  const names = P.names();
+  [['on kirana%00-srv', 'kirana'], ['kira%00na-srv', 'na-srv'], ['Studio des%00ktop', 'studio'], ['Studio%00desktop', 'desktop'], ['rah%00mat@box', 'mat@'],
+    ['ssh%20kirana-s%00rv%00now', 'kirana'], ['ip 10.20.3%000.40', '20.3'], ['kirana%01-srv', 'kirana'], ['password%00=' + SECRET, 'Canary']]
+    .forEach(([input, part]) => gone(R.redact(input, { names }).text, part, input));
+  assert.strictEqual(R.redact('100%00 done, %00 kept', { names }).text, '100%00 done, %00 kept', 'decoding that reveals nothing changes nothing');
+});
+check('an address after "ver." or another word and a dot is hidden; a longer dotted number stays', () => {
+  ['ver.192.168.7.9', 'Ver.192.168.7.9', 'v.192.168.7.9', 'host.192.168.7.9', '.192.168.7.9'].forEach((input) => gone(R.redact('at ' + input).text, '168.7', input));
+  ['1.2.3.4.5.6', 'build 2.1.353.22.1 of x', 'OID 1.3.6.1.4.1.311'].forEach((input) => assert.strictEqual(R.redact(input).text, input));
+  // As the shared rules do: ".5" behind four numbers reads as a dot port.
+  assert.strictEqual(R.redact('OID 3.1.4.1.5').text, 'OID [ip].5');
+  assert.strictEqual(Fam.famivsReport.redaction.redactReport('OID 3.1.4.1.5'), 'OID [ip].5');
+});
+
 // ---- hostile sizes ----
 const units = ['a', 'a.', '1.', 'a:', 'a@', ' -u ', 'ssh ', 'ssh -a ', 'ssh -a b ', 'ssh a@', 'scp -P 1 ', '~ab/', '~abc ', 'cd ~abc', '"/', '"/a/', '\'~/', '/a/', '/a', 'C:\\a\\', 'C:\\',
   'SHA256:', 'SHA256:abcdef\n', 'MD5:aa:', 'aa:', 'ssh-ed25519 ', 'ssh-ed25519 AAAA', 'ntfy ', 'ntfy topic ', 'https://a.', 'http://ntfy.', 'ntfy.sh', 'code ', 'code 1 ', 'pin 1-', '1 ', 'nonce ', 'nonce AAAAAAAA ', 'lease id ',
@@ -473,7 +490,7 @@ const units = ['a', 'a.', '1.', 'a:', 'a@', ' -u ', 'ssh ', 'ssh -a ', 'ssh -a b
 units.push('\u001b[', '\u001b]', '\u001b', '%41', '%2', '%', 'eyJab.', 'ghp_ a1b2 ', 'ghp_\n', 'sk-ant- ', 'SHA256:abcdef\nab\n', 'pw ', 'pw: ', 'sandi saya ', 'sandi',
   '1234 ', '1234 5678 ', 'pairing ', 'pairing code ABCD ', 'v1.2.3.4 ', '1.2.3.4-beta ', 'a b c d e ', '\u0405a', '\u200b', '\uff50', 'e\u0301', 'a\u0301', 'studio ',
   '-eyJ', 'aa://', 'mysql ', '_key', 'A1/', 'password ', 'aa://a:', 'password:\n ', '+1 ', 'a@a:', '<token', 'sshpass ', 'define("', '<a.', '<', 'AUTH a ', '>',
-  'net use ', 'vault login -a ', 'mongo ', 'keytool ', '-key-', 'login ', 'redis-cli ', 'name="key', 'secrets:\n- ', ' -p', 'a:1:', '~/a', '\\\\a\\', '<token' + 'token'.repeat(30));
+  'net use ', '%00', 'a%00', 'vault login -a ', 'mongo ', 'keytool ', '-key-', 'login ', 'redis-cli ', 'name="key', 'secrets:\n- ', ' -p', 'a:1:', '~/a', '\\\\a\\', '<token' + 'token'.repeat(30));
 const timeOf = (unit, length) => {
   const input = unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
   const started = process.hrtime.bigint();
