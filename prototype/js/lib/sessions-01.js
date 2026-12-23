@@ -103,6 +103,7 @@
     if (!card) return WAIT_TEXT[s.waitingFor] || '';
     if (card.kind === 'permission') return (card.tool === 'Bash' ? 'Wants to run: ' : 'Wants to use ' + card.tool + ': ') + (card.input || card.path || '');
     if (card.kind === 'question') return 'Asks: ' + card.question;
+    if (card.kind === 'confirm' || card.dialog) return Fam.text.safe(card.title);
     if (card.kind === 'plan') return 'Plan ready: ' + card.title;
     return WAIT_TEXT[s.waitingFor] || '';
   }

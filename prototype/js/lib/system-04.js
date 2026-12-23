@@ -24,6 +24,7 @@
     'settings.sortBy': 'nameAsc',
     'settings.groupBy': 'folder',
     'settings.archiveAfterDays': 14,
+    'settings.answerInChat': true,
     'settings.askBeforeMoveRunning': true,
     'settings.clearCopiedPaths': true,
     'settings.digestAnswerSends': true,

@@ -51,7 +51,7 @@
   const HERO_MAX_CARDS = 3;
   const ASK_MAX_CHARS = 90;
   const TOOL_VERB = Object.freeze({ Bash: 'run', Edit: 'edit', Write: 'edit', MultiEdit: 'edit' });
-  const REVIEW_SCREEN = Object.freeze({ permission: 'SC-24', plan: 'SC-27', needsTerminal: 'SC-16', question: 'SC-15' });
+  const REVIEW_SCREEN = Object.freeze({ permission: 'SC-24', plan: 'SC-27', needsTerminal: 'SC-16', question: 'SC-15', confirm: 'SC-15' });
   const WAIT_FALLBACK = Object.freeze({
     permission: 'Waiting for your permission', question: 'Asking you a question', plan: 'Plan ready for your review',
     terminal: 'Needs the terminal',
