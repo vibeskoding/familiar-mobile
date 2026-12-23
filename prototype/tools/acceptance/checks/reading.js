@@ -37,6 +37,47 @@ const boxState = ['assert', 'every box of the reply finished: drawn, or showing 
   const boxes = Array.from(document.querySelectorAll(a + ' .fam-pv'));
   return (boxes.length > 0 && boxes.every((b) => b.dataset.state !== 'loading')) || boxes.map((b) => b.dataset.format + ':' + b.dataset.state).join(', ');
 }, null, { timeout: 8000 }];
+const HOSTILE_MS = 2000;
+/** Runs the named hostile cases one after another in the page and leaves their times on window.__times. */
+const TIMED = (names) => ['do', 'time the renderers on 200 KB hostile inputs: ' + names.join(', '), (Fam, a) => {
+  const N = 200000;
+  const fill = (unit) => unit.repeat(Math.ceil(N / unit.length));
+  const md = (text) => () => Fam.lib.chat.renderMarkdown(text, null, 's01');
+  const fence = (lang, body) => md('```' + lang + '\n' + body + '\n```');
+  const draw = (kind, source) => () => Fam.lib.system.reply.draw(kind, source, {});
+  const xml = (cells) => '<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>' + cells + '</root></mxGraphModel>';
+  const svgStyle = (css) => () => { const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg'); const el = document.createElementNS(ns, 'style'); el.textContent = css; svg.append(el); Fam.lib.system.reply.clean(svg); };
+  const cases = {
+    emphasis: md(fill('*a ')), brackets: md('['.repeat(N)), links: md(fill('[a](')), backticks: md(fill('`a ')), autolinkParens: md('see https://a.example/' + ')'.repeat(N)),
+    hardBreak: md('a' + ' '.repeat(N) + 'b  \nc'), heading: md('# ' + ' '.repeat(N) + '\u2028'), tableRule: md('a|b\n' + ' '.repeat(N) + '-x'), fence: md('`'.repeat(N) + '\u2028'), list: md('- ' + ' '.repeat(N) + '\u2028'),
+    mathDollar: md(fill('$a')), mathBlocks: md(fill('$$ x\n')), mathBrackets: md(fill('\\[\n') + 'x\\]'), quotes: md('>'.repeat(N)), alerts: md(fill('> [!NOTE]\n> a\n\n')),
+    userQuotes: () => { Fam.lib.chat.createTranscript({ sessionId: 's01' }).sync([{ id: 'q', type: 'user', ts: 0, text: fill('> a\nb\n') }]); },
+    html: fence('html', 'a.'.repeat(49000)), shell: fence('sh', '${'.repeat(49000)), ansi: fence('ansi', fill('\u001b[31mx')), ansiOpen: fence('ansi', fill('\u001b]')),
+    paths: md(fill('src/app.ts ')), pathsDeep: md(fill('a/'.repeat(16000) + 'x.ts ')), pathsDistinct: md(Array.from({ length: 16000 }, (_, i) => 'd' + i + '/a.ts').join(' ')),
+    csv: draw('csv', 'a\n"' + '""'.repeat(N / 2) + '"'), csvWide: draw('csv', ','.repeat(N / 2) + '\n' + 'a\n'.repeat(N / 4)), tsv: draw('tsv', '\t'.repeat(N)),
+    formula: draw('math', fill('x+') + 'y'), braces: draw('math', '{'.repeat(N)),
+    drawioLabel: draw('drawio', xml('<mxCell id="2" style="html=1" value="' + fill('&lt;') + '" vertex="1" parent="1"><mxGeometry width="80" height="40" as="geometry"/></mxCell>')), drawioBroken: draw('drawio', '<mxGraphModel>' + fill('<!--')),
+    excalidraw: draw('excalidraw', JSON.stringify({ type: 'excalidraw', elements: [{ type: 'freedraw', x: 0, y: 0, width: 1, height: 1, points: Array.from({ length: 16000 }, (_, i) => [i, i % 7]) }] })),
+    svg: draw('svg', '<svg' + ' '.repeat(N)), cleanCss: svgStyle(fill('url( ')), cleanImport: svgStyle(fill('@import url(')),
+    mermaid: () => Fam.lib.files.mermaid.analyse('graph LR\n A' + ' '.repeat(N) + 'x'), estimate: () => Fam.lib.files.mermaid.estimateNodes('A' + ' '.repeat(N) + 'x'),
+  };
+  window.__times = null;
+  (async () => {
+    await Fam.lib.system.reply.loadScript('vendor/temml/temml.min.js');
+    const times = {};
+    for (const name of a) {
+      const t0 = performance.now();
+      try { await cases[name](); } catch (error) { /* an error is a valid answer to hostile input; its time counts */ }
+      times[name] = Math.round(performance.now() - t0);
+    }
+    window.__times = times;
+  })();
+}, names];
+const IN_TIME = ['assert', 'each is answered within ' + HOSTILE_MS + ' ms', (Fam, limit) => {
+  if (!window.__times) return 'still running';
+  const slow = Object.entries(window.__times).filter(([, ms]) => ms > limit);
+  return slow.length === 0 || slow.map(([name, ms]) => name + ' ' + ms + ' ms').join(', ');
+}, HOSTILE_MS, { timeout: 25000 }];
 const settled = (id) => ['assert', boxState[1], boxState[2], ITEM(id), { timeout: 8000 }];
 
 module.exports = [
@@ -69,7 +110,7 @@ module.exports = [
       more.click(); const open = count(); const less = more.textContent; more.click();
       return (before === 20 && label === 'Show more' && exp === 'false' && open === 21 && less === 'Show less' && count() === 20) || [before, label, open, less, count()].join(' ');
     }, ITEM('rd02b')],
-    SAY('rd02c', ['## Heading with `code` and **bold `code`**', ''].concat(CODE_30, ['', 'After the block.', '', 'More text.', '', 'And more.'])),
+    SAY('rd02c', ['## Heading with `code` and **bold `code`**', ''].concat(CODE_30, ...Array.from({ length: 60 }, (_, i) => ['', 'Paragraph ' + (i + 1) + ' after the block.']))),
     ['do', 'open the whole block', (Fam, a) => { document.querySelector(a + ' .fam-cb__more').click(); }, ITEM('rd02c')],
     ['do', 'scroll into the middle of it', (Fam, a) => {
       const root = document.querySelector(a); const sc = root.closest('.fam-body'); const fig = root.querySelector('.fam-cb');
@@ -171,9 +212,11 @@ module.exports = [
       const narrow = Array.from(document.querySelectorAll(a + ' .fam-tx-cell')).filter((c) => { const probe = document.createElement('div'); probe.style.width = '6ch'; c.append(probe); const min = probe.offsetWidth; probe.remove(); return c.offsetWidth < min - 1; });
       return narrow.length === 0 || narrow.map((c) => c.textContent + ' ' + c.offsetWidth).join(', ');
     }, ITEM('rd09')],
-    ['assert', 'the three-column table fits the phone: it wraps and does not scroll sideways', (Fam, a) => {
+    ['assert', 'the three-column table wraps to the phone: it scrolls sideways only if three 6-character columns are wider than the pane (200 % text)', (Fam, a) => {
       const wrap = document.querySelectorAll(a + ' .fam-tx-table-wrap')[1];
-      return wrap.scrollWidth <= wrap.clientWidth + 1 || wrap.scrollWidth + ' > ' + wrap.clientWidth;
+      const minimum = Array.from(wrap.querySelectorAll('th')).reduce((sum, th) => { const s = getComputedStyle(th); return sum + parseFloat(getComputedStyle(th.firstElementChild).minWidth) + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight); }, 0);
+      const fits = minimum <= wrap.clientWidth;
+      return (fits ? wrap.scrollWidth <= wrap.clientWidth + 1 : wrap.scrollWidth <= Math.ceil(minimum) + 8) || wrap.scrollWidth + ' > ' + wrap.clientWidth + ', minimum ' + Math.round(minimum);
     }, ITEM('rd09')],
     ['do', 'open the copy menu of the first table', (Fam, a) => { document.querySelector(a + ' [aria-label="Copy table"]').click(); }, ITEM('rd09')],
     ['see', 'Copy as Markdown']]),
@@ -197,7 +240,36 @@ module.exports = [
       const more = Array.from(root.querySelectorAll('.fam-tx-trunc > button')).find((b) => /Show 500 more rows/.test(b.textContent));
       if (!more) return 'no paged button';
       more.click(); return rows() === 550 || 'rows after ' + rows();
-    }, ITEM('rd10b'), { timeout: 8000 }]]),
+    }, ITEM('rd10b'), { timeout: 8000 }],
+    ['assert', 'a 2,000 by 2,000 CSV (a wide header over one-cell rows) is drawn in under 100 ms', () => {
+      const source = ','.repeat(1999) + '\n' + 'a\n'.repeat(2000);
+      window.__wide = null;
+      const t0 = performance.now();
+      Fam.lib.system.reply.draw('csv', source, {}).then((out) => { window.__wide = { ms: performance.now() - t0, node: out.node }; });
+      return true;
+    }],
+    ['assert', 'only one page of it is in the page: 50 rows of 50 columns and the two buttons', () => {
+      const w = window.__wide; if (!w) return 'not drawn yet';
+      const cells = w.node.querySelectorAll('td, th').length;
+      const names = Array.from(w.node.querySelectorAll('button')).map((b) => b.textContent);
+      return (w.ms < 100 && cells === 51 * 50 && names.includes('Show 50 more columns') && names.includes('Show 500 more rows')) || Math.round(w.ms) + ' ms, ' + cells + ' cells, ' + names.join('|');
+    }],
+    ['do', 'ask for more columns, then copy the table as Markdown', (Fam) => {
+      window.__copied = null;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } });
+      const node = window.__wide.node;
+      const host = document.createElement('div'); host.style.cssText = 'position:fixed;top:60px;left:0;width:340px;height:300px;overflow:auto;z-index:5;background:var(--fam-surface)';
+      host.append(node); document.querySelector('.fam-app').append(host);
+      node.querySelector('.fam-tx-tbl__cols').click();
+      node.querySelector('[aria-label="Copy table"]').click();
+    }],
+    ['tap', 'Copy as Markdown'],
+    ['assert', 'a hundred columns are shown and the copy holds every column and every row', () => {
+      const cells = window.__wide.node.querySelectorAll('thead th').length;
+      const lines = String(window.__copied).trim().split('\n');
+      const header = lines[0].split('|').length - 2;
+      return (cells === 100 && header === 2000 && lines.length === 2002 && lines[2001] === '| a |') || [cells, header, lines.length].join(' ');
+    }]]),
 
   // ---------------------------------------------------------------- diagrams and pictures
   C('RD-11', A, 'B3 draw.io and Excalidraw fences draw offline in the Preview | Source box, open full screen, and redraw in dark; a file of another format shows its source', ['US-202'], ['SC-15', 'SC-100'], BOTH, [
@@ -221,8 +293,8 @@ module.exports = [
       const b = box.getBoundingClientRect(); const r = img.getBoundingClientRect();
       return (b.height > 300 && r.height > 20 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1) || Math.round(b.height) + ' ' + Math.round(r.height);
     }], ['tap', 'Close'],
-    ['do', 'switch to dark', (Fam) => { Fam.store.set('settings.theme', 'dark'); }],
-    ['assert', 'the drawing was made again for dark', (Fam, a) => { const img = document.querySelector(a + ' .fam-pv img'); return (!!img && img.src !== window.__light) || 'unchanged'; }, ITEM('rd11')],
+    ['do', 'switch the app to the other theme', (Fam) => { Fam.store.set('settings.theme', Fam.layout.get().theme === 'dark' ? 'light' : 'dark'); }],
+    ['assert', 'the drawing was made again for that theme', (Fam, a) => { const img = document.querySelector(a + ' .fam-pv img'); return (!!img && img.src !== window.__light) || 'unchanged'; }, ITEM('rd11')],
     UNHARMED.concat(ITEM('rd11'))]),
   C('RD-12', A, 'B3 diagrams from a hostile reply: script, event handlers, javascript:, remote images, foreignObject and themeCSS imports do nothing, in draw.io, Excalidraw, SVG and Mermaid', ['US-202'], ['SC-15'], BOTH, [
     CHAT, GUARD,
@@ -310,6 +382,30 @@ module.exports = [
       return (/^> quoted one\n> quoted two\n/.test(stored) && u.quoteBlock('a\nb') === '> a\n> b\n' && u.quoteInsertion('', 'a') === '> a\n' && u.quoteInsertion('draft', 'a') === '\n> a\n' && u.quoteInsertion('draft\n', 'a') === '> a\n') || JSON.stringify(u.quoteInsertion('draft', 'a'));
     }]]),
 
+  // ---------------------------------------------------------------- hostile input stays linear
+  C('RD-20', A, 'B3 hostile input, 200 KB each: the Markdown parser, quotes, alerts, math and code highlighting stay linear', ['US-200'], ['SC-15'], ['phone'], [
+    CHAT, TIMED(['emphasis', 'brackets', 'links', 'backticks', 'autolinkParens', 'hardBreak', 'heading', 'tableRule', 'fence', 'list', 'mathDollar', 'mathBlocks', 'mathBrackets', 'quotes', 'alerts', 'userQuotes', 'html', 'shell']), IN_TIME]),
+  C('RD-21', A, 'B3 hostile input, 200 KB each: terminal colours, path detection, CSV, TSV, formulas, draw.io, Excalidraw, SVG, the SVG cleaner and the Mermaid checks stay linear', ['US-201', 'US-202'], ['SC-15'], ['phone'], [
+    CHAT, TIMED(['ansi', 'ansiOpen', 'paths', 'pathsDeep', 'pathsDistinct', 'csv', 'csvWide', 'tsv', 'formula', 'braces', 'drawioLabel', 'drawioBroken', 'excalidraw', 'svg', 'cleanCss', 'cleanImport', 'mermaid', 'estimate']), IN_TIME]),
+  C('RD-22', A, 'B3 trailing punctuation: 200,000 closing brackets after an address are trimmed in under 50 ms; balanced brackets stay, extra ones go (true and false)', ['US-199'], ['SC-15'], ['phone'], [
+    CHAT, ['assert', 'the link finder and the parser answer in under 50 ms each and end the address before the brackets', (Fam) => {
+      const text = 'https://a.example/' + ')'.repeat(200000);
+      let t0 = performance.now(); const hits = Fam.lib.system.replyLinks.hits(text, null); const finder = performance.now() - t0;
+      t0 = performance.now(); const url = Fam.lib.chat.trimUrlEnd(text); const trim = performance.now() - t0;
+      return (finder < 50 && trim < 50 && url === 'https://a.example/' && hits.length === 1 && hits[0].url === url) || Math.round(finder) + ' ' + Math.round(trim) + ' ' + url.length;
+    }],
+    ['assert', 'balanced brackets belong to the address, unbalanced ones and punctuation do not', (Fam) => {
+      const trim = Fam.lib.chat.trimUrlEnd;
+      const got = ['https://x.test/a_(b)', 'https://x.test/a_(b)).', 'https://x.test/[1]]', 'https://x.test/{a}}!', 'https://x.test/?q="', 'https://x.test/a'].map(trim);
+      const want = ['https://x.test/a_(b)', 'https://x.test/a_(b)', 'https://x.test/[1]', 'https://x.test/{a}', 'https://x.test/?q=', 'https://x.test/a'];
+      return JSON.stringify(got) === JSON.stringify(want) || got.join(' ');
+    }],
+    ['assert', 'a table rule, a heading with closing marks and a hard break still parse (negatives of the new rules)', (Fam) => {
+      const ast = Fam.lib.chat.parseMarkdown('# Title ##\n\n| a | b |\n|:--|--:|\n| 1 | 2 |\n\nx  \ny\n\n| c |\n| not a rule |');
+      const kinds = ast.map((b) => b.t).join();
+      return (kinds === 'h,table,p,p' && ast[0].c[0].v === 'Title' && ast[1].align.join() === 'left,right' && ast[2].c.some((n) => n.t === 'br')) || kinds;
+    }]]),
+
   // ---------------------------------------------------------------- the page's own guard
   // The browser reports each refusal the check provokes as a console error: those, and only those, are expected.
   Object.assign(C('RD-19', A, 'B3 safety net: the page policy blocks a remote image, style, request and an inline event handler even when markup reaches the page; a data: picture still loads (negative)', ['US-202'], ['SC-15'], ['phone'], [
@@ -319,10 +415,14 @@ module.exports = [
       host.innerHTML = '<img src="data:image/png;base64,AAAA" onerror="window.__pwned=1"><img src="https://evil.example.test/a.png"><link rel="stylesheet" href="https://evil.example.test/a.css"><img id="ok">';
       const canvas = document.createElement('canvas'); canvas.width = 1; canvas.height = 1; host.querySelector('#ok').src = canvas.toDataURL();
       document.body.append(host); fetch('https://evil.example.test/b').catch(() => {});
+      const frame = document.createElement('iframe'); frame.src = 'https://evil.example.test/frame.html'; host.append(frame);
+      const form = document.createElement('form'); form.action = 'https://evil.example.test/steal'; host.append(form); form.submit();
+      const base = document.createElement('base'); base.href = 'https://evil.example.test/'; host.append(base);
     }],
     ['assert', 'nothing ran; the image, the style sheet and the request were refused; the data: picture loaded', () => {
       const kinds = window.__blocked.map((b) => b.split('-')[0]);
       const ok = document.getElementById('ok');
-      return (!window.__pwned && ['img', 'style', 'connect', 'script'].every((k) => kinds.includes(k)) && ok.complete && ok.naturalWidth === 1) || window.__blocked.join(' | ') + ' pwned=' + window.__pwned;
+      return (!window.__pwned && ['img', 'style', 'connect', 'script', 'frame', 'form', 'base'].every((k) => kinds.includes(k)) && ok.complete && ok.naturalWidth === 1
+        && document.baseURI.indexOf('file:') === 0 && location.protocol === 'file:') || window.__blocked.join(' | ') + ' pwned=' + window.__pwned;
     }]]), { expects: /Content Security Policy/ }),
 ];
