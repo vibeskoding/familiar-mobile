@@ -184,6 +184,8 @@ SOFTWARE.
 - **Title:** Temml 0.14.1 (https://github.com/ronkok/Temml), TeX to MathML, `vendor/temml/temml.min.js` unmodified and loaded on the first formula;
   `temml.css` is the package's `Temml-Local.css` without its `@font-face` rule (the one font file is not included).
 - **Licence:** MIT, `vendor/temml/LICENSE`. Loaded with `trust: false` (no links, images or raw attributes from a formula); the MathML is cleaned as well.
+  The prototype parses Temml's MathML string: its DOM builder (`temml.render`) is quadratic in the formula's length (32,000 characters 1.8 s in
+  Chromium, measured 2026-12-23), the string output is linear.
 
 ## 10. Choice of renderers (compared 2026-12-23, npm registry and OSV)
 

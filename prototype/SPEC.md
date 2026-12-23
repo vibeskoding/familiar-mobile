@@ -836,7 +836,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
     HTML and remote images stay text, `javascript:` links are blocked. **Copy table** opens a menu: **Copy as Markdown** (the GFM source with its
     alignment row, `|` escaped) and **Copy as TSV**; both copy **every row**; snackbar "Table copied as Markdown / TSV". **More than 50 body rows**
     (`tables.MAX_ROWS`): the first 50 render and "Show all 120 rows" reveals the rest; more than 500 further rows come 500 at a time ("Show 500 more
-    rows"). A ragged row is padded or cut to the header width; a header-only table renders its header. Seed: session "Try new router (fork)" (s13)
+    rows"). **More than 50 columns** (`tables.PAGE_COLS`): 50 show and **Show 50 more columns** adds the next. A short row shows empty cells and is
+    cut at the header width; the app never pads rows, so drawing costs what is on screen. A header-only table renders its header. Seed: session "Try new router (fork)" (s13)
     ends with four demo turns (§F.10).
   - **Reading replies (B3; DEC-168..DEC-173; libs `system-08`, `system-09`, `system-10`)**. All reply content is untrusted: nothing in it runs,
     nothing is fetched and nothing is written to disk.
@@ -869,8 +870,9 @@ and the relation rows of §C.4 and §D.1 are superseded.
       Quotes nest at most 32 levels (technical safeguard: deeper marks show as text).
     - **Your own message** (US-204): lines that start with ">" are quote blocks, no blank line around them; Copy keeps ">".
     - **Large item**: **Open** shows it in SC-103, paged (no "open on the computer").
-    - **Safety net** (DEC-173): the page policy allows no remote image, style, font, frame or connection and no inline script or handler; drawn SVG
-      loses scripts, handlers, outside references and links.
+    - **Safety net** (DEC-173): the page policy refuses everything it does not name (`default-src 'none'`): no remote image, style, font or connection,
+      no frame by address, form target or base address, no inline script or handler; drawn SVG loses scripts, handlers, outside references and links.
+      Every renderer takes time linear in the reply: 200 KB of hostile input is drawn or refused within 2 s (a 200 KB address tail in 50 ms).
   - **App bar ⋮ menu (OF1, OF6, OF8)**: see the ⋮ menu bullet below; Bookmarks opens SC-86 for this session (with a one-tap switch to all sessions).
   - **Bookmark toast (OF5)**: bookmarking a response shows the snackbar **Saved to Bookmarks** with **View**, which opens SC-86 on this session. Removing
     a bookmark shows no snackbar.

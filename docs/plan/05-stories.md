@@ -3441,6 +3441,8 @@ Out of scope: editing; sorting; PDF or Office files in chat.
 - US-201.3 Given a `csv` or `tsv` fence, then it is a table with a Preview | Source switch (quotes, line breaks in a cell, Unicode), its cells plain text;
   a file that cannot be read shows Source and one line "Table error: …" (TN) (U, C).
 - US-201.4 Given 100,000 rows, then 50 show and the rest come 500 at a time (U, C).
+- US-201.5 Given more than 50 columns, or a wide header over short rows (2,000 by 2,000), then 50 columns show, the rest come 50 at a time, Copy holds
+  every cell and drawing takes under 100 ms (U, C).
 - CAC: A11Y, TEXT, ADAPTIVE, BUDGET.
 
 ### US-204 See terminal colours, alerts and my own quotes
