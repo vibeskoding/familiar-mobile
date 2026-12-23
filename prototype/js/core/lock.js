@@ -2,6 +2,7 @@
   'use strict';
   // App lock (SC-43). The overlay is a registered screen; this module owns the state.
   const MS_PER_MINUTE = 60000;
+  const SCREEN = 'SC-43';
   let locked = false;
   let handle = null;
   let waiters = [];
@@ -10,12 +11,14 @@
 
   Fam.lock = {
     isLocked() { return locked; },
+    // Also while locked: a lock screen that something else closed is shown again.
     lock() {
-      if (locked) return;
+      if (locked && Fam.ui.isOpen(SCREEN)) return;
+      const wasLocked = locked;
       locked = true;
       Fam.store.set('app.locked', true);
-      handle = Fam.ui.open('SC-43', {});
-      Fam.bus.emit('lock:change', { locked: true });
+      handle = Fam.ui.open(SCREEN, {});
+      if (!wasLocked) Fam.bus.emit('lock:change', { locked: true });
     },
     unlock() {
       if (!locked) return;

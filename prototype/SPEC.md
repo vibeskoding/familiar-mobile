@@ -1154,7 +1154,9 @@ and the relation rows of §C.4 and §D.1 are superseded.
     line goes back, and past the newest the unsent draft returns. Modifiers, composition, a later line, Shell state and no
     hardware keyboard leave the arrows to the box. Touch: a **long press on the empty box** or "Previous prompts" in `+` opens the
     list (SC-104); a tap puts the text in the box (after a draft, on a new paragraph) and **never sends**. A recalled text is not
-    stored as the draft until it is edited.
+    stored as the draft until it is edited. Text the app adds meanwhile (Quote, an answer button, a mention, a picture, a
+    command) goes into the draft, which returns first. **Send or Queue of a recalled prompt drops the draft that waited behind
+    it**, as familiar-vscode does.
   - **Chat history** (US-214): the first chat item of the ⋮, and from 600 dp a **Chat history** button (`history`) in the app bar
     of the chat view; SC-104.
   - **Focus view** (US-217, DEC-183; Command menu, hint "Collapse tool calls"): tool groups, diffs and thoughts are one-line
@@ -1168,7 +1170,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
     10 s also "This is taking longer than usual.". A new session shows "Starting the session..." and takes messages (held, sent
     once). A failed start replaces the bar with "Could not start the session." and **Retry**; typed text and held messages stay.
   - **Actions from elsewhere** (US-223): a session deleted or dismissed from anywhere shows "This session no longer exists", and
-    its support pane, sheets and viewers close; its held messages are dropped (SC-56 says so); a restore opens the chat again.
+    its support pane and the sheets and viewers that name it close (never the app lock or a prompt that cannot be dismissed); its
+    held messages are dropped (SC-56 says so); a restore opens the chat again.
   - **State word** (US-223.4): a job listed as working with no state and nothing busy reads "Idle" everywhere its icon is idle, and
     the composer treats it as idle.
   - **Read-only, attached elsewhere** (SC-18; brief §19 O3): no banner; the composer slot shows one 40 dp line `👁 Read-only ·
@@ -1239,7 +1242,9 @@ and the relation rows of §C.4 and §D.1 are superseded.
   Code [How to continue here]` (US-049, with the explanation in the sheet below).
 - **Continue here** (US-221, DEC-184, blocked on SPK-58 in the app): for a session held by a Visual Studio Code panel on a
   connected computer the button asks "Continue here?" · "The tab on <computer> closes." (plus "A turn is running there; it
-  stops."), Cancel focused; confirmed, the chat turns writable. Where the tab cannot be closed (another window, a terminal
+  stops."; plus "Queued messages stay held until you send them." when there are any), Cancel focused; confirmed, the chat turns
+  writable and **nothing is sent**: each held message reads "Held until you send it" and goes only on **Send now** (what is
+  queued afterwards waits behind it). Where the tab cannot be closed (another window, a terminal
   attach, no connection) the sheet below shows and nothing changes.
 - Sheet: 3 numbered steps ("On Studio desktop, close the chat tab of "Explore caching"." · "With Familiar for Visual
   Studio Code, it keeps running in Background." · "This screen switches to live within a few seconds.") + **Got it**.
@@ -1900,6 +1905,8 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
      quads with leading zeros, dotted MAC addresses, absolute paths of two parts or more, key file names.
   The environment table gets the same pass with the known names. Versions of three parts (`v1.2.3`) and error or exit codes stay;
   four dotted numbers are an address, also written like a version (the shared rules at familiar-vscode `4d54337e`). Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine, and about 20 s with 4,000 known names and a matching name at every seam; a second form is built only for noise the text holds).
+  Percent-decoded text is read in every noise form too (`%00` inside a name), and an address after a word and a dot
+  (`ver.10.0.0.1`) is hidden; `3.1.4.1.5` reads `[ip].5`, as in the shared rules (a dot port).
   Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative paths,
   a word written wholly in look-alike letters, fewer than 5 words of a chat line, everything inside a picture.
 - **Accepted residuals of the security review (2026-12-23): needs the owner's acceptance before release.** Not hidden: a host or other value

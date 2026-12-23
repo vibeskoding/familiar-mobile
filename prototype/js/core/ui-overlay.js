@@ -163,6 +163,7 @@
   }
 
   ui.topOverlay = () => stack[stack.length - 1] || null;
+  ui.isOpen = (screen) => stack.some((rec) => rec.screen === screen);
   // Esc and Back close the top overlay unless its screen is not dismissible (app lock).
   ui.dismissTop = function dismissTop() { const t = ui.topOverlay(); if (!t) return false; if (t.dismissible === false) return true; t.close(undefined); return true; };
   ui.close = function close(result) { const t = ui.topOverlay(); if (t) t.close(result); };
@@ -170,9 +171,10 @@
   /** True when screen params name the session (its chat, its files, a picture of its chat). */
   ui.namesSession = (params, sessionId) => Boolean(params) && (params.sessionId === sessionId || params.ownerId === sessionId
     || String(params.chat || '').startsWith(sessionId + ':'));
-  // A session that is gone takes its sheets and viewers along. O(open overlays).
+  // A session that is gone takes the screens that name it along. One the user cannot dismiss (the app lock, a system prompt) stays,
+  // whatever it names: only its own way out closes it. O(open overlays).
   ui.closeForSession = function closeForSession(sessionId) {
-    stack.filter((rec) => rec.kind === 'overlay' || ui.namesSession(rec.params, sessionId)).reverse().forEach((rec) => rec.close(undefined));
+    stack.filter((rec) => rec.dismissible !== false && ui.namesSession(rec.params, sessionId)).reverse().forEach((rec) => rec.close(undefined));
   };
 
   ui.sheet = function sheet(o) {

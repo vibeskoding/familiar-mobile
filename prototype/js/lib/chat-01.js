@@ -25,7 +25,7 @@
  *       openChatImage({sessionId, entryId, n}),               // a sent bubble's image tile -> SC-69 (US-190)
  *       openLink(url),                               // already validated http(s)/mailto URL
  *       openSession(sessionId),                      // "Rewound" row link
- *       openLarge(entry),                            // "Open" on a large item
+ *       openLarge(entry, sessionId),                 // "Open" on a large item
  *       retry(entry),                                // "Retry" on a user message with send === 'failed'
  *       messageMenu(entry, buttonEl),                // the undo button left of a user bubble: SC-15 opens rewind/fork/edit/copy
  *       openWorkflow({sessionId, runId}),            // workflow row tap; default Fam.ui.open('SC-98', payload)
@@ -1020,7 +1020,7 @@
     openWorkflow(p) { if (Fam.ui && Fam.ui.open) Fam.ui.open('SC-98', p); },
     openAgent(p) { if (Fam.bus) Fam.bus.emit('chat:agent:open', p); },
     openSession(sessionId) { if (Fam.router) Fam.router.go('#/session/' + sessionId + '/chat'); },
-    openLarge(entry) { Fam.ui.open('SC-103', { title: 'Large item', bytes: entry.bytes || 0, preview: str(entry.preview) }); },
+    openLarge(entry, sessionId) { Fam.ui.open('SC-103', { title: 'Large item', bytes: entry.bytes || 0, preview: str(entry.preview), sessionId }); },
     retry() { toast('Retrying'); },
     cancelSend() { toast('Sending cancelled'); },
     renderCard() { return null; },
@@ -1921,7 +1921,7 @@
     h('span', null, 'Unsupported item: ' + Fam.text.safe(Fam.text.truncate(str(entry.recordType || entry.rawType || entry.type), UNKNOWN_TYPE_MAX_CHARS))));
 
   const renderLarge = (entry, env) => h('div', { class: 'fam-tx-system fam-tx-large' }, Fam.icon('file-binary'),
-    h('span', null, 'Large item (' + Fam.format.bytes(entry.bytes || 0) + ')'), textButton('Open', () => env.handlers.openLarge(entry)),
+    h('span', null, 'Large item (' + Fam.format.bytes(entry.bytes || 0) + ')'), textButton('Open', () => env.handlers.openLarge(entry, env.sessionId)),
     entry.preview ? h('span', { class: 'fam-tx-preview' }, Fam.text.safe(Fam.text.truncate(oneLine(entry.preview), COMMAND_PREVIEW_CHARS))) : null);
 
   // Owner requirement 2026-12-22 (via familiar-vscode): a shell command the user ran from the composer (system-16). The CLI records it as two user

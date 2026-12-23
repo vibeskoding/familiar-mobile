@@ -3558,7 +3558,7 @@ As the owner, I want my earlier messages back in the box, so that I can send one
 Out of scope: recalling attachments of a sent message.
 - US-215.1 Given a hardware keyboard, then Up on the first drawn line or an empty box walks my messages newest first, a message sent twice in a row once, and Down on the last line walks back and past the newest gives the draft back; with a modifier, during composition, on a later line or without a keyboard the arrows are the box's own (U, C: TP and TN).
 - US-215.2 Given touch, then "Previous prompts" in "+" and a long press on the empty box open the same list; a tap puts the text in the box, after a draft when there is one, and never sends (C).
-- US-215.3 Given a recalled text, then the stored draft is unchanged until I type (U).
+- US-215.3 Given a recalled text, then the stored draft is unchanged until I type; text the app adds goes into the draft; sending or queueing the recalled text drops the draft, as familiar-vscode does (U, C).
 - CAC: A11Y.
 
 ### US-216 Use one session menu and manage its directories
@@ -3610,7 +3610,7 @@ Out of scope: progress in percent.
 M2 | M | VS Code parity F-108, DEC-184 | SR-20 | US-159, SPK-58 | C, I, E
 As the owner, I want **Continue here** to close the tab on the computer for me, so that I do not have to walk to it.
 Out of scope: closing a terminal attach or a panel of another window.
-- US-221.1 Given SPK-58 passed and a session held by a panel of this computer's Visual Studio Code, then **Continue here** asks "Continue here? The tab on <computer> closes." (and says that a running turn stops), and only a confirmation closes it and makes the chat writable (C, I: 0 forks).
+- US-221.1 Given SPK-58 passed and a session held by a panel of this computer's Visual Studio Code, then **Continue here** asks "Continue here? The tab on <computer> closes." (and says that a running turn stops), and only a confirmation closes it and makes the chat writable; nothing is sent by it, and queued messages stay held until "Send now" (C, I: 0 forks).
 - US-221.2 Given the tab cannot be closed (another window, a terminal attach, no connection, or SPK-58 failed), then the how-to sheet of US-049 shows and nothing changes (C: TN).
 - CAC: A11Y, HUMAN.
 
@@ -3628,7 +3628,7 @@ M2 | S | VS Code parity F-150, F-151 | — | US-097, US-098, US-191 | U, C
 As the owner, I want a delete or another action from any place to reach the open chat, so that I never write into something that is gone.
 Out of scope: undoing a delete from the chat.
 - US-223.1 Given held messages, then the delete question says "<n> queued messages will be discarded."; a deleted or dismissed session drops them (C, U: 0, 1, 2).
-- US-223.2 Given a session deleted or dismissed from anywhere, then its chat says it no longer exists and its pane, sheets and viewers close; a restore opens the chat again (C).
+- US-223.2 Given a session deleted or dismissed from anywhere, then its chat says it no longer exists, its pane and the screens that name it close (never the app lock or a prompt that cannot be dismissed); a restore opens the chat again (C: TP and TN).
 - US-223.3 Given no custom group, then loose sessions are not headed "Ungrouped" (U).
 - US-223.4 Given a job listed as working with no state and nothing busy, then it reads "Idle" wherever its icon is idle (U: conformance `stateOf`).
 - CAC: A11Y.

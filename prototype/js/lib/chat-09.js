@@ -22,6 +22,8 @@
  *                                            once, or is held as a queued item and runs when the turn ends (COMPACT_LATER_TEXT). Refused,
  *                                            with a sentence to show, when the session is gone, read-only here or not connected.
  *   turns.isCompactQueued(sessionId)         true while such a held compaction waits.
+ *   turns.keepHeld(sessionId) -> count       marks what is held `manual`: it waits for "Send now" and holds back what is queued after it
+ *                                            (a takeover sends nothing by itself).
  *   A reply appears line by line while it is written (setting `app.streamReplies`): the entry carries `streaming` until its last line,
  *   and the turn ends after it. At most STREAM_MAX_STEPS drawings, so a reply of n characters costs O(n) per step, O(n) in all.
  *   turns.start(sessionId)                   a new session starts (`starting`; its messages are held): after START_MS its first message is
@@ -395,6 +397,12 @@
 
   const isCompactQueued = (sessionId) => heldOf(sessionId).some((q) => q.compact);
 
+  function keepHeld(sessionId) {
+    const held = heldOf(sessionId);
+    if (held.length) Fam.store.set('ui.queue.' + sessionId, held.map((q) => Object.assign({}, q, { manual: true })));
+    return held.length;
+  }
+
   // familiar-vscode F-086: compacting never waits for the user. During a turn the request is held like any queued message.
   function requestCompact(sessionId) {
     const session = sessionOf(sessionId);
@@ -532,6 +540,7 @@
   function isBlocked(sessionId) {
     const session = sessionOf(sessionId);
     if (!session || Fam.model.shownStateOf(session) === 'working' || holdOf(sessionId)) return true;
+    if ((heldOf(sessionId)[0] || {}).manual) return true; // the head waits for the user, and the order is kept
     if (Fam.lib.chat.readOnly.kindOf(session)) return true;
     const info = Fam.lib.system.connectionInfo;
     return Boolean(info) && !info(session.computerId).writable;
@@ -570,5 +579,5 @@
   Fam.onBoot(() => ['sessions', 'computers', 'ui.forceState', 'ui.queue'].forEach((path) => Fam.store.subscribe(path, pumpAll)));
   Fam.bus.on('app:reset', () => { active.clear(); free.clear(); flushTimers.clear(); streams.clear(); });
 
-  Fam.lib.chat.turns = { start, requestCompact, isCompactQueued, COMPACT_LATER_TEXT, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+  Fam.lib.chat.turns = { start, keepHeld, requestCompact, isCompactQueued, COMPACT_LATER_TEXT, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

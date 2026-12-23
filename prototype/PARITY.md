@@ -514,6 +514,9 @@ F-114..F-116, F-119, F-130, F-150, F-151). Checks: `BC-*` in `tools/acceptance/c
 |---|---|---|---|
 | D-44 | History button next to the header's other buttons at every width | From 600 dp; on a phone it is in the ⋮ | No header room (D-31) |
 | D-45 | Menu items only for the session on screen | The phone's own actions (Move to current project, groups, Archive, Stop, Kill, End session) stand in the same flat menu | The list and the chat share one menu |
+| D-47 | Sending a recalled prompt drops the unsent draft behind it | The same, also for Queue (accepted, kept equal) | One recall behaviour in both products |
+| D-48 | Continue here takes the panel's tab over | The same, and what was queued stays held until "Send now" | The dialog names only the tab: nothing is sent unasked |
+| D-49 | Shared redaction keeps a name split by `%00` and an address after "ver." | The phone hides both (more, never less); `3.1.4.1.5` reads `[ip].5` in both | Report to familiar-vscode |
 | D-46 | A held message can be released by a failed compaction and matched to a joined record by the host | Planned as host rules (US-224), not simulated | The prototype has no transcript writer |
 
 ### 20.1 Kept open

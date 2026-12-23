@@ -29,6 +29,11 @@ const PRESS = (title) => ['do', title, () => {
   f.dispatchEvent(new PointerEvent('pointerup', at));
 }];
 
+// What stands on the screen of the app lock, and the screens of a chat that is deleted while it is locked.
+const DELETE_S05 = ['do', 'the session is deleted on the computer', (Fam) => Fam.store.removeById('sessions', 's05')];
+const LOCK_SHOWN = (title) => ['assert', title, () => (Fam.lock.isLocked() && !!document.querySelector('[data-screen="SC-43"]')) || 'locked=' + Fam.lock.isLocked() + ' shown=' + !!document.querySelector('[data-screen="SC-43"]')];
+const SHOWN = (id, want) => ['assert', id + (want ? ' stays' : ' is closed'), (Fam, a) => !!document.querySelector('[data-screen="' + a.id + '"]') === a.want || (a.want ? 'closed' : 'still open'), { id, want }];
+
 module.exports = [
   // ---------------------------------------------------------------- chat history (US-214)
   C('BC-CH1', A, 'US-214: Chat history lists your prompts newest first; a search finds both sides with "You" or "AI" and the words marked; a tap scrolls to the message and tints it (TP)', ['US-214'], ['SC-15', 'SC-104'], 'N', [
@@ -76,6 +81,14 @@ module.exports = [
     PRESS('long press the empty box'), ['see', 'Previous prompts'], ['press', 'Escape'],
     ['type', 'field:Message', 'typing'], PRESS('long press a box with text'),
     ['assert', 'no list', () => !document.querySelector('[data-screen="SC-104"]') || 'opened']]),
+  C('BC-RC5', A, 'US-215: a quote or an answer put in the box while a prompt is recalled goes into the draft, which is never lost', ['US-215'], ['SC-15'], 'P', [
+    chat(IDLE), PUT('s05', [YOU('old prompt'), AI('an answer to quote')]), HARDWARE, ['type', 'field:Message', 'my draft'], FOCUS_BOX,
+    ['do', 'caret to the start', () => document.activeElement.setSelectionRange(0, 0)], ['press', 'ArrowUp'], BOX('old prompt'),
+    ['tripleclick', 'an answer to quote'], ['tap', 'Quote selection'], BOX('my draft\n> an answer to quote\n'),
+    ['assert', 'the stored draft is the box', () => Fam.store.get('ui.drafts.s05') === 'my draft\n> an answer to quote\n' || JSON.stringify(Fam.store.get('ui.drafts.s05'))],
+    FOCUS_BOX, ['do', 'caret to the start', () => document.activeElement.setSelectionRange(0, 0)], ['press', 'ArrowUp'], BOX('old prompt'),
+    ['do', 'an answer button puts its text in the box', (Fam) => Fam.bus.emit('chat:composer:put', { sessionId: 's05', text: 'O-4: yes' })],
+    BOX('my draft\n> an answer to quote\n\nO-4: yes'), NOT_SENT('s05')]),
   // ---------------------------------------------------------------- session menu and Manage directory (US-216)
   C('BC-SM1', A, 'US-216: the chat menu is one flat list with the familiar-vscode labels in order, the destructive item last and red, no submenu', ['US-216'], ['SC-15'], 'N', [
     chat(IDLE), MORE,
@@ -157,7 +170,7 @@ module.exports = [
       return (sent + held === 1 && document.querySelector('.chat02-field').value === 'still typing') || JSON.stringify([sent, held, document.querySelector('.chat02-field').value]);
     }], NO_NULL]),
   C('BC-CT1', A, 'US-221: Continue here asks first; Cancel stays read-only; confirmed, the tab closes and the chat is live', ['US-221'], ['SC-15'], 'N', [
-    chat(PANEL), ['tap', '=Continue here'], ['see', 'The tab on Studio desktop closes.'], ['tap', 'Cancel'],
+    chat(PANEL), ['tap', '=Continue here'], ['see', 'The tab on Studio desktop closes.'], ['notsee', 'stay held'], ['tap', 'Cancel'],
     ['assert', 'still read-only', () => Fam.store.get('sessions').find((s) => s.id === 's08').inPanel === true || 'taken'],
     ['tap', '=Continue here'], ['tap', '=Continue here'], ['see', 'Now running in the background'],
     ['assert', 'writable', () => { const s = Fam.store.get('sessions').find((x) => x.id === 's08'); return (s.inPanel === false && !!document.querySelector('[data-screen="SC-15"] .chat02-field') && !document.querySelector('.chat02-box').hidden) || 'read-only'; }]]),
@@ -165,6 +178,14 @@ module.exports = [
     chat(PANEL), PATCH('s08', { inPanel: false, inOtherWindow: true }), ['tap', '=Continue here'], ['see', 'How to continue here'], ['notsee', 'closes.'], ['press', 'Escape'],
     PATCH('s08', { inPanel: true, inOtherWindow: false }), ['do', 'offline', (Fam) => Fam.store.set('ui.forceState', 'offline')], ['tap', '=Continue here'], ['see', 'How to continue here'],
     ['assert', 'unchanged', () => Fam.store.get('sessions').find((s) => s.id === 's08').inPanel === true || 'changed']]),
+  C('BC-CT3', A, 'US-221: a takeover sends nothing: a queued message stays held until "Send now", and what is queued after it waits behind it (TP and TN)', ['US-221', 'US-194'], ['SC-15'], 'N', [
+    chat(PANEL), ['do', 'a message was queued before the panel took the session', (Fam) => Fam.store.set('ui.queue.s08', [{ id: 'q-held', text: 'held: deploy now' }])],
+    ['tap', '=Continue here'], ['see', 'Queued messages stay held until you send them.'], ['tap', '=Continue here'], ['adv', 3000], ['see', 'Held until you send it'],
+    ['do', 'another one is queued', (Fam) => Fam.store.append('ui.queue.s08', { id: 'q-later', text: 'and then this' })], ['adv', 3000],
+    ['assert', 'nothing was sent', () => ((Fam.store.get('ui.queue.s08') || []).length === 2 && !Fam.store.get('transcripts.s08').some((e) => e.text === 'held: deploy now' || e.text === 'and then this')) || JSON.stringify(Fam.store.get('ui.queue.s08'))],
+    ['tap', '/Send now queued message: held: deploy now/'], ['adv', 900],
+    ['assert', 'the held one is sent once, the later one still waits for the turn', () => (Fam.store.get('transcripts.s08').filter((e) => e.text === 'held: deploy now').length === 1 && (Fam.store.get('ui.queue.s08') || []).length === 1) || JSON.stringify(Fam.store.get('ui.queue.s08'))],
+    ['adv', 12000], ['assert', 'then it goes by itself', () => Fam.store.get('transcripts.s08').filter((e) => e.text === 'and then this').length === 1 || JSON.stringify(Fam.store.get('ui.queue.s08'))]]),
   // ---------------------------------------------------------------- replies line by line (US-222)
   C('BC-ST1', A, 'US-222: a reply appears line by line and the turn ends after its last line; with the setting off it appears whole (TP and TN)', ['US-222'], ['SC-15', 'SC-39'], 'P', [
     chat(IDLE), ['do', 'a turn with a four line reply', (Fam) => { Fam.store.patchById('sessions', 's05', { state: 'working', status: 'busy' }); Fam.lib.chat.turns.run('s05', [{ at: 100, append: [{ id: 'st-1', type: 'assistant', text: 'line one\nline two\nline three\n**line four**' }], end: true }]); }],
@@ -189,6 +210,16 @@ module.exports = [
     ['assert', 'the sheet closed, nothing held, no menu left', () => (!document.querySelector('[data-screen="SC-106"]') && !(Fam.store.get('ui.queue.s05') || []).length && !document.querySelector('.fam-appbar [data-view="more"]')) || 'left over'],
     ['do', 'restore it', (Fam) => Fam.lib.sessions.actions.restoreFromTrash(window.__dl.trashId)], ['adv', 100],
     ['assert', 'the chat is back', () => (!!document.querySelector('[data-screen="SC-15"] .fam-tx-list') && !/no longer exists/.test(document.querySelector('.fam-app').innerText)) || 'not reopened'], NO_NULL]),
+  C('BC-DL3', A, 'US-223: a delete behind the app lock closes the screens that name the session and never the lock; a lock that was closed comes back (TP and TN)', ['US-223', 'US-071'], ['SC-43', 'SC-15'], 'N', [
+    chat(IDLE), ['do', 'two viewers are open, one of this chat and one of another, then the app locks', (Fam) => { Fam.ui.open('SC-103', { title: 'Code', text: 'other', sessionId: 's01' }); Fam.ui.open('SC-103', { title: 'Code', text: 'mine', sessionId: 's05' }); Fam.lock.lock(); }],
+    DELETE_S05, ['adv', 100], LOCK_SHOWN('the lock stays'),
+    ['assert', 'only the viewer of the deleted chat is closed', () => { const texts = Array.from(document.querySelectorAll('[data-screen="SC-103"]')).map((e) => e.innerText); return (texts.length === 1 && texts[0].indexOf('other') >= 0) || texts.join('|'); }],
+    ['do', 'something closes every overlay, then the app is asked to lock again', (Fam) => { Fam.ui.closeAll(); Fam.lock.lock(); }], LOCK_SHOWN('the lock is back'),
+    ['do', 'return from the background after a long time', (Fam) => { Fam.ui.closeAll(); Fam.bus.emit('app:foreground', { gapMs: 1e9 }); }], LOCK_SHOWN('the resume locks'),
+    ['do', 'unlock', (Fam) => Fam.lock.unlock()], SHOWN('SC-43', false)]),
+  C('BC-DL4', A, 'US-223: a sheet the user cannot dismiss stays when the session it names is deleted (TN)', ['US-223'], ['SC-73', 'SC-15'], 'P', [
+    chat(IDLE), ['do', 'the system prompt for this session is open', (Fam) => Fam.ui.open('SC-73', { sessionId: 's05' })], SHOWN('SC-73', true),
+    DELETE_S05, ['adv', 100], SHOWN('SC-73', true)]),
   C('BC-DL2', A, 'F-151: "Ungrouped" is named only when a group exists', ['US-223'], ['SC-09'], 'P', [
     ['go', '#/inbox'],
     ['assert', 'the name follows the groups', () => {

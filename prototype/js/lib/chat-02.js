@@ -33,6 +33,7 @@
   const DRAG_MIME = 'application/x-familiar-path';
   const QUEUE_PREVIEW_CHARS = 60;
   const CLOCK_ACTION = 'Change the cache lifetime';
+  const HELD_TEXT = 'Held until you send it';
   const PICKER_RESULT_CAP = 100;
   const COMPOSER_MODES = ['normal', 'working', 'readonly', 'offline'];
   const DEFAULT_MODE_ID = 'default';
@@ -306,7 +307,8 @@
   }
 
   /** Text edits of the message field. Every edit goes through replaceRange so the draft and controls stay in sync. */
-  function createFieldEditor(field, onChange, cwdOf) {
+  // `toDraft` runs before every insert the app makes: it goes into the user's own draft, never into a recalled prompt.
+  function createFieldEditor(field, onChange, cwdOf, toDraft) {
     function stripControlCharacters() {
       const raw = field.value;
       const clean = sanitize(raw);
@@ -325,12 +327,14 @@
     }
 
     function insertAtCaret(text) {
+      toDraft();
       const caret = field.selectionStart;
       const gap = caret > 0 && !WHITESPACE_RE.test(field.value[caret - 1]) ? ' ' : '';
       replaceRange(caret, field.selectionEnd, gap + sanitize(text));
     }
 
     function insertMention(path, triggerIndex) {
+      toDraft();
       const token = mentionToken(sanitize(path), cwdOf()) + ' ';
       if (triggerIndex !== null && field.value[triggerIndex] === '@') replaceRange(triggerIndex, triggerIndex + 1, token);
       else insertAtCaret(token);
@@ -338,6 +342,7 @@
 
     /** Replaces the typed "/" (or inserts at the start when none was typed) by the command, or by nothing when it opens a screen. */
     function applyCommand(result, triggerIndex) {
+      toDraft();
       const typed = triggerIndex !== null && field.value[triggerIndex] === '/';
       const from = typed ? triggerIndex : 0;
       replaceRange(from, typed ? from + 1 : from, result.opensTerminal || result.opensModel ? '' : result.command + ' ');
@@ -432,16 +437,18 @@
         more.textContent = expanded.has(item.id) ? 'Show less' : 'Show more';
         fold(text, more, item.id);
       });
-      // A held compaction has no text to edit and cannot run before the turn ends: it can only be taken back.
-      const tag = item.compact ? Fam.lib.chat.turns.COMPACT_LATER_TEXT : (cfg.isOffline() ? 'Will send when connected' : 'Queued');
+      // A held compaction has no text to edit and cannot run before the turn ends: it can only be taken back. What a takeover
+      // kept (`manual`) goes only on "Send now", a compaction too.
+      const waiting = item.manual ? HELD_TEXT : (item.compact ? Fam.lib.chat.turns.COMPACT_LATER_TEXT : null);
+      const tag = waiting || (cfg.isOffline() ? 'Will send when connected' : 'Queued');
       const li = h('li', { class: 'chat02-queue__item', dataset: { id: item.id, shell: item.shell ? 'true' : null } },
         h('div', { class: 'chat02-queue__bubble' }, h('span', { class: 'fam-sr-only' }, 'Queued ' + kind + ' ' + (index + 1) + ' of ' + total + ': '), text, more),
         h('span', { class: 'chat02-queue__tag' }, tag),
         h('div', { class: 'chat02-queue__actions' },
-          item.compact ? null : act('Send now', () => sendNow(item), Boolean(reason)),
+          item.compact && !item.manual ? null : act('Send now', () => sendNow(item), Boolean(reason)),
           item.compact ? null : act('Edit', () => openQueueEdit(cfg, item, () => focusAction(item.id, 'Edit'))),
           act('Remove', () => { Fam.store.removeById(cfg.path, item.id); ctx.announce('Queued ' + kind + ' removed.', 'polite'); cfg.focusField(); })),
-        reason && !item.compact ? h('span', { class: 'chat02-queue__why' }, reason) : null);
+        reason && (!item.compact || item.manual) ? h('span', { class: 'chat02-queue__why' }, reason) : null);
       return { li, text };
     }
 
@@ -454,7 +461,7 @@
     function render() {
       const items = read();
       const reason = gateReason();
-      const key = JSON.stringify([reason, cfg.isOffline(), cfg.isReadOnly(), items.map((i) => [i.id, i.text, Boolean(i.shell)])]);
+      const key = JSON.stringify([reason, cfg.isOffline(), cfg.isReadOnly(), items.map((i) => [i.id, i.text, Boolean(i.shell), Boolean(i.manual)])]);
       if (key === drawn) return; // a store change that moves nothing here must not rebuild the blocks under a focused button
       drawn = key;
       sizes.disconnect();
@@ -481,8 +488,13 @@
     function sendNow(item) {
       const held = read().find((q) => q.id === item.id);
       if (!held || gateReason()) return;
-      ctx.announce('Sending now.', 'polite');
-      release(held, { now: true });
+      if (held.compact) {
+        Fam.store.removeById(cfg.path, held.id);
+        cfg.compact();
+      } else {
+        ctx.announce('Sending now.', 'polite');
+        release(held, { now: true });
+      }
       cfg.focusField();
     }
 
@@ -552,6 +564,13 @@
       show(at < 0 ? draft : list[at].text, 'end');
     }
 
+    /** Puts the draft back, for text that is about to be added to the box. */
+    function restore() {
+      if (at < 0) return;
+      at = -1;
+      show(draft, 'end');
+    }
+
     /** True when the key was used for recall. */
     function onKey(event) {
       const plain = !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
@@ -590,7 +609,7 @@
       cfg.scope.onDispose(cancelPress);
     }
 
-    return { reset, onKey, pick, wire };
+    return { reset, restore, onKey, pick, wire };
   }
 
   function createComposer(ctx, container, opts) {
@@ -682,7 +701,7 @@
       syncControls();
     }
 
-    const editor = createFieldEditor(field, commitField, () => (sessionOf(sessionId) || {}).cwd);
+    const editor = createFieldEditor(field, commitField, () => (sessionOf(sessionId) || {}).cwd, () => recall.restore());
 
     const recall = createRecall({
       scope, field, sessionId,
@@ -847,7 +866,7 @@
         h('img', { class: 'chat02-imgchip__thumb', src: images().thumbSrc(shot), alt: '', width: 32, height: 32 }),
         h('span', { class: 'chat02-imgchip__label' }, images().tokenOf(shot.n) + ' ' + Fam.text.safe(shot.name)),
         h('button', { type: 'button', class: 'chat02-imgchip__remove', aria: { label: 'Remove ' + images().tokenOf(shot.n) },
-          on: { click: () => { field.value = images().remove(sessionId, shot.n, field.value); commitField(); renderContext(); field.focus(); } } }, Fam.icon('close', { size: 12 })))));
+          on: { click: () => { recall.restore(); field.value = images().remove(sessionId, shot.n, field.value); commitField(); renderContext(); field.focus(); } } }, Fam.icon('close', { size: 12 })))));
       const count = items.length + shots.length;
       view.context.append(h('span', { class: 'chat02-ctxcount' }, count + ' attached'));
       view.context.hidden = count === 0;
@@ -1031,6 +1050,7 @@
       holdReason: () => (hold() || {}).reason,
       deliver: (text, shell, digest, extra) => deliver(text, true, shell, digest, extra),
       computerName: () => shellLib().computerName(sessionId),
+      compact: () => Fam.lib.chat.turns.requestCompact(sessionId),
       onQueued: () => { if (opts.onQueued) opts.onQueued(); },
       onResized: () => { if (opts.onQueueResized) opts.onQueueResized(); },
       focusField: () => field.focus(),
@@ -1208,7 +1228,7 @@
       scope.listen(view.box, 'drop', onDrop);
       scope.listen(field, 'input', onInput);
       scope.listen(field, 'keydown', onKeydown);
-      scope.listen(field, 'compositionend', () => { editor.stripControlCharacters(); commitField(); });
+      scope.listen(field, 'compositionend', () => { recall.reset(); editor.stripControlCharacters(); commitField(); });
       scope.listen(view.send, 'click', submit);
       scope.listen(view.queueBtn, 'click', holdMessage);
       scope.listen(view.shellChip, 'click', () => { leaveShell(); field.focus(); });
@@ -1226,7 +1246,7 @@
       recall.wire();
       scope.subscribe('context.' + sessionId, renderRing);
       scope.onDispose(Fam.layout.subscribe(() => { renderModeButton(); renderRing(); renderAgents(); renderDigest(); }));
-      scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { field.value = value || ''; state.lastValue = field.value; syncControls(); } });
+      scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { recall.reset(); field.value = value || ''; state.lastValue = field.value; syncControls(); } });
       scope.subscribe(paths.queue, () => { queue.render(); syncControls(); });
       scope.subscribe(paths.meta, renderModeButton);
       scope.subscribe('sessions', () => { renderModeButton(); renderModel(); renderAgents(); renderClock(); });
@@ -1251,6 +1271,7 @@
     /** Inserts a selection as a Markdown quote at the caret, then focuses the field; the draft is kept and the field grows. */
     function insertQuote(text) {
       if (state.mode === 'readonly') return false;
+      recall.restore();
       const caret = field.selectionStart;
       const insert = quoteInsertion(field.value.slice(0, caret), text);
       if (!insert) return false;
@@ -1272,6 +1293,7 @@
     function putDraft(text) {
       if (state.mode === 'readonly') return { ok: false, reason: READ_ONLY_FALLBACK };
       if (state.shell) return { ok: false, reason: SHELL_PUT_REFUSAL };
+      recall.restore();
       const before = field.value;
       const gap = !before.trim() ? '' : (before.endsWith('\n\n') ? '' : (before.endsWith('\n') ? '\n' : '\n\n'));
       editor.replaceRange(before.trim() ? before.length : 0, before.length, gap + sanitize(text)); // a whitespace-only draft is empty: replaced, so the box holds exactly the text
@@ -1280,6 +1302,7 @@
 
     /** Puts one line of text in an empty box (caret at the end) and never sends it. A draft in progress is kept: returns false. */
     function prefill(text) {
+      recall.restore();
       if (field.value.trim() || state.mode === 'readonly') return false;
       const line = sanitize(text).replace(/\s*\n\s*/g, ' ').trim();
       if (line.startsWith(shellLib().LEAD)) return false;
