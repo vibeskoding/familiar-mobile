@@ -150,5 +150,7 @@ const { cacheClock } = require('./cacheClock');
 const { workingClock } = require('./workingClock');
 const { shellRecord } = require('./shellRecord');
 const { digestParse, digestBlock, digestRows } = require('./digest');
+const { renderDetect } = require('./renderDetect');
+const { transcriptView } = require('./transcriptView');
 
-module.exports = { cacheClock, workingClock, shellRecord, digestParse, digestBlock, digestRows, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };
+module.exports = { renderDetect, transcriptView, cacheClock, workingClock, shellRecord, digestParse, digestBlock, digestRows, encodeProjectDir, cwdForProjectDir, parseAgents, cleanName, newSessionArgs, moveToBackgroundArgs, renameArgs, attachIdFrom, stateOf, isSessionId };

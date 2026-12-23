@@ -11,7 +11,7 @@ with each case's `input`, and compares the result with `expect`. The node runner
 | `cases/<function>.json` | One suite: `{ "schema": 1, "function": "<name>", "description", "source": [..], "cases": [..] }`. The file name equals `function` |
 | `fixtures/**` | Files that cases name with a directive (below) |
 | `MANIFEST.json` | SHA-256 of every file under `cases/` and `fixtures/`, plus `corpusSha256` over the sorted `<sha256>  <path>` lines |
-| `reference/model.js` | Dependency-free reference implementation (JavaScript) of every function; the corpus, not this file, is the authority |
+| `reference/model.js` | Dependency-free reference implementation (JavaScript) of every function, some in files it re-exports; the corpus, not this code, is the authority |
 
 ## A case
 
@@ -86,6 +86,8 @@ typed rows (Kotlin) and one with plain objects (JavaScript) must agree, and the 
 | `promptCacheRequested` of a transcript record | the string `5m` or `1h`; anything else is absent |
 | `sessionState` and `hostOffsetMs` of the `cacheClock` context | a string equal to a `stateOf` key; an integer. Compared exactly (`Working` is not `working`) |
 | `working` of the `workingClock` context | JSON `true`; the strings `"true"` and `"working"`, the number 1, `null`, an object and an array are a turn that is not working |
+| `lang`, `mime`, `name`, `head` of the `renderDetect` input | a string; any other type is absent |
+| `isSidechain`, `isMeta`, `isCompactSummary`, `isApiErrorMessage` of a `transcriptView` record | JSON `true` |
 
 The other positional arguments always have the documented type; a case never passes a wrong-typed one.
 
@@ -297,6 +299,104 @@ an argument that is not an array is an empty session; an event whose required st
   structural limit is the nesting depth of 256, a parser safeguard (a recursive reader of another client could overflow its stack).
 - Unicode data newer than 15.0 (see above); a `version` beyond what an integer holds.
 
+## Renderer detection (`renderDetect`)
+
+`renderDetect(input)` names what draws a fence, a file or a tool output. Source: familiar-vscode (MIT), `release/2.0.0`,
+`src/webview/renderers/detect*.js` and `test/fixtures/render/renderDetect.json`, whose 137 cases come first and in order.
+
+- `input` is `{ lang, mime, name, head }`, all optional strings: `lang` the whole info string of a fence, `mime` a MIME type,
+  `name` a file name or path (`/` or `\`), `head` the first characters of the content (bytes of a file are read as ISO-8859-1,
+  one character per byte). The result is one of `ansi`, `csv`, `diff`, `drawio`, `excalidraw`, `graphviz`, `image`, `json`,
+  `math`, `mermaid`, `notebook`, `source`, `svg`, `tsv`; `source` (the escaped text) when nothing matches. It never fails.
+- **Language**: the first word of `lang` (white space of "Strings and numbers") when it is 1 to 24 characters of
+  `[A-Za-z0-9_+#.-]`, lower-cased, else none. **A named language decides alone**: the other clues are not read, and an unknown
+  language is `source`. Two container exceptions: an `xml` fence whose head is draw.io XML is `drawio`, a `json` fence whose head
+  is an Excalidraw scene is `excalidraw`. The MIME type `application/json` with such a head is `excalidraw` too.
+- **Else**, in this order: MIME type (before the first `;`, trimmed, lower-cased), the head, the extension (of the part after the
+  last `/` or `\`, after its last dot, lower-cased; a leading dot alone is no extension). A generic MIME type falls through.
+- **Head**: only the first 512 UTF-16 code units are read (a clue is how a document starts; nothing is cut from what is shown).
+  `diff`: starts with `diff --git `. `image`: the PNG, JPEG, GIF87a, GIF89a or RIFF/WEBP signature at the start. `ansi`: an SGR
+  sequence `ESC [ digits-and-semicolons m` anywhere. `excalidraw`: after white space a `{`, later `"type"`, `:`,
+  `"excalidraw"` or `"excalidraw/clipboard"`. `svg` and `drawio`: after white space, an optional `<?xml ...>` and an optional
+  comment, the root `<svg` then white space or `>` (ASCII case ignored: a long s is not an s), or `<mxfile` / `<mxGraphModel`
+  (exact case) then white space, `/` or `>`. The comment may close at any later `-->`, so several comments in a row pass.
+  Prose is never guessed: CSV, JSON, Mermaid, math, Graphviz and notebooks have no head clue.
+- A tie between equal clues goes to the earlier of: diff, mermaid, math, drawio, excalidraw, svg, image, ansi, csv, tsv, json,
+  notebook, graphviz.
+- Not pinned: a `lang` and a JSON MIME type given together with a scene head (today `excalidraw`, although a named language is
+  otherwise alone); an input that is not an object. Which renderers a product draws (familiar-vscode shows Graphviz as source)
+  is not detection.
+
+## Transcript view (`transcriptView`)
+
+`transcriptView(records)` turns the parsed lines of one session's transcript, in order, into the items a chat view draws.
+Source: familiar-vscode (MIT), `release/2.0.0`: `src/core/transcript-index.js`, `transcript-items.js`, `message-images.js`,
+`notice.js`, `queued-command.js`, restated per record; familiar-mobile DEC-159 and DEC-189. Every item has `kind` and `record`
+(the index of its line). It never fails, and no text is cut or refused for its size.
+
+| `kind` | Other fields | Drawn for |
+|---|---|---|
+| `user` | `text`, `images`, `imagePaths`, `files` | a prompt, typed or taken mid-turn |
+| `assistant` | `block`: `text` (with `text`), `thinking` or `tool` | a reply record |
+| `compaction` | | a `system` record with subtype `compact_boundary` |
+| `unsupported` | | a user or assistant record that cannot be read: **one each, never merged** |
+| `notice` | `variant`: `task`, `command`, `output` | a user record that starts with the tag of an injected notice |
+| `shell` | `stream`: `input`, `output` | a user record that is one shell record ("Shell records") |
+| `interrupted` | | the stop marker |
+| `error` | | an assistant record with `isApiErrorMessage` |
+
+**Which lines.** Only `user`, `assistant`, `system` (the boundary) and a mid-turn `attachment` can be drawn. A line that is not
+an object, a sidechain, and every other `type` give nothing; so does a run of them: a view may show a collapsed row for a run of
+skipped records, the function never emits one.
+
+**User records**, the first rule that applies:
+1. `isMeta` (this hides the `[Image: source: ...]` line a picture pasted in the terminal leaves) or `isCompactSummary`: nothing.
+2. `message.content` neither a string nor an array: `unsupported`.
+3. A string starting `<bash-` that `shellRecord` accepts: `shell`.
+4. An array holding a `tool_result` block: nothing (it belongs to the row of its call).
+5. The string, or the first block when that is text, starts (after white space) with `<task-notification>` (`task`),
+   `<command-name>` or `<command-message>` (`command`), `<local-command-stdout>` or `<local-command-stderr>` (`output`): `notice`.
+6. Else a prompt.
+
+**A prompt's text**, in this order:
+- **Hidden blocks** `<system-reminder>`, `<local-command-caveat>`, `<ide_opened_file>`, `<ide_selection>` are cut from the
+  string, or from each text block (the non-empty ones are then joined with a blank line). The tag is matched exactly; a block ends
+  at the first closer of its tag; an unclosed opener stays. Only when something was cut: runs of 3 or more line feeds become 2
+  and the text is trimmed.
+- **Attachment lines.** Blank lines and one `<pasted_content ...>` wrapper line at each end are dropped. A mention line is, once
+  trimmed, `@path` (no white space) or `@"path"`. In the trailing run of mention lines, a name ending `.png`, `.jpg`, `.jpeg`,
+  `.gif` or `.webp` (any ASCII case) is a picture, and a file Familiar wrote or an absolute path without a `#L3-5` or `#12` suffix
+  is a file; another name with a folder or extension stays, and any other line ends the run. A file Familiar wrote
+  (`.../attachments/paste-<16 hex>.<ext>`, `.../attachments/drop-<16 hex>/<name>`) is taken out **wherever** it stands: the program
+  may join queued messages into one record, each numbering its pictures from 1, so after such a run `[Image #N]` in later lines
+  is raised by the pictures taken out so far (a number above 2^53 - 1 is left as written).
+- **The bubble**: lines that are only `<pasted_content id="...">` or its closer (1 to 16 letters or digits) are emptied, then
+  blank lines at both ends go.
+- `imagePaths` are the pictures named by lines, `files` the other files, `images` the image blocks plus `imagePaths`.
+- No picture and the text (before the bubble step, trimmed) is exactly `[Request interrupted by user]` or
+  `[Request interrupted by user for tool use]`: `interrupted`.
+- Nothing to show (blank text, no picture, no file): nothing; but `unsupported` when the array also holds a block that is neither
+  text nor image.
+
+**Assistant records**: `isApiErrorMessage` is `error`. A string content is a text reply. Content that is neither a string nor an
+array is `unsupported`. An array: no block is nothing; else the **first block decides**: `text` (the text of every text block,
+joined with a blank line, not cleaned), `thinking` and `redacted_thinking`, `tool_use`, `server_tool_use` and `mcp_tool_use`
+(`tool`); any other first block, one without a string `type` included, is `unsupported`.
+
+**Mid-turn**: an `attachment` record whose `attachment` has `type` `queued_command`, `commandMode` `prompt` and no `origin` object
+or `origin.kind` `human` is a prompt made from `attachment.prompt` (rules 1 to 5 do not apply); a prompt that is neither a string
+nor an array is `unsupported`.
+
+**Where familiar-vscode differs today** (its own code on the cases, 2026-12-23; to align when it maps the area): it draws an
+empty bubble for unreadable or empty user content and skips an unreadable reply or a first block without a type; it rounds a
+token number above 2^53; its page splits the attachment lines a second time, which can drop one more line; its `viewText` is
+quadratic on a long run of blank lines (40,000 take 5 s), so a port must scan instead.
+
+**Not pinned**: which lines form the conversation after a rewind; grouping of consecutive thinking and tool items; pairing a
+shell input with its output; the text of notice, error and compaction rows; a tool result's content and its hidden blocks;
+a record too large for a reader to parse; blocks tagged `ide_diagnostics` and hidden tags written with attributes (familiar-vscode
+and this rule keep both; the mobile prototype cuts them).
+
 ## Runner policy outside the corpus
 
 A runner or adapter may enforce limits that the corpus cannot express, because no corpus error code names them and a fixture
@@ -319,6 +419,10 @@ FAMILIAR_VSC_MODEL=<familiar-vscode>/src/core/model.js \
   CONFORMANCE_ADAPTER=vsc node --test "conformance/runners/node/**/*.test.js"   # the real familiar-vscode functions
 FAMILIAR_VSC_DIGEST=<module exporting digestParse, digestBlock, digestRows> \
   CONFORMANCE_ADAPTER=vsc ...                                                       # the digest area is pending until this is set
+FAMILIAR_VSC_RENDER_DETECT=<familiar-vscode>/src/webview/renderers/detect.js \
+  CONFORMANCE_ADAPTER=vsc ...                                                       # renderDetect, pending until this is set
+FAMILIAR_VSC_TRANSCRIPT_VIEW=<module exporting transcriptView> \
+  CONFORMANCE_ADAPTER=vsc ...                                                       # transcriptView, pending until this is set
 node conformance/runners/node/manifest.js verify conformance             # pinned-copy check
 node conformance/runners/node/manifest.js build conformance              # after changing a case or fixture
 ```

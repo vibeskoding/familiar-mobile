@@ -7,6 +7,8 @@ Golden corpus shared by Familiar for Mobile and familiar-vscode (DEC-65). Seeded
 familiar-vscode spike SPK-cache (`workingClock` is its layer for a working turn), and `shellRecord` (the CLI's `!` shell-mode records) from its spike panel-e4.
 The decision digest (`digestParse`, `digestBlock`, `digestRows`: a reply's `familiar-digest` block or numbered "Decided for you" list to
 one-click rows) comes from familiar-vscode's `feat/digest-core` (spec, code and three fixtures, converted) plus the cases its review asked for.
+`renderDetect` (which renderer a fence, file or tool output gets) and `transcriptView` (which chat items a transcript's lines draw)
+come from familiar-vscode's `release/2.0.0`.
 
 | Part | Where |
 |---|---|
@@ -14,7 +16,7 @@ one-click rows) comes from familiar-vscode's `feat/digest-core` (spec, code and 
 | Cases and fixtures | `cases/`, `fixtures/` |
 | Manifest for the pinned copy in familiar-vscode | `MANIFEST.json` |
 | Node runner, loader, manifest tool, mutation self-checks | `runners/node/` |
-| Reference implementation | `reference/model.js` (re-exports `cacheClock.js`, `workingClock.js`, `shellRecord.js`, `digest.js`) |
+| Reference implementation | `reference/model.js` (re-exports `cacheClock.js`, `workingClock.js`, `shellRecord.js`, `digest.js`, `renderDetect.js`, `transcriptView.js`) |
 
 ```
 node --test "conformance/runners/node/**/*.test.js"
