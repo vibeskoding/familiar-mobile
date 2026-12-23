@@ -1,5 +1,7 @@
 package com.vibeskoding.familiar.core.digest
 
+import com.vibeskoding.familiar.core.text.isBlankJs
+
 /** The verb of an undo prompt: fixed, not localised (the agent needs a stable word). */
 internal const val UNDO_VERB: String = "undo"
 

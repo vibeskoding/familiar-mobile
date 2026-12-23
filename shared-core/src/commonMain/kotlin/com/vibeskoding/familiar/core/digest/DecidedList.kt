@@ -1,5 +1,9 @@
 package com.vibeskoding.familiar.core.digest
 
+import com.vibeskoding.familiar.core.text.isJsSpace
+import com.vibeskoding.familiar.core.text.skipJsSpace
+import com.vibeskoding.familiar.core.text.trimJs
+
 private const val HEADING_PHRASE = "decided for you"
 private const val MAX_HEADING_INDENT = 3
 private const val MAX_HASHES = 6

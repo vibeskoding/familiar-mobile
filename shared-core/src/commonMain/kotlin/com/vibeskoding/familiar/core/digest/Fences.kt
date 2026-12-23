@@ -1,5 +1,7 @@
 package com.vibeskoding.familiar.core.digest
 
+import com.vibeskoding.familiar.core.text.trimJs
+
 private const val MAX_FENCE_INDENT = 3
 private const val MIN_FENCE_SIZE = 3
 private const val LINE_SEPARATOR = '\u2028'

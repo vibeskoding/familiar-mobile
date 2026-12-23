@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.core.digest.DigestJson.Arr
 import com.vibeskoding.familiar.core.digest.DigestJson.Bool
 import com.vibeskoding.familiar.core.digest.DigestJson.Obj
 import com.vibeskoding.familiar.core.digest.DigestJson.Text
+import com.vibeskoding.familiar.core.text.isBlankJs
 
 /** The options of a question, or the failure that drops the whole item (no partial button set). */
 internal sealed interface OptionsOutcome {

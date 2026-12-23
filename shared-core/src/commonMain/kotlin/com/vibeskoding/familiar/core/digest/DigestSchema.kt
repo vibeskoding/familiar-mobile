@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.core.digest.DigestJson.Bool
 import com.vibeskoding.familiar.core.digest.DigestJson.Num
 import com.vibeskoding.familiar.core.digest.DigestJson.Obj
 import com.vibeskoding.familiar.core.digest.DigestJson.Text
+import com.vibeskoding.familiar.core.text.isBlankJs
 
 private const val SCHEMA_VERSION = 1.0
 private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991.0

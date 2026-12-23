@@ -1,5 +1,8 @@
 package com.vibeskoding.familiar.core.digest
 
+import com.vibeskoding.familiar.core.text.isJsSpace
+import com.vibeskoding.familiar.core.text.skipJsSpace
+
 /**
  * A label longer than this many UTF-16 code units goes to the composer for the user to read before it is sent. It is a
  * reading threshold (about three lines at a narrow width), not a limit: a label is never cut or refused.
