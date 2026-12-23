@@ -311,8 +311,7 @@
       { section: 'Support', icon: 'question' },
       { label: 'Status', icon: 'pulse', hint: 'Versions and model', next: true, onClick: () => env.openOver('SC-97', {}) },
       { label: 'Help docs', icon: 'question', hint: 'Opens in the browser', onClick: env.docs },
-      { label: 'Report a problem', icon: 'bug', next: true, onClick: () => env.openOver('SC-81', {}) },
-    ]);
+    ], Fam.lib.system.problemReport.enabled() ? [{ label: 'Report a problem', icon: 'bug', next: true, onClick: () => env.openOver('SC-81', {}) }] : []);
   }
 
   Fam.registerScreen('SC-22', {

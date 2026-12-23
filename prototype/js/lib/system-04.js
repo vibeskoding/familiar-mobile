@@ -25,6 +25,7 @@
     'settings.groupBy': 'folder',
     'settings.archiveAfterDays': 14,
     'settings.answerInChat': true,
+    'settings.problemReports': true,
     'settings.askBeforeMoveRunning': true,
     'settings.clearCopiedPaths': true,
     'settings.digestAnswerSends': true,
@@ -213,6 +214,8 @@
       });
     };
     swap(FIELD_RULE, (all, key) => key + '=<redacted>');
+    // Token shapes of the shared redactor, short ones included, as familiar-vscode's source preview masks them.
+    Fam.famivsReport.redaction.CLASSES.filter((each) => each.shape).forEach((each) => each.rules({}).forEach(([pattern]) => swap(pattern, TOKEN_PLACEHOLDER)));
     Object.keys(aliases || {}).forEach((host) => swap(new RegExp(escapeRegExp(host), 'gi'), aliases[host]));
     swap(UUID_RULE, '<id>');
     swap(TOKEN_RULE, TOKEN_PLACEHOLDER);
@@ -273,7 +276,7 @@
     wifi: 'broadcast', preRelease: 'beaker', askInstall: 'question', cache: 'database', usage: 'graph', data: 'cloud',
     calendar: 'calendar', send: 'send', approvals: 'checklist', terminal: 'terminal', reconnect: 'sync', healthy: 'check',
     links: 'link', exportContents: 'export', connects: 'globe', stored: 'database', redaction: 'shield',
-    themeSystem: 'device-mobile', themeLight: 'lightbulb', themeDark: 'color-mode',
+    themeSystem: 'device-mobile', themeLight: 'lightbulb', themeDark: 'color-mode', report: 'bug', problemReports: 'bug',
     policyWhileRunning: 'plug', policyAlways: 'broadcast', policyAppOpen: 'window',
     'channel:needs-you': 'bell', 'channel:finished': 'check', 'channel:failed': 'error',
     'channel:connection': 'debug-disconnect', 'channel:foreground': 'plug', 'channel:update': 'cloud-download',

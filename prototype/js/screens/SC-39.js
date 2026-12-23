@@ -293,7 +293,13 @@
       group('History', Fam.ui.button({
         label: 'Approval history', icon: 'checklist', variant: 'tonal',
         onClick: () => Fam.router.push('SC-61', {}),
-      })));
+      })),
+      group('Problem reports', mount(switchSetting(ctx, {
+        path: 'settings.problemReports',
+        icon: 'problemReports',
+        label: 'Problem reports',
+        text: 'Record problems on this phone so you can report them. Nothing leaves the phone unless you send it. Off deletes the record.',
+      }))));
   }
 
   function buildKeyboard(ctx) {
@@ -512,10 +518,11 @@
     { id: 'updates', title: 'Updates', subtitle: 'Check, download and install', build: buildUpdates },
     { id: 'storage', title: 'Storage', subtitle: 'Cached data', build: buildStorage },
     { id: 'language', title: 'Language', subtitle: 'English, Bahasa Indonesia', build: buildLanguage },
+    { id: 'report', title: 'Report a problem', subtitle: 'Review it, then submit on GitHub', sheet: 'SC-81' },
     { id: 'about', title: 'About', subtitle: 'Version, licences, usage, diagnostics', screen: 'SC-65' },
   ]);
   const SECTION_BY_ID = SECTIONS.reduce((map, section) => { map[section.id] = section; return map; }, {});
-  const isPage = (id) => Boolean(SECTION_BY_ID[id]) && !SECTION_BY_ID[id].screen;
+  const isPage = (id) => Boolean(SECTION_BY_ID[id]) && !SECTION_BY_ID[id].screen && !SECTION_BY_ID[id].sheet;
 
   // ---- view: category list plus section pane, switched by layout ----
   function activeSection(ctx, split) {
@@ -548,6 +555,7 @@
     const isSplit = () => ctx.layout.get().listDetail && ctx.layout.get().posture === 'flat' && root.clientWidth >= SPLIT_MIN_WIDTH_DP;
 
     const select = (section) => {
+      if (section.sheet) { Fam.ui.open(section.sheet); return; }
       if (section.screen) { Fam.router.push(section.screen); return; }
       if (isSplit()) { Fam.store.set(SECTION_PATH, section.id); sync(); return; }
       Fam.router.push('SC-39', { section: section.id });
@@ -555,6 +563,7 @@
 
     SECTIONS.forEach((section) => {
       rows[section.id] = navRow(ctx, section, select);
+      if (section.sheet === 'SC-81') rows[section.id].dataset.reportEntry = '';
       nav.append(rows[section.id]);
     });
 

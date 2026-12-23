@@ -1,1 +1,17 @@
-/* Lib styles files-19, owned by the claimant of the lib file. Prefix selectors with the lib namespace. */
+/* files-19: the blackout editor (Fam.lib.files.blackout). Tokens only. */
+.fam-blackout { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+.fam-blackout__help { margin: 0; color: var(--fam-fg-muted); font-size: var(--fam-fs-meta); line-height: var(--fam-leading); }
+.fam-blackout__tools { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); }
+/* The canvas keeps the picture's own pixels; it is only shown smaller. A drag draws a box instead of scrolling. */
+.fam-blackout__canvas {
+  display: block;
+  align-self: center;
+  max-width: 100%;
+  max-height: 24rem;
+  border: 1px solid var(--fam-border);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* "Problem reports" off: no entry point of a report is shown anywhere (SPEC SC-81 "Off"). */
+html[data-reports="off"] [data-report-entry] { display: none !important; }

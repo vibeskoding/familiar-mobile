@@ -10,7 +10,7 @@
   `src/vscode/removal.js`, `src/vscode/deletion.js`, `docs/concepts.md`, `README.md:82-129` (bullet legend, actions).
 - Deliberate phone differences come from the plan (`docs/plan/05-stories.md` US-017.2, DEC-68) and `prototype/SPEC.md`
   §0.4, §A.2, §C. A row in §9 is **not** a defect; anything else that differs from §1-§8 is.
-- Item ids (`P-nn`) are used in defect reports. **Total: 164 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14, P-153..P-161 in §15 and P-162..P-164 in §16) + **32 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
+- Item ids (`P-nn`) are used in defect reports. **Total: 164 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14, P-153..P-161 in §15, P-162..P-164 in §16 and P-177..P-182 in §19) + **32 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
   + **16 layout rules** (§10).
 
 ---
@@ -462,3 +462,34 @@ Checks `AP-1..AP-24` in `tools/acceptance/checks/approvals.js`.
 | Tool row "Waiting for permission" while a call is blocked; edit folder under `~`, middle-cut (F-128) | S | Not in the brief of this batch | Batch B6 |
 | Slash-command notes (F-148), side-question trusted-workspace gate (F-122) | S, S | Not in the brief of this batch | Batch B6 |
 | `/add-dir` asked by the agent itself | S | Phone-started add-directory already has its route (US-152) | With the guarded driver (TE-176) |
+
+## 19. Problem reports (2026-12-23): "Report Issue" of familiar-vscode 2.0
+
+Reference: `docs/report-format.md`, `src/core/report.js`, `redact.js` and `report-features.js` of familiar-vscode at `712fa009` (branch
+`release/2.0.0`, MIT, our own). The redactor, the feature list and the shared vectors are vendored unchanged
+(`tools/gen-report-vendor.js`). Checks: `tools/report-check.js` (node) and `RP-1..RP-12` in `tools/acceptance/checks/report.js`.
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-177 | Closed catalogue, local log of codes (40 entries, 7 days, one repeat a minute); no message text | The same bounds and shared codes with their words; adds connection, app and tap codes; errors are a closed list too | SPEC SC-81, US-210 |
+| P-178 | Fixed issue layout, title, fingerprint; prefilled GitHub page; 6,000 characters of address, else clipboard | The same; repository `vibeskoding/familiar-mobile` | SPEC SC-81, US-108 |
+| P-179 | Redaction classes 0..18 on every text, matched on a folded form; `extra` classes per platform after the secret rules | The shared pass unchanged, phone patterns as its extra class; 196 of 196 redact vectors hide their secret (194 byte-identical, 2 also hide the host), 37 of 37 keep, 4 of 4 fingerprint. Bidi marks are removed even with nothing to hide | SPEC SC-81, US-212 |
+| P-180 | Preview of the exact title and body; "I checked the preview and the images"; any change clears the tick; "issues are public" | The same; hidden values are chips with a count by kind; **Text to hide** | US-212 |
+| P-181 | Images never captured, can be blacked out, re-encoded as PNG, never attached by the app | The same with the system picker; keyboard boxes; each file has Save a copy | US-213 |
+| P-182 | `familiar.reportIssue.enabled`, default on; off deletes the log and shows nothing | Settings › Privacy and security › **Problem reports** | US-211 |
+
+| Id | familiar-vscode | Mobile difference | Why |
+|---|---|---|---|
+| D-39 | Entry in the sidebar, the panel menu and the command palette; a Feature list | Settings, About, Command menu and the error row; no session ⋮ item; Feature asked only for "None of these" | A clean ⋮; a recorded problem names its own feature |
+| D-40 | Effect carries the app's own `file:line` frames | No frames | The phone's recorder takes codes only |
+| D-41 | Attachments are saved in one folder that the app opens | Each file through **Save a copy**; the user attaches it on the page | Android scoped storage |
+| D-42 | Environment: editor, CLI probe, settings changed | App, Android level, device class, theme, computer system, CLI version | What a phone knows; no names |
+| D-43 | Attachment line: "then drag it into this issue" | "then attach it to this issue" | No drag on a phone |
+
+### 19.1 Kept open
+
+| Item | Why | Next step |
+|---|---|---|
+| Mobile features `connection`, `files`, `terminal`, `notifications`, `updates` are not in the shared feature list | Adding a value is a change in both repos | familiar-vscode adds them to `docs/report-format.md` |
+| `.github/ISSUE_TEMPLATE/bug_report.yml` does not exist in familiar-mobile | Outside the prototype; without it GitHub ignores the field parameters | TE-210, before the first release with the entry |
+| Share through `ACTION_SEND` to the GitHub app | Unverified on a device | SPK-57 |

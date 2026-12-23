@@ -247,6 +247,7 @@
   function send(sessionId, text, opts) {
     // The first prompt of the first session asks for notification permission (SC-42); the helper is idempotent.
     if (Fam.lib.system && Fam.lib.system.askNotificationsOnce) Fam.lib.system.askNotificationsOnce();
+    Fam.lib.system.problemReport.action('composer.send');
     const offline = Boolean(opts && opts.offline);
     const id = append(sessionId, { type: 'user', text, send: offline ? 'queued-offline' : 'sending', fromQueue: Boolean(opts && opts.fromQueue) });
     attachNote(sessionId);

@@ -90,6 +90,10 @@ The brand glyph (`media/activity.svg`, `media/icon.png`), the state model rules 
 the colours `familiar.failed` and `familiar.otherFolder` come from https://github.com/vibeskoding/familiar-vscode,
 MIT licence, copyright Vibeskoding.
 
+The problem report (SC-81) bundles `src/core/redact.js` and `src/core/report-features.js` of the same repository at commit `712fa009`,
+**unchanged**, into `vendor/familiar-vscode/report-rules.js` (the shim also hands out the redactor's own primitives), and copies `test/fixtures/report-vectors.json` (synthetic test values only)
+next to it, both written by `tools/gen-report-vendor.js`.
+
 ## 4. Product names
 
 "Works with Claude Code" appears as plain text only. Familiar is an independent, unofficial project. It is not

@@ -83,7 +83,7 @@
     ['SC-78', 'Move to group', 'sheet', 'sessions', null],
     ['SC-79', 'System file picker (save or open)', 'overlay', 'files', null],
     ['SC-80', 'Clear cache', 'sheet', 'system', null],
-    ['SC-81', 'Report a bug', 'sheet', 'system', null],
+    ['SC-81', 'Report a problem', 'sheet', 'system', null],
     ['SC-82', 'Local network permission', 'sheet', 'system', null],
     ['SC-83', 'Notification shade and heads-up', 'overlay', 'system', null],
     ['SC-84', 'Device lock screen', 'overlay', 'system', null],

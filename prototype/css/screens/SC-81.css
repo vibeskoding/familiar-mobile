@@ -1,47 +1,75 @@
-/* SC-81: every selector must start with [data-screen="SC-81"]. Compact (redesign M1). */
+/* SC-81 Report a problem: every selector starts with [data-screen="SC-81"]. One scroller (the sheet body). */
 [data-screen="SC-81"] .sc81 {
   display: flex;
   flex-direction: column;
-  gap: var(--fam-space-2);
+  gap: var(--fam-space-3);
   padding-block: var(--fam-space-1) var(--fam-space-2); /* the sheet body supplies the 12 px side inset */
   font-family: var(--fam-font-ui);
   color: var(--fam-fg);
 }
 
+[data-screen="SC-81"] .sc81-intro,
+[data-screen="SC-81"] .sc81-what,
+[data-screen="SC-81"] .sc81-rest,
+[data-screen="SC-81"] .sc81-attach,
+[data-screen="SC-81"] .sc81-problems,
+[data-screen="SC-81"] .sc81-preview__content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--fam-space-2);
+  min-width: 0;
+}
+
+[data-screen="SC-81"] .sc81-intro > :empty { display: none; }
+
+[data-screen="SC-81"] p { margin: 0; }
+
+[data-screen="SC-81"] .sc81-public {
+  display: flex;
+  align-items: center;
+  gap: var(--fam-space-2);
+  font-size: var(--fam-text-sm);
+  font-weight: 600;
+}
+
 [data-screen="SC-81"] .sc81-note,
-[data-screen="SC-81"] .sc81-diagnostics {
-  margin: 0;
+[data-screen="SC-81"] .sc81-empty,
+[data-screen="SC-81"] .sc81-count,
+[data-screen="SC-81"] .sc81-typed,
+[data-screen="SC-81"] .sc81-file__hint {
   color: var(--fam-fg-muted);
   font-size: var(--fam-fs-meta);
   line-height: var(--fam-leading);
 }
 
-/* One 36 dp line that grows with the text (script) up to 40 % of the view, then scrolls. */
-[data-screen="SC-81"] textarea.sc81-body {
-  min-height: var(--fam-input-h);
-  resize: none;
-  overflow-y: auto;
+[data-screen="SC-81"] .sc81-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--fam-space-2);
+  padding: var(--fam-space-2) var(--fam-pad);
+  border: 1px solid var(--fam-warning);
+  border-radius: var(--fam-radius-sm);
+  font-size: var(--fam-text-sm);
 }
+[data-screen="SC-81"] .sc81-notice[data-tone="error"] { border-color: var(--fam-danger); }
+[data-screen="SC-81"] .sc81-notice p { flex: 1 1 12rem; }
 
-[data-screen="SC-81"] .sc81-counter {
-  margin: 0;
-  color: var(--fam-fg-muted);
-  font-size: var(--fam-fs-meta);
-  text-align: end;
-}
+[data-screen="SC-81"] .sc81-error { color: var(--fam-danger); font-size: var(--fam-fs-meta); }
 
-[data-screen="SC-81"] .sc81-counter[hidden] { display: none; }
+[data-screen="SC-81"] .sc81-heading { margin: 0; font-size: var(--fam-text-sm); font-weight: 600; }
 
-[data-screen="SC-81"] .sc81-counter[data-over="true"] { color: var(--fam-danger); }
+[data-screen="SC-81"] textarea { min-height: 4rem; resize: vertical; }
 
-[data-screen="SC-81"] .sc81-details { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+[data-screen="SC-81"] [hidden] { display: none; }
 
 /* Same disclosure as "Why?" on the other screens: accent text, a chevron, no native marker. */
 [data-screen="SC-81"] .sc81-summary {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--fam-space-1);
-  min-height: 2rem;
+  min-height: var(--fam-ibtn-hit);
   color: var(--fam-accent);
   font-size: var(--fam-text-sm);
   font-weight: 600;
@@ -51,10 +79,10 @@
 
 [data-screen="SC-81"] .sc81-summary::-webkit-details-marker { display: none; }
 
-[data-screen="SC-81"] .sc81-details[open] .sc81-summary { margin-block-end: var(--fam-space-2); }
+[data-screen="SC-81"] .sc81-title { font-size: var(--fam-text-sm); font-weight: 600; overflow-wrap: anywhere; }
 
-[data-screen="SC-81"] .sc81-env {
-  margin: 0 0 var(--fam-space-2);
+[data-screen="SC-81"] .sc81-body {
+  margin: 0;
   padding: var(--fam-space-2) var(--fam-pad);
   background: var(--fam-surface);
   border: 1px solid var(--fam-border);
@@ -66,8 +94,49 @@
   overflow-wrap: anywhere;
 }
 
-/* Footer: one row, [Copy] [Share] on the right. */
-[data-screen="SC-81"] .fam-sheet__foot {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
+/* A hidden value: a bordered chip, so it is not told apart by colour alone. */
+[data-screen="SC-81"] .sc81-chip {
+  padding: 0 var(--fam-space-1);
+  border: 1px solid var(--fam-border);
+  border-radius: var(--fam-radius-pill);
+  background: var(--fam-surface-2);
+  color: var(--fam-fg);
+  font-weight: 600;
 }
+
+[data-screen="SC-81"] .sc81-hide { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--fam-space-2); }
+[data-screen="SC-81"] .sc81-hide .fam-field { flex: 1 1 12rem; min-width: 0; }
+
+[data-screen="SC-81"] .sc81-files { display: flex; flex-direction: column; gap: var(--fam-space-1); margin: 0; padding: 0; list-style: none; }
+[data-screen="SC-81"] .sc81-file { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fam-space-2); }
+[data-screen="SC-81"] .sc81-file__name { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; font-size: var(--fam-text-sm); overflow-wrap: anywhere; }
+[data-screen="SC-81"] .sc81-file__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+
+[data-screen="SC-81"] .sc81-after {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fam-space-2);
+  padding: var(--fam-space-3);
+  border: 1px solid var(--fam-border);
+  border-inline-start: 3px solid var(--fam-accent);
+  font-size: var(--fam-text-sm);
+}
+[data-screen="SC-81"] .sc81-after ol { margin: 0; padding-inline-start: var(--fam-space-6); list-style: decimal; }
+[data-screen="SC-81"] .sc81-after__actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); }
+
+[data-screen="SC-81"] .fam-sheet__foot { flex-wrap: wrap; justify-content: flex-end; }
+
+/* Two panes from 840 dp (flat posture): the form on the start side, the preview on the end side. */
+[data-screen="SC-81"][data-panes="2"] { --fam-sheet-cap: 920px !important; }
+[data-screen="SC-81"][data-panes="2"] .sc81 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "intro intro" "what preview" "rest preview";
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  column-gap: var(--fam-space-4);
+}
+[data-screen="SC-81"][data-panes="2"] .sc81-intro { grid-area: intro; }
+[data-screen="SC-81"][data-panes="2"] .sc81-what { grid-area: what; }
+[data-screen="SC-81"][data-panes="2"] .sc81-preview { grid-area: preview; min-width: 0; }
+[data-screen="SC-81"][data-panes="2"] .sc81-rest { grid-area: rest; }

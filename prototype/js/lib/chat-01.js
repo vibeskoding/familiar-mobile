@@ -1565,6 +1565,7 @@
       entry.fromComputer ? h('span', { class: 'fam-tx-tag' }, Fam.icon('remote'), 'from computer') : null,
       sendState(entry),
       entry.send === 'failed' ? textButton('Retry', () => env.handlers.retry(entry)) : null,
+      entry.send === 'failed' ? Fam.lib.system.problemReport.entryButton('send.failed') : null,
       entry.send === 'sending' && typeof entry.sendProgress === 'number' ? textButton('Cancel', () => env.handlers.cancelSend(entry)) : null,
       entry.ts ? h('time', { class: 'fam-tx-time' }, timeOf(entry.ts)) : null);
     return h('div', { class: 'fam-tx-user' }, h('div', { class: 'fam-tx-urow' }, menu, bubble), meta.childNodes.length ? meta : null);

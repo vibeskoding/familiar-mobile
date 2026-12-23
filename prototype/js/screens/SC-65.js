@@ -1,7 +1,7 @@
 (function (Fam) {
   'use strict';
   // SC-65 About, usage and diagnostics. Tabs: About (version, licences, what it connects to), Usage (on-device
-  // counters, reset), Diagnostics (redacted log, simulated export through SC-79, Report a bug through SC-81).
+  // counters, reset), Diagnostics (redacted log, simulated export through SC-79, Report a problem through SC-81).
   const h = Fam.h;
   const sys = () => Fam.lib.system;
 
@@ -180,6 +180,12 @@
     });
   }
 
+  function reportEntry() {
+    const button = Fam.ui.button({ label: 'Report a problem', icon: 'bug', variant: 'tonal', onClick: () => Fam.ui.open('SC-81') });
+    button.dataset.reportEntry = '';
+    return button;
+  }
+
   function diagnosticsContent(ctx, state, retry) {
     if (state === 'loading') return Fam.ui.skeleton({ rows: 6 });
     if (state === 'error') {
@@ -198,7 +204,7 @@
       section('The exported file holds', 'exportContents', h('ul', null, EXPORT_CONTENTS.map((text) => h('li', null, text)))),
       h('div', { class: 'sc65__actions' },
         Fam.ui.button({ label: 'Export', icon: 'export', variant: 'filled', onClick: () => exportDiagnostics(ctx, log) }),
-        Fam.ui.button({ label: 'Report a bug', icon: 'bug', variant: 'tonal', onClick: () => Fam.ui.open('SC-81') })));
+        reportEntry()));
   }
 
   function buildDiagnostics(ctx) {

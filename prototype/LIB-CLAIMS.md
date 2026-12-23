@@ -67,3 +67,5 @@ prefix (`.fam-srow`, `.fam-card`, `.fv-`, ...). Screens use `[data-screen="SC-nn
 | system-10 | frontend (proto/reading) | `Fam.lib.system.reply` (format detection, the Preview and Source box, draw.io, Excalidraw, SVG, CSV, TSV and math, SVG cleaning, script loading; DEC-170..DEC-172) with `css/lib/system-10.css` |
 | system-11 | frontend (proto/approvals) | `Fam.lib.system.confirmations` (the CLI's prompts answered in chat: recogniser, observe, the card kind `confirm`, the key gate, demo screens; scripts IS-21..IS-25; DEC-174) with `css/lib/system-11.css`. Chat slots were full |
 | system-12 | frontend (proto/approvals) | `Fam.lib.system.planReview` (comments on a plan and the feedback message of familiar-vscode; DEC-176) |
+| sessions-19, sessions-20 | frontend (feat/report-issue) | `Fam.lib.system.redaction` (shared redaction classes plus the phone's; pure) and `Fam.lib.system.problemReport` (catalogue, local record, fingerprint, issue layout and link; SC-81). System slots were full |
+| files-19 | frontend (feat/report-issue) | `Fam.lib.files.blackout` (black out and re-encode a picture) with `css/lib/files-19.css` |
