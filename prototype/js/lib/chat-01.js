@@ -113,7 +113,6 @@
   const MAX_NESTING = 32;               // technical safeguard: each quote or list level recurses, so 10,000 `>` would overflow the stack
   const TOOL_OUTPUT_MAX_LINES = 12;     // tool input and output in a call's detail are cut here (+ "Show all")
   const INLINE_SCAN_MAX = 600;          // closing-delimiter search window (keeps inline parsing linear)
-  const TABLE_DRAW_WEIGHT = 6000;       // renderCost units of cell markup per drawing of a table; the cells after that show their source
   const DIFF_PAGE_LINES = 500;          // a diff of more lines comes this many at a time
   const SUMMARY_PAGE_LINES = 500;       // a compaction summary likewise
   const MENTION_CHIPS = 200;            // a message naming more files keeps the later ones as text
@@ -604,6 +603,9 @@
 
   chat.safeUrl = safeUrl;
   chat.parseMarkdown = parseMarkdown;
+  chat.parseInline = parseInline;
+  chat.headingText = headingText;
+  chat.isTableRule = isTableRule;
   chat.highlight = highlight;
   chat.trimUrlEnd = trimUrlEnd;
 
@@ -1383,15 +1385,16 @@
   const HEADING_TAG_OFFSET = 2;         // transcript headings start at h3: h1 is the app bar, h2 the pane
   const HEADING_TAG_MAX = 6;
 
-  // GFM table -> chat-20 (bar with copy, sideways-scrolling table, "Show all N rows" past 50 rows). Once a drawing has spent
-  // TABLE_DRAW_WEIGHT on cell markup, the remaining cells show their Markdown source: nothing is left out.
+  // GFM table -> chat-20 (bar with copy, sideways-scrolling table, "Show all N rows" past 50 rows). Once one drawing (header and rows
+  // together) has spent renderCost.TABLE_DRAW_WEIGHT on cell markup, its remaining cells show their Markdown source: nothing is left out.
   function tableNode(b, env, key) {
+    const cost = Fam.lib.system.renderCost;
     let spent = 0;
     const cell = (text) => {
-      if (spent < TABLE_DRAW_WEIGHT) {
+      if (spent < cost.TABLE_DRAW_WEIGHT) {
         const nodes = parseInline(text);
-        spent += Fam.lib.system.renderCost.inline(nodes);
-        if (spent < TABLE_DRAW_WEIGHT) return inlineNodes(nodes, env);
+        spent += cost.inline(nodes);
+        if (spent <= cost.TABLE_DRAW_WEIGHT) return inlineNodes(nodes, env);
       }
       return Fam.text.safe(text);
     };

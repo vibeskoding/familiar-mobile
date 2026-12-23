@@ -839,8 +839,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
     rows"). **More than 50 columns** (`tables.PAGE_COLS`): 50 show and **Show 50 more columns** adds the next. A row is cut at the header width; a row
     missing at most 3 cells is padded with empty ones, a shorter row is left as it is, so drawing and copying cost the cells that exist, not rows x
     columns. Rows and columns are appended, never drawn again. Past **1,000,000 shown positions** (rows x columns) the next step shows the table's
-    **source** instead ("Too large to show as a table. This is its source."). Cell markup is drawn up to a budget per step; the cells after it show
-    their source text. A header-only table renders its header. Seed: session "Try new router (fork)" (s13)
+    **source** instead ("Too large to show as a table. This is its source."). Cell markup, formulas included, is drawn up to one budget per step (the first drawing's header and
+    rows share it); the cells after it show their source text, and the page holds fewer such tables. A header-only table renders its header. Seed: session "Try new router (fork)" (s13)
     ends with four demo turns (§F.10).
   - **Reading replies (B3; DEC-168..DEC-173; libs `system-08`, `system-09`, `system-10`)**. All reply content is untrusted: nothing in it runs,
     nothing is fetched and nothing is written to disk.
@@ -882,8 +882,11 @@ and the relation rows of §C.4 and §D.1 are superseded.
       - a reply's page holds at most 200 blocks and about 50 ms of drawing ("Show N more blocks" / "Show all" appends the next); a paragraph, heading or
         list too large for a part of a page is cut into pieces, and a quote, alert or list item too large for a page into pieces that join (one alert
         title, one heading, one list number);
-      - a **formula** is measured before it is typeset: more than 8,000 characters, a padded table of more than 2,000 cells, or its own macros in more
-        than 200 characters show the TeX source with the reason ("Formula error: …");
+      - a **formula** is measured before it is typeset, and shows the TeX source with the reason ("Formula error: …") when it has more than 8,000
+        characters; padded tables of more than 2,000 cells (rows x widest row, counted per environment or group, so a line break inside a group starts no
+        row); commands that typeset their argument twice (`\llap`, `\mathllap`, `\cancelto`, `\equilibriumLeft`/`Right`) in a number that would grow it
+        past 8,000 characters; or its own macros in more than 200 characters, with a parameter, `\csname` or a new environment, a body that calls another
+        of them or builds part of a table, or together with a doubling command;
       - a **diff** and a **compaction summary** come 500 lines at a time; a **digest card** shows 20 rows and 20 answers per question, then more;
       - **your own message** draws up to 200 file chips and 500 quote blocks; the text after them shows as written (">" marks kept).
   - **App bar ⋮ menu (OF1, OF6, OF8)**: see the ⋮ menu bullet below; Bookmarks opens SC-86 for this session (with a one-tap switch to all sessions).
@@ -1675,6 +1678,9 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   time; simulated, no real media) · Office (metadata only: "Spreadsheet (OOXML), 3 sheets") · archive → SC-70 ·
   notebook (M3: cells, outputs as text) · diff/patch (coloured hunks) · ANSI log (Later: colours; M1: escapes stripped)
   · SQLite (Later: table list) · font (Later: sample text) · unknown binary → SC-36.
+- **Rendered Markdown of a file** (`files-08`): the file's text is untrusted and drawn in time linear in its length. A table row is cut to the header's
+  width and padded only when at most 3 cells are missing; a table of more than 1,000,000 positions (rows x columns) shows its source. An address in
+  `<…>` holds no "<". The file type is judged line by line.
 - Special states: **large** (48 MiB log: "Showing the first 1 MiB of 48 MiB" + Load more, US-065); **slow** (preview
   read timeout 30 s → error "The computer did not answer within 30 s" + Retry, P-08); **protected** (`.env`, private
   keys, Claude credential files: "Protected file. Familiar does not open secrets or sign-in files." no content shown,

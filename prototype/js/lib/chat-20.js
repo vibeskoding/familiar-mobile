@@ -11,7 +11,7 @@
  *   tables.render(block, env, kit) -> Node a bar (size, copy menu), the table and, when cut, the button. Cells wrap; the table scrolls
  *                                          sideways only when its columns' minimum width (6 characters) does not fit.
  *                                          kit = {inline(text) -> Node[], plain(text) -> string, copy(text) -> Promise<bool>, paged, key,
- *                                          begin() (optional: rows or columns are about to be drawn)}.
+ *                                          begin() (optional: a drawing starts)}.
  *   tables.toMarkdown(block) -> string     the table as GFM source (alignment row kept, "|" escaped).
  *   tables.toTsv(block, plain) -> string   tab-separated, one line per row; tabs and line breaks inside a cell become one space.
  *   tables.summary(block) -> string        "3 columns, 12 rows" (accessible name and bar text).
@@ -106,7 +106,6 @@
     const head = h('tr');
     const body = h('tbody');
     const table = h('table', { class: 'fam-tx-table' }, h('thead', null, head), body);
-    const begin = () => { if (kit.begin) kit.begin(); };
     // Brings one row up to the shown columns. O(cells added).
     const fill = (tr, row) => {
       const last = columns.length - row.length > PAD_CELLS ? Math.min(columns.length, row.length) : columns.length;
@@ -116,7 +115,6 @@
       table,
       get columns() { return columns.length; },
       widen(count) {
-        begin();
         for (let i = columns.length; i < Math.min(block.head.length, count); i += 1) {
           columns.push(alignment(block, i, kit.plain));
           head.append(cellNode('th', cellText(block.head[i]), columns[i], kit));
@@ -124,7 +122,6 @@
         rows.forEach((tr, r) => fill(tr, block.rows[r]));
       },
       addRows(to) {
-        begin();
         for (let r = rows.length; r < to; r += 1) {
           const tr = h('tr');
           fill(tr, block.rows[r]);
@@ -150,6 +147,9 @@
     const view = grid(block, kit);
     let shownRows = 0;
     let body = null;
+    // One budget of cell markup per drawing: the first one (header and rows together), each further page and each further set of columns.
+    const begin = () => { if (kit.begin) kit.begin(); };
+    begin();
     view.widen(env.state.isOpen(colsKey) ? PAGE_COLS * 2 : PAGE_COLS);
     const wrap = h('div', { class: 'fam-tx-table-wrap', tabindex: '0', role: 'group', aria: { label: 'Table, ' + summary(block) } }, view.table);
     const more = h('button', { type: 'button', class: 'fam-btn fam-btn--text fam-tx-tbl__cols' });
@@ -173,6 +173,7 @@
         // Only a click gets here: the pages drawn at once are far below the limit.
         if (to * view.columns > MAX_POSITIONS) { showSource(); return []; }
         shownRows = to;
+        if (from) begin();
         view.addRows(to);
         return [];
       },
@@ -180,6 +181,7 @@
     more.addEventListener('click', () => {
       env.state.setOpen(colsKey, true);
       if (shownRows * Math.min(width, view.columns + PAGE_COLS) > MAX_POSITIONS) { showSource(); return; }
+      begin();
       view.widen(view.columns + PAGE_COLS);
       label();
     });
@@ -187,7 +189,7 @@
     return h('div', { class: 'fam-tx-tbl', dataset: { rows: String(total), cols: String(width) } }, bar, body, more);
   }
 
-  Fam.lib.chat.tables = { MAX_ROWS, PAGE_ROWS, PAGE_COLS, render, alignment, toMarkdown, toTsv, summary };
+  Fam.lib.chat.tables = { MAX_ROWS, PAGE_ROWS, PAGE_COLS, MAX_POSITIONS, render, alignment, toMarkdown, toTsv, summary };
 
   // ---- Demo transcript (seed) -----------------------------------------------------------------------------------------
   // "Try new router (fork)" (s13) continues with four turns that exercise tables: a small comparison with alignment, inline code and a

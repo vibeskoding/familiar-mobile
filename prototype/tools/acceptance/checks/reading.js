@@ -100,6 +100,11 @@ const DRAWN = (names) => ['do', 'draw each hostile record alone in the chat: ' +
     pictures: () => reply(fill('```svg\n<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>\n```\n', 64000)),
     codeLine: () => reply('```js\n' + fill('a.', 64000) + '\n```'),
     quotes: () => ({ type: 'user', text: fill('> a\nb\n', 64000) }),
+    nestedRows: () => reply('$$\\begin{matrix}' + 'a&{\\\\}'.repeat(500) + 'a' + '\\\\'.repeat(450) + '\\end{matrix}$$'),
+    leftRows: () => reply('$$\\begin{matrix}' + 'a&\\left.\\\\\\right.'.repeat(200) + 'a' + '\\\\'.repeat(200) + '\\end{matrix}$$'),
+    macroCopies: () => reply('$$\\def\\d#1{' + '#1'.repeat(7) + '}\\d{\\d{\\d{' + fill('\\frac{x}{y}', 150) + '}}}$$'),
+    doubling: () => reply('$$' + '\\mathllap{'.repeat(14) + 'x' + '}'.repeat(14) + '$$'),
+    tableFormulas: () => reply(('|' + fill('$a$ ', 200) + '|' + fill('$a$ ', 200) + '|\n|-|-|\n|' + fill('$a$ ', 200) + '|' + fill('$a$ ', 200) + '|\n\n').repeat(39)),
   };
   window.__drawn = null;
   (async () => {
@@ -533,6 +538,65 @@ module.exports = [
       return (!document.querySelector('.fam-tx-list math') && boxes.length === 3 && boxes.every((b) => b.querySelector('.fam-math__tex').textContent.length > 100)
         && /table is too large.* \/ .*macros.* \/ .*too long/.test(why)) || why;
     }, null, { timeout: 8000 }]]),
+
+  C('RD-27', A, 'B3 formula guard, evasions: a line break inside a group does not reset a table\'s columns; macros that copy their argument, call each other or build a table, and doubling commands, show the source (TN); ordinary ones are typeset (TP)', ['US-203'], ['SC-15'], ['phone'], [
+    CHAT, ['assert', 'each evasion is refused and each ordinary formula is not', (Fam) => {
+      const f = Fam.lib.system.renderCost.formula;
+      const matrix = (cell) => '\\begin{matrix}' + ('a&' + cell).repeat(200) + 'a' + '\\\\'.repeat(200) + '\\end{matrix}';
+      const refused = {
+        brace: matrix('{\\\\}'), substack: matrix('\\substack{a\\\\b}'), left: matrix('\\left.\\\\\\right.'), optional: matrix('\\sqrt[\\\\]{x}'), comment: matrix('%{\n'),
+        copies: '\\def\\d#1{#1#1#1#1}\\d{\\d{x}}', calls: '\\def\\a{xxxx}\\def\\b{\\a\\a}\\b', alias: '\\def\\a{xxxx}\\let\\c\\a\\def\\b{\\c\\c}\\b', built: '\\def\\a{x}\\def\\b{\\csname a\\endcsname}\\b',
+        table: '\\def\\a{&&&&}\\begin{matrix}\\a\\a\\end{matrix}', tilde: '\\def~{aaaa}~~~~', doubled: '\\mathllap{'.repeat(12) + 'x' + '}'.repeat(12), cancel: '\\cancelto{a}{'.repeat(12) + 'x' + '}'.repeat(12),
+      };
+      const drawn = {
+        matrix: '\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}', many: '\\begin{matrix}a&b\\\\c&d\\end{matrix}'.repeat(60), macros: '\\def\\R{\\mathbb{R}}\\def\\N{\\mathbb{N}} x\\in\\R, n\\in\\N',
+        command: '\\newcommand{\\v}{\\vec{x}} \\v+\\v', once: 'a + \\cancelto{0}{b} + \\llap{c}', brackets: '[0,1) \\cup (1,2] + \\sqrt[3]{x}', delimiters: '\\left( \\frac{a}{b} \\right]',
+      };
+      const wrong = Object.entries(refused).filter(([, t]) => !f(t).reason).concat(Object.entries(drawn).filter(([, t]) => f(t).reason)).map(([name]) => name);
+      return wrong.length === 0 || wrong.join(', ');
+    }],
+    DRAWN(['nestedRows', 'leftRows', 'macroCopies', 'doubling']), DRAWN_IN_TIME]),
+  C('RD-28', A, 'B3 tables with formulas in their cells: the page weighs them, and header and rows share one budget, past which cells show their source', ['US-200', 'US-201'], ['SC-15'], ['phone'], [
+    CHAT, DRAWN(['tableFormulas']), DRAWN_IN_TIME,
+    ['assert', 'one page holds at most one budget of formulas, and more follow on request', () => {
+      const math = document.querySelectorAll('.fam-tx-list math').length;
+      return (math > 0 && math <= 420 && Boolean(document.querySelector('.fam-tx-trunc > button'))) || math + ' formulas';
+    }, null, { timeout: 8000 }],
+    ALONE('a table whose header spends the budget', () => ({ text: '|' + '$a$ '.repeat(500) + '|h|\n|-|-|\n|$b$|c|' }), 0),
+    ['assert', 'the body cell after it shows its source', () => { const cell = document.querySelector('.fam-tx-table tbody td'); return (cell.textContent === '$b$' && !cell.querySelector('.fam-math')) || cell.innerHTML.slice(0, 80); }]]),
+  C('RD-29', A, 'B3 a long code block: each "Show more" appends its lines as a page of its own, the earlier lines are not drawn again, and every line is there', ['US-198', 'US-200'], ['SC-15'], ['phone'], [
+    CHAT, ALONE('30,000 code lines', () => ({ text: '```js\n' + Array.from({ length: 30000 }, (_, i) => 'a' + i).join('\n') + '\n```' }), 0),
+    ['assert', 'eight presses add eight pages, each within 250 ms, and keep the first line element', () => {
+      const code = document.querySelector('.fam-cb code'); const first = code.querySelector('.fam-tx-line');
+      const times = [];
+      for (let i = 0; i < 8; i += 1) { const t0 = performance.now(); document.querySelector('.fam-cb__more').click(); document.body.offsetHeight; times.push(Math.round(performance.now() - t0)); }
+      const lines = code.querySelectorAll('.fam-tx-line').length;
+      const text = code.textContent.split('\n');
+      return (code.querySelectorAll('.fam-cb__page').length === 8 && code.querySelector('.fam-tx-line') === first && Math.max(...times) < 250 && text.length === lines && text[lines - 1] === 'a' + (lines - 1))
+        || [code.querySelectorAll('.fam-cb__page').length, Math.max(...times), lines, text.length].join(' ');
+    }]]),
+  C('RD-30', 'files', 'B3 file viewer: hostile Markdown is drawn and the file type is read within 500 ms each; links, code spans, emphasis, headings and ragged tables still read as written (TP and TN)', [], ['SC-31'], ['phone'], [
+    CHAT, ['assert', 'each pattern is linear', (Fam) => {
+      const render = Fam.lib.files.markdown.render;
+      const detect = (content) => Fam.lib.files.registry.detect({ name: 'n.txt', path: 'n.txt', type: 'file', size: content.length, mtime: 1, content, ownerId: 'p-atlas-web' });
+      const cases = {
+        emphasis: () => render('*a '.repeat(21000)), strong: () => render('**a '.repeat(16000)), autolink: () => render('<https://a'.repeat(6400)), tableCells: () => render('|h'.repeat(1000) + '|\n' + '|-'.repeat(1000) + '|\n' + '|\n'.repeat(2000)),
+        heading: () => render('# a' + ' '.repeat(4000) + 'b'), list: () => render('- ' + ' '.repeat(64000) + ' '), rule: () => render('a|b\n' + ' '.repeat(16000) + '-x'),
+        typeBlankLines: () => detect('\n'.repeat(8000) + 'x'), typeBrackets: () => detect('['.repeat(64000)),
+      };
+      for (const [name, run] of Object.entries(cases)) { const t0 = performance.now(); run(); const ms = Math.round(performance.now() - t0); if (ms > 500) return name + ' ' + ms + ' ms'; }
+      return true;
+    }],
+    ['assert', 'the same text still reads the same way', (Fam) => {
+      const box = document.createElement('div');
+      box.append(...Fam.lib.files.markdown.render('## Title ##\n\n``a`b`` and `c` and ```d``` *e* **f** _g_ h_i_ ~~j~~ [k](u) <https://x.test/a> [no *open\n\n| a | b | c |\n|:--|:-:|--:|\n| 1 |\n| 1 | 2 | 3 | 4 |'));
+      const all = (selector) => Array.from(box.querySelectorAll(selector)).map((e) => e.textContent);
+      const got = JSON.stringify([all('h3'), all('code'), all('em'), all('strong'), all('del'), all('.files-md__link'), Array.from(box.querySelectorAll('tbody tr')).map((r) => r.children.length)]);
+      const want = JSON.stringify([['Title'], ['a`b', 'c', 'd'], ['e', 'g'], ['f'], ['j'], ['k', 'https://x.test/a'], [3, 3]]);
+      const score = (content) => Fam.lib.files.registry.detect({ name: 'n.txt', path: 'n.txt', type: 'file', size: content.length, mtime: 1, content, ownerId: 'p-atlas-web' }).family;
+      const kinds = [score('# A\n\n- one\n\n- two\n'), score('see [a](b)\n\n| x |\n|---|\n'), score('just a note about [brackets] and #hashes\n')].join();
+      return (got === want && kinds === 'markdown,markdown,text') || got + ' ' + kinds;
+    }]]),
 
   // ---------------------------------------------------------------- the page's own guard
   // The browser reports each refusal the check provokes as a console error: those, and only those, are expected.

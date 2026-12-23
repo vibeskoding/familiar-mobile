@@ -132,18 +132,25 @@
     const state = o.env && o.env.state;
     const key = o.key + ':more';
     let drawn = 0;
+    let tail = code; // where the last drawn line sits: the code element, then one block per further page
     const folded = Math.min(lines.length, FOLD_LINES);
     const opened = () => Math.max(folded, pageEnd(lines, 0));
     let shown = state && state.isOpen(key) ? opened() : folded;
 
-    function paint() {
-      if (shown < drawn) { Fam.clear(code); drawn = 0; }
-      const frag = document.createDocumentFragment();
-      for (; drawn < shown; drawn += 1) {
-        if (drawn > 0) frag.append('\n');
-        frag.append(lineNode(lines[drawn], o.env));
+    // A further page is a block of its own: the lines above, off screen, are not laid out again when it is added.
+    function append(to) {
+      const page = drawn ? h('span', { class: 'fam-cb__page' }) : code;
+      if (drawn && to > drawn) { tail.append('\n'); code.append(page); tail = page; }
+      for (let i = 0; drawn < to; drawn += 1, i += 1) {
+        if (i) tail.append('\n');
+        tail.append(lineNode(lines[drawn], o.env));
       }
-      code.append(frag);
+    }
+
+    function paint() {
+      if (shown < drawn) { Fam.clear(code); drawn = 0; tail = code; }
+      if (!drawn) { append(folded); }
+      if (shown > drawn) append(shown);
       const rest = lines.length - shown;
       more.hidden = lines.length <= FOLD_LINES;
       more.textContent = rest > 0 ? 'Show more' : 'Show less';
