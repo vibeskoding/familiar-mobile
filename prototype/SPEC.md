@@ -1821,7 +1821,7 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   Summary begins with `<!-- familiar-report v=1 feature=<id> code=<code> -->`.
 - **Redaction** (runs on every change, also on typed text; 150 ms debounce). As the shared pass does, the rules run over several forms of the text
   and what any of them takes out is taken out, so a normalisation can only add redaction. **Forms:** the text as it is; its matching form with
-  terminal sequences, controls and invisible characters each removed or made a space, in all eight combinations; every rule also tried at each place
+  terminal sequences, controls and invisible characters each removed or made a space, in every combination of the kinds the text holds; every rule also tried at each place
   where something was removed; and, when it hides a word the others show, the percent-decoded text. Matching form: NFKC per character (a look-alike keeps its own character when NFKC would add a space), and Cyrillic or
   Greek look-alikes folded in a word that also holds Latin letters. Bidi marks never stay in the result. With nothing to hide the text keeps its own
   characters (emoji joiners, typography). In each form, in this order:
@@ -1831,7 +1831,8 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
      JSON web tokens) · "pw is", "sandi saya", "passwordku" · push tokens and endpoints (FCM, UnifiedPush, ntfy) · pairing codes (labelled, in
      letters, or 8 digits that are not a date), nonces, lease ids, key aliases · `content://` and `file://` addresses, quoted paths with spaces,
      `~user`.
-  2. **What the user chose to hide, then what this phone knows** (so neither can break a word a secret rule needs): a pasted or retyped piece of chat
+  2. **What the user chose to hide and what this phone knows**, read by themselves in the text as typed and in every form, with the dots of
+     version numbers in place (so neither can break a word a secret rule needs, and a host written like a version is still hidden): a pasted or retyped piece of chat
      (a whole line of 24 characters or more, or any 5 words in a row, also reflowed) from the transcripts, cards and agents, read recursively up to
      4,000,000 characters, newest first (memory bound) → `[chat text]` · computer labels, hosts, user names, project names and paths, session titles
      and two long words in a row of a title, device name; any spaces, line breaks, `_` or `-` between the parts count; a name of one or two
@@ -1839,9 +1840,12 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
   3. **What is left:** `user@host`, private host names (`.local`, `.lan`, `.internal`, `.corp`, `.home.arpa`, `.ts.net`), names with a port, dotted
      quads with leading zeros, dotted MAC addresses, absolute paths of two parts or more, key file names.
   The environment table gets the same pass with the known names. Versions (`v1.2.3.4`,
-  `1.2.3.4-beta`) and error or exit codes stay. Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 2.2 s on the development machine, most of it the shared pass).
+  `1.2.3.4-beta`) and error or exit codes stay. Every rule is bounded: the pass is linear (200,000 hostile characters took at most about 1.3 s on the development machine; a second form is built only for noise the text holds).
   Known limits, why the preview and the tick exist: prose, a name the phone does not know, a host on a public domain with no port, relative paths,
-  an encoded value (base64, hex), a word written wholly in look-alike letters, fewer than 5 words of a chat line, everything inside a picture.
+  a word written wholly in look-alike letters, fewer than 5 words of a chat line, everything inside a picture.
+- **Accepted residuals of the security review (2026-12-23): needs the owner's acceptance before release.** Not hidden: a host or other value
+  encoded in base64 · an IPv4 address written in hex (`0x64580C07`) · a known name written without its accents ("Reunion" for "Réunion") ·
+  text percent-encoded twice (`%2520`) · a secret after a tab inside its name (`pass<TAB>word=`).
 - **States:** nothing recorded ("No problem recorded yet. You can still describe one.") · recorded · preview open · long report · offline (notice,
   **Save report** primary) · opening (button "Opening…") · no browser ("No browser found. Copy the link instead." + **Copy link**) · after open ·
   copy failed (notice, **Save report**) · unreadable picture · setting off (no sheet).

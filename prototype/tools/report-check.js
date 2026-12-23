@@ -421,6 +421,19 @@ check('a short token is a chip in the report preview and masked in the diagnosti
   assert.strictEqual(Fam.lib.system.diagnostics.redactLine('the ghp_ prefix was in the log', {}).text, 'the ghp_ prefix was in the log');
 });
 
+// Delta review M1: versions keep their dots from the address rules only; a known name or a hidden text still sees them.
+check('a known host or a hidden text that looks like a version is still hidden', () => {
+  world({ computers: [{ name: 'Lab', user: 'abc', addresses: [{ host: '10.20.30.40' }, { host: 'v1.2.3.4' }] }],
+    transcripts: { s: [{ type: 'user', text: 'upgrade to v5.6.7.8 before tonight please' }] } });
+  const names = P.names();
+  const run = (input, hide) => R.redact(input, { names, hide }).text;
+  ['v10.20.30.40', '10.20.30.40-beta', 'version 10.20.30.40', 'ssh%20v10.20.30.40', 'V10.20.30.40​'].forEach((input) => gone(run('at ' + input), '20.30.40', input));
+  gone(run('at v1.2.3.4 now'), '1.2.3.4', 'a host called v1.2.3.4');
+  gone(R.redact('built v9.9.9.9', { hide: ['9.9.9.9'] }).text, '9.9.9', 'hidden text');
+  gone(run('upgrade to v5.6.7.8 before tonight please'), 'tonight', 'a chat line with a version');
+  assert.strictEqual(run('v2.4.1.0 and 3.4.5.6-rc stay'), 'v2.4.1.0 and 3.4.5.6-rc stay', 'other versions stay');
+});
+
 // ---- hostile sizes ----
 const units = ['a', 'a.', '1.', 'a:', 'a@', ' -u ', 'ssh ', 'ssh -a ', 'ssh -a b ', 'ssh a@', 'scp -P 1 ', '~ab/', '~abc ', 'cd ~abc', '"/', '"/a/', '\'~/', '/a/', '/a', 'C:\\a\\', 'C:\\',
   'SHA256:', 'SHA256:abcdef\n', 'MD5:aa:', 'aa:', 'ssh-ed25519 ', 'ssh-ed25519 AAAA', 'ntfy ', 'ntfy topic ', 'https://a.', 'http://ntfy.', 'ntfy.sh', 'code ', 'code 1 ', 'pin 1-', '1 ', 'nonce ', 'nonce AAAAAAAA ', 'lease id ',
@@ -436,15 +449,23 @@ const timeOf = (unit, length) => {
   R.redact(input);
   return Number(process.hrtime.bigint() - started) / 1e6;
 };
+// The best of three: a single run also times whatever else the machine is doing.
+const bestOf = (unit, length) => Math.min(timeOf(unit, length), timeOf(unit, length), timeOf(unit, length));
 const timings = units.map((unit) => [timeOf(unit, 200000), unit]).sort((a, b) => b[0] - a[0]);
-// The shared pass alone takes about 2.1 s on 200k full-width characters (it reads every form of a text), so the ceiling
-// is 4 s; what must hold is that four times the text costs about four times as much.
-const SLOWEST_ALLOWED_MS = 4000;
+// The slowest input takes about 1.3 s; the ceiling leaves room for a loaded machine. What must hold is that four times the
+// text costs about four times as much.
+const SLOWEST_ALLOWED_MS = 2500;
 const LINEAR_FACTOR = 6;
 const TIMER_NOISE_MS = 150;
 check('hostile 200k inputs stay under the ceiling', () => assert.ok(timings[0][0] < SLOWEST_ALLOWED_MS, JSON.stringify(timings.slice(0, 5))));
-check('the slowest inputs grow linearly', () => timings.slice(0, 6).forEach(([long, unit]) => {
-  const short = timeOf(unit, 50000);
+// Delta review M2: a form is built only for the noise the text holds, so these stay near one pass (they re-run on each typing pause).
+check('200k of one kind of noise or of full-width text takes under 1.5 s (2.2 s before)', () => ['​', 'ｐ', '\u0000', 'a '].forEach((unit) => {
+  const ms = bestOf(unit, 200000);
+  assert.ok(ms < 1500, JSON.stringify(unit) + ': ' + Math.round(ms) + ' ms');
+}));
+check('the slowest inputs grow linearly', () => timings.slice(0, 6).forEach(([, unit]) => {
+  const short = bestOf(unit, 50000);
+  const long = bestOf(unit, 200000);
   assert.ok(long < short * LINEAR_FACTOR + TIMER_NOISE_MS, JSON.stringify(unit) + ': ' + Math.round(short) + ' ms at 50k, ' + Math.round(long) + ' ms at 200k');
 }));
 check('a 200k note against 2 million characters of chat stays linear', () => {

@@ -14,8 +14,9 @@
  * As the shared pass does, every rule runs over several forms of the text, each by itself (as it is; terminal sequences,
  * controls and invisible characters each removed or made a space, in all eight combinations; percent escapes decoded), and
  * at every place where something was removed; what any of them takes out is taken out of the input, so a normalisation
- * can only add redaction. In each form the secret rules run first, then the phone's patterns, then what the
- * user chose to hide and the names this phone knows, then the shared generic runs, then hosts and paths.
+ * can only add redaction. In each form the secret rules run first, then the phone's patterns, then the shared generic runs,
+ * then hosts and paths. What the user chose to hide, the known names and the chat are read by themselves (in the input and
+ * in every form, with the dots of versions in place), so they cannot break a word a secret rule needs.
  * Time O(forms x (patterns + hidden texts) x length + total length of the names), space O(length): every pattern starts at
  * a literal or a look-behind and repeats only bounded or non-overlapping runs.
  */
@@ -59,9 +60,13 @@
     return s.apply(plainClass(), s.normalised(first, [s.IGNORABLES, s.LOOK_ALIKES, UNMASK_STEP, VERSION_STEP]), context);
   };
   // Terminal sequences, controls and invisible characters of what the user typed, each kind removed or made a space, as the
-  // shared pass forms its texts. The first of the eight removes all three.
+  // shared pass forms its texts. The first combination removes all three.
   const noise = () => [shared().SEQUENCES, shared().CONTROLS, shared().IGNORABLES[0]];
-  const noiseGaps = () => noise().reduce((list) => list.flatMap((chosen) => [[...chosen, ''], [...chosen, ' ']]), [[]]);
+  // Noise the text does not hold gives no second form: only the kinds present are combined.
+  const noiseGaps = (text) => noise().reduce((list, pattern) => {
+    const gaps = text.search(pattern) < 0 ? [''] : ['', ' '];
+    return list.flatMap((chosen) => gaps.map((gap) => [...chosen, gap]));
+  }, [[]]);
   const lineDoc = (input) => shared().normalised(shared().documentOf(input), LINE_STEPS);
   const strippedDoc = (lines, gaps) => shared().normalised(lines, noise().slice(0, gaps.length).map((pattern, i) => [pattern, gaps[i]]));
   const plain = (text) => unmask(shared().folded(strippedDoc(lineDoc(String(text)), ['', '', '']).text));
@@ -179,6 +184,8 @@
   // ---- known names ---------------------------------------------------------------------------------------------
   const SEPARATORS = /[\s_-]+/;
   const spelled = (value) => value.toLowerCase().split(SEPARATORS).filter(Boolean).join(' ');
+  // A name starts a word; one that starts with a digit (an address) may also follow the "v" that makes it read as a version.
+  const NAME_START = '(?:(?<![\\p{L}\\p{N}_])|(?<=(?<![\\p{L}\\p{N}_])v)(?=\\d))';
   const compiled = new WeakMap();
 
   // One alternation of every literal, the longest first, so "Atlas web" wins over "Atlas". Between the parts of a name any
@@ -193,7 +200,7 @@
     });
     const patterns = Array.from(marks.values()).map(([name]) => name).sort((a, b) => b.length - a.length)
       .map((name) => name.split(SEPARATORS).filter(Boolean).map(escapeRegex).join('[\\s_-]+'));
-    const rule = patterns.length ? [new RegExp('(?<![\\p{L}\\p{N}_])(?:' + patterns.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu'),
+    const rule = patterns.length ? [new RegExp(NAME_START + '(?:' + patterns.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu'),
       (found) => (marks.get(spelled(found)) || [found, '[hidden]'])[1]] : null;
     compiled.set(literals, rule);
     return rule;
@@ -264,6 +271,15 @@
   }
 
   // ---- the pass ------------------------------------------------------------------------------------------------
+  // The same document with the dots of versions put back (one character for one, so the input positions hold).
+  const restored = (doc) => ({ text: doc.text.replace(VERSION_DOT, '.'), from: doc.from, to: doc.to });
+
+  // What the user chose to hide, the names this phone knows and its chat, in a text whose dots are all there.
+  function readKnown(doc, known, context, chat, hidden) {
+    if (chat) chatRanges(doc, chat, hidden);
+    shared().apply([known], doc, context, hidden);
+  }
+
   // Every rule over one form; what it takes out goes into `hidden` as ranges of the input. As in the shared pass, the
   // classes marked `alone` run by themselves and the others as one chain.
   function readForm(doc, known, context, chat, hidden) {
@@ -271,8 +287,8 @@
     const [, ...all] = classes();
     const chain = all.filter((each) => !each.alone);
     const at = chain.findIndex((each) => each.id === 'base64-run');
-    const chains = [[FIRST], [...chain.slice(0, at), PHONE_CLASS, known, ...chain.slice(at), AFTER_CLASS], ...all.filter((each) => each.alone).map((each) => [each])];
-    if (chat) chatRanges(doc, chat, hidden);
+    const chains = [[FIRST], [...chain.slice(0, at), PHONE_CLASS, ...chain.slice(at), AFTER_CLASS], ...all.filter((each) => each.alone).map((each) => [each])];
+    readKnown(restored(doc), known, context, chat, hidden);
     chains.forEach((each) => s.apply(each, doc, context, hidden));
     return chains.flat();
   }
@@ -323,12 +339,14 @@
     const chat = o.names && o.names.chat;
     const known = knownClass(o.names, o.hide || []);
     const lines = lineDoc(input);
-    const [joined, ...others] = noiseGaps().map((gaps) => strippedDoc(lines, gaps));
+    const [joined, ...others] = noiseGaps(lines.text).map((gaps) => strippedDoc(lines, gaps));
     const main = foldedDoc(joined, own);
     const asIs = s.normalised(s.apply(plainClass(), s.documentOf(input), context), [VERSION_STEP]);
     const hidden = [];
     const read = new Set();
     let rules = null;
+    // The text as typed, before any form of it: a name or a hidden text stands there as the user wrote it.
+    readKnown(s.documentOf(input), known, context, chat, hidden);
     [[asIs, context], [main, own], ...others.map((doc) => [foldedDoc(doc, own), own])].forEach(([doc, names]) => {
       // A form equal to one already read has nothing new to show the rules.
       if (read.has(doc.text)) return;
