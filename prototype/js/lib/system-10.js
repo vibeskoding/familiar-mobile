@@ -54,9 +54,10 @@
   const BANNED = new Set(['script', 'iframe', 'frame', 'object', 'embed', 'audio', 'video', 'link', 'meta', 'base', 'form', 'input', 'button', 'textarea', 'animate', 'set', 'handler']);
   const URL_ATTRS = new Set(['href', 'xlink:href', 'src', 'srcset', 'action', 'formaction', 'poster', 'data', 'background']);
   const LOCAL_REF = /^(#|data:image\/(?:png|jpe?g|gif|webp);)/i;
-  const OUTSIDE_URL = /url\(\s*(?!["']?#)[^)]*\)/gi;
+  // Every url( that does not point inside the drawing loses its name, so the declaration is invalid. No pattern spans to the ")".
+  const OUTSIDE_URL = /url\((?!\s*["']?#)/gi;
   const IMPORT = /@import[^;}]*;?/gi;
-  const cleanCss = (css) => css.replace(IMPORT, '').replace(OUTSIDE_URL, 'none');
+  const cleanCss = (css) => css.replace(IMPORT, '').replace(OUTSIDE_URL, 'blocked(');
 
   function cleanElement(el) {
     Array.from(el.attributes).forEach((attr) => {
@@ -135,18 +136,21 @@
 
   const SEPARATOR = Object.freeze({ csv: [',', true], tsv: ['\t', false] });
 
-  /** RFC 4180 rows as the chat's table (50 rows, then more); cells are plain text, never Markdown. O(length). */
+  /**
+   * RFC 4180 rows as the chat's table (rows and columns a page at a time); cells are plain text, never Markdown. Only the header is widened
+   * to the longest row; rows stay as parsed. O(length of the source).
+   */
   async function drawTable(source, o) {
     const [header, ...rows] = vendor().delimited.parseDelimited(source, ...SEPARATOR[o.kind]);
     if (!header) throw new Error('there is no row');
-    const columns = rows.reduce((n, row) => Math.max(n, row.length), header.length);
-    const pad = (row) => Array.from({ length: columns }, (_, i) => (row[i] === undefined ? '' : row[i]));
-    return { node: Fam.lib.chat.tableView({ t: 'table', align: pad([]), head: pad(header), rows: rows.map(pad) }, o.env, o.key) };
+    const width = rows.reduce((n, row) => Math.max(n, row.length), header.length);
+    const head = header.concat(new Array(width - header.length).fill(''));
+    return { node: Fam.lib.chat.tableView({ t: 'table', sparse: true, align: [], head, rows }, o.env, o.key) };
   }
 
   async function drawFormula(source) {
     await loadMath();
-    return { node: h('div', { class: 'fam-math fam-math--block' }, vendor().typeset.toMath(vendor().math.bodyOf(source).tex, true)) };
+    return { node: h('div', { class: 'fam-math fam-math--block' }, toMath(vendor().math.bodyOf(source).tex, true)) };
   }
 
   /** noun: the accessible names; zoom: a picture in a pan and zoom box; themed: drawn again when the app turns dark or light. */
@@ -301,6 +305,18 @@
   });
 
   // ---- math ----------------------------------------------------------------------------------------------------------
+  const MAX_SIZE = [100, 1000]; // em and pt: the largest a formula may ask for, so it cannot cover the conversation
+
+  /**
+   * The MathML of `tex`, cleaned by familiar-vscode's allow-list. Temml's own DOM builder is quadratic in the formula's length (1.8 s for
+   * 32,000 characters), its string output is not, so the string is parsed. O(length).
+   */
+  function toMath(tex, display) {
+    const markup = window.temml.renderToString(tex, { displayMode: display, throwOnError: true, trust: false, maxSize: MAX_SIZE });
+    const out = h('span', { class: 'math-out' });
+    out.append(...new DOMParser().parseFromString(markup, 'text/html').body.childNodes);
+    return vendor().typeset.clean(out);
+  }
 
   let mathReady = null;
   function loadMath() {
@@ -314,7 +330,7 @@
   function math(tex, display) {
     const el = h(display ? 'div' : 'span', { class: ['fam-math', display ? 'fam-math--block' : null], tabindex: display ? '0' : null }, h('code', { class: 'fam-math__tex' }, Fam.text.safe(tex)));
     loadMath().then(() => {
-      const out = vendor().typeset.toMath(tex, display);
+      const out = toMath(tex, display);
       Fam.clear(el).append(out);
     }).catch((error) => {
       el.classList.add('fam-math--error');

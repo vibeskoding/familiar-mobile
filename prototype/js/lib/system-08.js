@@ -21,8 +21,7 @@
   Fam.lib.system = Fam.lib.system || {};
 
   const RE_WEB = /\bhttps?:\/\/[^\s<>"'`]+/gi;
-  const URL_END = /[.,;:!?'"]$/;
-  const BRACKETS = { ')': '(', ']': '[', '}': '{' };
+  const PATH_MAX = 4096; // no path longer than this exists on the computer, and a stat costs O(length x segments)
   const HIDDEN = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/;
 
   const toast = (text) => Fam.ui.toast({ text });
@@ -43,6 +42,7 @@
   }
 
   function lookup(owner, path) {
+    if (path.length > PATH_MAX) return null;
     const abs = absoluteOf(owner, path);
     const entry = Fam.lib.files.stat(owner.computerId, abs);
     return entry ? { path, abs, folder: entry.kind === 'dir' } : null;
@@ -64,20 +64,9 @@
 
   // ---- finding links in text ----------------------------------------------------------------------------------------
 
-  function trimUrl(url) {
-    let out = url;
-    for (;;) {
-      if (URL_END.test(out)) { out = out.slice(0, -1); continue; }
-      const last = out[out.length - 1];
-      const open = BRACKETS[last];
-      if (open && out.split(last).length > out.split(open).length) { out = out.slice(0, -1); continue; }
-      return out;
-    }
-  }
-
   function webHits(text) {
     return Array.from(text.matchAll(RE_WEB), (m) => {
-      const url = trimUrl(m[0]);
+      const url = chat().trimUrlEnd(m[0]);
       return { start: m.index, end: m.index + url.length, type: 'web', url };
     }).filter((hit) => chat().safeUrl(hit.url).ok);
   }

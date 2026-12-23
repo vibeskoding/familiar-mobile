@@ -157,17 +157,29 @@
   const URL_START = /https?:\/\/[^\s<>]+/iy;
   const ANGLE_URL = /<(https?:\/\/[^\s<>]+)>/iy;
   const BACKTICKS = /`+/y;
-  const TRAILING_PUNCT = /[.,;:!?'"]$/;
+  const TRAILING_PUNCT = /[.,;:!?'"]/;
+  const BRACKET_OPENERS = Object.freeze({ ')': '(', ']': '[', '}': '{' });
 
+  // Trailing punctuation and unbalanced closing brackets are not part of an address. The brackets are counted once: O(length).
   function trimUrlEnd(url) {
-    let out = url;
+    const count = { '(': 0, ')': 0, '[': 0, ']': 0, '{': 0, '}': 0 };
+    for (let i = 0; i < url.length; i += 1) if (count[url[i]] !== undefined) count[url[i]] += 1;
+    let end = url.length;
     for (;;) {
-      if (TRAILING_PUNCT.test(out)) { out = out.slice(0, -1); continue; }
-      const last = out[out.length - 1];
-      const open = { ')': '(', ']': '[', '}': '{' }[last];
-      if (open && out.split(last).length > out.split(open).length) { out = out.slice(0, -1); continue; }
-      return out;
+      const last = url[end - 1];
+      if (TRAILING_PUNCT.test(last)) { end -= 1; continue; }
+      const open = BRACKET_OPENERS[last];
+      if (open && count[last] > count[open]) { count[last] -= 1; end -= 1; continue; }
+      return url.slice(0, end);
     }
+  }
+
+  // A line break after two spaces or a backslash is a hard one. Trimmed by hand: ` +$` backtracks quadratically on long space runs.
+  function trimBreak(buf) {
+    if (buf.endsWith('\\')) return buf.slice(0, -1);
+    let end = buf.length;
+    while (end > 0 && buf[end - 1] === ' ') end -= 1;
+    return buf.slice(0, end);
   }
 
   // Sticky-regex match at index i (no slicing: O(match length)).
@@ -231,7 +243,7 @@
       if (c === '\\' && i + 1 < s.length && ESCAPABLE.test(s[i + 1])) { buf += s[i + 1]; i += 2; continue; }
       if (c === '\n') {
         // One text node per source line: the buffer stays one line long, so a huge paragraph is parsed in linear time.
-        if ((s[i - 1] === ' ' && s[i - 2] === ' ') || s[i - 1] === '\\') { buf = buf.replace(/( +|\\)$/, ''); flush(); nodes.push({ t: 'br' }); } else { buf += ' '; flush(); }
+        if ((s[i - 1] === ' ' && s[i - 2] === ' ') || s[i - 1] === '\\') { buf = trimBreak(buf); flush(); nodes.push({ t: 'br' }); } else { buf += ' '; flush(); }
         i += 1; continue;
       }
       if (c === '`') {
@@ -301,21 +313,32 @@
   }
 
   // ===== Markdown: blocks ========================================================================================
-  const RE_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*(.*)$/;
+  const RE_FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*([^]*)$/;
   const RE_MATH_OPEN = /^ {0,3}(\$\$|\\\[)/;
   const RE_ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$/i;
-  const RE_HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+  const RE_HEADING = /^ {0,3}(#{1,6})\s+([^]*)$/;
   const RE_HR = /^ {0,3}([-*_])( *\1){2,} *$/;
-  const RE_LIST = /^( *)([-*+]|\d{1,9}[.)])\s+(.*)$/;
-  const RE_QUOTE = /^ {0,3}> ?(.*)$/;
-  const RE_TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
-  const RE_TASK = /^\[( |x|X)\]\s+(.*)$/;
+  const RE_LIST = /^( *)([-*+]|\d{1,9}[.)])\s+([^]*)$/;
+  const RE_QUOTE = /^ {0,3}> ?([^]*)$/;
+  const RE_RULE_CELL = /^:?-+:?$/;
+  const RE_TASK = /^\[( |x|X)\]\s+([^]*)$/;
 
   function splitRow(line) {
     let body = line.trim();
     if (body.startsWith('|')) body = body.slice(1);
     if (body.endsWith('|') && !body.endsWith('\\|')) body = body.slice(0, -1);
     return body.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|'));
+  }
+
+  // The delimiter row of a table, checked cell by cell (a single pattern over the line backtracks on long space runs).
+  const isTableRule = (line) => line.includes('-') && splitRow(line).every((cell) => RE_RULE_CELL.test(cell));
+
+  // A heading's text without its optional closing #'s. O(length).
+  function headingText(rest) {
+    const text = rest.trimEnd();
+    let end = text.length;
+    while (end > 0 && text[end - 1] === '#') end -= 1;
+    return text.slice(0, end).trimEnd();
   }
 
   const alignOf = (cell) => {
@@ -369,7 +392,8 @@
       const line = lines[j].trim();
       if (!line.endsWith(close) || (j === i && line.length < close.length * 2 + 1)) continue;
       const found = Fam.vendor.math.matchBlock(lines.slice(i, j + 1).join('\n'));
-      return found ? { block: { t: 'math', v: found.tex }, next: j + 1 } : null;
+      if (found) return { block: { t: 'math', v: found.tex }, next: j + 1 };
+      break; // not math up to its first closing line: the openers before that line do not scan to it again
     }
     memo.until = j;
     return null;
@@ -409,7 +433,7 @@
     const body = [];
     let j = i;
     while (j < lines.length && lines[j].trim() && (j === i || !isBlockStart(lines[j]))) {
-      if (j > i && lines[j + 1] !== undefined && lines[j].includes('|') && RE_TABLE_RULE.test(lines[j + 1]) && lines[j + 1].includes('-')) break;
+      if (j > i && lines[j + 1] !== undefined && lines[j].includes('|') && isTableRule(lines[j + 1])) break;
       body.push(lines[j]); j += 1;
     }
     return { block: { t: 'p', c: parseInline(body.join('\n')) }, next: j };
@@ -425,12 +449,12 @@
       let step;
       if (!line.trim()) { i += 1; continue; }
       if (RE_FENCE.test(line)) step = parseFence(lines, i);
-      else if (RE_HEADING.test(line)) { const m = RE_HEADING.exec(line); step = { block: { t: 'h', level: m[1].length, c: parseInline(m[2]) }, next: i + 1 }; }
+      else if (RE_HEADING.test(line)) { const m = RE_HEADING.exec(line); step = { block: { t: 'h', level: m[1].length, c: parseInline(headingText(m[2])) }, next: i + 1 }; }
       else if (RE_HR.test(line)) step = { block: { t: 'hr' }, next: i + 1 };
       else if (level < MAX_NESTING && RE_QUOTE.test(line)) step = parseQuote(lines, i, level);
       else if (level < MAX_NESTING && RE_LIST.test(line)) step = parseList(lines, i, level);
       else if (RE_MATH_OPEN.test(line)) step = parseMathBlock(lines, i, memo);
-      else if (line.includes('|') && lines[i + 1] !== undefined && RE_TABLE_RULE.test(lines[i + 1]) && lines[i + 1].includes('-')) step = parseTable(lines, i);
+      else if (line.includes('|') && lines[i + 1] !== undefined && isTableRule(lines[i + 1])) step = parseTable(lines, i);
       if (!step) step = parseParagraph(lines, i);
       out.push(step.block);
       i = Math.max(step.next, i + 1);
@@ -477,6 +501,7 @@
   const RE_SH_FLAG = /--?[A-Za-z][\w-]*/y;
   const RE_TAG = /<\/?[A-Za-z][\w:-]*/y;
   const RE_ATTR = /[A-Za-z_:][\w:.-]*(?==)/y;
+  const RE_ATTR_PART = /[\w:.-]/;
   const RE_COLON = /\s*:/y;
 
   function scanString(text, i, quote, multiline) {
@@ -505,7 +530,8 @@
     if (spec.markup) {
       const tag = matchAt(RE_TAG, text, i) || null;
       if (tag) return { cls: 'tag', end: i + tag[0].length };
-      const attr = matchAt(RE_ATTR, text, i);
+      // Only at the start of a name: tried after every "." of "a.a.a..." it scans to the end each time.
+      const attr = RE_ATTR_PART.test(prev || '') ? null : matchAt(RE_ATTR, text, i);
       if (attr) return { cls: 'attr', end: i + attr[0].length };
     }
     if (spec.vars && text[i] === '$') { const m = matchAt(RE_SH_VAR, text, i); if (m) return { cls: 'var', end: i + m[0].length }; }
@@ -565,6 +591,7 @@
   chat.safeUrl = safeUrl;
   chat.parseMarkdown = parseMarkdown;
   chat.highlight = highlight;
+  chat.trimUrlEnd = trimUrlEnd;
 
   // ===== Diff (pure) =============================================================================================
   const RE_HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@\s*(.*)$/;

@@ -50,7 +50,8 @@
     String(source).split('\n').forEach((line) => {
       const t = line.trim();
       if (!t || /^(%%|graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|subgraph|end\b|direction|style|classDef|class\b|linkStyle|click)/i.test(t)) return;
-      t.split(/\s*(?:-->|---|==>|-\.->|-\.-|~~~|--[ox>]|<-->|\|[^|]*\||;|&)\s*/).forEach((part) => {
+      // No \s* around the separators: it backtracks quadratically on long space runs; each part is trimmed instead.
+      t.split(/-->|---|==>|-\.->|-\.-|~~~|--[ox>]|<-->|\|[^|]*\||;|&/).forEach((part) => {
         const m = /^([A-Za-z_][\w.-]*)/.exec(part.trim());
         if (m) ids.add(m[1]);
       });

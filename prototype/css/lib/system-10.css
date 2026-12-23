@@ -18,6 +18,7 @@
 .fam-pv .fam-tx-cell { white-space: pre-line; }
 
 .fam-math { font-weight: 400; }
+.fam-math:not(.fam-math--block) { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
 .fam-math__tex { font-family: var(--fam-font-mono); font-size: var(--fam-code-fs); overflow-wrap: anywhere; }
 .fam-math--block { display: block; margin: var(--fam-space-2) 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; text-align: center; }
 .fam-pv__preview .fam-math--block { padding: 0 var(--fam-space-3); }

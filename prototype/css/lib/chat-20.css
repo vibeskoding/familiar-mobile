@@ -23,4 +23,5 @@
 .fam-tx-table [data-align="center"] { text-align: center; }
 .fam-tx-table [data-align="right"] { text-align: end; font-variant-numeric: tabular-nums; }
 .fam-tx-table [data-numeric] { white-space: nowrap; overflow-wrap: normal; }
-.fam-tx-tbl .fam-tx-trunc > .fam-btn, .fam-tx-tbl .fam-tx-trunc > button { margin-top: var(--fam-space-1); }
+.fam-tx-tbl .fam-tx-trunc > .fam-btn, .fam-tx-tbl .fam-tx-trunc > button, .fam-tx-tbl__cols { margin-top: var(--fam-space-1); }
+.fam-tx-tbl__cols[hidden] { display: none; }

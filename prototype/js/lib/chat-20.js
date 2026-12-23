@@ -4,7 +4,9 @@
  *
  *   tables.MAX_ROWS                        50: a table with more body rows shows the first 50 and a "Show all N rows" button; more than
  *                                          PAGE_ROWS further rows come PAGE_ROWS at a time ("Show 500 more rows").
- *   tables.alignments(block, plain)        per column: 'right' when every filled body cell is a number or an amount, else the Markdown's own.
+ *   tables.alignment(block, i, plain)      column i: 'right' when every filled body cell is a number or an amount, else the Markdown's own.
+ *   tables.PAGE_COLS                       50: a wider table shows 50 columns and "Show 50 more columns". Rows are never padded: a row holds
+ *                                          what it holds, so a wide header over short rows costs what is on screen, not rows x columns.
  *   tables.render(block, env, kit) -> Node a bar (size, copy menu), the table and, when cut, the button. Cells wrap; the table scrolls
  *                                          sideways only when its columns' minimum width (6 characters) does not fit.
  *                                          kit = {inline(text) -> Node[], plain(text) -> string, copy(text) -> Promise<bool>, truncated, key}.
@@ -12,7 +14,7 @@
  *   tables.toTsv(block, plain) -> string   tab-separated, one line per row; tabs and line breaks inside a cell become one space.
  *   tables.summary(block) -> string        "3 columns, 12 rows" (accessible name and bar text).
  *
- * Complexity: render, toMarkdown and toTsv are O(cells); with more than MAX_ROWS rows only MAX_ROWS rows are in the DOM until "Show all".
+ * Complexity: render is O(shown rows x shown columns + rows x shown columns for alignment); toMarkdown and toTsv O(cells in the source).
  */
 (function (Fam) {
   'use strict';
@@ -22,6 +24,7 @@
 
   const MAX_ROWS = 50;
   const PAGE_ROWS = 500;
+  const PAGE_COLS = 50;
   // A number, an amount or a quantity: sign, a currency mark or code, grouped or plain digits, decimals, a unit. Not a date, not "1.2.3".
   const RE_NUMERIC = /^\(?[+\-\u2212]?\s?(?:(?:[$\u20ac\u00a3\u00a5\u20b9]|Rp\.?|[A-Z]{3})\s?)?[+\-\u2212]?(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+|\d+)(?:[.,]\d+)?\s?(?:%|[$\u20ac\u00a3\u00a5\u20b9]|[A-Z]{3}|[kKMGT]i?B|B|ms|s|x|k|M)?\)?$/;
   const BLANK_CELLS = new Set(['', '-', '\u2013', '\u2014', 'n/a', 'N/A']);
@@ -40,30 +43,32 @@
     return plural(block.head.length, 'column') + ', ' + plural(block.rows.length, 'row');
   }
 
+  // The cells a copy writes for one row. A Markdown table's row is padded to the header; a CSV or TSV block (`sparse`) keeps its short rows
+  // (GFM reads the missing cells as empty), so a wide header over short rows does not become rows x columns of text.
+  const rowCells = (block, cells) => (block.sparse ? cells.slice(0, block.head.length) : block.head.map((_, i) => cells[i]));
+
   function toMarkdown(block) {
-    const line = (cells) => '| ' + block.head.map((_, i) => escapePipe(cells[i])).join(' | ') + ' |';
+    const line = (cells) => '| ' + rowCells(block, cells).map(escapePipe).join(' | ') + ' |';
     const rule = '| ' + block.head.map((_, i) => RULE[block.align[i]] || RULE_PLAIN).join(' | ') + ' |';
     return [line(block.head), rule].concat(block.rows.map(line)).join('\n') + '\n';
   }
 
   function toTsv(block, plain) {
     const clean = (text) => (plain ? plain(cellText(text)) : cellText(text)).replace(/[\t\r\n]+/g, ' ').trim();
-    const line = (cells) => block.head.map((_, i) => clean(cells[i])).join('\t');
+    const line = (cells) => rowCells(block, cells).map(clean).join('\t');
     return [line(block.head)].concat(block.rows.map(line)).join('\n') + '\n';
   }
 
-  // O(cells), over every row, so the alignment does not change when more rows are shown.
-  function alignments(block, plain) {
-    return block.head.map((_, i) => {
-      let numbers = 0;
-      const numeric = block.rows.every((row) => {
-        const text = cellText(plain ? plain(cellText(row[i])) : row[i]).trim();
-        if (BLANK_CELLS.has(text)) return true;
-        numbers += 1;
-        return RE_NUMERIC.test(text);
-      });
-      return numeric && numbers > 0 ? { align: 'right', numeric: true } : { align: block.align[i] || null, numeric: false };
+  // Over every row, so the alignment does not change when more rows are shown. O(rows) for one column.
+  function alignment(block, i, plain) {
+    let numbers = 0;
+    const numeric = block.rows.every((row) => {
+      const text = cellText(plain ? plain(cellText(row[i])) : row[i]).trim();
+      if (BLANK_CELLS.has(text)) return true;
+      numbers += 1;
+      return RE_NUMERIC.test(text);
     });
+    return numeric && numbers > 0 ? { align: 'right', numeric: true } : { align: block.align[i] || null, numeric: false };
   }
 
   function cellNode(tag, text, column, kit) {
@@ -71,11 +76,12 @@
     return h(tag, { dataset: { align: column.align, numeric: column.numeric ? '' : null }, scope: tag === 'th' ? 'col' : null }, h('div', { class: 'fam-tx-cell' }, kit.inline(text)));
   }
 
+  /** The first `limit` rows of the shown columns (`columns` = their alignments). */
   function tableOf(block, limit, columns, kit) {
     const rows = block.rows.slice(0, limit);
     return h('table', { class: 'fam-tx-table' },
-      h('thead', null, h('tr', null, block.head.map((t, i) => cellNode('th', cellText(t), columns[i], kit)))),
-      h('tbody', null, rows.map((row) => h('tr', null, block.head.map((_, i) => cellNode('td', cellText(row[i]), columns[i], kit))))));
+      h('thead', null, h('tr', null, columns.map((column, i) => cellNode('th', cellText(block.head[i]), column, kit)))),
+      h('tbody', null, rows.map((row) => h('tr', null, columns.map((column, i) => cellNode('td', cellText(row[i]), column, kit))))));
   }
 
   function copyMenu(anchor, block, env, kit) {
@@ -92,22 +98,35 @@
     });
   }
 
-  /** One table: bar (size left, copy right), the scrolling table, then "Show all N rows" when it was cut at MAX_ROWS. */
+  /** One table: bar (size left, copy right), the table, "Show all N rows" past MAX_ROWS and "Show more columns" past PAGE_COLS. */
   function render(block, env, kit) {
     const total = block.rows.length;
     const copy = h('button', { type: 'button', class: 'fam-tx-ract', aria: { label: 'Copy table', haspopup: 'menu' } }, Fam.icon('copy'));
     copy.addEventListener('click', () => copyMenu(copy, block, env, kit));
     const bar = h('div', { class: 'fam-tx-tbl__bar' }, h('span', { class: 'fam-tx-tbl__meta' }, summary(block)), copy);
     const key = kit.key || Fam.id('fam-tx-table');
-    const columns = alignments(block, kit.plain);
-    const body = kit.truncated(env, key, total, MAX_ROWS, (limit) => {
-      const wrap = h('div', { class: 'fam-tx-table-wrap', tabindex: '0', role: 'group', aria: { label: 'Table, ' + summary(block) } }, tableOf(block, limit, columns, kit));
-      return wrap;
-    }, { unit: 'row', label: 'Show all ' + plural(total, 'row'), step: PAGE_ROWS });
-    return h('div', { class: 'fam-tx-tbl', dataset: { rows: String(total), cols: String(block.head.length) } }, bar, body);
+    const width = block.head.length;
+    const colsKey = key + ':cols';
+    const columns = [];
+    let limit = 0;
+    const wrap = h('div', { class: 'fam-tx-table-wrap', tabindex: '0', role: 'group', aria: { label: 'Table, ' + summary(block) } });
+    const paint = () => wrap.replaceChildren(tableOf(block, limit, columns, kit));
+    const widen = (count) => { for (let i = columns.length; i < Math.min(width, count); i += 1) columns.push(alignment(block, i, kit.plain)); };
+    widen(env.state.isOpen(colsKey) ? PAGE_COLS * 2 : PAGE_COLS);
+    const body = kit.truncated(env, key, total, MAX_ROWS, (shown) => { limit = shown; paint(); return wrap; }, { unit: 'row', label: 'Show all ' + plural(total, 'row'), step: PAGE_ROWS });
+    const more = h('button', { type: 'button', class: 'fam-btn fam-btn--text fam-tx-tbl__cols' });
+    const label = () => {
+      const rest = width - columns.length;
+      more.hidden = rest <= 0;
+      more.textContent = 'Show ' + Math.min(rest, PAGE_COLS) + ' more columns';
+      more.setAttribute('aria-label', more.textContent + ' of ' + plural(width, 'column'));
+    };
+    more.addEventListener('click', () => { widen(columns.length + PAGE_COLS); env.state.setOpen(colsKey, true); paint(); label(); });
+    label();
+    return h('div', { class: 'fam-tx-tbl', dataset: { rows: String(total), cols: String(width) } }, bar, body, more);
   }
 
-  Fam.lib.chat.tables = { MAX_ROWS, PAGE_ROWS, render, alignments, toMarkdown, toTsv, summary };
+  Fam.lib.chat.tables = { MAX_ROWS, PAGE_ROWS, PAGE_COLS, render, alignment, toMarkdown, toTsv, summary };
 
   // ---- Demo transcript (seed) -----------------------------------------------------------------------------------------
   // "Try new router (fork)" (s13) continues with four turns that exercise tables: a small comparison with alignment, inline code and a
