@@ -475,11 +475,17 @@ check('a %00 inside a known name or address does not save it', () => {
   assert.strictEqual(R.redact('100%00 done, %00 kept', { names }).text, '100%00 done, %00 kept', 'decoding that reveals nothing changes nothing');
 });
 check('an address after "ver." or another word and a dot is hidden; a longer dotted number stays', () => {
-  ['ver.192.168.7.9', 'Ver.192.168.7.9', 'v.192.168.7.9', 'host.192.168.7.9', '.192.168.7.9'].forEach((input) => gone(R.redact('at ' + input).text, '168.7', input));
-  ['1.2.3.4.5.6', 'build 2.1.353.22.1 of x', 'OID 1.3.6.1.4.1.311'].forEach((input) => assert.strictEqual(R.redact(input).text, input));
-  // As the shared rules do: ".5" behind four numbers reads as a dot port.
-  assert.strictEqual(R.redact('OID 3.1.4.1.5').text, 'OID [ip].5');
-  assert.strictEqual(Fam.famivsReport.redaction.redactReport('OID 3.1.4.1.5'), 'OID [ip].5');
+  // The shared vectors cover plain octets; leading zeros are the phone's own.
+  ['ver.192.168.007.009', 'v.010.020.030.040', 'host.192.168.001.020', '.192.168.001.020'].forEach((input) => assert.doesNotMatch(R.redact('at ' + input).text, /\d{3}/, input));
+  assert.strictEqual(R.redact('1.002.003.004.5.6').text, '1.002.003.004.5.6');
+});
+
+// An invalid percent run is never decoded, so only reading the encoded control as noise finds what stands beside it.
+check('an encoded control byte is noise also where the percent run cannot be decoded', () => {
+  world({ computers: [{ name: 'Studio desktop', user: 'rahmat', addresses: [{ host: 'kirana-srv' }] }] });
+  const names = P.names();
+  [['%FF%00kirana-srv', 'kirana'], ['on %E2%00rahmat', 'rahmat'], ['%FF%00Studio%00desktop', 'desktop']].forEach(([input, part]) => gone(R.redact(input, { names }).text, part, input));
+  [['x%FF%00ghp_Canary12345678', 'Canary'], ['%FF%00sk-ant-Canary12345', 'Canary'], ['at %FF%0010.20.30.40', '20.30']].forEach(([input, part]) => gone(R.redact(input).text, part, input));
 });
 
 // ---- hostile sizes ----
