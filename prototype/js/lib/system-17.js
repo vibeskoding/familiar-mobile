@@ -43,6 +43,12 @@
   const MENTION_RE = /(^|[^\p{L}\p{N}_.])@\S|\[Image #\d/u;
   const COMMAND_RE = /^\s*[!/]/;
   const UNDO_VERB = 'undo';
+  // The request to explain an item: the wording of familiar-vscode's explainText (src/core/digest-text.js, fix/decisions-compact c67f4b9).
+  const TITLE_CHARS = 80;
+  const SENTENCE_END = /[.!?](\s|$)|:$/;
+  const EXPLAIN_TAIL = 'Do not change anything yet. Answer in the language I have been writing in.';
+  /** A run of 256 or more combining marks: normalising it takes quadratic time and no written language needs one. */
+  const MARK_FLOOD = /(?<!\p{M})\p{M}{256}/u;
   const HEADING_MARK = 'decided for you';
   const OPEN_FENCE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
   const CLOSE_FENCE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
@@ -202,6 +208,38 @@
   function stripUnsafe(text) {
     return String(text === undefined || text === null ? '' : text).replace(/\r\n?|\u2028|\u2029/g, '\n').replace(/\t/g, ' ').replace(UNSAFE_ALL, (ch) => (ch === '\n' ? ch : ''));
   }
+
+  /** The first sentence of the first line, without Markdown marks, cut at TITLE_CHARS; '' when the composer would have to show it first. O(length). */
+  function titleOf(item) {
+    const line = stripUnsafe(item.text).split('\n').map((l) => l.trim()).find(Boolean) || '';
+    const plain = line.replace(/^(#{1,6}|[-*+>]|\d{1,3}\.)\s+/, '').replace(/\[([^\[\]]*)\]\([^)(]*\)/g, '$1').replace(/\*\*|__|`/g, '').replace(/"/g, "'").trim();
+    const end = SENTENCE_END.exec(plain);
+    const first = (end ? plain.slice(0, end.index) : plain).trim();
+    const title = first.length > TITLE_CHARS ? first.slice(0, TITLE_CHARS - 1).trimEnd() + '\u2026' : first;
+    return needsReview(title) ? '' : title;
+  }
+
+  /** The message that asks to have a decision or a question explained; it starts with neither an id nor `undo`. undefined without a usable number or id. */
+  function explainText(item) {
+    if (!item) return undefined;
+    const decision = item.kind === 'decision';
+    if (decision ? !Number.isSafeInteger(item.n) || item.n < 1 : typeof item.id !== 'string' || !ID_RE.test(item.id)) return undefined;
+    const title = titleOf(item);
+    const name = (decision ? 'decision #' + item.n : 'question ' + item.id) + (title ? ' ("' + title + '")' : '');
+    let options = 'what changes for me, why, and what each option would do';
+    if (decision) options = undoText(item) ? 'what changes for me, why, and what Undo would do' : 'what changes for me and why';
+    return 'Explain ' + name + ' in plain, simple language before I decide: ' + options + '. ' + EXPLAIN_TAIL;
+  }
+
+  /** Lower case with accents gone, for search. O(length); a text flooded with combining marks is only lower-cased. */
+  function fold(text) {
+    const raw = String(text === undefined || text === null ? '' : text);
+    return (MARK_FLOOD.test(raw) ? raw : raw.normalize('NFKD').replace(/\p{M}+/gu, '')).toLowerCase();
+  }
+  const words = (query) => Array.from(new Set(fold(query).split(/\s+/).filter(Boolean)));
+  /** The folded text a search looks in: the number or id, the text, the choice, the reason and the answer. */
+  const searchText = (row) => fold([row.kind === 'decision' ? '#' + row.n : row.id, row.text, row.choice, row.evidence, row.answer && row.answer.text].filter(Boolean).join('\n'));
+  const matches = (folded, tokens) => tokens.every((t) => folded.includes(t));
 
   /** What "Something else..." puts in the composer: the question quoted line by line, then `{id}: `. */
   function quoteForComposer(item) {
@@ -510,7 +548,9 @@
       const { item } = rev;
       let state = rev.state;
       if (state === 'open' && item.kind === 'decision' && seen && seen(item.key, rev.msg)) state = 'seen';
-      const section = state === 'open' ? (item.kind === 'question' ? SECTIONS.waiting : SECTIONS.decided) : SECTIONS.earlier;
+      // A decision marked Seen stays where it is, with a green check.
+      let section = SECTIONS.earlier;
+      if (state === 'open' || state === 'seen') section = item.kind === 'question' ? SECTIONS.waiting : SECTIONS.decided;
       return Object.assign({}, item, { msg: rev.msg, rev: rev.id, at: rev.at, state, section }, rev.answer ? { answer: rev.answer } : {},
         state === 'open' && this.stale.get(item.key) === rev.id ? { stale: true } : {});
     }
@@ -680,7 +720,7 @@
   function freshRow(sid, itemKey, rev) {
     const { index } = rowsOf(sid);
     const row = index.row(itemKey, seenFn(seenKeys(sid)));
-    return row && row.rev === rev && row.state === 'open' ? row : null;
+    return row && row.rev === rev && (row.state === 'open' || row.state === 'seen') ? row : null;
   }
 
   const refused = (kind, reason) => ({ ok: false, action: 'refused', kind, reason });
@@ -737,6 +777,37 @@
     return put.ok ? { ok: true, action: 'drafted', text, note: COPY.undoDrafted.replace('{n}', row.n) } : refused('draft', put.reason);
   }
 
+  /** The prompts sent or queued since the agent's last reply: an Explain among them is still awaited. O(entries since that reply). */
+  function awaiting(sid) {
+    const list = Fam.store.get('transcripts.' + sid) || EMPTY_LIST;
+    const out = new Set((Fam.store.get('ui.queue.' + sid) || []).map((q) => q.text));
+    for (let i = list.length - 1; i >= 0 && list[i].type !== 'assistant'; i -= 1) if (list[i].type === 'user') out.add(list[i].text);
+    return out;
+  }
+
+  /**
+   * Explain: one visible message of the user's own that asks for a plain explanation of the item. It marks nothing. Where a tap would only draft
+   * (the setting, bypass permissions) or the session takes no message now, the text goes in the box instead. Once until the agent replies.
+   */
+  function explain(sid, { key: itemKey, rev }) {
+    const row = indexFor(sid).row(itemKey, seenFn(seenKeys(sid)));
+    if (!row || row.rev !== rev || row.state === 'superseded') return STALE;
+    const text = explainText(row);
+    if (text === undefined) return refused('id', '');
+    if (awaiting(sid).has(text)) return IGNORED;
+    const g = gate(sid);
+    if (!g.send.ok || route('tap', '', g) === 'draft') {
+      const put = putInComposer(sid, text);
+      return put.ok ? { ok: true, action: 'drafted', text } : refused('draft', put.reason);
+    }
+    if (g.working) {
+      Fam.store.append('ui.queue.' + sid, { id: Fam.id('chat02-q'), text });
+      return { ok: true, action: 'queued', text };
+    }
+    Fam.lib.chat.turns.send(sid, text, { offline: false });
+    return { ok: true, action: 'sent', text };
+  }
+
   /** "Something else..." and "Reply...": the quoted question and `{id}: ` go in the composer. */
   function other(sid, { key: itemKey, rev }) {
     const row = freshRow(sid, itemKey, rev);
@@ -757,7 +828,7 @@
     FENCE_TAG, ID_RE, UNSAFE_RE, REVIEW_LABEL_CHARS, SECTIONS, STORE, COPY, SOURCE_TEXT,
     validateBlock, parseMessage, segments, fences, decidedList, answerText, undoText, quoteForComposer, needsReview, stripUnsafe, hiddenChars, hasUnsafe,
     DigestIndex, IdTrie, undoNumber, fingerprint,
-    rowsOf, sectionsOf, chip, markSeen, indexFor, gate, route, putInComposer, act, undo, other, answerSends, setAnswerSends, summary, ageOf,
+    rowsOf, sectionsOf, chip, markSeen, indexFor, gate, route, putInComposer, act, undo, explain, explainText, awaiting, words, searchText, matches, other, answerSends, setAnswerSends, summary, ageOf,
     blockOf: (sid, msg) => indexFor(sid).blockOf(msg),
   };
 

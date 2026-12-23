@@ -14,7 +14,10 @@
 .dig-id { font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); font-weight: 600; padding: 0 var(--fam-space-2); background: var(--fam-surface-2); border-radius: var(--fam-radius-sm); }
 .dig-age { margin-inline-start: auto; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); white-space: nowrap; }
 .dig-text { margin: 0; font-size: var(--fam-text-md); overflow-wrap: anywhere; white-space: pre-wrap; }
-.dig-text[data-clamped="true"] { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.dig-more { position: relative; display: inline; padding: 0 var(--fam-space-1); font: inherit; font-size: var(--fam-text-sm); color: var(--fam-accent); background: transparent; border: 0; cursor: pointer; text-decoration: underline; white-space: nowrap; }
+.dig-more::after { content: ""; position: absolute; inset: calc((1lh - var(--fam-touch)) / 2) -0.25rem; }
+.dig-search { box-sizing: border-box; width: 100%; min-height: var(--fam-touch); padding: 0 var(--fam-space-3); font: inherit; color: var(--fam-fg); background: var(--fam-bg); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); }
+.dig-search[hidden], .dig-summary[hidden] { display: none; }
 .dig-meta, .dig-hint, .dig-tag, .dig-state { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
 .dig-tag { align-self: flex-start; padding: 0 var(--fam-space-2); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-pill); }
 .dig-state--warn { color: var(--fam-warning); }
@@ -52,11 +55,16 @@
 .dig-preview__mode { font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
 .dig-preview__text { font-family: var(--fam-font-mono); font-size: var(--fam-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
 
-.dig-actions { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); }
+.dig-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--fam-space-1); }
+.dig-head .dig-actions { margin-inline-start: auto; }
+.dig-head .dig-age { margin-inline-start: 0; }
 .dig-btn {
-  min-height: var(--fam-touch); padding: 0 var(--fam-space-4); font: inherit; font-size: var(--fam-text-md); color: var(--fam-fg); background: var(--fam-surface-2);
-  border: 1px solid var(--fam-border); border-radius: var(--fam-radius-md); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; min-width: var(--fam-touch); min-height: var(--fam-touch); padding: 0; color: var(--fam-fg);
+  background: transparent; border: 0; border-radius: var(--fam-radius-md); cursor: pointer;
 }
+.dig-btn:hover:not([aria-disabled="true"]) { background: var(--fam-surface-2); }
+.dig-btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.dig-btn[data-done="true"] { opacity: 1; color: var(--fam-success); }
 .dig-line {
   display: flex; align-items: center; gap: var(--fam-space-2); width: 100%; min-height: var(--fam-touch); padding: 0 var(--fam-space-1); font: inherit; font-size: var(--fam-text-sm);
   text-align: start; color: var(--fam-fg-muted); background: transparent; border: 0; cursor: pointer;
