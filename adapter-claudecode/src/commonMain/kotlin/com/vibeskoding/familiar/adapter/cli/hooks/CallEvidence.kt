@@ -65,6 +65,9 @@ private class EqualCalls(private val request: ApprovalRequest) {
             when (entry) {
                 is ConversationEntry.Large -> isHidden = true
                 is ConversationEntry.Said -> entry.steps.filter(::isEqual).forEach { equal += it.id }
+
+                // What the agent remembers after a compaction is a text and holds no call.
+                is ConversationEntry.Summary -> Unit
             }
         }
         ended += lines.results.keys
