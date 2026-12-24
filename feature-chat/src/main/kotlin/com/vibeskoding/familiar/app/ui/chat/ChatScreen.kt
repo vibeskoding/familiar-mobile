@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.ui.chat
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -61,7 +63,10 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        AppBar(title ?: stringResource(R.string.chat_untitled), onBack = actions.onBack)
+        val scroll = rememberTurnScroll()
+        // The bar is a second way to the button "Previous turn", so it needs no name of its own (US-140.3).
+        val stepsBack = Modifier.pointerInput(scroll) { detectTapGestures { scroll.toPrevious() } }
+        AppBar(title ?: stringResource(R.string.chat_untitled), stepsBack, onBack = actions.onBack)
         val problem = (state as? ChatState.Content)?.problem?.let { stringResource(textOf(it)) }
         val retry = NoticeAction(stringResource(R.string.chat_retry), actions.onRetry)
         BannerSlot(listOfNotNull(problem?.let { Banner(BannerTone.Warning, it, retry) }))
@@ -73,7 +78,7 @@ fun ChatScreen(
 
                 ChatState.Empty -> Empty(parts.outgoing)
 
-                is ChatState.Content -> ChatList(state, actions) {
+                is ChatState.Content -> ChatList(state, actions, scroll) {
                     state.working?.let { WorkingLine(it, parts.now, actions.onAgents) }
                     parts.outgoing()
                 }

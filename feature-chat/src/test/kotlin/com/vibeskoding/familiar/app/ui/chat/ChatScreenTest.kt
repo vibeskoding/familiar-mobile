@@ -186,9 +186,11 @@ open class ChatScreenTest {
         val rows = List(MANY) { reply("$it", "message $it") }
         var state by mutableStateOf(content(*rows.take(MANY - 2).toTypedArray()))
         compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions, ChatParts({ NOW })) } }
-        compose.onNodeWithText("Jump to latest").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Jump to latest").assertDoesNotExist()
+        compose.onNode(hasScrollAction()).performScrollToIndex(1)
+        compose.onNodeWithContentDescription("Jump to latest").assertDoesNotExist()
         compose.onNode(hasScrollAction()).performScrollToIndex(MANY / 2)
-        compose.onNodeWithText("Jump to latest").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Jump to latest").assertIsDisplayed()
         state = content(*rows.toTypedArray())
         compose.onNodeWithText("message ${MANY - 1}").assertDoesNotExist()
         compose.onNodeWithText("Jump to latest · 2 new").performClick()
@@ -458,5 +460,54 @@ open class ChatScreenTest {
         compose.onNodeWithText("The computer is not connected.").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf("retry"), events)
+    }
+
+    /** Three turns, each a message of the person and a long answer. */
+    private fun turns(): List<ChatRow> = List(3) { turn ->
+        listOf(ChatRow.Message("$turn", "question $turn")) +
+            List(MANY) { ChatRow.Reply("$turn/$it", MarkdownBlock.Paragraph(RichLine("answer $turn $it"))) }
+    }.flatten()
+
+    @Test
+    fun theMessageOfTheTurnStaysInViewAndLeadsBackToItsPlace() {
+        show(ChatState.Content(turns(), Older.None))
+        val pinned = compose.onNode(hasText("question 2") and hasClickAction())
+        pinned.assertIsDisplayed().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("answer 2 0").assertIsDisplayed()
+        compose.onNodeWithText("answer 2 ${MANY - 1}").assertDoesNotExist()
+        compose.onNode(hasText("question 2") and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun eachStepGoesOneTurnBackAndTheFirstOneAsksForOlderMessages() {
+        show(ChatState.Content(turns(), Older.More))
+        for (turn in 2 downTo 0) {
+            compose.onNodeWithContentDescription("Previous turn").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("answer $turn 0").assertIsDisplayed()
+        }
+        events.clear()
+        compose.onNodeWithContentDescription("Previous turn").performClick()
+        assertEquals(listOf("older"), events)
+        compose.onNodeWithContentDescription("Jump to latest").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("answer 2 ${MANY - 1}").assertIsDisplayed()
+    }
+
+    @Test
+    fun aShortConversationHasNothingToStepThrough() {
+        show(ChatState.Content(listOf(ChatRow.Message("0", "question"), reply("1", "answer")), Older.None))
+        compose.onNodeWithContentDescription("Previous turn").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Your message for this turn").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapOnTheTitleStepsBackToo() {
+        show(ChatState.Content(turns(), Older.None))
+        compose.onNodeWithText("My session").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("answer 2 0").assertIsDisplayed()
+        assertEquals(emptyList(), events)
     }
 }

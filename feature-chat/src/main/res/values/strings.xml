@@ -187,4 +187,9 @@
     <string name="chat_agent_calls_all">Show all</string>
     <string name="chat_agent_report">Report</string>
     <string name="chat_error_mark">Error</string>
+    <string name="chat_previous_turn">Previous turn</string>
+    <string name="chat_pinned_region">Your message for this turn</string>
+    <string name="chat_pinned_go">Go to your message</string>
+    <string name="chat_pinned_expand">Expand message</string>
+    <string name="chat_pinned_collapse">Collapse message</string>
 </resources>
