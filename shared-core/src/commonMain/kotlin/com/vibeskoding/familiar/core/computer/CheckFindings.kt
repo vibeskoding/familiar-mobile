@@ -60,7 +60,7 @@ public sealed interface SessionsFinding {
 public enum class CardsFinding { Watching, Off, Declined, NeedsAttention, NotChecked }
 
 /** A thing the app does by typing into the program, which it offers only for versions it has seen (US-012.5). */
-public enum class VersionedFeature { ModeSwitch, Rewind, Fork, StopAgent, StopTask, SendToBackground, TakeBack, Trust }
+public enum class VersionedFeature { ModeSwitch, Rewind, Fork, StopAgent, StopTask, SendToBackground, TakeBack, Trust, ShellMode }
 
 /**
  * Everything a check-up has found so far; `null` is not found out yet. [featuresOff] belongs to the version of

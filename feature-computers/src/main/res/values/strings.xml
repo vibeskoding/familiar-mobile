@@ -134,6 +134,7 @@
     <string name="computers_check_feature_background">sending to the background</string>
     <string name="computers_check_feature_take_back">taking back a waiting message</string>
     <string name="computers_check_feature_trust">trusting a folder</string>
+    <string name="computers_check_feature_shell">running a shell command</string>
     <string name="computers_check_rarely_asks">This computer rarely asks for approval</string>
     <string name="computers_check_rarely_explained">Its settings allow most actions without asking (mode %1$s or an open shell rule), so few requests reach the phone.</string>
     <string name="computers_check_mode_default">Default: it asks</string>

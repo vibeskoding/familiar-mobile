@@ -103,4 +103,5 @@ private fun featureOf(action: GuardedAction): VersionedFeature = when (action) {
     GuardedAction.SendToBackground -> VersionedFeature.SendToBackground
     GuardedAction.TakeBack -> VersionedFeature.TakeBack
     GuardedAction.TrustFolder -> VersionedFeature.Trust
+    GuardedAction.RunCommand -> VersionedFeature.ShellMode
 }

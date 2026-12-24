@@ -56,6 +56,7 @@ private fun featureOf(feature: VersionedFeature): String = stringResource(
         VersionedFeature.SendToBackground -> R.string.computers_check_feature_background
         VersionedFeature.TakeBack -> R.string.computers_check_feature_take_back
         VersionedFeature.Trust -> R.string.computers_check_feature_trust
+        VersionedFeature.ShellMode -> R.string.computers_check_feature_shell
     },
 )
 
