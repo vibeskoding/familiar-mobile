@@ -22,6 +22,12 @@ DELETE FROM bookmark WHERE computer_id = :computerId AND session_id = :sessionId
 isBookmarked:
 SELECT 1 FROM bookmark WHERE computer_id = :computerId AND session_id = :sessionId AND message_key = :messageKey;
 
+-- One page in key order. The first page passes the empty text, which is smaller than every key.
+bookmarkedKeysAfter:
+SELECT message_key FROM bookmark
+WHERE computer_id = :computerId AND session_id = :sessionId AND message_key > :afterKey
+ORDER BY message_key LIMIT :limit;
+
 -- Newest first by id, which grows with every bookmark. The first page passes Long.MAX_VALUE.
 bookmarksBefore:
 SELECT id, computer_id, session_id, message_key, created_at_ms FROM bookmark

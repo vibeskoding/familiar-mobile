@@ -72,6 +72,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // Folding features only; the artifact is already on the classpath through Compose.
     implementation(libs.androidx.window)
     implementation(libs.androidx.activity.compose)
     // Installs the baseline profile (src/main/baseline-prof.txt) at first run on devices that need it.
@@ -82,8 +83,6 @@ dependencies {
     implementation(libs.sshj)
     // The full provider: Android's own "BC" provider lacks the algorithms SSH needs.
     implementation(libs.bouncycastle.provider)
-    // Folding features only; the artifact is already on the classpath through Compose.
-    implementation(libs.androidx.window)
 
     debugImplementation(libs.leakcanary.android)
     // The empty activity that hosts a composable under test.
@@ -94,7 +93,6 @@ dependencies {
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.sqldelight.sqlite.driver)
-    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mina.sshd.core)
     testRuntimeOnly(platform(libs.junit.bom))
     testRuntimeOnly(libs.junit.platform.launcher)
