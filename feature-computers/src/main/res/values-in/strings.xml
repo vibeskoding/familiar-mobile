@@ -76,7 +76,7 @@
     <string name="computers_notify_explained">Sesi berhenti saat perlu persetujuan atau jawaban Anda. Dengan notifikasi, Anda langsung melihatnya, juga saat aplikasi ditutup. Setelah ini Android akan bertanya.</string>
     <string name="computers_notify_allow">Lanjutkan</string>
     <string name="computers_notify_later">Nanti saja</string>
-    <string name="computers_notify_off">Notifikasi mati: Anda tidak akan melihat saat sebuah sesi menunggu Anda.</string>
+    <string name="computers_notify_off">Notifikasi mati</string>
     <string name="computers_notify_settings">Nyalakan</string>
     <string name="computers_put_away">Sembunyikan</string>
     <string name="computers_setup_title">Siapkan Familiar</string>

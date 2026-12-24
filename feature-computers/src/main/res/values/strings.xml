@@ -82,7 +82,7 @@
     <string name="computers_notify_explained">A session stops when it needs your approval or your answer. With notifications you see that at once, also while the app is closed. Android asks you next.</string>
     <string name="computers_notify_allow">Continue</string>
     <string name="computers_notify_later">Not now</string>
-    <string name="computers_notify_off">Notifications are off: you will not see when a session needs you.</string>
+    <string name="computers_notify_off">Alerts are off</string>
     <string name="computers_notify_settings">Turn on</string>
     <string name="computers_put_away">Hide</string>
     <string name="computers_setup_title">Set up Familiar</string>

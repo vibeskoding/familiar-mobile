@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibeskoding.familiar.app.adapter.lifecycle.ScreenWatch
@@ -24,6 +23,7 @@ import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.ui.computers.HideableLine
 import com.vibeskoding.familiar.app.ui.computers.NotifyExplanation
+import com.vibeskoding.familiar.app.ui.computers.NotifyOffLine
 import com.vibeskoding.familiar.core.approval.PendingDecision
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.notify.ComputerReach
@@ -41,7 +41,6 @@ import com.vibeskoding.familiar.host.notify.NotifyConsents
 import com.vibeskoding.familiar.host.notify.ToldWaits
 import com.vibeskoding.familiar.ui.system.component.Banner
 import com.vibeskoding.familiar.ui.system.component.BannerTone
-import com.vibeskoding.familiar.ui.system.component.NoticeAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -132,12 +131,10 @@ internal class Notifications(
                 onLater = { platform.scope.launch { consents.explained() } },
             )
 
-            NotifyPrompt.Off -> {
-                val turnOn = NoticeAction(stringResource(R.string.computers_notify_settings)) { openSettings(context) }
-                HideableLine(Banner(BannerTone.Warning, stringResource(R.string.computers_notify_off), turnOn)) {
-                    platform.scope.launch { consents.hide() }
-                }
-            }
+            NotifyPrompt.Off -> NotifyOffLine(
+                onTurnOn = { openSettings(context) },
+                onHide = { platform.scope.launch { consents.hide() } },
+            )
         }
     }
 }
