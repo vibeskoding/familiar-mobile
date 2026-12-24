@@ -35,6 +35,7 @@ import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.MenuButton
 import com.vibeskoding.familiar.ui.system.component.MenuEntry
+import com.vibeskoding.familiar.ui.system.component.rememberCopy
 import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
@@ -149,5 +150,6 @@ private fun Cell(line: RichLine, alignment: ColumnAlignment, onLink: (String) ->
             ColumnAlignment.End -> TextAlign.End
         },
     )
-    RichLineText(line, onLink, Modifier.padding(SpacingTokens.linePad.toComposeDp(), SpacingTokens.s1.toComposeDp()), style)
+    val inset = Modifier.padding(SpacingTokens.linePad.toComposeDp(), SpacingTokens.s1.toComposeDp())
+    RichLineText(line, onLink, inset, style)
 }
