@@ -262,14 +262,13 @@
   const folderNeedsTrust = (computerId, path) => TRUST_REQUIRED.includes(normalPath(path))
     && !(store().get('trust.folders') || {})[trustKey(computerId, path)];
   /**
-   * Whether this very folder is known to be trusted on that computer: it was accepted there, or it is a project the CLI opened without its
-   * question. Anything else is not: an empty or relative path, one with `.` or `..`, a folder above or below a trusted one. O(projects).
+   * Whether this very folder is known to be trusted on that computer: `trust.folders` holds what the CLI there reported or the person accepted
+   * in its own question. Anything else is not: a folder that was only added, picked or used in a session, an empty or relative path, one with `.`
+   * or `..`, a folder above or below a trusted one. O(path length).
    */
   function folderTrusted(computerId, rawPath) {
     const path = normalPath(String(rawPath || ''));
-    if (!path.startsWith('/')) return false;
-    if ((store().get('trust.folders') || {})[trustKey(computerId, path)]) return true;
-    return !TRUST_REQUIRED.includes(path) && projectsOf(computerId).some((p) => p.path === path);
+    return path.startsWith('/') && (store().get('trust.folders') || {})[trustKey(computerId, path)] === true;
   }
   const trustFolder = (computerId, path) => store().patch('trust.folders', { [trustKey(computerId, path)]: true });
 

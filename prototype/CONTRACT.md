@@ -42,7 +42,7 @@ Fake data only. Named constants for every number (`const SNACKBAR_UNDO_MS = 6000
 | `Fam.format.bytes(n)` | KiB/MiB (1024). `Fam.format.count(n, 'session')` pluralises. |
 | `Fam.path` | `basename, dirname, join, isInside(child, parents[]), shorten(path, maxChars)` (POSIX, string only). |
 | `Fam.b64.encode(str)` / `.decode(s)` | URL-safe UTF-8 base64 (for `:pathB64`). |
-| `Fam.text.safe(str)` | Visible escapes for bidi overrides, zero-width and C0/C1 characters (CAC-TEXT); use for titles, labels, paths in trusted chrome. `Fam.text.truncate(str, max)`. |
+| `Fam.text.safe(str)` | Visible escapes for bidi overrides, zero-width and C0/C1 characters (CAC-TEXT); use for titles, labels, paths in trusted chrome, and for anything a person approves. `Fam.text.prose(str)`: the same for prose, code display and their copies; a joiner (U+200C, U+200D) that spells a word of a joining script stays (UAX #31). `Fam.text.truncate(str, max)`. |
 | `Fam.config` | Named constants (breakpoints, caps, sizes, durations, `tzOffsetMin`, `clockBaseIso`). Read-only (frozen). |
 
 ## 3. Screens: `Fam.registerScreen(id, def)`

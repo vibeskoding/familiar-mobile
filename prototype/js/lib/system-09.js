@@ -104,7 +104,7 @@
 
   const tokenNode = (cls) => (part) => (cls ? h('span', { class: 'fam-tx-tok-' + cls }, part) : document.createTextNode(part));
 
-  const ansiPieces = (runs) => runs.map((run) => ({ text: Fam.text.safe(run.text), node: (part) => ansiNode({ text: part, style: run.style }) }));
+  const ansiPieces = (runs) => runs.map((run) => ({ text: Fam.text.prose(run.text), node: (part) => ansiNode({ text: part, style: run.style }) }));
   const tokenPieces = (tokens) => tokens.map((tok) => ({ text: tok.text, node: tokenNode(tok.cls) }));
 
   // What a block draws: {lines, reader?, styled(from, to)}; `lines` are its lines as plain text. The lines of a piece are lists of
@@ -113,12 +113,12 @@
   /** Program output: its colours are read at once, in one pass. */
   function terminalSource(text) {
     const runs = ansiLines(text);
-    return { lines: runs.map((line) => line.map((run) => Fam.text.safe(run.text)).join('')), styled: (from, to) => runs.slice(from, to).map(ansiPieces) };
+    return { lines: runs.map((line) => line.map((run) => Fam.text.prose(run.text)).join('')), styled: (from, to) => runs.slice(from, to).map(ansiPieces) };
   }
 
   /** Any other text: every hidden character visible, read by `reader` a piece at a time. */
   function codeSource(text, lang) {
-    const reader = chat().highlighter(Fam.text.safe(text), lang);
+    const reader = chat().highlighter(Fam.text.prose(text), lang);
     return { lines: reader.text.split('\n'), reader };
   }
 
@@ -303,7 +303,7 @@
   }
 
   /** What Copy and Open hand on: hidden characters made visible, terminal colour codes left out. */
-  const plainOf = (text, terminal) => (terminal ? terminalSource(text).lines.join('\n') : Fam.text.safe(text));
+  const plainOf = (text, terminal) => (terminal ? terminalSource(text).lines.join('\n') : Fam.text.prose(text));
 
   function render(text, opts) {
     const source = String(text === undefined || text === null ? '' : text);

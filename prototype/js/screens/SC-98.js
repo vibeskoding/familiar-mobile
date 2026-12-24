@@ -99,7 +99,7 @@
     }
 
     function copyResult(run) {
-      Fam.lib.system.onboarding.copyText(Fam.text.safe(run.result)).then((ok) => {
+      Fam.lib.system.onboarding.copyText(Fam.text.prose(run.result)).then((ok) => {
         Fam.ui.toast(ok ? { text: 'Copied' } : { text: 'Could not copy. Select the text and copy it by hand.', tone: 'error' });
         if (ok) ctx.announce('Copied', 'polite');
       });
@@ -168,7 +168,7 @@
     function resultSection(run) {
       const toggle = { open: resultOpen, key: 'result', onClick: () => { resultOpen = !resultOpen; rebuild(true); } };
       return h('section', { class: 'sc98-block', 'aria-label': 'Result' }, sectionHead('output', 'Result', toggle),
-        resultOpen ? h('pre', { class: 'sc98-result', tabindex: '0', 'aria-label': 'Result text' }, Fam.text.safe(run.result)) : null);
+        resultOpen ? h('pre', { class: 'sc98-result', tabindex: '0', 'aria-label': 'Result text' }, Fam.text.prose(run.result)) : null);
     }
 
     function actionsSection(run) {

@@ -73,7 +73,7 @@
 
   function firstLine(text) {
     const line = String(text || '').split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0) || '';
-    return Fam.text.truncate(Fam.text.safe(line.replace(/^[#>*\-\s]+/, '')), FIRST_LINE_CHARS);
+    return Fam.text.truncate(Fam.text.prose(line.replace(/^[#>*\-\s]+/, '')), FIRST_LINE_CHARS);
   }
 
   /** The rows of the bookmark list. O(b * transcript) with one pass per bookmarked session. */
@@ -103,7 +103,7 @@
   /** One transcript entry as plain text; null for entries that carry no readable text. */
   function lineOf(entry) {
     const stamp = entry.ts ? '[' + Fam.format.time(entry.ts) + '] ' : '';
-    if (ROLE_LABEL[entry.type]) return stamp + ROLE_LABEL[entry.type] + ': ' + Fam.text.safe(entry.text || '') + (entry.rewound ? ' (rewound)' : '');
+    if (ROLE_LABEL[entry.type]) return stamp + ROLE_LABEL[entry.type] + ': ' + Fam.text.prose(entry.text || '') + (entry.rewound ? ' (rewound)' : '');
     if (entry.type === 'tool' || entry.type === 'subagent') return stamp + (entry.type === 'tool' ? toolLine(entry) : '[Subagent: ' + Fam.text.safe(entry.title || entry.agent || '') + ']');
     if (entry.type === 'system' && entry.text) return stamp + '-- ' + Fam.text.safe(entry.text) + ' --';
     return null;

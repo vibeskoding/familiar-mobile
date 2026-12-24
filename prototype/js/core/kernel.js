@@ -206,8 +206,25 @@
   const FLAG = '\\u{1F3F4}\\u{E0067}\\u{E0062}(?:\\u{E0065}\\u{E006E}\\u{E0067}|\\u{E0073}\\u{E0063}\\u{E0074}|\\u{E0077}\\u{E006C}\\u{E0073})\\u{E007F}';
   const EMOJI = FLAG + '|[0-9#*]\\uFE0F\\u20E3|' + PICTURE + '(?:\\u200D' + PICTURE + ')*';
   const EMOJI_OR_HIDDEN = new RegExp(EMOJI + '|(' + HIDDEN + ')', 'gu');
+  // Where the zero-width joiner and non-joiner are spelling, after the context rules of UAX #31 (2.3.1): between two letters of one cursive script,
+  // or right beside a virama inside a word of an Indic script (Malayalam also ends words with virama and joiner). One rule is wider than UAX #31:
+  // the letter before a non-joiner may be one that never joins on its left, since Persian is typed that way. Two joiners in a row are never spelling.
+  const CURSIVE = ['Arabic', 'Syriac', 'Nko', 'Mongolian', 'Adlam', 'Hanifi_Rohingya'];
+  const INDIC = ['Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Khmer', 'Myanmar'];
+  const VIRAMA = '[\\u094D\\u09CD\\u0A4D\\u0ACD\\u0B4D\\u0BCD\\u0C4D\\u0CCD\\u0D4D\\u0DCA\\u17D2\\u1039]';
+  const letterOf = (script) => '(?=\\p{L})\\p{Script_Extensions=' + script + '}';
+  // The joiner is matched first and the text around it only then, so each run of marks is read at most twice: O(length) in all.
+  const JOINER = '[\\u200C\\u200D]';
+  const JOINERS = CURSIVE.map((script) => JOINER + '(?<=' + letterOf(script) + '\\p{M}*' + JOINER + ')(?=\\p{M}*' + letterOf(script) + ')')
+    .concat(INDIC.flatMap((script) => [
+      JOINER + '(?<=' + letterOf(script) + '\\p{M}*' + VIRAMA + JOINER + ')(?=\\p{M}*' + letterOf(script) + ')',
+      JOINER + '(?<=' + letterOf(script) + '\\p{M}*' + JOINER + ')(?=' + VIRAMA + '\\p{M}*' + letterOf(script) + ')',
+    ]), '\\u200D(?<=' + letterOf('Malayalam') + '\\p{M}*' + VIRAMA + '\\u200D)(?!\\p{M}|' + JOINER + ')').join('|');
+  const SPELT_OR_HIDDEN = new RegExp(EMOJI + '|' + JOINERS + '|(' + HIDDEN + ')', 'gu');
   const HEX_RADIX = 16;
   const HEX_MIN_DIGITS = 4;
+  const written = (str, pattern) => String(str).replace(/\r\n/g, '\n')
+    .replace(pattern, (match, hidden) => (hidden === undefined ? match : '<U+' + Fam.text.hexOf(hidden) + '>'));
   Fam.text = {
     /** The text cut at its hidden characters: [{text} | {hidden: the character}] in order. O(length). */
     pieces(str) {
@@ -223,10 +240,13 @@
       if (last < source.length) out.push({ text: source.slice(last) });
       return out;
     },
-    /** Text to show or copy: Windows line ends as line feeds, every hidden character as <U+202E>. Applying it twice changes nothing. O(length). */
-    safe(str) {
-      return String(str).replace(/\r\n/g, '\n').replace(EMOJI_OR_HIDDEN, (match, hidden) => (hidden === undefined ? match : '<U+' + Fam.text.hexOf(hidden) + '>'));
-    },
+    /**
+     * Text to show or copy: Windows line ends as line feeds, every hidden character as <U+202E>. For all that a person decides on (the input of a
+     * tool, a card, an address, a path) and for names. Applying it twice changes nothing. O(length).
+     */
+    safe(str) { return written(str, EMOJI_OR_HIDDEN); },
+    /** The same for text that is read or copied (prose, code, program output): a joiner that is part of the spelling of a word stays. O(length). */
+    prose(str) { return written(str, SPELT_OR_HIDDEN); },
     /** `str` without the line feeds at its end. O(their number): /\n+$/ takes quadratic time on a long run of them inside a text. */
     trimEndLines(str) {
       const source = String(str);

@@ -1234,7 +1234,7 @@
     const o = opts || {};
     const env = o.env || makeEnv();
     if (!o.bare) return Fam.lib.system.codeBlock.render(str(text), { info: o.info || o.lang, env, key: o.key });
-    const lines = splitLines(Fam.text.safe(str(text)));
+    const lines = splitLines(Fam.text.prose(str(text)));
     const lang = str(o.lang);
     // Only the shown lines are read; the whole of a long text is coloured as it comes into view (system-09).
     const body = truncated(env, o.key || Fam.id('fam-tx-code'), lines.length, o.maxLines || CODE_MAX_LINES,
@@ -1247,7 +1247,7 @@
   function renderOutput(text, env, key) {
     const { ansi, codeBlock: block } = Fam.lib.system;
     const coloured = ansi.has(str(text));
-    const lines = coloured ? ansi.lines(str(text)) : outputLines(ansi.plain(str(text))).map(Fam.text.safe);
+    const lines = coloured ? ansi.lines(str(text)) : outputLines(ansi.plain(str(text))).map(Fam.text.prose);
     const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Output' } });
     return truncated(env, key, lines.length, TOOL_OUTPUT_MAX_LINES, (limit) => {
       const shown = lines.slice(0, limit);
@@ -1385,11 +1385,11 @@
     if (!url.ok) {
       // `[x](docs/a.md)` is a path, not an address: a link when the file is there.
       const local = existing(Fam.vendor.paths.linkPathOf(node.url), env);
-      if (local) return replyPath(local, env, label && label !== node.url ? Fam.text.safe(label) : '');
-      return h('span', { class: 'fam-tx-unsafe' }, (label ? Fam.text.safe(label) + ' ' : '') + '(' + url.display + ', link blocked)');
+      if (local) return replyPath(local, env, label && label !== node.url ? Fam.text.prose(label) : '');
+      return h('span', { class: 'fam-tx-unsafe' }, (label ? Fam.text.prose(label) + ' ' : '') + '(' + url.display + ', link blocked)');
     }
     const sameAsTarget = !label || label.trim() === node.url.trim() || label.trim() === url.href;
-    const text = sameAsTarget ? url.display : Fam.text.safe(label) + ' (' + url.display + ')';
+    const text = sameAsTarget ? url.display : Fam.text.prose(label) + ' (' + url.display + ')';
     const button = h('button', { type: 'button', class: 'fam-tx-link fam-rl', aria: { label: 'Link: ' + text }, on: { click: () => env.handlers.openLink(url.href, node.url) } }, text);
     return h('span', { class: 'fam-tx-linkwrap' },
       Fam.lib.system.replyLinks.bind(button, { type: 'web', url: url.href }),
@@ -1398,7 +1398,7 @@
 
   /** A run of prose: hidden characters visible, each existing path in it a link. */
   function textNodes(value, env) {
-    const text = Fam.text.safe(value);
+    const text = Fam.text.prose(value);
     const links = Fam.lib.system.replyLinks;
     const found = env.paths ? links.hits(text, env.paths) : [];
     return found.length ? links.weave([{ text, node: (part) => document.createTextNode(part) }], found, env) : text;
@@ -1413,11 +1413,11 @@
         case 'em': return h('em', null, inlineNodes(n.c, env));
         case 'del': return h('del', null, inlineNodes(n.c, env));
         case 'link': return linkNode(n, env);
-        case 'image': return h('span', { class: 'fam-tx-imgtext' }, '[image: ' + Fam.text.safe(n.alt) + '] ' + safeUrl(n.url).display);
+        case 'image': return h('span', { class: 'fam-tx-imgtext' }, '[image: ' + Fam.text.prose(n.alt) + '] ' + safeUrl(n.url).display);
         case 'math': return Fam.lib.system.reply.math(n.v, n.display, env.formulaBudget);
         case 'code': {
           const hit = existing(env.paths && Fam.vendor.paths.codePathOf(n.v), env);
-          return hit ? replyPath(hit, env) : h('code', { class: 'fam-tx-ic' }, Fam.text.safe(n.v));
+          return hit ? replyPath(hit, env) : h('code', { class: 'fam-tx-ic' }, Fam.text.prose(n.v));
         }
         default: return '';
       }
@@ -1446,7 +1446,7 @@
         spent += cost.inline(nodes);
         if (spent <= cost.TABLE_DRAW_WEIGHT) return inlineNodes(nodes, drawing);
       }
-      return Fam.text.safe(text);
+      return Fam.text.prose(text);
     };
     return chat.tables.render(b, env, {
       key, paged, copy: copyText, begin, inline: cell, plain: (text) => plainText(parseInline(text)),
@@ -1455,7 +1455,7 @@
 
   // The rows of a CSV or TSV block: the same table, its cells never read as Markdown.
   function tableView(block, env, key) {
-    return chat.tables.render(block, env || makeEnv(), { key, paged, copy: copyText, inline: (text) => Fam.text.safe(text), plain: (text) => text });
+    return chat.tables.render(block, env || makeEnv(), { key, paged, copy: copyText, inline: (text) => Fam.text.prose(text), plain: (text) => text });
   }
 
   // A piece of a block that renderCost cut: it joins the piece above (no gap, no second mark or title).
@@ -1618,7 +1618,7 @@
   const TOO_LONG = /^prompt is too long\b/i;
 
   function errorNodes(text, env) {
-    const nodes = [Fam.icon('error'), h('span', null, Fam.text.safe(text))];
+    const nodes = [Fam.icon('error'), h('span', null, Fam.text.prose(text))];
     if (TOO_LONG.test(text)) nodes.push(textButton('Compact now', () => env.handlers.compactNow()));
     return nodes;
   }
@@ -1629,7 +1629,7 @@
     const root = h('div', { class: ['fam-tx-assistant', failed ? 'fam-tx-error' : null], aria: { busy: entry.streaming ? 'true' : null } }, sr(failed ? 'Error: ' : 'Assistant: '));
     if (failed) root.append(...errorNodes(text, env));
     // While it is written a reply is its lines as they are; the finished one is formatted once (O(length) per step).
-    else if (entry.streaming) root.append(h('div', { class: 'fam-tx-streaming' }, Fam.text.safe(text)));
+    else if (entry.streaming) root.append(h('div', { class: 'fam-tx-streaming' }, Fam.text.prose(text)));
     else {
       // The decision digest (system-17/18): the fence of a main-thread reply becomes rows; the text around it stays Markdown.
       const digest = Fam.lib.system && Fam.lib.system.digestUi ? Fam.lib.system.digestUi.parts(entry, env) : null;
@@ -1661,7 +1661,7 @@
       cls: ['fam-tx-thinking-row', 'fam-tx-line'],
       lead: [Fam.icon('lightbulb'), h('span', { class: 'fam-tx-verb' }, 'Thinking')],
       label: 'Thinking',
-      build: () => h('p', { class: 'fam-tx-thinking' }, Fam.text.safe(str(entry.text))),
+      build: () => h('p', { class: 'fam-tx-thinking' }, Fam.text.prose(str(entry.text))),
     });
   }
 
@@ -1698,7 +1698,7 @@
     build: () => h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0' }, Fam.text.safe(text)),
   });
 
-  // What a call was asked to do, character for character: the escapes of the approval cards (chat-03), so a control, bidi, tag or carriage
+  // What a call was asked to do, character for character: the escapes of the approval cards (chat-03), joiners too, so a control, bidi, tag or carriage
   // return character is seen and nothing restyles or hides a part of a command.
   const verbatim = (text) => chat.cards.escapeText(str(text));
   const monoText = (text) => h('code', { class: 'fam-tx-ic fam-tx-wrapmono' }, verbatim(text));
@@ -1857,11 +1857,11 @@
 
   // One 24 px row under the last block of a finished response: copy, bookmark (when the lib exists), time on the right.
   // `getText` returns the response text at click time (the whole turn's assistant text). It was not written by the person who copies it, so its
-  // hidden characters are made visible; the copy of a person's own message (chat-11) is left as it is.
+  // hidden characters are made visible (a joiner that spells a word stays); the copy of a person's own message (chat-11) is left as it is.
   function responseActions(entry, env, getText) {
     const copy = h('button', { type: 'button', class: 'fam-tx-ract', aria: { label: 'Copy response' } }, Fam.icon('copy'));
     copy.addEventListener('click', () => {
-      copyText(Fam.text.safe(getText())).then((ok) => { toast(ok ? 'Copied' : 'Could not copy'); if (ok) announce(COPIED_ANNOUNCE); });
+      copyText(Fam.text.prose(getText())).then((ok) => { toast(ok ? 'Copied' : 'Could not copy'); if (ok) announce(COPIED_ANNOUNCE); });
     });
     const api = bookmarksApi();
     return h('div', { class: 'fam-tx-resp' }, copy, api ? bookmarkButton(entry, env, api) : null,
@@ -1960,7 +1960,7 @@
       build: () => paged(env, entryKey(entry) + ':summary', h('div', { class: 'fam-tx-cmpsummary' }), {
         total: lines.length, unit: 'line',
         end: (from) => Math.min(lines.length, from + SUMMARY_PAGE_LINES),
-        draw: (from, to) => lines.slice(from, to).map((line) => h('p', null, Fam.text.safe(line))),
+        draw: (from, to) => lines.slice(from, to).map((line) => h('p', null, Fam.text.prose(line))),
       }),
     });
   }
@@ -1983,7 +1983,7 @@
   const SHELL_ORIGIN = { phone: 'from phone', computer: 'from computer' };
 
   function shellPart(label, text, tone, env, key) {
-    const lines = outputLines(Fam.text.trimEndLines(str(text))).map(Fam.text.safe);
+    const lines = outputLines(Fam.text.trimEndLines(str(text))).map(Fam.text.prose);
     const paint = (limit) => {
       const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: label } });
       const block = Fam.lib.system.codeBlock;

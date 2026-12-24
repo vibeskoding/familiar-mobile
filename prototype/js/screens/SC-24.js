@@ -23,7 +23,7 @@
 
   function hintsNode(hints) {
     return h('ul', { class: 'fam-card__chips', 'aria-label': 'Risks' },
-      hints.map((hint) => h('li', { class: 'fam-card__chip' }, Fam.icon('warning', { size: 12 }), hint)));
+      hints.map((hint) => h('li', { class: 'fam-card__chip' }, Fam.icon('warning', { size: 12 }), cards.visible(hint))));
   }
 
   function body(card, api) {

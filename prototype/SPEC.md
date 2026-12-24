@@ -889,7 +889,10 @@ and the relation rows of §C.4 and §D.1 are superseded.
       command with more lines ends in "… +2 lines"; the prompt of a sub-agent is shown whole.
     - **Hidden characters** are one set for everything a person reads, approves or copies (`Fam.text`): controls other than tab and line feed, a lone carriage
       return, U+2028 and U+2029, all that Unicode calls default ignorable (soft hyphen, fillers, zero-width, bidi, tag and variation characters), U+2800 and
-      U+FFF9 to U+FFFB. They show as `<U+202E>`, or as `\u202E` in cards, tool input and the terminal's questions. A Windows line end counts as a line feed, but in a
+      U+FFF9 to U+FFFB. **In prose, code, program output and their copies** the joiner and non-joiner (U+200D, U+200C) stay where they spell a word: between two letters
+      of a cursive script (Arabic, Syriac, N'Ko, Mongolian, Adlam, Hanifi Rohingya), or beside a virama inside a word of an Indic script (UAX #31; Malayalam also at the end
+      of a word); two in a row, or anywhere else, they are seen. In a card (a plan too), a tool input, a diff, an address, a path and a name they are always seen. The
+      others show as `<U+202E>`, or as `\u202E` in cards, tool input and the terminal's questions, whose title and options are one line each (a line feed in them shows as `\u000A`). A Windows line end counts as a line feed, but in a
       card and a command its carriage return is shown too. An emoji keeps the joiners and selectors that make it. A lone carriage return in the output of a
       program starts a line. Copying a reply, a code block, a table or a diagram's source copies what is shown; copying a message **the person wrote** copies it as
       written, and a copied path stays exact.
@@ -1675,7 +1678,7 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
   | asking | the question on an accent tint and the working line (three brand dots, "Answering…"); Ask is disabled; Esc dismisses, the answer arrives meanwhile (~1.5 s) |
   | answer | the Markdown answer (tables, code, paths), the note "From this conversation only. Not saved in it." and **Copy answer** (raw Markdown, snackbar "Answer copied") |
   | error | "Could not get an answer" + the cause + **Retry** (Retry recovers; disabled while offline); reached with the panel's Force state = error or when the connection is lost before the answer |
-  | folder not trusted yet (DEC-193) | "Side questions need a trusted folder. Earlier answers stay readable." and **Open Terminal** (SC-13, the computer's own question); the typed question stays in the box, nothing starts (the question would run the CLI in the folder without its trust question, and with it the folder's hooks and MCP servers); once trusted the dialog is back |
+  | folder not trusted yet (DEC-193) | "Side questions need a trusted folder. Earlier answers stay readable." and **Open Terminal** (SC-13, the computer's own question); the typed question stays in the box, nothing starts (the question would run the CLI in the folder without its trust question, and with it the folder's hooks and MCP servers); once trusted the dialog is back. Trusted is what the CLI reported or the person answered there: adding, picking or listing a folder is not |
   | offline / read-only | the reason as one muted line ("Not connected to Studio desktop. Side questions run on the computer, so they need a connection."); the field is disabled ("Not available"); earlier answers stay readable; asking is refused with the reason |
 - Limits: a question has no length limit (DEC-150; only an empty one is refused), one question at a time per session ("busy" otherwise). Question and answer text is
   Fam.text-safe; HTML and bidi controls are shown as text.
@@ -1995,45 +1998,36 @@ the Markdown viewer's Preview.
 - A fenced ```` ```mermaid ```` block is the box above (noun "diagram"). The Source view is the highlighted code block, every line of it, so the code theme applies.
 - **Default = Preview when the source parses.** A source that does not parse opens **Source** with one inline line above it, "Diagram error: <first line of
   the parser's message>" (at most 140 characters); Preview shows the same line instead of a picture.
-- **A tap first, never a refusal** (DEC-191): a large diagram, one of unknown size, or one that took more than **500 ms** to draw before shows the reason ("Large
-  diagram (250 nodes).", "Large diagram (301 parts).", "This kind of diagram does not say how large it is.") with "The preview may be slow." and a **Show preview**
-  button instead of drawing on its own. The size is weighed in steps, each bounded by the one before: the text, then the marks that start a part for the kind Mermaid
-  detects, then a parse that stops at the 501st link and weighs what the text does not show: several statements on one line, the participants of a sequence, the
-  days a gantt has to test, and links that run side by side over many rows.
-  | Kind | Draws without a tap up to |
+- **A tap first, never a refusal** (DEC-191): **only a small, plain diagram draws on its own**; every other one shows the reason ("Large diagram (52 lines).",
+  "This diagram has settings, data or text sizes of its own.", "This kind of diagram does not say how large it is.", "This diagram took long to draw before.") with
+  "The preview may be slow." and a **Show preview** button, and the tap draws it. The rule is familiar-vscode's (`auto-draw.js`), so a diagram behaves the same in
+  both; the rows marked + are ours. A diagram is small and plain when all of these hold:
+  | What | At most |
   |---|---|
-  | every kind | 20,000 characters, and 1,000 in one line |
-  | labels in a width the diagram sets itself (`wrappingWidth`, `maxNodeWidth`, a sequence's `width`) | 1,400 lines of 8 px letters; the default widths never reach it |
-  | flow chart (graph) | 200 nodes and 500 links; 1,500 line ends, `;` and `&` before it is parsed |
-  | links of a flow, class, state or entity relationship chart | a weight of 75,000: (2 x rows crossed by all links - links) x rows crossed / rows, up to twice that with labels |
-  | sequence | 300 lines and 100 participants |
-  | gantt | 300 lines; with `excludes`, 10,000 days of tasks, each ending in a length or a YYYY-MM-DD date |
-  | git graph, pie, quadrant, sankey, timeline, journey, XY chart | 200 parts (lines, or the marks that start a part), the node limit; a timeline entry of 200 characters |
-  | class, state, entity relationship, mind map | 100 lines, or as many links and attributes; state and entity relationship 1,000 words |
-  | any other kind (packet, block, C4, a new one) | never: it is not measured, or its size is a number in the source |
+  | size | 3,000 characters; 300 in one line; 50 lines, a `;` between two statements counting as a line |
+  | links, in any spelling | 80 |
+  | `&` signs (`a & b --> c & d` makes a link for every pair) | 8 |
+  | `<br>` and `\n` in labels + | 50 |
+  | words of a state or entity relationship chart, where a name on its own is a statement + | 400 |
+  | settings and data | none: no `%%{...}%%` directive, no front matter, no `@`, no control or line separator character |
+  | `style`, `classDef`, `linkStyle` + | paint only: `fill`, `stroke`, `color`, their opacity, width and dashes, `opacity`, `font-weight`, `font-style`; any other property (`font-size`, `letter-spacing`) asks |
+  | kind + | a measured one: flow chart, sequence, class, state, entity relationship, mind map, timeline, journey, git graph, pie, quadrant, XY chart, sankey; gantt, packet, block and every other kind ask |
 
-  **YAML aliases are not followed**, in the settings block or in `@{...}` data, neither when a diagram is weighed nor when it is drawn: `*name` becomes the plain
-  word `name`. Aliases of aliases double at each step, so 25 short lines froze the page for good, before a tap could be asked; the rest of the settings stays.
-  `%%{init}%%` lines are JSON and have no aliases.
-
-  Mermaid's own limits (50,000 characters, 500 links) are lifted for the drawing, so what is tapped is drawn; a source of no kind Mermaid knows is an error. Why the
-  tap stays: parsing and drawing cannot be interrupted and grow faster than the diagram. Measured 2026-12-24 on the reference desktop, parse and draw:
+  Why a rule for what is drawn, not a list of what is not: Mermaid parses and lays out in one task that cannot be interrupted, and two rounds of weighing the source
+  were each passed by sources that froze the page (a `layout` setting, a font size, a date in another order). Measured 2026-12-24 on the reference desktop:
   | Source | Time |
   |---|---|
-  | flow chart, 200 and 400 nodes | 0.8 to 1.1 s, 1.9 to 4.4 s (200 nodes 2.5 to 4.8 s with the CPU slowed 4 times) |
-  | flow chart, 500 and 3,000 links; one line of 200 & 200 nodes | 1.3 s, 88 s; over 12 s |
-  | 100 and 300 lines: class; state; entity relationship; mind map | 1.3 and 3.8 s; 1.0 and 6.7 s; 0.7 and 3.9 s; 0.7 and 2.7 s |
-  | 300 lines of a sequence with 2, 100, 150 and 300 participants | 0.4 s, 1.2 s, 1.9 s, 4.8 s; with 598 participants 17.7 s |
-  | 200 tasks of a gantt with `excludes weekends`, 50 and 3,000 days each | 0.3 s (1.0 s with six days a week excluded), 8.3 s |
-  | 300 lines of a gantt without `excludes`, git graph, journey, pie, quadrant, sankey | 0.1 to 0.7 s; a timeline of 150 entries and 19,000 characters 1.9 s |
-  | 200 nodes in a chain and 10, 50, 100 links across it | 1.0 to 1.3 s, 4.2 to 7.2 s, 9.2 s |
-  | 250 and 500 links between two nodes; a star of 199 links, plain and with labels | 1.4 and 5.6 s; 1.9 and 3.7 s |
-  | 19 labels of 980 characters without a space, default width and width 1 | 1.7 to 2.0 s, 7.5 s (entity relationship 10.6 s) |
-  | one label without a space, 2,000 and 20,000 characters | 0.2 s, 6 s |
-  | one timeline entry, 2,000 and 6,000 characters | 1.0 s, over 12 s |
-  | the slowest sources found that draw without a tap (a star of 199 links into one node; 484 links between labels of two lines) | 2.2 to 2.4 s |
+  | asks: `layout: swimlane`, 20 nodes and 30 links; a mind map of 8 long labels at 300 px; 20 gantt tasks to `9999-31-12` (YYYY-DD-MM) | 6.0 s; 14.7 s; over 25 s |
+  | asks: 930 states on 10 lines, 2,900 characters | 3.1 s |
+  | draws, at the limits: 400 words of an entity relationship chart with 76 links; 400 words of a state chart with 76 links | 1.9 s; 1.7 s |
+  | draws, at the limits: 80 links of a flow chart, half of them across the chain; 48 pairs of participants | 0.8 s; 0.8 s |
+  | draws, at the limits: every other kind; an ordinary diagram | 0.02 to 0.7 s; about 0.1 s |
 
-  The first draw of an unknown source cannot be cancelled, so the 500 ms rule gates the next mounts of that source.
+  Mermaid's own limits (50,000 characters, 500 links) are lifted, so what is tapped is drawn; a source of no kind Mermaid knows is an error. A drawing that took more
+  than **500 ms** asks at the next mount of that source.
+- **YAML aliases are refused** (`*name` in the front matter or in `@{...}` data): "Diagram error: YAML aliases (*name) are not supported in a diagram" above the
+  source. Aliases of aliases double at each step, so 25 short lines froze the page and no tap could stop it. The vendored loader itself refuses them (NOTICE.md 6);
+  the person's source is never rewritten, since Mermaid rewrites it once more before it reads it.
 - **Preview:** drawn locally, never fetched (the renderer is a vendored Mermaid 12.4.1 loaded once from the app folder, `securityLevel: strict`, SVG labels,
   the drawn SVG cleaned); fitted to the width, 120-320 dp tall; **pinch, Ctrl/Cmd + wheel and, once zoomed, drag** act inside the box only (a plain wheel
   or a one-finger swipe at fit size still scrolls the page; the box is not a scroller), zoom 1x-8x of fit, + - 0 keys; a tap or Enter opens SC-100. Light
@@ -2041,7 +2035,7 @@ the Markdown viewer's Preview.
   open it full screen, plus and minus to zoom"; Source is the text alternative.
 - Libraries `files-18` (`Fam.lib.files.mermaid`) and `system-10`; chat renders it from `renderMarkdown`, the viewer from its fence parser. Not in tool
   output or diff text. NOTICE.md 6 records the licence (MIT). Cost: 5.5 MiB loaded on the first diagram only.
-- Acceptance: F-062-M1..M4 and RD-12 (hostile diagrams).
+- Acceptance: F-062-M1..M4, PC-12, PC-28 (the rule, each kind and each limit), PC-31 (aliases) and RD-12 (hostile diagrams).
 
 **SC-40 · Update available / What's new · Sh · M1 · proto-system**
 - Stories: US-073, US-075, US-076, US-077 (security release cannot be skipped), US-109 (M3).

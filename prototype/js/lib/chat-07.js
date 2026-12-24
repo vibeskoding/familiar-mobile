@@ -213,12 +213,14 @@
 
   // The questions a terminal-only dialog can ask. Card shapes are read defensively: {kind, tool, input, ...}.
   // Everything a card says reaches the terminal with its hidden characters escaped, so no part can restyle, hide or move another.
+  // The title and each option are one line: a line feed in them is written as \u000A, so it cannot start a line that reads as another option.
   function dialogFor(kind, card, host, path) {
     const dialog = questionOf(kind, card || {}, host, path);
     const { escapeText } = Fam.lib.chat.cards;
+    const oneLine = (text) => escapeText(text).replace(/\n/g, '\\u000A');
     return {
-      kind: dialog.kind, title: escapeText(dialog.title), lines: dialog.lines.flatMap((text) => escapeText(text).split('\n')),
-      options: dialog.options.map((o) => ({ label: escapeText(o.label), accept: o.accept })),
+      kind: dialog.kind, title: oneLine(dialog.title), lines: dialog.lines.flatMap((text) => escapeText(text).split('\n')),
+      options: dialog.options.map((o) => ({ label: oneLine(o.label), accept: o.accept })),
     };
   }
 
@@ -322,7 +324,7 @@
       const [cmd, ...rest] = line.trim().split(/\s+/);
       if (!cmd) { showPrompt(); return; }
       if (cmd === 'help') out(SHELL_COMMANDS.map((c) => '  ' + c).join('\r\n') + '\r\n');
-      else if (cmd === 'pwd') out(host.fullCwd + '\r\n');
+      else if (cmd === 'pwd') out(safe(host.fullCwd) + '\r\n');
       else if (cmd === 'ls') out(lsLine() + '\r\n');
       else if (cmd === 'echo') out(safe(rest.join(' ')) + '\r\n');
       else if (cmd === 'clear') out(clearScreen);
@@ -614,9 +616,13 @@
       const wrapped = (text, indent, code) => wrap(text, width - indent.length).map((l) => indent + (code ? paint(code, l) : l));
       const lines = wrapped(dialog.title, '', COLOUR.bold).concat([].concat(...dialog.lines.map((l) => wrapped(l, '  ', COLOUR.dim))), ['']);
       dialog.options.forEach((o, i) => {
-        const text = (i + 1) + '. ' + o.label;
-        const mark = i === index ? paint(COLOUR.cyan, '❯ ') : '  ';
-        lines.push(mark + (i === index ? paint(COLOUR.cyan, text) : text));
+        const number = (i + 1) + '. ';
+        const mark = i === index ? '❯ ' : '  ';
+        // A long label goes on under itself, indented: a line of it never starts where an option starts.
+        wrap(o.label, width - mark.length - number.length).forEach((part, n) => {
+          const text = (n ? ' '.repeat(mark.length + number.length) : mark + number) + part;
+          lines.push(i === index ? paint(COLOUR.cyan, text) : text);
+        });
       });
       lines.push('', ...wrapped('Press a number, or use the arrows, then Enter', '', COLOUR.dim));
       out(clearScreen + lines.join('\r\n'));

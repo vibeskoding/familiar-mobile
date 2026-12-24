@@ -157,13 +157,17 @@ SOFTWARE.
 ## 6. Mermaid (diagram renderer for ```mermaid blocks)
 
 - **Title:** Mermaid 12.4.1 (`mermaid` on npm, https://github.com/mermaid-js/mermaid), the bundle `dist/mermaid.min.js` (5.76 MB; 13.0.0, used before, was
-  2.66 MB), vendored unmodified in `vendor/mermaid/` and loaded once, on the first diagram, from the app folder (no network). Loaded with
+  2.66 MB), **modified by Familiar** (below), in `vendor/mermaid/` and loaded once, on the first diagram, from the app folder (no network). Loaded with
   `securityLevel: "strict"` and SVG labels; the SVG it returns is cleaned before it enters the page. 12.4.1 is the version familiar-vscode ships (DEC-171).
 - **Licence:** MIT (npm field `license`; tarball integrity checked against the registry, 2026-12-23; the package `LICENSE` is `vendor/mermaid/LICENSE`). The
   bundle carries third-party code under other permissive licences; the package file `THIRD_PARTY_NOTICES` is in `vendor/mermaid/` (Pele, MIT), and the bundle's
   header comments name the rest. **[UNVERIFIED]** for 12.4.1: the ISC parts listed for 13.0.0 (d3 modules) are still inside; the licence inventory of the
   shipped app's renderer is US-154 and OB-22.
-- **Changes made:** none to the library (`js/lib/files-18.js`, `js/lib/system-10.js` use it).
+- **Modification (2026-12-24):** the YAML loader inside the bundle (js-yaml) refuses every alias (`*name`): its one function `readAlias` throws, so neither the
+  front matter nor `@{...}` data can expand without bound. Nothing else changes. The edit is an exact replacement in `tools/mermaid-no-alias.js`, applied by
+  `tools/gen-reply-vendor.js` (`--mermaid <package folder>`); a Mermaid version without exactly one such reader fails there. SHA-256 of `mermaid.min.js`:
+  - as published (npm 12.4.1): `9b5293fd4b93ee841010d1089147c585d2a29a7f9605070d2a0d8d3c32f90820`
+  - as vendored: `0d0bd51cce64d5bf2e719a6d5063155bf867caa4f2110df240cb24e8733332c9`
 
 ## 7. draw.io, Excalidraw, CSV, path and math rules (our own, from familiar-vscode)
 

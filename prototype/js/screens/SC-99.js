@@ -33,7 +33,7 @@
   const sq = () => Fam.lib.chat.sideQuestion;
 
   const sessionOf = (id) => (Fam.store.get('sessions') || []).find((s) => s.id === id) || null;
-  const oneLine = (text) => Fam.text.safe(String(text || '').replace(/\s+/g, ' ').trim());
+  const oneLine = (text) => Fam.text.prose(String(text || '').replace(/\s+/g, ' ').trim());
 
   function copyAnswer(text) {
     const copier = Fam.lib.system && Fam.lib.system.onboarding && Fam.lib.system.onboarding.copyText;
@@ -63,7 +63,7 @@
   }
 
   function questionNode(exchange) {
-    return h('div', { class: 'sc99__q' }, Fam.icon('comment', { size: 16 }), h('p', { class: 'sc99__qtext' }, Fam.text.safe(exchange.question)));
+    return h('div', { class: 'sc99__q' }, Fam.icon('comment', { size: 16 }), h('p', { class: 'sc99__qtext' }, Fam.text.prose(exchange.question)));
   }
 
   function earlierRows(earlier, onPick, olderShown, onShowOlder) {

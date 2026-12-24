@@ -396,7 +396,7 @@
     const expanded = new Set();
     let drawn = '';
 
-    const previewOf = (text) => Fam.text.truncate(Fam.text.safe(text).replace(/\s+/g, ' '), QUEUE_PREVIEW_CHARS);
+    const previewOf = (text) => Fam.text.truncate(Fam.text.prose(text).replace(/\s+/g, ' '), QUEUE_PREVIEW_CHARS);
 
     /** Why Send now is off: the same reasons that keep the queue from flushing. Null while a send may happen (a working turn is not a reason). */
     function gateReason() {
@@ -429,7 +429,7 @@
         if (disabled && reason) button.title = reason;
         return button;
       };
-      const text = h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + Fam.text.safe(item.text));
+      const text = h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + Fam.text.prose(item.text));
       const more = h('button', { type: 'button', class: 'chat02-queue__more' }, expanded.has(item.id) ? 'Show less' : 'Show more');
       more.hidden = true;
       more.addEventListener('click', () => {

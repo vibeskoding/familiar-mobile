@@ -4,13 +4,16 @@
 //   vendor/familiar-vscode/reply-rules.js  the pure format rules and diagram writers of Familiar for Visual Studio Code (MIT, our own),
 //                                          unchanged, from one pinned commit, with rough.js and perfect-freehand (both MIT) inside;
 //   vendor/temml/                          Temml (MIT): the minified script with Familiar's output budget (temml-budget.js), its local-font style
-//                                          sheet without the font file, its licence.
+//                                          sheet without the font file, its licence;
+//   vendor/mermaid/                        Mermaid (MIT): the minified script, its YAML loader without aliases (mermaid-no-alias.js), its notices.
 // One CommonJS shim joins the modules; no bundler runs and no package script is executed.
 //
 //   node prototype/tools/gen-reply-vendor.js --famivs <repo> --rev <commit> --rough <pkg dir> --freehand <pkg dir> --temml <pkg dir>
+//                                              --mermaid <pkg dir>
 const fs = require('fs');
 const path = require('path');
-const { patch } = require('./temml-budget.js');
+const { patch: withBudget } = require('./temml-budget.js');
+const { patch: withoutAliases } = require('./mermaid-no-alias.js');
 const { execFileSync } = require('child_process');
 
 const OUT = path.resolve(__dirname, '..', 'vendor');
@@ -103,11 +106,17 @@ function temmlFiles(dir) {
   const noFont = css.replace(/@font-face\s*\{[^}]*Temml\.woff2[^}]*\}\n?/g, '');
   if (/url\(\s*['"]?(?!data:)/.test(noFont.replace(/url\("data:[^"]*"\)/g, ''))) throw new Error('the style sheet still loads a file');
   return {
-    'temml.min.js': patch(read(path.join(dir, 'dist/temml.min.js'))), // the output budget: temml-budget.js
+    'temml.min.js': withBudget(read(path.join(dir, 'dist/temml.min.js'))), // the output budget: temml-budget.js
     'temml.css': '/* Temml ' + versionOf(dir) + ', Temml-Local.css without its font file. MIT: see LICENSE. Generated; do not edit. */\n' + noFont,
     LICENSE: read(path.join(dir, 'LICENSE')),
   };
 }
+
+const mermaidFiles = (dir) => ({
+  'mermaid.min.js': withoutAliases(read(path.join(dir, 'dist/mermaid.min.js'))),
+  LICENSE: read(path.join(dir, 'LICENSE')),
+  THIRD_PARTY_NOTICES: read(path.join(dir, 'THIRD_PARTY_NOTICES')),
+});
 
 function write(folder, files) {
   const dir = path.join(OUT, folder);
@@ -121,3 +130,4 @@ function write(folder, files) {
 const dirs = { rough: arg('rough'), freehand: arg('freehand') };
 write('familiar-vscode', { 'reply-rules.js': bundle(arg('famivs'), arg('rev'), dirs) });
 write('temml', temmlFiles(arg('temml')));
+write('mermaid', mermaidFiles(arg('mermaid')));

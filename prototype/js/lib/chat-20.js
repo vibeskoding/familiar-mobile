@@ -54,11 +54,11 @@
   function toMarkdown(block) {
     const line = (cells) => '| ' + rowCells(block, cells).map(escapePipe).join(' | ') + ' |';
     const rule = '| ' + block.head.map((_, i) => RULE[block.align[i]] || RULE_PLAIN).join(' | ') + ' |';
-    return Fam.text.safe([line(block.head), rule].concat(block.rows.map(line)).join('\n') + '\n');
+    return Fam.text.prose([line(block.head), rule].concat(block.rows.map(line)).join('\n') + '\n');
   }
 
   function toTsv(block, plain) {
-    const clean = (text) => Fam.text.safe(plain ? plain(cellText(text)) : cellText(text)).replace(/[\t\r\n]+/g, ' ').trim();
+    const clean = (text) => Fam.text.prose(plain ? plain(cellText(text)) : cellText(text)).replace(/[\t\r\n]+/g, ' ').trim();
     const line = (cells) => rowCells(block, cells).map(clean).join('\t');
     return [line(block.head)].concat(block.rows.map(line)).join('\n') + '\n';
   }

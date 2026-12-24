@@ -94,7 +94,7 @@
         return;
       }
       const entry = entryOf(o.sessionId, nextKey);
-      const text = entry ? Fam.text.safe(entry.text || '') : '';
+      const text = entry ? Fam.text.prose(entry.text || '') : '';
       if (nextKey !== key) setExpanded(false);
       key = nextKey;
       parts.root.hidden = false;

@@ -98,7 +98,8 @@
   function planNode(card, api) {
     const markdown = markdownOf(card);
     const render = Fam.lib.chat.renderMarkdown;
-    const content = render ? render(markdown, null, card.sessionId) : h('pre', { class: 'fam-card__code' }, cards.visible(markdown));
+    // What is approved shows every hidden character, joiners too: the plan is escaped before it is read as Markdown.
+    const content = render ? render(Fam.text.safe(markdown), null, card.sessionId) : h('pre', { class: 'fam-card__code' }, cards.visible(markdown));
     const root = h('div', { class: 'fam-card__plan', role: 'group', 'aria-label': 'Plan' }, content);
     if (cards.statusOf(card) === cards.STATUS.PENDING) bindBlocks(root, card, api);
     return root;

@@ -59,7 +59,7 @@ const TIMED = (names) => ['do', 'time the renderers on 200 KB hostile inputs: ' 
     drawioLabel: draw('drawio', xml('<mxCell id="2" style="html=1" value="' + fill('&lt;') + '" vertex="1" parent="1"><mxGeometry width="80" height="40" as="geometry"/></mxCell>')), drawioBroken: draw('drawio', '<mxGraphModel>' + fill('<!--')),
     excalidraw: draw('excalidraw', JSON.stringify({ type: 'excalidraw', elements: [{ type: 'freedraw', x: 0, y: 0, width: 1, height: 1, points: Array.from({ length: 16000 }, (_, i) => [i, i % 7]) }] })),
     svg: draw('svg', '<svg' + ' '.repeat(N)), cleanCss: svgStyle(fill('url( ')), cleanImport: svgStyle(fill('@import url(')),
-    mermaid: () => Fam.lib.files.mermaid.analyse('graph LR\n A' + ' '.repeat(N) + 'x'),
+    mermaid: () => Fam.lib.files.mermaid.check('graph LR\n A' + ' '.repeat(N) + 'x'),
   };
   window.__times = null;
   (async () => {
@@ -388,6 +388,9 @@ module.exports = [
       '```mermaid', 'graph LR', '  A["<img src=https://evil.example.test/m.png onerror=window.__pwned=10>"] --> B["<script>window.__pwned=11</script>"]', '  click A "javascript:window.__pwned=12"', '```',
       '```mermaid', '%%{init: {"securityLevel":"loose","htmlLabels":true,"themeCSS":"@import url(https://evil.example.test/c.css); rect { fill: url(https://evil.example.test/f.svg#a) }"}}%%', 'graph LR', '  C --> D', '```']),
     settled('rd12'), ['adv', 1000],
+    ['assert', 'the one with settings of its own waits for a tap', (Fam, a) => document.querySelectorAll(a + ' .fam-pv--mermaid')[1].dataset.state === 'gated' || document.querySelectorAll(a + ' .fam-pv--mermaid')[1].dataset.state, ITEM('rd12')],
+    ['do', 'draw it', (Fam, a) => { document.querySelector(a + ' .fam-pv__gate button').click(); }, ITEM('rd12')],
+    ['assert', 'it is drawn', (Fam, a) => document.querySelectorAll(a + ' .fam-pv--mermaid')[1].dataset.state === 'preview' || document.querySelectorAll(a + ' .fam-pv--mermaid')[1].dataset.state, ITEM('rd12'), { timeout: 15000 }], ['adv', 1000],
     UNHARMED.concat(ITEM('rd12')),
     ['assert', 'no live svg keeps a remote url() or @import', (Fam, a) => !/url\(\s*["']?https?:|@import/i.test(Array.from(document.querySelectorAll(a + ' svg style, ' + a + ' svg [style]')).map((e) => (e.localName === 'style' ? e.textContent : e.getAttribute('style'))).join(' ')) || 'remote css left', ITEM('rd12')]]),
   C('RD-13', A, 'B3 huge input: a compressed draw.io page that inflates past the limit and an Excalidraw scene past the drawing budget show their source with a reason; the page stays responsive', ['US-202'], ['SC-15'], ['phone'], [

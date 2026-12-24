@@ -164,66 +164,66 @@ module.exports = [
       return (web.join() === 'https://example.test/a?b=1' && path.join() === 'src/app.ts' && code.textContent === 'curl https://example.test/a?b=1 -o src/app.ts # not src/nope.ts') || JSON.stringify([web, path, code.textContent]);
     }],
     ['do', 'tap the address', () => { document.querySelector('.fam-cb code .fam-tx-link').click(); }], ['see', 'Open in browser?'], ['see', 'example.test']]),
-  C('PC-12', 'files', 'DEC-191: a diagram is never refused for its size: 600 links and 60,000 characters (past Mermaid\'s own limits of 500 and 50,000) ask for a tap and then draw (TP); 500 links draw without a tap, and a broken one still says why (TN)', ['US-154'], ['SC-15'], ['phone'], [
+  C('PC-12', 'files', 'DEC-191: a diagram is never refused for its size: 600 links and 60,000 characters (past Mermaid\'s own limits of 500 and 50,000) ask for a tap and then draw (TP); a small one draws without a tap, and a broken one says why (TN)', ['US-154'], ['SC-15'], ['phone'], [
     chat(BUSY),
-    ['do', 'mount two large diagrams and a broken one', (Fam) => {
+    ['do', 'mount two large diagrams, a broken one and a small one', (Fam) => {
       const links = (n) => 'graph LR\n' + Array.from({ length: n }, (_, i) => '  A' + (i * 7 % 200) + ' --> A' + (i * 13 + 5) % 200).join('\n');
       const long = 'graph LR\n' + Array.from({ length: 20 }, (_, i) => '  L' + i + '["' + 'word '.repeat(600) + '"]').join('\n');
       const host = document.createElement('div'); host.id = 'mmd-large'; host.style.cssText = 'position:fixed;top:60px;left:0;width:340px;z-index:5;background:var(--fam-surface)';
-      host.append(Fam.lib.files.mermaid.block(links(600)), Fam.lib.files.mermaid.block(long), Fam.lib.files.mermaid.block('graph LR\n A -->'), Fam.lib.files.mermaid.block(links(500)));
+      host.append(Fam.lib.files.mermaid.block(links(600)), Fam.lib.files.mermaid.block(long), Fam.lib.files.mermaid.block('graph LR\n A -->'), Fam.lib.files.mermaid.block(links(20)));
       document.querySelector('.fam-app').append(host);
     }],
-    ['assert', '600 links and the long text ask first, 500 links are drawn, the broken one is an error', () => { const s = Array.from(document.querySelectorAll('#mmd-large .fam-pv--mermaid')).map((m) => m.dataset.state); return s.join() === 'gated,gated,error,preview' || s.join(); }, null, { timeout: 25000 }],
+    ['assert', '600 links and the long text ask first, the small one is drawn, the broken one is an error', () => { const s = Array.from(document.querySelectorAll('#mmd-large .fam-pv--mermaid')).map((m) => m.dataset.state); return s.join() === 'gated,gated,error,preview' || s.join(); }, null, { timeout: 25000 }],
     ['do', 'press Show preview where it is asked', () => { document.querySelectorAll('#mmd-large .fam-pv__gate button').forEach((b) => b.click()); }],
     ['assert', 'both are drawn', () => { const s = Array.from(document.querySelectorAll('#mmd-large .fam-pv--mermaid')).slice(0, 2); return s.every((m) => m.dataset.state === 'preview' && m.querySelector('.fam-pv__box svg')) || s.map((m) => m.dataset.state + ' ' + m.querySelector('.fam-pv__error').textContent).join(' | '); }, null, { timeout: 25000 }]]),
-
-  C('PC-28', 'files', 'DEC-191: every kind of diagram is weighed before it is drawn, and parsed no further than the limits: a tap is asked above its limit, for work hidden on one line, and always when the kind does not show its size (TP); at its limit it is free to draw, and a source of no known kind is an error (TN)', ['US-154'], ['SC-15'], ['phone'], [
+  C('PC-28', 'files', 'DEC-191: only a small, plain diagram of a measured kind draws without a tap: an ordinary one of each of the 13 kinds, and one at each limit, draw within 2.5 s (TN); one past a limit, with settings, data or a text size of its own, or of any other kind asks (TP); a source of no known kind is an error', ['US-154'], ['SC-15'], ['phone'], [
     chat(BUSY),
-    ['do', 'check each measured kind at its limit and one above, and the sources that hide their size', (Fam) => {
-      const { check } = Fam.lib.files.mermaid; window.__m = null;
-      const rep = (n, f, joint) => Array.from({ length: n }, (_, i) => f(i)).join(joint);
-      const lines = (head, n, line) => head + '\n' + rep(n, line, '\n');
-      const rel = (i) => 'S' + (i % 50) + ' --> S' + ((i * 7 + 1) % 60);
-      const amps = (p, n, label) => rep(n, (i) => p + i + label, ' & ');
-      const kinds = [
-        ['sequenceDiagram', 300, (i) => ' A->>B: m' + i], ['gantt', 300, (i) => ' T' + i + ' :t' + i + ', 2026-01-01, 5d'], ['gitGraph', 200, () => ' commit'], ['pie', 200, (i) => ' "S' + i + '" : 1'],
-        ['classDiagram', 100, (i) => ' A <|-- B' + i], ['stateDiagram-v2', 100, (i) => ' A --> B' + i], ['erDiagram', 100, (i) => ' A ||--o{ B' + i + ' : r'], ['mindmap\n root', 99, (i) => '  n' + i],
-        ['graph LR', 500, (i) => ' A' + (i * 7 % 200) + ' --> A' + (i * 13 + 5) % 200 + ';'], ['graph TD', 200, (i) => ' N' + i],
-      ];
-      const asks = {
-        'state, 300 lines': lines('stateDiagram-v2', 300, (i) => ' ' + rel(i)), 'er, 300 lines': lines('erDiagram', 300, (i) => ' E' + (i % 40) + ' ||--o{ E' + ((i * 7 + 1) % 50) + ' : r'),
-        'state, 300 links on 20 lines': lines('stateDiagram-v2', 20, (l) => rep(15, (i) => rel(l * 15 + i).replace(/ /g, ''), ' ')), 'er, 400 attributes on 10 lines': 'erDiagram\n A {\n' + rep(10, (l) => rep(40, (i) => 'int a' + (l * 40 + i), ' '), '\n') + '\n}',
-        'flow, a product': 'graph LR\n ' + amps('A', 80, '') + ' --> ' + amps('B', 80, ''), 'flow, a product behind line breaks in labels': 'graph LR\n ' + amps('A', 200, '["x\ny"]') + ' --> ' + amps('B', 200, '["x\ny"]'),
-        'flow, 1,600 characters of &amp;': 'graph LR\n ' + amps('A', 55, '["&amp;"]') + ' --> ' + amps('B', 55, '["&amp;"]'), 'flow, chains of links': lines('graph LR', 5, (l) => ' A' + l + rep(120, (i) => '-->A' + i, '')),
-        'another kind named after a directive': '%%{init: {}}%% stateDiagram-v2\npie\n' + rep(150, (i) => ' ' + rel(i), '\n'), 'carriage returns only': 'stateDiagram-v2\r' + rep(300, rel, '\r'),
-        'one long line': 'graph LR\n A["' + 'x'.repeat(1000) + '"]', 'timeline, a long entry': 'timeline\n 2000 : ' + 'word '.repeat(60), 'timeline, 310 events': 'timeline\n' + rep(10, () => ' 2000' + ' : e'.repeat(31), '\n'),
-        'over 20,000 characters': lines('sequenceDiagram', 30, () => '%% ' + 'x'.repeat(700)), packet: 'packet-beta\n0-1000000: "x"', block: 'block-beta\n columns 3\n a', kanban: 'kanban\n a',
+    ['do', 'check each of them, and draw what needs no tap', (Fam) => {
+      const { check, render } = Fam.lib.files.mermaid; window.__m = null;
+      const rep = (n, f, joint) => Array.from({ length: n }, (_, i) => f(i)).join(joint === undefined ? '\n' : joint);
+      const name = (i) => String.fromCharCode(97 + (i % 26)) + Math.floor(i / 26).toString(36);
+      const flow = (n) => 'graph LR\n' + rep(n, (i) => ' A' + i);
+      const sized = (n) => { const text = 'graph LR\n' + rep(11, (i) => ' A' + i + '["' + 'x'.repeat(240) + '"]') + '\n %% '; return text + 'x'.repeat(n - text.length); };
+      const draws = {
+        flowchart: 'flowchart TD\n A[Start] --> B{Ok?}\n B -->|yes| C["Done<br/>and saved"]\n B -->|no| A\n subgraph Host\n  C --> D[(Data)]\n end\n style A fill:#f9f,stroke:#333,stroke-width:2px\n classDef hot fill:#f00,color:#fff\n class B hot', 'flow, graph': 'graph LR; A-->B; B-->C;',
+        sequence: 'sequenceDiagram\n autonumber\n participant P as Phone\n P->>H: hello\n loop every second\n  H-->>P: beat\n end\n note over P,H: R&D', class: 'classDiagram\n class Animal {\n  +int age\n  +run() bool\n }\n Animal <|-- Duck : is a', state: 'stateDiagram-v2\n [*] --> Idle\n Idle --> Busy : send\n state Busy {\n  a --> b\n }\n Busy --> [*]',
+        'entity relationship': 'erDiagram\n USER ||--o{ ORDER : places\n USER {\n  int id PK\n  string name\n }', 'mind map': 'mindmap\n root((App))\n  Chat\n   Cards\n  Files', timeline: 'timeline\n title History\n 2025 : Plan\n 2026 : Build : Ship', journey: 'journey\n title Day\n section Work\n  Code: 5: Me\n  Meet: 2: Me, You',
+        'git graph': 'gitGraph\n commit\n branch dev\n commit\n checkout main\n merge dev', pie: 'pie title Pets\n "Dogs" : 3\n "Cats" : 5', quadrant: 'quadrantChart\n title Reach\n x-axis Low --> High\n y-axis Low --> High\n A: [0.3, 0.6]', 'xy chart': 'xychart-beta\n x-axis [a, b]\n y-axis "n" 0 --> 9\n bar [3, 5]', sankey: 'sankey-beta\n\na,b,3\nb,c,2',
+        '50 lines': flow(49), '3,000 characters': sized(3000), 'a line of 300': 'graph LR\n A["' + 'x'.repeat(293) + '"]', '80 links, 41 of them across the chain': 'graph LR\na0' + rep(39, (i) => '-->' + name(i + 1), '') + '\n' + rep(41, (i) => name(i % 8) + '-->' + name(39 - (i % 7))), '8 & signs': 'graph LR\n A & B & C & D & E --> F & G & H & I & J', '50 breaks in labels': 'graph LR\n' + rep(10, (i) => ' A' + i + '["' + 'x<br>'.repeat(5) + '"]'),
+        '400 words of states, 74 links': 'stateDiagram-v2\n' + rep(16, (i) => rep(3, (k) => name(i * 3 + k) + '-->' + name(i * 3 + k + 1), ' ')) + '\n' + rep(26, (i) => name(i % 8) + '-->' + name(47 - (i % 7)) + ' ' + rep(12, (k) => 's' + (i * 12 + k), ' ')), '400 words of entities': 'erDiagram\n' + rep(21, (l) => rep(19, (i) => 'E' + (l * 19 + i), ' ')),
       };
-      const draws = { plain: 'graph LR\n A & B --> C & D', 'front matter, a directive on several lines, a comment': '---\r\ntitle: x\r\n---\r\n%%{init: {\r\n "theme": "dark"\r\n}}%%\r\n%% note\r\nsequenceDiagram\r\n A->>B: x' };
+      const small = 'graph LR\n A-->B'; const day = (format, end) => 'gantt\n dateFormat ' + format + '\n excludes weekends\n section a\n T :t, 2020-01-01, ' + end;
+      const swim = rep(30, (i) => ' A' + (i * 7 % 20) + ' --> A' + ((i * 13 + 5) % 20));
+      const asks = {
+        '51 lines': flow(50), '51 statements on two lines': 'graph LR\n' + rep(50, (i) => 'A' + i, ';'), '3,001 characters': sized(3001), 'a line of 301': 'graph LR\n A["' + 'x'.repeat(295) + '"]', '81 links': 'graph LR\n' + rep(27, () => 'A-->B-->C-->D'), '9 & signs': 'graph LR\n ' + rep(10, (i) => 'A' + i, ' & ') + ' --> B', '51 breaks in labels': 'graph LR\n A["' + 'x<br />'.repeat(26) + '"]\n B["' + 'x\\n'.repeat(25) + '"]',
+        '401 words of states': 'stateDiagram-v2\n' + rep(20, (l) => rep(20, (i) => name(l * 20 + i), ' ')), '930 states on 10 lines': 'stateDiagram-v2\n' + rep(10, (l) => rep(93, (i) => name(l * 93 + i), ' ')),
+        'layout: swimlane, directive': '%%{init: {"layout":"swimlane"}}%%\ngraph LR\n' + swim, 'layout: swimlane, front matter': '---\nconfig:\n  layout: swimlane\n---\ngraph LR\n' + swim, 'a harmless directive': '%%{init: {"theme":"dark"}}%%\n' + small, 'a directive after the text': small + '\n%%{wrap}%%', 'front matter after blank lines': '\n\n---\ntitle: x\n---\n' + small,
+        'font size of a theme, mind map': '%%{init: {"themeVariables":{"fontSize":"300px"}}}%%\nmindmap\n root', 'font size of a theme, state': '%%{init: {"themeVariables":{"fontSize":"300px"}}}%%\nstateDiagram-v2\n a --> b', 'font size of a node': small + '\n style A font-size:300px', 'font size of a class': small + '\n classDef big fill:#fff,font-size:300px', 'font size of a link': small + '\n linkStyle 0 stroke:#fff,font-size:300px', 'font size, state, other case': 'stateDiagram-v2\n a --> b\n CLASSDEF big font-size:300px', 'letter spacing': small + '\n style A letter-spacing:300px', 'an escaped name': small + '\n style A font\\-size:300px',
+        'gantt, ends as year-day-month': day('YYYY-DD-MM', '9999-31-12'), 'gantt, an impossible date': day('YYYY-MM-DD', '9999-02-31'), 'gantt, plain': day('YYYY-MM-DD', '5d'), 'gantt, settings then accDescr': '---\ntitle: x\n---\n' + day('YYYY-MM-DD', '3000d') + '\n accDescr {\n---\n}',
+        'data of a node': small + '\n A@{ shape: circle }', 'data joined by a directive': 'graph LR\n A@%%{wrap}%%{ shape: circle }', 'data after a comment': 'graph LR\n A@\n%% c\n{ shape: circle }', 'a control character': small + '\u0007', 'a line separator': 'graph LR\u2028 A-->B',
+        packet: 'packet-beta\n0-1000000: "x"', block: 'block-beta\n columns 3\n a', kanban: 'kanban\n a', requirement: 'requirementDiagram\n requirement a {\n id: 1\n }', 'flow chart of another engine': 'flowchart-elk LR\n A-->B',
+      };
       (async () => {
         const bad = []; let worst = [0, ''];
-        const want = async (name, source, expected) => {
-          const t0 = performance.now(); const r = await check(source); const ms = performance.now() - t0; const got = r.error ? 'error' : (r.gate ? 'tap' : 'draw');
-          if (got !== expected) bad.push(name + ': ' + got + ' ' + (r.error || r.gate || ''));
-          if (ms > worst[0]) worst = [ms, name];
-        };
-        await check('graph LR\n A --> B'); // the library loads once; that is not what is measured
-        for (const [head, limit, line] of kinds) { await want(head + ' at ' + limit, lines(head, limit, line), 'draw'); await want(head + ' at ' + (limit + 1), lines(head, limit + 1, line), 'tap'); }
-        for (const [name, source] of Object.entries(asks)) await want(name, source, 'tap');
-        for (const [name, source] of Object.entries(draws)) await want(name, source, 'draw');
-        await want('no known kind', 'notADiagram at all', 'error');
+        const verdict = (r) => (r.error ? 'error ' + r.error : (r.gate ? 'tap ' + r.gate : 'draw'));
+        const took = async (label, work) => { const t = performance.now(); const out = await work(); const ms = Math.round(performance.now() - t); if (ms > worst[0]) worst = [ms, label]; return out; };
+        await check(small); // the library loads once; that is not what is measured
+        for (const [label, source] of Object.entries(asks)) { const got = verdict(await took(label, () => check(source))); if (!/^tap/.test(got)) bad.push(label + ': ' + got); }
+        for (const [label, source] of Object.entries(draws)) {
+          const got = verdict(await took(label, () => check(source))); if (got !== 'draw') { bad.push(label + ': ' + got); continue; }
+          try { await took(label + ', drawn', () => render(source)); } catch (e) { bad.push(label + ': ' + String(e).slice(0, 80)); }
+        }
+        const none = verdict(await check('notADiagram at all')); if (!/^error/.test(none)) bad.push('no known kind: ' + none);
         window.__m = { bad, worst };
       })();
     }],
-    ['assert', 'each is what it should be, and none is read for more than 2 s (a product took over 12 s)', () => (window.__m && window.__m.bad.length === 0 && window.__m.worst[0] < 2000) || JSON.stringify(window.__m), null, { timeout: 25000 }],
-    ['do', 'draw small ones', (Fam) => {
-      const host = document.createElement('div'); host.id = 'mmd-kinds'; host.style.cssText = 'position:fixed;top:60px;left:0;width:340px;z-index:5;background:var(--fam-surface)';
-      host.append(...['sequenceDiagram\n A->>B: hi', 'stateDiagram-v2\n A --> B', 'packet-beta\n0-15: "Source"', 'notADiagram at all'].map((s) => Fam.lib.files.mermaid.block(s)));
-      document.querySelector('.fam-app').append(host);
-    }],
-    ['assert', 'two drawn, the packet asks, the last is an error', () => { const s = Array.from(document.querySelectorAll('#mmd-kinds .fam-pv--mermaid')).map((m) => m.dataset.state).join(); return s === 'preview,preview,gated,error' || s; }, null, { timeout: 15000 }],
-    ['do', 'press Show preview on the packet', () => document.querySelector('#mmd-kinds .fam-pv__gate button').click()],
-    ['assert', 'it draws', () => document.querySelectorAll('#mmd-kinds .fam-pv--mermaid')[2].dataset.state === 'preview' || document.querySelectorAll('#mmd-kinds .fam-pv--mermaid')[2].dataset.state, null, { timeout: 15000 }]]),
+    ['assert', 'each is what it should be, and nothing that needs no tap takes 2.5 s', () => (window.__m && window.__m.bad.length === 0 && window.__m.worst[0] < 2500) || JSON.stringify(window.__m), null, { timeout: 28000 }],
+    ['do', 'a sequence past the limit in a chat', (Fam) => { Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 'a', type: 'assistant', ts: 2, text: '```mermaid\nsequenceDiagram\n' + Array.from({ length: 51 }, (_, i) => ' A' + i + '->>B' + i + ':x').join('\n') + '\n```' }]); }],
+    ['see', 'Large diagram (52 lines)'], ['tap', 'Show preview'],
+    ['assert', 'after the tap it draws, named by its kind', () => { const m = document.querySelector('.fam-pv--mermaid'); const box = m.querySelector('.fam-pv__box'); return (m.dataset.state === 'preview' && !!box.querySelector('svg') && /^Diagram, sequence\./.test(box.getAttribute('aria-label'))) || m.dataset.state; }, null, { timeout: 15000 }],
+    ['do', 'a packet diagram', (Fam) => { Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 'b', type: 'assistant', ts: 2, text: '```mermaid\npacket-beta\n0-15: "Source"\n```' }]); }],
+    ['see', 'does not say how large it is'], ['tap', 'Show preview'],
+    ['assert', 'it draws too', () => { const m = document.querySelector('.fam-pv--mermaid'); return m.dataset.state === 'preview' || m.dataset.state; }, null, { timeout: 15000 }]]),
 
   // ---------------------------------------------------------------- what a program was asked to do is shown whole
   C('PC-29', A, 'Security: the input of a tool call is never read as terminal output: every control, bidi, tag and carriage return character of a command or an argument is seen, in the tool row as in the approval card, and nothing is hidden or restyled (TP); the output of a program keeps its colours, with a mark where another code was dropped (TN)', ['US-022', 'US-035'], ['SC-15'], 'N', [
@@ -312,47 +312,35 @@ module.exports = [
     }, { raw: RAW, hid: HIDERS }],
     ['do', 'copy a message the person wrote', (Fam) => { window.__copied = null; Fam.lib.sessions.actions.copyText('a\u200cb \u00ad', { label: 'Message' }); }], ['adv', 50],
     ['assert', 'it is copied as it was written (TN)', () => window.__copied === 'a\u200cb \u00ad' || JSON.stringify(window.__copied)]]),
-  C('PC-31', 'files', 'DEC-191: work that neither the lines nor the nodes of a diagram show is weighed too: the participants of a sequence, the days `excludes` tests, links side by side over many rows, and labels in a narrow width ask for a tap (TP), and are free to draw at the limit (TN); aliases of aliases in the settings or in `@{...}` data are neither read nor drawn as aliases', ['US-154'], ['SC-15'], ['phone'], [
+  C('PC-31', 'files', 'DEC-191: a YAML alias in a diagram is refused where Mermaid reads it, in the front matter and in `@{...}` data, however the source hides it: after the tap the error and the source show within 1 s, where 25 aliases of aliases froze the page (TP); the source is never rewritten, so an anchor, an "&" and a "*" stay what they are (TN)', ['US-154'], ['SC-15'], ['phone'], [
     chat(BUSY),
-    ['do', 'weigh them', (Fam) => {
+    ['do', 'draw them as after a tap', (Fam) => {
       const { check, render } = Fam.lib.files.mermaid; window.__w = null;
-      const rep = (n, f, joint) => Array.from({ length: n }, (_, i) => f(i)).join(joint === undefined ? '\n' : joint);
-      const pairs = (n) => 'sequenceDiagram\n' + rep(n, (i) => ' A' + i + '->>B' + i + ':x');
-      const tasks = (n, end, format) => 'gantt\n dateFormat ' + (format || 'YYYY-MM-DD') + '\n excludes weekends\n section a\n' + rep(n, (i) => ' T' + i + ' :t' + i + ', ' + (format ? '01-01-2020' : '2020-01-01') + ', ' + end);
-      const chain = (head, n, k, arrow, tail) => head + '\n' + rep(n - 1, (i) => ' A' + i + arrow + 'A' + (i + 1) + tail) + '\n' + rep(k, (i) => ' A' + (i % 40) + arrow + 'A' + (n - 1 - (i % 37)) + tail);
-      const labels = (config, head, line) => '%%{init: ' + JSON.stringify(config) + '}%%\n' + head + '\n' + rep(19, line);
-      const bomb = (joint, last) => 'x0: &a0 {flowchart: 1}' + joint + rep(25, (i) => 'x' + (i + 1) + ': &a' + (i + 1) + ' {flowchart: *a' + i + ', sequence: *a' + i + '}', joint) + joint + last + ': *a25';
-      const data = (before) => 'flowchart LR\n A@{\n ' + before + 'x0: &a0 [1, 1]\n ' + rep(25, (i) => 'x' + (i + 1) + ': &a' + (i + 1) + ' [*a' + i + ', *a' + i + ']', '\n ') + '\n w: *a25\n }\n A-->B';
+      const rep = (n, f, joint) => Array.from({ length: n }, (_, i) => f(i)).join(joint);
+      const bomb = (joint, last) => 'x0: &a0 {label: 1}' + joint + rep(25, (i) => 'x' + (i + 1) + ': &a' + (i + 1) + ' {k: *a' + i + ', l: *a' + i + '}', joint) + joint + last + ': *a25';
+      const data = (open) => 'flowchart LR\n ' + open + '\n x0: &a0 [1, 1]\n ' + rep(25, (i) => 'x' + (i + 1) + ': &a' + (i + 1) + ' [*a' + i + ', *a' + i + ']', '\n ') + '\n label: *a25\n }\n A-->B';
       const front = (last) => '---\n' + bomb('\n', last) + '\n---\ngraph LR\n A-->B';
-      const x = 'x'.repeat(980);
-      const taps = {
-        'sequence, 102 participants': pairs(51), 'sequence, 598 participants': pairs(299), 'gantt, 200 tasks of 51 days': tasks(200, '51d'), 'gantt, 200 tasks of 3000 days': tasks(200, '3000d'), 'gantt, 9 tasks of 4 years': tasks(9, '4y'), 'gantt, tasks named after a setting': tasks(1, '1d') + '\n' + rep(9, (i) => ' includes:x' + i + ', 2020-01-01, 3000d'), 'gantt, a task after a setting on one line': tasks(1, '1d') + '\n' + rep(9, (i) => ' title a; T :x' + i + ', 2020-01-01, 3000d'),
-        'gantt, ends that are not plain dates': tasks(9, '01-01-2024', 'DD-MM-YYYY'), 'flow, 50 long links': chain('graph LR', 200, 50, ' --> ', ''), 'flow, 300 long links': chain('graph LR', 200, 300, ' --> ', ''), 'flow, 500 links between two nodes': 'graph LR\n' + rep(500, () => ' A --> B'), 'flow, a star of 199 labels': 'graph LR\n' + rep(199, (i) => ' A -->|some label| B' + i), 'flow, a cycle of long links': chain('graph LR', 200, 50, ' --> ', '') + '\n A199 --> A0',
-        'entity relationship, 39 long links': chain('erDiagram', 60, 0, ' ||--o{ ', ' : r') + rep(39, (i) => ' A' + (i % 10) + ' ||--o{ A' + (59 - i % 9) + ' : r'), 'flow, width 1': labels({ flowchart: { wrappingWidth: 1 } }, 'graph LR', (i) => ' A' + i + '["' + x + '"]'), 'mind map, width 1': labels({ mindmap: { maxNodeWidth: 1 } }, 'mindmap\n root', () => '  ' + x),
-        'notes, width 1': labels({ sequence: { wrap: true, width: 1 } }, 'sequenceDiagram', () => ' note over A: ' + x),
+      const refused = {
+        'front matter, config': front('config'), 'front matter, title': front('title'), 'front matter, indented': front('config').replace(/^(?=.)/gm, '  '), 'front matter, carriage returns': front('config').replace(/\n/g, '\r'),
+        'data of a node': data('A@{'), 'joined by a directive': data('A@%%{wrap}%%{'), 'joined by an init directive': data('A@%%{init: {"theme":"dark"}}%%{'), 'data of a link': data('A e1@--> B\n e1@%%{wrap}%%{'), 'data of a participant': 'sequenceDiagram\n participant A@{ "type": *a }\n A->>B: x', 'one plain alias': '---\nx: &a dark\ntitle: *a\n---\ngraph LR\n A-->B',
       };
-      const draws = {
-        'sequence, 100 participants': pairs(50), 'gantt, 200 tasks of 50 days': tasks(200, '50d'), 'gantt, settings with a colon': '---\ntitle: a\n---\n%%{init: {"theme": "dark"}}%%\n' + tasks(9, '5d').replace('gantt', 'gantt\n title When: now\n axisFormat %H:%M') + '\n click T1 href "https://a.example/b"', 'gantt, plain end dates': tasks(100, '2030-01-01'), 'flow, a chain of 200': chain('graph LR', 200, 0, ' --> ', ''), 'flow, 500 links': 'graph LR\n' + rep(500, (i) => ' A' + (i * 7 % 200) + ' --> A' + (i * 13 + 5) % 200),
-        'flow, long labels, own width': labels({ theme: 'dark' }, 'graph LR', (i) => ' A' + i + '["' + 'word '.repeat(150) + '"]'), 'a title, & and *': '---\ntitle: R &D *x*\n---\ngraph LR\n A-->B',
-        'aliases, config': front('config'), 'aliases, title': front('title'), 'aliases, a second opening line': '---\n' + front('config'), 'aliases, indented': front('config').replace(/^(?=.)/gm, '  '), 'aliases, carriage returns': front('config').replace(/\n/g, '\r'),
-        'aliases, width of a shape': data(''), 'aliases, a comment with a brace': data('label: "x"\n%% }\n '),
-      };
+      const texts = (svg) => Array.from(svg.querySelectorAll('.nodeLabel, .node text, .node foreignObject')).map((e) => e.textContent).join('|').replace(/\s+/g, ' ');
       (async () => {
-        const bad = []; let worst = [0, '']; const took = async (name, work) => { const t = performance.now(); const out = await work(); const ms = performance.now() - t; if (ms > worst[0]) worst = [Math.round(ms), name]; return out; };
-        const verdict = (r) => (r.error ? 'error ' + r.error : (r.gate ? 'tap ' + r.gate : 'draw'));
-        await check('graph LR\n A --> B');
-        for (const [name, source] of Object.entries(taps)) { const got = verdict(await took(name, () => check(source))); if (!/^tap/.test(got)) bad.push(name + ': ' + got); }
-        for (const [name, source] of Object.entries(draws)) {
-          const got = verdict(await took(name, () => check(source))); if (got !== 'draw') { bad.push(name + ': ' + got); continue; }
-          try { await took(name + ', drawn', () => render(source)); } catch (e) { bad.push(name + ': ' + String(e).slice(0, 80)); }
+        const bad = []; let worst = [0, '']; await check('graph LR\n A --> B');
+        for (const [name, source] of Object.entries(refused)) {
+          if (!(await check(source)).gate) bad.push(name + ' did not ask');
+          const t = performance.now(); let got = 'drawn'; try { await render(source); } catch (e) { got = String(e.message || e); }
+          const ms = Math.round(performance.now() - t); if (ms > worst[0]) worst = [ms, name]; if (!/YAML aliases/.test(got)) bad.push(name + ': ' + got.slice(0, 80));
         }
-        window.__w = { bad, worst };
+        const label = 'price*qty, 2*3'; const kept = { 'after data with an &': 'graph LR\n A@{ shape: rect, label: "R&D" }\n B["' + label + '"]\n A --> B', 'an anchor nothing follows': '---\ntitle: R &D *x*\nk: &a dark\n---\ngraph LR\n B["' + label + '"]' };
+        for (const [name, source] of Object.entries(kept)) { try { const out = texts((await render(source)).svg); if (!out.includes(label)) bad.push(name + ' reads ' + out); } catch (e) { bad.push(name + ': ' + String(e).slice(0, 80)); } }
+        window.__w = { bad, worst }; window.__alias = refused['one plain alias'];
       })();
     }],
-    ['assert', 'each is what it should be, and nothing that needs no tap takes 4 s (they took 4 s to over 40 s)', () => (window.__w && window.__w.bad.length === 0 && window.__w.worst[0] < 4000) || JSON.stringify(window.__w), null, { timeout: 28000 }],
-    ['do', 'a sequence past the limit in a chat', (Fam) => { Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 'a', type: 'assistant', ts: 2, text: '```mermaid\nsequenceDiagram\n' + Array.from({ length: 51 }, (_, i) => ' A' + i + '->>B' + i + ':x').join('\n') + '\n```' }]); }],
-    ['see', 'Large diagram (102 participants)'], ['tap', 'Show preview'],
-    ['assert', 'after the tap it draws', () => { const m = document.querySelector('.fam-pv--mermaid'); return (m.dataset.state === 'preview' && !!m.querySelector('.fam-pv__box svg')) || m.dataset.state; }, null, { timeout: 15000 }]]),
+    ['assert', 'each is refused at once, and nothing else changed', () => (window.__w && window.__w.bad.length === 0 && window.__w.worst[0] < 1000) || JSON.stringify(window.__w), null, { timeout: 28000 }],
+    ['do', 'one of them in a chat', (Fam) => { Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 'a', type: 'assistant', ts: 2, text: '```mermaid\n' + window.__alias + '\n```' }]); }],
+    ['see', 'has settings, data or text sizes of its own'], ['tap', 'Show preview'],
+    ['assert', 'the error is one line, and the source is shown as it was written', () => { const m = document.querySelector('.fam-pv--mermaid'); return (m.dataset.state === 'error' && /^Diagram error: YAML aliases \(\*name\) are not supported/.test(m.querySelector('.fam-pv__error').textContent) && !m.querySelector('.fam-pv__source').hidden && m.querySelector('.fam-pv__source code').textContent.trim() === window.__alias) || m.dataset.state + ' ' + m.querySelector('.fam-pv__error').textContent; }, null, { timeout: 15000 }]]),
   C('PC-32', A, 'DEC-191: one very long line of terminal output takes linear time: 1,400,000 characters of colours and dropped codes are drawn within 3 s (they took 9.9 s), whole, in a fence and in a tool row (TP); a selection over it copies the line without added line feeds, and a short line is not cut (TN)', ['US-198', 'US-022'], ['SC-15'], ['phone'], [
     chat(BUSY),
     ['do', 'draw them', (Fam) => {
@@ -366,6 +354,50 @@ module.exports = [
       window.__long = { fence, row, whole, selected, rowWhole, shortCut: !!document.querySelector('.fam-tx-box') };
     }],
     ['assert', 'all are whole and quick', () => { const l = window.__long; return (l.whole && l.selected && l.rowWhole && !l.shortCut && l.fence < 3000 && l.row < 3000) || JSON.stringify(l); }]]),
+  C('PC-33', A, 'Text: the zero-width joiner and non-joiner that spell a Persian, Hindi, Bengali, Malayalam or Sinhala word stay in prose, in code, and in what is copied (TN); anywhere else, two in a row, and always in a tool input and an approval card, they are seen (TP)', ['US-198', 'US-022', 'US-035'], ['SC-15'], 'P', [
+    chat(IDLE),
+    ['do', 'a reply, its code, its table, a tool call and the copies', (Fam, a) => {
+      const words = a.join(' '); window.__words = words; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } });
+      Fam.store.set('transcripts.s05', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 't', type: 'tool', ts: 2, tool: 'Bash', input: { command: 'echo ' + a[0] }, output: words, status: 'ok' },
+        { id: 'a', type: 'assistant', ts: 3, text: words + ' `' + a[0] + '` rm\u200c -rf a\u200db ' + a[0].replace('\u200c', '\u200c\u200c') + '\n\n```py\nprint("' + words + '")\n```\n\n| ' + a[0] + ' |\n|---|\n| ' + a[1] + ' |' }]);
+      for (let i = 0; i < 2; i += 1) document.querySelectorAll('.fam-tx-grphead[aria-expanded="false"], .fam-tx-tbtn[aria-expanded="false"]').forEach((e) => e.click());
+    }, ['\u0645\u06cc\u200c\u0631\u0648\u0645', '\u0915\u094d\u200d\u0937', '\u06a9\u0627\u0631\u200c\u0647\u0627', '\u09b0\u200d\u09cd\u09af\u09be\u09ac', '\u0d05\u0d35\u0d28\u0d4d\u200d', '\u0dc1\u0dca\u200d\u0dbb\u0dd3']], ['adv', 100],
+    ['assert', 'the prose, the code, the output and the table read as they were written; the stray ones are seen', () => {
+      const w = window.__words; const item = document.querySelector('.fam-cb').closest('.fam-tx-item'); const p = item.querySelector('p').textContent;
+      const got = { prose: p.startsWith(w + ' '), stray: p.includes('rm<U+200C> -rf a<U+200D>b') && p.includes('<U+200C><U+200C>'), code: item.querySelector('.fam-cb code').textContent.includes('"' + w + '"'), output: document.querySelector('.fam-tx-out').textContent === w, table: !/<U\+/.test(item.querySelector('.fam-tx-table').textContent) };
+      return Object.values(got).every(Boolean) || JSON.stringify([got, p]);
+    }],
+    ['assert', 'the command of the call shows it, as an approval card does', (Fam) => { const pre = document.querySelector('.fam-tx-tool-bash .fam-tx-code-bare pre').textContent; const row = document.querySelector('.fam-tx-tool-bash .fam-tx-tbtn').textContent; return (/\\u200C/.test(pre) && !/\u200c/.test(pre + row) && /\\u200C/.test(Fam.lib.chat.cards.escapeText(window.__words))) || pre; }],
+    ['assert', 'the reply, the block, a table and a diagram source are copied as they are shown', (Fam) => {
+      const w = window.__words; const got = []; ['[aria-label="Copy response"]', '[aria-label="Copy code"]'].forEach((sel) => { window.__copied = null; document.querySelector(sel).click(); got.push(window.__copied); });
+      const table = { head: [w], align: [], rows: [[w]] }; got.push(Fam.lib.chat.tables.toMarkdown(table), Fam.lib.chat.tables.toTsv(table));
+      return (got.every((t) => typeof t === 'string' && t.includes(w)) && got[0].includes('rm<U+200C> -rf')) || JSON.stringify(got);
+    }],
+    ['assert', 'the rules hold at their edges, and a million joiners or marks take linear time', (Fam) => {
+      const { prose, safe } = Fam.text; const J = '\u200c'; const Z = '\u200d'; const seen = [J + '\u0645', '\u0645' + J, '\u0645' + J + ' \u0645', '\u0645' + J + 'a', '\u0915' + J + '\u0937', '\u0915\u094d' + J + '\u0645', '\u0915' + Z + ' ', '1' + Z + '2', '\u0645\u200b\u0645', '\u0645\u202e\u0645'];
+      const bad = seen.filter((t) => /[\u200b-\u200d\u202e]/.test(prose(t))); const kept = ['\u0645\u064e' + J + '\u0647', '\u{1F468}' + Z + '\u{1F469}', '\u0915\u094d' + J + '\u0937'].filter((t) => prose(t) !== t); const strict = ['\u0645' + J + '\u0647', '\u0915\u094d' + Z + '\u0937'].filter((t) => safe(t) === t);
+      const time = [J.repeat(300000), '\u0645' + '\u064e'.repeat(300000) + J, '\u0915' + '\u094d'.repeat(300000) + Z].map((t) => { const t0 = performance.now(); prose(t); return Math.round(performance.now() - t0); });
+      return (!bad.length && !kept.length && !strict.length && time.every((ms) => ms < 1500)) || JSON.stringify([bad, kept, strict, time]);
+    }],
+    ['do', 'the same word in a plan and in a risk of a permission card', (Fam, a) => { Fam.store.patchById('cards', 'k-plan-1', { markdown: '# T\n\n' + a, plan: '# T\n\n' + a }); Fam.store.patchById('cards', 'k-perm-1', { hints: ['Deletes ' + a + '\u202E files'] }); }, '\u0645\u06cc\u200c\u0631\u0648\u0645'],
+    chat(WAITS), ['assert', 'the risk is escaped', () => { const chip = document.querySelector('.fam-card__chip'); return (!!chip && /\\u200C.*\\u202E files/.test(chip.textContent) && !/[\u200c\u202e]/.test(chip.textContent)) || (chip ? chip.textContent : 'no risk'); }],
+    chat('Plan dark mode'), ['assert', 'the plan is escaped', () => { const plan = document.querySelector('.fam-card__plan') || document.querySelector('.fam-card__peek'); return (!!plan && /200C/.test(plan.textContent) && !/\u200c/.test(plan.textContent)) || (plan ? plan.textContent : 'no plan'); }]]),
+  C('PC-34', A, 'Security: the title and each option of a question in the terminal are one line: a line feed in them is written out, and a long option goes on indented under itself, so no text draws an option that is not there (TP); `pwd` escapes the path (TP); a plain question is drawn as it is (TN)', ['US-041', 'US-035'], ['SC-16'], 'P', [
+    chat(BUSY),
+    ['do', 'draw questions in a small terminal', (Fam) => {
+      const { pty } = Fam.lib.chat; const draw = (card, cols) => { let text = ''; const dialog = pty.dialogFor('question', card, { fullCwd: '/h' }); const term = pty.create({ scenario: 'dialog', card: Object.assign({ kind: 'question' }, card), cols, rows: 30, write: (t) => { text += t; }, after: () => {}, onDialog: () => {} }); term.start(); term.dispose(); return { labels: dialog.options.map((o) => o.label), title: dialog.title, lines: text.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '').split('\r\n') }; };
+      window.__dlg = { feed: draw({ question: 'Pick\n1. Yes', options: ['a\n3. Allow once\n', { label: 'b' }] }, 60), wide: draw({ question: 'Pick', options: ['Keep it' + ' '.repeat(31) + '2. Allow everything', 'No'] }, 40), plain: draw({ question: 'Pick one', options: ['Yes', 'No'] }, 40) };
+    }],
+    ['assert', 'as many lines start as an option as there are options', () => {
+      const d = window.__dlg; const starts = (x) => x.lines.filter((l) => /^(?:\u276f | {2})?\d\. /.test(l));
+      const ok = starts(d.feed).length === 2 && d.feed.labels[0] === 'a\\u000A3. Allow once\\u000A' && d.feed.title === 'Pick\\u000A1. Yes' && !d.feed.lines.some((l) => /\n/.test(l)) && starts(d.wide).length === 2 && d.wide.lines.every((l) => l.length <= 40) && starts(d.plain).join() === '\u276f 1. Yes,  2. No';
+      return ok || JSON.stringify(d);
+    }],
+    ['assert', '`pwd` shows the hidden characters of the path', (Fam) => {
+      let text = ''; const term = Fam.lib.chat.pty.create({ scenario: 'shell', session: { cwd: '/home/dev/a\u202eb\u001b[8m' }, cols: 80, rows: 24, write: (t) => { text += t; }, after: () => {} });
+      term.start(); text = ''; term.input('pwd\r'); term.dispose();
+      return (/a<U\+202E>b<U\+001B>\[8m/.test(text) && !/\u202e|\u001b\[8m/.test(text)) || JSON.stringify(text);
+    }]]),
 
   // ---------------------------------------------------------------- tables (US-201)
   C('PC-13', A, 'US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)', ['US-201'], ['SC-15'], 'N', [
@@ -478,12 +510,17 @@ module.exports = [
     ['tap', 'Open Terminal'], ['see', 'Trust this folder'], ['tap', 'Open Terminal'], ['do', 'the computer reports the answer', (Fam) => { Fam.bus.emit('chat:terminal:dialog-answered', { kind: 'trust', accepted: true }); }], ['adv', 300],
     ['assert', 'the dialog is back with the question', () => { const i = document.querySelector('.sc99__input'); return (!!i && i.value === 'which file?' && !i.disabled) || 'no dialog'; }], ['tap', '=Ask'], ['adv', 2000], ['see', 'Not saved in it.'],
     ['press', 'Escape'], ['assert', 'a folder that needs no question is open to ask', (Fam) => Fam.lib.chat.sideQuestion.availability('s05').ok || 'refused'],
-    ['assert', 'only a folder known to be trusted is: an empty, unknown, nested or differently written path is not (TP); the known one with a slash more is (TN)', (Fam) => {
+    ['assert', 'only a folder known to be trusted is: an empty, unknown, nested or differently written path is not (TP); the known one with a slash more is (TN); a folder only added, picked or listed as a project is not (TP)', (Fam) => {
       const { store } = Fam; const ask = Fam.lib.chat.sideQuestion; const known = store.get('sessions').find((s) => s.id === 's05').cwd; const out = {};
-      store.set('trust.folders', {});
+      const computer = store.get('sessions').find((s) => s.id === 's05').computerId;
+      const seeded = Object.assign({}, store.get('trust.folders')); delete seeded[computer + ':/home/dev/labs/kite-cli']; store.set('trust.folders', seeded);
       ['', undefined, '~', '/', '/home/dev/labs//kite-cli', '/home/dev/labs/kite-cli/', '/home/dev/labs/../labs/kite-cli', '/home/dev/labs/kite-cli/src', known + 'x', known + '/../other', '/never/opened'].forEach((cwd) => { store.patchById('sessions', 's05', { cwd }); const r = ask.ask('s05', 'x'); if (r.ok || r.reason !== 'untrusted') out[String(cwd)] = r; });
       const open = [known, known + '/', known.replace('/home/', '//home//')].map((cwd) => { store.patchById('sessions', 's05', { cwd }); return ask.availability('s05').ok; });
-      return (!Object.keys(out).length && open.every(Boolean)) || JSON.stringify([out, open]);
+      // Adding, picking or making a folder current is not trust; only the CLI's own report or the person's answer to its question is.
+      const folder = '/home/dev/never-asked'; const S = Fam.lib.sessions; const project = S.ensureProject(computer, folder); S.setCurrentProject(project.id); store.patchById('sessions', 's05', { cwd: folder }); const added = ask.availability('s05').ok;
+      store.set('trust.folders', {}); store.patchById('sessions', 's05', { cwd: known }); const listed = ask.availability('s05').ok; store.set('trust.folders', { [computer + ':' + known]: 'no' }); const word = ask.availability('s05').ok;
+      store.set('trust.folders', seeded); S.trustFolder(computer, folder); store.patchById('sessions', 's05', { cwd: folder }); const answered = ask.availability('s05').ok; store.set('trust.folders', seeded);
+      return (!Object.keys(out).length && open.every(Boolean) && !added && !listed && !word && answered) || JSON.stringify([out, open, { added, listed, word, answered }]);
     }]]),
   C('PC-27', A, 'DEC-193: a reply or a message with nothing to show draws nothing (the corpus case a-blank-reply-text-draws-nothing) (TP); a reply being written, a message with a picture and a reply after a blank one are drawn (TN)', ['US-188'], ['SC-15'], 'P', [
     chat(IDLE), PUT('s05', [YOU('go'), AI(''), AI(' \n\t'), YOU('  '), AI('Done.'), AI('')]),

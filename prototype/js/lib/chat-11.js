@@ -150,7 +150,7 @@
     const body = h('div', { class: 'chat11-rewind' });
     const handle = Fam.ui.dialog({ title: REWIND.title, body, dismissible: true });
     const line = (text, attrs) => h('p', Object.assign({ class: 'chat11-rewind__note' }, attrs), text);
-    const quote = () => h('blockquote', { class: 'chat11-rewind__quote' }, Fam.text.safe(facts.text));
+    const quote = () => h('blockquote', { class: 'chat11-rewind__quote' }, Fam.text.prose(facts.text));
     const buttons = (...nodes) => h('div', { class: 'chat11-rewind__buttons' }, nodes);
 
     function refused(reason) {

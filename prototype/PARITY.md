@@ -411,7 +411,7 @@ bundled unchanged (NOTICE.md 7). Checks `RD-01..RD-19` in `tools/acceptance/chec
 |---|---|---|---|
 | P-165 | Code box: language or file name, Copy, Wrap, Open in editor; every line shown; colours without a size limit, in pieces; paths and web addresses are links | The same; header stays in view; Open is the phone's code viewer | SPEC SC-15, SC-103, US-198, DEC-169, DEC-191 |
 | P-166 | Inline code own colour, never bold; a path is a link only when the host finds it; web links with their real target | The same; a tap checks again; web links open the "Open in browser?" dialog with the real host; long press: Open, Copy, Show in folder | US-199, DEC-168 |
-| P-167 | Mermaid 12.4.1, draw.io, Excalidraw, SVG, CSV and TSV in one Source / Preview box; no size limit; no PDF, Office or HTML | The same, no size limit; a very large Mermaid diagram asks for a tap first (D-50, US-154) | US-201, US-202, DEC-170, DEC-171 |
+| P-167 | Mermaid 12.4.1, draw.io, Excalidraw, SVG, CSV and TSV in one Source / Preview box; no size limit; no PDF, Office or HTML | The same, no size limit; a Mermaid diagram that is not small and plain asks for a tap first, by the same rule (US-154) | US-201, US-202, DEC-170, DEC-171 |
 | P-168 | Math by Temml, ANSI colours, GitHub alerts | The same; ANSI bold shows as the bright colour (code is never bold) | US-203, US-204, DEC-172 |
 | P-169 | Tables wrap; headers centred; numbers right, short values centred, text left; a written alignment wins | The same (the same vendored rule); Copy as Markdown and TSV stay | US-201, DEC-191 |
 | P-170 | `>` lines in a sent message are quotes; quoting leaves no blank line | The same | US-204 |
@@ -531,7 +531,7 @@ F-114..F-116, F-119, F-130, F-150, F-151). Checks: `BC-*` in `tools/acceptance/c
 ## 21. Parity batch C (2026-12-24): visual walk, slash commands, limits, rewind
 
 Reference: familiar-vscode `release/2.0.0` at `6e048b3` (F-122, F-128, F-135, F-146, F-148; the slash commands, rewind, context pie, highlighting and Mermaid
-entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-32` in
+entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-34` in
 `tools/acceptance/checks/parity-c.js`.
 
 | Id | familiar-vscode | Mobile | Where |
@@ -550,7 +550,7 @@ entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 r
 
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|
-| D-50 | Every Mermaid diagram draws by itself | A large one (200 nodes or 500 links; 300 or 100 parts of another kind), one of unknown size and one that was slow before ask for a tap; none is refused | A phone: 200 nodes take 2.5 to 4.8 s at a CPU slowed 4 times; on a desktop 300 lines of a state diagram take 6.7 s and 3,000 links 88 s; a drawing cannot be interrupted |
+| D-50 | A small, plain diagram draws by itself (50 lines, 3,000 characters, no settings or data; not a gantt, packet or block); every other one waits for a click | The same rule and limits, and three more that ask: a text size in a style, more than 50 line breaks in labels or 400 words of a state or entity chart, and any kind that was not measured | A state chart of 930 names on 10 lines passes the shared rule and takes 3.1 s on a desktop; a phone is slower |
 | D-51 | The hooks view names events and matchers, never what a hook runs | The phone's sheet shows the command of a project hook and only the program of a user hook | US-143.1, DEC-128 |
 | D-52 | **Close screen** for a CLI screen left open in the terminal | Open Terminal only | P-157: the app sends no key to a page it does not recognise (US-192) |
 | D-53 | The group of waiting calls stands alone; the card docks above the message box | The card with the whole command stands right under the group | Cards are inline on the phone (US-034) |
