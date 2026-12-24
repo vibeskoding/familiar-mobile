@@ -71,4 +71,9 @@ enum class UiAction {
     BypassPermissions,
     BackgroundConnection,
     Diagnostics,
+    Paste,
+    PageUp,
+    PageDown,
+    LargerText,
+    SmallerText,
 }

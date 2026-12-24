@@ -25,6 +25,7 @@ Every record carries an absolute date and who decided. Records written by the bu
 | [dep-kotlinx-serialization-json](dep-kotlinx-serialization-json.md) | JSON tree reader for host output (`parseAgents`) |
 | [dep-sqldelight](dep-sqldelight.md) | Local store library: SQLDelight vs Room KMP |
 | [dep-m0-m3-batch](dep-m0-m3-batch.md) | Terminal, Markdown, code colours, lifecycle, WorkManager and JVM screen tests for the parallel build |
+| [dep-sshj](dep-sshj.md) | SSH client library: sshj vs ConnectBot sshlib vs JSch (SPK-03, desk part) |
 
 ## Test infrastructure (E-02)
 

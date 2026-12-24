@@ -20,6 +20,7 @@ class TerminalWiring(val services: AppServices) {
     val feature: Feature = PendingFeature(
         setOf(
             Destination.Terminal::class,
+            Destination.AgentTerminal::class,
         ),
     )
 }

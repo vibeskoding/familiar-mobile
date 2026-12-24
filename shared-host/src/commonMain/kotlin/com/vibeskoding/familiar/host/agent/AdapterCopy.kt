@@ -7,4 +7,7 @@ package com.vibeskoding.familiar.host.agent
 public interface AdapterCopy {
     /** Plain-text label such as "Works with <agent>". */
     public val worksWithLabel: String
+
+    /** The command the agent installs on the computer, as the user types it. */
+    public val commandName: String
 }

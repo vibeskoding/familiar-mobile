@@ -1,0 +1,106 @@
+package com.vibeskoding.familiar.app.shell
+
+import com.vibeskoding.familiar.app.feature.Destination
+import com.vibeskoding.familiar.core.layout.OpenPanes
+import com.vibeskoding.familiar.core.layout.SupportKind
+import com.vibeskoding.familiar.core.session.SessionRef
+
+/** One visit of a [place]. The [id] names its state (view models, scroll, text) for as long as it is in the stack. */
+internal data class Entry(val id: Long, val place: Destination)
+
+/**
+ * The places the person went through, newest last; the session list is the first and is never removed. Immutable: every
+ * move gives a new stack. The last two entries decide what the panes show, so one stack serves every window width.
+ */
+internal data class PlaceStack(
+    val entries: List<Entry> = listOf(Entry(0, Destination.Sessions)),
+    private val nextId: Long = 1,
+) {
+    val home: Entry get() = entries.first()
+
+    val current: Entry get() = entries.last()
+
+    val canGoBack: Boolean get() = entries.size > 1
+
+    /** The support pane: a tool of the session whose chat is below it in the stack. */
+    val support: Entry? get() = current.takeIf { kindOf(it.place) != null && chatBelow() != null }
+
+    /** The main pane; null while only the list is open. */
+    val main: Entry? get() = if (support != null) chatBelow() else current.takeIf { canGoBack }
+
+    val open: OpenPanes
+        get() = if (main == null) OpenPanes.ListOnly else OpenPanes.Main(support?.let { kindOf(it.place) })
+
+    /** Goes to [place]; staying where one is adds nothing. */
+    fun open(place: Destination): PlaceStack =
+        if (place == current.place) this else copy(entries = entries + Entry(nextId, place), nextId = nextId + 1)
+
+    /** Goes to [place] from the list: what was open before is closed, so Back leads to the list. */
+    fun openFromHome(place: Destination): PlaceStack {
+        val kept = main?.takeIf { it.place == place }
+        return copy(entries = listOfNotNull(home, kept)).open(place)
+    }
+
+    /**
+     * Opens a tool of the chat in the support pane, in place of the tool that is there. Opening the tool that is there
+     * closes it, also when a file was opened from it, so one button of the chat's bar does both.
+     */
+    fun openTool(place: Destination): PlaceStack {
+        val chat = chatBelow() ?: return open(place)
+        val at = entries.indexOf(chat) + 1
+        val closed = copy(entries = entries.take(at))
+        return when {
+            place is Destination.FileView && place == current.place -> this
+            place !is Destination.FileView && place == entries.getOrNull(at)?.place -> closed
+            else -> closed.open(place)
+        }
+    }
+
+    fun back(): PlaceStack = if (canGoBack) copy(entries = entries.dropLast(1)) else this
+
+    /** The chat that the newest entries belong to: only tools of the same session lie above it. O(depth). */
+    private fun chatBelow(): Entry? {
+        val session = sessionOf(current.place) ?: return null
+        val below = entries.lastOrNull { kindOf(it.place) == null }
+        return below?.takeIf { it.place == Destination.Chat(session) }
+    }
+
+    companion object {
+        /** Which support pane shows [place], or null when it is a screen of its own. */
+        fun kindOf(place: Destination): SupportKind? = when (place) {
+            is Destination.Terminal -> SupportKind.Terminal
+
+            is Destination.Files, is Destination.FileView, is Destination.Changes -> SupportKind.Files
+
+            is Destination.Chat, is Destination.Agents, is Destination.Decision, is Destination.ComputerDetails,
+            is Destination.AgentTerminal,
+            Destination.Sessions, Destination.Search, Destination.NewSession, Destination.ApprovalHistory,
+            Destination.Computers, Destination.AddComputer, Destination.Settings, Destination.About,
+            -> null
+        }
+
+        /** The stack of [entries] from a saved state; it always starts with the list. */
+        fun of(entries: List<Entry>): PlaceStack {
+            val opened = entries.filter { it.place != Destination.Sessions }.distinctBy { it.id }
+            return PlaceStack(PlaceStack().entries + opened, nextId = (opened.maxOfOrNull { it.id } ?: 0) + 1)
+        }
+
+        private fun sessionOf(place: Destination): SessionRef? = when (place) {
+            is Destination.Chat -> place.session
+
+            is Destination.Terminal -> place.session
+
+            is Destination.Files -> place.session
+
+            is Destination.FileView -> place.session
+
+            is Destination.Changes -> place.session
+
+            is Destination.Agents, is Destination.Decision, is Destination.ComputerDetails,
+            is Destination.AgentTerminal,
+            Destination.Sessions, Destination.Search, Destination.NewSession, Destination.ApprovalHistory,
+            Destination.Computers, Destination.AddComputer, Destination.Settings, Destination.About,
+            -> null
+        }
+    }
+}

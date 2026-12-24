@@ -1,2 +1,17 @@
 # R8 keep rules for the release build (AGP 9.3+ keepRules source set). The manifest entry points are kept by R8 itself;
 # add a rule here only with a comment that names the reflective access it protects.
+
+# Bouncy Castle finds the implementation of each algorithm by class name when the provider starts and skips what is
+# missing, so without these rules every SSH connection fails for want of a cipher. Only the families that SshCrypto
+# offers are kept: SHA and HMAC, AES, EC, Diffie-Hellman, RSA, Ed25519 and X25519.
+-keep class org.bouncycastle.jcajce.provider.digest.MD5** { *; }
+-keep class org.bouncycastle.jcajce.provider.digest.SHA** { *; }
+-keep class org.bouncycastle.jcajce.provider.symmetric.AES** { *; }
+-keep class org.bouncycastle.jcajce.provider.asymmetric.DH** { *; }
+-keep class org.bouncycastle.jcajce.provider.asymmetric.EC** { *; }
+-keep class org.bouncycastle.jcajce.provider.asymmetric.EdEC** { *; }
+-keep class org.bouncycastle.jcajce.provider.asymmetric.RSA** { *; }
+-keep class org.bouncycastle.jcajce.provider.asymmetric.dh.** { *; }
+-keep class org.bouncycastle.jcajce.provider.asymmetric.ec.** { *; }
+-keep class org.bouncycastle.jcajce.provider.asymmetric.edec.** { *; }
+-keep class org.bouncycastle.jcajce.provider.asymmetric.rsa.** { *; }

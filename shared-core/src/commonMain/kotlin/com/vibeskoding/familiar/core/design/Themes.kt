@@ -31,15 +31,14 @@ public object Themes {
             success = Argb.rgb(0x1B6B1B),
         ),
         state = StateColours(
-            panel = Argb.rgb(0x0063D3),
-            waiting = Argb.rgb(0xD35F00),
-            waitingText = Argb.rgb(0xB54B00),
-            working = Argb.rgb(0x0063D3),
-            done = Argb.rgb(0x388A34),
-            stopped = Argb.rgb(0xE00000),
-            saved = Argb.rgb(0x616161),
-            interrupted = Argb.rgb(0x616161),
-            rewound = Argb(0x80616161),
+            idle = Argb.rgb(0x6A45D9),
+            working = Argb.rgb(0xB85A00),
+            workingText = Argb.rgb(0x9E4D00),
+            waiting = Argb.rgb(0x8A6D00),
+            waitingText = Argb.rgb(0x7A6000),
+            done = Argb.rgb(0x1E7A32),
+            stopped = Argb.rgb(0xC62828),
+            archived = Argb.rgb(0x6B6B6B),
             brand = Argb.rgb(0xE86A00),
         ),
         code = CodeColours(
@@ -60,6 +59,17 @@ public object Themes {
             diffRemove = Argb(0x1AFF0000),
             diffAddWord = Argb(0x339BB955),
             diffRemoveWord = Argb(0x33FF0000),
+        ),
+        terminal = TerminalColours(
+            background = Argb.rgb(0xFAFAFA),
+            foreground = Argb.rgb(0x333333),
+            cursor = Argb.rgb(0x005FB8),
+            ansi = ansi(
+                0x000000, 0xCD3131, 0x107C10, 0x949800,
+                0x0451A5, 0xBC05BC, 0x0598BC, 0x555555,
+                0x666666, 0xCD3131, 0x14CE14, 0xB5BA00,
+                0x0451A5, 0xBC05BC, 0x0598BC, 0xA5A5A5,
+            ),
         ),
     )
 
@@ -83,15 +93,14 @@ public object Themes {
             success = Argb.rgb(0x89D185),
         ),
         state = StateColours(
-            panel = Argb.rgb(0x59A4F9),
-            waiting = Argb.rgb(0xFF9A1F),
-            waitingText = Argb.rgb(0xFF9A1F),
-            working = Argb.rgb(0x59A4F9),
-            done = Argb.rgb(0x89D185),
-            stopped = Argb.rgb(0xFF3B3B),
-            saved = Argb.rgb(0xCCCCCC),
-            interrupted = Argb.rgb(0xCCCCCC),
-            rewound = Argb(0x80CCCCCC),
+            idle = Argb.rgb(0x8B6CF0),
+            working = Argb.rgb(0xF27B21),
+            workingText = Argb.rgb(0xF27B21),
+            waiting = Argb.rgb(0xEBC000),
+            waitingText = Argb.rgb(0xEBC000),
+            done = Argb.rgb(0x40A34D),
+            stopped = Argb.rgb(0xE24C4B),
+            archived = Argb.rgb(0x8E8E8E),
             brand = Argb.rgb(0xFF9A1F),
         ),
         code = CodeColours(
@@ -113,5 +122,18 @@ public object Themes {
             diffAddWord = Argb(0x339CCC2C),
             diffRemoveWord = Argb(0x33FF0000),
         ),
+        terminal = TerminalColours(
+            background = Argb.rgb(0x181818),
+            foreground = Argb.rgb(0xCCCCCC),
+            cursor = Argb.rgb(0xAEAFAD),
+            ansi = ansi(
+                0x000000, 0xCD3131, 0x0DBC79, 0xE5E510,
+                0x2472C8, 0xBC3FBC, 0x11A8CD, 0xE5E5E5,
+                0x666666, 0xF14C4C, 0x23D18B, 0xF5F543,
+                0x3B8EEA, 0xD670D6, 0x29B8DB, 0xE5E5E5,
+            ),
+        ),
     )
 }
+
+private fun ansi(vararg colours: Int): List<Argb> = colours.map { Argb.rgb(it.toLong()) }

@@ -1,4 +1,4 @@
-import com.vibeskoding.familiar.app.data.store.NotificationKind;
+import com.vibeskoding.familiar.host.records.NotificationKind;
 
 -- Notifications the phone has posted (AR-36): the rule engine reads the last post per session to coalesce within 5 s.
 -- Kinds are the four rule-engine kinds of 02-architecture section 9. No notification text is stored.
