@@ -60,7 +60,7 @@ class UpdateEngineTest {
         }
         return UpdateEngine(
             UpdateSubject(InstalledApp(versionCode = 10, sdk = 36), ReleaseChannel.Stable),
-            ManifestLookup(urls, source, ManifestReader(trust, signatures), state),
+            ManifestLookup(urls, source, ManifestReader(trust, signatures, emptyList()), state),
             UpdatePolicy(trust, ReleaseChannel.Stable),
             UpdateDelivery(files, installer) { unmetered },
             settings,
@@ -92,8 +92,8 @@ class UpdateEngineTest {
         etag: String? = null,
     ): ManifestAnswer.Body {
         val payload = """{"schema":1,"channel":"$channel","versionCode":$versionCode,"versionName":"1.1",""" +
-            """"minSdk":33,"apk":{"url":"${FILES}a.apk","size":$FILE_BYTES,"sha256":"$hash",""" +
-            """"signerCertSha256":"$hash","packageName":"$PACKAGE"},"issuedAt":$issued,"validUntil":${issued + 9},"notesUrl":"$FILES"$extra}"""
+            """"minSdk":33,"apks":{"universal":{"url":"${FILES}a.apk","size":$FILE_BYTES,"sha256":"$hash",""" +
+            """"signerCertSha256":"$hash","packageName":"$PACKAGE"}},"issuedAt":$issued,"validUntil":${issued + 9},"notesUrl":"$FILES"$extra}"""
         return ManifestAnswer.Body(signed(payload, key), etag)
     }
 
