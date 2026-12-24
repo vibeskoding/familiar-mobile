@@ -4222,13 +4222,13 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-44 Parity with Familiar for Visual Studio Code 2.0 | | 69 (US-155-194, 196-201, 204-209, 214-227, 229-231) | | | 69 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 20 (US-103-117, 154, 202, 203, 212, 213) | | 20 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 8 (US-118, 120-124, 127, 128) | 8 |
-| **Total** | **85** | **118** | **20** | **8** | **231** |
+| **Total** | **86** | **118** | **20** | **8** | **232** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
-- M1, 85 stories = 22 S, 46 M, 17 L ≈ 93.05 d mid (US-119, moved from Later by DEC-198, and US-228 added on 2026-12-25; US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, and US-211, its switch, 2026-12-23);
+- M1, 86 stories = 22 S, 46 M, 18 L ≈ 95.3 d mid (US-119, moved from Later by DEC-198, US-228 and US-240 added on 2026-12-25; US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, and US-211, its switch, 2026-12-23);
 - M2, 118 stories = 43 S, 71 M, 4 L ≈ 97.2 d mid (US-227, US-229, US-230 and US-231 added with the parity audit of 2026-12-25; recounted from `tools/sizes.py` on 2026-12-23; US-226 added with parity batch C on 2026-12-24; US-214..US-225 added with parity batches B4 and B6; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
   requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167) and US-198..US-201 and US-204 from parity batch B3 (2026-12-23, DEC-168..DEC-173), sizes not yet verified by the tech lead, IS-06);

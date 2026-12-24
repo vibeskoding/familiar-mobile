@@ -14,15 +14,15 @@ is never reopened.
 | Milestone | Epics | Epic size, low – high (mid), ideal days | Spike boxes | Milestone total, low – high (mid) |
 |---|---|---|---|---|
 | M0 Foundation and spikes | 3: E-01, E-02, E-19 | 16.75 – 43 (30.3) | 10.75 (15 gate spikes) | 27.5 – 53.75 (41.05) |
-| M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 72.75 – 176.5 (125.35) | 7.25 (14 spikes) | 80 – 183.75 (132.6) |
+| M1 | 17: E-43, E-03 … E-18 except E-01, E-02 | 74.25 – 179.5 (127.6) | 7.25 (14 spikes) | 81.5 – 186.75 (134.85) |
 | M2 | 10: E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 59.5 – 158.5 (110.1) | 10.0 (22 spikes) | 69.5 – 168.5 (120.1) |
 | M3 | 8: E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 14.5 – 37 (25.95) | 4.0 (8 spikes) | 18.5 – 41 (29.95) |
 | M4 | 1: E-34 | top-down placeholder 25 – 45, **not summed** (§5, E-34) | — | — |
 | Later | 5: E-32, E-33, E-35, E-40, E-41 | 5 – 11.5 (8.3) without E-35 (placeholder 6 – 10, not summed) | — | 5 – 11.5 (8.3) |
-| **Total M0-M3** | 38 | | 32.0 (59 spikes) | **195.5 – 447 (323.7)** cumulative |
+| **Total M0-M3** | 38 | | 32.0 (59 spikes) | **197 – 450 (325.95)** cumulative |
 
-Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 107.5 / 173.65 / 237.5 · M2 177 / 293.75 / 406 ·
-M3 195.5 / 323.7 / 447. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
+Cumulative low / mid / high: M0 27.5 / 41.05 / 53.75 · M1 109 / 175.9 / 240.5 · M2 178.5 / 296 / 409 ·
+M3 197 / 325.95 / 450. Forecast dates (§2.1) are computed by `tools/sizes.py` and quoted in `03-milestones.md`;
 the owner sets the milestone dates at M0 exit (deferred item OB-01). Overhead (§6) is outside these sums; its
 owner-attention part is added as calendar days (§2.1).
 
@@ -53,11 +53,11 @@ between forecasts; only T does.
 | Calendar adds (working days, cumulative) | M0 0.25 · M1 2.0 · M2 2.75 · M3 8.5 | From §6: acceptance demo 0.25 per milestone; release gate 0.5 per release (M1-M3); device soaks 1.0 (M1); developer-verification wait 5 working days (M3, Google states up to 7 calendar days, DI-11). Counsel turnaround is unknown and not added | Actual durations, logged by the tech lead |
 | Composition factor F3 (M1 only) | 1.08 | Computed: security-critical epics E-05, E-09, E-15, E-16, E-17 are 26.8 % of M1 epic-mid days (32.65 of 121.95); the +30 % extra effort on them is an **assumption**. Not applied to M0 (M0 has no security-critical feature work) | Measured at the dogfood checkpoint (after E-03..E-09) by the tech lead: actual ÷ planned on those epics vs the rest |
 | Formula | working day = ceil(cumulative ÷ T + calendar adds); day 1 = 2026-12-22; 2026-12-25 and 2027-01-01 off | `tools/sizes.py` | — |
-| Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 173.65 ÷ (27 − 2.0) ≈ 6.9 | Computed | If T_M0 > 6.9, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
+| Sanity bound | Holding M1 on 2027-01-29 (working day 27) needs T ≈ 175.9 ÷ (27 − 2.0) ≈ 6.9 | Computed | If T_M0 > 6.9, the units are mis-scaled: re-size the remaining epics rather than only re-dating |
 
 Forecast (slow / mid / fast T gives the slow / forecast / fast date): M0 2027-03-09 / 2027-02-09 / 2027-01-19 ·
-M1 2027-11-24 / 2027-07-08 / 2027-04-06 · M2 2028-07-18 / 2027-11-22 / 2027-06-10 · M3 2028-09-21 / 2028-01-03 /
-2027-07-06. The sizes of the 75 stories added on 2026-12-22 and 2026-12-23 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
+M1 2027-11-29 / 2027-07-12 / 2027-04-07 · M2 2028-07-21 / 2027-11-24 / 2027-06-11 · M3 2028-09-26 / 2028-01-05 /
+2027-07-07. The sizes of the 75 stories added on 2026-12-22 and 2026-12-23 are provisional until the tech lead verifies them (IS-06). These are assumption-based forecasts, not commitments.
 
 **Re-baseline at M0 exit (tech lead, from the accepted-unit log):**
 1. T_M0 = Σ mid sizes of accepted M0 units ÷ working days elapsed in M0. Spikes count at their **recorded effort**,

@@ -27,7 +27,7 @@ flowchart LR
 | Milestone | Outcome | Epics (build order in `04-epics.md`) | Stories |
 |---|---|---|---|
 | M0 | Foundation and spikes: the risky parts are proven; the harness and gates exist | E-01, E-02, E-19 + M0 gate spikes | TE only |
-| M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 85 |
+| M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 86 |
 | M2 (alias MVP) | Work on files and large screens: edit, HTML, CSV, changes, organisation, several computers, adaptive panes and fold postures, and parity with Familiar for Visual Studio Code 2.0 | E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 118 |
 | M3 | Public Android beta | E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 20 |
 | M4 | iOS | E-34 | 1 (epic-level) |
@@ -78,9 +78,9 @@ Rule (reproducible with `python3 -I docs/plan/tools/sizes.py`, by plan-tl):
 | Milestone | Cumulative ideal days (low / mid / high) | Fast date | **Forecast** | Slow date | Earlier proposal |
 |---|---|---|---|---|---|
 | M0 | 27.5 / 41.05 / 53.75 | 2027-01-19 | **2027-02-09** | 2027-03-09 | 2027-01-08 |
-| M1 | 107.5 / 173.65 / 237.5 | 2027-04-06 | **2027-07-08** | 2027-11-24 | 2027-01-29 |
-| M2 (alias MVP) | 177 / 293.75 / 406 | 2027-06-10 | **2027-11-22** | 2028-07-18 | 2027-02-26 |
-| M3 | 195.5 / 323.7 / 447 | 2027-07-06 | **2028-01-03** | 2028-09-21 | 2027-03-26 |
+| M1 | 109 / 175.9 / 240.5 | 2027-04-07 | **2027-07-12** | 2027-11-29 | 2027-01-29 |
+| M2 (alias MVP) | 178.5 / 296 / 409 | 2027-06-11 | **2027-11-24** | 2028-07-21 | 2027-02-26 |
+| M3 | 197 / 325.95 / 450 | 2027-07-07 | **2028-01-05** | 2028-09-26 | 2027-03-26 |
 | M4 | E-34 top-down only | not dated | not dated (after DEC-20, DEC-62, OB-11) | — | — |
 
 Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (2027-02-09), M1 2027-06-25 → 2027-07-02
@@ -99,7 +99,7 @@ Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (20
 choice is the owner's (OB-01, deferred to M0 exit):
 - **A** Keep the scope, plan with the forecast column, and commit dates at M0 exit with the measured T.
 - **B** A thin M1 (E-03..E-10, E-13, E-16). It fails owner requirements 3 and 5 and principle P2 at M1.
-- **C** Keep M1 on 2027-01-29 (wd 27). That needs T ≈ 6.9 (173.65 ÷ (27 − 2)). Not credible.
+- **C** Keep M1 on 2027-01-29 (wd 27). That needs T ≈ 6.9 (175.9 ÷ (27 − 2)). Not credible.
 
 **Recommendation: A**, plus the "first dogfood build" checkpoint when E-03..E-09 pass. Daily use then starts early, and T
 gets its second measurement there.
