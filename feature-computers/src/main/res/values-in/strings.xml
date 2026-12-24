@@ -24,4 +24,19 @@
     <plurals name="computers_notice_waiting">
         <item quantity="other">%1$d menunggu Anda</item>
     </plurals>
+    <string name="computers_health">Kesehatan sambungan</string>
+    <string name="computers_health_none">Android belum pernah menghentikan sambungan latar belakang.</string>
+    <string name="computers_health_stopped_at">Sambungan latar belakang dihentikan Android pada %1$s; mungkin ada notifikasi yang terlewat.</string>
+    <string name="computers_health_failed_at">Sambungan latar belakang berakhir pada %1$s karena aplikasi gagal; mungkin ada notifikasi yang terlewat.</string>
+    <string name="computers_health_stopped">Sambungan latar belakang dihentikan Android; mungkin ada notifikasi yang terlewat.</string>
+    <string name="computers_health_put_away">Mengerti</string>
+    <string name="computers_health_started">Mulai %1$s</string>
+    <string name="computers_health_ended">berakhir %1$s</string>
+    <string name="computers_health_noticed">aplikasi berjalan lagi %1$s</string>
+    <string name="computers_health_by_system">Dihentikan Android</string>
+    <string name="computers_health_closed">Aplikasi ditutup atau dihentikan paksa</string>
+    <string name="computers_health_fault">Aplikasi gagal</string>
+    <string name="computers_health_updated">Aplikasi diperbarui</string>
+    <string name="computers_health_restarted">Ponsel dimulai ulang</string>
+    <string name="computers_health_unknown">Android tidak memberi alasan</string>
 </resources>

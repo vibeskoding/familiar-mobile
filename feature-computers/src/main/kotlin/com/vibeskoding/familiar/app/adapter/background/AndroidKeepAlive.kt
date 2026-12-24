@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.adapter.background
 
 import android.app.ForegroundServiceStartNotAllowedException
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,18 +16,28 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 
-/** Keeps the process alive with a foreground service. [context] is asked for only when something is done. */
-internal class AndroidKeepAlive(private val context: () -> Context) : KeepAliveService {
+/** The one notification of the background connection. */
+internal const val BACKGROUND_NOTICE_ID = 1
+
+/** Sent by the Disconnect button; only this app may send and receive it. */
+internal fun disconnectIntent(context: Context): Intent =
+    Intent("${context.packageName}.DISCONNECT").setPackage(context.packageName)
+
+/**
+ * Keeps the process alive with a foreground service, whose notification [draw] makes. [context] is asked for only when
+ * something is done.
+ */
+internal class AndroidKeepAlive(
+    private val draw: (Context, BackgroundNotice) -> Notification,
+    private val context: () -> Context,
+) : KeepAliveService {
     override val running: Flow<Boolean> = KeepAliveForegroundService.running
 
     @Suppress("SwallowedException") // reason: the refusal is the answer; the exception says nothing more
     override fun start(notice: BackgroundNotice): Boolean {
         val context = context()
-        createBackgroundChannel(context)
         return try {
-            context.startForegroundService(
-                KeepAliveForegroundService.intent(context, notificationOf(context, notice)),
-            )
+            context.startForegroundService(KeepAliveForegroundService.intent(context, draw(context, notice)))
             true
         } catch (refused: ForegroundServiceStartNotAllowedException) {
             false
@@ -37,7 +48,7 @@ internal class AndroidKeepAlive(private val context: () -> Context) : KeepAliveS
     override fun update(notice: BackgroundNotice) {
         val context = context()
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.notify(BACKGROUND_NOTICE_ID, notificationOf(context, notice))
+        manager.notify(BACKGROUND_NOTICE_ID, draw(context, notice))
     }
 
     override fun stop() {

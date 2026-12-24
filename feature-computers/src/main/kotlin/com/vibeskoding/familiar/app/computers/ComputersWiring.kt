@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.computers
 import android.os.Build
 import android.os.SystemClock
 import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
+import com.vibeskoding.familiar.app.adapter.background.AndroidProcessEnds
 import com.vibeskoding.familiar.app.adapter.lifecycle.ScreenWatch
 import com.vibeskoding.familiar.app.adapter.network.AndroidNetworkWatch
 import com.vibeskoding.familiar.app.adapter.ssh.KeystoreIdentity
@@ -14,6 +15,7 @@ import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.connection.BackgroundHealth
 import com.vibeskoding.familiar.host.connection.ConnectionKeeper
 import com.vibeskoding.familiar.host.connection.ConnectionPool
 import com.vibeskoding.familiar.host.connection.ConnectionRuntime
@@ -23,6 +25,7 @@ import com.vibeskoding.familiar.host.connection.KeeperInputs
 import com.vibeskoding.familiar.host.connection.noticeOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -39,6 +42,13 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
     private val identity = KeystoreIdentity(io, device = { Build.MODEL })
     private val pool by lazy(::startPool)
 
+    /** When the background connection was ended for the app (US-057.5); its unread notice may show elsewhere too. */
+    val health: BackgroundHealth by lazy {
+        val platform = services.platform
+        val ends = AndroidProcessEnds(platform.clock, io) { platform.context }
+        BackgroundHealth(platform.phoneState, ends, platform.clock)
+    }
+
     /** The connection manager of the process; it starts at the first use. */
     val connections: HostConnections get() = pool
 
@@ -49,7 +59,7 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val repository = services.platform.computers
         val computers = ComputersModel(repository, identity)
         val connections = ConnectionsModel(computers, repository, pool, pool.problems())
-        return ComputersPorts(computers, connections, services.platform.scope)
+        return ComputersPorts(computers, connections, health, services.platform.scope)
     }
 
     private fun startPool(): ConnectionPool {
@@ -60,20 +70,25 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         return ConnectionPool(connector, platform.computers, networks, runtime)
             .also { started ->
                 platform.scope.launch { started.run() }
-                keepInBackground(started)
+                platform.scope.launch { keepInBackground(started) }
             }
     }
 
-    /** Applies the background rule, and holds the process alive while the rule keeps a connection (US-057). */
-    private fun keepInBackground(started: ConnectionPool) {
+    /**
+     * Applies the background rule, and holds the process alive while the rule keeps a connection (US-057). It reads
+     * the sessions, which need the pool themselves, so it must not run while the pool is built.
+     */
+    private suspend fun keepInBackground(started: ConnectionPool): Unit = coroutineScope {
         val platform = services.platform
         val keeper = keeperOf(started)
-        val service = AndroidKeepAlive { platform.context }
+        val service = AndroidKeepAlive(::backgroundNotification) { platform.context }
+        val control = KeepAliveControl(service)
         val computers = platform.computers.computers().map { it.getOrNull().orEmpty() }
         val notice = combine(keeper.kept, started.states(), computers, ::noticeOf).distinctUntilChanged()
-        platform.scope.launch { keeper.run() }
-        platform.scope.launch { KeepAliveControl(service).run(notice) }
-        platform.scope.launch { service.disconnects().collect { keeper.endBackground() } }
+        launch { keeper.run() }
+        launch { control.run(notice) }
+        launch { health.run(control.state) }
+        launch { service.disconnects().collect { keeper.endBackground() } }
     }
 
     /** The background rule of US-057. The clock also counts while the phone sleeps. */

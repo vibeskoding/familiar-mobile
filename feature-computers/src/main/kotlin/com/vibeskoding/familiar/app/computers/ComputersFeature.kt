@@ -15,11 +15,13 @@ import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
+import com.vibeskoding.familiar.app.presentation.computers.HealthUi
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
 import com.vibeskoding.familiar.app.ui.computers.ComputerDetailsScreen
 import com.vibeskoding.familiar.app.ui.computers.ComputersActions
 import com.vibeskoding.familiar.app.ui.computers.ComputersScreen
 import com.vibeskoding.familiar.app.ui.computers.DetailsActions
+import com.vibeskoding.familiar.host.connection.BackgroundHealth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -27,6 +29,7 @@ import kotlinx.coroutines.launch
 internal class ComputersPorts(
     val computers: ComputersModel,
     val connections: ConnectionsModel,
+    val health: BackgroundHealth,
     val scope: CoroutineScope,
 )
 
@@ -50,15 +53,19 @@ internal class ComputersFeature(ports: () -> ComputersPorts) : Feature {
 @Composable
 private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Modifier) {
     val ui by ports.connections.overview.collectAsStateWithLifecycle(initialValue = null)
+    val stops by ports.health.stops.collectAsStateWithLifecycle(initialValue = emptyList())
+    val unseen by ports.health.unseen.collectAsStateWithLifecycle(initialValue = null)
     val context = LocalContext.current
     ui?.let { shown ->
         ComputersScreen(
             ui = shown,
+            health = HealthUi(stops, unseen),
             actions = ComputersActions(
                 back = navigator::back,
                 add = { navigator.open(Destination.AddComputer) },
                 open = { navigator.open(Destination.ComputerDetails(it.id)) },
                 remove = { ports.scope.launch { ports.computers.remove(it) } },
+                putStopAway = { ports.scope.launch { ports.health.putAway() } },
                 text = textActionsOf(context),
             ),
             modifier = modifier,

@@ -1,4 +1,4 @@
-package com.vibeskoding.familiar.app.adapter.background
+package com.vibeskoding.familiar.app.computers
 
 import android.app.Application
 import android.app.Notification
@@ -10,6 +10,9 @@ import android.content.pm.ServiceInfo
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
+import com.vibeskoding.familiar.app.adapter.background.BACKGROUND_NOTICE_ID
+import com.vibeskoding.familiar.app.adapter.background.KeepAliveForegroundService
 import com.vibeskoding.familiar.host.connection.ActiveSessions
 import com.vibeskoding.familiar.host.connection.BackgroundNotice
 import kotlinx.coroutines.CoroutineScope
@@ -33,12 +36,12 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
 @OptIn(ExperimentalCoroutinesApi::class)
-class AndroidKeepAliveTest {
+class BackgroundNotificationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val shadow = shadowOf(context as Application)
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val scope = CoroutineScope(UnconfinedTestDispatcher())
-    private val keepAlive = AndroidKeepAlive { context }
+    private val keepAlive = AndroidKeepAlive(::backgroundNotification) { context }
     private var service: ServiceController<KeepAliveForegroundService>? = null
 
     private fun notice(working: Int = 1, waiting: Int = 0) =

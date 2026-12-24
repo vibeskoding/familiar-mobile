@@ -27,4 +27,19 @@
         <item quantity="one">%1$d needs you</item>
         <item quantity="other">%1$d need you</item>
     </plurals>
+    <string name="computers_health">Connection health</string>
+    <string name="computers_health_none">Android has not stopped the background connection.</string>
+    <string name="computers_health_stopped_at">Background connection was stopped by Android at %1$s; notifications may have been missed.</string>
+    <string name="computers_health_failed_at">Background connection ended at %1$s because the app failed; notifications may have been missed.</string>
+    <string name="computers_health_stopped">Background connection was stopped by Android; notifications may have been missed.</string>
+    <string name="computers_health_put_away">Got it</string>
+    <string name="computers_health_started">Started %1$s</string>
+    <string name="computers_health_ended">ended %1$s</string>
+    <string name="computers_health_noticed">app ran again %1$s</string>
+    <string name="computers_health_by_system">Stopped by Android</string>
+    <string name="computers_health_closed">The app was closed or force-stopped</string>
+    <string name="computers_health_fault">The app failed</string>
+    <string name="computers_health_updated">The app was updated</string>
+    <string name="computers_health_restarted">The phone restarted</string>
+    <string name="computers_health_unknown">Android gives no reason</string>
 </resources>
