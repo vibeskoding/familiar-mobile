@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.RemoteFiles
 import com.vibeskoding.familiar.host.files.RemoteKind
+import com.vibeskoding.familiar.host.files.Saved
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -23,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 private val DONE = Outcome.Success(Unit)
+private val SAVED = Outcome.Success(Saved())
 
 class SshjFilesTest {
     @TempDir
@@ -59,6 +61,27 @@ class SshjFilesTest {
     }
 
     @Test
+    fun aPathIsResolvedThroughLinksAndUpwardStepsOrNotAtAll() = files { remote ->
+        val real = Files.createDirectories(home.resolve("real/sub")).toRealPath()
+        Files.writeString(real.resolve("a.txt"), "x")
+        Files.createSymbolicLink(home.resolve("way"), real)
+        Files.createSymbolicLink(home.resolve("nowhere"), home.resolve("gone"))
+        assertEquals(Outcome.Success("$real/a.txt"), remote.resolve("$home/way/../sub/a.txt"))
+        assertEquals(Outcome.Success("$real"), remote.resolve("$home/way"))
+        listOf("gone", "way/gone", "gone/deeper", "nowhere").forEach {
+            assertEquals(FileError.NotFound, remote.resolve("$home/$it").errorOrNull(), it)
+        }
+    }
+
+    @Test
+    fun aFolderInThePlaceOfTheFileIsAConflict() = files { remote ->
+        Files.createDirectory(home.resolve("a"))
+        assertEquals(FileError.Changed, remote.replace("$home/a", ByteArray(1), sha256("mine")).errorOrNull())
+        assertEquals(FileError.Changed, remote.replace("$home/a", ByteArray(1), null).errorOrNull())
+        assertOnly("a")
+    }
+
+    @Test
     fun aLongFolderArrivesInPages() = files { remote ->
         repeat(450) { put("f$it", "") }
         val pages = remote.list("$home").toList().map { it.getOrNull().orEmpty() }
@@ -83,7 +106,7 @@ class SshjFilesTest {
 
     @Test
     fun aNewFileIsPrivateAndNeverReplacesOneThatAppeared() = files { remote ->
-        assertEquals(DONE, remote.replace("$home/new", "one".encodeToByteArray(), null))
+        assertEquals(SAVED, remote.replace("$home/new", "one".encodeToByteArray(), null))
         assertEquals("one", Files.readString(home.resolve("new")))
         assertEquals("rw-------", permissions(home.resolve("new")))
         assertEquals(FileError.Changed, remote.replace("$home/new", "two".encodeToByteArray(), null).errorOrNull())
@@ -97,7 +120,7 @@ class SshjFilesTest {
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-x---"))
         Files.createSymbolicLink(home.resolve("link"), file)
         val text = "n\u00e9w".repeat(20_000)
-        assertEquals(DONE, remote.replace("$home/link", text.encodeToByteArray(), sha256("old")))
+        assertEquals(SAVED, remote.replace("$home/link", text.encodeToByteArray(), sha256("old")))
         assertEquals(text, Files.readString(file))
         assertEquals("rwxr-x---", permissions(file))
         assertEquals(true, Files.isSymbolicLink(home.resolve("link")))

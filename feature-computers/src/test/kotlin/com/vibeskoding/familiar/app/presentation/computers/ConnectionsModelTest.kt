@@ -74,7 +74,7 @@ class ConnectionsModelTest {
         val retrying = ConnectionState.Reconnecting(attempt = 1, retryAtMillis = 0)
         val shown = shown(retrying, ConnectError.TimedOut)
         assertNull(shown.blocker)
-        assertEquals(ConnectError.TimedOut, shown.problem)
+        assertEquals(FailedAttempt.TimedOut, shown.failure)
     }
 
     @Test
