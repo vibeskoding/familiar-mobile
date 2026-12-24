@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.adapter.cli.driver
 
+import com.vibeskoding.familiar.core.compose.readsAsShellCommand
 import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
@@ -23,7 +24,8 @@ import kotlinx.coroutines.flow.flowOf
 
 /**
  * The CLI versions whose message box was recorded, with the flows whose screens were recorded too. On any other version
- * no key is pressed at all; a flow that is missing is hidden and refused.
+ * no key is pressed at all; a flow that is missing is hidden and refused. No screen of the shell mode was recorded yet,
+ * and its box may not look like the box of a message, so [GuardedAction.RunCommand] is missing everywhere.
  */
 private val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
     "2.1.348" to setOf(GuardedAction.SwitchMode, GuardedAction.Rewind),
@@ -50,7 +52,10 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
         onProgress: (Float) -> Unit,
     ): Outcome<Unit, TypeError> {
         val paste = PasteText.of(text) ?: return Outcome.Failure(TypeError.NothingToType)
-        return onRecorded(session) {
+        return onRecorded(session) { version ->
+            if (readsAsShellCommand(text) && GuardedAction.RunCommand !in PROVEN[version].orEmpty()) {
+                return@onRecorded Outcome.Failure(TypeError.UnknownScreen)
+            }
             attacher.attached(session) { attached ->
                 requireIdle(attached.row)
                 val ours = listOfNotNull(unanswered, text)

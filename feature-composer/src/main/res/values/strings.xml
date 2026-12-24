@@ -115,4 +115,17 @@
     <string name="composer_mode_unknown_screen">The mode cannot be read with this version of the command line tool.</string>
     <string name="composer_mode_uncertain">The mode could not be confirmed. Open this again to see it.</string>
     <string name="composer_mode_host_failed">The computer could not be reached. Try again.</string>
+    <string name="composer_shell_command">Shell command</string>
+    <string name="composer_shell_hint">Command to run…</string>
+    <string name="composer_shell_chip">$ Shell</string>
+    <string name="composer_shell_leave">Shell. Tap to write a message instead</string>
+    <string name="composer_shell_on">on %1$s</string>
+    <string name="composer_shell_offline">A shell command is never queued offline.</string>
+    <string name="composer_shell_later">Runs when the turn ends</string>
+    <string name="composer_shell_run">Run command</string>
+    <string name="composer_shell_queue">Queue command</string>
+    <plurals name="composer_shell_lines">
+        <item quantity="one">This %1$d line runs as a shell command on %2$s. Check it before you send.</item>
+        <item quantity="other">These %1$d lines run as a shell command on %2$s. Check them before you send.</item>
+    </plurals>
 </resources>

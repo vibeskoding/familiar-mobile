@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import com.vibeskoding.familiar.core.compose.OutboxEvent
 import com.vibeskoding.familiar.core.compose.OutgoingPrompt
+import com.vibeskoding.familiar.core.compose.PromptKind
 import com.vibeskoding.familiar.core.compose.isDetachCommand
 import com.vibeskoding.familiar.core.compose.promptText
 import com.vibeskoding.familiar.core.compose.readsAsShellCommand
@@ -14,6 +15,7 @@ import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.PromptOutbox
+import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.TypeError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 
 /** Something the box says once, until the next action. */
@@ -45,6 +48,14 @@ internal class ComposerPresenter(
     val state: Flow<ComposerState> = desk.view(session).map(OutboxView::toState)
     val note: StateFlow<ComposerNote?> = said.asStateFlow()
 
+    /** The name the person gave the computer of the session. */
+    val computer: Flow<String> =
+        flow { emitAll(ports.sessions().session(session).mapNotNull { it?.computerLabel }) }.distinctUntilChanged()
+
+    /** Whether a shell command is proven for the program of this computer; else the box offers none. */
+    val canRunCommands: Flow<Boolean> =
+        flow { emitAll(ports.terminal().offered(session).map { GuardedAction.RunCommand in it }) }
+
     /** Set while something else holds the session, so that it can only be read here. */
     val hold: Flow<SessionHold?> =
         flow { emitAll(ports.sessions().session(session).map { it?.let(::holdOf) }) }.distinctUntilChanged()
@@ -62,6 +73,16 @@ internal class ComposerPresenter(
         } else {
             tell(OutboxEvent.Send(desk.written(text)))
         }
+    }
+
+    /** Sends the text of [field] as a command for the computer's shell; false when it is empty. */
+    fun run(field: TextFieldState): Boolean {
+        val command = promptText(field.text)
+        if (command.isEmpty()) return false
+        field.clearText()
+        said.value = null
+        tell(OutboxEvent.Send(desk.written(command, PromptKind.Shell)))
+        return true
     }
 
     /** Puts the text of [field] into the queue. */

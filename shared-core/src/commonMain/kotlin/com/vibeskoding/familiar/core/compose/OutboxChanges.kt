@@ -22,6 +22,18 @@ internal fun sendNow(state: OutboxState, id: String, now: Long): OutboxState {
     return state.change(id) { if (waits) it.held(now) else it.sending(now) }
 }
 
+/** A command of the shell never waits for a connection: nobody would expect it to run hours later (US-174.5). */
+internal fun OutboxState.withoutLateCommands(): OutboxState = if (connected) {
+    this
+} else {
+    copy(
+        items = items.map {
+            val waits = it.kind == PromptKind.Shell && it.delivery == PromptDelivery.Held
+            if (waits) it.copy(hold = PromptHold.Person) else it
+        },
+    )
+}
+
 internal fun remove(state: OutboxState, id: String): OutboxState {
     val item = state.items.find { it.id == id && !it.inFlight } ?: return state
     val rest = state.copy(items = state.items - item)

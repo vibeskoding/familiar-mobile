@@ -255,6 +255,15 @@ class DrivenTerminalTest {
     }
 
     @Test
+    fun aCommandForTheShellIsNotTypedBeforeItsScreenIsRecorded() = runTest {
+        for (text in listOf("!ls", " !ls", "\u200B!ls")) {
+            assertEquals(TypeError.UnknownScreen, terminal.submit(ref, text).errorOrNull(), text)
+        }
+        assertTrue(opened.isEmpty())
+        assertEquals(SENT, terminal.submit(ref, "say !ls"))
+    }
+
+    @Test
     fun ourOwnTextOfAnEarlierTryIsCleared() = runTest {
         cli.draft = "hello there"
         assertEquals(SENT, terminal.submit(ref, "hello\nthere"))

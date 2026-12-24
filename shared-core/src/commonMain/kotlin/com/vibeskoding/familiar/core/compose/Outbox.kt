@@ -13,7 +13,7 @@ package com.vibeskoding.familiar.core.compose
 public object Outbox {
     /** Applies [event] at [nowMillis]. */
     public fun step(state: OutboxState, event: OutboxEvent, nowMillis: Long): OutboxStep {
-        val told = apply(state, event, nowMillis)
+        val told = apply(state, event, nowMillis).withoutLateCommands()
         val sentByPerson = told.items.sendingSince(state)
         val settled = settle(told, nowMillis)
         if (sentByPerson != null) return OutboxStep(settled, sentByPerson, tickAt(settled))
@@ -40,6 +40,10 @@ public object Outbox {
                 item.inFlight -> item.unsent(NotSentReason.Unconfirmed)
 
                 item.hold == PromptHold.Compaction && !compactionWaits -> item.unsent(NotSentReason.CompactionFailed)
+
+                // A command that ran long after it was written could do harm (US-174.5).
+                item.kind == PromptKind.Shell && item.delivery == PromptDelivery.Held ->
+                    item.copy(hold = PromptHold.Person)
 
                 // The start may have been cut short with the app; a session that runs is not started twice.
                 item.hold == PromptHold.Start -> item.copy(hold = PromptHold.Turn)

@@ -25,8 +25,8 @@ internal class ModeDrive(private val session: AttachedSession, private val cycle
 
     /**
      * Refused before any key when the way passes a looser mode the person did not agree to by name, or when a turn
-     * runs: in a permission dialog the mode key allows more than the person saw. [confirmIdle] asks the list just before
-     * the first key and stops the drive when it says no.
+     * runs: in a permission dialog the mode key allows more than the person saw. [confirmIdle] asks the list just
+     * before the first key and stops the drive when it says no.
      */
     suspend fun switch(flow: GuardedFlow.SwitchMode, confirmIdle: suspend () -> Unit) {
         val prompt = session.prompt()

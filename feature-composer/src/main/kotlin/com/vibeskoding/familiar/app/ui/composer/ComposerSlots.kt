@@ -50,20 +50,26 @@ internal fun ComposerDock(
     val hold by presenter.hold.collectAsStateWithLifecycle(null)
     val focus = remember { FocusRequester() }
     var mention by remember { mutableStateOf<MentionPlace?>(null) }
+    var isShell by rememberSaveable { mutableStateOf(false) }
+    val canRun by presenter.canRunCommands.collectAsStateWithLifecycle(initialValue = false)
+    val computer by presenter.computer.collectAsStateWithLifecycle("")
     hold?.let {
         ReadOnlyLine(it, modifier)
         return
     }
     val state = text ?: return
-    val actions = remember(presenter, state) {
+    val actions = remember(presenter, state, canRun) {
         ComposerActions(
-            onSend = { presenter.send(state) },
-            onQueue = { presenter.queue(state) },
+            // The outbox holds a command while a turn runs, so both ways are one.
+            onSend = { if (isShell) isShell = !presenter.run(state) else presenter.send(state) },
+            onQueue = { if (isShell) isShell = !presenter.run(state) else presenter.queue(state) },
             onStop = presenter::stop,
             onMention = { mention = MentionPlace(it) },
+            onShell = { isShell = true }.takeIf { canRun },
         )
     }
-    val input = ComposerInput(state, focus, enterSends, mode.known)
+    val shell = if (isShell) ShellBox(computer) { isShell = false } else null
+    val input = ComposerInput(state, focus, enterSends, mode.known, shell)
     ComposerBox(input, view.outbox, noticesOf(view, note), actions, modifier) {
         context?.let { ContextButton(it, compactPlanOf(view.outbox), presenter::compact) }
         Spacer(Modifier.weight(1f))

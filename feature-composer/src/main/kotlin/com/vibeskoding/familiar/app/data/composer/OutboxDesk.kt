@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.data.composer
 import com.vibeskoding.familiar.core.compose.OutboxEvent
 import com.vibeskoding.familiar.core.compose.OutboxState
 import com.vibeskoding.familiar.core.compose.OutgoingPrompt
+import com.vibeskoding.familiar.core.compose.PromptKind
 import com.vibeskoding.familiar.core.compose.readsAsShellCommand
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
@@ -66,10 +67,10 @@ internal class OutboxDesk(
 
     override suspend fun draft(session: SessionRef, text: String): Unit = drafts.append(session, text)
 
-    override fun written(text: String): OutgoingPrompt = OutgoingPrompt(
+    override fun written(text: String, kind: PromptKind): OutgoingPrompt = OutgoingPrompt(
         id = UUID.randomUUID().toString(),
         text = text,
-        kind = OutgoingPrompt.kindOf(text),
+        kind = kind,
         createdAtMillis = ports.clock.nowMillis(),
     )
 

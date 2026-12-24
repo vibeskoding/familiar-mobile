@@ -114,4 +114,16 @@
     <string name="composer_mode_unknown_screen">Mode tidak dapat dibaca dengan versi alat baris perintah ini.</string>
     <string name="composer_mode_uncertain">Mode tidak dapat dipastikan. Buka lagi untuk melihatnya.</string>
     <string name="composer_mode_host_failed">Komputer tidak dapat dijangkau. Coba lagi.</string>
+    <string name="composer_shell_command">Perintah shell</string>
+    <string name="composer_shell_hint">Perintah yang dijalankan…</string>
+    <string name="composer_shell_chip">$ Shell</string>
+    <string name="composer_shell_leave">Shell. Ketuk untuk menulis pesan</string>
+    <string name="composer_shell_on">di %1$s</string>
+    <string name="composer_shell_offline">Perintah shell tidak pernah diantrekan saat offline.</string>
+    <string name="composer_shell_later">Berjalan saat giliran selesai</string>
+    <string name="composer_shell_run">Jalankan perintah</string>
+    <string name="composer_shell_queue">Antrekan perintah</string>
+    <plurals name="composer_shell_lines">
+        <item quantity="other">%1$d baris ini berjalan sebagai perintah shell di %2$s. Periksa sebelum mengirim.</item>
+    </plurals>
 </resources>

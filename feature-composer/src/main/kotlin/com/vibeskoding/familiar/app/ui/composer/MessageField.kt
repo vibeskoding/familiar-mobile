@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
+import com.vibeskoding.familiar.app.presentation.composer.BoxKind
 import com.vibeskoding.familiar.app.presentation.composer.EnterPress
 import com.vibeskoding.familiar.app.presentation.composer.sends
 import com.vibeskoding.familiar.core.design.ControlTokens
@@ -70,12 +71,12 @@ internal fun MessageField(
                 .onPreviewKeyEvent { event -> sendOnEnter(event, state, enterSends, onSend) }
                 .semantics { contentDescription = texts.label },
             inputTransformation = watch,
-            textStyle = TextRole.Body.style.copy(
+            textStyle = (if (texts.kind == BoxKind.Shell) TextRole.Code else TextRole.Body).style.copy(
                 color = palette.surface.foreground.toColor(),
                 fontSize = TypeTokens.chat.toTextUnit(),
                 lineHeight = TypeTokens.chat.toTextUnit() * TypeTokens.LEADING,
             ),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            keyboardOptions = keyboardFor(texts.kind),
             lineLimits = TextFieldLineLimits.MultiLine(),
             interactionSource = interaction,
             cursorBrush = SolidColor(palette.accent.accent.toColor()),
@@ -89,6 +90,12 @@ internal fun MessageField(
             },
         )
     }
+}
+
+/** A command is typed as it is: no capital at its start and no correction. */
+private fun keyboardFor(kind: BoxKind): KeyboardOptions = when (kind) {
+    BoxKind.Message -> KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+    BoxKind.Shell -> KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
 }
 
 @Composable

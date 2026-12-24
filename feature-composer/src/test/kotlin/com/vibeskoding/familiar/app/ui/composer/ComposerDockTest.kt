@@ -35,6 +35,7 @@ import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.composer.MentionSource
 import com.vibeskoding.familiar.host.fake.FakeLink
 import com.vibeskoding.familiar.host.session.WakeError
+import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.TypeError
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import kotlinx.coroutines.CompletableDeferred
@@ -304,6 +305,89 @@ class ComposerDockTest {
         compose.onNodeWithContentDescription("Mode unknown").assertDoesNotExist()
     }
 
+    private fun typeCommand(text: String) {
+        compose.onNodeWithContentDescription("Shell command").performTextInput(text)
+    }
+
+    @Test
+    fun aMarkInAnEmptyBoxMakesACommandThatRunsOnce() {
+        show()
+        type("!")
+        compose.onNodeWithText("on Desk").assertIsDisplayed()
+        typeCommand("git status")
+        tap("Run command")
+        assertEquals(listOf("!git status"), services.terminal.typed)
+        type("next")
+        tap("Send")
+        assertEquals(listOf("!git status", "next"), services.terminal.typed)
+    }
+
+    @Test
+    fun noCommandIsOfferedOrSentWhereItIsNotProven() {
+        services.terminal.actions.value = GuardedAction.entries.toSet() - GuardedAction.RunCommand
+        show()
+        type("!git status")
+        compose.onNodeWithText("on Desk").assertDoesNotExist()
+        tap("Send")
+        assertEquals(emptyList(), services.terminal.typed)
+        tap("Add to message")
+        compose.onNodeWithText("Shell command").assertDoesNotExist()
+    }
+
+    @Test
+    fun aMarkInsideATextIsOnlyAMark() {
+        show()
+        type("hello")
+        type("!")
+        compose.onNodeWithText("on Desk").assertDoesNotExist()
+        tap("Send")
+        assertEquals(listOf("hello!"), services.terminal.typed)
+    }
+
+    @Test
+    fun aPastedCommandOfManyLinesWarnsAndTheChipMakesItAMessage() {
+        show()
+        type("!cd app\nmake")
+        compose.onNodeWithText("These 2 lines run as a shell command on Desk. Check them before you send.")
+            .assertIsDisplayed()
+        compose.onNodeWithContentDescription("Shell. Tap to write a message instead").performClick()
+        settle()
+        compose.onNodeWithText("on Desk").assertDoesNotExist()
+        tap("Send")
+        assertEquals(listOf("cd app\nmake"), services.terminal.typed)
+    }
+
+    @Test
+    fun aCommandWaitsForTheTurnButNeverForAConnection() {
+        show(TurnState.Working)
+        type("!make")
+        compose.onNodeWithText("Runs when the turn ends").assertIsDisplayed()
+        services.connect(online = false)
+        settle()
+        compose.onNodeWithText("A shell command is never queued offline.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Run command").assertIsNotEnabled()
+        services.connect(online = true)
+        settle()
+        tap("Queue command")
+        assertEquals(emptyList(), services.terminal.typed)
+        services.feed.turnState.value = TurnState.Idle
+        settle()
+        assertEquals(listOf("!make"), services.terminal.typed)
+    }
+
+    @Test
+    fun theMenuOpensTheShellAndBackspaceLeavesIt() {
+        show()
+        tap("Add to message")
+        compose.onNodeWithText("Shell command").performClick()
+        settle()
+        val field = compose.onNodeWithContentDescription("Shell command")
+        field.performClick()
+        field.performKeyInput { pressKey(Key.Backspace) }
+        settle()
+        compose.onNodeWithContentDescription("Message").assertIsDisplayed()
+    }
+
     @Test
     fun anUnconfirmedMessageAsksBeforeItGoesAgain() {
         services.terminal.onSubmit = { _, _ -> Outcome.Failure(TypeError.Uncertain) }
@@ -371,11 +455,11 @@ class ComposerDockTest {
     @Test
     fun aMessageThatWouldRunAsACommandStaysInTheBox() {
         show()
-        type("!ls")
+        type(" !ls")
         tap("Send")
         compose.onNodeWithText("A message cannot start with \"!\": the computer would run it as a command.")
             .assertIsDisplayed()
-        assertEquals("!ls", field.text.toString())
+        assertEquals(" !ls", field.text.toString())
         assertEquals(emptyList(), services.terminal.typed)
     }
 
