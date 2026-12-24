@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_title">Files</string>
+    <string name="files_refresh">Refresh</string>
+    <string name="files_retry">Try again</string>
+    <string name="files_open">Open</string>
+    <string name="files_loading">Loading\u2026</string>
+    <string name="files_empty_folder">Empty folder</string>
+    <string name="files_show_more">Show more (%1$d left)</string>
+    <string name="files_copy_path">Copy path</string>
+    <string name="files_mention">Mention in chat</string>
+    <string name="files_details">Details</string>
+    <string name="files_row_menu">Open the menu</string>
+    <string name="files_expanded">expanded</string>
+    <string name="files_collapsed">collapsed</string>
+
+    <string name="files_kind_file">file</string>
+    <string name="files_kind_folder">folder</string>
+    <string name="files_kind_link">link</string>
+    <string name="files_kind_special">pipe, socket or device</string>
+    <string name="files_kind_protected">protected file</string>
+
+    <string name="files_problem_not_allowed">No permission to read this on the computer.</string>
+    <string name="files_problem_not_found">This no longer exists on the computer.</string>
+    <string name="files_problem_not_connected">Not connected to the computer.</string>
+    <string name="files_problem_failed">The computer did not answer. Try again.</string>
+    <string name="files_old_content">%1$s This list may be old.</string>
+
+    <string name="files_protected_title">Protected file</string>
+    <string name="files_protected">Protected file. Familiar does not open secrets or sign-in files.</string>
+    <string name="files_outside_title">Open a file outside the project?</string>
+    <string name="files_outside_body">This link leads outside the project: %1$s</string>
+
+    <string name="files_git_conflict">in conflict</string>
+    <string name="files_git_deleted">deleted</string>
+    <string name="files_git_modified">modified</string>
+    <string name="files_git_added">added</string>
+    <string name="files_git_renamed">renamed</string>
+    <string name="files_git_untracked">untracked</string>
+    <string name="files_git_ignored">ignored by git</string>
+    <string name="files_git_inside">contains changes</string>
+
+    <string name="files_branch">Branch</string>
+    <string name="files_branch_open">Show the branch details</string>
+    <string name="files_branch_detached">No branch</string>
+    <string name="files_branch_upstream">Upstream</string>
+    <string name="files_branch_none">None</string>
+    <string name="files_branch_commit">Last commit</string>
+    <string name="files_branch_time">Committed</string>
+    <string name="files_many_changes">Many changes</string>
+    <plurals name="files_changes">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+
+    <string name="files_fact_kind">Type</string>
+    <string name="files_fact_size">Size</string>
+    <string name="files_fact_modified">Modified</string>
+    <string name="files_fact_path">Path</string>
+
+    <string name="files_size_bytes">%1$s bytes</string>
+    <string name="files_size_kib">%1$s KiB</string>
+    <string name="files_size_mib">%1$s MiB</string>
+    <string name="files_size_gib">%1$s GiB</string>
+    <string name="files_size_tib">%1$s TiB</string>
+</resources>

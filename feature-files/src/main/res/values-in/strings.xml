@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_title">File</string>
+    <string name="files_refresh">Muat ulang</string>
+    <string name="files_retry">Coba lagi</string>
+    <string name="files_open">Buka</string>
+    <string name="files_loading">Memuat\u2026</string>
+    <string name="files_empty_folder">Folder kosong</string>
+    <string name="files_show_more">Tampilkan lagi (sisa %1$d)</string>
+    <string name="files_copy_path">Salin path</string>
+    <string name="files_mention">Sebut di chat</string>
+    <string name="files_details">Detail</string>
+    <string name="files_row_menu">Buka menu</string>
+    <string name="files_expanded">terbuka</string>
+    <string name="files_collapsed">tertutup</string>
+
+    <string name="files_kind_file">file</string>
+    <string name="files_kind_folder">folder</string>
+    <string name="files_kind_link">tautan</string>
+    <string name="files_kind_special">pipe, socket, atau perangkat</string>
+    <string name="files_kind_protected">file terlindungi</string>
+
+    <string name="files_problem_not_allowed">Tidak ada izin untuk membacanya di komputer.</string>
+    <string name="files_problem_not_found">Ini sudah tidak ada di komputer.</string>
+    <string name="files_problem_not_connected">Tidak terhubung ke komputer.</string>
+    <string name="files_problem_failed">Komputer tidak menjawab. Coba lagi.</string>
+    <string name="files_old_content">%1$s Daftar ini mungkin sudah lama.</string>
+
+    <string name="files_protected_title">File terlindungi</string>
+    <string name="files_protected">File terlindungi. Familiar tidak membuka file rahasia atau file login.</string>
+    <string name="files_outside_title">Buka file di luar proyek?</string>
+    <string name="files_outside_body">Tautan ini menuju ke luar proyek: %1$s</string>
+
+    <string name="files_git_conflict">konflik</string>
+    <string name="files_git_deleted">dihapus</string>
+    <string name="files_git_modified">diubah</string>
+    <string name="files_git_added">ditambahkan</string>
+    <string name="files_git_renamed">diganti nama</string>
+    <string name="files_git_untracked">belum dilacak</string>
+    <string name="files_git_ignored">diabaikan git</string>
+    <string name="files_git_inside">berisi perubahan</string>
+
+    <string name="files_branch">Branch</string>
+    <string name="files_branch_open">Tampilkan detail branch</string>
+    <string name="files_branch_detached">Tanpa branch</string>
+    <string name="files_branch_upstream">Upstream</string>
+    <string name="files_branch_none">Tidak ada</string>
+    <string name="files_branch_commit">Commit terakhir</string>
+    <string name="files_branch_time">Waktu commit</string>
+    <string name="files_many_changes">Banyak perubahan</string>
+    <plurals name="files_changes">
+        <item quantity="other">%1$d perubahan</item>
+    </plurals>
+
+    <string name="files_fact_kind">Jenis</string>
+    <string name="files_fact_size">Ukuran</string>
+    <string name="files_fact_modified">Diubah</string>
+    <string name="files_fact_path">Path</string>
+
+    <string name="files_size_bytes">%1$s byte</string>
+    <string name="files_size_kib">%1$s KiB</string>
+    <string name="files_size_mib">%1$s MiB</string>
+    <string name="files_size_gib">%1$s GiB</string>
+    <string name="files_size_tib">%1$s TiB</string>
+</resources>
