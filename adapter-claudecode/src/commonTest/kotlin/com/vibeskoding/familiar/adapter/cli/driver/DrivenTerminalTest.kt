@@ -1,0 +1,349 @@
+package com.vibeskoding.familiar.adapter.cli.driver
+
+import com.vibeskoding.familiar.core.driver.PromptTarget
+import com.vibeskoding.familiar.core.driver.RewindScope
+import com.vibeskoding.familiar.core.driver.SessionMode
+import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.errorOrNull
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.connection.FollowUse
+import com.vibeskoding.familiar.host.connection.HostConnections
+import com.vibeskoding.familiar.host.connection.HostLink
+import com.vibeskoding.familiar.host.files.RemoteFiles
+import com.vibeskoding.familiar.host.session.SessionDirectory
+import com.vibeskoding.familiar.host.terminal.GuardedAction
+import com.vibeskoding.familiar.host.terminal.GuardedFlow
+import com.vibeskoding.familiar.host.terminal.TerminalChannel
+import com.vibeskoding.familiar.host.terminal.TerminalSize
+import com.vibeskoding.familiar.host.terminal.TypeError
+import com.vibeskoding.familiar.host.transport.ScriptOutput
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+
+private val SENT = Outcome.Success(Unit)
+private const val JOB = "99ee0aa8"
+private const val PID = 4242L
+private const val ENTER = "\r"
+private const val NEXT_MODE = "\u001B[Z"
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class DrivenTerminalTest {
+    private val ref = SessionRef(1, requireNotNull(SessionId.parse("s1").getOrNull()))
+    private val cli = FakeCli()
+    private var version = "2.1.348 (the program)\n"
+    private var size = "$ROWS $COLUMNS\n"
+    private var row = SessionRow(
+        id = JOB,
+        kind = SessionRow.KIND_BACKGROUND,
+        pid = PID,
+        state = "blocked",
+        status = "idle",
+    )
+    private val opened = mutableListOf<Pair<String, TerminalSize>>()
+    private val terminal = terminalOf(cli)
+
+    private fun terminalOf(channel: FakeCli) = DrivenTerminal(Connections(Link(channel)), Directory())
+
+    private fun target(text: String, later: Int = 0) = PromptTarget("uuid", text, later)
+
+    /** The session is always detached, whatever happened. */
+    private fun assertDetached() = assertEquals(opened.size, cli.closes)
+
+    @Test
+    fun aMessageIsOnePasteAndOneEnter() = runTest {
+        assertEquals(SENT, terminal.submit(ref, "fix it\nplease"))
+        assertEquals(listOf("\u001B[200~", "fix it\nplease", "\u001B[201~", ENTER), cli.keys)
+        assertEquals(TerminalSize(COLUMNS, ROWS), opened.single().second)
+        assertTrue(opened.single().first.endsWith("attach $JOB\n"))
+        assertDetached()
+    }
+
+    @Test
+    fun aLongMessageTellsItsProgressAndArrivesWhole() = runTest {
+        val text = "x".repeat(300_000)
+        val progress = mutableListOf<Float>()
+        assertEquals(SENT, terminal.submit(ref, text) { progress += it })
+        assertEquals(listOf(text), cli.sent)
+        assertEquals(progress.sorted(), progress)
+        assertEquals(0f to 1f, progress.first() to progress.last())
+        assertTrue(progress.distinct().size > 5)
+    }
+
+    @Test
+    fun aCancelEndsThePasteWithoutEnterAndLeavesTheBoxEmpty() = runTest {
+        var pieces = 0
+        cli.beforeWrite = { if (it.startsWith("x") && ++pieces == 3) awaitCancellation() else false }
+        val sending = launch { terminal.submit(ref, "x".repeat(300_000)) }
+        testScheduler.advanceTimeBy(1_000)
+        runCurrent()
+        sending.cancel()
+        sending.join()
+        assertTrue(ENTER !in cli.keys && cli.sent.isEmpty())
+        assertEquals(listOf("\u001B[201~", "\u0015"), cli.keys.takeLast(2))
+        assertEquals("", cli.draft)
+        assertDetached()
+    }
+
+    @Test
+    fun aDialogGetsNoKey() = runTest {
+        cli.dialog = PERMISSION_DIALOG
+        cli.draw()
+        assertEquals(TypeError.NotAtPrompt, terminal.submit(ref, "yes").errorOrNull())
+        assertEquals(TypeError.NotAtPrompt, terminal.interrupt(ref).errorOrNull())
+        listOf(
+            GuardedFlow.SwitchMode(SessionMode.EditFreely),
+            GuardedFlow.Rewind(target("one"), RewindScope.Code),
+        ).forEach { assertEquals(TypeError.NotAtPrompt, terminal.perform(ref, it).errorOrNull()) }
+        assertTrue(cli.keys.isEmpty())
+        assertDetached()
+    }
+
+    @Test
+    fun aDialogThatOpensDuringThePasteGetsNoEnter() = runTest {
+        cli.beforeWrite = {
+            if (it == "\u001B[201~") cli.dialog = PERMISSION_DIALOG
+            false
+        }
+        assertEquals(TypeError.Uncertain, terminal.submit(ref, "yes").errorOrNull())
+        assertTrue(ENTER !in cli.keys)
+    }
+
+    @Test
+    fun onlyTextThatWasTypedMakesAnErrorUncertain() = runTest {
+        val writes = listOf("\u001B[200~", "hello", "\u001B[201~", ENTER)
+        writes.forEach { failing ->
+            val broken = FakeCli().apply { beforeWrite = { it == failing } }
+            assertEquals(TypeError.Uncertain, terminalOf(broken).submit(ref, "hello").errorOrNull(), failing)
+        }
+        val ended = FakeCli().apply { hangUp() }
+        val error = assertIs<TypeError.Host>(terminalOf(ended).submit(ref, "hello").errorOrNull())
+        assertEquals(HostError.NotConnected, error.cause)
+        assertTrue(ended.keys.isEmpty())
+    }
+
+    @Test
+    fun anEnterTheComputerLosesIsUncertainAndNotRepeated() = runTest {
+        cli.lost += ENTER
+        assertEquals(TypeError.Uncertain, terminal.submit(ref, "hello").errorOrNull())
+        assertEquals(1, cli.keys.count { it == ENTER })
+    }
+
+    @Test
+    fun aDraftOfAnotherClientIsKept() = runTest {
+        cli.draft = "half a thought"
+        cli.draw()
+        listOf(null, "half a", "half a thought more").forEach { unanswered ->
+            val error = terminal.submit(ref, "mine", unanswered).errorOrNull()
+            assertEquals(TypeError.TypedElsewhere("half a thought"), error)
+        }
+        assertTrue(cli.keys.isEmpty())
+    }
+
+    @Test
+    fun aPromptTheProgramPutBackIsCleared() = runTest {
+        cli.draft = "half a thought"
+        cli.draw()
+        assertEquals(SENT, terminal.submit(ref, "mine", "half a\nthought"))
+        assertEquals("\u0015", cli.keys.first())
+        assertEquals(listOf("mine"), cli.sent)
+    }
+
+    @Test
+    fun textWithNothingToTypeNeverAttaches() = runTest {
+        assertEquals(TypeError.NothingToType, terminal.submit(ref, "\u0003 \n").errorOrNull())
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun aSessionThatCannotBeUsedIsNotAttached() = runTest {
+        val usable = row
+        listOf(
+            usable.copy(inPanel = true) to TypeError.HeldElsewhere,
+            usable.copy(inOtherWindow = true) to TypeError.HeldElsewhere,
+            usable.copy(waitingFor = "permission prompt") to TypeError.NotAtPrompt,
+            usable.copy(status = "waiting") to TypeError.NotAtPrompt,
+        ).forEach { (changed, error) ->
+            row = changed
+            assertEquals(error, terminal.submit(ref, "x").errorOrNull())
+        }
+        listOf(usable.copy(pid = null), usable.copy(id = "1; reboot"), usable.copy(kind = "interactive")).forEach {
+            row = it
+            assertIs<TypeError.Host>(terminal.submit(ref, "x").errorOrNull())
+        }
+        row = usable
+        size = "0 0\n"
+        assertIs<TypeError.Host>(terminal.submit(ref, "x").errorOrNull())
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun aTurnIsStoppedWithOneEscape() = runTest {
+        cli.isWorking = true
+        cli.draw()
+        assertEquals(SENT, terminal.interrupt(ref))
+        assertEquals(listOf("\u001B"), cli.keys)
+        assertEquals(SENT, terminal.interrupt(ref))
+        assertEquals(1, cli.keys.size)
+    }
+
+    @Test
+    fun aLostEscapeIsRepeatedOnlyWhileATurnIsSeen() = runTest {
+        cli.isWorking = true
+        cli.lost += "\u001B"
+        cli.draw()
+        assertEquals(SENT, terminal.interrupt(ref))
+        assertEquals(2, cli.keys.size)
+    }
+
+    @Test
+    fun theModeIsReadWithoutAKey() = runTest {
+        cli.mode = SessionMode.PlanOnly
+        cli.draw()
+        assertEquals(Outcome.Success(SessionMode.PlanOnly), terminal.mode(ref))
+        assertTrue(cli.keys.isEmpty())
+    }
+
+    @Test
+    fun aModeIsReachedStepByStep() = runTest {
+        cli.lost += NEXT_MODE
+        val flow = GuardedFlow.SwitchMode(SessionMode.PlanOnly, agreedToPass = SessionMode.EditFreely)
+        assertEquals(SENT, terminal.perform(ref, flow))
+        assertEquals(SessionMode.PlanOnly, cli.mode)
+        assertEquals(List(3) { NEXT_MODE }, cli.keys)
+    }
+
+    @Test
+    fun aLooserModeOnTheWayNeedsAgreementByItsName() = runTest {
+        listOf(null, SessionMode.EditFreely, SessionMode.Auto).forEach { agreed ->
+            val error = terminal.perform(ref, GuardedFlow.SwitchMode(SessionMode.Auto, agreed)).errorOrNull()
+            assertEquals(TypeError.PassesLooserMode(SessionMode.Bypass), error)
+        }
+        assertTrue(cli.keys.isEmpty())
+    }
+
+    @Test
+    fun aModeTheSessionLacksEndsWhereItStarted() = runTest {
+        val flow = GuardedFlow.SwitchMode(SessionMode.Auto, agreedToPass = SessionMode.Bypass)
+        assertEquals(TypeError.NotOffered, terminal.perform(ref, flow).errorOrNull())
+        assertEquals(SessionMode.AskFirst, cli.mode)
+    }
+
+    @Test
+    fun aCancelledSwitchStillEndsAtItsTarget() = runTest {
+        val flow = GuardedFlow.SwitchMode(SessionMode.PlanOnly, agreedToPass = SessionMode.EditFreely)
+        val switching = launch { terminal.perform(ref, flow) }
+        cli.beforeWrite = {
+            switching.cancel()
+            false
+        }
+        switching.join()
+        assertEquals(SessionMode.PlanOnly, cli.mode)
+        assertDetached()
+    }
+
+    @Test
+    fun onlyProvenFlowsAreOfferedAndRun() = runTest {
+        val expected = setOf(GuardedAction.SwitchMode, GuardedAction.Rewind)
+        assertEquals(listOf(emptySet(), expected), terminal.offered(ref).toList())
+        listOf(GuardedFlow.TrustFolder, GuardedFlow.SendToBackground, GuardedFlow.StopAgent("a")).forEach {
+            assertEquals(TypeError.UnknownScreen, terminal.perform(ref, it).errorOrNull())
+        }
+        listOf("2.1.999\n", "", "2.1.348-beta\n", "error").forEach {
+            version = it
+            assertEquals(emptySet(), terminal.offered(ref).toList().last())
+            val error = terminal.perform(ref, GuardedFlow.SwitchMode(SessionMode.EditFreely)).errorOrNull()
+            assertEquals(TypeError.UnknownScreen, error)
+        }
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun aRewindPicksThePromptAndTheChoiceByTheirWords() = runTest {
+        cli.prompts = listOf("same", "other", "same", "last")
+        cli.options = listOf("Never mind", "Restore code", "Restore conversation")
+        val flow = GuardedFlow.Rewind(target("same", later = 1), RewindScope.Conversation)
+        assertEquals(SENT, terminal.perform(ref, flow))
+        assertEquals("same" to "Restore conversation", cli.restored)
+        assertEquals("3", cli.keys.single { it in "1".."9" })
+        assertEquals("", cli.draft)
+        assertDetached()
+    }
+
+    @Test
+    fun aRewindThatCannotBeDoneClosesItsDialog() = runTest {
+        cli.options = listOf("Restore conversation", "Never mind")
+        listOf(
+            GuardedFlow.Rewind(target("two"), RewindScope.Code),
+            GuardedFlow.Rewind(target("missing"), RewindScope.Conversation),
+        ).forEach {
+            assertEquals(TypeError.NotOffered, terminal.perform(ref, it).errorOrNull())
+            assertEquals(Outcome.Success(SessionMode.AskFirst), terminal.mode(ref))
+        }
+        assertEquals(null, cli.restored)
+    }
+
+    @Test
+    fun aRewindNeverStopsATurnOrADraft() = runTest {
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        cli.isWorking = true
+        cli.draw()
+        assertEquals(TypeError.NotAtPrompt, terminal.perform(ref, flow).errorOrNull())
+        cli.isWorking = false
+        cli.draft = "mine"
+        cli.draw()
+        assertEquals(TypeError.TypedElsewhere("mine"), terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.isEmpty())
+    }
+
+    private inner class Directory : SessionDirectory {
+        override fun sessions(): Flow<List<SessionEntry>> = emptyFlow()
+
+        override fun session(ref: SessionRef): Flow<SessionEntry?> = flowOf(SessionEntry(ref, "pc", row))
+
+        override suspend fun refresh() = Unit
+    }
+
+    private class Connections(private val link: HostLink) : HostConnections {
+        override fun states() = error("not used")
+
+        override suspend fun link(computerId: Long): Outcome<HostLink, HostError> = Outcome.Success(link)
+
+        override suspend fun retry(computerId: Long) = Unit
+
+        override suspend fun disconnect(computerId: Long) = Unit
+    }
+
+    private inner class Link(private val channel: FakeCli) : HostLink {
+        override val files: RemoteFiles get() = error("not used")
+
+        override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> =
+            Outcome.Success(ScriptOutput(0, if (script == AttachScripts.VERSION) version else size, ""))
+
+        override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> = emptyFlow()
+
+        override suspend fun openTerminal(command: String, size: TerminalSize): Outcome<TerminalChannel, HostError> {
+            opened += command to size
+            channel.draw()
+            return Outcome.Success(channel)
+        }
+
+        override suspend fun close() = Unit
+    }
+}
