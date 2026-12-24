@@ -50,10 +50,15 @@ Note: a cut connection ends its sshd session within 15 s (`ClientAliveInterval 5
 `claude --version` | `agents [--json] [--all]` | `--bg [--name=<n>] -- prompt` | `--resume <id> --bg [--name=<n>] [-- prompt]` | `attach <id>` | `logs <id>` | `stop <id>` | `respawn <id>` | `rm <id>`.
 Anything else is a usage error (exit 2). Slash commands sent as a prompt: `/rename <name>`, `/cd <folder>`, `/compact`.
 
+On a terminal `attach` draws whole screens: the conversation, the message box with its mode, dialogs and the Rewind dialog
+(`stub/src/screen.js`). Keys: Enter, Ctrl+U, Shift+Tab, Esc twice, and arrows, digits, Enter and Esc in Rewind. Into a pipe it writes
+line by line. Not modelled: stopping a turn with Esc, and what a `Restore code` changes in the files.
+
 | Variable | Meaning | Default |
 |---|---|---|
 | `FAKE_CLAUDE_STATE` | State folder: job records, `received.txt`, `calls.jsonl`, `hooks.jsonl`, `tui-events.jsonl`, `trusted-folders`, `scenario` | `~/.fake-claude` |
 | `CLAUDE_CONFIG_DIR` | Config folder: `settings.json` (hooks), `projects/<encoded cwd>/<session>.jsonl` | `~/.claude` |
+| `FAKE_CLAUDE_PTY` | `1`: a session runs in a terminal of 100 x 40, as the real one does; the driver of the phone needs it. A file `terminal` in the state folder does the same for sessions the app starts. Needs `script`: the Debian and Ubuntu images have it, Alpine does not | off |
 | `FAKE_CLAUDE_SCENARIO` | Scenario of new turns; else the `scenario` file in the state folder; else `echo` | |
 | `FAKE_CLAUDE_SCENARIO_DIR` | Absolute folder of extra scenario files | the shipped ones |
 | `FAKE_CLAUDE_TIME_SCALE` | Multiplier of every scripted delay (0 = none) | 1 |

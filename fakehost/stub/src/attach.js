@@ -1,9 +1,11 @@
 'use strict';
-// `claude attach <id>`: the fake terminal UI of a running job. It draws the job's output, enables bracketed paste, feeds every
+// `claude attach <id>`: the fake terminal UI of a running job. On a terminal it draws whole screens (screen.js); into a pipe it
+// writes the job's output line by line. It enables bracketed paste, feeds every
 // input byte to the state machine in tui.js, forwards submitted prompts and dialog answers to the worker, and appends the
 // oracle events (paste-begin, paste-end, submit, dialog-input, paste-incomplete, eof, ...) to tui-events.jsonl.
 const { MS_PER_S } = require('../../lib/wait');
 const { appendJsonl } = require('./files');
+const { createScreen } = require('./screen');
 const { createInput } = require('./tui');
 const ipc = require('./ipc');
 const { socketEndpointOf } = require('./paths');
@@ -13,8 +15,41 @@ const ESC_TIMEOUT_MS = 50;
 const BRACKETED_PASTE_ON = '\x1b[?2004h';
 const BRACKETED_PASTE_OFF = '\x1b[?2004l';
 const CRLF = '\r\n';
+const HOME_AND_CLEAR = '\x1b[H\x1b[2J';
+const DEFAULT_COLUMNS = 80;
+const DEFAULT_ROWS = 24;
+const EMPTY_UI = Object.freeze({ mode: 'default', prompts: [] });
 
 class AttachError extends Error {}
+
+/** The drawn terminal of one attach: keeps what the screen shows and draws it again after every change. */
+function createDrawing({ stdout, connection }) {
+  const shown = { conversation: [], dialog: null, isWorking: false };
+  let screen = createScreen({ ui: EMPTY_UI });
+  return {
+    isOpen: () => screen.isOpen(),
+    key(bytes, draft) {
+      const did = screen.key(bytes, { draft, isWorking: shown.isWorking });
+      if (did?.mode) connection.send({ t: 'mode', mode: did.mode });
+      if (did?.rewind) connection.send({ t: 'rewind', ...did.rewind });
+      return did;
+    },
+    update(message, dialog) {
+      if (message.t === 'screen') {
+        screen = createScreen({ ui: message.ui });
+        shown.conversation = [...message.recent];
+      }
+      if (message.t === 'output') shown.conversation.push(message.text);
+      if (message.t === 'prompts') screen.setPrompts(message.prompts);
+      if (message.state) shown.isWorking = message.state === 'working';
+      shown.dialog = dialog;
+    },
+    draw(draft) {
+      const size = { columns: stdout.columns || DEFAULT_COLUMNS, rows: stdout.rows || DEFAULT_ROWS };
+      stdout.write(HOME_AND_CLEAR + screen.render({ ...shown, ...size, draft }).join(CRLF));
+    },
+  };
+}
 
 /** The text of a dialog as a terminal would show it. */
 function describeDialog(dialog) {
@@ -42,7 +77,9 @@ async function attach(config, key, io) {
   let escTimer = null;
 
   const oracle = (event) => appendJsonl(config.keystrokeLog, { at: new Date().toISOString(), job: record.id, ...event });
+  const drawing = io.stdout.isTTY ? createDrawing({ stdout: io.stdout, connection }) : null;
   const input = createInput({
+    screen: drawing,
     getDialog: () => dialog,
     emit: oracle,
     submit: (text) => connection.send({ t: 'submit', text }),
@@ -56,7 +93,11 @@ async function attach(config, key, io) {
     const feed = (chunk) => {
       input.write(chunk);
       clearTimeout(escTimer);
-      escTimer = setTimeout(input.flush, ESC_TIMEOUT_MS);
+      escTimer = setTimeout(() => {
+        input.flush();
+        drawing?.draw(input.draft());
+      }, ESC_TIMEOUT_MS);
+      drawing?.draw(input.draft());
     };
     let screenTimer = null;
     /** Ends the attach. `graceful`: the worker must read every prompt we sent first. Otherwise (signal, no answer) the socket is dropped at once. */
@@ -66,18 +107,21 @@ async function attach(config, key, io) {
       clearTimeout(escTimer);
       clearTimeout(screenTimer);
       input.end();
-      io.stdout.write(BRACKETED_PASTE_OFF);
+      io.stdout.write((drawing ? CRLF : '') + BRACKETED_PASTE_OFF);
       io.detach();
       if (graceful) await connection.close();
       else connection.destroy();
       if (error) reject(error);
       else resolve();
     };
-    const show = (text) => io.stdout.write(`${text}${CRLF}`);
+    const show = (text) => {
+      if (!drawing) io.stdout.write(`${text}${CRLF}`);
+    };
     connection.onMessage((m) => {
       if (m.t === 'screen') {
         m.recent.forEach(show);
         dialog = m.dialog;
+        drawing?.update(m, dialog);
         ready = true;
         clearTimeout(screenTimer);
         held.splice(0).forEach(feed);
@@ -85,6 +129,8 @@ async function attach(config, key, io) {
       } else if (m.t === 'output') show(m.text);
       else if (m.t === 'dialog') dialog = m.dialog;
       if (dialog && (m.t === 'dialog' || m.t === 'screen')) show(describeDialog(dialog));
+      if (m.t !== 'screen') drawing?.update(m, dialog);
+      drawing?.draw(input.draft());
       return undefined;
     });
     connection.onClose(() => void finish());
