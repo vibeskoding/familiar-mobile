@@ -25,6 +25,9 @@ class ShellModel(private val saved: SavedStateHandle) : ViewModel() {
     internal var stack: PlaceStack by mutableStateOf(restored())
         private set
 
+    /** The open places, the list first and the newest last. */
+    val places: List<Destination> get() = stack.entries.map { it.place }
+
     internal var sidebar: SidebarMode by mutableStateOf(
         if (saved.get<Boolean>(RAIL) == true) SidebarMode.Rail else SidebarMode.Open,
     )

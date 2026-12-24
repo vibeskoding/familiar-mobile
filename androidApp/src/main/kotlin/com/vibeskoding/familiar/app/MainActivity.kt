@@ -16,8 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.window.layout.WindowInfoTracker
@@ -34,7 +37,7 @@ import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /** The single activity. It handles every change of size, fold and keyboard itself, so nothing is built again. */
 class MainActivity : ComponentActivity() {
-    private val shell: ShellModel by viewModels {
+    private val shell: ShellModel by viewModels(::extrasWithoutTheIntent) {
         viewModelFactory { initializer { ShellModel(createSavedStateHandle()) } }
     }
 
@@ -57,6 +60,13 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * The library starts a saved state from the extras of the intent, and any app may start this activity: its extras
+     * would be read as the open places of the shell. Only [PlaceLink] reads an intent.
+     */
+    private fun extrasWithoutTheIntent(): CreationExtras =
+        MutableCreationExtras(defaultViewModelCreationExtras).apply { set(DEFAULT_ARGS_KEY, Bundle()) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

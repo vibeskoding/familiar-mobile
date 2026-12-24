@@ -115,6 +115,7 @@ internal class AppGraph(override val platform: Platform) : AppServices {
             PendingFeature(pending),
         )
     }
+
     /** Places whose feature does not draw them yet. */
     private companion object {
         val pending =
