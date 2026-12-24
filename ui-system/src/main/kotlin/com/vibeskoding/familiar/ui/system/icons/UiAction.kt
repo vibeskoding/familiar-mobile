@@ -77,4 +77,11 @@ enum class UiAction {
     PageDown,
     LargerText,
     SmallerText,
+    Stop,
+    Kill,
+    Restart,
+    Dismiss,
+    Pin,
+    Group,
+    Compact,
 }
