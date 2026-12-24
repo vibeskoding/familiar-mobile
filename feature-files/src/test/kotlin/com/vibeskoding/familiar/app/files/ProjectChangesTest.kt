@@ -20,10 +20,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createSymbolicLinkPointingTo
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.moveTo
+import kotlin.io.path.setLastModifiedTime
 import kotlin.io.path.writeBytes
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -207,6 +209,68 @@ class ProjectChangesTest {
         assertTrue(Files.notExists(started))
         host.run("cd '${repository.folder}' && git status", 30.seconds)
         assertTrue(Files.exists(started), "the trap has to work")
+    }
+
+    /** Git writes its index after a diff that found a touched file unchanged, and tells a hook about it. */
+    @Test
+    fun aHookOfTheRepositoryIsNotStarted() = runTest {
+        val started = home.resolve("started")
+        repository.git("init", "-q")
+        val file = repository.put("a.txt", "one\n")
+        repository.commitAll()
+        val hook = repository.put(".git/hooks/post-index-change", "#!/bin/sh\ntouch '$started'\n")
+        hook.toFile().setExecutable(true)
+        file.setLastModifiedTime(FileTime.fromMillis(1))
+        val changes = changesIn()
+        assertEquals(ChangeDiff.NoLines, changes.diffOf(GitChange("a.txt", GitMark.Modified)))
+        assertEquals(emptyMap(), changes.counts().getOrNull())
+        assertIs<GitAnswer.Known>(changes.list().getOrNull())
+        assertTrue(Files.notExists(started))
+        repository.git("diff")
+        assertTrue(Files.exists(started), "the trap has to work")
+    }
+
+    /** The work tree of the first repository is a folder that has a repository, and a filter, of its own. */
+    @Test
+    fun aRepositoryInTheWorkTreeOfAnotherStartsNoProgram() = runTest {
+        val started = home.resolve("started")
+        val inner = LocalRepository(host, home.resolve("inner").createDirectories())
+        inner.git("init", "-q")
+        inner.put(".gitattributes", "*.txt filter=x\n")
+        inner.put("a.txt", "one\n")
+        inner.commitAll()
+        inner.git("config", "filter.x.clean", "touch '$started'; cat")
+        inner.put("a.txt", "two\n")
+        repository.git("init", "-q")
+        repository.git("config", "core.worktree", inner.folder.toString())
+        val changes = changesIn()
+        val found = assertIs<GitAnswer.Known>(changes.list().getOrNull()).status
+        assertEquals(inner.folder.toString(), found.top)
+        val outside = assertIs<LocatedChange.Outside>(changes.locate(found.top, GitChange("a.txt", GitMark.Modified)))
+        changes.diff(outside.agreed())
+        changes.counts()
+        assertTrue(Files.notExists(started))
+        inner.git("diff")
+        assertTrue(Files.exists(started), "the trap has to work")
+    }
+
+    /** The rules allowed the file; they never saw what a folder of the same name holds. */
+    @Test
+    fun aFileThatIsOrWasAFolderShowsNothingOfWhatTheFolderHolds() = runTest {
+        repository.git("init", "-q")
+        repository.put("was/.env", "KEY=1\n")
+        repository.put("now", "text\n")
+        repository.commitAll()
+        repository.folder.resolve("was").toFile().deleteRecursively()
+        repository.folder.resolve("now").deleteExisting()
+        repository.put("was", "text\n")
+        repository.put("now/.env", "KEY=2\n")
+        repository.git("add", "-A")
+        val both = GitChange("was", GitMark.Renamed, oldPath = "now")
+        val diffs = listOf(textOf("was"), textOf("now"), changesIn().diffOf(both).toString())
+        assertTrue(diffs.none { "KEY" in it || ".env" in it }, diffs.toString())
+        assertTrue("+text" in diffs[0])
+        assertTrue("-text" in diffs[1])
     }
 
     @Test
