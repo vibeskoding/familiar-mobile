@@ -69,6 +69,12 @@ public object CapTokens {
     public val menuMaxWidth: Dp = Dp.of(280)
 }
 
+/** Window widths where the layout changes (architecture section 3.3). */
+public object WindowTokens {
+    /** From this width the session list is a permanent sidebar beside the main pane. */
+    public val expandedMin: Dp = Dp.of(840)
+}
+
 /** Pane sizes (DEC-69, DEC-71, DEC-102). */
 public object PaneTokens {
     public val sidebar: Dp = Dp.of(320)
@@ -126,6 +132,9 @@ public object MotionTokens {
     public val fast: Millis = Millis(100L)
     public val medium: Millis = Millis(200L)
     public val slow: Millis = Millis(320L)
+
+    /** One turn of the arc that marks a working session. */
+    public val turn: Millis = Millis(1_400L)
 
     /** The duration to use for [token] given the user's reduced-motion setting. */
     public fun resolve(token: Millis, reducedMotion: ReducedMotion): Millis = when (reducedMotion) {
