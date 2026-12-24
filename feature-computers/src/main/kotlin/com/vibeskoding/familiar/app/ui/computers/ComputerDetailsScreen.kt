@@ -85,5 +85,5 @@ private fun StillTrying(state: ConnectionState, actions: DetailsActions) {
 private fun explanationOf(ui: ComputerDetailsUi): String? = when (ui.state) {
     is ConnectionState.Online -> stringResource(R.string.computers_connected_explained)
     ConnectionState.Offline(OfflineReason.NoNetwork) -> stringResource(R.string.computers_no_network_explained)
-    else -> reasonOf(ui.problem)
+    else -> ui.failure?.let { textOf(it) }
 }

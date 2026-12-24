@@ -50,6 +50,7 @@ internal class TestComputer(
     hostKeys: List<KeyPair>,
     allowed: KeyPair,
     configure: (SshServer) -> Unit = {},
+    sftpOptions: String = "",
 ) : AutoCloseable {
     /** How often a client tried to sign in. */
     val signInAttempts = AtomicInteger()
@@ -66,7 +67,7 @@ internal class TestComputer(
             username == TEST_USER && key == allowed.public
         }
         setCommandFactory { _, command -> ShellCommand(command, home, windows::add) }
-        subsystemFactories = listOf(SftpOfThisMachine(home))
+        subsystemFactories = listOf(SftpOfThisMachine(home, sftpOptions))
         configure(this)
         start()
     }
@@ -117,13 +118,14 @@ internal fun onLink(home: Path, work: suspend (TestComputer, OwnedLink) -> Unit)
 }
 
 /** The SFTP server of OpenSSH, the one real computers run, so its extensions and error codes are the real ones. */
-private class SftpOfThisMachine(private val home: Path) : SubsystemFactory {
+private class SftpOfThisMachine(private val home: Path, private val options: String) : SubsystemFactory {
     override fun getName() = "sftp"
 
     override fun createSubsystem(channel: ChannelSession?): Command {
         val places = listOf("/usr/lib/openssh", "/usr/libexec/openssh", "/usr/lib/ssh", "/usr/libexec")
         val server = places.map { "$it/sftp-server" }.firstOrNull { Files.isExecutable(Path.of(it)) }
-        return ShellCommand(checkNotNull(server) { "these tests need the sftp-server of OpenSSH" }, home) { }
+        checkNotNull(server) { "these tests need the sftp-server of OpenSSH" }
+        return ShellCommand("$server $options", home) { }
     }
 }
 
