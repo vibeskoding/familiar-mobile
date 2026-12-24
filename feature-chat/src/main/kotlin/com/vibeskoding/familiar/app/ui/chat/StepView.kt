@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.vibeskoding.familiar.app.chat.R
@@ -27,6 +28,7 @@ import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.StatusMark
 import com.vibeskoding.familiar.ui.system.component.StatusShape
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
+import com.vibeskoding.familiar.ui.system.render.DiffStatText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -55,18 +57,43 @@ internal fun TimelineRow(
     }
 }
 
-/** One line of the timeline: a dot, the name, what it did, how it ended, and a way to open it. */
+/** One line of the timeline: a mark, the name, what it did, what came of it, and a way to open it. */
 @Composable
 internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
     val muted = FamiliarTheme.palette.surface.foregroundMuted
     TimelineRow(row.key, row.expansion, onToggle) {
-        StatusMark(StatusShape.Disc, dotColour(row.outcome))
+        val outcome = row.outcome?.let { outcomeName(it) }
+        // A figure at the end of the row does not say how the call ended, so the mark does.
+        val hasFigure = row.stat != null || (row.outcome == StepOutcome.Done && row.lines != null)
+        OutcomeMark(row.outcome, outcome.takeIf { hasFigure })
         // The computer chooses the name: a long one must not push what the tool did off the row.
         val name = row.name.ifEmpty { kindName(row.kind) }
         FamiliarText(name, Modifier.weight(1f, fill = false), TextRole.Meta, muted, maxLines = 1)
         FamiliarText(row.headline, Modifier.weight(HEADLINE_SHARE), TextRole.Code, maxLines = 1)
-        row.outcome?.let { FamiliarText(outcomeName(it), role = TextRole.Meta, colour = muted, maxLines = 1) }
+        val stat = row.stat
+        val lines = row.lines
+        when {
+            stat != null -> DiffStatText(stat)
+
+            hasFigure && lines != null ->
+                FamiliarText(
+                    text = pluralStringResource(R.plurals.chat_result_lines, lines, lines),
+                    role = TextRole.Meta,
+                    colour = muted,
+                    maxLines = 1,
+                )
+
+            outcome != null -> FamiliarText(outcome, role = TextRole.Meta, colour = muted, maxLines = 1)
+        }
     }
+}
+
+/** Shows what became of a call; [name] says it where no word beside the mark does. */
+@Composable
+internal fun OutcomeMark(outcome: StepOutcome?, name: String?) {
+    val shape = if (outcome == StepOutcome.Running) StatusShape.TurningArc else StatusShape.Disc
+    val named = if (name == null) Modifier else Modifier.semantics { contentDescription = name }
+    StatusMark(shape, markColour(outcome), named)
 }
 
 /** Says that a rewind took messages out of the conversation, and opens them. */
@@ -102,9 +129,11 @@ private fun Modifier.openable(key: String, expansion: Expansion, onToggle: (Stri
 }
 
 @Composable
-private fun dotColour(outcome: StepOutcome?): Argb = when (outcome) {
+private fun markColour(outcome: StepOutcome?): Argb = when (outcome) {
     StepOutcome.Done -> FamiliarTheme.palette.accent.success
     StepOutcome.Failed -> FamiliarTheme.palette.accent.danger
+    StepOutcome.Running -> FamiliarTheme.palette.state.working
+    StepOutcome.WaitingForPermission, StepOutcome.WaitingForAnswer -> FamiliarTheme.palette.state.waiting
     StepOutcome.NoResult, null -> FamiliarTheme.palette.state.saved
 }
 
@@ -126,6 +155,9 @@ private fun outcomeName(outcome: StepOutcome): String = stringResource(
     when (outcome) {
         StepOutcome.Done -> R.string.chat_outcome_done
         StepOutcome.Failed -> R.string.chat_outcome_failed
+        StepOutcome.Running -> R.string.chat_outcome_running
+        StepOutcome.WaitingForPermission -> R.string.chat_outcome_waiting_permission
+        StepOutcome.WaitingForAnswer -> R.string.chat_outcome_waiting_answer
         StepOutcome.NoResult -> R.string.chat_outcome_no_result
     },
 )

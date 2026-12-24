@@ -1,17 +1,24 @@
 package com.vibeskoding.familiar.app.ui.chat
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.chat.ChatProblem
@@ -19,14 +26,20 @@ import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.ChatState
 import com.vibeskoding.familiar.app.presentation.chat.DetailHeading
 import com.vibeskoding.familiar.app.presentation.chat.Expansion
+import com.vibeskoding.familiar.app.presentation.chat.GroupNow
 import com.vibeskoding.familiar.app.presentation.chat.Older
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.app.presentation.chat.StepKind
 import com.vibeskoding.familiar.app.presentation.chat.StepOutcome
+import com.vibeskoding.familiar.core.render.DiffHunk
+import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.core.render.diffLines
+import com.vibeskoding.familiar.core.render.terminalText
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolTally
+import com.vibeskoding.familiar.ui.system.render.DiffText
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
@@ -262,10 +275,76 @@ open class ChatScreenTest {
     @Test
     fun aGroupSaysWhatItsCallsDidAndOpens() {
         val tally = listOf(ToolTally(ToolKind.Read, 1), ToolTally(ToolKind.Run, 9))
-        val group = ChatRow.Group("4/group", tally, calls = 10, failed = 1, open = 0, Expansion.Closed)
+        val group = group(GroupNow.Over, tally, failed = 1)
         show(content(group, ChatRow.ShowAll("4/tool0/out/all", 13)))
         compose.onNodeWithText("Read 1 file \u00b7 Ran 9 commands \u00b7 1 failed").performClick()
         compose.onNodeWithText("Show all 13 lines").performClick()
         assertEquals(listOf("toggle 4/group", "toggle 4/tool0/out/all"), events)
+    }
+
+    private fun group(now: GroupNow, tally: List<ToolTally> = emptyList(), failed: Int = 0) =
+        ChatRow.Group("4/group", 10, tally, failed, open = 0, DiffStat(42, 0), now, Expansion.Closed)
+
+    @Test
+    fun aGroupThatRunsSpeaksInThePresent() {
+        show(content(group(GroupNow.Running(ToolKind.Run, agents = 1))))
+        compose.onNodeWithText("Running a command…", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("10 tool calls \u00b7 1 running", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("+42", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aGroupThatWaitsSaysSo() {
+        val read = listOf(ToolTally(ToolKind.Read, 1))
+        val waiting = GroupNow.Waiting(1)
+        show(content(group(waiting), group(waiting, read).copy(key = "5/group")))
+        compose.onNodeWithText("Waiting to run 1 call", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Read 1 file \u00b7 1 waiting", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aRowThatEndsInAFigureStillSaysHowTheCallEnded() {
+        show(content(step(StepOutcome.Done, Expansion.Closed).copy(lines = 2)))
+        compose.onNodeWithText("2 lines").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Done").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCallThatWaitsReadsSoAndNeverAsRunning() {
+        show(content(step(StepOutcome.WaitingForPermission, Expansion.Closed)))
+        compose.onNodeWithText("Waiting for permission").assertIsDisplayed()
+        compose.onNodeWithText("Running").assertDoesNotExist()
+    }
+
+    @Test
+    fun aChangeHasNumbersSignsAndAWayToWrapItsLines() {
+        val lines = diffLines(listOf(DiffHunk(9, 9, listOf("-old \u202e", "+new"))))
+        show(content(ChatRow.DiffHead("d", DiffStat(1, 1), "d/wrap", false), ChatRow.Diff("d/0", lines, 1, false)))
+        compose.onNodeWithText("old \\u202E", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Added, line 9").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Removed, line 9").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Wrap long lines").performClick()
+        assertEquals(listOf("toggle d/wrap"), events)
+    }
+
+    @Test
+    fun aDiffGivenAsTextWrapsAndShowsTheRestWhenAsked() {
+        val diff = "@@ -0,0 +1,501 @@\n" + List(501) { "+line $it" }.joinToString("\n")
+        compose.setContent {
+            FamiliarTheme { Column(Modifier.verticalScroll(rememberScrollState())) { DiffText(diff) } }
+        }
+        compose.onNodeWithText("line 500").assertDoesNotExist()
+        compose.onNodeWithText("Show 2 more lines").performScrollTo().performClick()
+        compose.onNodeWithText("line 500", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Wrap long lines").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Wrap long lines").assert(hasStateDescription("On"))
+    }
+
+    @Test
+    fun anOutputIsShownWithoutTheSequencesOfItsColours() {
+        val output = terminalText("\u001b[31mred\u001b[0m and \u001b[2Kplain")
+        show(content(ChatRow.Output("o", DetailHeading.Result, output)))
+        compose.onNodeWithText("Result").assertIsDisplayed()
+        compose.onNodeWithText("red and \u241bplain").assertIsDisplayed()
     }
 }

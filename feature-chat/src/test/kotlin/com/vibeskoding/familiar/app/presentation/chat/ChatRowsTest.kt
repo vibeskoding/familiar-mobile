@@ -2,9 +2,11 @@ package com.vibeskoding.familiar.app.presentation.chat
 
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.core.render.TerminalText
 import com.vibeskoding.familiar.core.render.plainText
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.NoticeVariant
+import com.vibeskoding.familiar.core.transcript.ShellStream
 import com.vibeskoding.familiar.core.transcript.ToolField
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolResult
@@ -35,7 +37,8 @@ class ChatRowsTest {
         entry: ConversationEntry,
         results: Map<String, ToolResult> = emptyMap(),
         open: Set<String> = emptySet(),
-    ): List<ChatRow> = ChatRowBuilder(NativeMarkdown).rows(listOf(entry), results, mapOf(entry.offset to open))
+    ): List<ChatRow> =
+        ChatRowBuilder(NativeMarkdown).rows(listOf(entry), CallFacts(results), mapOf(entry.offset to open))
 
     private fun stepOf(entry: ConversationEntry, results: Map<String, ToolResult> = emptyMap()): ChatRow.Step =
         assertIs<ChatRow.Step>(rowsOf(entry, results).single())
@@ -52,7 +55,7 @@ class ChatRowsTest {
                 ChatRow.Attached("0/attached", 1, listOf("a\\u200B")),
                 ChatRow.Reply("9", MarkdownBlock.Paragraph(RichLine("hi"))),
             ),
-            ChatRowBuilder(NativeMarkdown).rows(entries, emptyMap(), emptyMap()),
+            ChatRowBuilder(NativeMarkdown).rows(entries, CallFacts(), emptyMap()),
         )
     }
 
@@ -97,11 +100,26 @@ class ChatRowsTest {
             listOf(
                 ChatRow.Detail("7/tool0/in0", DetailHeading.Field, "command", HOSTILE),
                 ChatRow.Detail("7/tool0/in1", DetailHeading.Field, "n\\u200B", "1"),
-                ChatRow.Detail("7/tool0/out", DetailHeading.Result, "", "out"),
+                ChatRow.Output("7/tool0/out", DetailHeading.Result, TerminalText("out")),
                 ChatRow.ResultNote("7/tool0/out/note", 2, 5L),
             ),
             rows.drop(1),
         )
+    }
+
+    @Test
+    fun onlyAnOutputIsReadAsATerminalWould() {
+        val coloured = "\u001b[31mred\u001b[0m"
+        val seen = """\u001B[31mred\u001B[0m"""
+        val asked = rowsOf(call(ToolField("command", coloured)), mapOf("t" to ToolResult(coloured)), setOf("7/tool0"))
+        assertEquals(seen, assertIs<ChatRow.Step>(asked.first()).headline)
+        assertEquals(coloured, assertIs<ChatRow.Detail>(asked[1]).text)
+        assertEquals("red", assertIs<ChatRow.Output>(asked[2]).output.text)
+        val input = said(1L, TranscriptItem.Shell(0, ShellStream.Input), coloured)
+        assertEquals(seen, stepOf(input).headline)
+        val output = said(1L, TranscriptItem.Shell(0, ShellStream.Output), coloured)
+        assertEquals("red", stepOf(output).headline)
+        assertEquals("red", assertIs<ChatRow.Output>(rowsOf(output, open = setOf("1")).last()).output.text)
     }
 
     @Test
@@ -131,7 +149,7 @@ class ChatRowsTest {
             said(5L, TranscriptItem.Notice(0, NoticeVariant.Task), "done"),
             ConversationEntry.Large(6L, 9L),
         )
-        val rows = ChatRowBuilder(NativeMarkdown).rows(entries, emptyMap(), emptyMap())
+        val rows = ChatRowBuilder(NativeMarkdown).rows(entries, CallFacts(), emptyMap())
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
         assertEquals(ChatRow.Point("1", PointKind.Compacted), rows.first())
         assertEquals(StepKind.Task, rows.filterIsInstance<ChatRow.Step>().single().kind)
@@ -144,12 +162,12 @@ class ChatRowsTest {
         val call = ToolStep("t", "Bash", emptyList())
         val step = ConversationEntry.Said(0L, TranscriptItem.ToolCall(0), steps = listOf(call))
         val reply = ConversationEntry.Said(9L, TranscriptItem.Reply(1, "hi"))
-        val before = builder.rows(listOf(step, reply), emptyMap(), emptyMap())
-        val after = builder.rows(listOf(step, reply), mapOf("t" to ToolResult("ok")), emptyMap())
+        val before = builder.rows(listOf(step, reply), CallFacts(), emptyMap())
+        val after = builder.rows(listOf(step, reply), CallFacts(mapOf("t" to ToolResult("ok"))), emptyMap())
         assertNotEquals(before.first(), after.first())
         assertSame(before.last(), after.last())
         val open = emptyMap<Long, Set<String>>().toggled("0/tool0")
-        val opened = builder.rows(listOf(step, reply), mapOf("t" to ToolResult("ok")), open)
+        val opened = builder.rows(listOf(step, reply), CallFacts(mapOf("t" to ToolResult("ok"))), open)
         assertEquals(after.size + 1, opened.size)
         assertSame(after.last(), opened.last())
     }
@@ -169,7 +187,7 @@ class ChatRowsTest {
     private fun results(count: Int) = List(count) { "t$it" to ToolResult("ok", failed = it == 0) }.toMap()
 
     private fun rows(entries: List<ConversationEntry>, results: Map<String, ToolResult>, open: OpenSteps = emptyMap()) =
-        ChatRowBuilder(NativeMarkdown).rows(entries, results, open)
+        ChatRowBuilder(NativeMarkdown).rows(entries, CallFacts(results), open)
 
     @Test
     fun threeCallsInARowAreOneGroupAndTwoAreNot() {
@@ -181,13 +199,10 @@ class ChatRowsTest {
     }
 
     @Test
-    fun aGroupOpensOnATapAndIsOpenByItselfWhileACallHasNoResult() {
-        val opened = rows(calls(3), results(3), emptyMap<Long, Set<String>>().toggled("0/group"))
-        assertEquals(4, opened.size)
-        val running = rows(calls(3), results(2))
-        assertEquals(1, assertIs<ChatRow.Group>(running.first()).open)
-        assertEquals(4, running.size)
-        assertEquals(1, rows(calls(3), results(2), emptyMap<Long, Set<String>>().toggled("0/group")).size)
+    fun aGroupOpensOnATapAndClosesOnTheNext() {
+        val once = emptyMap<Long, Set<String>>().toggled("0/group")
+        assertEquals(4, rows(calls(3), results(3), once).size)
+        assertEquals(1, rows(calls(3), results(3), once.toggled("0/group")).size)
     }
 
     @Test
@@ -207,9 +222,9 @@ class ChatRowsTest {
         }
         assertEquals(1, outputOf(12).size)
         val (shown, more) = outputOf(13)
-        assertEquals(12, assertIs<ChatRow.Detail>(shown).text.lines().size)
+        assertEquals(12, assertIs<ChatRow.Output>(shown).output.text.lines().size)
         assertEquals(ChatRow.ShowAll("7/tool0/out/all", 13), more)
         val all = outputOf(13, setOf("7/tool0", "7/tool0/out/all"))
-        assertEquals(13, assertIs<ChatRow.Detail>(all.single()).text.lines().size)
+        assertEquals(13, assertIs<ChatRow.Output>(all.single()).output.text.lines().size)
     }
 }

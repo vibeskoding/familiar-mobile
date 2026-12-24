@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.presentation.chat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.render.richPieces
+import com.vibeskoding.familiar.core.render.terminalText
 import com.vibeskoding.familiar.core.render.textPieces
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
@@ -13,15 +14,11 @@ import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.core.transcript.ToolStep
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 
-/** The fields that say most about a call, best first; without one of them the first field is used. */
-private val TELLING_FIELDS =
-    listOf("command", "file_path", "notebook_path", "path", "pattern", "query", "url", "description", "prompt")
-
-/** An open input or output shows this many lines and the rest when asked (US-022.2). */
-private const val FIRST_LINES = 12
-
 /** A headline is one line on the screen; more characters would only cost layout time. The open step has them all. */
 private const val HEADLINE_CHARS = 200
+
+/** So much of an output is read for its headline: colours take characters that are not seen. */
+private const val HEAD_CHARS = 2_000
 private const val MORE = " …"
 
 /** The keys of the open steps by the line they are of, so a line can tell at once whether its own changed. */
@@ -43,6 +40,7 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
     private class Line(
         val entries: List<ConversationEntry>,
         val results: List<ToolResult?>,
+        val outcomes: List<StepOutcome>,
         val open: Set<String>,
         val drawn: LineOfRows,
     )
@@ -51,12 +49,12 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
     private val branches = Branches()
 
     /**
-     * The rows of [entries], oldest first. [results] holds the tool results by the id of their call and [links] say
-     * which lines a rewind left behind. O(characters of the lines that are new or changed) plus one look at every line.
+     * The rows of [entries], oldest first. [facts] say what became of their tool calls and [links] which lines a
+     * rewind left behind. O(characters of the lines that are new or changed) plus one look at every line.
      */
     fun rows(
         entries: List<ConversationEntry>,
-        results: Map<String, ToolResult>,
+        facts: CallFacts,
         open: OpenSteps,
         links: List<LineLink> = emptyList(),
     ): List<ChatRow> {
@@ -66,7 +64,7 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
             val offset = entries[start].offset
             var end = start + 1
             while (end < entries.size && entries[end].offset == offset) end++
-            next[offset] = lineOf(entries.subList(start, end), results, open[offset].orEmpty(), lines[offset])
+            next[offset] = lineOf(entries.subList(start, end), facts, open[offset].orEmpty(), lines[offset])
             start = end
         }
         lines = next
@@ -75,16 +73,14 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
         return if (rewound.isEmpty()) all.values.flatten() else withRewound(all, rewound, open)
     }
 
-    private fun lineOf(
-        entries: List<ConversationEntry>,
-        results: Map<String, ToolResult>,
-        open: Set<String>,
-        before: Line?,
-    ): Line {
-        val own = entries.flatMap { it.steps() }.map { results[it.id] }
-        val isSame = before != null && before.open == open &&
-            before.entries.isSameAs(entries) && before.results.isSameAs(own)
-        return if (isSame) before else Line(entries.toList(), own, open, LineRows(markdown, results, open).of(entries))
+    private fun lineOf(entries: List<ConversationEntry>, facts: CallFacts, open: Set<String>, before: Line?): Line {
+        val steps = entries.flatMap { it.steps() }
+        val results = steps.map { facts.results[it.id] }
+        val outcomes = steps.map(facts::outcomeOf)
+        val isSame = before != null && before.open == open && before.outcomes == outcomes &&
+            before.entries.isSameAs(entries) && before.results.isSameAs(results)
+        if (isSame) return before
+        return Line(entries.toList(), results, outcomes, open, LineRows(markdown, facts, open).of(entries))
     }
 }
 
@@ -99,7 +95,7 @@ private fun <T> List<T>.isSameAs(other: List<T>): Boolean = size == other.size &
 /** The rows of one line. */
 private class LineRows(
     private val markdown: MarkdownParser,
-    private val results: Map<String, ToolResult>,
+    private val facts: CallFacts,
     private val open: Set<String>,
 ) {
     private val rows = mutableListOf<ChatRow>()
@@ -117,7 +113,7 @@ private class LineRows(
 
             is ConversationEntry.Said -> {
                 addItem(key, entry)
-                entry.steps.forEachIndexed { index, step -> addTool("$key/tool$index", step) }
+                entry.steps.forEachIndexed { index, step -> rows += toolRows("$key/tool$index", step, facts, open) }
             }
         }
     }
@@ -163,81 +159,28 @@ private class LineRows(
 
     /** A step that holds one text. */
     private fun addBody(key: String, kind: StepKind, body: String?) {
-        val expansion = expansionOf(key, body.isNullOrEmpty())
-        rows += ChatRow.Step(key, kind, "", headlineOf(body.orEmpty()), outcome = null, expansion)
-        if (expansion == Expansion.Open) addDetail("$key/body", DetailHeading.None, "", body.orEmpty())
-    }
-
-    private fun addTool(key: String, step: ToolStep) {
-        val result = results[step.id]
-        val telling = TELLING_FIELDS.firstNotNullOfOrNull { name -> step.input.find { it.name == name } }
-            ?: step.input.firstOrNull()
-        val expansion = expansionOf(key, step.input.isEmpty() && result == null)
-        rows += ChatRow.Step(
-            key,
-            StepKind.Tool,
-            headlineOf(step.name),
-            headlineOf(telling?.value.orEmpty()),
-            outcomeOf(result),
-            expansion,
-        )
+        val text = body.orEmpty()
+        val expansion = expansionOf(key, text.isEmpty(), open)
+        val isOutput = kind == StepKind.CommandOutput || kind == StepKind.ShellOutput
+        val headline = headlineOf(if (isOutput) terminalText(text.take(HEAD_CHARS)).text else text)
+        rows += ChatRow.Step(key, kind, "", headline, outcome = null, expansion)
         if (expansion == Expansion.Open) {
-            step.input.forEachIndexed { index, field ->
-                addDetail("$key/in$index", DetailHeading.Field, headlineOf(field.name), field.value)
+            val details = DetailRows(open)
+            rows += if (isOutput) {
+                details.ofOutput("$key/body", DetailHeading.None, text)
+            } else {
+                details.ofText("$key/body", DetailHeading.None, "", text)
             }
-            result?.let { addResult("$key/out", it) }
         }
-    }
-
-    private fun addResult(key: String, result: ToolResult) {
-        addDetail(key, DetailHeading.Result, "", result.text)
-        if (result.pictures > 0 || result.omittedBytes != null) {
-            rows += ChatRow.ResultNote("$key/note", result.pictures, result.omittedBytes)
-        }
-    }
-
-    private fun addDetail(key: String, heading: DetailHeading, name: String, text: String) {
-        var next = heading
-        val all = "$key/all"
-        val end = if (all in open) text.length else endOfLine(text, FIRST_LINES)
-        addPieces(key, text.substring(0, end)) { at, piece ->
-            ChatRow.Detail(at, next, name, piece).also { next = DetailHeading.None }
-        }
-        if (end < text.length) rows += ChatRow.ShowAll(all, text.count { it == '\n' } + 1)
     }
 
     private inline fun addPieces(key: String, text: String, row: (String, String) -> ChatRow) {
         textPieces(text).forEachIndexed { index, piece -> rows += row(partKey(key, index), piece) }
     }
-
-    private fun expansionOf(key: String, isEmpty: Boolean): Expansion = when {
-        isEmpty -> Expansion.Nothing
-        key in open -> Expansion.Open
-        else -> Expansion.Closed
-    }
 }
-
-/** Only the first part of a message has the plain key of its line. */
-private fun partKey(key: String, index: Int): String = if (index == 0) key else "$key/$index"
 
 private fun rowsOf(block: MarkdownBlock): List<MarkdownBlock> =
     if (block is MarkdownBlock.Paragraph) richPieces(block.line).map(MarkdownBlock::Paragraph) else listOf(block)
-
-/** Where line number [count] of [text] ends, or its end when it has no more lines. A last line feed ends a line. */
-private fun endOfLine(text: String, count: Int): Int {
-    var end = -1
-    repeat(count) {
-        end = text.indexOf('\n', end + 1)
-        if (end < 0) return text.length
-    }
-    return if (end == text.lastIndex) text.length else end
-}
-
-private fun outcomeOf(result: ToolResult?): StepOutcome = when {
-    result == null -> StepOutcome.NoResult
-    result.failed -> StepOutcome.Failed
-    else -> StepOutcome.Done
-}
 
 private fun noticeKind(variant: NoticeVariant): StepKind = when (variant) {
     NoticeVariant.Task -> StepKind.Task

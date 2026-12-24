@@ -98,4 +98,35 @@
     </plurals>
     <string name="chat_large_item">Large item (%1$s)</string>
     <string name="chat_failure_empty">The turn failed</string>
+    <string name="chat_outcome_running">Running</string>
+    <string name="chat_outcome_waiting_permission">Waiting for permission</string>
+    <string name="chat_outcome_waiting_answer">Waiting for your answer</string>
+    <string name="chat_does_read">Reading a file…</string>
+    <string name="chat_does_search">Searching…</string>
+    <string name="chat_does_fetch">Fetching a page…</string>
+    <string name="chat_does_run">Running a command…</string>
+    <string name="chat_does_agent">Running an agent…</string>
+    <string name="chat_does_other">Using a tool…</string>
+    <string name="chat_does_create">Creating a file…</string>
+    <string name="chat_does_edit">Editing a file…</string>
+    <plurals name="chat_result_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="chat_group_calls">
+        <item quantity="one">%1$d tool call</item>
+        <item quantity="other">%1$d tool calls</item>
+    </plurals>
+    <plurals name="chat_group_running">
+        <item quantity="one">%1$d running</item>
+        <item quantity="other">%1$d running</item>
+    </plurals>
+    <plurals name="chat_group_waiting">
+        <item quantity="one">%1$d waiting</item>
+        <item quantity="other">%1$d waiting</item>
+    </plurals>
+    <plurals name="chat_group_waiting_to_run">
+        <item quantity="one">Waiting to run %1$d call</item>
+        <item quantity="other">Waiting to run %1$d calls</item>
+    </plurals>
 </resources>

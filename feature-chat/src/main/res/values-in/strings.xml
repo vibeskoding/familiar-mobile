@@ -84,4 +84,30 @@
     </plurals>
     <string name="chat_large_item">Item besar (%1$s)</string>
     <string name="chat_failure_empty">Giliran ini gagal</string>
+    <string name="chat_outcome_running">Berjalan</string>
+    <string name="chat_outcome_waiting_permission">Menunggu izin</string>
+    <string name="chat_outcome_waiting_answer">Menunggu jawaban Anda</string>
+    <string name="chat_does_read">Membaca file…</string>
+    <string name="chat_does_search">Mencari…</string>
+    <string name="chat_does_fetch">Mengambil halaman…</string>
+    <string name="chat_does_run">Menjalankan perintah…</string>
+    <string name="chat_does_agent">Menjalankan agen…</string>
+    <string name="chat_does_other">Memakai alat…</string>
+    <string name="chat_does_create">Membuat file…</string>
+    <string name="chat_does_edit">Mengubah file…</string>
+    <plurals name="chat_result_lines">
+        <item quantity="other">%1$d baris</item>
+    </plurals>
+    <plurals name="chat_group_calls">
+        <item quantity="other">%1$d panggilan alat</item>
+    </plurals>
+    <plurals name="chat_group_running">
+        <item quantity="other">%1$d berjalan</item>
+    </plurals>
+    <plurals name="chat_group_waiting">
+        <item quantity="other">%1$d menunggu</item>
+    </plurals>
+    <plurals name="chat_group_waiting_to_run">
+        <item quantity="other">Menunggu untuk menjalankan %1$d panggilan</item>
+    </plurals>
 </resources>

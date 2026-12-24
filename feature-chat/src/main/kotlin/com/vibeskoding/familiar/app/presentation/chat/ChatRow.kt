@@ -1,7 +1,11 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.compose.runtime.Immutable
+import com.vibeskoding.familiar.core.render.DiffLine
+import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
+import com.vibeskoding.familiar.core.render.TerminalText
+import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolTally
 
 /** A point in the conversation that says nothing by itself. */
@@ -10,14 +14,26 @@ enum class PointKind { Compacted, Interrupted, Unsupported, RewoundEnd }
 /** What a step row stands for; a tool carries its own name. */
 enum class StepKind { Tool, Thinking, Task, Command, CommandOutput, ShellInput, ShellOutput }
 
-/** How a tool call ended, as far as the transcript says. */
-enum class StepOutcome { Done, Failed, NoResult }
+/** What became of a tool call, as far as it is proven; without proof a call without a result is [NoResult]. */
+enum class StepOutcome { Done, Failed, Running, WaitingForPermission, WaitingForAnswer, NoResult }
 
 /** Whether a step has something to open, and whether it is open. */
 enum class Expansion { Nothing, Closed, Open }
 
 /** What a detail text is; only the first piece of a text has a heading. */
 enum class DetailHeading { None, Field, Result }
+
+/** What the calls of a group that are not over do now. */
+@Immutable
+sealed interface GroupNow {
+    data object Over : GroupNow
+
+    /** The last call that runs does [kind]; [agents] of them are agents. */
+    data class Running(val kind: ToolKind, val agents: Int) : GroupNow
+
+    /** [calls] cannot go on without the person. */
+    data class Waiting(val calls: Int) : GroupNow
+}
 
 /**
  * One row of the conversation list. A long text is several rows, so the list lays out only what is on the screen. The
@@ -36,7 +52,10 @@ sealed interface ChatRow {
     /** What came with a prompt: [pictures] and the names of other files, safe to show. */
     data class Attached(override val key: String, val pictures: Int, val files: List<String>) : ChatRow
 
-    /** One line for a tool call, a thought or a notice. [name] and [headline] are safe to show. */
+    /**
+     * One line for a tool call, a thought or a notice. [name] and [headline] are safe to show. [stat] is what it
+     * changed in a file and [lines] the length of its result, `null` when there is nothing to say.
+     */
     data class Step(
         override val key: String,
         val kind: StepKind,
@@ -44,15 +63,22 @@ sealed interface ChatRow {
         val headline: String,
         val outcome: StepOutcome?,
         val expansion: Expansion,
+        val lines: Int? = null,
+        val stat: DiffStat? = null,
     ) : ChatRow
 
-    /** Stands for [calls] tool calls in a row, of which [failed] failed and [open] have no result yet. */
+    /**
+     * Stands for [calls] tool calls in a row. [tally] is what those did that are over, [failed] of them failed and
+     * [open] never got a result; [stat] is what they changed in files. [now] is what the others do.
+     */
     data class Group(
         override val key: String,
-        val tally: List<ToolTally>,
         val calls: Int,
+        val tally: List<ToolTally>,
         val failed: Int,
         val open: Int,
+        val stat: DiffStat?,
+        val now: GroupNow,
         val expansion: Expansion,
     ) : ChatRow
 
@@ -62,6 +88,21 @@ sealed interface ChatRow {
     /** A piece of what an open step holds, untrusted and as written. [name] is the field's, safe to show. */
     data class Detail(override val key: String, val heading: DetailHeading, val name: String, val text: String) :
         ChatRow
+
+    /** A piece of what a program printed. */
+    data class Output(override val key: String, val heading: DetailHeading, val output: TerminalText) : ChatRow
+
+    /** Stands over the lines of a change of [stat]; [wrapKey] turns the wrapping of its long lines on and off. */
+    data class DiffHead(override val key: String, val stat: DiffStat, val wrapKey: String, val isWrapped: Boolean) :
+        ChatRow
+
+    /** Some [lines] of a change, the longest number of which has [numberWidth] digits. */
+    data class Diff(
+        override val key: String,
+        val lines: List<DiffLine>,
+        val numberWidth: Int,
+        val isWrapped: Boolean,
+    ) : ChatRow
 
     /** What a result holds beside its text. */
     data class ResultNote(override val key: String, val pictures: Int, val omittedBytes: Long?) : ChatRow

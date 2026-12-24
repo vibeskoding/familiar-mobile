@@ -63,6 +63,7 @@ class ChatWiring(
         val holder = viewModel(key = "chat-${session.computerId}-${session.sessionId}") {
             ChatViewModel(
                 live = conversations.of(session),
+                turn = activity.turn(session),
                 earlier = { reader.earlier(session, it) },
                 reconnect = { services.connections.retry(session.computerId) },
                 markdown = NativeMarkdown,
