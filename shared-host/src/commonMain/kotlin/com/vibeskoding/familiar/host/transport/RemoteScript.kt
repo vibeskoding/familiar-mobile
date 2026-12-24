@@ -60,3 +60,13 @@ public fun remoteScript(script: String, runId: Long, timeout: Duration): Outcome
             (listOf("{") + settings + GROUP_STARTER + "}").joinToString("\n", postfix = "\n")
         }
     }
+
+/**
+ * The command that runs [script] on a terminal. sshd hands it to the user's login shell, which may be no POSIX one, so
+ * that shell only starts `/bin/sh`. A quote and a backslash stand outside the quotes, where `fish` reads them as `sh`
+ * does; between quotes it would take a backslash for an escape. O(n).
+ */
+public fun terminalCommand(script: String): Outcome<String, ShellQuoteError> =
+    shellQuote(script).map { "exec /bin/sh -c " + script.split('\\').joinToString("\\\\", transform = ::inQuotes) }
+
+private fun inQuotes(part: String): String = "'" + part.replace("'", "'\\''") + "'"

@@ -15,6 +15,7 @@ import com.vibeskoding.familiar.host.transport.HostTimings
 import com.vibeskoding.familiar.host.transport.REMOTE_SHELL
 import com.vibeskoding.familiar.host.transport.ScriptOutput
 import com.vibeskoding.familiar.host.transport.remoteScript
+import com.vibeskoding.familiar.host.transport.terminalCommand
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -139,6 +140,8 @@ internal class SshjLink(private val client: SSHClient, private val io: Coroutine
     }
 
     override suspend fun openTerminal(command: String, size: TerminalSize): Outcome<TerminalChannel, HostError> {
+        val wrapped = terminalCommand(command).getOrNull()
+            ?: return Outcome.Failure(HostError.Rejected("script holds NUL"))
         val lease = budget.acquire(ChannelUse.Terminal)
         var channel: Session? = null
         var opened: SshjTerminal? = null
@@ -147,7 +150,7 @@ internal class SshjLink(private val client: SSHClient, private val io: Coroutine
             val running = channel?.let { session ->
                 start {
                     session.allocatePTY(TERMINAL_TYPE, size.columns, size.rows, 0, 0, emptyMap())
-                    session.exec(command)
+                    session.exec(wrapped)
                 }
             }
             opened = running?.let { SshjTerminal(channel, it, io) { budget.release(lease) } }
