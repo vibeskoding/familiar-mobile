@@ -21,20 +21,27 @@ internal object HookScripts {
         clean() { printf '%s' "$1" | tr -c '[:print:]' '?'; }
     """.trimIndent() + "\n"
 
-    /** Facts about the computer before an install. It changes nothing. */
-    val PROBE: String = START + $$"""
+    /**
+     * The CLI's configuration folder as this connection sees it and as a terminal does: a variable that only a login
+     * profile sets is missing in a connection's own environment. It changes nothing.
+     */
+    val FOLDERS: String = START + $$"""
         folder=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
         config=$(cd -P "$folder" 2> /dev/null && pwd -P)
         login=$("${SHELL:-/bin/sh}" -lc 'echo familiar-login; printenv CLAUDE_CONFIG_DIR' < /dev/null 2> /dev/null)
-        login=$(printf '%s\n' "$login" | sed '1,/familiar-login/d' | head -n 1)
+        login=$(printf '%s\n' "$login" | sed -n '/^familiar-login$/,$p' | sed -n 2p)
         login=${login:-$HOME/.claude}
         login=$(cd -P "$login" 2> /dev/null && pwd -P || printf '%s' "$login")
+        printf 'config %s\nlogin %s\n' "$(clean "$config")" "$(clean "$login")"
+    """.trimIndent() + "\n"
+
+    /** Facts about the computer before an install. It changes nothing. */
+    val PROBE: String = FOLDERS + $$"""
         state=${XDG_STATE_HOME:-$HOME/.local/state}/familiar
         run=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
         if own "$run"; then spool=$run/familiar; else spool=$state/run; fi
-        printf 'config %s\nlogin %s\nhome %s\nstate %s\nspool %s\n' \
-          "$(clean "$config")" "$(clean "$login")" "$(clean "$(cd -P "$HOME" && pwd -P)")" \
-          "$(clean "$state")" "$(clean "$spool")"
+        printf 'home %s\nstate %s\nspool %s\n' \
+          "$(clean "$(cd -P "$HOME" && pwd -P)")" "$(clean "$state")" "$(clean "$spool")"
         for tool in awk od find ssh-keygen; do command -v "$tool" > /dev/null || echo "lacks $tool"; done
         command -v sha256sum > /dev/null || command -v shasum > /dev/null || echo 'lacks sha256sum'
         [ -x /usr/bin/env ] || echo 'lacks env'
