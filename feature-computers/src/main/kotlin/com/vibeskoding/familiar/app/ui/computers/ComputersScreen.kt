@@ -4,9 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -21,6 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.presentation.computers.ComputersState
 import com.vibeskoding.familiar.app.presentation.computers.ComputersUi
 import com.vibeskoding.familiar.app.presentation.computers.HealthUi
+import com.vibeskoding.familiar.app.presentation.computers.RemovalReport
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.design.IconTokens
@@ -42,7 +41,13 @@ private const val NONE = 0L
 
 /** Every computer with the state of its connection, this phone's key, and the log of US-057.5. */
 @Composable
-fun ComputersScreen(ui: ComputersUi, health: HealthUi, actions: ComputersActions, modifier: Modifier = Modifier) {
+fun ComputersScreen(
+    ui: ComputersUi,
+    health: HealthUi,
+    actions: ComputersActions,
+    modifier: Modifier = Modifier,
+    removal: RemovalReport? = null,
+) {
     var removing by rememberSaveable { mutableLongStateOf(NONE) }
     Panel(
         title = stringResource(R.string.computers),
@@ -51,6 +56,7 @@ fun ComputersScreen(ui: ComputersUi, health: HealthUi, actions: ComputersActions
         barActions = { IconAction(FamiliarIcon.Add, stringResource(R.string.add_computer), actions.add) },
     ) {
         health.unseen?.let { BackgroundStopNotice(it, actions.putStopAway) }
+        removal?.let { RemovalNotice(it, actions.putReportAway) }
         if (ui.computers is ComputersState.Unavailable) FamiliarText(stringResource(R.string.store_unavailable))
         (ui.computers as? ComputersState.Loaded)?.computers.orEmpty().forEach { computer ->
             ComputerRow(
@@ -60,7 +66,8 @@ fun ComputersScreen(ui: ComputersUi, health: HealthUi, actions: ComputersActions
                 onRemove = { removing = computer.id },
             )
             if (removing == computer.id) {
-                RemoveQuestion(computer, onKeep = { removing = NONE }, onRemove = { actions.remove(computer) })
+                val connected = ui.states[computer.id] is ConnectionState.Online
+                RemoveQuestion(computer, RemoveChoices(connected, ui.phoneKey, actions), onKeep = { removing = NONE })
             }
         }
         FamiliarText(stringResource(R.string.phone_key), Modifier.semantics { heading() }, TextRole.Row)
@@ -96,17 +103,5 @@ private fun ComputerRow(computer: Computer, state: ConnectionState, onOpen: () -
             FamiliarText(wordOf(state), role = TextRole.Meta)
         }
         IconAction(UiAction.Delete, stringResource(R.string.remove), onRemove)
-    }
-}
-
-@Composable
-private fun RemoveQuestion(computer: Computer, onKeep: () -> Unit, onRemove: () -> Unit) {
-    val indent = IconTokens.bar.toComposeDp() + SpacingTokens.rowIcon.toComposeDp()
-    Column(Modifier.fillMaxWidth().padding(start = indent)) {
-        FamiliarText(stringResource(R.string.remove_explained, computer.label))
-        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp())) {
-            FamiliarButton(stringResource(R.string.cancel), onKeep)
-            FamiliarButton(stringResource(R.string.remove_confirm), onRemove, icon = ActionIcons.of(UiAction.Delete))
-        }
     }
 }

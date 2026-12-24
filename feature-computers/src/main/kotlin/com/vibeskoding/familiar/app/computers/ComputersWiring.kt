@@ -24,6 +24,7 @@ import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.computers.CheckUpModel
+import com.vibeskoding.familiar.app.presentation.computers.ComputerRemovalModel
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
 import com.vibeskoding.familiar.app.presentation.computers.KeyInstallModel
@@ -38,6 +39,7 @@ import com.vibeskoding.familiar.host.computer.CheckTools
 import com.vibeskoding.familiar.host.computer.CheckUp
 import com.vibeskoding.familiar.host.computer.CliProfiles
 import com.vibeskoding.familiar.host.computer.KeyReplacements
+import com.vibeskoding.familiar.host.computer.PhoneKeyRemoval
 import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.connection.BackgroundHealth
 import com.vibeskoding.familiar.host.connection.ChosenCommandConnections
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.vibeskoding.familiar.ui.system.R as SystemR
+import java.security.MessageDigest
 import kotlin.random.Random
 
 /**
@@ -159,7 +162,9 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val installer = SshKeyInstaller(SshjConnector(identity, io))
         val keyInstall = KeyInstallModel(repository, installer, pool)
         val checkUpModel = CheckUpModel(checkUp, profiles, background)
-        val models = ComputerModels(computers, connections, checkUpModel, keyInstall)
+        val keyRemoval = PhoneKeyRemoval(pool, identity, ::sha256Hex)
+        val removal = ComputerRemovalModel(computers, keyRemoval)
+        val models = ComputerModels(computers, connections, checkUpModel, keyInstall, removal)
         val phone = PhoneSide(copies) { withContext(io) { localNetworks() } }
         return ComputersPorts(models, health, phone, services.platform.scope)
     }
@@ -225,6 +230,10 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         fun prepareProcess() = SshCrypto.installProvider()
     }
 }
+
+/** As the file tools of the app write a digest: lower-case hex. */
+private fun sha256Hex(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
 /** What the approvals hand over to this feature. */
 private class ApprovalCards(val packages: () -> HookPackages, val page: () -> Feature)

@@ -192,4 +192,10 @@
     <string name="computers_password_off">Password sign-in is turned off on this computer. Use the command instead.</string>
     <string name="computers_password_not_reached">The computer could not be reached. Try again.</string>
     <string name="computers_password_not_written">Signed in, but the key line could not be added. Use the command instead.</string>
+    <string name="computers_remove_forget">%1$s is forgotten on this phone.</string>
+    <string name="computers_remove_key">Also remove this phone\'s key from the computer</string>
+    <string name="computers_removed_key">%1$s is removed, and this phone\'s key is deleted from it.</string>
+    <string name="computers_removed_other_stays">%1$s is removed. A second line with this phone\'s key is still in ~/.ssh/authorized_keys there; delete it by hand.</string>
+    <string name="computers_removed_no_line">%1$s is removed. Its ~/.ssh/authorized_keys had no line of this phone.</string>
+    <string name="computers_remove_failed">The key could not be removed, so %1$s is still here. Try again, or remove it without the key.</string>
 </resources>

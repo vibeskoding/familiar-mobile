@@ -108,6 +108,8 @@ class ComputersScreensTest {
             add = { events += "add" },
             open = { events += "open ${it.label}" },
             remove = { events += "remove ${it.label}" },
+            removeWithKey = { events += "remove with key ${it.label}" },
+            putReportAway = { events += "read" },
             putStopAway = { events += "put away" },
             text = text,
         )
@@ -346,5 +348,29 @@ class ComputersScreensTest {
         ui = ui.copy(password = PasswordInstall.Off)
         seen("Password sign-in is turned off on this computer")
         absent("Sign in and add the key")
+    }
+
+    @Test
+    fun aConnectedComputerOffersToTakeTheKeyWithIt() {
+        val states = mapOf(1L to ConnectionState.Online(0))
+        val screen = list(ComputersState.Loaded(listOf(desk)), states)
+        compose.setContent { FamiliarTheme { screen() } }
+        compose.onNodeWithContentDescription("Remove").performClick()
+        seen("Also remove this phone's key from the computer")
+        compose.onNodeWithText("Remove from this phone").performScrollTo().performClick()
+        compose.onNodeWithText("Also remove this phone's key from the computer").performScrollTo().performClick()
+        compose.onNodeWithText("Remove from this phone").performScrollTo().performClick()
+        assertEquals(listOf("remove with key Desk", "remove Desk"), events)
+    }
+
+    @Test
+    fun aComputerThatIsNotConnectedShowsTheLineThatStays() {
+        val screen = list(ComputersState.Loaded(listOf(desk)))
+        compose.setContent { FamiliarTheme { screen() } }
+        compose.onNodeWithContentDescription("Remove").performClick()
+        seen("stays allowed on the computer")
+        absent("Also remove")
+        compose.onNodeWithText("Remove from this phone").performScrollTo().performClick()
+        assertEquals(listOf("remove Desk"), events)
     }
 }

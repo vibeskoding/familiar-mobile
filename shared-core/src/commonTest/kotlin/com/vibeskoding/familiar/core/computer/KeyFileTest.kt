@@ -1,0 +1,57 @@
+package com.vibeskoding.familiar.core.computer
+
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private const val PHONE = "restrict,pty ecdsa-sha2-nistp256 AAAA+/= familiar@Pixel 2026-12-24"
+
+/** US-009.2: only the lines of this phone go, every other byte stays. */
+class KeyFileTest {
+    private fun without(file: String) = withoutPhoneKey(file.encodeToByteArray(), PHONE)
+
+    private fun KeyFileWithout.text() = remaining.decodeToString()
+
+    @Test
+    fun theLinesOfThisPhoneGoWhateverTheirDayAndLimits() {
+        val older = "restrict,pty,from=\"100.64.0.0/10\" ecdsa-sha2-nistp256 AAAA+/= familiar@Pixel 2026-01-01"
+        val result = without("ssh-ed25519 BBBB you\r\n$PHONE\n\n  # note\n$older\nssh-rsa CCCC other")
+        assertEquals("ssh-ed25519 BBBB you\r\n\n  # note\nssh-rsa CCCC other", result.text())
+        assertEquals(2, result.removed)
+        assertFalse(result.otherStays)
+    }
+
+    @Test
+    fun whatIsNotThisPhonesLineStays() {
+        val others = listOf(
+            "# $PHONE",
+            PHONE.replace("AAAA+/=", "AAAB+/="),
+            PHONE.replace("AAAA+/=", "AAAA+/=x"),
+            "ecdsa-sha2-nistp256",
+            "",
+        ).joinToString("\n")
+        val result = without(others)
+        assertEquals(others, result.text())
+        assertEquals(0, result.removed)
+        assertFalse(result.otherStays)
+    }
+
+    @Test
+    fun theSameKeyUnderAnotherCommentStaysAndIsSaid() {
+        val copy = "ecdsa-sha2-nistp256 AAAA+/= added by hand"
+        val result = without("$copy\n$PHONE\n")
+        assertEquals("$copy\n", result.text())
+        assertEquals(1, result.removed)
+        assertTrue(result.otherStays)
+    }
+
+    @Test
+    fun bytesThatAreNoTextAreKeptAsTheyAre() {
+        val junk = byteArrayOf(0xFF.toByte(), 0x00, 0xC3.toByte(), '\n'.code.toByte())
+        val result = withoutPhoneKey(junk + "$PHONE\n".encodeToByteArray() + junk, PHONE)
+        assertContentEquals(junk + junk, result.remaining)
+        assertEquals(0, without("").remaining.size)
+    }
+}
