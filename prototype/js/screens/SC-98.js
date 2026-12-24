@@ -99,7 +99,7 @@
     }
 
     function copyResult(run) {
-      Fam.lib.system.onboarding.copyText(run.result).then((ok) => {
+      Fam.lib.system.onboarding.copyText(Fam.text.safe(run.result)).then((ok) => {
         Fam.ui.toast(ok ? { text: 'Copied' } : { text: 'Could not copy. Select the text and copy it by hand.', tone: 'error' });
         if (ok) ctx.announce('Copied', 'polite');
       });

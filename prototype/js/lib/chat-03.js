@@ -70,34 +70,18 @@
   }
 
   // ---- verbatim text with control and bidi characters made visible --------------------------------------------
-  // Tab and newline stay; every other C0/C1 control, bidi control, zero-width and tag character becomes a token.
-  const HIDDEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u061C\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/gu;
-  const HEX_RADIX = 16;
-  const BMP_MAX = 0xFFFF;
-  const BMP_DIGITS = 4;
-
-  function escapeOf(char) {
-    const cp = char.codePointAt(0);
-    const hex = cp.toString(HEX_RADIX).toUpperCase();
-    return cp > BMP_MAX ? '\\u{' + hex + '}' : '\\u' + hex.padStart(BMP_DIGITS, '0');
-  }
-
-  // O(n) in the text length. Returns [{text} | {hidden}] in order.
-  function segments(text) {
-    const src = String(text);
-    const out = [];
-    let last = 0;
-    for (const m of src.matchAll(HIDDEN)) {
-      if (m.index > last) out.push({ text: src.slice(last, m.index) });
-      out.push({ hidden: escapeOf(m[0]) });
-      last = m.index + m[0].length;
-    }
-    if (last < src.length) out.push({ text: src.slice(last) });
-    return out;
-  }
+  // The hidden characters are the shared set of Fam.text; a card writes them as \u202E or \u{E0041}. The carriage return of a Windows line end is
+  // shown here too: what is approved is shown character for character.
+  const escapeOf = (char) => (char.codePointAt(0) > 0xFFFF ? '\\u{' + Fam.text.hexOf(char) + '}' : '\\u' + Fam.text.hexOf(char));
+  const segments = (text) => Fam.text.pieces(text).map((s) => (s.hidden === undefined ? s : { hidden: escapeOf(s.hidden) }));
   const escapeText = (text) => segments(text).map((s) => (s.hidden !== undefined ? s.hidden : s.text)).join('');
   const hiddenCount = (text) => segments(text).filter((s) => s.hidden !== undefined).length;
-  const firstLine = (text) => String(text).split('\n')[0];
+  /** A text on one line: its first line, cut at `max` characters, and how many lines were left out. Nothing goes missing without a mark. */
+  function headLine(text, max) {
+    const lines = Fam.text.trimEndLines(text).split('\n');
+    const first = escapeText(lines[0]);
+    return (max ? Fam.text.truncate(first, max) : first) + (lines.length > 1 ? ' … +' + Fam.format.count(lines.length - 1, 'line') : '');
+  }
   const visible = (text) => segments(text).map((s) => (s.hidden !== undefined ? h('span', { class: 'fam-card__esc' }, s.hidden) : s.text));
 
   // The verbatim input block: monospace, wrapped, focusable so a keyboard user can scroll it. Inline cards show
@@ -182,7 +166,7 @@
 
   function ask(card) {
     const kind = card.kind;
-    if (kind === KIND.PERMISSION) return 'Allow `' + Fam.text.truncate(escapeText(firstLine(card.input || '')), SUMMARY_MAX_CHARS) + '`?';
+    if (kind === KIND.PERMISSION) return 'Allow `' + headLine(card.input || '', SUMMARY_MAX_CHARS) + '`?';
     if (kind === KIND.QUESTION) return 'Answer: ' + Fam.text.truncate(escapeText(card.question || ''), SUMMARY_MAX_CHARS);
     if (kind === KIND.PLAN) return 'Review the plan: ' + escapeText(card.title || 'plan');
     if (kind === KIND.CONFIRM) return 'Answer the prompt: ' + escapeText(card.title || '');
@@ -343,7 +327,7 @@
     allow(cardId) {
       const card = find(cardId);
       if (!card) return Promise.resolve(false);
-      return signedSend(cardId, 'Allow once: ' + firstLine(card.input || '') + onComputer(card), { decision: DECISION.ALLOW });
+      return signedSend(cardId, 'Allow once: ' + headLine(card.input || '') + onComputer(card), { decision: DECISION.ALLOW });
     },
     // via 'notification' never carries a reason and needs no unlock or biometric (deny key).
     answerDeny(cardId, opts) {
@@ -620,7 +604,7 @@
     STATUS, KIND, DECISION, VIA, VARIANT, INLINE_MAX_LINES, APPROVAL_CAP, SENDING_MS, logCopy,
     find, forSession, pending, summary, statusOf, computerName, sessionTitle, stamp,
     registerKind, render, arrive, open, openDetail, openTerminal, focusCard, routeFor, signedSend, patchDraft, answerInChat,
-    commandView, agentNote, lineField, visible, escapeText, firstLine, keyed, buttonRow, decisionPair, withNote, gated,
+    commandView, agentNote, lineField, visible, escapeText, headLine, keyed, buttonRow, decisionPair, withNote, gated,
     answerDeny: actions.answerDeny, allow: actions.allow, alwaysAllow: actions.alwaysAllow, ruleOf, laterEnabled, RULE_SCOPE, submitAnswer: actions.submitAnswer, approvePlan: actions.approvePlan,
     keepPlanning: actions.keepPlanning, retry: actions.retry, answerOnComputer: actions.answerOnComputer,
     expire: actions.expire, skip: actions.skip, supersede: actions.supersede, failNext: actions.failNext,

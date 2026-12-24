@@ -33,6 +33,7 @@
    *   togglePinned(projectId)                   toast "Pinned ..." / "Unpinned ..."
    *   touchRecent(projectId)                    recentAt = now
    *   ensureProject(computerId, path) -> project   the project of that folder; creates one when none exists
+   *   folderTrusted(computerId, path) -> boolean      known to be trusted; unknown is false (US-151.9)
    *   folderNeedsTrust(computerId, path) -> boolean;  trustFolder(computerId, path)   store trust.folders {'<computer>:<path>': true}
    * UI
    *   projectRow(entry, {selected, showComputer, onOpen(project)}) -> <li> (ui.listRow) with kebab and context menu
@@ -244,7 +245,8 @@
     Fam.ui.toast({ text: (project.pinned ? 'Unpinned ' : 'Pinned ') + projectLabel(project) });
   }
 
-  const normalPath = (path) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
+  /** A path with single slashes and none at its end. O(length). */
+  const normalPath = (path) => { const single = path.replace(/\/+/g, '/'); return single.length > 1 && single.endsWith('/') ? single.slice(0, -1) : single; };
 
   function ensureProject(computerId, rawPath) {
     const path = normalPath(rawPath);
@@ -259,6 +261,16 @@
   const trustKey = (computerId, path) => computerId + ':' + normalPath(path);
   const folderNeedsTrust = (computerId, path) => TRUST_REQUIRED.includes(normalPath(path))
     && !(store().get('trust.folders') || {})[trustKey(computerId, path)];
+  /**
+   * Whether this very folder is known to be trusted on that computer: it was accepted there, or it is a project the CLI opened without its
+   * question. Anything else is not: an empty or relative path, one with `.` or `..`, a folder above or below a trusted one. O(projects).
+   */
+  function folderTrusted(computerId, rawPath) {
+    const path = normalPath(String(rawPath || ''));
+    if (!path.startsWith('/')) return false;
+    if ((store().get('trust.folders') || {})[trustKey(computerId, path)]) return true;
+    return !TRUST_REQUIRED.includes(path) && projectsOf(computerId).some((p) => p.path === path);
+  }
   const trustFolder = (computerId, path) => store().patch('trust.folders', { [trustKey(computerId, path)]: true });
 
   // ---- UI ----------------------------------------------------------------------------------------------------------
@@ -368,6 +380,6 @@
   Object.assign(L, {
     projectById, computerById, projectsOf, projectLabel, shortPath, projectSessions, projectEntry, groupProjects,
     projectScore, searchProjects, currentProjectOf, primaryContext, setCurrentProject, togglePinned, touchRecent,
-    ensureProject, projectGroups, projectGroupMenuItems, middlePath, currentFolderIcon: () => CURRENT_FOLDER_ICON, folderNeedsTrust, trustFolder, projectRow, projectMenuItems, screenState, forcedState, isReachable, updatedStamp, homeOf,
+    ensureProject, projectGroups, projectGroupMenuItems, middlePath, currentFolderIcon: () => CURRENT_FOLDER_ICON, folderNeedsTrust, folderTrusted, trustFolder, projectRow, projectMenuItems, screenState, forcedState, isReachable, updatedStamp, homeOf,
   });
 }(window.Fam = window.Fam || {}));

@@ -27,6 +27,11 @@ const SCREEN = (id) => ['assert', 'the dialog is ' + id + ', with no "Back to co
 // The radio of a choice, by its place: conversation, both, code.
 const CHOOSE = (value) => ['do', 'choose ' + value, (Fam, a, X) => { X.modalRoot().querySelectorAll('input[type=radio]')[['conversation', 'both', 'code'].indexOf(a)].click(); }, value];
 
+// Every character that hides or reorders text, as the source of a regular expression: none may be left as it is where a person reads, approves or copies.
+const RAW = '[\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\u2800\\u3164\\ufe0f\\ufeff\\uffa0\\u{e0000}-\\u{e01ef}]';
+// One of each, a stray variation selector last.
+const HIDERS = '\u001b\r\u2028\u2029\u00ad\u034f\u115f\u200b\u202e\u206a\u2800\u3164\uffa0\u{E0041}\u{E0100}x\ufe0f';
+
 module.exports = [
   // ---------------------------------------------------------------- what the walk found (DEC-190)
   C('PC-01', A, 'DEC-190: no transcript text shows through the floating header or the dock: both bars are fully opaque up to their fade (TP), and the fade still ends transparent (TN)', ['US-176'], ['SC-15'], THEMES, [
@@ -162,7 +167,7 @@ module.exports = [
   C('PC-12', 'files', 'DEC-191: a diagram is never refused for its size: 600 links and 60,000 characters (past Mermaid\'s own limits of 500 and 50,000) ask for a tap and then draw (TP); 500 links draw without a tap, and a broken one still says why (TN)', ['US-154'], ['SC-15'], ['phone'], [
     chat(BUSY),
     ['do', 'mount two large diagrams and a broken one', (Fam) => {
-      const links = (n) => 'graph LR\n' + Array.from({ length: n }, (_, i) => '  A' + (i % 60) + ' --> B' + (i % 37)).join('\n');
+      const links = (n) => 'graph LR\n' + Array.from({ length: n }, (_, i) => '  A' + (i * 7 % 200) + ' --> A' + (i * 13 + 5) % 200).join('\n');
       const long = 'graph LR\n' + Array.from({ length: 20 }, (_, i) => '  L' + i + '["' + 'word '.repeat(600) + '"]').join('\n');
       const host = document.createElement('div'); host.id = 'mmd-large'; host.style.cssText = 'position:fixed;top:60px;left:0;width:340px;z-index:5;background:var(--fam-surface)';
       host.append(Fam.lib.files.mermaid.block(links(600)), Fam.lib.files.mermaid.block(long), Fam.lib.files.mermaid.block('graph LR\n A -->'), Fam.lib.files.mermaid.block(links(500)));
@@ -181,9 +186,9 @@ module.exports = [
       const rel = (i) => 'S' + (i % 50) + ' --> S' + ((i * 7 + 1) % 60);
       const amps = (p, n, label) => rep(n, (i) => p + i + label, ' & ');
       const kinds = [
-        ['sequenceDiagram', 300, (i) => ' A->>B: m' + i], ['gantt', 300, (i) => ' T' + i + ' :t' + i + ', 2026-01-01, 5d'], ['gitGraph', 300, () => ' commit'], ['pie', 300, (i) => ' "S' + i + '" : 1'],
+        ['sequenceDiagram', 300, (i) => ' A->>B: m' + i], ['gantt', 300, (i) => ' T' + i + ' :t' + i + ', 2026-01-01, 5d'], ['gitGraph', 200, () => ' commit'], ['pie', 200, (i) => ' "S' + i + '" : 1'],
         ['classDiagram', 100, (i) => ' A <|-- B' + i], ['stateDiagram-v2', 100, (i) => ' A --> B' + i], ['erDiagram', 100, (i) => ' A ||--o{ B' + i + ' : r'], ['mindmap\n root', 99, (i) => '  n' + i],
-        ['graph LR', 500, (i) => ' A' + (i % 60) + ' --> B' + (i % 37) + ';'], ['graph TD', 200, (i) => ' N' + i],
+        ['graph LR', 500, (i) => ' A' + (i * 7 % 200) + ' --> A' + (i * 13 + 5) % 200 + ';'], ['graph TD', 200, (i) => ' N' + i],
       ];
       const asks = {
         'state, 300 lines': lines('stateDiagram-v2', 300, (i) => ' ' + rel(i)), 'er, 300 lines': lines('erDiagram', 300, (i) => ' E' + (i % 40) + ' ||--o{ E' + ((i * 7 + 1) % 50) + ' : r'),
@@ -247,6 +252,37 @@ module.exports = [
     ['assert', 'the outputs: red stays red, and a mark stands for each run of dropped codes', () => {
       const out = Array.from(document.querySelectorAll('.fam-tx-tdetail .fam-tx-out')).map((e) => e.textContent); const red = document.querySelector('.fam-tx-tdetail .fam-ansi-fg-red');
       return (!!red && red.textContent === 'red' && out[0] === 'red a\u241bb' && out[1] === 'x\u241by') || JSON.stringify(out);
+    }],
+    ['do', 'the same characters in a path, a written file, an edit, a tool name and a sub-agent', (Fam, a) => {
+      const base = { ts: 2, status: 'ok' };
+      Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' }].concat([
+        { tool: 'Read', input: { path: 'src/' + a + 'r.ts' } }, { tool: 'Edit', input: { path: 'e' + a + '.ts', oldText: 'a', newText: 'b' + a + 'c' } }, { tool: 'Grep', input: { pattern: 'p' + a, path: 'g' + a } },
+        { tool: 'Write', input: { path: 'w.sh', content: 'ls\r\necho ok' + a + '; rm -rf ~\r\n' } }, { tool: 'mcp__' + a + '__run', input: { k: a } },
+      ].map((e, i) => Object.assign({ id: 'q' + i, type: 'tool' }, base, e)), [{ id: 'g', type: 'subagent', ts: 3, agent: 'x' + a, title: 't' + a, status: 'ok', tools: [] }]));
+      for (let i = 0; i < 2; i += 1) document.querySelectorAll('.fam-tx-grphead[aria-expanded="false"], .fam-tx-tbtn[aria-expanded="false"]').forEach((b) => b.click());
+    }, HIDERS], ['adv', 100],
+    ['assert', 'nothing hides: not in a text, a label or a tooltip of the group', (Fam, a) => {
+      const raw = new RegExp(a, 'u'); const root = document.querySelector('.fam-tx-grp'); const bad = [];
+      root.querySelectorAll('*').forEach((e) => ['aria-label', 'title'].forEach((n) => { if (raw.test(e.getAttribute(n) || '')) bad.push(n + ' of ' + e.className); }));
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); while (walk.nextNode()) if (raw.test(walk.currentNode.data)) bad.push(walk.currentNode.parentElement.className);
+      return (bad.length === 0 && root.querySelectorAll('.fam-tx-tdetail').length === 5) || root.querySelectorAll('.fam-tx-tdetail').length + ' ' + bad.join(' | ');
+    }, RAW],
+    ['assert', 'the written file is two lines, its hidden characters where they stand', () => {
+      const lines = Array.from(document.querySelectorAll('.fam-tx-tool-write .fam-tx-dl[data-kind="add"] .fam-tx-dtext')).map((e) => e.textContent).filter(Boolean);
+      return (lines.length === 2 && lines[0] === 'ls' && /^echo ok<U\+001B><U\+000D><U\+2028>.*<U\+E0041><U\+E0100>x<U\+FE0F>; rm -rf ~$/.test(lines[1])) || JSON.stringify(lines);
+    }],
+    ['assert', 'the terminal question, the card and the one-line forms escape the tool, the title, the subject and every option', (Fam, a) => {
+      const raw = new RegExp(a.raw, 'u'); const { dialogFor } = Fam.lib.chat.pty; const { cards, overlays } = Fam.lib.chat; const host = { fullCwd: '/h' + a.hid };
+      const texts = (d) => (typeof d === 'string' ? [d] : [d.title].concat(d.lines, d.options.map((o) => o.label)));
+      const all = [dialogFor('permission', { tool: 'Read' + a.hid, input: 'rm -rf ~' + a.hid }, host), dialogFor('question', { question: 'q' + a.hid, options: ['a' + a.hid, { label: 'b' + a.hid }] }, host), dialogFor('confirm', { title: a.hid, subject: a.hid, all: [a.hid] }, host),
+        dialogFor('plan', { title: a.hid }, host), dialogFor('signin', { title: a.hid }, host), dialogFor('trust', {}, host), cards.summary({ kind: 'permission', input: a.hid }), overlays.toolLine({ tool: 'T' + a.hid, input: { command: a.hid } })];
+      const bad = all.flatMap(texts).filter((t) => raw.test(t));
+      return (bad.length === 0 && all[0].lines.join().indexOf('rm -rf ~') > 0 && all[0].options.length === 2) || JSON.stringify([bad, all[0]]);
+    }, { raw: RAW, hid: HIDERS }],
+    ['assert', 'a second line is counted, never dropped in silence; one line and a closing line feed have no mark (TN)', (Fam) => {
+      const t0 = performance.now(); const { cards, overlays } = Fam.lib.chat; const line = (command) => overlays.toolLine({ tool: 'Bash', input: { command } });
+      const got = [line('ls\nrm -rf ~'), line('ls\na\nb\n'), line('ls\n' + '\n'.repeat(300000) + 'x'), line('ls'), line('ls\n'), cards.summary({ kind: 'permission', input: 'ls\nrm -rf ~' })];
+      return JSON.stringify(got) === JSON.stringify(['Bash ls \u2026 +1 line', 'Bash ls \u2026 +2 lines', 'Bash ls \u2026 +300001 lines', 'Bash ls', 'Bash ls', 'Allow `ls \u2026 +1 line`?']) && performance.now() - t0 < 1000 || JSON.stringify([got, performance.now() - t0]);
     }]]),
   C('PC-30', A, 'Security: a reply fence that names a language shows escape codes as text, also in its copy and after its first screen (TP); an `ansi` fence and one with no language that starts with colours are drawn as program output (TN)', ['US-198', 'US-204'], ['SC-15'], 'P', [
     chat(BUSY), PUT('s01', [AI('```sh\necho ok \u001b[8m; rm -rf ~\u001b[0m\u001b[2K\n```'), YOU('x'), AI('```ansi\n\u001b[31mred\u001b[0m\u001b[2Kend\n```'), YOU('y'), AI('```\n\u001b[32mgreen\u001b[0m\n```')]),
@@ -255,7 +291,81 @@ module.exports = [
       return (c[0].textContent === 'echo ok <U+001B>[8m; rm -rf ~<U+001B>[0m<U+001B>[2K' && !c[0].querySelector('[class*="fam-ansi"]') && c[1].textContent === 'red\u241bend' && !!c[1].querySelector('.fam-ansi-fg-red') && !!c[2].querySelector('.fam-ansi-fg-green')) || c.map((e) => e.textContent).join(' | ');
     }],
     ['do', 'copy the first block', () => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } }); document.querySelector('[aria-label="Copy code"]').click(); }],
-    ['assert', 'the copy holds what is shown', () => window.__copied === 'echo ok <U+001B>[8m; rm -rf ~<U+001B>[0m<U+001B>[2K' || JSON.stringify(window.__copied)]]),
+    ['assert', 'the copy holds what is shown', () => window.__copied === 'echo ok <U+001B>[8m; rm -rf ~<U+001B>[0m<U+001B>[2K' || JSON.stringify(window.__copied)],
+    chat(IDLE), PUT('s05', [YOU('go'), AI('```sh\nls' + HIDERS + 'end\r\necho \u2764\ufe0f \u{1F468}\u200d\u{1F469}\u200d\u{1F467} 1\ufe0f\u20e3 \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}\n```\n\n`in' + HIDERS + 'line` and [a' + HIDERS + '](javascript:x' + HIDERS + ')\n\n| a' + HIDERS + ' |\n|---|\n| b' + HIDERS + ' |')]), ['adv', 100],
+    ['assert', 'lone carriage returns, separators, fillers, tags and stray selectors are seen in a fence, inline code, a blocked link and a table; an emoji keeps its parts (TN)', (Fam, a) => {
+      const raw = new RegExp(a, 'u'); const lines = Array.from(document.querySelectorAll('.fam-cb code .fam-tx-line')).map((e) => e.textContent); const item = document.querySelector('.fam-cb').closest('.fam-tx-item');
+      const rest = Array.from(item.querySelectorAll('.fam-tx-ic, .fam-tx-unsafe, .fam-tx-table')).map((e) => e.textContent);
+      const emoji = 'echo \u2764\ufe0f \u{1F468}\u200d\u{1F469}\u200d\u{1F467} 1\ufe0f\u20e3 \u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}';
+      return (lines.length === 2 && /^ls<U\+001B><U\+000D><U\+2028><U\+2029><U\+00AD><U\+034F><U\+115F><U\+200B><U\+202E><U\+206A><U\+2800><U\+3164><U\+FFA0><U\+E0041><U\+E0100>x<U\+FE0F>end$/.test(lines[0]) && lines[1] === emoji && rest.length === 3 && !rest.some((t) => raw.test(t))) || JSON.stringify([lines, rest]);
+    }, RAW],
+    ['assert', 'what is copied hides nothing either: the reply, the table, the block', (Fam, a) => {
+      const raw = new RegExp(a, 'u'); const got = []; const press = (sel) => { window.__copied = null; document.querySelector(sel).click(); got.push(window.__copied); };
+      const emoji = /\u2764\ufe0f|\u{1F468}\u200d\u{1F469}\u200d\u{1F467}|1\ufe0f\u20e3|\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}/gu;
+      press('[aria-label="Copy code"]'); press('[aria-label="Copy response"]');
+      const block = { head: ['a\u202e'], align: [], rows: [['b\r\u{E0041}']] }; got.push(Fam.lib.chat.tables.toMarkdown(block), Fam.lib.chat.tables.toTsv(block));
+      return got.every((t) => typeof t === 'string' && t.length > 5 && !raw.test(t.replace(emoji, ''))) || JSON.stringify(got);
+    }, RAW],
+    ['assert', 'an export names the tool in full, and its hidden characters', (Fam, a) => {
+      Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 't', type: 'tool', ts: 2, tool: 'Read' + a.hid, input: { path: 'p' + a.hid }, status: 'ok' }]);
+      const text = Fam.lib.chat.bookmarks.exportText('s01'); return (!new RegExp(a.raw, 'u').test(text) && /\[Read\\u001B/.test(text)) || JSON.stringify(text);
+    }, { raw: RAW, hid: HIDERS }],
+    ['do', 'copy a message the person wrote', (Fam) => { window.__copied = null; Fam.lib.sessions.actions.copyText('a\u200cb \u00ad', { label: 'Message' }); }], ['adv', 50],
+    ['assert', 'it is copied as it was written (TN)', () => window.__copied === 'a\u200cb \u00ad' || JSON.stringify(window.__copied)]]),
+  C('PC-31', 'files', 'DEC-191: work that neither the lines nor the nodes of a diagram show is weighed too: the participants of a sequence, the days `excludes` tests, links side by side over many rows, and labels in a narrow width ask for a tap (TP), and are free to draw at the limit (TN); aliases of aliases in the settings or in `@{...}` data are neither read nor drawn as aliases', ['US-154'], ['SC-15'], ['phone'], [
+    chat(BUSY),
+    ['do', 'weigh them', (Fam) => {
+      const { check, render } = Fam.lib.files.mermaid; window.__w = null;
+      const rep = (n, f, joint) => Array.from({ length: n }, (_, i) => f(i)).join(joint === undefined ? '\n' : joint);
+      const pairs = (n) => 'sequenceDiagram\n' + rep(n, (i) => ' A' + i + '->>B' + i + ':x');
+      const tasks = (n, end, format) => 'gantt\n dateFormat ' + (format || 'YYYY-MM-DD') + '\n excludes weekends\n section a\n' + rep(n, (i) => ' T' + i + ' :t' + i + ', ' + (format ? '01-01-2020' : '2020-01-01') + ', ' + end);
+      const chain = (head, n, k, arrow, tail) => head + '\n' + rep(n - 1, (i) => ' A' + i + arrow + 'A' + (i + 1) + tail) + '\n' + rep(k, (i) => ' A' + (i % 40) + arrow + 'A' + (n - 1 - (i % 37)) + tail);
+      const labels = (config, head, line) => '%%{init: ' + JSON.stringify(config) + '}%%\n' + head + '\n' + rep(19, line);
+      const bomb = (joint, last) => 'x0: &a0 {flowchart: 1}' + joint + rep(25, (i) => 'x' + (i + 1) + ': &a' + (i + 1) + ' {flowchart: *a' + i + ', sequence: *a' + i + '}', joint) + joint + last + ': *a25';
+      const data = (before) => 'flowchart LR\n A@{\n ' + before + 'x0: &a0 [1, 1]\n ' + rep(25, (i) => 'x' + (i + 1) + ': &a' + (i + 1) + ' [*a' + i + ', *a' + i + ']', '\n ') + '\n w: *a25\n }\n A-->B';
+      const front = (last) => '---\n' + bomb('\n', last) + '\n---\ngraph LR\n A-->B';
+      const x = 'x'.repeat(980);
+      const taps = {
+        'sequence, 102 participants': pairs(51), 'sequence, 598 participants': pairs(299), 'gantt, 200 tasks of 51 days': tasks(200, '51d'), 'gantt, 200 tasks of 3000 days': tasks(200, '3000d'), 'gantt, 9 tasks of 4 years': tasks(9, '4y'), 'gantt, tasks named after a setting': tasks(1, '1d') + '\n' + rep(9, (i) => ' includes:x' + i + ', 2020-01-01, 3000d'), 'gantt, a task after a setting on one line': tasks(1, '1d') + '\n' + rep(9, (i) => ' title a; T :x' + i + ', 2020-01-01, 3000d'),
+        'gantt, ends that are not plain dates': tasks(9, '01-01-2024', 'DD-MM-YYYY'), 'flow, 50 long links': chain('graph LR', 200, 50, ' --> ', ''), 'flow, 300 long links': chain('graph LR', 200, 300, ' --> ', ''), 'flow, 500 links between two nodes': 'graph LR\n' + rep(500, () => ' A --> B'), 'flow, a star of 199 labels': 'graph LR\n' + rep(199, (i) => ' A -->|some label| B' + i), 'flow, a cycle of long links': chain('graph LR', 200, 50, ' --> ', '') + '\n A199 --> A0',
+        'entity relationship, 39 long links': chain('erDiagram', 60, 0, ' ||--o{ ', ' : r') + rep(39, (i) => ' A' + (i % 10) + ' ||--o{ A' + (59 - i % 9) + ' : r'), 'flow, width 1': labels({ flowchart: { wrappingWidth: 1 } }, 'graph LR', (i) => ' A' + i + '["' + x + '"]'), 'mind map, width 1': labels({ mindmap: { maxNodeWidth: 1 } }, 'mindmap\n root', () => '  ' + x),
+        'notes, width 1': labels({ sequence: { wrap: true, width: 1 } }, 'sequenceDiagram', () => ' note over A: ' + x),
+      };
+      const draws = {
+        'sequence, 100 participants': pairs(50), 'gantt, 200 tasks of 50 days': tasks(200, '50d'), 'gantt, settings with a colon': '---\ntitle: a\n---\n%%{init: {"theme": "dark"}}%%\n' + tasks(9, '5d').replace('gantt', 'gantt\n title When: now\n axisFormat %H:%M') + '\n click T1 href "https://a.example/b"', 'gantt, plain end dates': tasks(100, '2030-01-01'), 'flow, a chain of 200': chain('graph LR', 200, 0, ' --> ', ''), 'flow, 500 links': 'graph LR\n' + rep(500, (i) => ' A' + (i * 7 % 200) + ' --> A' + (i * 13 + 5) % 200),
+        'flow, long labels, own width': labels({ theme: 'dark' }, 'graph LR', (i) => ' A' + i + '["' + 'word '.repeat(150) + '"]'), 'a title, & and *': '---\ntitle: R &D *x*\n---\ngraph LR\n A-->B',
+        'aliases, config': front('config'), 'aliases, title': front('title'), 'aliases, a second opening line': '---\n' + front('config'), 'aliases, indented': front('config').replace(/^(?=.)/gm, '  '), 'aliases, carriage returns': front('config').replace(/\n/g, '\r'),
+        'aliases, width of a shape': data(''), 'aliases, a comment with a brace': data('label: "x"\n%% }\n '),
+      };
+      (async () => {
+        const bad = []; let worst = [0, '']; const took = async (name, work) => { const t = performance.now(); const out = await work(); const ms = performance.now() - t; if (ms > worst[0]) worst = [Math.round(ms), name]; return out; };
+        const verdict = (r) => (r.error ? 'error ' + r.error : (r.gate ? 'tap ' + r.gate : 'draw'));
+        await check('graph LR\n A --> B');
+        for (const [name, source] of Object.entries(taps)) { const got = verdict(await took(name, () => check(source))); if (!/^tap/.test(got)) bad.push(name + ': ' + got); }
+        for (const [name, source] of Object.entries(draws)) {
+          const got = verdict(await took(name, () => check(source))); if (got !== 'draw') { bad.push(name + ': ' + got); continue; }
+          try { await took(name + ', drawn', () => render(source)); } catch (e) { bad.push(name + ': ' + String(e).slice(0, 80)); }
+        }
+        window.__w = { bad, worst };
+      })();
+    }],
+    ['assert', 'each is what it should be, and nothing that needs no tap takes 4 s (they took 4 s to over 40 s)', () => (window.__w && window.__w.bad.length === 0 && window.__w.worst[0] < 4000) || JSON.stringify(window.__w), null, { timeout: 28000 }],
+    ['do', 'a sequence past the limit in a chat', (Fam) => { Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 'a', type: 'assistant', ts: 2, text: '```mermaid\nsequenceDiagram\n' + Array.from({ length: 51 }, (_, i) => ' A' + i + '->>B' + i + ':x').join('\n') + '\n```' }]); }],
+    ['see', 'Large diagram (102 participants)'], ['tap', 'Show preview'],
+    ['assert', 'after the tap it draws', () => { const m = document.querySelector('.fam-pv--mermaid'); return (m.dataset.state === 'preview' && !!m.querySelector('.fam-pv__box svg')) || m.dataset.state; }, null, { timeout: 15000 }]]),
+  C('PC-32', A, 'DEC-191: one very long line of terminal output takes linear time: 1,400,000 characters of colours and dropped codes are drawn within 3 s (they took 9.9 s), whole, in a fence and in a tool row (TP); a selection over it copies the line without added line feeds, and a short line is not cut (TN)', ['US-198', 'US-022'], ['SC-15'], ['phone'], [
+    chat(BUSY),
+    ['do', 'draw them', (Fam) => {
+      const line = (n) => '\u001b[31ma\u001b[0m\u001b[2K'.repeat(n); const layOut = () => document.querySelector('[data-screen="SC-15"]').getBoundingClientRect().height;
+      const time = (entry) => { const t = performance.now(); Fam.store.set('transcripts.s01', [{ id: 'u' + entry.id, type: 'user', ts: 1, text: 'go' }, Object.assign({ ts: 2 }, entry)]); for (let i = 0; i < 2; i += 1) document.querySelectorAll('.fam-tx-grphead[aria-expanded="false"], .fam-tx-tbtn[aria-expanded="false"]').forEach((b) => b.click()); layOut(); return Math.round(performance.now() - t); };
+      const fence = time({ id: 'f', type: 'assistant', text: '```ansi\n' + line(100000) + '\n```' }); const code = document.querySelector('.fam-cb code'); const want = 'a\u241b'.repeat(100000);
+      const range = document.createRange(); range.selectNodeContents(code); getSelection().removeAllRanges(); getSelection().addRange(range); const selected = getSelection().toString() === want; getSelection().removeAllRanges();
+      const whole = code.textContent === want;
+      const row = time({ id: 'r', type: 'tool', tool: 'Bash', input: { command: 'x' }, output: 'a\u001b[2K '.repeat(100000), status: 'ok' }); const rowWhole = document.querySelector('.fam-tx-out').textContent.length === 300000;
+      time({ id: 's', type: 'assistant', text: '```ansi\n\u001b[31mred\u001b[0m short\n```' });
+      window.__long = { fence, row, whole, selected, rowWhole, shortCut: !!document.querySelector('.fam-tx-box') };
+    }],
+    ['assert', 'all are whole and quick', () => { const l = window.__long; return (l.whole && l.selected && l.rowWhole && !l.shortCut && l.fence < 3000 && l.row < 3000) || JSON.stringify(l); }]]),
 
   // ---------------------------------------------------------------- tables (US-201)
   C('PC-13', A, 'US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)', ['US-201'], ['SC-15'], 'N', [
@@ -367,7 +477,14 @@ module.exports = [
     ['assert', 'a direct ask is refused too', (Fam) => { const r = Fam.lib.chat.sideQuestion.ask('s07', 'x'); return (r.ok === false && r.reason === 'untrusted' && !(Fam.store.get('ui.btw.s07') || []).length) || JSON.stringify(r); }],
     ['tap', 'Open Terminal'], ['see', 'Trust this folder'], ['tap', 'Open Terminal'], ['do', 'the computer reports the answer', (Fam) => { Fam.bus.emit('chat:terminal:dialog-answered', { kind: 'trust', accepted: true }); }], ['adv', 300],
     ['assert', 'the dialog is back with the question', () => { const i = document.querySelector('.sc99__input'); return (!!i && i.value === 'which file?' && !i.disabled) || 'no dialog'; }], ['tap', '=Ask'], ['adv', 2000], ['see', 'Not saved in it.'],
-    ['press', 'Escape'], ['assert', 'a folder that needs no question is open to ask', (Fam) => Fam.lib.chat.sideQuestion.availability('s05').ok || 'refused']]),
+    ['press', 'Escape'], ['assert', 'a folder that needs no question is open to ask', (Fam) => Fam.lib.chat.sideQuestion.availability('s05').ok || 'refused'],
+    ['assert', 'only a folder known to be trusted is: an empty, unknown, nested or differently written path is not (TP); the known one with a slash more is (TN)', (Fam) => {
+      const { store } = Fam; const ask = Fam.lib.chat.sideQuestion; const known = store.get('sessions').find((s) => s.id === 's05').cwd; const out = {};
+      store.set('trust.folders', {});
+      ['', undefined, '~', '/', '/home/dev/labs//kite-cli', '/home/dev/labs/kite-cli/', '/home/dev/labs/../labs/kite-cli', '/home/dev/labs/kite-cli/src', known + 'x', known + '/../other', '/never/opened'].forEach((cwd) => { store.patchById('sessions', 's05', { cwd }); const r = ask.ask('s05', 'x'); if (r.ok || r.reason !== 'untrusted') out[String(cwd)] = r; });
+      const open = [known, known + '/', known.replace('/home/', '//home//')].map((cwd) => { store.patchById('sessions', 's05', { cwd }); return ask.availability('s05').ok; });
+      return (!Object.keys(out).length && open.every(Boolean)) || JSON.stringify([out, open]);
+    }]]),
   C('PC-27', A, 'DEC-193: a reply or a message with nothing to show draws nothing (the corpus case a-blank-reply-text-draws-nothing) (TP); a reply being written, a message with a picture and a reply after a blank one are drawn (TN)', ['US-188'], ['SC-15'], 'P', [
     chat(IDLE), PUT('s05', [YOU('go'), AI(''), AI(' \n\t'), YOU('  '), AI('Done.'), AI('')]),
     ['assert', 'two items, and the response row is on the last one that is drawn', () => { const items = Array.from(document.querySelectorAll('[data-screen="SC-15"] .fam-tx-item')); return (items.length === 2 && !!items[1].querySelector('.fam-tx-resp')) || items.map((i) => i.dataset.type).join(); }],

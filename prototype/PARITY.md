@@ -531,7 +531,7 @@ F-114..F-116, F-119, F-130, F-150, F-151). Checks: `BC-*` in `tools/acceptance/c
 ## 21. Parity batch C (2026-12-24): visual walk, slash commands, limits, rewind
 
 Reference: familiar-vscode `release/2.0.0` at `6e048b3` (F-122, F-128, F-135, F-146, F-148; the slash commands, rewind, context pie, highlighting and Mermaid
-entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-30` in
+entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-32` in
 `tools/acceptance/checks/parity-c.js`.
 
 | Id | familiar-vscode | Mobile | Where |

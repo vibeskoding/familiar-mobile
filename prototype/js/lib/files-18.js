@@ -10,12 +10,16 @@
  * No diagram is refused for its size (DEC-191): Mermaid's own limits of 50,000 characters and 500 edges are lifted when it is drawn. The tap first is
  * a technical safeguard: parsing and drawing cannot be interrupted, and both grow faster than the diagram, so a reply does not start a long one by
  * itself. The size is weighed in three steps, each bounded by the one before: the text (characters, the longest line); the marks that start a part,
- * for the kind Mermaid itself detects (a kind that is not in PARTS always asks); then a parse that stops at the 501st link and counts what the text
- * does not show, such as many statements on one line. Measured 2026-12-24 on the reference desktop (parse and draw):
- *   flow chart: 200 nodes 0.8 to 1.1 s, 400 nodes 1.9 to 4.4 s; 500 links 1.3 s, 3,000 links 88 s; one line of 200 & 200 nodes (40,000 links) over 12 s
+ * for the kind Mermaid itself detects (a kind that is not in PARTS always asks); then a parse that stops at the 501st link and weighs what the text
+ * does not show: statements on one line, participants, the days `excludes` tests, links side by side, labels in a narrow width. YAML aliases are
+ * taken out before both the parse and the drawing (`prepared`), since no tap can stop them. Measured 2026-12-24 on the reference desktop:
+ *   flow chart: 200 nodes 0.8 to 1.1 s, 400 nodes 1.9 to 4.4 s; 500 links 1.3 s, 3,000 links 88 s; one line of 200 & 200 nodes (40,000 links) over 12 s;
+ *     a chain of 200 nodes and 10, 50, 100 links across it 1.0, 4.2 to 7.2, 9.2 s; 500 links between two nodes 5.6 s; 19 labels of 980 characters in width 1 7.5 s
+ *   sequence, 300 lines: 2, 100, 150, 300 participants 0.4, 1.2, 1.9, 4.8 s; gantt under `excludes`: 200 tasks of 50 and 3,000 days 0.3 and 8.3 s
  *   100 and 300 lines: class 1.3 and 3.8 s, state 1.0 and 6.7 s, entity relationship 0.7 and 3.9 s, mind map 0.7 and 2.7 s; 1,500 attributes 6.7 s
- *   300 lines: sequence, gantt, git graph, timeline, journey, pie, quadrant 0.1 to 0.6 s; a packet diagram of one line and 1,000,000 bits 1.4 s
+ *   300 lines: gantt, git graph, journey, pie, quadrant, sankey 0.1 to 0.7 s; a packet diagram of one line and 1,000,000 bits 1.4 s
  *   one label of 2,000 and 20,000 characters without a space: flow chart and state 0.2 and 6 s; a timeline entry of 2,000 characters 1.0 s, 6,000 over 12 s
+ *   the slowest sources found that need no tap: 2.2 to 2.4 s (a star of 199 links; 484 links between labels of two lines)
  * One label of some 30,000 characters is past what Mermaid itself can lay out (its own error shows).
  * The renderer is Mermaid 12.4.1 (MIT, vendor/mermaid, NOTICE.md 6), loaded once from the app folder, with securityLevel "strict" and SVG labels.
  * Complexity: parse and render are Mermaid's; weighing the text costs O(source length); pan and zoom are O(1) transforms on one element.
@@ -28,10 +32,9 @@
 
   const VENDOR_SRC = 'vendor/mermaid/mermaid.min.js';
   const LIMITS = Object.freeze({ maxNodes: 200, maxEdges: 500, maxRenderMs: 500, maxChars: 20000, maxLineChars: 1000 });
-  // Detected kind -> how many parts draw without a tap, and the mark that starts a part. The fast kinds take under about 0.6 s at their limit, the
-  // dense ones about 1 s. A flow chart has a wide limit here (its links may each take two lines' marks): the parse then counts it exactly.
+  // Detected kind -> how many parts draw without a tap, and the mark that starts a part. The dense kinds take about 1 s at their limit. A flow chart has a wide limit here (its links may each take two lines' marks): the parse then counts it exactly.
   const LINE = /[\n;]/g;
-  const FAST = 300;
+  const FAST = 300;                // sequence and gantt, which have a weight of their own once parsed
   const DENSE = 100;
   const FLOW_MARKS = 1500;
   const ENTRY_MAX_CHARS = 200;     // Mermaid wraps a timeline entry in quadratic time
@@ -42,12 +45,25 @@
   const kinds = (names, spec) => names.map((name) => [name, spec]);
   const PARTS = new Map([
     ...kinds(['flowchart', 'flowchart-v2', 'flowchart-elk'], { limit: FLOW_MARKS, mark: /[\n;&]/g }),
-    ...kinds(['sequence', 'gantt', 'gitGraph', 'pie', 'quadrantChart', 'sankey'], { limit: FAST, mark: LINE }),
-    ...kinds(['timeline'], { limit: FAST, mark: /[\n:]/g, maxChars: ENTRY_MAX_CHARS }),
-    ...kinds(['journey', 'xychart'], { limit: FAST, mark: /[\n,]/g }),
+    ...kinds(['sequence', 'gantt'], { limit: FAST, mark: LINE }),
+    ...kinds(['gitGraph', 'pie', 'quadrantChart', 'sankey'], { limit: LIMITS.maxNodes, mark: LINE }),
+    ...kinds(['timeline'], { limit: LIMITS.maxNodes, mark: /[\n:]/g, maxChars: ENTRY_MAX_CHARS }),
+    ...kinds(['journey', 'xychart'], { limit: LIMITS.maxNodes, mark: /[\n,]/g }),
     ...kinds(['class', 'classDiagram', 'mindmap'], { limit: DENSE, mark: LINE }),
     ...kinds(['state', 'stateDiagram', 'er'], { limit: DENSE, mark: LINE, maxWords: DENSE * WORDS_PER_LINE }),
   ]);
+  // What the lines of a diagram do not show, weighed on the parsed model.
+  const MAX_ACTORS = 100;          // a sequence is drawn in time quadratic in its participants
+  const MAX_LINK_PAIRS = 75000;    // links that run side by side in the rows of a layered chart (sideBySide)
+  const MAX_WORK_DAYS = 10000;     // `excludes` tests every day of every task
+  const MAX_WRAPPED_LINES = 1400;  // a narrow wrapping width makes a line of every few characters; the default widths stay below this
+  const LETTER_PX = 8;
+  const DAYS_PER = Object.freeze({ ms: 1 / 86400000, s: 1 / 86400, m: 1 / 1440, h: 1 / 24, d: 1, w: 7, M: 31, y: 366 });
+  const GANTT_SETTING = /^[^\S\n]*(?:(?:title|dateFormat|axisFormat|tickInterval|section|excludes|includes|todayMarker|click)\s|acc(?:Title|Descr)\s*:|%%(?!\{))[^#;\n]*/gim;
+  const DIRECTIVE = /%%\{[\s\S]*?\}%%/g;
+  const SETTINGS = /^([^\S\n]*)---[\s\S]*\n\1---[^\S\n]*(?=\n|$)/;
+  const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+  const DURATION = /^(\d+(?:\.\d+)?)(ms|[Mdhmswy])$/;
   const UNKNOWN_SIZE = 'This kind of diagram does not say how large it is.';
   const LINK_LIMIT_ERROR = /^Edge limit exceeded/;
   // Settings a diagram's own `%%{init}%%` line cannot change: Mermaid's defaults, plus the ones that would draw HTML or load CSS.
@@ -108,34 +124,133 @@
     return entry > spec.maxChars ? large('an entry of ' + Fam.format.count(entry, 'character')) : '';
   }
 
-  /** What a parsed diagram holds: {nodes, edges} of a flow chart, {parts} of a dense kind (the lines it would take at least). O(parts). */
-  function countParts(db) {
-    if (db.getVertices) return { nodes: Math.max(sizeOf(db.getVertices()), sizeOf(db.getSubGraphs())), edges: sizeOf(db.getEdges()) };
+  /** The links as a graph without cycles (this Mermaid lays every link out one row long, whatever its dashes): {order: node numbers, each before the ones it links to, out: node numbers per node}. O(nodes + links). */
+  function acyclic(links) {
+    const ids = new Map();
+    const next = [];
+    const numberOf = (id) => { if (!ids.has(id)) { ids.set(id, next.length); next.push([]); } return ids.get(id); };
+    links.forEach((link) => { const from = numberOf(link.start); const to = numberOf(link.end); if (from !== to) next[from].push(to); });
+    const out = next.map(() => []);
+    const state = new Uint8Array(next.length); // 0 new, 1 on the path, 2 done
+    const finished = [];
+    next.forEach((_, root) => {
+      if (state[root]) return;
+      const path = [[root, 0]];
+      state[root] = 1;
+      while (path.length) {
+        const top = path[path.length - 1];
+        const [node, at] = top;
+        if (at === next[node].length) { state[node] = 2; finished.push(node); path.pop(); continue; }
+        top[1] += 1;
+        const to = next[node][at];
+        if (state[to] === 1) { out[to].push(node); continue; } // it closes a cycle: the layout turns it around
+        out[node].push(to);
+        if (!state[to]) { state[to] = 1; path.push([to, 0]); }
+      }
+    });
+    return { order: finished.reverse(), out };
+  }
+
+  /**
+   * What the layout of a layered chart takes time for: the hidden nodes it puts on the links (one between two rows, one on each row passed over),
+   * times the links in an average row, up to twice that when they carry labels. Each node stands below everything that links to it, and moves down
+   * to the first node it links to when it has more links out than in, as the layout itself shortens links. O(nodes + links).
+   */
+  function sideBySide(links) {
+    const { order, out } = acyclic(links);
+    const row = new Float64Array(order.length);
+    const incoming = new Uint32Array(order.length);
+    order.forEach((node) => out[node].forEach((to) => { row[to] = Math.max(row[to], row[node] + 1); incoming[to] += 1; }));
+    let crossed = 0;
+    order.reverse().forEach((node) => {
+      if (out[node].length > incoming[node]) row[node] = out[node].reduce((least, to) => Math.min(least, row[to] - 1), Infinity);
+      out[node].forEach((to) => { crossed += row[to] - row[node]; });
+    });
+    const depth = row.reduce((most, r) => Math.max(most, r), 1);
+    const hidden = 2 * crossed - links.length;
+    const labelled = links.filter((link) => link.text).length;
+    return links.length ? Math.round(hidden * (crossed / depth) * (1 + labelled / links.length)) : 0;
+  }
+
+  /**
+   * The days `excludes` makes Mermaid test one by one: the length of every task, or Infinity when one ends at something else than a length or
+   * a YYYY-MM-DD date (that kind of end is not tested). Read from the text: asking the parsed model for its tasks does the slow work. O(length).
+   */
+  function workDays(source) {
+    let days = 0;
+    const tasks = source.slice(settingsEnd(source)).replace(DIRECTIVE, '').replace(GANTT_SETTING, '').match(/:[^#\n;]+/g) || [];
+    tasks.forEach((task) => {
+      const end = task.slice(Math.max(1, task.lastIndexOf(',') + 1)).trim();
+      const length = DURATION.exec(end);
+      if (length) days += Number(length[1]) * DAYS_PER[length[2]];
+      else if (!DAY_ONLY.test(end)) days = Infinity;
+    });
+    return Math.ceil(days);
+  }
+
+  /** What a parsed diagram holds. {nodes, edges, pairs} of a flow chart; {parts, pairs} of a dense kind, parts being the lines it would take at least. */
+  function countParts(db, source) {
+    if (db.getVertices) {
+      const edges = db.getEdges();
+      return { nodes: Math.max(sizeOf(db.getVertices()), sizeOf(db.getSubGraphs())), edges: sizeOf(edges), pairs: sideBySide(edges) };
+    }
+    if (db.getActorKeys) return { actors: db.getActorKeys().length };
+    if (db.getExcludes) return { days: db.getExcludes().length ? workDays(source) : 0 };
     if (!db.getData) return {};
     const { nodes, edges } = db.getData();
     const attributes = nodes.reduce((sum, node) => sum + (node.attributes || []).length, 0);
-    return { parts: Math.max(Math.ceil(nodes.length / NODES_PER_LINE), edges.length + attributes) };
+    return { parts: Math.max(Math.ceil(nodes.length / NODES_PER_LINE), edges.length + attributes), pairs: sideBySide(edges) };
   }
 
-  function sizeReason({ nodes, edges, parts }) {
-    if (parts > DENSE) return largeParts(parts);
-    if (!(nodes > LIMITS.maxNodes || edges > LIMITS.maxEdges)) return '';
-    return large(Fam.format.count(nodes, 'node') + (edges > LIMITS.maxEdges ? ', ' + Fam.format.count(edges, 'link') : ''));
+  /** The most lines the labels can wrap to: Mermaid measures each one. The narrowest width of the diagram's own settings counts. O(settings). */
+  function wrappedLines(source, config) {
+    const widths = Object.values(config).flatMap((section) => (section ? [section.wrappingWidth, section.maxNodeWidth] : [])).concat(config.sequence && config.sequence.width);
+    const narrowest = Math.min(...widths.filter((width) => width !== undefined).map((width) => Number(width) || 0));
+    return Math.ceil(source.length * LETTER_PX / Math.max(LETTER_PX, narrowest));
+  }
+
+  const over = (count, limit, noun) => (count > limit ? [Number.isFinite(count) ? Fam.format.count(count, noun) : 'tasks of unknown length'] : []);
+
+  function sizeReason({ nodes, edges, parts, pairs, actors, days, lines }) {
+    const crossed = pairs > MAX_LINK_PAIRS ? ['many links side by side'] : [];
+    const flow = nodes > LIMITS.maxNodes || edges > LIMITS.maxEdges ? [Fam.format.count(nodes, 'node')].concat(over(edges, LIMITS.maxEdges, 'link')) : [];
+    const what = flow.concat(over(parts, DENSE, 'part'), crossed, over(actors, MAX_ACTORS, 'participant'), over(days, MAX_WORK_DAYS, 'day'), over(lines, MAX_WRAPPED_LINES, 'line'));
+    return what.length ? large(what.join(', ')) : '';
   }
 
   async function parseWithin(mermaid, source, kind) {
     try {
       await mermaid.parse(source);
-      const size = countParts((await mermaid.mermaidAPI.getDiagramFromText(source)).db);
-      return { ok: true, type: kind, reason: sizeReason(size), nodes: size.nodes, edges: size.edges };
+      const { db } = await mermaid.mermaidAPI.getDiagramFromText(source);
+      const size = Object.assign(countParts(db, source), { lines: wrappedLines(source, mermaid.mermaidAPI.getConfig()) });
+      return { ok: true, type: kind, reason: sizeReason(size), nodes: size.nodes, edges: size.edges, pairs: size.pairs };
     } catch (error) {
       if (LINK_LIMIT_ERROR.test(String(error && error.message))) return { ok: true, type: kind, reason: large('more than ' + Fam.format.count(LIMITS.maxEdges, 'link')) };
       throw error;
     }
   }
 
-  function analyse(text) {
+  /** Where the settings block at the start may end: Mermaid closes it at a `---` line with the same indent; the last one is taken, so none is missed. */
+  const settingsEnd = (source) => { const block = SETTINGS.exec(source); return block ? block[0].length : 0; };
+
+  // Without its `*` an alias is a plain word. Every `*` before a word goes, so that none is missed; only a text that names an anchor loses any.
+  const plainAliases = (yaml) => (/&\S/.test(yaml) ? yaml.replace(/\*(?=[^\s,[\]{}])/g, '') : yaml);
+
+  /**
+   * The source as Mermaid gets it, to parse and to draw: line feeds only, and no YAML alias in the settings block or in `@{...}` data. Some 25
+   * aliases of aliases stand for 2^25 values, and Mermaid copies, merges and prints them all, which no tap can stop. The data of `@{` is taken
+   * to run to the end of the text, since a comment may hide its closing brace. O(length).
+   */
+  function prepared(text) {
     const source = String(text).replace(/\r\n?/g, '\n');
+    const front = settingsEnd(source);
+    const data = source.indexOf('@{', front);
+    const body = data < 0 ? source.slice(front) : source.slice(front, data) + plainAliases(source.slice(data));
+    return plainAliases(source.slice(0, front)) + body;
+  }
+
+  function analyse(text) {
+    const source = prepared(text);
     const reason = textReason(source);
     if (reason) return Promise.resolve({ ok: true, reason });
     return serial(async () => {
@@ -156,7 +271,7 @@
       const mermaid = await load();
       configure(mermaid, NO_LIMIT);
       const started = performance.now();
-      const out = await mermaid.render('fam-mmd-' + (seq += 1), source);
+      const out = await mermaid.render('fam-mmd-' + (seq += 1), prepared(source));
       const ms = performance.now() - started;
       if (ms > LIMITS.maxRenderMs) slow.add(source);
       const doc = new DOMParser().parseFromString(out.svg, 'image/svg+xml').documentElement;
@@ -282,5 +397,5 @@
 
   const block = (source, opts) => Fam.lib.system.reply.box('mermaid', source, opts);
 
-  Fam.lib.files.mermaid = { block, check, render, analyse, attachPanZoom, limits: LIMITS, markSlow: (source) => slow.add(String(source).replace(/\n+$/, '')) };
+  Fam.lib.files.mermaid = { block, check, render, analyse, attachPanZoom, limits: LIMITS, markSlow: (source) => slow.add(Fam.text.trimEndLines(source)) };
 }(window.Fam = window.Fam || {}));

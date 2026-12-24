@@ -269,6 +269,7 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 
 /* The <code> inside a block would fall back to the UA monospace family and size: keep the block's own. */
 .fam-tx-pre code { font: inherit; }
+.fam-tx-box { display: inline-block; vertical-align: top; }
 
 
 /* A reply being written: its lines as they are. The time of your message stands above its bubble. */

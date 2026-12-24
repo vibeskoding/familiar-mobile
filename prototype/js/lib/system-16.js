@@ -62,7 +62,7 @@
   const lineCount = (text) => String(text).split('\n').length;
 
   function pasteWarning(text, computerName) {
-    const lines = lineCount(String(text).replace(/\n+$/, ''));
+    const lines = lineCount(Fam.text.trimEndLines(text));
     return lines > 1 ? 'These ' + lines + ' lines run as a shell command on ' + computerName + '. Check them before you send.' : '';
   }
 

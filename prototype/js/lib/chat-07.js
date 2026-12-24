@@ -35,7 +35,7 @@
   const paint = (code, text) => ESC + '[' + code + 'm' + text + RESET;
   const at = (row, col) => ESC + '[' + row + ';' + col + 'H';
   const clearScreen = ESC + '[H' + ESC + '[2J' + ESC + '[3J';
-  const safe = (text) => (Fam.text && Fam.text.safe ? Fam.text.safe(text) : String(text));
+  const safe = (text) => Fam.text.safe(text);
   const pad2 = (n) => String(n).padStart(2, '0');
 
   // ---- what the phone sends (encoding) ---------------------------------------------------------------------------
@@ -196,7 +196,7 @@
     const cwd = (session && session.cwd) || '/home/' + user;
     const home = '/home/' + user;
     const shown = cwd === home ? '~' : cwd.indexOf(home + '/') === 0 ? '~' + cwd.slice(home.length) : cwd;
-    return { user, name, cwd: shown, fullCwd: cwd };
+    return { user: safe(user), name: safe(name), cwd: safe(shown), fullCwd: cwd };
   }
 
   function seedLog(session) {
@@ -212,11 +212,20 @@
   }
 
   // The questions a terminal-only dialog can ask. Card shapes are read defensively: {kind, tool, input, ...}.
+  // Everything a card says reaches the terminal with its hidden characters escaped, so no part can restyle, hide or move another.
   function dialogFor(kind, card, host, path) {
-    const c = card || {};
+    const dialog = questionOf(kind, card || {}, host, path);
+    const { escapeText } = Fam.lib.chat.cards;
+    return {
+      kind: dialog.kind, title: escapeText(dialog.title), lines: dialog.lines.flatMap((text) => escapeText(text).split('\n')),
+      options: dialog.options.map((o) => ({ label: escapeText(o.label), accept: o.accept })),
+    };
+  }
+
+  function questionOf(kind, c, host, path) {
     const options = (labels, accepts) => labels.map((label, i) => ({ label, accept: accepts[i] }));
     if (kind === 'confirm') {
-      return { kind, title: safe(c.title), lines: [safe(c.subject)], options: options(c.all.map(safe), c.all.map(() => true)) };
+      return { kind, title: c.title, lines: [c.subject], options: options(c.all, c.all.map(() => true)) };
     }
     if (kind === 'trust') {
       return {
@@ -225,19 +234,21 @@
       };
     }
     if (kind === 'permission') {
-      const detail = [(c.tool ? c.tool + ': ' : '') + Fam.lib.chat.cards.escapeText(c.input || c.command || 'a command')];
-      return { kind, title: 'Allow this action?', lines: detail, options: options(['Allow once', 'Deny'], [true, false]) };
+      return {
+        kind, title: 'Allow this action?', lines: [(c.tool ? c.tool + ': ' : '') + (c.input || c.command || 'a command')],
+        options: options(['Allow once', 'Deny'], [true, false]),
+      };
     }
     if (kind === 'question') {
       const labels = (c.options || []).map((o) => (typeof o === 'string' ? o : o.label)).filter(Boolean);
       const list = labels.length ? labels : ['Option 1', 'Option 2'];
-      return { kind, title: safe(c.question || c.title || 'Choose an option'), lines: [], options: options(list, list.map(() => true)) };
+      return { kind, title: c.question || c.title || 'Choose an option', lines: [], options: options(list, list.map(() => true)) };
     }
     if (kind === 'plan') {
-      return { kind, title: 'Approve this plan?', lines: [safe(c.title || 'The plan is ready')], options: options(['Approve', 'Keep planning'], [true, false]) };
+      return { kind, title: 'Approve this plan?', lines: [c.title || 'The plan is ready'], options: options(['Approve', 'Keep planning'], [true, false]) };
     }
     return {
-      kind: 'signin', title: safe(c.title || 'A tool server asks you to sign in'), lines: [],
+      kind: 'signin', title: c.title || 'A tool server asks you to sign in', lines: [],
       options: options(['Sign in', 'Skip'], [true, false]),
     };
   }
@@ -412,7 +423,7 @@
 
     function entryLines(entry, textWidth) {
       const label = { you: paint(COLOUR.green, 'you   '), agent: paint(COLOUR.blue, 'agent '), tool: paint(COLOUR.dim, 'tool  '), note: '      ', cont: '      ' }[entry.tag];
-      return wrap(entry.text, textWidth).map((text, i) => {
+      return wrap(safe(entry.text), textWidth).map((text, i) => {
         const styled = entry.warn ? paint(COLOUR.yellow, text) : entry.tag === 'tool' ? paint(COLOUR.dim, text) : text;
         return (i === 0 ? label : '      ') + styled;
       });

@@ -129,7 +129,8 @@
 
   const isString = (v) => typeof v === 'string';
   const str = (v) => (v === null || v === undefined ? '' : String(v));
-  const splitLines = (text) => str(text).replace(/\r\n?/g, '\n').split('\n');
+  const splitLines = (text) => str(text).replace(/\r\n/g, '\n').split('\n'); // a lone carriage return stays, to be shown
+  const outputLines = (text) => str(text).replace(/\r\n?/g, '\n').split('\n'); // of a program: it redraws a line with one, and each drawing is a line here
   const stripAnsi = (text) => str(text).replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\u001b\][^\u0007\u001b]*\u0007/g, '');
   const oneLine = (text) => str(text).replace(/\s+/g, ' ').trim();
   const clip = (text, max) => Fam.text.truncate(oneLine(text), max);
@@ -636,7 +637,7 @@
   // ===== Diff (pure) =============================================================================================
   const RE_HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@\s*(.*)$/;
   const RE_FILE_HEADER = /^(diff --git |index |--- |\+\+\+ |new file mode|deleted file mode|similarity index|rename (from|to) )/;
-  const WORD_TOKEN = /\s+|\w+|[^\w\s]/g;
+  const WORD_TOKEN = /\s+|\w+|[^\w\s]/gu;
   const WORD_CHANGE_MAX_SHARE = 0.8;    // above this share of changed characters the whole line is changed anyway
 
   function newHunk(header, oldStart, newStart, oldCount, newCount) {
@@ -948,14 +949,14 @@
   // Pure: {verb, target, detail} for a tool entry: "Read" + "src/app.ts", "Ran" + "npm test", ... Nothing in the target is hidden (verbatim).
   function toolParts(entry) {
     const parts = rawToolParts(entry);
-    return Object.assign(parts, { target: verbatim(parts.target) });
+    return Object.assign(parts, { verb: verbatim(parts.verb), target: parts.max ? clip(verbatim(parts.target), parts.max) : verbatim(parts.target) });
   }
 
   function rawToolParts(entry) {
     const input = toolInput(entry);
     const verb = toolName(entry);
     const kind = kindOf(entry);
-    if (kind === 'Bash') return { verb, target: clip(input.description || input.command, COMMAND_PREVIEW_CHARS), path: '', detail: '' };
+    if (kind === 'Bash') return { verb, target: str(input.description || input.command), max: COMMAND_PREVIEW_CHARS, path: '', detail: '' };
     if (kind === 'Read') return { verb, target: str(input.path), path: str(input.path), detail: input.line ? ':' + input.line : '' };
     if (kind === 'Edit' || kind === 'Write') {
       const c = editCounts(entry);
@@ -968,7 +969,7 @@
       return { verb, target: '"' + str(input.pattern || input.glob) + '"' + (where && input.pattern ? ' in ' + where : ''), path: '', detail: found };
     }
     if (kind === 'Web') return { verb, target: webTarget(input), path: '', detail: '' };
-    return { verb, target: clip(JSON.stringify(input), COMMAND_PREVIEW_CHARS), path: '', detail: '' };
+    return { verb, target: JSON.stringify(input), max: COMMAND_PREVIEW_CHARS, path: '', detail: '' };
   }
 
   // Pure: the muted right side of a call row: elapsed time while it runs, +/- counts for edits, the output size
@@ -980,7 +981,7 @@
     const output = str(entry.output);
     if (output.trim()) {
       if (RE_SIZE_TEXT.test(output.trim())) return output.trim();
-      return Fam.format.count(splitLines(stripAnsi(output).replace(/\n+$/, '')).length, 'line');
+      return Fam.format.count(outputLines(Fam.text.trimEndLines(stripAnsi(output))).length, 'line');
     }
     const d = durationOf(entry);
     return d === null ? '' : formatDuration(d);
@@ -1155,8 +1156,8 @@
     const toggle = h('button', {
       type: 'button',
       class: parts.toggleCls || 'fam-tx-toggle',
-      title: parts.title,
-      aria: { expanded: 'false', controls: bodyId, label: parts.label },
+      title: parts.title === undefined ? undefined : Fam.text.safe(parts.title),
+      aria: { expanded: 'false', controls: bodyId, label: Fam.text.safe(parts.label) },
     }, parts.lead, h('span', { class: 'fam-tx-chev' }, Fam.icon('chevron-right')));
     let built = false;
     const setOpen = (open) => {
@@ -1233,7 +1234,7 @@
     const o = opts || {};
     const env = o.env || makeEnv();
     if (!o.bare) return Fam.lib.system.codeBlock.render(str(text), { info: o.info || o.lang, env, key: o.key });
-    const lines = splitLines(text);
+    const lines = splitLines(Fam.text.safe(str(text)));
     const lang = str(o.lang);
     // Only the shown lines are read; the whole of a long text is coloured as it comes into view (system-09).
     const body = truncated(env, o.key || Fam.id('fam-tx-code'), lines.length, o.maxLines || CODE_MAX_LINES,
@@ -1244,15 +1245,13 @@
   // Tool output: terminal colours are drawn (system-09), a mark stands for any other escape sequence, hidden characters visible, cut at
   // TOOL_OUTPUT_MAX_LINES with "Show all".
   function renderOutput(text, env, key) {
-    const ansi = Fam.lib.system.ansi;
+    const { ansi, codeBlock: block } = Fam.lib.system;
     const coloured = ansi.has(str(text));
-    const lines = coloured ? ansi.lines(str(text)) : splitLines(Fam.text.safe(ansi.plain(str(text))));
+    const lines = coloured ? ansi.lines(str(text)) : outputLines(ansi.plain(str(text))).map(Fam.text.safe);
     const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Output' } });
     return truncated(env, key, lines.length, TOOL_OUTPUT_MAX_LINES, (limit) => {
       const shown = lines.slice(0, limit);
-      if (!coloured) pre.textContent = shown.join('\n');
-      else Fam.clear(pre).append(...shown.flatMap((runs, i) => (i ? ['\n'] : []).concat(runs.map(ansi.node))));
-      return pre;
+      return block.fillLines(pre, shown, coloured ? block.ansiLine : block.textLine);
     });
   }
 
@@ -1800,7 +1799,7 @@
       cls: 'fam-tx-grp', bare: true, toggleCls: 'fam-tx-grphead', forceOpen: running && !env.focus, startOpen: waiting > 0 && !env.focus, title: label,
       dataset: { status },
       lead: [h('span', { class: 'fam-tx-dot fam-tx-dot-ring', dataset: { status: waiting ? 'waiting' : (failed ? 'failed' : 'idle') }, 'aria-hidden': 'true' }),
-        h('span', { class: 'fam-tx-gtitle' }, h('span', { class: 'fam-tx-gmain' }, header.title), statNode(header.stat), header.meta ? h('span', { class: 'fam-tx-gmeta' }, header.meta) : null)],
+        h('span', { class: 'fam-tx-gtitle' }, textSpan('fam-tx-gmain', header.title), statNode(header.stat), header.meta ? textSpan('fam-tx-gmeta', header.meta) : null)],
       label: label + (failed ? ', some failed' : ''),
       build: (close) => h('div', { class: 'fam-tx-tl' },
         h('ul', { class: 'fam-tx-tlist' }, entries.map((e) => h('li', { dataset: { key: entryKey(e) } }, e.type === 'subagent' ? renderSubagent(e, env) : renderTool(e, env)))),
@@ -1857,11 +1856,12 @@
   }
 
   // One 24 px row under the last block of a finished response: copy, bookmark (when the lib exists), time on the right.
-  // `getText` returns the response text at click time (the whole turn's assistant text).
+  // `getText` returns the response text at click time (the whole turn's assistant text). It was not written by the person who copies it, so its
+  // hidden characters are made visible; the copy of a person's own message (chat-11) is left as it is.
   function responseActions(entry, env, getText) {
     const copy = h('button', { type: 'button', class: 'fam-tx-ract', aria: { label: 'Copy response' } }, Fam.icon('copy'));
     copy.addEventListener('click', () => {
-      copyText(getText()).then((ok) => { toast(ok ? 'Copied' : 'Could not copy'); if (ok) announce(COPIED_ANNOUNCE); });
+      copyText(Fam.text.safe(getText())).then((ok) => { toast(ok ? 'Copied' : 'Could not copy'); if (ok) announce(COPIED_ANNOUNCE); });
     });
     const api = bookmarksApi();
     return h('div', { class: 'fam-tx-resp' }, copy, api ? bookmarkButton(entry, env, api) : null,
@@ -1983,11 +1983,11 @@
   const SHELL_ORIGIN = { phone: 'from phone', computer: 'from computer' };
 
   function shellPart(label, text, tone, env, key) {
-    const lines = splitLines(Fam.text.safe(str(text).replace(/\n+$/, '')));
+    const lines = outputLines(Fam.text.trimEndLines(str(text))).map(Fam.text.safe);
     const paint = (limit) => {
       const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: label } });
-      pre.textContent = lines.slice(0, limit).join('\n');
-      return pre;
+      const block = Fam.lib.system.codeBlock;
+      return block.fillLines(pre, lines.slice(0, limit), block.textLine);
     };
     return h('div', { class: 'fam-tx-shell__part', dataset: { tone } }, h('span', { class: 'fam-tx-shell__label' }, label),
       truncated(env, key, lines.length, SHELL_FOLD_LINES, paint));

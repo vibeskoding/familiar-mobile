@@ -2613,7 +2613,8 @@ answers on disk. Owner feedback 2026-12-22 (SC-99, the side question dialog).
 - US-151.9 Given the session's folder is not trusted on the computer, then nothing is asked: "Side questions need a trusted folder. Earlier answers stay
   readable.", the typed question stays in the box, and Open Terminal leads to the computer's own question, after which the dialog is back (DEC-193). The
   answer runs the CLI in that folder without its trust question, which would start the folder's hooks and MCP servers. Trusted means that the CLI has
-  accepted the folder on that computer, as SPK-48 records it; unknown counts as not trusted (C, I: 0 processes started; TN another folder).
+  accepted the folder on that computer, as SPK-48 records it; unknown counts as not trusted: an empty path, a folder nobody opened, one below a trusted one (C, I: 0 processes started; TN a trusted folder, also
+  written with a slash more).
 - CAC: A11Y, STATES, TEXT, LOG, HUMAN.
 
 ### US-152 Add a folder to a session for this session only
@@ -3893,11 +3894,13 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
   block of any other language is untouched (TN) (C).
 - US-154.2 Given a source that does not parse, then Source shows with the one-line "Diagram error: <message>" of at most
   140 characters and no preview (U, C).
-- US-154.3 Given a flow chart of more than 200 nodes or 500 links, a diagram of another kind above the parts measured for it (300, or 100 for class, state,
-  entity relationship and mind map), a kind that is not measured or whose size is a number in its source, more than 20,000 characters or 1,000 in one line, or a
+- US-154.3 Given a flow chart of more than 200 nodes or 500 links, a diagram of another kind above the parts measured for it (300 lines of a sequence or gantt, 100
+  of a class, state, entity relationship or mind map, 200 of the others), links that run side by side over many rows, more than 100 participants, more than 10,000 days of
+  tasks under `excludes`, labels in a narrow width the diagram sets itself, a kind that is not measured or whose size is a number in its source, more than 20,000 characters or 1,000 in one line, or a
   source that took more than 500 ms to draw before (PP-26), then the block shows why with "Show preview"; until it is tapped it is not drawn, and parsed no further
   than those limits, also when many statements share one line; each limit itself is not gated (limit ± 1, every kind) (U). No diagram is refused for its size:
-  the renderer's own limits (50,000 characters, 500 links) are lifted (DEC-191; U, C: 600 links and 60,000 characters draw). A drawing that was tapped
+  the renderer's own limits (50,000 characters, 500 links) are lifted (DEC-191; U, C: 600 links and 60,000 characters draw). YAML aliases in its settings or data are not
+  followed (U: 25 aliases of aliases are weighed and drawn at once). A drawing that was tapped
   shows Cancel, which ends the renderer's view (I).
 - US-154.4 Given a preview, then zoom and pan stay inside its box: pinch, drag, and Ctrl or Cmd with the wheel; a plain
   wheel scrolls the page; +, − and 0 act only inside the focused box. The box is 120 to 320 dp high and zooms up to 8×.
@@ -4051,7 +4054,7 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | PP-23 | A long user message clamps to 4 lines on compact and 2 lines from 600 dp | US-166.3 | UX |
 | PP-24 | A holder heartbeat older than 10 min counts as stale | US-159.3 | tech lead |
 | PP-25 | In a session several clients attach to, keep the shared draft and show a "typed elsewhere" notice; send Ctrl+U before a paste only when the last user record has no reply and no interrupt marker (the extension side's recommendation, DEC-147) | US-159.4 | security with tech lead (RK-30, SPK-50) |
-| PP-26 | Mermaid asks for a tap above 200 nodes or 500 links, 300 or 100 parts of another kind, 20,000 characters or 1,000 in one line, for an unmeasured kind, or after a draw slower than 500 ms (measured in the prototype, DEC-191) | US-154.3 | tech lead (after SPK-52) |
+| PP-26 | Mermaid asks for a tap above 200 nodes or 500 links, the parts, participants, days, link weight and label lines measured for a kind (SPEC "Mermaid blocks"), 20,000 characters or 1,000 in one line, for an unmeasured kind, or after a draw slower than 500 ms (measured in the prototype, DEC-191) | US-154.3 | tech lead (after SPK-52) |
 
 Ids `PP-nn` are plan proposals made from round 9 on; the prototype's own parity items are always written "PARITY P-nn".
 

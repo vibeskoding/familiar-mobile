@@ -196,11 +196,46 @@
     },
   };
 
-  const INVISIBLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+  // The one set of characters that hide or reorder text, for every place a person reads, approves or copies from: controls (tab and line feed
+  // stay), lone carriage returns, line and paragraph separators, everything Unicode calls default ignorable (soft hyphen, fillers, zero-width,
+  // bidi, tag and variation characters), the blank Braille cell and the interlinear marks.
+  const HIDDEN = '(?![\\t\\n])[\\p{Cc}\\p{Default_Ignorable_Code_Point}\\u2028\\u2029\\u2800\\uFFF9-\\uFFFB]';
+  // An emoji keeps the joiners and selectors that make it: a keycap, a joined sequence, and the flags of England, Scotland and Wales, the only
+  // ones spelt with tag characters.
+  const PICTURE = '\\p{Extended_Pictographic}(?:[\\uFE0E\\uFE0F]|\\p{Emoji_Modifier})?';
+  const FLAG = '\\u{1F3F4}\\u{E0067}\\u{E0062}(?:\\u{E0065}\\u{E006E}\\u{E0067}|\\u{E0073}\\u{E0063}\\u{E0074}|\\u{E0077}\\u{E006C}\\u{E0073})\\u{E007F}';
+  const EMOJI = FLAG + '|[0-9#*]\\uFE0F\\u20E3|' + PICTURE + '(?:\\u200D' + PICTURE + ')*';
+  const EMOJI_OR_HIDDEN = new RegExp(EMOJI + '|(' + HIDDEN + ')', 'gu');
+  const HEX_RADIX = 16;
+  const HEX_MIN_DIGITS = 4;
   Fam.text = {
-    safe(str) {
-      return String(str).replace(INVISIBLE, (c) => '<U+' + c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + '>');
+    /** The text cut at its hidden characters: [{text} | {hidden: the character}] in order. O(length). */
+    pieces(str) {
+      const source = String(str);
+      const out = [];
+      let last = 0;
+      for (const match of source.matchAll(EMOJI_OR_HIDDEN)) {
+        if (match[1] === undefined) continue;
+        if (match.index > last) out.push({ text: source.slice(last, match.index) });
+        out.push({ hidden: match[1] });
+        last = match.index + match[1].length;
+      }
+      if (last < source.length) out.push({ text: source.slice(last) });
+      return out;
     },
+    /** Text to show or copy: Windows line ends as line feeds, every hidden character as <U+202E>. Applying it twice changes nothing. O(length). */
+    safe(str) {
+      return String(str).replace(/\r\n/g, '\n').replace(EMOJI_OR_HIDDEN, (match, hidden) => (hidden === undefined ? match : '<U+' + Fam.text.hexOf(hidden) + '>'));
+    },
+    /** `str` without the line feeds at its end. O(their number): /\n+$/ takes quadratic time on a long run of them inside a text. */
+    trimEndLines(str) {
+      const source = String(str);
+      let end = source.length;
+      while (end > 0 && source[end - 1] === '\n') end -= 1;
+      return source.slice(0, end);
+    },
+    /** The code point of a character in hexadecimal, at least four digits. */
+    hexOf(char) { return char.codePointAt(0).toString(HEX_RADIX).toUpperCase().padStart(HEX_MIN_DIGITS, '0'); },
     truncate(str, max) {
       const chars = Array.from(String(str));
       return chars.length <= max ? String(str) : chars.slice(0, Math.max(1, max - 1)).join('') + '…';

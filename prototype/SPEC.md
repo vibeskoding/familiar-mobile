@@ -880,10 +880,19 @@ and the relation rows of §C.4 and §D.1 are superseded.
       until loaded or on an error the TeX source shows. No links or raw attributes from a formula.
     - **ANSI** (US-204) colours in the **output of a program** and in a fence that says `ansi`, or names no language and starts with colours (16 theme colours
       readable at 4.5:1 on the code background; 256 and true colour mixed toward the text; bold is the bright colour, never weight). Where another escape
-      sequence (a cursor move, a line clear, a title) is dropped the mark **␛** stands, one for a run. A fence that names a language is code: its escape codes
+      sequence (a cursor move, a line clear, a title) is dropped the mark **␛** stands, one for a run. A line of more than 2,000 characters is laid out in
+      boxes of that length, since a browser takes quadratic time to break one long line (1,400,000 characters: 9.9 s, now 0.7 s); selecting and copying it is
+      unchanged. A fence that names a language is code: its escape codes
       show as `<U+001B>`, on the screen and in its copy.
     - **What a tool was asked to do is never read as terminal output** (US-022): a command, an argument, a pattern shows every character it has, with the escapes
-      of the approval card (`\u001B`, `\u202E`, `\u000D`, tag characters), in the tool row, the Agents panel and the working line.
+      of the approval card (`\u001B`, `\u202E`, `\u000D`, tag characters), in the tool row, the Agents panel and the working line. A one-line form of a
+      command with more lines ends in "… +2 lines"; the prompt of a sub-agent is shown whole.
+    - **Hidden characters** are one set for everything a person reads, approves or copies (`Fam.text`): controls other than tab and line feed, a lone carriage
+      return, U+2028 and U+2029, all that Unicode calls default ignorable (soft hyphen, fillers, zero-width, bidi, tag and variation characters), U+2800 and
+      U+FFF9 to U+FFFB. They show as `<U+202E>`, or as `\u202E` in cards, tool input and the terminal's questions. A Windows line end counts as a line feed, but in a
+      card and a command its carriage return is shown too. An emoji keeps the joiners and selectors that make it. A lone carriage return in the output of a
+      program starts a line. Copying a reply, a code block, a table or a diagram's source copies what is shown; copying a message **the person wrote** copies it as
+      written, and a copied path stays exact.
     - **Alerts** (US-204): `> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION are a note block with icon and word; the marker alone or escaped stays a quote.
       Quotes nest at most 32 levels (technical safeguard: deeper marks show as text).
     - **Your own message** (US-204): lines that start with ">" are quote blocks, no blank line around them; Copy keeps ">".
@@ -1989,14 +1998,23 @@ the Markdown viewer's Preview.
 - **A tap first, never a refusal** (DEC-191): a large diagram, one of unknown size, or one that took more than **500 ms** to draw before shows the reason ("Large
   diagram (250 nodes).", "Large diagram (301 parts).", "This kind of diagram does not say how large it is.") with "The preview may be slow." and a **Show preview**
   button instead of drawing on its own. The size is weighed in steps, each bounded by the one before: the text, then the marks that start a part for the kind Mermaid
-  detects, then a parse that stops at the 501st link and counts what the text does not show (several statements on one line).
+  detects, then a parse that stops at the 501st link and weighs what the text does not show: several statements on one line, the participants of a sequence, the
+  days a gantt has to test, and links that run side by side over many rows.
   | Kind | Draws without a tap up to |
   |---|---|
   | every kind | 20,000 characters, and 1,000 in one line |
+  | labels in a width the diagram sets itself (`wrappingWidth`, `maxNodeWidth`, a sequence's `width`) | 1,400 lines of 8 px letters; the default widths never reach it |
   | flow chart (graph) | 200 nodes and 500 links; 1,500 line ends, `;` and `&` before it is parsed |
-  | sequence, gantt, git graph, pie, quadrant, sankey, timeline, journey, XY chart | 300 parts (lines, or the marks that start a part); a timeline entry of 200 characters |
+  | links of a flow, class, state or entity relationship chart | a weight of 75,000: (2 x rows crossed by all links - links) x rows crossed / rows, up to twice that with labels |
+  | sequence | 300 lines and 100 participants |
+  | gantt | 300 lines; with `excludes`, 10,000 days of tasks, each ending in a length or a YYYY-MM-DD date |
+  | git graph, pie, quadrant, sankey, timeline, journey, XY chart | 200 parts (lines, or the marks that start a part), the node limit; a timeline entry of 200 characters |
   | class, state, entity relationship, mind map | 100 lines, or as many links and attributes; state and entity relationship 1,000 words |
   | any other kind (packet, block, C4, a new one) | never: it is not measured, or its size is a number in the source |
+
+  **YAML aliases are not followed**, in the settings block or in `@{...}` data, neither when a diagram is weighed nor when it is drawn: `*name` becomes the plain
+  word `name`. Aliases of aliases double at each step, so 25 short lines froze the page for good, before a tap could be asked; the rest of the settings stays.
+  `%%{init}%%` lines are JSON and have no aliases.
 
   Mermaid's own limits (50,000 characters, 500 links) are lifted for the drawing, so what is tapped is drawn; a source of no kind Mermaid knows is an error. Why the
   tap stays: parsing and drawing cannot be interrupted and grow faster than the diagram. Measured 2026-12-24 on the reference desktop, parse and draw:
@@ -2005,10 +2023,15 @@ the Markdown viewer's Preview.
   | flow chart, 200 and 400 nodes | 0.8 to 1.1 s, 1.9 to 4.4 s (200 nodes 2.5 to 4.8 s with the CPU slowed 4 times) |
   | flow chart, 500 and 3,000 links; one line of 200 & 200 nodes | 1.3 s, 88 s; over 12 s |
   | 100 and 300 lines: class; state; entity relationship; mind map | 1.3 and 3.8 s; 1.0 and 6.7 s; 0.7 and 3.9 s; 0.7 and 2.7 s |
-  | 300 lines of a sequence, gantt, git graph, timeline, journey, pie, quadrant | 0.1 to 0.6 s |
+  | 300 lines of a sequence with 2, 100, 150 and 300 participants | 0.4 s, 1.2 s, 1.9 s, 4.8 s; with 598 participants 17.7 s |
+  | 200 tasks of a gantt with `excludes weekends`, 50 and 3,000 days each | 0.3 s (1.0 s with six days a week excluded), 8.3 s |
+  | 300 lines of a gantt without `excludes`, git graph, journey, pie, quadrant, sankey | 0.1 to 0.7 s; a timeline of 150 entries and 19,000 characters 1.9 s |
+  | 200 nodes in a chain and 10, 50, 100 links across it | 1.0 to 1.3 s, 4.2 to 7.2 s, 9.2 s |
+  | 250 and 500 links between two nodes; a star of 199 links, plain and with labels | 1.4 and 5.6 s; 1.9 and 3.7 s |
+  | 19 labels of 980 characters without a space, default width and width 1 | 1.7 to 2.0 s, 7.5 s (entity relationship 10.6 s) |
   | one label without a space, 2,000 and 20,000 characters | 0.2 s, 6 s |
   | one timeline entry, 2,000 and 6,000 characters | 1.0 s, over 12 s |
-  | the slowest source found that draws without a tap (484 links between labels of two lines) | 2.4 s |
+  | the slowest sources found that draw without a tap (a star of 199 links into one node; 484 links between labels of two lines) | 2.2 to 2.4 s |
 
   The first draw of an unknown source cannot be cancelled, so the 500 ms rule gates the next mounts of that source.
 - **Preview:** drawn locally, never fetched (the renderer is a vendored Mermaid 12.4.1 loaded once from the app folder, `securityLevel: strict`, SVG labels,

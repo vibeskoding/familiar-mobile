@@ -396,7 +396,7 @@
     const expanded = new Set();
     let drawn = '';
 
-    const previewOf = (text) => Fam.text.truncate(Fam.text.safe(text.replace(/\s+/g, ' ')), QUEUE_PREVIEW_CHARS);
+    const previewOf = (text) => Fam.text.truncate(Fam.text.safe(text).replace(/\s+/g, ' '), QUEUE_PREVIEW_CHARS);
 
     /** Why Send now is off: the same reasons that keep the queue from flushing. Null while a send may happen (a working turn is not a reason). */
     function gateReason() {

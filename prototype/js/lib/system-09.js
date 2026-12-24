@@ -12,6 +12,8 @@
  *   codeBlock.pre(text, {lang, label, env}) -> <pre>   the lines alone, for a tool row. Never read as terminal output, whatever it holds: a
  *                                            command must show every character it has, escape codes as <U+001B>
  *   codeBlock.parseInfo(info) -> {lang, file}
+ *   codeBlock.fillLines(host, lines, draw)   lines without a block of their own; draw = textLine (plain text) or ansiLine (styled runs). A very long
+ *                                            line is cut into boxes
  *   ansi.has(text) -> bool; ansi.lines(text) -> [[{text, style}]]; ansi.node(run) -> Node; ansi.plain(text) -> string   for the output of a
  *                                            program only: SGR colours are drawn, any other sequence is dropped and DROPPED stands in its place
  */
@@ -23,6 +25,7 @@
 
   const PIECE_LINES = 100;
   const PIECE_CHARS = 4000;        // renderCost counts one piece of a block: what is drawn before anything scrolls
+  const BOX_CHARS = 2000;          // a longer line is laid out in boxes of this length: the browser takes quadratic time to break one long line
   const SLICE_MS = 8;              // reading ahead to a piece far down the text gives way to the frame after this long
   const NEAR = '600px';            // how far outside the view a piece is already coloured
   const LINE_MAX_LINKS = 100;      // a line naming more paths and addresses is drawn without links
@@ -138,14 +141,63 @@
 
   const maxTokens = () => Fam.lib.system.renderCost.LINE_MAX_TOKENS;
 
+  const lengthOf = (pieces) => pieces.reduce((sum, p) => sum + p.text.length, 0);
+  const isLowSurrogate = (code) => code >= 0xDC00 && code <= 0xDFFF;
+
+  /** Pieces of at most BOX_CHARS characters (one more where a pair would be cut). O(length). */
+  function cutPieces(pieces) {
+    return pieces.flatMap((piece) => {
+      const parts = [];
+      for (let from = 0; from < piece.text.length;) {
+        let to = Math.min(piece.text.length, from + BOX_CHARS);
+        if (isLowSurrogate(piece.text.charCodeAt(to))) to += 1;
+        parts.push({ text: piece.text.slice(from, to), node: piece.node });
+        from = to;
+      }
+      return parts;
+    });
+  }
+
+  /** The nodes of a very long line in boxes of about BOX_CHARS characters, each laid out by itself. O(length). */
+  function boxed(nodes) {
+    const boxes = [];
+    let room = 0;
+    nodes.forEach((node) => {
+      if (room <= 0) { boxes.push(h('span', { class: 'fam-tx-box' })); room = BOX_CHARS; }
+      boxes[boxes.length - 1].append(node);
+      room -= node.textContent.length;
+    });
+    return boxes;
+  }
+
+  /** `draw` turns the pieces of one line into its nodes; a line past BOX_CHARS is cut and boxed around it. */
+  const fitLine = (pieces, draw) => (lengthOf(pieces) > BOX_CHARS ? boxed(draw(cutPieces(pieces))) : draw(pieces));
+  const drawPieces = (pieces) => pieces.map((p) => p.node(p.text));
+  const plainPiece = (text) => ({ text, node: (part) => document.createTextNode(part) });
+  const textLine = (text) => fitLine([plainPiece(text)], drawPieces);
+  const ansiLine = (runs) => fitLine(ansiPieces(runs), drawPieces);
+  /** Shows `lines` in `host`, each drawn by `draw` (textLine or ansiLine). O(length). */
+  function fillLines(host, lines, draw) {
+    const all = document.createDocumentFragment();
+    let text = [];
+    const flush = () => { if (text.length) all.append(text.join('')); text = []; };
+    lines.forEach((line, i) => {
+      if (i) text.push('\n');
+      draw(line).forEach((node) => { if (node.nodeType === Node.TEXT_NODE) text.push(node.data); else { flush(); all.append(node); } });
+    });
+    flush();
+    host.replaceChildren(all);
+    return host;
+  }
+  const joinLines = (lines) => lines.flatMap((nodes, i) => (i ? ['\n'] : []).concat(nodes));
+
   function lineNode(pieces, env) {
     const links = Fam.lib.system.replyLinks;
     const plain = pieces.length > maxTokens();
     const text = plain || env ? pieces.map((p) => p.text).join('') : '';
     const found = env ? links.hits(text, env.paths) : [];
-    const shown = plain ? [{ text, node: (part) => document.createTextNode(part) }] : pieces;
-    const nodes = found.length && found.length <= LINE_MAX_LINKS ? links.weave(shown, found, env) : shown.map((p) => p.node(p.text));
-    return h('span', { class: 'fam-tx-line' }, nodes);
+    const linked = found.length > 0 && found.length <= LINE_MAX_LINKS;
+    return h('span', { class: 'fam-tx-line' }, fitLine(plain ? [plainPiece(text)] : pieces, (shown) => (linked ? links.weave(shown, found, env) : drawPieces(shown))));
   }
 
   // ---- the block -----------------------------------------------------------------------------------------------------
@@ -160,7 +212,7 @@
     draw();
   }), { rootMargin: NEAR, scrollMargin: NEAR }) : null;
 
-  const lineNodes = (styled, env) => styled.flatMap((line, i) => (i ? ['\n'] : []).concat(lineNode(line, env)));
+  const lineNodes = (styled, env) => joinLines(styled.map((line) => [lineNode(line, env)]));
 
   /** The `pre` with every line of `source`: the first piece coloured, the others as they come near the view. */
   function linesOf(source, o) {
@@ -193,7 +245,7 @@
 
     function piece(k) {
       const { from, to } = pieces[k];
-      const el = h('span', { class: 'fam-cb__piece' }, source.lines.slice(from, to).join('\n') + (k < pieces.length - 1 ? '\n' : ''));
+      const el = h('span', { class: 'fam-cb__piece' }, joinLines(source.lines.slice(from, to).map(textLine)), k < pieces.length - 1 ? '\n' : null);
       el.style.setProperty('--fam-cb-lines', String(to - from));
       if (nearView) { waiting.set(el, () => colour(el, k)); nearView.observe(el); }
       return el;
@@ -273,5 +325,5 @@
   }
 
   Fam.lib.system.ansi = { has: hasSgr, lines: ansiLines, node: ansiNode, plain: ansiPlain, DROPPED };
-  Fam.lib.system.codeBlock = { PIECE_LINES, PIECE_CHARS, render, pre, parseInfo };
+  Fam.lib.system.codeBlock = { PIECE_LINES, PIECE_CHARS, BOX_CHARS, render, pre, parseInfo, fillLines, textLine, ansiLine };
 }(window.Fam = window.Fam || {}));

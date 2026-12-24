@@ -50,14 +50,15 @@
   // does not become rows x columns of text.
   const rowCells = (block, cells) => cells.slice(0, block.head.length);
 
+  /** The table as it was written, hidden characters made visible: its copy and its source view. */
   function toMarkdown(block) {
     const line = (cells) => '| ' + rowCells(block, cells).map(escapePipe).join(' | ') + ' |';
     const rule = '| ' + block.head.map((_, i) => RULE[block.align[i]] || RULE_PLAIN).join(' | ') + ' |';
-    return [line(block.head), rule].concat(block.rows.map(line)).join('\n') + '\n';
+    return Fam.text.safe([line(block.head), rule].concat(block.rows.map(line)).join('\n') + '\n');
   }
 
   function toTsv(block, plain) {
-    const clean = (text) => (plain ? plain(cellText(text)) : cellText(text)).replace(/[\t\r\n]+/g, ' ').trim();
+    const clean = (text) => Fam.text.safe(plain ? plain(cellText(text)) : cellText(text)).replace(/[\t\r\n]+/g, ' ').trim();
     const line = (cells) => rowCells(block, cells).map(clean).join('\t');
     return [line(block.head)].concat(block.rows.map(line)).join('\n') + '\n';
   }
@@ -155,7 +156,7 @@
     };
     // Too large to lay out as a table: every row and column is in the source.
     const showSource = () => {
-      const source = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Table source, ' + summary(block) } }, Fam.text.safe(toMarkdown(block)));
+      const source = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Table source, ' + summary(block) } }, toMarkdown(block));
       const note = h('p', { class: 'fam-tx-tbl__meta', role: 'status' }, 'Too large to show as a table. This is its source.');
       body.replaceWith(note, source);
       more.hidden = true;

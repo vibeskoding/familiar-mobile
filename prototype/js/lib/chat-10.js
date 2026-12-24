@@ -26,7 +26,6 @@
   const TAIL_MS = 2000;
   const TOOLS_SHOWN = 5;
   const OUTPUT_TAIL_LINES = 12;
-  const PROMPT_PREVIEW_LINES = 12;
   const STATUS_WORD = { running: 'Running', finished: 'Done', stopped: 'Stopped', failed: 'Failed', queued: 'Queued', unknown: 'No result' };
   const TASK_WORD = { running: 'Running', finished: 'Done', stopped: 'Stopped' };
   // An agent state as a status of the session matrix (DEC-165): the word beside it says which of "Stopped" and "Failed" it is.
@@ -162,11 +161,11 @@
     const promptOpen = Boolean(Fam.store.get('ui.SC-85.prompt.' + agentId));
     const status = h('p', { class: 'chat10-status' }, dot(sessionId, agent.status), h('span', null, STATUS_WORD[agent.status] + ' \u00b7 '), elapsedNode(agent),
       h('span', null, ' \u00b7 ' + tokensText(agent.tokens)));
-    const meta = [agent.type, agent.model, agent.background ? 'background' : null].filter(Boolean).join(' \u00b7 ');
+    const meta = Fam.text.safe([agent.type, agent.model, agent.background ? 'background' : null].filter(Boolean).join(' \u00b7 '));
     const prompt = !agent.prompt ? null : h('div', { class: 'chat10-prompt' },
       h('button', { type: 'button', class: 'chat10-disclosure', aria: { expanded: String(promptOpen) }, on: { click: () => Fam.store.set('ui.SC-85.prompt.' + agentId, !promptOpen) } },
         Fam.icon(promptOpen ? 'chevron-down' : 'chevron-right', { size: 14 }), h('span', null, 'Prompt')),
-      promptOpen ? h('pre', { class: 'chat10-pre' }, Fam.text.safe(agent.prompt).split('\n').slice(0, PROMPT_PREVIEW_LINES).join('\n')) : null);
+      promptOpen ? h('pre', { class: 'chat10-pre' }, Fam.text.safe(agent.prompt)) : null);
     const toolsNode = h('div', { class: 'chat10-tools' },
       h('h4', { class: 'chat10-subtitle' }, 'Tool calls (' + tools.length + ' of ' + agent.tools.length + ')'),
       h('ul', { class: 'chat10-list' }, tools.map((tool) => toolRow(sessionId, tool))),
