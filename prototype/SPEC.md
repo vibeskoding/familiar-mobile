@@ -1118,7 +1118,11 @@ and the relation rows of §C.4 and §D.1 are superseded.
   (US-035.10; allow, deny, an option, submit): one that begins less than **500 ms** after a card arrived, moved or left, and the second tap of a double tap (the
   same place within 300 ms, or the system's double click with a mouse; nothing typed or chosen in between). A dropped press starts the 500 ms again, so steady
   tapping never answers a second card. A held Enter, Space, Escape or digit presses nothing on a card and types nothing into the message box until it is released; an
-  Enter within 500 ms of an answered card leaves the draft in the box; a held Enter in the box sends nothing. Acceptance: PD-05, PD-14, PD-15, PD-16.
+  Enter within 500 ms of an answered card leaves the draft in the box; a held Enter in the box sends nothing. The 500 ms also start when a screen opens, so a slow
+  double tap on an inbox row does not answer the card that opens under the finger. A dropped press shows "Tap ignored: too quick. Check the card." for 4 s
+  on the app bar of the card's screen (announced politely; taps go through it; no Snackbar, which would cover the answers of the lowest card). Acceptance: PD-05, PD-14, PD-15, PD-16, PD-22, PD-25.
+- **`/compact` during a launch** (US-051.5): sent, or asked for in a menu, while a stopped session is being started, it is held as a queued compaction and runs after
+  the turn; it never reaches the process as a message. Acceptance: PD-24.
 - "Needs you" bar (US-135, LS-09; it floats with the dock, DEC-151, and counts in the bottom padding): when a pending card is off-screen, a 32 dp bar above the composer "Needs you:
   Allow `npm run build`?" + **Review** (scrolls to the card and focuses its first button). With a support pane open it stays
   in main. A **digest question never counts here**: it blocks nothing, so it is not a "Needs you" item, has no bar, no bell and no notification (§SC-15 Decision digest); while a card is pending the digest refuses taps and says so.

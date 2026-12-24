@@ -376,9 +376,11 @@
   const ANSWER_KEY = /^(?:Enter|Escape| |[1-9])$/;
   const TEXT_FIELD = 'textarea, input:not([type="radio"]):not([type="checkbox"])';
   const ANSWER_CONTROL = '.fam-card__actions, .fam-decision, .fam-card__option';
+  const DROPPED_TEXT = 'Tap ignored: too quick. Check the card.';
   // startedAt: when the finger or the button went down, null once its click was judged. last: {at, x, y} of the last tap anywhere in the app, null
-  // after typing or choosing an option. movedAt: the last change of the cards, or the last press that was dropped.
-  const press = { startedAt: null, last: null, movedAt: -Infinity };
+  // after typing or choosing an option. movedAt: the last change of the cards or of the screen, or the last press that was dropped. note: the line
+  // about the last dropped press.
+  const press = { startedAt: null, last: null, movedAt: -Infinity, note: null };
 
   /** A key still held when its card goes answers nothing on the next one; typing in a note repeats as usual. O(1). */
   function dropHeldKey(event) {
@@ -389,10 +391,23 @@
   }
 
   /**
-   * A press on an answer (allow, deny, an option, submit) does nothing when a card arrived, moved or left less than SETTLE_MS before the finger went
-   * down: it was meant for what stood there. Nor does the second tap of a double tap, whatever the first one was on. A dropped press starts the wait
-   * again, so steady tapping never answers a second card. A key acts on the control that has the focus, which moves to no other card, so it is not
-   * judged here (dropHeldKey). O(1).
+   * Says that a press did nothing, seen and heard. The line lies on the app bar of the card's own screen and lets taps through: a snackbar would cover
+   * the answers of the lowest card. Steady tapping replaces it. O(1).
+   */
+  function sayDropped(control) {
+    if (press.note) press.note.remove();
+    const note = Fam.h('p', { class: 'fam-press-note' }, DROPPED_TEXT);
+    (control.closest('.fam-screen') || Fam.shell.appEl()).append(note);
+    press.note = note;
+    Fam.a11y.announce(DROPPED_TEXT, 'polite');
+    Fam.clock.after(Fam.config.toastMs, () => note.remove());
+  }
+
+  /**
+   * A press on an answer (allow, deny, an option, submit) does nothing when a card arrived, moved or left, or its screen opened, less than SETTLE_MS
+   * before the finger went down: it was meant for what stood there. Nor does the second tap of a double tap, whatever the first one was on. A dropped
+   * press starts the wait again, so steady tapping never answers a second card, and the screen says so. A key acts on the control that has the focus,
+   * which moves to no other card, so it is not judged here (dropHeldKey). O(1).
    */
   function dropStrayPress(event) {
     const { last } = press;
@@ -408,13 +423,15 @@
     press.movedAt = event.timeStamp;
     event.preventDefault();
     event.stopPropagation();
+    sayDropped(event.target);
   }
 
   // One set of listeners for the whole app: the tap before may have been on a menu or a dialog that covered the card.
   document.addEventListener('pointerdown', (event) => { press.startedAt = event.timeStamp; }, true);
   document.addEventListener('click', dropStrayPress, true);
   document.addEventListener('input', () => { press.last = null; }, true);
-  Fam.onBoot(() => Fam.store.subscribe('cards', () => { press.movedAt = performance.now(); }));
+  const restartWait = () => { press.movedAt = performance.now(); };
+  Fam.onBoot(() => { Fam.store.subscribe('cards', restartWait); Fam.bus.on('route:change', restartWait); });
 
   const confirming = new Set();
   // Biometric gate. Fails closed: no helper, a cancel, a failure or a lockout all leave the card pending. A kind with strongBiometric takes the

@@ -59,6 +59,7 @@
   const COMPACT_TARGET_SHARE = 0.11;
   const DEFAULT_CONTEXT = Object.freeze({ used: 620000, limit: 1000000 });
   const COMPACT_COMMAND = /^\/compact(\s|$)/;
+  const isCompactCommand = (text) => COMPACT_COMMAND.test(String(text).trim());
   const SUMMARY_LINE_MAX = 90;
   const SUMMARY_FILES = 3;
   const ATTACHED_TEXT = 'Attached from this phone';
@@ -368,14 +369,24 @@
     const session = sessionOf(sessionId);
     if (!entry || !session) return; // removed while the message waited for the connection
     const launch = launches.get(sessionId);
-    const running = Fam.model.hasProcess(session);
+    const command = isCompactCommand(entry.text);
+    const running = Fam.model.hasProcess(session) || isBusy(sessionId); // a start that was retried works before its process is known
+    if (launch && !running && command) { holdSentCompaction(sessionId, entry); return; }
     if (launch && !running) { launch.waiting.push(id); patchEntry(sessionId, id, { send: 'sending' }); return; }
-    if (!resume(sessionId, entry.text)) { patchEntry(sessionId, id, { send: 'failed' }); return; }
+    if (!running && !resume(sessionId, entry.text)) { patchEntry(sessionId, id, { send: 'failed' }); return; }
     patchEntry(sessionId, id, { send: 'sending' });
     if (!running) launches.set(sessionId, { id, waiting: [] });
     if (now && isBusy(sessionId)) deliverNow(sessionId, id);
-    else if (COMPACT_COMMAND.test(String(entry.text).trim())) deliverCommand(sessionId, id);
+    else if (command) deliverCommand(sessionId, id);
     else deliver(sessionId, id);
+  }
+
+  /** A "/compact" sent during a launch is held like one sent during a turn: handed to the running turn it would be plain text. */
+  function holdSentCompaction(sessionId, entry) {
+    Fam.store.batch(() => {
+      Fam.store.removeById(pathOf(sessionId), entry.id);
+      holdCompaction(sessionId, entry.text);
+    });
   }
 
   /** The launch is over: what waited goes to the process it started, or launches it when the first message was cancelled. */
@@ -384,6 +395,7 @@
     if (!launch) return;
     launches.delete(sessionId);
     launch.waiting.forEach((waiting) => begin(sessionId, waiting, true));
+    pump(sessionId); // what was held during a launch that was cancelled
   }
 
   const resend = (sessionId, entryId) => begin(sessionId, entryId, false);
@@ -491,6 +503,12 @@
     return (at < 0 ? held.length : at) > 0 ? COMPACT_AFTER_QUEUE_TEXT : COMPACT_LATER_TEXT;
   }
 
+  /** Holds one compaction for after the turn and what is queued ahead of it, and says so. O(held messages). */
+  function holdCompaction(sessionId, text) {
+    if (!isCompactQueued(sessionId)) Fam.store.append('ui.queue.' + sessionId, { id: Fam.id('chat09-compact'), text, compact: true });
+    Fam.a11y.announce(compactLaterText(sessionId), 'polite');
+  }
+
   function keepHeld(sessionId) {
     const held = heldOf(sessionId);
     if (held.length) Fam.store.set('ui.queue.' + sessionId, held.map((q) => Object.assign({}, q, { manual: true })));
@@ -505,9 +523,8 @@
     const info = Fam.lib.system.connectionInfo(session.computerId);
     if (!info.writable) return { ok: false, reason: 'Needs a connection to ' + Fam.text.safe(info.name) + '.' };
     if (pendingCompactions.has(sessionId)) return { ok: true, queued: false };
-    if (isBusy(sessionId) || holdOf(sessionId)) {
-      if (!isCompactQueued(sessionId)) Fam.store.append('ui.queue.' + sessionId, { id: Fam.id('chat09-compact'), text: '/compact', compact: true });
-      Fam.a11y.announce(compactLaterText(sessionId), 'polite');
+    if (isBusy(sessionId) || holdOf(sessionId) || launches.has(sessionId)) {
+      holdCompaction(sessionId, '/compact');
       return { ok: true, queued: true };
     }
     compact(sessionId, { auto: false });
@@ -633,7 +650,7 @@
 
   function isBlocked(sessionId) {
     const session = sessionOf(sessionId);
-    if (!session || Fam.model.shownStateOf(session) === 'working' || holdOf(sessionId)) return true;
+    if (!session || Fam.model.shownStateOf(session) === 'working' || holdOf(sessionId) || launches.has(sessionId)) return true;
     if ((heldOf(sessionId)[0] || {}).manual) return true; // the head waits for the user, and the order is kept
     if (Fam.lib.chat.readOnly.kindOf(session)) return true;
     const info = Fam.lib.system.connectionInfo;
@@ -673,5 +690,5 @@
   Fam.onBoot(() => ['sessions', 'computers', 'ui.forceState', 'ui.queue'].forEach((path) => Fam.store.subscribe(path, pumpAll)));
   Fam.bus.on('app:reset', () => { active.clear(); counters.clear(); free.clear(); flushTimers.clear(); streams.clear(); launches.clear(); });
 
-  Fam.lib.chat.turns = { start, keepHeld, requestCompact, isCompactQueued, compactLaterText, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, resumeArgs, screenTokens, SCREEN_READ_MS, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+  Fam.lib.chat.turns = { start, keepHeld, requestCompact, isCompactQueued, compactLaterText, dispatch, holdOf, isCompactCommand, send, resend, cancelSend, resumeArgs, screenTokens, SCREEN_READ_MS, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

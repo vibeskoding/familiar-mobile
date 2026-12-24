@@ -944,9 +944,9 @@ Out of scope: Allow from a notification (US-118, Later); session rules (US-119, 
   and echoes the answer without a check or cross. A card with one action ("Open Terminal") is not a pair. Deny with
   reason and the other extra choices sit in the More menu (C: the pair's measured sizes are equal on every card type).
 - US-035.10 Given an answer, then the focus goes to the message box and never to another card, and on touch the on-screen keyboard stays closed until the box is
-  tapped. Given a press on an answer (allow, deny, an option, submit), then it does nothing when a card arrived, moved or left less than 500 ms before the finger
-  went down, or when it is the second tap of a double tap (the same place within 300 ms, nothing typed in between); a press that was dropped starts the 500 ms
-  again, so steady tapping never answers a second card. Given a held Enter, Space, Escape or digit, then it presses nothing on any card and types nothing into the
+  tapped. Given a press on an answer (allow, deny, an option, submit), then it does nothing when a card arrived, moved or left, or its screen opened, less than 500 ms before the
+  finger went down, or when it is the second tap of a double tap (the same place within 300 ms, nothing typed in between); a press that was dropped starts the 500 ms
+  again, so steady tapping never answers a second card, and says "Tap ignored: too quick. Check the card.", seen and heard. Given a held Enter, Space, Escape or digit, then it presses nothing on any card and types nothing into the
   message box until it is released; an Enter within 500 ms of an answered card neither sends nor queues the draft there, and a held Enter in the box sends nothing
   (DEC-194; C with real mouse and touch: a second press after 350, 410, 450, 490 and 600 ms and five presses 350 ms apart answer one card, on a tabletop, a book, a
   tablet and a phone on its side; a card that arrived 60 ms before the press; TN: a press on the next card after 1,000 ms, an option and then Submit, a key held in
@@ -1253,7 +1253,7 @@ Out of scope: continuing as a copy (rejected).
   session. The copy is removed only when this launch made it and it is empty: a new id, created after the launch, marked as copied from this session, no transcript and
   no worktree; else it is kept and the chat says so (I, TN: a copy with a transcript is never removed).
 - US-051.5 Given several messages before the process of the session runs, then the first one starts it and the others wait and go to that process, in order: one
-  launch at a time for each session. When the first is cancelled, the next one starts the session (U: two messages 100 ms apart, a cancelled first one; I: one job).
+  launch at a time for each session. A "/compact" among them is held and runs after the turn, never handed over as a message. When the first is cancelled, the next one starts the session. A message sent after a failed start was retried starts nothing more and arrives once (U: two messages 100 ms apart, a cancelled first one; I: one job).
 - US-051.6 Given no connection, then nothing is started and nothing is said about the computer: the message reads "Will send when connected", and the session is
   continued once the connection is back (U: two messages offline, one launch; TN: no "empty copy" before a launch).
 - CAC: A11Y, HOST, HUMAN.

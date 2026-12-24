@@ -27,6 +27,18 @@ const THREE = [['do', 'start again, on a clock that runs', (Fam) => { Fam.app.re
 const BURST = (device, times) => [...THREE,
   ['input', 'Deny of the first card pressed at ' + times.join(', ') + ' ms (' + device + ')', async (hand) => { await hand.press(device, await hand.centre('k-perm-1', 'Deny'), times); await hand.sleep(700); }],
   STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'pending', 'k-pd-3': 'pending' })];
+// The line that says a press was dropped.
+const NOTE = ['assert', 'the dropped press is said once, seen and heard', () => {
+  const shown = Array.from(document.querySelectorAll('.fam-press-note')).filter((e) => e.getBoundingClientRect().height > 0);
+  const heard = Array.from(document.querySelectorAll('[aria-live="polite"]')).some((e) => /Tap ignored: too quick/.test(e.textContent));
+  const cut = shown.some((e) => e.scrollWidth > e.clientWidth);
+  return (shown.length === 1 && heard && !cut) || JSON.stringify([shown.length, heard, cut]);
+}];
+// What became of a "/compact": held in the queue, run as a compaction, never a message of its own.
+const COMPACTION = (id, held, done) => ['assert', id + ': ' + held + ' held, ' + done + ' compaction(s), no "/compact" message', (Fam, a) => {
+  const entries = Fam.store.get('transcripts.' + a[0]); const got = [(Fam.store.get('ui.queue.' + a[0]) || []).filter((q) => q.compact).length, entries.filter((e) => e.type === 'compaction').length, entries.filter((e) => e.type === 'user' && /^\/compact/.test(e.text)).length];
+  return got.join() === [a[1], a[2], 0].join() || got.join();
+}, [id, held, done]];
 const NO_LOG = ['assert', 'no Approvals button', (Fam, a, X) => !X.find('button:Approvals') || 'there is one'];
 const IN_BOX = ['assert', 'the message box has the focus', () => document.activeElement.classList.contains('chat02-field') || document.activeElement.className];
 
@@ -112,6 +124,31 @@ module.exports = [
       ['input', 'after a look: the option, and 350 ms later Submit', async (hand) => {
         await hand.sleep(600); const submit = await hand.centre('k-q-1', 'Submit'); const option = await hand.centre('k-q-1', 'Offline, during'); await hand.press(device, option, [0]); await hand.sleep(350); await hand.press(device, submit, [0]); await hand.sleep(300);
       }], ['see', "/Confirm it.s you/"], ['tap', 'Cancel']])]),
+  C('PD-22', A, 'US-035: a slow double tap on a waiting row of the inbox opens its chat and does not answer the card that opens under the finger (TP); a press 1,000 ms later does (TN)', ['US-035', 'US-135'], ['SC-15', 'SC-24'], ['phone', 'phone-land'], [
+    ...['mouse', 'touch'].flatMap((device) => [
+      ['do', 'start again, on a clock that runs, with a request in every session', (Fam) => {
+        Fam.app.reset(); Fam.clock.play();
+        Fam.store.get('sessions').filter((s) => !s.archivedAt && s.id !== 's02').slice(0, 24).forEach((s) => Fam.lib.chat.cards.arrive({ id: 'u-' + s.id, sessionId: s.id, kind: 'permission', tool: 'Bash', input: 'run ' + s.id, description: 'Run', hints: [] }));
+      }], ['go', '#/session/s13/card/u-s13'], REST,
+      ['input', 'a row under the place of Deny, tapped twice 420 ms apart (' + device + ')', async (hand) => {
+        const at = await hand.page.evaluate(() => { const r = Array.from(document.querySelectorAll('.fam-card__actions button')).find((b) => b.textContent === 'Deny' && b.getBoundingClientRect().height > 0).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+        await hand.page.evaluate(() => window.Fam.router.go('#/inbox')); await hand.sleep(900);
+        await hand.press(device, at, [0, 420]); await hand.sleep(200);
+        await hand.page.evaluate(({ x, y }) => { const b = document.elementFromPoint(x, y); window.__under = { x, y, id: window.location.hash.split('/card/')[1], text: b ? b.textContent : '' }; }, at);
+      }],
+      ['assert', 'Deny of the request that opened stands under the finger, and it waits still', (Fam) => { const u = window.__under; const card = Fam.store.get('cards').find((c) => c.id === u.id); return (u.text === 'Deny' && !!card && card.status === 'pending') || JSON.stringify([u, card && card.status]); }],
+      ['input', 'the press again, 1,000 ms later', async (hand) => { await hand.sleep(1000); await hand.press(device, await hand.page.evaluate(() => window.__under), [0]); await hand.sleep(600); }],
+      ['assert', 'it is answered', (Fam) => { const { status } = Fam.store.get('cards').find((c) => c.id === window.__under.id); return status === 'answeredHere' || status; }]])]),
+  C('PD-25', A, 'US-035: a dropped press on an answer says so in one line, seen and heard, that covers no answer, stays one line for steady tapping and goes after 4 s (TP); a press that counts says nothing (TN)', ['US-035'], ['SC-15', 'SC-24'], ['phone', 'split', 'fold-book', 'fold-tabletop'], [
+    ...['mouse', 'touch'].flatMap((device) => [
+      ...THREE, ['input', 'a request arrives 60 ms before three presses on Deny (' + device + ')', async (hand) => {
+        const at = await hand.centre('k-perm-1', 'Deny'); await hand.page.evaluate(() => { const { cards } = window.Fam.lib.chat; cards.arrive(cards.find('k-pd-3')); });
+        await hand.sleep(60); await hand.press(device, at, [0, 350, 700]); await hand.sleep(200);
+      }], STATUS({ 'k-perm-1': 'pending', 'k-pd-2': 'pending', 'k-pd-3': 'pending' }), NOTE,
+      ['assert', 'it covers no answer', () => { const n = document.querySelector('.fam-press-note').getBoundingClientRect(); const over = Array.from(document.querySelectorAll('.fam-card__actions button')).filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left < n.right && r.right > n.left && r.top < n.bottom && r.bottom > n.top; }); return !over.length || over.map((b) => b.textContent).join(); }],
+      ['adv', 4000], ['assert', 'the line is gone', () => !document.querySelector('.fam-press-note') || 'still there'],
+      ...THREE, ['input', 'one press on Deny after a look', async (hand) => { await hand.press(device, await hand.centre('k-perm-1', 'Deny'), [0]); await hand.sleep(600); }],
+      STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'pending', 'k-pd-3': 'pending' }), ['assert', 'nothing is said', () => !document.querySelector('.fam-press-note') || 'a line']])]),
   C('PD-16', A, 'US-035: Enter held on Deny types nothing into the message box, and a second Enter right after it neither sends nor queues the draft there (TP); a key pressed in the box repeats, and Enter works again after half a second (TN)', ['US-035'], ['SC-15'], ['phone', 'desktop'], [
     ...THREE, ['do', 'the focus on Deny of the first card', () => { Array.from(document.querySelectorAll('[data-card-id="k-perm-1"] button')).find((b) => b.textContent === 'Deny').focus(); }],
     ['input', 'Enter held for half a second', async ({ page, sleep }) => { for (let i = 0; i < 16; i += 1) { await page.keyboard.down('Enter'); await sleep(30); } await page.keyboard.up('Enter'); await sleep(600); }],
@@ -201,6 +238,23 @@ module.exports = [
     LAUNCHED([['one']]),
     ['do', 'a long message to a saved session, a short one after it, and the long one is cancelled', (Fam) => { window.__launched = []; const { turns } = Fam.lib.chat; const id = turns.send('s23', 'x'.repeat(300000), {}); turns.send('s23', 'short', { now: true }); window.__long = window.__launched.length; turns.cancelSend('s23', id); }],
     ['adv', 900], ['assert', 'the short one was launched after it', () => { const l = window.__launched.filter((x) => x[0] === 's23'); return (window.__long === 1 && l.length === 2 && l[1][1] === 'short') || JSON.stringify([window.__long, l.map((x) => x[1].length)]); }]]),
+  C('PD-23', A, 'US-051: a message sent after a failed start was retried, before its process is known, starts nothing more and arrives once (TP): two messages 1.7 s after Retry, the turn stopped, a third', ['US-051', 'US-027'], ['SC-15'], 'P', [
+    ['do', 'the next start fails', (Fam) => { Fam.store.set('ui.startWillFail', true); Fam.lib.chat.turns.start('s17'); }], chat(STOPPED), ['adv', 1800],
+    COUNT_LAUNCHES, ['do', 'write down each time a message is sent', (Fam) => {
+      window.__sent = []; const last = {};
+      Fam.store.subscribe('transcripts', () => (Fam.store.get('transcripts.s17') || []).filter((e) => e.type === 'user').forEach((e) => { if (last[e.id] !== e.send) { last[e.id] = e.send; if (e.send === 'sent') window.__sent.push(e.text); } }));
+    }],
+    ['tap', '=Retry'], ['adv', 1650], ...SEND('M1'), ['adv', 150], ...SEND('M2'), ['adv', 2500],
+    ['do', 'the turn is stopped', (Fam) => { Fam.lib.chat.turns.interrupt('s17'); }], ['adv', 300], ...SEND('M3'), ['adv', 2000],
+    ['assert', 'each message was sent once, in order', () => { const got = window.__sent.filter((t) => /^M\d$/.test(t)).join(); return got === 'M1,M2,M3' || got; }], LAUNCHED([])]),
+  C('PD-24', A, 'US-051: "/compact" sent while a stopped session is being started is never handed over as a message: it is held and compacts after the turn, typed (TP), from the menu (TP), written offline (TP) and when the launch is cancelled (TP); a message in its place goes to the process (TN)', ['US-051', 'US-027'], ['SC-15'], 'P', [
+    chat(STOPPED), COUNT_LAUNCHES, ...SEND('one'), ['adv', 100], ...SEND('/compact'), ['adv', 100], COMPACTION('s17', 1, 0), ['adv', 900], COMPACTION('s17', 1, 0), LAUNCHED([['one']]),
+    ['adv', 20000], COMPACTION('s17', 0, 1),
+    ['do', 'a saved session: a message, then Compact from the menu', (Fam) => { const { turns } = Fam.lib.chat; turns.send('s23', 'one', {}); turns.requestCompact('s23'); }], COMPACTION('s23', 1, 1), ['adv', 20000], COMPACTION('s23', 0, 2),
+    ['do', 'start again, a message and the command offline, then connected', (Fam) => { Fam.app.reset(); const { turns } = Fam.lib.chat; turns.send('s17', 'one', { offline: true }); turns.send('s17', '/compact keep the names', { offline: true }); Fam.bus.emit('system:connection:restored', { computerId: Fam.store.get('sessions').find((s) => s.id === 's17').computerId, gapMs: 1000, route: null }); }],
+    COMPACTION('s17', 1, 0), ['assert', 'its words are kept', (Fam) => { const [q] = Fam.store.get('ui.queue.s17'); return q.text === '/compact keep the names' || q.text; }], ['adv', 20000], COMPACTION('s17', 0, 1),
+    ['do', 'a long message, the command after it, and the long one is cancelled', (Fam) => { const { turns } = Fam.lib.chat; const id = turns.send('s23', 'x'.repeat(300000), {}); turns.send('s23', '/compact', { now: true }); turns.cancelSend('s23', id); window.__held = Fam.store.get('ui.queue.s23').map((q) => q.text + ':' + q.compact).join(); }],
+    ['assert', 'the command was held', () => window.__held === '/compact:true' || window.__held], ['adv', 20000], COMPACTION('s23', 0, 2)]),
   C('PD-20', A, 'US-051: a message written offline starts nothing on the computer and claims nothing about it (TP); once connected the session is continued, once for two messages (TN)', ['US-051', 'US-028'], ['SC-15'], 'P', [
     chat(STOPPED), COUNT_LAUNCHES,
     ['do', 'the CLI would make a copy; two messages offline', (Fam) => { Fam.store.set('ui.host.copyOnResume', 's17'); const { turns } = Fam.lib.chat; turns.send('s17', 'first', { offline: true }); turns.send('s17', 'second', { offline: true }); }], ['adv', 1000],

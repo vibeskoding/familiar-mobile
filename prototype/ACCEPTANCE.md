@@ -2,7 +2,7 @@
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
 - Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (217 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **726 checks**, **1370 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Size: **730 checks**, **1378 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -4857,6 +4857,70 @@ line two" into field "field:Message"
 29. Expect visible: "/Confirm it.s you/"
 30. Tap "Cancel"
 
+### PD-22 US-035: a slow double tap on a waiting row of the inbox opens its chat and does not answer the card that opens under the finger (TP); a press 1,000 ms later does (TN)
+
+- Stories: US-035, US-135 | Screens: SC-15, SC-24 | Owner: b09-chat-screen | Presets: phone, phone-land
+1. Do: start again, on a clock that runs, with a request in every session
+2. Open route #/session/s13/card/u-s13 (deep link, same as a notification or shortcut)
+3. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+4. With the real mouse, touch or keyboard, at real speed: a row under the place of Deny, tapped twice 420 ms apart (mouse)
+5. Assert: Deny of the request that opened stands under the finger, and it waits still
+6. With the real mouse, touch or keyboard, at real speed: the press again, 1,000 ms later
+7. Assert: it is answered
+8. Do: start again, on a clock that runs, with a request in every session
+9. Open route #/session/s13/card/u-s13 (deep link, same as a notification or shortcut)
+10. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+11. With the real mouse, touch or keyboard, at real speed: a row under the place of Deny, tapped twice 420 ms apart (touch)
+12. Assert: Deny of the request that opened stands under the finger, and it waits still
+13. With the real mouse, touch or keyboard, at real speed: the press again, 1,000 ms later
+14. Assert: it is answered
+
+### PD-25 US-035: a dropped press on an answer says so in one line, seen and heard, that covers no answer, stays one line for steady tapping and goes after 4 s (TP); a press that counts says nothing (TN)
+
+- Stories: US-035 | Screens: SC-15, SC-24 | Owner: b09-chat-screen | Presets: phone, split, fold-book, fold-tabletop
+1. Do: start again, on a clock that runs
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+4. Do: a second request
+5. Do: a third
+6. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+7. With the real mouse, touch or keyboard, at real speed: a request arrives 60 ms before three presses on Deny (mouse)
+8. Assert: the requests of the session are {"k-perm-1":"pending","k-pd-2":"pending","k-pd-3":"pending"}
+9. Assert: the dropped press is said once, seen and heard
+10. Assert: it covers no answer
+11. Advance the simulated clock 4000 ms
+12. Assert: the line is gone
+13. Do: start again, on a clock that runs
+14. Open route #/inbox (deep link, same as a notification or shortcut)
+15. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+16. Do: a second request
+17. Do: a third
+18. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+19. With the real mouse, touch or keyboard, at real speed: one press on Deny after a look
+20. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+21. Assert: nothing is said
+22. Do: start again, on a clock that runs
+23. Open route #/inbox (deep link, same as a notification or shortcut)
+24. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+25. Do: a second request
+26. Do: a third
+27. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+28. With the real mouse, touch or keyboard, at real speed: a request arrives 60 ms before three presses on Deny (touch)
+29. Assert: the requests of the session are {"k-perm-1":"pending","k-pd-2":"pending","k-pd-3":"pending"}
+30. Assert: the dropped press is said once, seen and heard
+31. Assert: it covers no answer
+32. Advance the simulated clock 4000 ms
+33. Assert: the line is gone
+34. Do: start again, on a clock that runs
+35. Open route #/inbox (deep link, same as a notification or shortcut)
+36. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+37. Do: a second request
+38. Do: a third
+39. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+40. With the real mouse, touch or keyboard, at real speed: one press on Deny after a look
+41. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+42. Assert: nothing is said
+
 ### PD-16 US-035: Enter held on Deny types nothing into the message box, and a second Enter right after it neither sends nor queues the draft there (TP); a key pressed in the box repeats, and Enter works again after half a second (TN)
 
 - Stories: US-035 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, desktop
@@ -5051,6 +5115,61 @@ line two" into field "field:Message"
 13. Do: a long message to a saved session, a short one after it, and the long one is cancelled
 14. Advance the simulated clock 900 ms
 15. Assert: the short one was launched after it
+
+### PD-23 US-051: a message sent after a failed start was retried, before its process is known, starts nothing more and arrives once (TP): two messages 1.7 s after Retry, the turn stopped, a third
+
+- Stories: US-051, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Do: the next start fails
+2. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+3. Advance the simulated clock 1800 ms
+4. Do: write down every launch
+5. Do: write down each time a message is sent
+6. Tap "Retry"
+7. Advance the simulated clock 1650 ms
+8. Type "M1" into field "field:Message"
+9. Tap "Send"
+10. Advance the simulated clock 150 ms
+11. Type "M2" into field "field:Message"
+12. Tap "Send"
+13. Advance the simulated clock 2500 ms
+14. Do: the turn is stopped
+15. Advance the simulated clock 300 ms
+16. Type "M3" into field "field:Message"
+17. Tap "Send"
+18. Advance the simulated clock 2000 ms
+19. Assert: each message was sent once, in order
+20. Assert: 0 launch(es) so far
+
+### PD-24 US-051: "/compact" sent while a stopped session is being started is never handed over as a message: it is held and compacts after the turn, typed (TP), from the menu (TP), written offline (TP) and when the launch is cancelled (TP); a message in its place goes to the process (TN)
+
+- Stories: US-051, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+2. Do: write down every launch
+3. Type "one" into field "field:Message"
+4. Tap "Send"
+5. Advance the simulated clock 100 ms
+6. Type "/compact" into field "field:Message"
+7. Tap "Send"
+8. Advance the simulated clock 100 ms
+9. Assert: s17: 1 held, 0 compaction(s), no "/compact" message
+10. Advance the simulated clock 900 ms
+11. Assert: s17: 1 held, 0 compaction(s), no "/compact" message
+12. Assert: 1 launch(es) so far
+13. Advance the simulated clock 20000 ms
+14. Assert: s17: 0 held, 1 compaction(s), no "/compact" message
+15. Do: a saved session: a message, then Compact from the menu
+16. Assert: s23: 1 held, 1 compaction(s), no "/compact" message
+17. Advance the simulated clock 20000 ms
+18. Assert: s23: 0 held, 2 compaction(s), no "/compact" message
+19. Do: start again, a message and the command offline, then connected
+20. Assert: s17: 1 held, 0 compaction(s), no "/compact" message
+21. Assert: its words are kept
+22. Advance the simulated clock 20000 ms
+23. Assert: s17: 0 held, 1 compaction(s), no "/compact" message
+24. Do: a long message, the command after it, and the long one is cancelled
+25. Assert: the command was held
+26. Advance the simulated clock 20000 ms
+27. Assert: s23: 0 held, 2 compaction(s), no "/compact" message
 
 ### PD-20 US-051: a message written offline starts nothing on the computer and claims nothing about it (TP); once connected the session is continued, once for two messages (TN)
 
@@ -10115,9 +10234,9 @@ and it failed" into field "field:What happened?"
 17. Expect NOT visible: "Code theme"
 
 
-## Latest results (merged 2026-12-24T14:07:49.283Z)
+## Latest results (merged 2026-12-24T15:29:48.131Z)
 
-- Runs: 1370, pass 1370, fail 0. Stories all green: 197 of 197 with a run.
+- Runs: 1378, pass 1378, fail 0. Stories all green: 197 of 197 with a run.
 - Checks with no run in any report: 0 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
@@ -10516,6 +10635,8 @@ and it failed" into field "field:What happened?"
 | PD-05 | pass | phone |  |
 | PD-14 | pass | fold-tabletop, fold-book, tablet-portrait, phone-land |  |
 | PD-15 | pass | phone, fold-tabletop |  |
+| PD-22 | pass | phone, phone-land |  |
+| PD-25 | pass | phone, split, fold-book, fold-tabletop |  |
 | PD-16 | pass | phone, desktop |  |
 | PD-17 | pass | phone, tablet-landscape |  |
 | PD-06 | pass | phone, tablet-landscape |  |
@@ -10525,6 +10646,8 @@ and it failed" into field "field:What happened?"
 | PD-09 | pass | phone |  |
 | PD-10 | pass | phone |  |
 | PD-19 | pass | phone |  |
+| PD-23 | pass | phone |  |
+| PD-24 | pass | phone |  |
 | PD-20 | pass | phone |  |
 | PD-11 | pass | phone, tablet-landscape |  |
 | PD-21 | pass | phone |  |
