@@ -37,8 +37,8 @@ private const val STATE_WORKING = "working"
 private const val STATE_FAILED = "failed"
 private const val STATE_STOPPED = "stopped"
 private const val STATE_DONE = "done"
-private const val STATUS_WAITING = "waiting"
-private const val STATUS_BUSY = "busy"
+internal const val STATUS_WAITING = "waiting"
+internal const val STATUS_BUSY = "busy"
 
 /** How a saved conversation ended, by the raw `endState` text; any other text, in any case, is not an end state. */
 private val END_STATES: Map<String, SessionState> = mapOf(
