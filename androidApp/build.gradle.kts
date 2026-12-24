@@ -121,6 +121,9 @@ tasks.withType<Test>().configureEach {
     val schemaDirectory = layout.projectDirectory.dir(schemaSnapshots).asFile
     sqlDirectories.forEach { inputs.dir(it) }
     inputs.files(fileTree(schemaDirectory))
+    // LanguagesTest reads the texts of every module.
+    val texts = rootProject.childProjects.keys.map { rootProject.layout.projectDirectory.dir("$it/src/main/res") }
+    inputs.files(texts).withPropertyName("texts").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("familiar.store.sqlDirs", sqlDirectories.joinToString(File.pathSeparator) { it.absolutePath })
     systemProperty("familiar.store.schemaDir", schemaDirectory.absolutePath)
 }
