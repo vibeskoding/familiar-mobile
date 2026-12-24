@@ -74,14 +74,19 @@ internal class SshjTransport(private val client: SSHClient, private val io: Coro
             val command = channel.exec(REMOTE_SHELL)
             command.outputStream.write(wrapped.encodeToByteArray())
             command.outputStream.flush()
-            val errors = async { command.errorStream.readToEnd() }
-            val output = command.inputStream.readToEnd()
-            // A script that still prints would keep the other stream open for ever.
-            if (output == StreamEnd.TooLong) channel.closeQuietly()
+            val errors = async { readOrStop(channel, command.errorStream) }
+            val output = readOrStop(channel, command.inputStream)
             finish(command, output, errors.await())
         } catch (_: IOException) {
             Outcome.Failure(HostError.NotConnected)
         }
+
+    /**
+     * Reads one stream of the script. The script may print to both, and one that never stops keeps the other stream open
+     * for ever, so whichever reader reaches the limit first closes the channel, which ends the script and both reads.
+     */
+    private fun readOrStop(channel: Session, stream: InputStream): StreamEnd =
+        stream.readToEnd().also { if (it == StreamEnd.TooLong) channel.closeQuietly() }
 
     private fun finish(
         command: Session.Command,

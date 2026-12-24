@@ -29,13 +29,16 @@ used or not offered here: certificates, group exchange, SCP, compression and `kn
 - `PinnedHostKeyVerifier` is the only verifier. It accepts one key, byte for byte, and nothing when no key is pinned.
 - Android's own provider named "BC" is a cut-down Bouncy Castle without X25519 and Ed25519. The app replaces it, inside its
   own process, with the full one, last in the provider list.
+- Bouncy Castle loads each algorithm by class name, so `app.keep` keeps the families in use. Without those rules the release
+  build connects to nothing; with them it was checked on an API 36 emulator against the fake host. Unsigned release APK:
+  3,818,591 B.
 - Versions are pinned in `gradle/libs.versions.toml` and verified by checksum. Apache MINA SSHD 2.19.0 (Apache-2.0) is the
   server of the JVM tests and does not ship.
 
 ## Open: one ISC class
 sshj contains `BCrypt.java` (ISC licence, copyright 2006 Damien Miller), used only to read encrypted private key files. The app
-reads no key files, and `KeystoreOnlyConfig` leaves those readers out, so the shrinker can drop the class from the release
-build. The debug build is not shrunk and still contains it.
+reads no key files, and `KeystoreOnlyConfig` leaves those readers out, so the shrinker drops the class: it is absent from the
+release `mapping.txt` of 2026-12-24. The debug build is not shrunk and still contains it.
 
 | Option | Trade-off |
 |---|---|

@@ -103,6 +103,12 @@ class SshjTransportTest {
     }
 
     @Test
+    fun errorsWithoutEndAreRefusedAsWell() {
+        assertIs<HostError.Rejected>(run("yes >&2", 20.seconds).errorOrNull())
+        assertIs<HostError.Rejected>(run("yes & yes >&2", 20.seconds).errorOrNull())
+    }
+
+    @Test
     fun aLostConnectionIsReported() = connected { computer, transport ->
         computer.close()
         assertEquals(HostError.NotConnected, transport.run("echo", 1.minutes).errorOrNull())
