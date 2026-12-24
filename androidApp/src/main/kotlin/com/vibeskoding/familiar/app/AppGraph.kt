@@ -54,7 +54,9 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     private val computers by lazy { ComputersWiring(this) }
     private val approvalCards by lazy { ApprovalsWiring(this) }
     private val sessionList by lazy { SessionsWiring(this) }
-    private val chat by lazy { ChatWiring(this, ChatSlots(composer.composer, approvalCards.decisions)) }
+    private val chat by lazy {
+        ChatWiring(this, ChatSlots(composer.composer, approvalCards.decisions, composer.outgoing))
+    }
     private val composer by lazy { ComposerWiring(this) }
     private val terminalView by lazy { TerminalWiring(this) }
     private val files by lazy { FilesWiring(this) }
