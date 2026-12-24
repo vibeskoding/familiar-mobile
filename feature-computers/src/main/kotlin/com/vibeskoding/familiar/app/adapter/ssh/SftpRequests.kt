@@ -91,6 +91,15 @@ internal fun SFTPEngine.removeQuietly(path: String) {
     }
 }
 
+@Suppress("SwallowedException") // reason: everything was read before; a lost connection has closed the file already
+internal fun RemoteFile.closeQuietly() {
+    try {
+        close()
+    } catch (_: IOException) {
+        return
+    }
+}
+
 private fun SFTPEngine.extended(name: String, vararg arguments: String): Response {
     val request = newExtendedRequest("$name@$OPENSSH")
     arguments.forEach { request.putString(it) }

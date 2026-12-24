@@ -24,14 +24,17 @@ import com.vibeskoding.familiar.app.presentation.computers.ComputersState
 import com.vibeskoding.familiar.app.presentation.computers.ComputersUi
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionBlocker
 import com.vibeskoding.familiar.app.presentation.computers.FailedAttempt
+import com.vibeskoding.familiar.app.presentation.computers.HealthUi
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.app.presentation.computers.SaveResult
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.ComputerField
 import com.vibeskoding.familiar.core.computer.FieldProblem
 import com.vibeskoding.familiar.core.computer.SshAddress
+import com.vibeskoding.familiar.core.connection.BackgroundStop
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
+import com.vibeskoding.familiar.core.connection.StopReason
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -91,15 +94,17 @@ class ComputersScreensTest {
     private fun list(
         computers: ComputersState,
         states: Map<Long, ConnectionState> = emptyMap(),
+        health: HealthUi = HealthUi(),
     ): @Composable () -> Unit {
         val actions = ComputersActions(
             back = { events += "back" },
             add = { events += "add" },
             open = { events += "open ${it.label}" },
             remove = { events += "remove ${it.label}" },
+            putStopAway = { events += "put away" },
             text = text,
         )
-        return { ComputersScreen(ComputersUi(computers, states, key), actions) }
+        return { ComputersScreen(ComputersUi(computers, states, key), health, actions) }
     }
 
     @Test
@@ -125,6 +130,41 @@ class ComputersScreensTest {
     @Test
     fun aStoreThatCannotBeOpenedIsSaid() =
         show(list(ComputersState.Unavailable(RepositoryError.Unavailable("newer")))) { seen("could not be opened") }
+
+    @Test
+    fun aBackgroundConnectionThatAndroidStoppedIsSaidUntilItIsPutAway() {
+        val stop = BackgroundStop(0, 60_000, StopReason.System, 120_000)
+        show(list(ComputersState.Loaded(listOf(desk)), health = HealthUi(listOf(stop), stop))) {
+            seen("was stopped by Android at")
+            seen("Stopped by Android")
+        }
+        compose.onNodeWithText("Got it").performScrollTo().performClick()
+        assertEquals(listOf("put away"), events)
+    }
+
+    @Test
+    fun anEndWithoutATimeIsSaidWithoutOne() {
+        val stop = BackgroundStop(0, null, StopReason.Unknown, 120_000)
+        show(list(ComputersState.Loaded(emptyList()), health = HealthUi(listOf(stop), stop))) {
+            seen("was stopped by Android; notifications")
+            seen("Android gives no reason")
+        }
+    }
+
+    @Test
+    fun aFailureOfTheAppIsNotBlamedOnAndroid() {
+        val stop = BackgroundStop(0, 60_000, StopReason.Fault, 120_000)
+        show(list(ComputersState.Loaded(emptyList()), health = HealthUi(listOf(stop), stop))) {
+            seen("because the app failed")
+            absent("by Android")
+        }
+    }
+
+    @Test
+    fun aHealthyConnectionShowsNoNotice() = show(list(ComputersState.Loaded(emptyList()))) {
+        seen("Android has not stopped the background connection.")
+        absent("Got it")
+    }
 
     @Test
     fun removingAComputerAsksFirst() {
@@ -223,7 +263,8 @@ class ComputersScreensTest {
     @Test
     fun theFormSaysWhatIsWrongAndOpensWhatItSaved() {
         var answer: SaveResult = SaveResult.Invalid(mapOf(ComputerField.Port to FieldProblem.NotAPort))
-        show({ AddComputerScreen(save = { answer }, onSaved = { events += "saved ${it.label}" }, onCancel = {}) }) {
+        val form = AddComputerActions(save = { answer }, saved = { events += "saved ${it.label}" }, cancel = {})
+        show({ AddComputerScreen(form) }) {
             button("Save and connect")
         }
         compose.onNodeWithText("Save and connect").performClick()

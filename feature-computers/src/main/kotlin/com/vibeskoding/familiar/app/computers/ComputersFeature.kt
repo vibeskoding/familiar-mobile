@@ -15,11 +15,15 @@ import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
+import com.vibeskoding.familiar.app.presentation.computers.HealthUi
+import com.vibeskoding.familiar.app.ui.computers.AddComputerActions
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
+import com.vibeskoding.familiar.app.ui.computers.BackgroundStopNotice
 import com.vibeskoding.familiar.app.ui.computers.ComputerDetailsScreen
 import com.vibeskoding.familiar.app.ui.computers.ComputersActions
 import com.vibeskoding.familiar.app.ui.computers.ComputersScreen
 import com.vibeskoding.familiar.app.ui.computers.DetailsActions
+import com.vibeskoding.familiar.host.connection.BackgroundHealth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -27,6 +31,7 @@ import kotlinx.coroutines.launch
 internal class ComputersPorts(
     val computers: ComputersModel,
     val connections: ConnectionsModel,
+    val health: BackgroundHealth,
     val scope: CoroutineScope,
 )
 
@@ -39,11 +44,10 @@ internal class ComputersFeature(ports: () -> ComputersPorts) : Feature {
 
     @Composable
     override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
-        when (destination) {
-            Destination.Computers -> Computers(ports, navigator, modifier)
-            Destination.AddComputer -> AddComputer(ports, navigator, modifier)
-            is Destination.ComputerDetails -> Details(destination.computerId, ports, navigator, modifier)
-            else -> Unit
+        when {
+            destination == Destination.Computers -> Computers(ports, navigator, modifier)
+            destination == Destination.AddComputer -> AddComputer(ports, navigator, modifier)
+            destination is Destination.ComputerDetails -> Details(destination.computerId, ports, navigator, modifier)
         }
     }
 }
@@ -51,15 +55,19 @@ internal class ComputersFeature(ports: () -> ComputersPorts) : Feature {
 @Composable
 private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Modifier) {
     val ui by ports.connections.overview.collectAsStateWithLifecycle(initialValue = null)
+    val stops by ports.health.stops.collectAsStateWithLifecycle(initialValue = emptyList())
+    val unseen by ports.health.unseen.collectAsStateWithLifecycle(initialValue = null)
     val context = LocalContext.current
     ui?.let { shown ->
         ComputersScreen(
             ui = shown,
+            health = HealthUi(stops, unseen),
             actions = ComputersActions(
                 back = navigator::back,
                 add = { navigator.open(Destination.AddComputer) },
                 open = { navigator.open(Destination.ComputerDetails(it.id)) },
                 remove = { ports.scope.launch { ports.computers.remove(it) } },
+                putStopAway = { ports.scope.launch { ports.health.putAway() } },
                 text = textActionsOf(context),
             ),
             modifier = modifier,
@@ -67,16 +75,25 @@ private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Mod
     }
 }
 
+/** The unread notice of [health], or nothing. */
+@Composable
+internal fun UnreadStop(health: BackgroundHealth, scope: CoroutineScope, modifier: Modifier) {
+    val unseen by health.unseen.collectAsStateWithLifecycle(initialValue = null)
+    unseen?.let { stop -> BackgroundStopNotice(stop, { scope.launch { health.putAway() } }, modifier) }
+}
+
 @Composable
 private fun AddComputer(ports: ComputersPorts, navigator: Navigator, modifier: Modifier) {
     AddComputerScreen(
-        save = ports.computers::save,
-        onSaved = { computer ->
-            // The filled form is done with; Back leads to where it was opened.
-            navigator.back()
-            navigator.open(Destination.ComputerDetails(computer.id))
-        },
-        onCancel = navigator::back,
+        actions = AddComputerActions(
+            save = ports.computers::save,
+            saved = { computer ->
+                // The filled form is done with; Back leads to where it was opened.
+                navigator.back()
+                navigator.open(Destination.ComputerDetails(computer.id))
+            },
+            cancel = navigator::back,
+        ),
         modifier = modifier,
     )
 }

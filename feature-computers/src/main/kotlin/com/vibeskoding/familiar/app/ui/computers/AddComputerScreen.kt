@@ -15,7 +15,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.vibeskoding.familiar.app.presentation.computers.SaveResult
-import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.ComputerField
 import com.vibeskoding.familiar.core.computer.ComputerForm
 import com.vibeskoding.familiar.core.computer.FieldProblem
@@ -48,16 +47,10 @@ private fun plainKeyboard(type: KeyboardType, action: ImeAction = ImeAction.Next
     KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = type, imeAction = action)
 
 /**
- * The Add computer form (US-001); [save] checks it and stores it. What was typed survives a rotation, a fold and the
- * end of the process.
+ * The Add computer form (US-001). What was typed survives a rotation, a fold and the end of the process.
  */
 @Composable
-fun AddComputerScreen(
-    save: suspend (ComputerForm) -> SaveResult,
-    onSaved: (Computer) -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun AddComputerScreen(actions: AddComputerActions, modifier: Modifier = Modifier) {
     val fields = FormFields(
         label = rememberTextFieldState(),
         host = rememberTextFieldState(),
@@ -68,16 +61,16 @@ fun AddComputerScreen(
     val scope = rememberCoroutineScope()
     val submit: () -> Unit = {
         scope.launch {
-            val answer = save(fields.form())
+            val answer = actions.save(fields.form())
             result = answer
-            if (answer is SaveResult.Saved) onSaved(answer.computer)
+            if (answer is SaveResult.Saved) actions.saved(answer.computer)
         }
     }
     Panel(
         title = stringResource(R.string.add_computer),
         modifier = modifier,
         actions = {
-            FamiliarButton(stringResource(R.string.cancel), onCancel)
+            FamiliarButton(stringResource(R.string.cancel), actions.cancel)
             FamiliarButton(stringResource(R.string.save_and_connect), submit, weight = ButtonWeight.Primary)
         },
     ) {
