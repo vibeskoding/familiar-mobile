@@ -29,7 +29,7 @@ class SessionsWiring(val services: AppServices) {
 
     private val live by lazy {
         val platform = services.platform
-        val kept = RecordedSessionLists(platform.records.sessions, platform.phoneState)
+        val kept = RecordedSessionLists({ platform.records.sessions }, platform.phoneState)
         val ports = DirectoryPorts(services.connections, CliSessionFeed, kept, labels)
         LiveSessionDirectory(ports, platform.clock, platform.scope)
     }

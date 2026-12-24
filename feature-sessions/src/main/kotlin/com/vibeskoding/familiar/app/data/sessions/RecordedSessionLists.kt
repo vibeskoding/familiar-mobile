@@ -23,10 +23,12 @@ private const val MAX_FOLDER = 4096
 /**
  * The kept session lists in the phone's shared table, and the time each was read in [phoneState]. A kept row has its
  * title, state, folder and time only, so the list is for display: a new reading never builds on it. Any storage
- * problem counts as no kept list, because the computer gives it again.
+ * problem counts as no kept list, because the computer gives it again. The table is opened at the first use.
  */
-internal class RecordedSessionLists(private val table: SessionCache, private val phoneState: PhoneState) :
+internal class RecordedSessionLists(table: () -> SessionCache, private val phoneState: PhoneState) :
     SessionListCache {
+    private val table by lazy(table)
+
     /** O(rows), read in pages. */
     override suspend fun load(computerId: Long): ComputerSessions? {
         val readAt = phoneState.entries(NAMESPACE).first().getOrNull()?.get("$computerId")?.toLongOrNull()
