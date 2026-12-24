@@ -27,6 +27,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -72,6 +73,26 @@ class RealShellTest {
         running.cancelAndJoin()
         shell.get().onExit().get(WAIT_SECONDS, TimeUnit.SECONDS)
         assertTrue(shells.started.single().waitFor(WAIT_SECONDS, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun aPasswordTypedIntoTheFieldIsNeverOnTheScreen() = runBlocking {
+        lateinit var display: ScreenDisplay
+        val ports = TerminalPorts(Shells(home.root), FakeConnections(), FakePhone())
+        val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
+            ScreenDisplay(events).also { display = it }
+        }
+        val running = launch(threads.background) { model.run() }
+        withTimeout(WAIT) { model.ui.first { it.phase == TerminalPhase.Live } }
+        // What sudo does: the echo goes off, the question stands without a line end, the echo comes back.
+        val ask = """stty -echo; printf 'Password: '; read -r p; stty echo; echo; echo "got ${"$"}{#p}""""
+        display.events.typed("$ask\r".encodeToByteArray())
+        withTimeout(WAIT) { model.ui.first { it.wantsPassword } }
+        model.password.submit("canary")
+        withTimeout(WAIT) { display.text.first { "got 6" in it.lines() } }
+        assertFalse(model.ui.value.wantsPassword)
+        assertFalse("canary" in display.given)
+        running.cancelAndJoin()
     }
 
     @Test

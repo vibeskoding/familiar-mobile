@@ -2,8 +2,11 @@ package com.vibeskoding.familiar.app.terminal
 
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -13,11 +16,15 @@ import com.vibeskoding.familiar.app.adapter.terminal.DrawnDisplay
 import com.vibeskoding.familiar.app.adapter.terminal.EmulatorEvents
 import com.vibeskoding.familiar.app.adapter.terminal.EmulatorLook
 import com.vibeskoding.familiar.app.feature.AppServices
+import com.vibeskoding.familiar.app.feature.AppShortcut
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.feature.OnShortcut
+import com.vibeskoding.familiar.app.feature.keepsKeysForTheProgram
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalPorts
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalTextSize
+import com.vibeskoding.familiar.app.ui.terminal.PasswordActions
 import com.vibeskoding.familiar.app.ui.terminal.TerminalActions
 import com.vibeskoding.familiar.app.ui.terminal.TerminalPlaces
 import com.vibeskoding.familiar.app.ui.terminal.TerminalQuestionDialog
@@ -92,17 +99,28 @@ internal class TerminalFeature(
             onCtrl = view.display::toggleCtrl,
             onPaste = view.model::paste,
             onTextSize = { textSize.value = it },
+            onAgain = view.model::attachAgain,
         )
+        FocusAfterPassword(ui.wantsPassword, view.display)
+        OnShortcut(AppShortcut.LargerText) { textSize.value = size.larger() }
+        OnShortcut(AppShortcut.SmallerText) { textSize.value = size.smaller() }
         TerminalScreen(
-            ui = TerminalScreenUi(title, ui.phase, size, isCtrlHeld, LocalConfiguration.current.hasKeyboard()),
+            ui = TerminalScreenUi(
+                title = title,
+                phase = ui.phase,
+                textSize = size,
+                isCtrlHeld = isCtrlHeld,
+                hasKeyboard = LocalConfiguration.current.hasKeyboard(),
+                wantsPassword = ui.wantsPassword,
+            ),
             places = places,
             actions = actions,
-            onAgain = view.model::attachAgain,
+            password = PasswordActions(view.model.password::submit, view.model.password::close),
             modifier = modifier,
         ) { terminal ->
             val look = EmulatorLook(FamiliarTheme.palette.terminal, size.size)
             val events = EmulatorEvents({ perform(it, view) }, view.model.questions::linkTapped, view.model::paste)
-            view.display.Content(look, events, terminal)
+            view.display.Content(look, events, terminal.keepsKeysForTheProgram())
         }
         ui.question?.let { question ->
             TerminalQuestionDialog(
@@ -116,8 +134,16 @@ internal class TerminalFeature(
     private fun perform(shortcut: TerminalShortcut, view: OpenTerminal) = when (shortcut) {
         TerminalShortcut.Copy -> view.display.copySelection()
         TerminalShortcut.Paste -> view.model.paste()
-        TerminalShortcut.LargerText -> textSize.value = textSize.value.larger()
-        TerminalShortcut.SmallerText -> textSize.value = textSize.value.smaller()
+    }
+}
+
+/** The password field takes the focus; when it closes, the keys belong to the terminal again. */
+@Composable
+private fun FocusAfterPassword(wantsPassword: Boolean, display: DrawnDisplay) {
+    var hadPassword by remember { mutableStateOf(false) }
+    LaunchedEffect(wantsPassword) {
+        if (hadPassword && !wantsPassword) display.takeFocus()
+        hadPassword = wantsPassword
     }
 }
 

@@ -70,6 +70,9 @@ class TerminalModel(
     /** What only the person may allow. */
     val questions = TerminalQuestions(shown, ports.phone)
 
+    /** What is typed into the password field. */
+    val password = TerminalPassword(shown, ::typed)
+
     override fun typed(bytes: ByteArray) {
         keyboard.value?.trySend(bytes)
     }
@@ -130,10 +133,11 @@ class TerminalModel(
             terminal.output.collect { bytes ->
                 display.draw(filter.filter(bytes))
                 keyboard.value = typed
-                if (shown.value.phase != TerminalPhase.Live) show(TerminalPhase.Live)
+                shown.update { it.copy(phase = TerminalPhase.Live).asked(filter.passwordPrompt) }
             }
         } finally {
             keyboard.value = null
+            shown.update { it.asked(null) }
             writer.cancel()
             sizes.cancel()
         }

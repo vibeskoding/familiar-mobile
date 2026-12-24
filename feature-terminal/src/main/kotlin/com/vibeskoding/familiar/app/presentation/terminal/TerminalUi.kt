@@ -37,4 +37,22 @@ sealed interface TerminalQuestion {
 }
 
 /** Everything the terminal view draws besides the terminal itself. */
-data class TerminalUi(val phase: TerminalPhase = TerminalPhase.Attaching, val question: TerminalQuestion? = null)
+data class TerminalUi(
+    val phase: TerminalPhase = TerminalPhase.Attaching,
+    val question: TerminalQuestion? = null,
+    /** The number of the open question for a password, and of the last one the person is done with. */
+    private val passwordPrompt: Long? = null,
+    private val answeredPrompt: Long? = null,
+) {
+    /** The program asks for a password, so it is typed into a field that hides and forgets it (US-042). */
+    val wantsPassword: Boolean get() = passwordPrompt != null && passwordPrompt != answeredPrompt
+
+    /** The output now ends with [prompt]; with none, the last answer is over too. */
+    internal fun asked(prompt: Long?): TerminalUi = when (prompt) {
+        passwordPrompt -> this
+        null -> copy(passwordPrompt = null, answeredPrompt = null)
+        else -> copy(passwordPrompt = prompt)
+    }
+
+    internal fun answered(): TerminalUi = copy(answeredPrompt = passwordPrompt)
+}

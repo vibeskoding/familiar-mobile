@@ -46,4 +46,9 @@
     <string name="terminal_link_title">Open this link?</string>
     <string name="terminal_link_confirm">Open</string>
     <string name="terminal_link_failed">No app on this phone opens links.</string>
+
+    <string name="terminal_password">Password</string>
+    <string name="terminal_password_note">Hidden while you type, sent to the program only, not saved.</string>
+    <string name="terminal_password_send">Send</string>
+    <string name="terminal_password_close">Type in the terminal instead</string>
 </resources>

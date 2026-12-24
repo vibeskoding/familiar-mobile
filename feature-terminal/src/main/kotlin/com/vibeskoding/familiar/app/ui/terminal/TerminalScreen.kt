@@ -43,7 +43,7 @@ fun TerminalScreen(
     ui: TerminalScreenUi,
     places: TerminalPlaces,
     actions: TerminalActions,
-    onAgain: () -> Unit,
+    password: PasswordActions,
     modifier: Modifier = Modifier,
     width: WidthClass = currentWidthClass(),
     terminal: @Composable (Modifier) -> Unit,
@@ -51,13 +51,14 @@ fun TerminalScreen(
     val keyRow = if (ui.hasKeyboard) Dp.of(0) else TerminalTokens.keyRow
     Column(modifier.fillMaxSize()) {
         TerminalBar(ui.title, width, places, terminalMenu(ui.textSize, actions))
-        StatusLine(ui.phase, onAgain)
+        StatusLine(ui.phase, actions.onAgain)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             terminal(Modifier.fillMaxSize().padding(bottom = keyRow.toComposeDp()))
             if (!ui.hasKeyboard) {
                 ExtraKeys(ui.isCtrlHeld, actions.onKey, actions.onCtrl, Modifier.align(Alignment.BottomCenter))
             }
         }
+        if (ui.wantsPassword) PasswordField(password)
     }
 }
 

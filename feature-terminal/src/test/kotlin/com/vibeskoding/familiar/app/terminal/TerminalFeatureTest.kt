@@ -6,8 +6,10 @@ import android.view.KeyEvent.ACTION_DOWN
 import android.view.KeyEvent.ACTION_UP
 import android.view.KeyEvent.KEYCODE_C
 import android.view.KeyEvent.KEYCODE_CTRL_LEFT
+import android.view.KeyEvent.KEYCODE_EQUALS
 import android.view.KeyEvent.KEYCODE_ESCAPE
 import android.view.KeyEvent.KEYCODE_F
+import android.view.KeyEvent.KEYCODE_MINUS
 import android.view.KeyEvent.KEYCODE_X
 import android.view.KeyEvent.META_CTRL_ON
 import android.view.KeyEvent.META_SHIFT_ON
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -31,8 +34,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.adapter.terminal.keepsForApp
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Destination
+import com.vibeskoding.familiar.app.feature.LocalShortcuts
 import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.feature.Platform
+import com.vibeskoding.familiar.app.feature.Shortcuts
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.model.SessionId
@@ -96,10 +101,11 @@ class TerminalFeatureTest {
     private val place = object : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore()
     }
+    private val shortcuts = Shortcuts()
     private var isDrawn by mutableStateOf(true)
 
     private fun show(destination: Destination) = compose.setContent {
-        CompositionLocalProvider(LocalViewModelStoreOwner provides place) {
+        CompositionLocalProvider(LocalViewModelStoreOwner provides place, LocalShortcuts provides shortcuts) {
             if (isDrawn) feature.Content(destination, navigator, Modifier)
         }
     }
@@ -153,10 +159,25 @@ class TerminalFeatureTest {
     fun aShortcutChangesTheTextOfEveryTerminal() {
         show(Destination.Terminal(session))
         val before = compose.runOnIdle { assertNotNull(display.lastLook).textSize.value }
-        compose.runOnIdle { assertNotNull(display.lastEvents).onShortcut(TerminalShortcut.LargerText) }
+        compose.runOnIdle { assertTrue(shortcuts.handle(ctrl(KEYCODE_EQUALS))) }
         compose.runOnIdle { assertTrue(assertNotNull(display.lastLook).textSize.value > before) }
-        compose.runOnIdle { assertNotNull(display.lastEvents).onShortcut(TerminalShortcut.SmallerText) }
+        compose.runOnIdle { assertTrue(shortcuts.handle(ctrl(KEYCODE_MINUS))) }
         compose.runOnIdle { assertEquals(before, assertNotNull(display.lastLook).textSize.value) }
+    }
+
+    private fun ctrl(code: Int) = KeyEvent(android.view.KeyEvent(0L, 0L, ACTION_DOWN, code, 0, META_CTRL_ON))
+
+    @Test
+    fun thePasswordFieldGivesTheFocusBack() {
+        show(Destination.Terminal(session))
+        terminal.prints("Password: ")
+        compose.waitUntil { compose.onAllNodesWithText("Send").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, display.focused)
+        compose.onNodeWithContentDescription("Password").performTextInput("canary")
+        compose.onNodeWithText("Send").performClick()
+        compose.waitUntil { terminal.typed == listOf("canary\r") }
+        compose.onNodeWithText("Send").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, display.focused) }
     }
 
     @Test

@@ -37,4 +37,9 @@
     <string name="terminal_link_title">Buka tautan ini?</string>
     <string name="terminal_link_confirm">Buka</string>
     <string name="terminal_link_failed">Tidak ada aplikasi di ponsel ini yang membuka tautan.</string>
+
+    <string name="terminal_password">Kata sandi</string>
+    <string name="terminal_password_note">Tersembunyi saat diketik, hanya dikirim ke program, tidak disimpan.</string>
+    <string name="terminal_password_send">Kirim</string>
+    <string name="terminal_password_close">Ketik di terminal saja</string>
 </resources>

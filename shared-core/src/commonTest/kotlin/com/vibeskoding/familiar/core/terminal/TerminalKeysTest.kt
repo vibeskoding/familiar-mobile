@@ -27,17 +27,13 @@ class TerminalKeysTest {
             'c' to TerminalShortcut.Copy,
             'C' to TerminalShortcut.Copy,
             'V' to TerminalShortcut.Paste,
-            '+' to TerminalShortcut.LargerText,
-            '=' to TerminalShortcut.LargerText,
-            '-' to TerminalShortcut.SmallerText,
-            '_' to TerminalShortcut.SmallerText,
         )
         expected.forEach { (symbol, shortcut) -> assertEquals(KeyRoute.App(shortcut), route(symbol)) }
     }
 
     @Test
     fun anUnknownChordOfTheAppIsNeverTyped() {
-        listOf('x', '\u00E9', '1', null).forEach { assertEquals(KeyRoute.App(null), route(it)) }
+        listOf('x', '=', '\u00E9', '1', null).forEach { assertEquals(KeyRoute.App(null), route(it)) }
     }
 
     private fun route(symbol: Char?) = routeOf(KeyChord(symbol, isCtrl = true, isShift = true))

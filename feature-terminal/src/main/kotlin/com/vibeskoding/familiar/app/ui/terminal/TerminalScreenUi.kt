@@ -13,4 +13,5 @@ data class TerminalScreenUi(
     val isCtrlHeld: Boolean,
     /** A keyboard with real keys is attached, so the row of extra keys gives its place to the terminal (US-041.6). */
     val hasKeyboard: Boolean,
+    val wantsPassword: Boolean,
 )

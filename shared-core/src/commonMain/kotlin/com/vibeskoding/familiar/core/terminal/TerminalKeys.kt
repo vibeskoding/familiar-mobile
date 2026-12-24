@@ -3,8 +3,8 @@ package com.vibeskoding.familiar.core.terminal
 /** A key the phone's own keyboard does not have. */
 public enum class TerminalKey { Escape, Tab, BackTab, Up, Down, Left, Right, PageUp, PageDown }
 
-/** What the terminal view does by itself instead of typing it. */
-public enum class TerminalShortcut { Copy, Paste, LargerText, SmallerText }
+/** What only the terminal view can do with a key; the app's own shortcuts never reach it. */
+public enum class TerminalShortcut { Copy, Paste }
 
 /** One key press: the character on the key ([symbol], null for a key without one) and the keys held with it. */
 public data class KeyChord(
@@ -23,14 +23,7 @@ public sealed interface KeyRoute {
     public data class App(val shortcut: TerminalShortcut?) : KeyRoute
 }
 
-private val SHORTCUTS = mapOf(
-    'c' to TerminalShortcut.Copy,
-    'v' to TerminalShortcut.Paste,
-    '=' to TerminalShortcut.LargerText,
-    '+' to TerminalShortcut.LargerText,
-    '-' to TerminalShortcut.SmallerText,
-    '_' to TerminalShortcut.SmallerText,
-)
+private val SHORTCUTS = mapOf('c' to TerminalShortcut.Copy, 'v' to TerminalShortcut.Paste)
 
 /**
  * Every key goes to the program, Escape, Ctrl+F and Ctrl+P included; only Ctrl+Shift with a key is the app's

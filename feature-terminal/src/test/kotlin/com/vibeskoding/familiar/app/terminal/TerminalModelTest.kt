@@ -26,7 +26,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val COMPUTER = 1L
@@ -256,6 +258,58 @@ class TerminalModelTest {
         phone.clipboard = "two\nlines"
         model.paste()
         assertEquals(listOf("two\nlines"), display.pasted)
+    }
+
+    @Test
+    fun aPasswordGoesOnlyToTheProgram() = runTest {
+        val terminal = FakeTerminal()
+        val model = live(terminal)
+        assertFalse(model.ui.value.wantsPassword)
+        terminal.prints("\r\n[sudo] password for me: ")
+        runCurrent()
+        assertTrue(model.ui.value.wantsPassword)
+        model.password.submit("ca\u00F1ary")
+        assertFalse(model.ui.value.wantsPassword, "it closes before the program says anything")
+        runCurrent()
+        assertEquals(listOf("ca\u00F1ary\r"), terminal.typed)
+        assertFalse("ary" in model.ui.value.toString() + display.given)
+    }
+
+    @Test
+    fun aWrongPasswordIsAskedAgainAlsoInOneBurst() = runTest {
+        val terminal = FakeTerminal()
+        val model = live(terminal)
+        terminal.prints("\r\nPassword: ")
+        runCurrent()
+        model.password.submit("x")
+        terminal.prints("\r\nSorry, try again.\r\nPassword: ")
+        runCurrent()
+        assertTrue(model.ui.value.wantsPassword)
+    }
+
+    @Test
+    fun aClosedFieldStaysClosedForThatPrompt() = runTest {
+        val terminal = FakeTerminal()
+        val model = live(terminal)
+        terminal.prints("\r\nPassword: ")
+        runCurrent()
+        model.password.close()
+        terminal.prints("\u001B[0m")
+        runCurrent()
+        assertFalse(model.ui.value.wantsPassword)
+        assertEquals(emptyList(), terminal.typed)
+    }
+
+    @Test
+    fun theFieldClosesWithTheTerminal() = runTest {
+        val terminal = FakeTerminal()
+        val model = live(terminal)
+        terminal.prints("\r\nPassword: ")
+        terminal.ends()
+        runCurrent()
+        assertFalse(model.ui.value.wantsPassword)
+        model.password.submit("late")
+        assertEquals(emptyList(), terminal.typed)
     }
 
     @Test
