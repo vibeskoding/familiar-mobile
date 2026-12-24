@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.adapter.cli
 
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.ConversationSignal
+import com.vibeskoding.familiar.core.transcript.LineLink
 import com.vibeskoding.familiar.core.transcript.ShellStream
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
@@ -20,6 +21,7 @@ internal fun conversationView(lines: List<TranscriptLine>): ConversationLines {
     val entries = mutableListOf<ConversationEntry>()
     val results = mutableMapOf<String, ToolResult>()
     val signals = mutableListOf<ConversationSignal>()
+    val links = mutableListOf<LineLink>()
     lines.forEachIndexed { index, line ->
         val record = (records[index] as? JsonObject)?.takeUnless { it["isSidechain"].isTrue() }
         when {
@@ -29,10 +31,18 @@ internal fun conversationView(lines: List<TranscriptLine>): ConversationLines {
                 entries += entriesOf(line.offset, index, record, items[index].orEmpty())
                 if (record["type"].string() == "user") results += toolResults(record)
                 signals += signalsOf(record, items[index].orEmpty())
+                linkOf(line.offset, record, items[index].orEmpty())?.let(links::add)
             }
         }
     }
-    return ConversationLines(entries, results, signals)
+    return ConversationLines(entries, results, signals, links)
+}
+
+/** A message taken in the middle of a turn is an attachment and never the start of a branch. */
+private fun linkOf(offset: Long, record: JsonObject, items: List<TranscriptItem>): LineLink? {
+    val isMessage = record["type"].string() == "user" && items.any { it is TranscriptItem.Prompt }
+    val canBranch = isMessage || items.any { it is TranscriptItem.Compaction }
+    return record["uuid"].string()?.let { LineLink(offset, it, record["parentUuid"].string(), canBranch) }
 }
 
 private fun entriesOf(
