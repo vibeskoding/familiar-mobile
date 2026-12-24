@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cards -->
+    <string name="approvals_title_run">Jalankan: %1$s</string>
+    <string name="approvals_title_tool">%1$s: %2$s</string>
+    <string name="approvals_title_edit">Ubah: %1$s</string>
+    <string name="approvals_title_write">Tulis: %1$s</string>
+    <string name="approvals_title_plan">Rencana siap ditinjau</string>
+    <string name="approvals_folder">Di %1$s</string>
+    <string name="approvals_from_agent">Dari sub-agen %1$s</string>
+    <string name="approvals_field">%1$s:</string>
+    <string name="approvals_field_description">%1$s (ditulis oleh agen):</string>
+    <string name="approvals_edit_before">Sebelum:</string>
+    <string name="approvals_edit_after">Sesudah:</string>
+    <string name="approvals_input">Masukan, apa adanya</string>
+    <string name="approvals_show_more">Tampilkan lebih banyak</string>
+    <string name="approvals_show_less">Tampilkan lebih sedikit</string>
+    <string name="approvals_read_all">Bacakan seluruh masukan</string>
+    <string name="approvals_read_first">Gulir sampai akhir masukan untuk mengizinkannya.</string>
+    <string name="approvals_deny">Tolak</string>
+    <string name="approvals_allow_once">Izinkan sekali</string>
+    <string name="approvals_deny_reason">Tolak dan beri tahu apa yang harus dilakukan…</string>
+    <string name="approvals_reason_label">Beri tahu alasannya (opsional)</string>
+    <string name="approvals_always">Selalu izinkan…</string>
+    <string name="approvals_always_title">Izinkan setiap permintaan yang cocok dengan aturan ini tanpa bertanya lagi?</string>
+    <string name="approvals_always_confirm">Selalu izinkan</string>
+    <string name="approvals_place_session">Izinkan sampai sesi ini selesai, tanpa bertanya lagi:</string>
+    <string name="approvals_place_local">Selalu izinkan di proyek ini, hanya untuk Anda (.claude/settings.local.json):</string>
+    <string name="approvals_place_project">Selalu izinkan di proyek ini, untuk semua penggunanya (.claude/settings.json):</string>
+    <string name="approvals_place_user">Selalu izinkan di semua proyek Anda (~/.claude/settings.json):</string>
+    <string name="approvals_rule_folder">akses ke folder %1$s</string>
+    <string name="approvals_rule_every">setiap penggunaan %1$s</string>
+    <string name="approvals_cancel">Batal</string>
+    <string name="approvals_skip">Lewati</string>
+    <string name="approvals_send_answer">Kirim jawaban</string>
+    <string name="approvals_other">Yang lain…</string>
+    <string name="approvals_other_label">Jawaban Anda sendiri</string>
+    <string name="approvals_keep_planning">Lanjutkan perencanaan</string>
+    <string name="approvals_approve_plan">Setujui rencana</string>
+    <string name="approvals_plan_feedback">Lanjutkan perencanaan dan beri tahu perubahannya…</string>
+    <string name="approvals_feedback_label">Apa yang harus diubah? (opsional)</string>
+    <string name="approvals_sending">Mengirim jawaban Anda…</string>
+    <string name="approvals_too_quick">Ketukan diabaikan: terlalu cepat. Periksa kartunya.</string>
+
+    <!-- What became of a card -->
+    <string name="approvals_state_allowed">Anda izinkan</string>
+    <string name="approvals_state_denied">Anda tolak</string>
+    <string name="approvals_state_answered">Anda jawab</string>
+    <string name="approvals_state_computer">Dijawab di komputer</string>
+    <string name="approvals_state_elsewhere">Dijawab di perangkat lain</string>
+    <string name="approvals_state_expired">Kedaluwarsa. Jawab di Terminal.</string>
+    <string name="approvals_gone_title">Permintaan ini sudah tidak ada</string>
+    <string name="approvals_gone_body">Mungkin sudah dijawab di komputer Anda.</string>
+    <string name="approvals_open_terminal">Buka Terminal</string>
+    <string name="approvals_terminal_only">Permintaan ini tidak dapat ditampilkan utuh di sini. Jawab di Terminal.</string>
+
+    <!-- Problems -->
+    <string name="approvals_error_cancelled">Tidak dikonfirmasi. Tidak ada yang dikirim.</string>
+    <string name="approvals_error_not_set_up">Atur dulu sidik jari, wajah, atau kunci layar di ponsel ini. Tidak ada yang dikirim.</string>
+    <string name="approvals_error_locked_out">Terlalu banyak percobaan. Buka ponsel dengan kunci layarnya, lalu coba lagi. Tidak ada yang dikirim.</string>
+    <string name="approvals_error_key">Kunci persetujuan ponsel ini tidak berlaku lagi. Atur ulang kartu komputer ini. Tolak tetap berfungsi.</string>
+    <string name="approvals_error_cards_off">Berkas Familiar di komputer ini berubah. Tidak ada yang dikirim. Jawab di Terminal dan atur ulang kartunya.</string>
+    <string name="approvals_error_host">Tidak terkirim: komputer tidak menjawab. Coba lagi.</string>
+    <string name="approvals_error_too_long">Tidak terkirim: jawaban terlalu panjang untuk komputer. Persingkat.</string>
+    <string name="approvals_error_not_open">Permintaan ini sudah dijawab.</string>
+    <string name="approvals_error_misfit">Tidak terkirim: jawaban tidak cocok dengan permintaan ini.</string>
+
+    <!-- System prompt -->
+    <string name="approvals_prompt_title">Konfirmasi bahwa ini Anda</string>
+    <string name="approvals_prompt_unlock">Buka Familiar</string>
+
+    <!-- App lock -->
+    <string name="approvals_lock_title">Familiar terkunci</string>
+    <string name="approvals_lock_body">Buka kunci untuk melanjutkan.</string>
+    <string name="approvals_lock_unlock">Buka kunci</string>
+    <string name="approvals_lock_failed">Kunci tidak terbuka. Coba lagi.</string>
+    <string name="approvals_lock_locked_out">Terlalu banyak percobaan. Buka ponsel dengan kunci layarnya, lalu coba lagi.</string>
+    <string name="approvals_lock_no_screen_lock">Ponsel ini tidak punya kunci layar, jadi Familiar tidak dapat mengunci diri. Atur kunci layar di pengaturan ponsel, atau matikan kunci aplikasi: siapa pun yang memegang ponsel ini lalu dapat memakai komputer Anda.</string>
+    <string name="approvals_lock_turn_off">Matikan kunci aplikasi</string>
+
+    <!-- History -->
+    <string name="approvals_history_title">Riwayat persetujuan</string>
+    <string name="approvals_history_empty">Belum ada jawaban</string>
+    <string name="approvals_history_empty_body">Setiap jawaban dari ponsel ini tercantum di sini.</string>
+    <string name="approvals_history_delete">Hapus riwayat</string>
+    <string name="approvals_history_delete_body">Semua entri dihapus dari ponsel ini. Tidak ada yang berubah di komputer Anda.</string>
+    <string name="approvals_history_failed">Riwayat tidak dapat dibaca.</string>
+    <string name="approvals_history_retry">Coba lagi</string>
+    <string name="approvals_history_more">Tampilkan yang lebih lama</string>
+    <string name="approvals_history_allowed">Diizinkan</string>
+    <string name="approvals_history_denied">Ditolak</string>
+    <string name="approvals_history_answered">Dijawab</string>
+    <string name="approvals_auth_biometric">biometrik</string>
+    <string name="approvals_auth_screen_lock">kunci layar</string>
+    <string name="approvals_auth_none">tanpa pemeriksaan</string>
+    <string name="approvals_history_line">%1$s · %2$s · %3$s</string>
+    <string name="approvals_history_hash">Masukan %1$s · %2$s</string>
+</resources>

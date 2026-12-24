@@ -1,0 +1,103 @@
+package com.vibeskoding.familiar.adapter.cli.sessions
+
+import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.host.session.StartError
+import com.vibeskoding.familiar.host.session.StartRequest
+import com.vibeskoding.familiar.host.session.StartedSession
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+
+private const val STARTED = "0a1b2c3d-0000-4000-8000-000000000001"
+
+/** Writes its folder and every argument into files of their own, then says what `answer` holds. */
+private val WRITING_COMMAND = $$"""
+    #!/bin/sh
+    if [ "$1" = agents ]; then cat "$HOME/list"; exit; fi
+    printf %s "$PWD" > "$HOME/folder"
+    number=0
+    for argument; do printf %s "$argument" > "$HOME/argument$number"; number=$((number + 1)); done
+    cat "$HOME/answer"
+    [ ! -f "$HOME/fails" ]
+""".trimIndent()
+
+/** Runs the real script with a stub command in an empty home folder. */
+class CliSessionStarterTest {
+    private val home: File = Files.createTempDirectory("start").toFile()
+    private val folder = File(home, "it's \"a\" ${'$'}(touch canary) folder").apply { mkdirs() }
+
+    init {
+        write("list", """[{"id":"0a1b2c3d","sessionId":"$STARTED","kind":"background","state":"working"}]""")
+        write("answer", "backgrounded\nclaude attach 0a1b2c3d\n")
+        val command = File(home, "bin/claude")
+        command.parentFile.mkdirs()
+        command.writeText(WRITING_COMMAND)
+        command.setExecutable(true)
+    }
+
+    @AfterTest
+    fun removeHome() {
+        home.deleteRecursively()
+    }
+
+    private fun write(name: String, text: String) = File(home, name).writeText(text)
+
+    private fun argument(number: Int): String? = File(home, "argument$number").takeIf { it.exists() }?.readText()
+
+    private suspend fun start(prompt: String, folder: String = this.folder.path) =
+        CliSessionStarter.start(HomeLink(home), StartRequest(computerId = 1, folder, prompt))
+
+    private fun started(rest: String = "") =
+        Outcome.Success(StartedSession(assertNotNull(SessionId.parse(STARTED).getOrNull()), rest))
+
+    @Test
+    fun aPromptArrivesUnchangedAsOneArgumentInTheFolder() = runTest {
+        val prompt = "-n '${'$'}(touch canary)' `touch canary`\n\"é\" 🙂 \\n\n\n"
+        assertEquals(started(), start(prompt))
+        assertEquals(listOf("--bg", "--", prompt, null), List(4, ::argument))
+        assertEquals(folder.path, File(home, "folder").readText())
+        assertFalse(File(folder, "canary").exists())
+        assertFalse(File(home, "canary").exists())
+    }
+
+    @Test
+    fun aPromptThatIsTooLongForOneArgumentIsCutAndTheRestIsKept() = runTest {
+        val prompt = "é🙂'".repeat(PROMPT_BYTES / 5)
+        val outcome = assertIs<Outcome.Success<StartedSession>>(start(prompt))
+        assertEquals(prompt, argument(2).orEmpty() + outcome.value.rest)
+        assertFalse(outcome.value.rest.isEmpty())
+    }
+
+    @Test
+    fun nothingStartsWithoutAPromptOrAFolder() = runTest {
+        assertEquals(Outcome.Failure(StartError.NoPrompt), start(" \n"))
+        assertEquals(Outcome.Failure(StartError.FolderGone), start("p", "${folder.path}/gone"))
+        assertEquals(Outcome.Failure(StartError.FolderGone), start("p", ""))
+        assertEquals(Outcome.Failure(StartError.FolderGone), start("p", "bin"))
+        assertIs<StartError.Refused>(assertIs<Outcome.Failure<StartError>>(start("a\u0000b")).error)
+        assertEquals(null, argument(0))
+    }
+
+    @Test
+    fun aRefusalIsPassedOnInTheWordsOfTheCommand() = runTest {
+        write("fails", "")
+        write("answer", "This folder is\nnot trusted")
+        assertEquals(Outcome.Failure(StartError.Refused("This folder is not trusted")), start("p"))
+    }
+
+    @Test
+    fun aStartedSessionThatIsNotListedIsNotGuessed() = runTest {
+        write("list", "[]")
+        assertEquals(Outcome.Failure(StartError.NotFound), start("p"))
+        write("answer", "something else")
+        assertEquals(Outcome.Failure(StartError.NotFound), start("p"))
+    }
+}

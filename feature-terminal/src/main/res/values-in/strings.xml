@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_agent_view">Agen di %1$s</string>
+    <string name="terminal_toggle">Terminal</string>
+    <string name="terminal_files">Berkas</string>
+    <string name="terminal_close">Tutup terminal</string>
+    <string name="terminal_options">Opsi terminal</string>
+    <string name="terminal_paste">Tempel</string>
+    <string name="terminal_page_up">Halaman ke atas</string>
+    <string name="terminal_page_down">Halaman ke bawah</string>
+    <string name="terminal_larger_text">Perbesar teks</string>
+    <string name="terminal_smaller_text">Perkecil teks</string>
+
+    <string name="terminal_say_escape">Escape</string>
+    <string name="terminal_say_tab">Tab</string>
+    <string name="terminal_say_back_tab">Shift Tab</string>
+    <string name="terminal_say_ctrl">Control</string>
+    <string name="terminal_say_up">Atas</string>
+    <string name="terminal_say_down">Bawah</string>
+    <string name="terminal_say_left">Kiri</string>
+    <string name="terminal_say_right">Kanan</string>
+
+    <string name="terminal_attaching">Menyambung ke sesi…</string>
+    <string name="terminal_reconnecting">Menyambung ulang… Keluaran dijeda.</string>
+    <string name="terminal_offline">Terminal memerlukan koneksi.</string>
+    <string name="terminal_connect">Sambungkan</string>
+    <string name="terminal_ended">Terminal telah dilepas atau berakhir.</string>
+    <string name="terminal_attach_again">Sambung lagi</string>
+    <string name="terminal_held_elsewhere">Jendela lain di komputer sedang membuka sesi ini. Tutup dulu di sana.</string>
+    <string name="terminal_not_running">Sesi ini tidak berjalan, jadi tidak ada yang bisa disambungkan.</string>
+    <string name="terminal_failed">Komputer tidak membuka terminal.</string>
+    <string name="terminal_try_again">Coba lagi</string>
+
+    <string name="terminal_copy_title">Salin teks ini ke ponsel?</string>
+    <string name="terminal_copy_confirm">Salin</string>
+    <string name="terminal_copy_failed">Teks terlalu besar untuk papan klip.</string>
+    <string name="terminal_link_title">Buka tautan ini?</string>
+    <string name="terminal_link_confirm">Buka</string>
+    <string name="terminal_link_failed">Tidak ada aplikasi di ponsel ini yang membuka tautan.</string>
+</resources>

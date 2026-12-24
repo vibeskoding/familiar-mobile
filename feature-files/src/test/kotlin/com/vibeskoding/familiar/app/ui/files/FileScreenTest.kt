@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.presentation.files.CopyState
 import com.vibeskoding.familiar.app.presentation.files.FileEvent
 import com.vibeskoding.familiar.app.presentation.files.FilePhase
 import com.vibeskoding.familiar.app.presentation.files.FileState
@@ -47,6 +48,8 @@ class FileScreenTest {
         onBack = { called += "back" },
         onCopy = { called += "copy $it" },
         onMention = { called += "mention ${it.path}" },
+        onEdit = { called += "edit" },
+        onSaveCopy = { called += "save ${it.path}" },
         onLink = { called += "link $it" },
         drawPicture = { _, label -> FamiliarText("picture $label") },
     )
@@ -82,7 +85,7 @@ class FileScreenTest {
     @Test
     fun thePreviewShowsTheWholeText() {
         show(text(2).copy(mode = ViewMode.Preview))
-        compose.onNodeWithText("line 1\nline 2").assertIsDisplayed()
+        compose.onNodeWithText("line 1 line 2").assertIsDisplayed()
     }
 
     @Test
@@ -190,5 +193,48 @@ class FileScreenTest {
         compose.onNodeWithText("Took too long", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Show as hex").performClick()
         assertEquals(FileEvent.Show(ViewMode.Bytes), events.last())
+    }
+
+    private fun chooseSaveCopy() {
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Save a copy").performClick()
+    }
+
+    @Test
+    fun aHundredMebibytesAreSavedWithoutAQuestion() {
+        show(text(1, size = 100 * MIB))
+        chooseSaveCopy()
+        assertEquals(listOf("save /p/a.md"), called)
+    }
+
+    @Test
+    fun aLargerCopyIsAskedAboutFirst() {
+        show(text(1, size = 100 * MIB + 1))
+        chooseSaveCopy()
+        assertEquals(emptyList(), called)
+        compose.onNodeWithText("Save a large copy?").assertIsDisplayed()
+        compose.onNodeWithText("Save a copy").performClick()
+        assertEquals(listOf("save /p/a.md"), called)
+    }
+
+    @Test
+    fun aRunningCopyCanBeStopped() {
+        show(text(1).copy(copy = CopyState.Running(1024, 2048)))
+        compose.onNodeWithText("Saving a copy", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf<FileEvent>(FileEvent.DismissCopy), events)
+    }
+
+    @Test
+    fun onlyATextOffersTheEditor() {
+        show(text(1))
+        compose.onNodeWithContentDescription("Edit").performClick()
+        assertEquals(listOf("edit"), called)
+    }
+
+    @Test
+    fun aPictureHasNoEditor() {
+        show(picture(PictureView.Loading).let { it.copy(detected = it.detected?.copy(encoding = null)) })
+        compose.onNodeWithContentDescription("Edit").assertDoesNotExist()
     }
 }

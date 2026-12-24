@@ -105,6 +105,7 @@ class ModePresenterTest {
             TypeError.Uncertain to ModeTrouble.Uncertain,
             TypeError.NotOffered to ModeTrouble.NotOffered,
             TypeError.NotAtPrompt to ModeTrouble.NotAtPrompt,
+            TypeError.TurnRuns to ModeTrouble.TurnRuns,
             TypeError.HeldElsewhere to ModeTrouble.HeldElsewhere,
             TypeError.UnknownScreen to ModeTrouble.UnknownScreen,
             TypeError.Host(HostError.NotConnected) to ModeTrouble.HostFailed,

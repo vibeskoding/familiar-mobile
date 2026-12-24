@@ -54,6 +54,25 @@ class AppLockTest {
     }
 
     @Test
+    fun lockingByHandHoldsUntilThePersonIsConfirmed() {
+        lock.dispatch(LockEvent.Confirmed)
+        val locked = LockState.Locked(asked = true)
+        assertEquals(locked, lock.dispatch(LockEvent.LockNow))
+        assertEquals(locked, lock.dispatch(LockEvent.Shown(1)))
+        lock.dispatch(LockEvent.Hidden(2))
+        assertEquals(locked, lock.dispatch(LockEvent.Shown(3)))
+        assertEquals(open, lock.dispatch(LockEvent.Confirmed))
+    }
+
+    @Test
+    fun lockingByHandInTheBackgroundDoesNotWaitForTheGrace() {
+        lock.dispatch(LockEvent.Confirmed)
+        lock.dispatch(LockEvent.Hidden(1_000))
+        assertEquals(LockState.Locked(hiddenAtMillis = 1_000, asked = true), lock.dispatch(LockEvent.LockNow))
+        assertEquals(LockState.Locked(asked = true), lock.dispatch(LockEvent.Shown(1_001)))
+    }
+
+    @Test
     fun aClockThatGoesBackLocks() {
         assertEquals(LockState.Locked(), back(hiddenAt = 1_000, shownAt = 999))
     }

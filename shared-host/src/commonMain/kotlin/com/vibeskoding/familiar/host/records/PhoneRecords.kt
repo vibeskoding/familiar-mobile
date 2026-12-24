@@ -10,6 +10,9 @@ public interface PhoneRecords {
     public val events: EventLedger
     public val bookmarks: Bookmarks
 
+    /** How many bytes [clearCache] would free, of [computerId] or of every computer when it is null (US-082.1). */
+    public suspend fun cacheSizeBytes(computerId: Long?): Outcome<Long, RepositoryError>
+
     /**
      * "Clear cache" (US-082): removes what the computer can give again, of [computerId] or of every computer when it is
      * null. Computers, pinned keys, the approval history and the preferences stay.

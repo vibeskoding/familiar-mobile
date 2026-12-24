@@ -1,6 +1,8 @@
 package com.vibeskoding.familiar.app.files
 
+import com.vibeskoding.familiar.app.adapter.files.sha256Of
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.FollowUse
 import com.vibeskoding.familiar.host.connection.HostLink
@@ -33,6 +35,9 @@ private const val PAGE = 2
 class LocalFiles : RemoteFiles {
     /** Every path whose content was read, in order. */
     val reads = mutableListOf<String>()
+
+    /** Runs before each read, as somebody on the computer might. */
+    var beforeRead: () -> Unit = {}
 
     /** False when the connection is gone: every call fails. */
     var online = true
@@ -75,6 +80,7 @@ class LocalFiles : RemoteFiles {
     }
 
     override suspend fun read(path: String, offset: Long, length: Int): Outcome<ByteArray, FileError> {
+        beforeRead()
         reads += path
         return attempt {
             RandomAccessFile(path, "r").use { file ->
@@ -87,9 +93,10 @@ class LocalFiles : RemoteFiles {
 
     override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?): Outcome<Saved, FileError> =
         attempt {
-            Files.write(Path.of(path), bytes)
-            Saved()
-        }
+            val file = Path.of(path)
+            val current = if (Files.isRegularFile(file)) sha256Of(Files.readAllBytes(file)) else null
+            if (current == expectedSha256) Files.write(file, bytes) else null
+        }.flatMap { if (it == null) Outcome.Failure(FileError.Changed) else Outcome.Success(Saved()) }
 
     override suspend fun createFolder(path: String) = attempt {
         Files.createDirectories(Path.of(path))

@@ -6,19 +6,22 @@ import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 
 /**
- * Every configuration folder that the CLI may use on the computer, as real paths: the one of this connection's
- * environment and the one of a login shell, which a profile can set to another place. A folder that does not exist yet
- * is in the set as it is named. It fails when the terminal's folder cannot be told, so a rule that protects these
- * folders can refuse instead of guessing.
+ * Every configuration folder that the CLI may use on the computer: the one of this connection's environment and the one
+ * of a login shell, which a profile can set to another place, each as it is named and without links. A folder that does
+ * not exist yet is in the set as it is named.
+ *
+ * It fails when any of them is not known exactly, so a rule that protects these folders can refuse instead of working
+ * with a set that is too small.
  */
 public suspend fun configFolders(link: HostLink): Outcome<Set<String>, HostError> =
     link.run(HookScripts.FOLDERS, SCRIPT_TIMEOUT).flatMap { output ->
         val report = HostReport(output.stdout)
-        val terminal = report.first("login")?.takeIf(::isPlainPath)
-        val connection = report.first("config")?.takeIf(::isPlainPath)
-        if (terminal == null) {
-            Outcome.Failure(HostError.Failed("the configuration folder is not known"))
+        val folders = REPORTED.map { report.first(it).orEmpty() }
+        if (folders.all(::isPlainPath)) {
+            Outcome.Success(folders.toSet())
         } else {
-            Outcome.Success(setOfNotNull(connection, terminal))
+            Outcome.Failure(HostError.Failed("the configuration folder is not known"))
         }
     }
+
+private val REPORTED = listOf("config", "login", "config-named", "login-named")

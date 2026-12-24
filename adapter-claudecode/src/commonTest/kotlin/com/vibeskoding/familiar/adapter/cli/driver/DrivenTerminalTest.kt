@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.adapter.cli.driver
 
+import com.vibeskoding.familiar.adapter.cli.LIST_SESSIONS_SCRIPT
 import com.vibeskoding.familiar.core.driver.PromptTarget
 import com.vibeskoding.familiar.core.driver.RewindScope
 import com.vibeskoding.familiar.core.driver.SessionMode
@@ -7,26 +8,17 @@ import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
-import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.terminal.PasteText
 import com.vibeskoding.familiar.host.agent.HostError
-import com.vibeskoding.familiar.host.connection.FollowUse
-import com.vibeskoding.familiar.host.connection.HostConnections
-import com.vibeskoding.familiar.host.connection.HostLink
-import com.vibeskoding.familiar.host.files.RemoteFiles
-import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
-import com.vibeskoding.familiar.host.terminal.TerminalChannel
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.terminal.TypeError
-import com.vibeskoding.familiar.host.transport.ScriptOutput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -35,13 +27,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration
 
 private val SENT = Outcome.Success(Unit)
 private const val JOB = "99ee0aa8"
 private const val PID = 4242L
 private const val ENTER = "\r"
 private const val NEXT_MODE = "\u001B[Z"
+private const val FRAME_MILLIS = 500L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DrivenTerminalTest {
@@ -51,15 +43,41 @@ class DrivenTerminalTest {
     private var size = "$ROWS $COLUMNS\n"
     private var row = SessionRow(
         id = JOB,
+        sessionId = "s1",
         kind = SessionRow.KIND_BACKGROUND,
         pid = PID,
         state = "blocked",
         status = "idle",
     )
+
+    /** What the computer lists now; the app's own list stays at [row]. */
+    private var listed: List<SessionRow>? = null
     private val opened = mutableListOf<Pair<String, TerminalSize>>()
     private val terminal = terminalOf(cli)
 
-    private fun terminalOf(channel: FakeCli) = DrivenTerminal(Connections(Link(channel)), Directory())
+    private fun terminalOf(channel: FakeCli) = DrivenTerminal(
+        OneComputer(
+            ScriptedLink(::answer) { command, view ->
+                opened += command to view
+                channel.also(FakeCli::draw)
+            },
+        ),
+        OneSession { row },
+    )
+
+    private fun answer(script: String): String = when (script) {
+        AttachScripts.VERSION -> version
+        LIST_SESSIONS_SCRIPT -> agentsJson(listed ?: listOf(row))
+        else -> size
+    }
+
+    /** Every action that presses a key. */
+    private suspend fun everyAction(): List<Outcome<Unit, TypeError>> = listOf(
+        terminal.submit(ref, "hello"),
+        terminal.interrupt(ref),
+        terminal.perform(ref, GuardedFlow.SwitchMode(SessionMode.EditFreely)),
+        terminal.perform(ref, GuardedFlow.Rewind(target("one"), RewindScope.Code)),
+    )
 
     private fun target(text: String, later: Int = 0) = PromptTarget("uuid", text, later)
 
@@ -126,6 +144,125 @@ class DrivenTerminalTest {
     }
 
     @Test
+    fun aDialogInAnUnfinishedFrameGetsNoEnter() = runTest {
+        cli.afterWrite = { key ->
+            if (key == PasteText.END) {
+                cli.dialog = PERMISSION_DIALOG
+                cli.beginFrame()
+            }
+        }
+        assertEquals(TypeError.Uncertain, terminal.submit(ref, "yes").errorOrNull())
+        assertTrue(ENTER !in cli.keys)
+        assertDetached()
+    }
+
+    @Test
+    fun anUnfinishedFrameIsAwaitedAndReadAgain() = runTest {
+        listOf(null, PERMISSION_DIALOG).forEach { shown ->
+            val slow = FakeCli()
+            slow.afterWrite = { key ->
+                if (key == PasteText.END) {
+                    slow.dialog = shown
+                    slow.beginFrame()
+                    launch {
+                        delay(FRAME_MILLIS)
+                        assertTrue(ENTER !in slow.keys)
+                        slow.endFrame()
+                    }
+                }
+            }
+            val result = terminalOf(slow).submit(ref, "yes")
+            assertEquals(if (shown == null) null else TypeError.Uncertain, result.errorOrNull())
+            assertEquals(shown == null, ENTER in slow.keys)
+        }
+    }
+
+    @Test
+    fun aDialogInAnUnfinishedFrameGetsNoModeKey() = runTest {
+        cli.afterWrite = {
+            cli.dialog = PERMISSION_DIALOG
+            cli.beginFrame()
+        }
+        val flow = GuardedFlow.SwitchMode(SessionMode.PlanOnly, agreedToPass = SessionMode.EditFreely)
+        assertEquals(TypeError.NotAtPrompt, terminal.perform(ref, flow).errorOrNull())
+        assertEquals(listOf(NEXT_MODE), cli.keys)
+        assertDetached()
+    }
+
+    @Test
+    fun nothingIsTypedWhileATurnRuns() = runTest {
+        cli.isWorking = true
+        assertEquals(TypeError.TurnRuns, terminal.submit(ref, "hello").errorOrNull())
+        cli.isWorking = false
+        row = row.copy(state = "working", status = "busy")
+        assertEquals(TypeError.TurnRuns, terminal.submit(ref, "hello").errorOrNull(), "a reply hides the status")
+        row = row.copy(state = null, status = "idle")
+        assertTrue(cli.keys.isEmpty())
+        assertEquals(SENT, terminal.submit(ref, "hello"))
+        assertDetached()
+    }
+
+    @Test
+    fun aTurnThatBeginsDuringThePasteGetsNoEnter() = runTest {
+        cli.beforeWrite = {
+            if (it == PasteText.END) cli.isWorking = true
+            false
+        }
+        assertEquals(TypeError.Uncertain, terminal.submit(ref, "hello").errorOrNull())
+        assertTrue(ENTER !in cli.keys)
+    }
+
+    @Test
+    fun aJobThatHoldsAnotherConversationIsNotAttached() = runTest {
+        val gone = listOf(
+            listOf(row.copy(sessionId = "s2")),
+            listOf(row.copy(sessionId = null)),
+            listOf(row, row.copy(id = "77aa77aa", pid = PID + 1)),
+            listOf(row.copy(pid = null)),
+            emptyList(),
+        )
+        gone.forEach { rows ->
+            listed = rows
+            everyAction().forEach { assertIs<TypeError.Host>(it.errorOrNull(), "$rows") }
+            assertIs<TypeError.Host>(terminal.mode(ref).errorOrNull())
+        }
+        assertTrue(opened.isEmpty() && cli.keys.isEmpty())
+    }
+
+    @Test
+    fun theJobComesFromTheListReadJustNow() = runTest {
+        val now = row.copy(id = "77aa77aa", pid = PID + 1)
+        listed = listOf(row.copy(pid = null, state = "stopped"), row.copy(sessionId = "s2"), now)
+        assertEquals(SENT, terminal.submit(ref, "hello"))
+        assertTrue(opened.single().first.endsWith("attach 77aa77aa\n"))
+    }
+
+    @Test
+    fun aVersionThatWasNotRecordedGetsNoKey() = runTest {
+        listOf("2.1.356\n", "2.1.358 (the program)\n", "").forEach {
+            version = it
+            everyAction().forEach { result -> assertEquals(TypeError.UnknownScreen, result.errorOrNull(), it) }
+        }
+        assertTrue(opened.isEmpty())
+        version = "2.1.357\n"
+        assertEquals(SENT, terminal.submit(ref, "hello"))
+    }
+
+    @Test
+    fun aMessageThatBeginsLikeAHintIsSent() = runTest {
+        val texts = listOf("Try \"npm test\" again", "Press up twice")
+        texts.forEach { assertEquals(SENT, terminal.submit(ref, it)) }
+        assertEquals(texts, cli.sent)
+    }
+
+    @Test
+    fun aDraftThatBeginsLikeAHintIsKept() = runTest {
+        cli.draft = "Try \"npm test\""
+        assertEquals(TypeError.TypedElsewhere(cli.draft), terminal.submit(ref, "mine").errorOrNull())
+        assertTrue(cli.keys.isEmpty())
+    }
+
+    @Test
     fun onlyTextThatWasTypedMakesAnErrorUncertain() = runTest {
         val writes = listOf("\u001B[200~", "hello", "\u001B[201~", ENTER)
         writes.forEach { failing ->
@@ -183,7 +320,9 @@ class DrivenTerminalTest {
             row = changed
             assertEquals(error, terminal.submit(ref, "x").errorOrNull())
         }
-        listOf(usable.copy(pid = null), usable.copy(id = "1; reboot"), usable.copy(kind = "interactive")).forEach {
+        row = usable.copy(kind = "interactive")
+        assertEquals(TypeError.HeldElsewhere, terminal.submit(ref, "x").errorOrNull())
+        listOf(usable.copy(pid = null), usable.copy(id = "1; reboot")).forEach {
             row = it
             assertIs<TypeError.Host>(terminal.submit(ref, "x").errorOrNull())
         }
@@ -310,40 +449,5 @@ class DrivenTerminalTest {
         cli.draw()
         assertEquals(TypeError.TypedElsewhere("mine"), terminal.perform(ref, flow).errorOrNull())
         assertTrue(cli.keys.isEmpty())
-    }
-
-    private inner class Directory : SessionDirectory {
-        override fun sessions(): Flow<List<SessionEntry>> = emptyFlow()
-
-        override fun session(ref: SessionRef): Flow<SessionEntry?> = flowOf(SessionEntry(ref, "pc", row))
-
-        override suspend fun refresh() = Unit
-    }
-
-    private class Connections(private val link: HostLink) : HostConnections {
-        override fun states() = error("not used")
-
-        override suspend fun link(computerId: Long): Outcome<HostLink, HostError> = Outcome.Success(link)
-
-        override suspend fun retry(computerId: Long) = Unit
-
-        override suspend fun disconnect(computerId: Long) = Unit
-    }
-
-    private inner class Link(private val channel: FakeCli) : HostLink {
-        override val files: RemoteFiles get() = error("not used")
-
-        override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> =
-            Outcome.Success(ScriptOutput(0, if (script == AttachScripts.VERSION) version else size, ""))
-
-        override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> = emptyFlow()
-
-        override suspend fun openTerminal(command: String, size: TerminalSize): Outcome<TerminalChannel, HostError> {
-            opened += command to size
-            channel.draw()
-            return Outcome.Success(channel)
-        }
-
-        override suspend fun close() = Unit
     }
 }

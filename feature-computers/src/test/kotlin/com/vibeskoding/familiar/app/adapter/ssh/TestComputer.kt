@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.connection.OwnedLink
 import com.vibeskoding.familiar.host.transport.HostKey
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import net.schmizz.sshj.common.Buffer
@@ -128,12 +129,16 @@ private fun environmentOf(process: ProcessHandle): List<String> = try {
 }
 
 /** Runs [work] with a computer whose home folder is [home] and one link to it; closes both. */
-internal fun onLink(home: Path, work: suspend (TestComputer, OwnedLink) -> Unit) {
+internal fun onLink(
+    home: Path,
+    io: CoroutineDispatcher = Dispatchers.IO,
+    work: suspend (TestComputer, OwnedLink) -> Unit,
+) {
     val phone = ecKey()
     val hostKey = ecKey()
     TestComputer(home, listOf(hostKey), phone).use { computer ->
         runBlocking {
-            val connector = SshjConnector({ Outcome.Success(phone) }, Dispatchers.IO)
+            val connector = SshjConnector({ Outcome.Success(phone) }, io)
             val opened = connector.connect(computer.address, hostKey.asHostKey())
             val link = assertIs<Outcome.Success<OwnedLink>>(opened).value
             try {

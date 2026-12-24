@@ -33,7 +33,7 @@ public class UpdateDelivery(
 )
 
 /**
- * Checks, downloads and installs updates (`02-architecture.md` section 10.3).
+ * The updates of an app that brings its own (`02-architecture.md` section 10.3).
  *
  * Checks and downloads run one at a time. Nothing here starts by itself: the daily job and the screens call it.
  */
@@ -44,18 +44,16 @@ public class UpdateEngine(
     private val delivery: UpdateDelivery,
     private val settings: SettingsStore,
     private val clock: WallClock,
-) {
+) : AppUpdates {
     private val machine = StateMachine<UpdateState, UpdateEvent>(UpdateState.Idle, UpdateTransition)
     private val knownProblem = MutableStateFlow<BlockedVersion?>(null)
     private val oneAtATime = Mutex()
 
-    public val state: StateFlow<UpdateState> = machine.state
+    override val state: StateFlow<UpdateState> = machine.state
 
-    /** The entry about the running version when it is known to be bad (US-077). */
-    public val warning: StateFlow<BlockedVersion?> = knownProblem.asStateFlow()
+    override val warning: StateFlow<BlockedVersion?> = knownProblem.asStateFlow()
 
-    /** Reads the manifests, and downloads a new version when the network allows it. No request while checks are off. */
-    public suspend fun check() {
+    override suspend fun check() {
         if (!settings.observe(UpdateSettings.checkForUpdates).first()) return
         oneAtATime.withLock {
             stoppable {
@@ -69,13 +67,11 @@ public class UpdateEngine(
         }
     }
 
-    /** The person asked for the download now, on any network. */
-    public suspend fun download() {
+    override suspend fun download() {
         oneAtATime.withLock { stoppable { fetchFile() } }
     }
 
-    /** The person asked for the install. It does nothing unless a verified file is here. */
-    public suspend fun install() {
+    override suspend fun install() {
         val state = machine.dispatch(UpdateEvent.InstallStarted)
         if (state is UpdateState.Installing) {
             machine.dispatch(UpdateEvent.Failed(delivery.installer.install(state.offer.manifest)))

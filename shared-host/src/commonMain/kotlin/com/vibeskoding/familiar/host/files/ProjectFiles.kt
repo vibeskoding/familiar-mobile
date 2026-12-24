@@ -9,10 +9,12 @@ import com.vibeskoding.familiar.core.files.PathRules
 import com.vibeskoding.familiar.core.files.displayOrder
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
+import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
@@ -67,7 +69,13 @@ private suspend fun <T> inTime(read: suspend () -> Outcome<T, FileError>): Outco
  * The files of one project behind the access rules (pattern: proxy). Every path is resolved on the computer first, and
  * the rules judge the real path, so a link, `..` or another spelling cannot lead around them.
  */
-public class ProjectFiles private constructor(private val files: RemoteFiles, public val rules: PathRules) {
+public class ProjectFiles private constructor(
+    private val files: RemoteFiles,
+    public val rules: PathRules,
+    /** Writes files that were found here. */
+    public val saves: FileSaves,
+    private val guard: EntryGuard,
+) {
     /** Finds [path] and what may be done with it. A secret name is refused before the computer hears of it. */
     public suspend fun locate(path: String): Outcome<Located, FileError> {
         if (path.split('/').any(rules::isSecret)) return Outcome.Success(Located.Refused)
@@ -98,8 +106,14 @@ public class ProjectFiles private constructor(private val files: RemoteFiles, pu
         return problem?.let { Outcome.Failure(it) } ?: Outcome.Success(displayOrder(nodes))
     }
 
-    /** Up to [length] bytes of [file] from [offset]. A pipe, a socket or a device is never read: it could block. */
+    /**
+     * Up to [length] bytes of [file] from [offset]. A pipe, a socket or a device is never read: it could block. Bytes
+     * that came while the path led elsewhere are thrown away.
+     */
     public suspend fun read(file: ReadableEntry, offset: Long, length: Int): Outcome<ByteArray, FileError> =
+        readUnproven(file, offset, length).flatMap { bytes -> inTime { guard.check(file) }.map { bytes } }
+
+    private suspend fun readUnproven(file: ReadableEntry, offset: Long, length: Int): Outcome<ByteArray, FileError> =
         when (file.node.kind) {
             NodeKind.File -> inTime { files.read(file.node.path, offset, length) }
             NodeKind.Folder, NodeKind.Link, NodeKind.Special -> Outcome.Failure(FileError.NotAllowed)
@@ -109,19 +123,40 @@ public class ProjectFiles private constructor(private val files: RemoteFiles, pu
     public suspend fun head(file: ReadableEntry): Outcome<ByteArray, FileError> = read(file, 0L, DETECTION_BYTES)
 
     /**
-     * The bytes of [file] from [from] until [until] or its end, in windows of at most [WINDOW_BYTES]. The flow ends
-     * after the first failure. Cancelling the collection stops the read.
+     * Every byte of [file] as it is now, in windows of at most [WINDOW_BYTES]. The flow ends after its first failure,
+     * and only a flow without one is the file: it fails with [FileError.Changed] when the content changed while it was
+     * read or the path leads elsewhere before the first or after the last window. Cancelling it stops the read.
      */
-    public fun windows(file: ReadableEntry, from: Long, until: Long): Flow<Outcome<ByteArray, FileError>> = flow {
-        var offset = from
-        var open = true
-        while (open && offset < until) {
-            val window = read(file, offset, minOf(WINDOW_BYTES.toLong(), until - offset).toInt())
-            val size = (window as? Outcome.Success)?.value?.size ?: 0
-            open = size > 0
-            if (open || window is Outcome.Failure) emit(window)
-            offset += size
+    public fun wholeOf(file: ReadableEntry): Flow<Outcome<ByteArray, FileError>> = flow {
+        when (val before = proven(file)) {
+            is Outcome.Failure -> emit(before)
+
+            is Outcome.Success -> {
+                val size = before.value.size
+                val read = emitWindows(file, size)
+                if (read != null && (read != size || proven(file) != before)) emit(Outcome.Failure(FileError.Changed))
+            }
         }
+    }
+
+    /** The facts of [file] on the computer, once its path is proven. */
+    private suspend fun proven(file: ReadableEntry): Outcome<RemoteEntry, FileError> =
+        inTime { guard.check(file) }.flatMap { inTime { files.stat(file.node.path) } }
+
+    /** Emits the bytes until [size] and returns how many came, or null after it emitted a failure. */
+    private suspend fun FlowCollector<Outcome<ByteArray, FileError>>.emitWindows(
+        file: ReadableEntry,
+        size: Long,
+    ): Long? {
+        var offset = 0L
+        var last = -1
+        while (offset < size && last != 0) {
+            val window = readUnproven(file, offset, minOf(WINDOW_BYTES.toLong(), size - offset).toInt())
+            emit(window)
+            last = window.getOrNull()?.size ?: return null
+            offset += last
+        }
+        return offset
     }
 
     public companion object {
@@ -131,7 +166,11 @@ public class ProjectFiles private constructor(private val files: RemoteFiles, pu
             project: String,
             places: AgentPlacesSource,
         ): Outcome<ProjectFiles, FileError> = places.find(link).flatMap { agent ->
-            inTime { link.files.resolve(project) }.map { real -> ProjectFiles(link.files, PathRules(real, agent)) }
+            inTime { link.files.resolve(project) }.map { real ->
+                val rules = PathRules(real, agent)
+                val guard = EntryGuard(link.files, rules)
+                ProjectFiles(link.files, rules, FileSaves(link, rules, guard), guard)
+            }
         }
     }
 }

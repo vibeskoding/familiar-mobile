@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.core.driver.SessionMode
 internal enum class ModeTrouble {
     NotRunning,
     NotAtPrompt,
+    TurnRuns,
     HeldElsewhere,
     NotOffered,
     UnknownScreen,

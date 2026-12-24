@@ -117,4 +117,13 @@
     <string name="system_cancel">Cancel</string>
     <string name="system_close">Close</string>
     <string name="system_more_actions">More actions</string>
+    <string name="system_filter">Filter</string>
+    <string name="system_selected">Selected</string>
+    <string name="system_no_match">Nothing matches.</string>
+    <string name="system_show_all">Show all</string>
+    <string name="system_show_less">Show less</string>
+    <plurals name="system_more_notices">
+        <item quantity="one">%1$d more notice</item>
+        <item quantity="other">%1$d more notices</item>
+    </plurals>
 </resources>

@@ -14,6 +14,7 @@ import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.PromptOutbox
+import com.vibeskoding.familiar.host.terminal.TypeError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Something the box says once, until the next action. */
-internal enum class ComposerNote { Detached, Queued, StopFailed, ShellMark }
+internal enum class ComposerNote { Detached, Queued, StopFailed, StopUnknown, ShellMark }
 
 /**
  * The message box of one [session] (pattern: MVVM, events in and state out). Sending runs in [scope], which outlives
@@ -74,7 +75,8 @@ internal class ComposerPresenter(
     fun stop() {
         said.value = null
         scope.launch {
-            if (ports.terminal().interrupt(session) is Outcome.Failure) said.value = ComposerNote.StopFailed
+            val outcome = ports.terminal().interrupt(session)
+            if (outcome is Outcome.Failure) said.value = noteOf(outcome.error)
         }
     }
 
@@ -108,3 +110,7 @@ internal class ComposerPresenter(
 
     private fun tell(event: OutboxEvent): Unit = desk.tell(session, event)
 }
+
+/** Why a turn was not stopped. */
+internal fun noteOf(error: TypeError): ComposerNote =
+    if (error == TypeError.UnknownScreen) ComposerNote.StopUnknown else ComposerNote.StopFailed

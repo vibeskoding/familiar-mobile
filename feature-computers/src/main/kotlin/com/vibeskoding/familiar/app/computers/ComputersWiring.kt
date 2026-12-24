@@ -1,17 +1,35 @@
 package com.vibeskoding.familiar.app.computers
 
 import android.os.Build
+import android.os.SystemClock
+import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
+import com.vibeskoding.familiar.app.adapter.background.AndroidProcessEnds
+import com.vibeskoding.familiar.app.adapter.lifecycle.ScreenWatch
 import com.vibeskoding.familiar.app.adapter.network.AndroidNetworkWatch
 import com.vibeskoding.familiar.app.adapter.ssh.KeystoreIdentity
+import com.vibeskoding.familiar.app.adapter.ssh.SshCrypto
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.settings.BackgroundConnection
+import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.connection.BackgroundHealth
+import com.vibeskoding.familiar.host.connection.ConnectionKeeper
 import com.vibeskoding.familiar.host.connection.ConnectionPool
 import com.vibeskoding.familiar.host.connection.ConnectionRuntime
 import com.vibeskoding.familiar.host.connection.HostConnections
+import com.vibeskoding.familiar.host.connection.KeepAliveControl
+import com.vibeskoding.familiar.host.connection.KeeperInputs
+import com.vibeskoding.familiar.host.connection.noticeOf
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
@@ -20,10 +38,17 @@ import kotlin.random.Random
  *
  * Package P2 of docs/build/parallel-plan.md. It must not read a port of [services] while it is built.
  */
-class ComputersWiring(val services: AppServices) {
+class ComputersWiring(val services: AppServices, private val io: CoroutineDispatcher = Dispatchers.IO) {
     /** This phone's one key: it signs in, and its public half is shown. */
-    private val identity = KeystoreIdentity(Dispatchers.IO, device = { Build.MODEL })
+    private val identity = KeystoreIdentity(io, device = { Build.MODEL })
     private val pool by lazy(::startPool)
+
+    /** When the background connection was ended for the app (US-057.5); its unread notice may show elsewhere too. */
+    val health: BackgroundHealth by lazy {
+        val platform = services.platform
+        val ends = AndroidProcessEnds(platform.clock, io) { platform.context }
+        BackgroundHealth(platform.phoneState, ends, platform.clock)
+    }
 
     /** The connection manager of the process; it starts at the first use. */
     val connections: HostConnections get() = pool
@@ -35,15 +60,54 @@ class ComputersWiring(val services: AppServices) {
         val repository = services.platform.computers
         val computers = ComputersModel(repository, identity)
         val connections = ConnectionsModel(computers, repository, pool, pool.problems())
-        return ComputersPorts(computers, connections, services.platform.scope)
+        return ComputersPorts(computers, connections, health, services.platform.scope)
     }
 
     private fun startPool(): ConnectionPool {
         val platform = services.platform
-        val connector = SshjConnector(identity, Dispatchers.IO)
+        val connector = SshjConnector(identity, io)
         val runtime = ConnectionRuntime(platform.scope, platform.clock::nowMillis, Random.Default)
         val networks = AndroidNetworkWatch { platform.context }
         return ConnectionPool(connector, platform.computers, networks, runtime)
-            .also { started -> platform.scope.launch { started.run() } }
+            .also { started ->
+                platform.scope.launch { started.run() }
+                platform.scope.launch { keepInBackground(started) }
+            }
+    }
+
+    /**
+     * Applies the background rule, and holds the process alive while the rule keeps a connection (US-057). It reads
+     * the sessions, which need the pool themselves, so it must not run while the pool is built.
+     */
+    private suspend fun keepInBackground(started: ConnectionPool): Unit = coroutineScope {
+        val platform = services.platform
+        val keeper = keeperOf(started)
+        val service = AndroidKeepAlive(::backgroundNotification) { platform.context }
+        val control = KeepAliveControl(service)
+        val computers = platform.computers.computers().map { it.getOrNull().orEmpty() }
+        val notice = combine(keeper.kept, started.states(), computers, ::noticeOf).distinctUntilChanged()
+        launch { keeper.run() }
+        launch { control.run(notice) }
+        launch { health.run(control.state) }
+        launch { service.disconnects().collect { keeper.endBackground() } }
+    }
+
+    /** The background rule of US-057. The clock also counts while the phone sleeps. */
+    private fun keeperOf(started: ConnectionPool): ConnectionKeeper {
+        val platform = services.platform
+        val inputs = KeeperInputs(
+            onScreen = ScreenWatch { platform.context }.onScreen(),
+            policy = platform.settings.observe(Settings.keepConnected).map(BackgroundConnection::of),
+            sessions = services.sessions.sessions(),
+        )
+        return ConnectionKeeper(started, inputs, SystemClock::elapsedRealtime)
+    }
+
+    companion object {
+        /**
+         * Prepares the cryptography of the process. It must run before anything else of the app does: while the
+         * provider is swapped there is none named "BC" for a moment, and TLS that is set up then fails.
+         */
+        fun prepareProcess() = SshCrypto.installProvider()
     }
 }

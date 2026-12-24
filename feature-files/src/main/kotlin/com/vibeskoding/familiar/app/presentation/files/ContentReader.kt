@@ -33,7 +33,7 @@ internal class ContentReader(
 
     /** Reads the text from its start. While a text is in view the new one replaces it only when it is as long. */
     suspend fun readText(encoding: TextEncoding, until: Long) {
-        reader = TextReader(files, entry, tools.codec, encoding, tools.compute)
+        reader = TextReader(files, entry, tools.decoders.text, encoding, tools.compute)
         readOn(until)
     }
 
@@ -68,8 +68,8 @@ internal class ContentReader(
     suspend fun readPicture(box: PixelSize) {
         val format = state.value.detected?.format ?: return
         val size = entry.node.size
-        val source = PictureSource(format, size, files.windows(entry, 0L, size))
-        when (val decoded = tools.pictures.decode(source, box)) {
+        val source = PictureSource(format, size, files.wholeOf(entry))
+        when (val decoded = tools.decoders.pictures.decode(source, box)) {
             is Outcome.Success -> state.update { it.copy(picture = PictureView.Shown(decoded.value)) }
 
             is Outcome.Failure -> when (val error = decoded.error) {

@@ -1,10 +1,14 @@
 package com.vibeskoding.familiar.adapter.cli.driver
 
+import com.vibeskoding.familiar.adapter.cli.CliSessionSource
+import com.vibeskoding.familiar.adapter.cli.asHostError
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostConnections
+import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.TypeError
 import kotlinx.coroutines.Job
@@ -40,8 +44,10 @@ internal class SessionAttacher(private val connections: HostConnections, private
         drive: suspend (SessionRow, AttachedSession) -> T,
     ): Outcome<T, TypeError> = lockOf(session).withLock {
         try {
-            val row = rowOf(session)
-            Outcome.Success(attach(session, row) { drive(row, it) })
+            refuseHeld(session)
+            val link = connections.link(session.computerId).orStop()
+            val row = runningRow(link, session)
+            Outcome.Success(attach(link, row) { drive(row, it) })
         } catch (refused: DriveStop) {
             Outcome.Failure(refused.error)
         }
@@ -49,21 +55,31 @@ internal class SessionAttacher(private val connections: HostConnections, private
 
     private suspend fun lockOf(session: SessionRef): Mutex = guard.withLock { locks.getOrPut(session) { Mutex() } }
 
-    /**
-     * The session as the list knows it. A session that is blocked and idle just waits for its next message; one that
-     * waits for something named, or has the status waiting, shows a dialog. The screen is checked as well.
-     */
-    private suspend fun rowOf(session: SessionRef): SessionRow {
+    /** Only the app's own list knows which window holds a session; the rest of it may be old and is not used. */
+    private suspend fun refuseHeld(session: SessionRef) {
         val row = sessions.session(session).first()?.row
             ?: stop(TypeError.Host(HostError.NotFound(session.sessionId)))
         if (row.inPanel || row.inOtherWindow) stop(TypeError.HeldElsewhere)
+    }
+
+    /**
+     * The one job that runs the conversation of [session], from a list read just now: a job keeps its id when its
+     * conversation changes, so an older list could name a job that holds another one by now. Jobs that ended do not
+     * count. A session that is blocked and idle just waits for its next message; one that waits for something named, or
+     * has the status waiting, shows a dialog. The screen is checked as well. O(rows).
+     */
+    private suspend fun runningRow(link: HostLink, session: SessionRef): SessionRow {
+        val rows = CliSessionSource(link).list().mapError { it.asHostError() }.orStop()
+        val running = rows.filter { it.sessionId == session.sessionId.value && it.hasProcess }
+        if (running.any { it.kind != SessionRow.KIND_BACKGROUND }) stop(TypeError.HeldElsewhere)
+        val row = running.singleOrNull()
+            ?: stop(TypeError.Host(HostError.Rejected("not exactly one job runs this conversation")))
         if (!row.waitingFor.isNullOrEmpty() || row.status == STATUS_WAITING) stop(TypeError.NotAtPrompt)
         return row
     }
 
-    private suspend fun <T> attach(session: SessionRef, row: SessionRow, drive: suspend (AttachedSession) -> T): T {
+    private suspend fun <T> attach(link: HostLink, row: SessionRow, drive: suspend (AttachedSession) -> T): T {
         val target = AttachTarget.of(row) ?: stop(TypeError.Host(HostError.Rejected("not a running job")))
-        val link = connections.link(session.computerId).orStop()
         val size = terminalSizeOf(link.run(AttachScripts.size(target), SCRIPT_LIMIT).orStop().stdout)
             ?: stop(TypeError.Host(HostError.Failed("the size of the session's terminal is not known")))
         val channel = link.openTerminal(AttachScripts.attach(target), size).orStop()

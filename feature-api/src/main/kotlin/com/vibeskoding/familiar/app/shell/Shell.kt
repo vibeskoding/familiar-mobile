@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -14,18 +15,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
+import com.vibeskoding.familiar.app.feature.AppShortcut
+import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.feature.OnShortcut
 import com.vibeskoding.familiar.core.design.Dp
 import com.vibeskoding.familiar.core.design.PaneTokens
 import com.vibeskoding.familiar.core.layout.ShellPanes
 import com.vibeskoding.familiar.core.layout.Span
 import com.vibeskoding.familiar.core.layout.WindowShape
 import com.vibeskoding.familiar.core.layout.shellPanes
+import com.vibeskoding.familiar.ui.system.component.LocalMessages
+import com.vibeskoding.familiar.ui.system.component.MessageHost
 import com.vibeskoding.familiar.ui.system.component.currentWindowShape
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
@@ -39,11 +51,44 @@ private const val LIST_MIN_CHARACTERS = 24
 private data class PlacedEntry(val entry: Entry, val at: Span, val navigator: Navigator)
 
 /**
+ * The app in the current [window]: its panes, its keyboard shortcuts and the messages above them. [notices] is drawn
+ * over the panes at the top, for what concerns the whole app, such as an update.
+ */
+@Composable
+fun Shell(model: ShellModel, features: List<Feature>, notices: AppSlot, window: WindowShape = currentWindowShape()) {
+    val shortcuts = model.shortcuts
+    var isHelpShown by rememberSaveable { mutableStateOf(false) }
+    ShortcutScope(shortcuts) {
+        ShellShortcuts(model) { isHelpShown = true }
+        Panes(model, features, window)
+        val navigator = remember(model) { ShellMoves(model, showDrawer = {}).fromSupport }
+        notices.Content(navigator, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
+        MessageHost(LocalMessages.current, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
+        if (isHelpShown) ShortcutSheet(shortcuts.bound, onDismiss = { isHelpShown = false })
+    }
+}
+
+/** What a shortcut does wherever the person is; a feature adds its own with `OnShortcut`. */
+@Composable
+private fun ShellShortcuts(model: ShellModel, showHelp: () -> Unit) {
+    val session = (model.stack.main?.place as? Destination.Chat)?.session
+    OnShortcut(AppShortcut.NewSession) { model.move { it.open(Destination.NewSession) } }
+    OnShortcut(AppShortcut.Sidebar, action = model::toggleSidebar)
+    OnShortcut(AppShortcut.ShowShortcuts, action = showHelp)
+    OnShortcut(AppShortcut.Terminal, enabled = session != null) {
+        session?.let { open -> model.move { it.openTool(Destination.Terminal(open)) } }
+    }
+    OnShortcut(AppShortcut.Files, enabled = session != null) {
+        session?.let { open -> model.move { it.openTool(Destination.Files(open)) } }
+    }
+}
+
+/**
  * The adaptive frame of the app (TE-154, TE-159, TE-147): the session list, the main pane and the support pane, placed
  * by [shellPanes] for the current window. A pane keeps its state when it moves, because it is the same composition.
  */
 @Composable
-fun Shell(model: ShellModel, features: List<Feature>, window: WindowShape = currentWindowShape()) {
+private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShape) {
     val stack = model.stack
     val panes = shellPanes(window, stack.open, model.sidebar, listMinimum())
     var drawer by rememberSaveable { mutableStateOf(false) }
@@ -56,7 +101,8 @@ fun Shell(model: ShellModel, features: List<Feature>, window: WindowShape = curr
 
     Box(
         Modifier.fillMaxSize().background(FamiliarTheme.palette.surface.background.toColor())
-            .openDrawerFromEdge(enabled = drawerFits && !drawer) { drawer = true },
+            .openDrawerFromEdge(enabled = drawerFits && !drawer) { drawer = true }
+            .onKeyEvent { it.key == Key.Escape && it.type == KeyEventType.KeyDown && model.closeTool() },
     ) {
         placed(panes, stack, moves).forEach { (entry, at, navigator) ->
             key(entry.id) {

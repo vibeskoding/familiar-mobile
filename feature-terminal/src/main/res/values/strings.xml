@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_agent_view">Agents on %1$s</string>
+    <string name="terminal_toggle">Terminal</string>
+    <string name="terminal_files">Files</string>
+    <string name="terminal_close">Close terminal</string>
+    <string name="terminal_options">Terminal options</string>
+    <string name="terminal_paste">Paste</string>
+    <string name="terminal_page_up">Page up</string>
+    <string name="terminal_page_down">Page down</string>
+    <string name="terminal_larger_text">Larger text</string>
+    <string name="terminal_smaller_text">Smaller text</string>
+
+    <!-- The keys above the soft keyboard: what is written on them and what a screen reader says. -->
+    <string name="terminal_key_escape" translatable="false">Esc</string>
+    <string name="terminal_key_tab" translatable="false">Tab</string>
+    <string name="terminal_key_back_tab" translatable="false">⇧Tab</string>
+    <string name="terminal_key_ctrl" translatable="false">Ctrl</string>
+    <string name="terminal_key_up" translatable="false">↑</string>
+    <string name="terminal_key_down" translatable="false">↓</string>
+    <string name="terminal_key_left" translatable="false">←</string>
+    <string name="terminal_key_right" translatable="false">→</string>
+    <string name="terminal_say_escape">Escape</string>
+    <string name="terminal_say_tab">Tab</string>
+    <string name="terminal_say_back_tab">Shift Tab</string>
+    <string name="terminal_say_ctrl">Control</string>
+    <string name="terminal_say_up">Up</string>
+    <string name="terminal_say_down">Down</string>
+    <string name="terminal_say_left">Left</string>
+    <string name="terminal_say_right">Right</string>
+
+    <string name="terminal_attaching">Attaching to the session…</string>
+    <string name="terminal_reconnecting">Reconnecting… Output is paused.</string>
+    <string name="terminal_offline">The terminal needs a connection.</string>
+    <string name="terminal_connect">Connect</string>
+    <string name="terminal_ended">The terminal was detached or has ended.</string>
+    <string name="terminal_attach_again">Attach again</string>
+    <string name="terminal_held_elsewhere">Another window on the computer has this session open. Close it there first.</string>
+    <string name="terminal_not_running">This session is not running, so there is nothing to attach to.</string>
+    <string name="terminal_failed">The computer did not open a terminal.</string>
+    <string name="terminal_try_again">Try again</string>
+
+    <string name="terminal_copy_title">Copy this text to the phone?</string>
+    <string name="terminal_copy_confirm">Copy</string>
+    <string name="terminal_copy_failed">The text is too large for the clipboard.</string>
+    <string name="terminal_link_title">Open this link?</string>
+    <string name="terminal_link_confirm">Open</string>
+    <string name="terminal_link_failed">No app on this phone opens links.</string>
+</resources>

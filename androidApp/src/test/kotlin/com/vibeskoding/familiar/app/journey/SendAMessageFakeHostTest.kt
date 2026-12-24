@@ -77,9 +77,9 @@ class SendAMessageFakeHostTest {
             val saved = phone.computers.add(NewComputer("Desk", address)) as Outcome.Success
             phone.computers.pin(saved.value.id, HostKey(type, Base64.getDecoder().decode(key)))
         }
-        val features = AppGraph(phone).features
+        val graph = AppGraph(phone)
         val shell = ShellModel(SavedStateHandle())
-        compose.setContent { FamiliarTheme { Shell(shell, features) } }
+        compose.setContent { FamiliarTheme { Shell(shell, graph.features, graph.notices) } }
     }
 
     private fun waitFor(text: String) = try {

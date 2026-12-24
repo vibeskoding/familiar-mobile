@@ -112,6 +112,7 @@ internal class ModePresenter(
 
 private fun troubleOf(error: TypeError): ModeTrouble = when (error) {
     TypeError.NotAtPrompt, is TypeError.TypedElsewhere -> ModeTrouble.NotAtPrompt
+    TypeError.TurnRuns -> ModeTrouble.TurnRuns
     TypeError.HeldElsewhere -> ModeTrouble.HeldElsewhere
     TypeError.NotOffered -> ModeTrouble.NotOffered
     TypeError.UnknownScreen, TypeError.NothingToType -> ModeTrouble.UnknownScreen

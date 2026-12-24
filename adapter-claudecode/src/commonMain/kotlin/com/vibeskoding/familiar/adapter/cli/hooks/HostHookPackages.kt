@@ -14,6 +14,7 @@ import com.vibeskoding.familiar.host.approval.InstallPlan
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.security.ApprovalKeys
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -21,9 +22,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** What the installed files are made of: the reviewed [hook] of the app, this phone's [name] and random ids (UUIDs). */
-public class HookSource(public val hook: ByteArray, public val name: String, public val newId: () -> String)
+public class HookSource(public val hook: () -> ByteArray, public val name: String, public val newId: () -> String)
 
 /**
  * The hook files of every computer (US-013 to US-015). What this phone installed is kept in [records]; the computer
@@ -36,8 +38,8 @@ public class HostHookPackages(
     private val sha256: Sha256,
     private val source: HookSource,
 ) : HookPackages {
-    private val installer = HookInstaller(sha256, source.hook)
-    private val verifier = HookVerifier(sha256, installer.bundleSha, source.newId)
+    private val installer by lazy { HookInstaller(sha256, source.hook()) }
+    private val verifier by lazy { HookVerifier(sha256, installer.bundleSha, source.newId) }
     private val states = MutableStateFlow<Map<Long, CardsState>>(emptyMap())
     private val hostIds = mutableMapOf<Long, String>()
     private val changing = Mutex()
@@ -58,7 +60,9 @@ public class HostHookPackages(
             report(computerId, CardsState.Off(declined = records.wasDeclined(computerId)))
             Outcome.Failure(HostError.Failed("no hook files of this phone"))
         } else {
-            connections.link(computerId).flatMap { verifier.verify(it, record) }
+            connections.link(computerId).flatMap { link ->
+                withContext(Dispatchers.Default) { verifier.verify(link, record) }
+            }
         }
         seen.getOrNull()?.let { verified ->
             if (verified.record != record) records.save(computerId, verified.record)
@@ -122,7 +126,9 @@ public class HostHookPackages(
         action: suspend (HostLink, PhoneSigner) -> Outcome<T, InstallError>,
     ): Outcome<T, InstallError> = changing.withLock {
         keys.phoneSigner(source.name).flatMap { own ->
-            connections.link(computerId).mapError(InstallError::Host).flatMap { action(it, own) }
+            connections.link(computerId).mapError(InstallError::Host).flatMap { link ->
+                withContext(Dispatchers.Default) { action(link, own) }
+            }
         }
     }
 

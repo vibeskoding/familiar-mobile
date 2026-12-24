@@ -8,16 +8,24 @@ import com.vibeskoding.familiar.core.document.PictureProblem
 import com.vibeskoding.familiar.core.document.PixelSize
 import com.vibeskoding.familiar.core.document.joinedText
 import com.vibeskoding.familiar.core.files.FileFormat
+import com.vibeskoding.familiar.core.files.FileNode
 import com.vibeskoding.familiar.core.files.FolderProblem
+import com.vibeskoding.familiar.core.files.NodeKind
 import com.vibeskoding.familiar.core.files.TextEncoding
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.errorOrNull
+import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.result.map
+import com.vibeskoding.familiar.host.files.CopyError
+import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.GitReader
+import com.vibeskoding.familiar.host.files.PhoneCopies
 import com.vibeskoding.familiar.host.files.PictureDecoder
 import com.vibeskoding.familiar.host.files.PictureError
 import com.vibeskoding.familiar.host.files.ProjectFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -62,6 +70,17 @@ class FileModelTest {
         boxes += box
         decoded
     }
+    private val copied = mutableListOf<Byte>()
+    private val copies = PhoneCopies { _, bytes ->
+        var problem: FileError? = null
+        bytes.collect { window ->
+            window.getOrNull()?.let { copied += it.toList() }
+            problem = window.errorOrNull()
+            beforeNextWindow()
+        }
+        problem?.let { Outcome.Failure(CopyError.Unread(it)) } ?: Outcome.Success(Unit)
+    }
+    private var beforeNextWindow: suspend () -> Unit = {}
     private lateinit var project: Path
     private lateinit var host: LocalHost
 
@@ -81,8 +100,8 @@ class FileModelTest {
                 ProjectFiles.open(host, project.toString(), CliPlaces()).map { OpenProject(it, GitReader(host)) }
             },
             activity = activity,
-            codec = JvmTextCodec(),
-            pictures = pictures,
+            decoders = Decoders(JvmTextCodec(), pictures),
+            copies = copies,
             compute = dispatcher,
             consents = consents,
         )
@@ -246,5 +265,46 @@ class FileModelTest {
         project.resolve("a.png").writeText("no picture")
         send(open("a.png"), FileEvent.Fit(PixelSize(1, 1)))
         assertTrue(boxes.isEmpty())
+    }
+
+    @Test
+    fun aCopyHoldsEveryByteOfTheFile() = runTest(dispatcher) {
+        val content = ByteArray(200_000) { (it * 7).toByte() }
+        project.resolve("a.bin").writeBytes(content)
+        val model = open("a.bin")
+        send(model, FileEvent.SaveCopy("place"))
+        assertEquals(content.toList(), copied)
+        assertEquals(CopyState.Done, model.state.value.copy)
+        send(model, FileEvent.DismissCopy)
+        assertEquals(CopyState.None, model.state.value.copy)
+    }
+
+    @Test
+    fun aFileThatChangesWhileItIsCopiedGivesNoCopy() = runTest(dispatcher) {
+        val file = project.resolve("a.bin")
+        file.writeBytes(ByteArray(200_000))
+        val model = open("a.bin")
+        beforeNextWindow = { file.writeBytes(ByteArray(200_001)) }
+        send(model, FileEvent.SaveCopy("place"))
+        assertEquals(CopyState.Failed(CopyProblem.Changed), model.state.value.copy)
+    }
+
+    @Test
+    fun cancelStopsACopy() = runTest(dispatcher) {
+        project.resolve("a.bin").writeBytes(ByteArray(200_000))
+        val model = open("a.bin")
+        beforeNextWindow = { awaitCancellation() }
+        send(model, FileEvent.SaveCopy("place"))
+        assertEquals(CopyState.Running(65_536, 200_000), model.state.value.copy)
+        send(model, FileEvent.DismissCopy)
+        assertEquals(CopyState.None, model.state.value.copy)
+        assertEquals(65_536, copied.size)
+    }
+
+    @Test
+    fun onlyAboveAHundredMebibytesACopyIsLarge() {
+        fun sized(bytes: Long) = FileNode("/p/a", "a", NodeKind.File, bytes)
+        assertFalse(sized(100L * MIB).isLargeCopy)
+        assertTrue(sized(100L * MIB + 1).isLargeCopy)
     }
 }

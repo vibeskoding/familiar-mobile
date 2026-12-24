@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.ContextUse
@@ -27,6 +28,7 @@ import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
 import com.vibeskoding.familiar.host.fake.FakeSessionTerminal
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.fake.InMemorySettings
+import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.session.WakeError
@@ -35,6 +37,7 @@ import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.terminal.TypeError
 import com.vibeskoding.familiar.host.time.WallClock
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import com.vibeskoding.familiar.host.update.AppUpdates
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -134,6 +137,9 @@ internal class TestServices(
     override val prompts: PromptDesk = FakePromptDesk()
     override val approvals: ApprovalDesk = FakeApprovalDesk()
     override val personCheck: PersonCheck = FakePersonCheck()
+    override val appLocker: AppLocker get() = error("the composer locks nothing")
+    override val problems: ProblemRecorder get() = error("the composer records no problem")
+    override val updates: AppUpdates? = null
     override val platform: Platform = object : Platform {
         override val context: Context get() = checkNotNull(context) { "this test has no Android context" }
         override val scope = scope

@@ -53,6 +53,9 @@ internal class FakeCli(
     /** Runs before a write is taken; true makes the write fail. */
     var beforeWrite: suspend (String) -> Boolean = { false }
 
+    /** Runs after a write was taken and drawn. */
+    var afterWrite: (String) -> Unit = {}
+
     /** Keys the CLI loses. */
     val lost = mutableListOf<String>()
 
@@ -70,8 +73,17 @@ internal class FakeCli(
         draw()
     }
 
-    fun draw() {
-        frames.trySend(("$ESC[H$ESC[2J" + lines().joinToString("\r\n")).encodeToByteArray())
+    fun draw() = put(frame())
+
+    /** Begins a frame with everything in it but its end. */
+    fun beginFrame() = put("$ESC[?2026h" + frame())
+
+    fun endFrame() = put("$ESC[?2026l")
+
+    private fun frame() = "$ESC[H$ESC[2J" + lines().joinToString("\r\n")
+
+    private fun put(text: String) {
+        frames.trySend(text.encodeToByteArray())
     }
 
     fun hangUp() {
@@ -115,6 +127,7 @@ internal class FakeCli(
         keys += text
         if (!lost.remove(text)) take(text)
         draw()
+        afterWrite(text)
         yield()
         return Outcome.Success(Unit)
     }

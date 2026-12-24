@@ -148,6 +148,7 @@ private fun effectOf(mode: SessionMode): Int =
 private fun textOf(trouble: ModeTrouble): Int = when (trouble) {
     ModeTrouble.NotRunning -> R.string.composer_mode_not_running
     ModeTrouble.NotAtPrompt -> R.string.composer_mode_not_at_prompt
+    ModeTrouble.TurnRuns -> R.string.composer_mode_turn_runs
     ModeTrouble.HeldElsewhere -> R.string.composer_mode_held
     ModeTrouble.NotOffered -> R.string.composer_mode_not_offered
     ModeTrouble.UnknownScreen -> R.string.composer_mode_unknown_screen
