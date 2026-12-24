@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
+import com.vibeskoding.familiar.core.render.oneLineText
 import com.vibeskoding.familiar.core.render.visibleText
 import java.net.IDN
 import java.net.URI
@@ -40,7 +41,8 @@ internal fun linkTarget(written: String): LinkTarget {
             ?.let { host -> LinkTarget.Web(seen.text, "${scheme.lowercase()}://$host$port$rest", host) }
             ?.takeIf { hostIn(it.address) == it.host }
     }
-    return web ?: LinkTarget.Other(seen.text)
+    // What can only be copied is one line, so no paste of it starts a command of its own.
+    return web ?: LinkTarget.Other(oneLineText(written))
 }
 
 /**

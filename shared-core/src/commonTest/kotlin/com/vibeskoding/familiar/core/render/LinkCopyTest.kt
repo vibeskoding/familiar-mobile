@@ -23,6 +23,13 @@ class LinkCopyTest {
     }
 
     @Test
+    fun noControlCharacterGoesToTheClipboard() {
+        assertEquals(LinkCopy.Address("https://a\\u000Arm\\u0009x"), linkCopyOf("https://a\nrm\tx", project))
+        assertEquals(file("/home/ana/app/a\\u000Ab.kt", "a\\u000Ab.kt"), linkCopyOf("a\nb.kt", project))
+        assertEquals(file("a\\u000Db\\u001B.kt"), linkCopyOf("a\rb\u001B.kt", null))
+    }
+
+    @Test
     fun aPathInsideTheProjectHasBothForms() {
         val expected = file("/home/ana/app/src/a.kt", "src/a.kt")
 

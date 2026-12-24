@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.core.render
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class CopyFormsTest {
@@ -41,8 +42,61 @@ class CopyFormsTest {
     fun aBreakInsideACellNeverStartsARowOrACellOfItsOwn() {
         val block = table("a\t=b\n=c", "d;=e", "say \"hi\"")
 
-        assertEquals("h\th\th\na =b =c\td;=e\tsay \"hi\"", tabSeparated(block))
-        assertEquals("h,h,h\na =b =c,\"d;=e\",\"say \"\"hi\"\"\"", commaSeparated(block))
+        assertEquals("h\th\th\na =b =c\td;'=e\tsay \"hi\"", tabSeparated(block))
+        assertEquals("h,h,h\na =b =c,\"d;'=e\",\"say \"\"hi\"\"\"", commaSeparated(block))
+    }
+
+    @Test
+    fun noDelimiterSplitsAFormulaOutOfACell() {
+        // A field of its own, whichever delimiter a spreadsheet splits at, that starts like a formula.
+        // A sign with nothing after it runs nothing.
+        val formulaField = Regex("""(^|[;,\t])[\s"]*[=+@](?![;,\t"]|$)""", RegexOption.MULTILINE)
+        val tables = listOf(
+            table("x;=cmd", "y, \"@a", "z"),
+            table("x", "a ;\t +b"),
+            table("x;", "=", "cmd"),
+            table("=", "cmd"),
+        )
+        val forms = tables.flatMap { listOf(tabSeparated(it), commaSeparated(it), readableText(listOf(it))) } +
+            tableMarkdown(table("x", source = "| x;=cmd | y,+a |\n|--|--|"))
+
+        forms.forEach { assertFalse(formulaField.containsMatchIn(it), it) }
+        assertEquals("h,h\n'=,cmd", commaSeparated(table("=", "cmd")))
+    }
+
+    @Test
+    fun aNumberAfterADelimiterStays() {
+        assertEquals("h\na;-5", tabSeparated(table("a;-5")))
+        assertEquals("h\n\"1,-2\"", commaSeparated(table("1,-2")))
+    }
+
+    @Test
+    fun aLineBreakInACellNeverBreaksTheCellOfTheFormattedForm() {
+        val html = htmlOf(listOf(table("a\n=b\t@c")))
+
+        assertFalse(html.contains("<br>"), html)
+        assertTrue(html.contains(">a =b @c</td>"), html)
+    }
+
+    @Test
+    fun theMarkdownOfAReplyHasItsTablesMadeSafe() {
+        val first = "| a |\n|---|\n| x;=cmd |"
+        val second = "> b | c\n> --|--\n> =1 | 2"
+        val source = "=not a cell\n\n$first\n\ntext\n\n$second\n"
+        val blocks = listOf(
+            MarkdownBlock.Paragraph(RichLine("=not a cell")),
+            table("x", source = first),
+            MarkdownBlock.Quote(listOf(table("y", source = "b | c\n> --|--\n> =1 | 2"))),
+        )
+
+        val copy = markdownCopy(source, blocks)
+
+        assertEquals("=not a cell\n\n| a |\n|---|\n| x;'=cmd |\n\ntext\n\n> b | c\n> --|--\n> =1 | 2\n", copy)
+    }
+
+    @Test
+    fun aPasteCarriesNoKeyOfItsOwn() {
+        assertEquals("a\\u001B[201~b\nc\\u000Dd\te\\u0000", pasteSafe("a\u001B[201~b\r\nc\rd\te\u0000"))
     }
 
     @Test

@@ -28,9 +28,47 @@ private fun rowsOf(table: MarkdownBlock.Table): List<List<RichLine>> = listOf(ta
     List(table.header.size) { row.getOrNull(it) ?: RichLine("") }
 }
 
+/** What separates the cells of a line in one spreadsheet or another: it depends on the settings of the person. */
+private val DELIMITERS = charArrayOf(';', ',', '\t')
+
+private val FORMULA_SIGNS = charArrayOf('=', '+', '-', '@', '\uFF1D', '\uFF0B', '\uFF0D', '\uFF20')
+
+private fun isBeforeASign(character: Char): Boolean =
+    character.isWhitespace() || character == '"' || character == '\uFEFF'
+
+/**
+ * [line] so that no field of it starts a formula, whichever of the delimiters a spreadsheet splits it at, also inside a
+ * cell or a quoted one: the apostrophe goes right before the sign. O(length).
+ */
+private fun safeFields(line: String): String {
+    val marks = BooleanArray(line.length)
+    for (delimiter in DELIMITERS) {
+        var from = 0
+        while (from <= line.length) {
+            val end = line.indexOf(delimiter, from).let { if (it < 0) line.length else it }
+            var sign = from
+            while (sign < end && isBeforeASign(line[sign])) sign++
+            if (sign < end && line[sign] in FORMULA_SIGNS && startsFormula(line.substring(sign, end))) marks[sign] = true
+            from = end + 1
+        }
+    }
+    if (marks.none { it }) return line
+    return buildString {
+        line.forEachIndexed { index, character ->
+            if (marks[index]) append(TEXT_MARK)
+            append(character)
+        }
+    }
+}
+
+private fun startsFormula(field: String): Boolean {
+    val text = field.trimEnd { isBeforeASign(it) }
+    return formulaSafe(text) != text
+}
+
 /** [table] as tab-separated values with every row; a tab or a line break inside a cell becomes a space. */
 public fun tabSeparated(table: MarkdownBlock.Table): String =
-    rowsOf(table).joinToString("\n") { row -> row.joinToString("\t", transform = ::safeCell) }
+    rowsOf(table).joinToString("\n") { row -> safeFields(row.joinToString("\t", transform = ::safeCell)) }
 
 /** A semicolon too: where it separates the cells, a part of an unquoted cell would become a cell of its own. */
 private val CSV_MARKS = charArrayOf('"', ',', ';', '\n', '\r')
@@ -40,15 +78,41 @@ private fun csvCell(text: String): String =
 
 /** [table] as comma-separated values with every row. */
 public fun commaSeparated(table: MarkdownBlock.Table): String =
-    rowsOf(table).joinToString("\n") { row -> row.joinToString(",") { csvCell(safeCell(it)) } }
+    rowsOf(table).joinToString("\n") { row -> safeFields(row.joinToString(",") { csvCell(safeCell(it)) }) }
 
 /**
  * The Markdown of [table] as written, but so that a paste into a spreadsheet splits no formula out of it: a tab
- * becomes a space, and a line that would start like a formula gets the pipe Markdown allows there.
+ * becomes a space, a line that would start like a formula gets the pipe Markdown allows there, and a formula after a
+ * delimiter is made text.
  */
 public fun tableMarkdown(table: MarkdownBlock.Table): String = table.source.replace('\t', ' ')
     .lineSequence()
-    .joinToString("\n") { if (FORMULA_START.containsMatchIn(it)) "| $it" else it }
+    .joinToString("\n") { safeFields(if (FORMULA_START.containsMatchIn(it)) "| $it" else it) }
+
+/** The Markdown [source], whose blocks are [blocks], with every table of it as [tableMarkdown]. O(length). */
+public fun markdownCopy(source: String, blocks: List<MarkdownBlock>): String {
+    val copy = StringBuilder()
+    var from = 0
+    for (table in tablesIn(blocks)) {
+        val at = if (table.source.isEmpty()) -1 else source.indexOf(table.source, from)
+        if (at >= 0) {
+            copy.append(source, from, at).append(tableMarkdown(table))
+            from = at + table.source.length
+        }
+    }
+    return copy.append(source, from, source.length).toString()
+}
+
+private fun tablesIn(blocks: List<MarkdownBlock>): Sequence<MarkdownBlock.Table> = blocks.asSequence().flatMap { block ->
+    when (block) {
+        is MarkdownBlock.Table -> sequenceOf(block)
+        is MarkdownBlock.Quote -> tablesIn(block.blocks)
+        is MarkdownBlock.Items -> block.items.asSequence().flatMap { tablesIn(it.blocks) }
+        is MarkdownBlock.Paragraph, is MarkdownBlock.Heading, is MarkdownBlock.Code, is MarkdownBlock.CodePart,
+        is MarkdownBlock.Source, MarkdownBlock.Rule,
+        -> emptySequence()
+    }
+}
 
 /** The readable text of [blocks]: paragraphs apart, lists marked, the cells of a table tab separated. */
 public fun readableText(blocks: List<MarkdownBlock>): String =
@@ -156,8 +220,10 @@ private fun StringBuilder.appendRow(cellTag: String, table: MarkdownBlock.Table,
                 ColumnAlignment.Start, null -> "left"
             }
             tag(cellTag, " align=\"$side\" style=\"$CELL_STYLE\"") {
-                if (formulaSafe(cell.text.trim()) != cell.text.trim()) append(TEXT_MARK)
-                appendLine(cell)
+                // A break would be a cell of its own in a spreadsheet; one space for each keeps the spans in place.
+                val flat = cell.copy(text = cell.text.map { if (it.isWhitespace()) ' ' else it }.joinToString(""))
+                if (startsFormula(flat.text.trimStart())) append(TEXT_MARK)
+                appendLine(flat)
             }
         }
     }

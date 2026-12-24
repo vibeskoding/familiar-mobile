@@ -69,3 +69,19 @@ public fun documentKind(code: MarkdownBlock.Code): DocumentKind? {
         else -> null
     }
 }
+
+/**
+ * A card lays all of its text out at once, so a longer text stays a box of code, which a list lays out part by part.
+ * Nothing of it is left out either way.
+ */
+private const val LONGEST_CARD_CHARS = 20_000
+
+/** What [code] is shown as when it is a card; `null` for a box of code. */
+public fun documentCard(code: MarkdownBlock.Code): DocumentKind? =
+    if (code.text.length > LONGEST_CARD_CHARS) null else documentKind(code)
+
+private val BLANK_LINES = Regex("""\n[ \t]*\n\s*""")
+
+/** The paragraphs of a message as they were written: every line stays a line of its own. */
+public fun messageBlocks(text: String): List<MarkdownBlock> =
+    text.trim().split(BLANK_LINES).map { MarkdownBlock.Paragraph(RichLine(it)) }

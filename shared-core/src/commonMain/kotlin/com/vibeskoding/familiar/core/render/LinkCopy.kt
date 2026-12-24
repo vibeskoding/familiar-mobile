@@ -26,7 +26,7 @@ private val PLACE = Regex("""(?::(\d+)(?::(\d+))?|#L(\d+)(?:-L?\d+)?)$""")
  * only a place in a page, else a path, seen from the folder [project]. O(length).
  */
 public fun linkCopyOf(target: String, project: String?): LinkCopy {
-    val seen = visibleText(target).text
+    val seen = oneLineText(target)
     if (SCHEME.containsMatchIn(target) || target.startsWith("#") || target.startsWith("//")) return LinkCopy.Address(seen)
     val place = PLACE.find(seen)
     val written = if (place == null) seen else seen.substring(0, place.range.first)
