@@ -49,6 +49,8 @@ class StoreAuditCoverageTest {
         "HostEventStore.offset" to { HostEventStore(database).offset(computerId) },
         "CacheEraser.clearComputer" to { CacheEraser(database).clearComputer(computerId) },
         "CacheEraser.clearAll" to { CacheEraser(database).clearAll() },
+        "PhoneStateStore.entries" to { PhoneStateStore(database).entries("chat") },
+        "PhoneStateStore.write" to { PhoneStateStore(database).write("chat", mapOf("a" to "1", "b" to null)) },
         "StoreRetention.purgeExpiredBatch" to { StoreRetention(database).purgeExpiredBatch(Long.MAX_VALUE / 2, 10) },
     )
 

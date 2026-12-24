@@ -76,9 +76,18 @@ internal object StoreMigrations {
 
     private val version1 = (1..ROWS_PER_TABLE).flatMap(::version1Rows)
 
+    /** The nth row of the table that version 2 added; the last value is longer than Android's default row window. */
+    private fun version2Row(n: Int): String {
+        val value = listOf("''", "'こんにちは 🚀 عمل'", "printf('%.*c', 3000000, 'x')")[n - 1]
+        return "INSERT INTO phone_state VALUES ('composer', 'draft/$n/ünï', $value)"
+    }
+
+    private val version2 = version1 + (1..ROWS_PER_TABLE).map(::version2Row)
+
     /** The case that migrates a database of schema [version] to the latest, or an error when nobody wrote it. */
     fun caseFor(version: Int): MigrationCase = when (version) {
         1 -> MigrationCase(fromVersion = 1, seed = version1, minimumRowsPerTable = ROWS_PER_TABLE)
+        2 -> MigrationCase(fromVersion = 2, seed = version2, minimumRowsPerTable = ROWS_PER_TABLE)
         else -> error("no seeded migration case for schema version $version: add it to StoreMigrations")
     }
 }
