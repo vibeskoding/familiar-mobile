@@ -39,6 +39,7 @@ import com.vibeskoding.familiar.core.layout.ShellPanes
 import com.vibeskoding.familiar.core.layout.Span
 import com.vibeskoding.familiar.core.layout.WindowShape
 import com.vibeskoding.familiar.core.layout.shellPanes
+import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.ui.system.component.LocalMessages
 import com.vibeskoding.familiar.ui.system.component.MessageHost
 import com.vibeskoding.familiar.ui.system.component.currentWindowShape
@@ -189,6 +190,10 @@ private class ShellMoves(private val model: ShellModel, private val showDrawer: 
         }
 
         override fun back() = this@ShellMoves.back()
+
+        override fun sessionBecame(former: SessionRef, next: SessionRef) = model.move {
+            it.sessionBecame(former, next)
+        }
     }
 }
 

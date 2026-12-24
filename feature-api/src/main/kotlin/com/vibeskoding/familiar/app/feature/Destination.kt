@@ -73,4 +73,10 @@ interface Navigator {
     fun open(destination: Destination)
 
     fun back()
+
+    /**
+     * The session [former] goes on as [next], as after `/clear` (US-191.5): its places follow it, and one session is
+     * never open in two places. The shell does it; a navigator that keeps no places has nothing to do.
+     */
+    fun sessionBecame(former: SessionRef, next: SessionRef) = Unit
 }
