@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,7 +36,6 @@ import com.vibeskoding.familiar.host.fake.FakeLink
 import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TypeError
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
-import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +46,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
 
 /** The box and the messages on their way, joined to the real outbox; only the computer is played by the test. */
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
@@ -116,17 +117,44 @@ class ComposerDockTest {
     }
 
     @Test
-    fun aRunningTurnOffersStopQueueAndSend() {
+    fun aRunningTurnOffersStopAndQueueAndTakesNoText() {
         show(TurnState.Working)
         tap("Stop this turn")
         assertEquals(listOf(testSession), services.terminal.interrupted)
         type("later")
         tap("Queue message")
         compose.onNodeWithText("Message queued.").assertIsDisplayed()
-        compose.onNodeWithText("Queued").assertIsDisplayed()
+        compose.onNodeWithText("Sends when this turn ends.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send now: later").assertIsNotEnabled()
         assertEquals(emptyList(), services.terminal.typed)
-        tap("Send now: later")
+        services.feed.turnState.value = TurnState.Idle
+        settle()
+        settle()
         assertEquals(listOf("later"), services.terminal.typed)
+    }
+
+    @Test
+    fun aHardwareEnterDuringATurnHoldsTheMessage() {
+        show(TurnState.Working)
+        type("now")
+        compose.onNode(hasContentDescription("Message")).performKeyInput { pressKey(Key.Enter) }
+        settle()
+        assertEquals("", field.text.toString())
+        compose.onNodeWithText("Sends when this turn ends.").assertIsDisplayed()
+        assertEquals(emptyList(), services.terminal.typed)
+    }
+
+    @Test
+    fun aWaitingMessageCannotBecomeAShellCommand() {
+        show(TurnState.Working)
+        type("first")
+        tap("Queue message")
+        tap("Edit: first")
+        compose.onNodeWithContentDescription("Edit queued message").performTextReplacement(" !ls")
+        settle()
+        compose.onNodeWithText("A message cannot start with \"!\": the computer would run it as a command.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
     }
 
     @Test
@@ -371,9 +399,11 @@ class ComposerDockTest {
     fun worksInAWideWindow() {
         show(TurnState.Working)
         type("wide")
-        listOf("Stop this turn", "Queue message", "Send").forEach {
+        listOf("Stop this turn", "Queue message").forEach {
             compose.onNodeWithContentDescription(it).assertIsDisplayed()
         }
+        services.feed.turnState.value = TurnState.Idle
+        settle()
         tap("Send")
         assertEquals(listOf("wide"), services.terminal.typed)
     }
@@ -383,7 +413,7 @@ class ComposerDockTest {
     fun speaksIndonesianOnASmallPhone() {
         show(TurnState.Working)
         compose.onNodeWithContentDescription("Pesan").performTextInput("halo")
-        listOf("Hentikan giliran ini", "Antrekan pesan", "Kirim").forEach {
+        listOf("Hentikan giliran ini", "Antrekan pesan").forEach {
             compose.onNodeWithContentDescription(it).assertIsDisplayed()
         }
     }

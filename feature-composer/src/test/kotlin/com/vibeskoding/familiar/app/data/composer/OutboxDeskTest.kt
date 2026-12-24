@@ -150,7 +150,12 @@ class OutboxDeskTest {
 
     @Test
     fun everyErrorButUncertainIsSafeToTryAgain() = runTest {
-        val again = listOf(TypeError.NotAtPrompt, TypeError.HeldElsewhere, TypeError.TypedElsewhere("their draft"))
+        val again = listOf(
+            TypeError.NotAtPrompt,
+            TypeError.TurnRuns,
+            TypeError.HeldElsewhere,
+            TypeError.TypedElsewhere("their draft"),
+        )
         val never = listOf(TypeError.Uncertain, TypeError.UnknownScreen, TypeError.NothingToType)
         for (error in again + never) {
             val app = App(this)

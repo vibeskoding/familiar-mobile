@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.core.compose
 
-import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 
 private const val MAX_DOUBLINGS = 5
@@ -19,10 +18,8 @@ internal fun add(state: OutboxState, prompt: OutgoingPrompt): OutboxState {
 /** What cannot go now goes back to the queue, so a tap is never lost. */
 internal fun sendNow(state: OutboxState, id: String, now: Long): OutboxState {
     val item = state.items.find { it.id == id && !it.inFlight } ?: return state
-    val waits = if (item.kind == PromptKind.Compaction) state.turn == TurnState.Working else state.compactsNext
-    return state.change(id) {
-        if (state.typingBlock != null || waits) it.held(now) else it.sending(now)
-    }
+    val waits = state.typingBlock != null || (item.kind != PromptKind.Compaction && state.compactsNext)
+    return state.change(id) { if (waits) it.held(now) else it.sending(now) }
 }
 
 internal fun remove(state: OutboxState, id: String): OutboxState {

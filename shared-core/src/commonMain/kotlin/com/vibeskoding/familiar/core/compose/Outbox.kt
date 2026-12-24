@@ -56,8 +56,9 @@ public object Outbox {
         is OutboxEvent.SendNow -> sendNow(state, event.id, now)
 
         is OutboxEvent.Edit -> state.change(event.id) {
+            val edited = it.copy(text = event.text)
             val fixed = it.inFlight || it.kind == PromptKind.Compaction || event.text.isBlank()
-            if (fixed) it else it.copy(text = event.text)
+            if (fixed || edited.wouldRunAsCommand) it else edited
         }
 
         is OutboxEvent.Remove -> remove(state, event.id)

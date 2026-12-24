@@ -262,11 +262,15 @@ class AutoCompactTest {
     }
 
     @Test
-    fun aRunningTurnStillReadsAMessageWhileACompactionIsQueued() {
+    fun aRunningTurnHoldsTheCompactionAndTheMessageBehindIt() {
         val rig = OutboxRig(TurnState.Working)
         rig.send("c", "/compact")
         rig.send("now")
-        assertEquals(listOf("text now"), rig.typedTexts)
+        rig.pass(60_000)
+        assertEquals(emptyList(), rig.typedTexts)
+        rig.turn(TurnState.Idle)
+        rig.pass(settle)
+        assertEquals(listOf("/compact"), rig.typedTexts)
     }
 
     @Test

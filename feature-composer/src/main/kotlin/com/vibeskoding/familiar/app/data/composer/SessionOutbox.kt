@@ -179,7 +179,9 @@ private fun OutboxEvent.settlesProblem(): Boolean = this is OutboxEvent.Typed ||
 private fun afterError(id: String, error: TypeError): OutboxEvent = when (error) {
     TypeError.Uncertain -> OutboxEvent.Uncertain(id)
 
-    TypeError.NotAtPrompt, TypeError.HeldElsewhere, is TypeError.TypedElsewhere, is TypeError.Host ->
+    TypeError.NotAtPrompt, TypeError.TurnRuns, TypeError.HeldElsewhere, is TypeError.TypedElsewhere,
+    is TypeError.Host,
+    ->
         OutboxEvent.Refused(id)
 
     TypeError.UnknownScreen, TypeError.NotOffered, TypeError.NothingToType, is TypeError.PassesLooserMode ->

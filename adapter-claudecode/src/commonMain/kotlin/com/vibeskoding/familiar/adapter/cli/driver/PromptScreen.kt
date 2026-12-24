@@ -13,13 +13,21 @@ private const val MIN_RULE_COLUMNS = 20
 
 /** The mode line is one of the last rows with text. */
 private const val MODE_ROWS = 3
-private val PLACEHOLDER = Regex("""^(?:Try "|Press up )""")
+
+/** How the two recorded hints begin. A person can type the same words, so the drawing decides as well. */
+private val HINT_START = Regex("""^(?:Try "|Press up )""")
 private val QUESTION = Regex(
     """\b(?:Do|Would) you (?:want|trust|like)\b|\besc to (?:cancel|close|go back)\b|""" +
         """\benter to (?:select|confirm)\b|^\s*❯\s*\d+\.\s""",
     RegexOption.IGNORE_CASE,
 )
-private val WORKING = Regex("""\besc to interrupt\b|^[^\w\s] \S.*…\s*\(\d+(?:m \d+)?s\b""", RegexOption.IGNORE_CASE)
+
+/** The footer of a running turn. */
+private val WORKING_FOOTER = Regex("""\besc to interrupt\b""", RegexOption.IGNORE_CASE)
+
+/** The status line of a running turn: a mark in the first column, what it does, and its time or its key in brackets. */
+private val WORKING_STATUS =
+    Regex("""^[^\w\s] \S.*…\s*\((?:\d+[hms]\b|.*\besc to interrupt\b)""", RegexOption.IGNORE_CASE)
 private val MODE_LINE =
     Regex("""^\s*(?:⏵⏵|⏸)\s+(bypass permissions|auto mode|manual mode|accept edits|plan mode) on\b""")
 private val MODE_WORDS = mapOf(
@@ -53,7 +61,8 @@ internal fun promptScreenOf(screen: TerminalScreen): PromptScreen? {
 
 private fun TerminalScreen.promptIn(top: Int, bottom: Int, below: List<String>) = PromptScreen(
     draft = draftBetween(top, bottom),
-    isWorking = (rows.take(top).map { it.text } + below).any { WORKING.containsMatchIn(it) },
+    isWorking = below.any { WORKING_FOOTER.containsMatchIn(it) } ||
+        rows.take(top).any { WORKING_STATUS.containsMatchIn(it.text) },
     mode = below.takeLast(MODE_ROWS).firstNotNullOfOrNull(::modeOf),
 )
 
@@ -76,8 +85,14 @@ private fun TerminalScreen.isWholeRule(row: Int): Boolean = (0 until columns).al
 private fun TerminalScreen.draftBetween(top: Int, bottom: Int): String {
     val lines = (top + 1 until bottom).map { rows[it].text }
     val text = flat((listOf(lines.first().removePrefix(POINTER)) + lines.drop(1)).joinToString(" "))
-    val isPlaceholder = PLACEHOLDER.containsMatchIn(text) || isSecondary(top + 1)
-    return if (isPlaceholder) "" else text
+    val isHint = isSecondary(top + 1) || (HINT_START.containsMatchIn(text) && isCursorOnFirst(top + 1))
+    return if (isHint) "" else text
+}
+
+/** True when the cursor stands on the first character after the pointer; behind typed text it stands at the end. */
+private fun TerminalScreen.isCursorOnFirst(row: Int): Boolean {
+    val first = (1 until columns).firstOrNull { rows[row].glyph(it).isNotBlank() } ?: return false
+    return rows[row].hasBackground(first) || (isCursorVisible && cursorRow == row && cursorColumn == first)
 }
 
 /** True when the row shows only secondary text after its pointer: a hint of the CLI, not typed text. */

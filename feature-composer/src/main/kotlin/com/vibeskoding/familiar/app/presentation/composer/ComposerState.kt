@@ -11,6 +11,7 @@ import com.vibeskoding.familiar.host.terminal.TypeError
 internal enum class SendTrouble {
     NotStored,
     NotAtPrompt,
+    TurnRuns,
     HeldElsewhere,
     UnknownScreen,
     TypedElsewhere,
@@ -37,6 +38,7 @@ private fun troubleOf(problem: SendProblem): SendTrouble? = when (problem) {
 
     is SendProblem.Refused -> when (problem.error) {
         TypeError.NotAtPrompt -> SendTrouble.NotAtPrompt
+        TypeError.TurnRuns -> SendTrouble.TurnRuns
         TypeError.HeldElsewhere -> SendTrouble.HeldElsewhere
         TypeError.UnknownScreen -> SendTrouble.UnknownScreen
         is TypeError.TypedElsewhere -> SendTrouble.TypedElsewhere

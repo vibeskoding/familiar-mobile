@@ -53,7 +53,7 @@ internal class RewindDrive(private val session: AttachedSession) {
         }
     }
 
-    private fun list() = session.now { rewindScreenOf(it) as? RewindScreen.PromptList }
+    private suspend fun list() = session.now { rewindScreenOf(it) as? RewindScreen.PromptList }
         ?: stop(TypeError.UnknownScreen)
 
     /** Moves up to the prompt and opens it. O(prompts after it) keys. */

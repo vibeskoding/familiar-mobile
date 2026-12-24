@@ -36,6 +36,7 @@ internal fun statusOf(prompt: OutgoingPrompt, outbox: OutboxState, share: Float?
 
 @StringRes
 private fun waitingText(prompt: OutgoingPrompt, outbox: OutboxState): Int = when {
+    prompt.hold == PromptHold.Person && prompt.wouldRunAsCommand -> R.string.composer_shell_mark
     prompt.hold == PromptHold.Person -> R.string.composer_held_for_you
     prompt.kind == PromptKind.Compaction && prompt != outbox.next -> R.string.composer_compacts_after_queue
     prompt.hold == PromptHold.Compaction -> R.string.composer_sends_after_compaction
@@ -44,6 +45,7 @@ private fun waitingText(prompt: OutgoingPrompt, outbox: OutboxState): Int = when
     outbox.typingBlock == QueueBlock.Card -> R.string.composer_answer_first
     outbox.typingBlock == QueueBlock.Compacting -> R.string.composer_sends_after_compaction
     prompt.kind == PromptKind.Compaction -> R.string.composer_compacts_after_turn
+    outbox.typingBlock == QueueBlock.Working && prompt == outbox.next -> R.string.composer_sends_after_turn
     else -> R.string.composer_queued
 }
 
@@ -70,6 +72,7 @@ internal fun textOf(note: ComposerNote): Int = when (note) {
     ComposerNote.Queued -> R.string.composer_message_queued
     ComposerNote.ShellMark -> R.string.composer_shell_mark
     ComposerNote.StopFailed -> R.string.composer_stop_failed
+    ComposerNote.StopUnknown -> R.string.composer_stop_unknown
 }
 
 @StringRes
@@ -84,6 +87,7 @@ internal fun textOf(failure: CompactionFailure): Int = when (failure) {
 internal fun textOf(trouble: SendTrouble): Int = when (trouble) {
     SendTrouble.NotStored -> R.string.composer_not_stored
     SendTrouble.NotAtPrompt -> R.string.composer_not_at_prompt
+    SendTrouble.TurnRuns -> R.string.composer_turn_runs
     SendTrouble.HeldElsewhere -> R.string.composer_held_elsewhere
     SendTrouble.UnknownScreen -> R.string.composer_unknown_screen
     SendTrouble.TypedElsewhere -> R.string.composer_typed_elsewhere

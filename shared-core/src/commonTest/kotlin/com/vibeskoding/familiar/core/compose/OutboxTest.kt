@@ -22,13 +22,73 @@ class OutboxTest {
     }
 
     @Test
-    fun sendsIntoARunningTurnButHoldsWhatIsQueued() {
+    fun aMessageSentDuringATurnWaitsForItsEnd() {
         val rig = OutboxRig(TurnState.Working)
-        rig.hold("held")
-        rig.send("now")
+        rig.send("a")
+        rig.on(OutboxEvent.SendNow("a"))
         rig.pass(60_000)
-        assertEquals(listOf("text now"), rig.typedTexts)
+        assertEquals(emptyList(), rig.typedTexts, "the turn could open a dialog under the submit key")
+        assertEquals(listOf("a" to PromptDelivery.Held), rig.deliveries)
+        assertEquals(QueueBlock.Working, rig.state.typingBlock)
         assertEquals(QueueBlock.Working, rig.state.queueBlock)
+        rig.turn(TurnState.Idle)
+        rig.pass(PromptLimits.SETTLE_MILLIS)
+        assertEquals(listOf("text a"), rig.typedTexts)
+    }
+
+    @Test
+    fun aShellCommandCannotComeInThroughAnEdit() {
+        for (command in listOf("!touch x", " !touch x", "\u001B!touch x", "\n!")) {
+            val rig = OutboxRig(TurnState.Working)
+            rig.hold("a", "look at the tests")
+            rig.on(OutboxEvent.Edit("a", command))
+            assertEquals("look at the tests", rig.state.items.single().text, command)
+            rig.turn(TurnState.Idle)
+            rig.pass(PromptLimits.SETTLE_MILLIS)
+            assertEquals(listOf("look at the tests"), rig.typedTexts)
+        }
+        val rig = OutboxRig(TurnState.Working)
+        rig.hold("a")
+        rig.on(OutboxEvent.Edit("a", "say !x"))
+        assertEquals("say !x", rig.state.items.single().text)
+    }
+
+    @Test
+    fun aRestoredMessageThatWouldRunAsACommandWaitsForThePerson() {
+        val kept = listOf(
+            OutgoingPrompt("held", "!touch x"),
+            OutgoingPrompt("lost", " !touch x", delivery = PromptDelivery.Sent),
+        )
+        for (item in kept) {
+            var state = Outbox.restore(listOf(item), handledRecord = 0)
+            val events = listOf(
+                OutboxEvent.Connected(true),
+                OutboxEvent.Turn(TurnState.Idle),
+                OutboxEvent.Tick,
+                OutboxEvent.SendNow(item.id),
+                OutboxEvent.Tick,
+            )
+            events.forEachIndexed { index, event ->
+                val step = Outbox.step(state, event, index * 60_000L)
+                assertNull(step.type, "${item.id}: $event")
+                state = step.state
+            }
+            assertEquals(PromptHold.Person, state.items.single().hold)
+            assertEquals(QueueBlock.Person, state.queueBlock)
+            val fixed = Outbox.step(state, OutboxEvent.Edit(item.id, "touch x"), 0).state
+            assertEquals("touch x", Outbox.step(fixed, OutboxEvent.SendNow(item.id), 0).type?.typedText)
+        }
+    }
+
+    @Test
+    fun onlyAMessageIsStoppedForItsCommandMark() {
+        val rig = OutboxRig()
+        rig.on(OutboxEvent.Send(OutgoingPrompt("a", "ls", kind = PromptKind.Shell, createdAtMillis = rig.now)))
+        assertEquals(listOf("!ls"), rig.typedTexts)
+        rig.on(OutboxEvent.Send(OutgoingPrompt("b", "", listOf("/tmp/!x"), createdAtMillis = rig.now)))
+        assertEquals("@/tmp/!x", rig.typedTexts.last())
+        rig.send("c", "!ls")
+        assertEquals(2, rig.typed.size)
     }
 
     @Test
@@ -132,10 +192,11 @@ class OutboxTest {
     }
 
     @Test
-    fun aMessageTypedIntoALongTurnIsNotGivenUp() {
-        val rig = OutboxRig(TurnState.Working)
+    fun aMessageThatStartsALongTurnIsNotGivenUp() {
+        val rig = OutboxRig()
         rig.send("a")
         rig.arrives()
+        rig.turn(TurnState.Working)
         rig.pass(10 * PromptLimits.CONFIRM_MILLIS)
         assertEquals(PromptDelivery.Sent, rig.state.items.single().delivery)
     }
@@ -177,6 +238,7 @@ class OutboxTest {
         rig.on(OutboxEvent.Edit("a", "better"))
         rig.on(OutboxEvent.Edit("a", "  "))
         assertEquals("better", rig.state.items.single().text)
+        rig.turn(TurnState.Idle)
         rig.on(OutboxEvent.SendNow("a"))
         rig.on(OutboxEvent.SendNow("a"))
         rig.on(OutboxEvent.Edit("a", "too late"))
@@ -226,7 +288,7 @@ class OutboxTest {
 
     @Test
     fun oneRecordMarksEveryMessageItJoins() {
-        val rig = OutboxRig(TurnState.Working)
+        val rig = OutboxRig()
         listOf("one", "two", "three").forEach {
             rig.send(it, it)
             rig.arrives()
@@ -273,6 +335,7 @@ class OutboxTest {
         assertEquals("typed there", rig.state.unanswered)
         rig.shows(TranscriptItem::Interrupted)
         assertNull(rig.state.unanswered)
+        rig.turn(TurnState.Idle)
         rig.on(OutboxEvent.Send(OutgoingPrompt("a", "see", listOf("/f"), createdAtMillis = rig.now)))
         rig.showsPrompt("see")
         assertEquals(rig.typedTexts.last(), rig.state.unanswered, "the box holds what was typed")

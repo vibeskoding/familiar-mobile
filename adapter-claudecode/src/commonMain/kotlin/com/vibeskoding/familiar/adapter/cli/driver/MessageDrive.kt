@@ -24,9 +24,12 @@ internal class MessageDrive(private val session: AttachedSession) {
      * [TypeError.Uncertain], because a part of the text is on the computer.
      */
     suspend fun submit(paste: PasteText, unanswered: String?, onProgress: (Float) -> Unit) {
-        val draft = session.prompt().draft
-        if (draft.isNotEmpty()) clear(draft, unanswered)
-        session.now { screen -> true.takeIf { isEmptyBox(screen) } } ?: stop(TypeError.NotAtPrompt)
+        val prompt = session.prompt()
+        if (prompt.isWorking) stop(TypeError.TurnRuns)
+        if (prompt.draft.isNotEmpty()) clear(prompt.draft, unanswered)
+        val box = session.now(::promptScreenOf)
+        if (box?.isWorking == true) stop(TypeError.TurnRuns)
+        if (box?.draft?.isEmpty() != true) stop(TypeError.NotAtPrompt)
         try {
             write(paste, onProgress)
             send()
@@ -75,9 +78,12 @@ internal class MessageDrive(private val session: AttachedSession) {
         }
     }
 
-    /** The key and what it did cannot be taken apart by a cancel: the message is sent from here on. */
+    /**
+     * The key and what it did cannot be taken apart by a cancel: the message is sent from here on. A turn that began
+     * meanwhile can open a dialog under the key, so it is not pressed then.
+     */
     private suspend fun send() = withContext(NonCancellable) {
-        session.press(DriverKey.Submit, ::holdsText)
+        session.press(DriverKey.Submit) { holdsText(it) && promptScreenOf(it)?.isWorking == false }
         val isTaken = session.await(EFFECT_LIMIT) { screen -> true.takeIf { isEmptyBox(screen) } } != null
         // A command may open its own screen in place of the box; text that is still in the box was not taken.
         if (!isTaken && session.now(::promptScreenOf) != null) stop(TypeError.Uncertain)

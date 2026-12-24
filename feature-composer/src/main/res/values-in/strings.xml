@@ -8,6 +8,7 @@
     <string name="composer_queue">Antrekan pesan</string>
     <string name="composer_stop">Hentikan giliran ini</string>
     <string name="composer_queued">Dalam antrean</string>
+    <string name="composer_sends_after_turn">Dikirim saat giliran ini selesai.</string>
     <string name="composer_sending">Mengirim</string>
     <string name="composer_sending_share">Mengirim %1$d %%</string>
     <string name="composer_sent">Terkirim · belum muncul di chat</string>
@@ -39,6 +40,7 @@
     <string name="composer_message_queued">Pesan masuk antrean.</string>
     <string name="composer_detached">Dilepas. Sesi tetap berjalan.</string>
     <string name="composer_stop_failed">Penghentian belum terkonfirmasi. Coba lagi.</string>
+    <string name="composer_stop_unknown">Versi program di komputer ini belum dikenal, jadi tidak ada tombol yang ditekan. Hentikan giliran lewat terminal.</string>
     <string name="composer_waiting_for_session">Menunggu sesi</string>
     <string name="composer_compaction_failed">Pemadatan gagal, jadi percakapan masih terlalu panjang.</string>
     <string name="composer_compaction_single">Tidak ada yang dapat dipadatkan: percakapan ini hanya satu pertukaran. Mulai sesi baru atau kirim lebih sedikit.</string>
@@ -46,6 +48,7 @@
     <string name="composer_compaction_unfinished">Pemadatan tidak selesai.</string>
     <string name="composer_not_stored">Pesan tidak dapat disimpan di ponsel ini, jadi tidak dikirim. Kosongkan penyimpanan lalu kirim lagi.</string>
     <string name="composer_not_at_prompt">Sesi menampilkan dialog di komputer. Pesan menunggu sampai dialog ditutup.</string>
+    <string name="composer_turn_runs">Giliran sedang berjalan di komputer. Pesan menunggu sampai selesai.</string>
     <string name="composer_held_elsewhere">Program lain memegang sesi ini. Pesan menunggu sampai sesi bebas.</string>
     <string name="composer_unknown_screen">Versi program di komputer ini belum dikenal, jadi tidak ada yang diketik. Kirim lewat terminal.</string>
     <string name="composer_typed_elsewhere">Ada draf yang diketik di komputer. Pesan menunggu sampai kotaknya kosong.</string>
