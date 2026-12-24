@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -71,23 +72,30 @@ private fun clearTexts(row: SettingsRow.Clear): RowTexts {
 /** The name of the choice, the choices side by side, and what the chosen one means. */
 @Composable
 private fun ChoiceRow(row: SettingsRow.Choice, actions: SettingsActions) {
-    val texts = textsOf(row.item)
     val muted = FamiliarTheme.palette.surface.foregroundMuted
+    ControlRow(textsOf(row.item)) {
+        SegmentedRow(
+            segments = row.item.choices.map { Segment(it.key, stringResource(textsOf(it).label)) },
+            selected = row.chosen,
+            onSelect = { key -> actions.choose(row.item, row.item.choices.first { it.key == key }) },
+        )
+        row.item.choices.firstOrNull { it.key == row.chosen }?.let { chosen ->
+            FamiliarText(stringResource(textsOf(chosen).meaning), role = TextRole.Meta, colour = muted)
+        }
+    }
+}
+
+/** A row whose control stands below its name: the icon at the side, then the title and [control]. */
+@Composable
+internal fun ControlRow(texts: ItemTexts, control: @Composable ColumnScope.() -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(SpacingTokens.padding.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
     ) {
-        FamiliarIconImage(texts.icon, label = null, colour = muted)
+        FamiliarIconImage(texts.icon, label = null, colour = FamiliarTheme.palette.surface.foregroundMuted)
         Column(Modifier.weight(1f), Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
             FamiliarText(stringResource(texts.title), role = TextRole.Row)
-            SegmentedRow(
-                segments = row.item.choices.map { Segment(it.key, stringResource(textsOf(it).label)) },
-                selected = row.chosen,
-                onSelect = { key -> actions.choose(row.item, row.item.choices.first { it.key == key }) },
-            )
-            row.item.choices.firstOrNull { it.key == row.chosen }?.let { chosen ->
-                FamiliarText(stringResource(textsOf(chosen).meaning), role = TextRole.Meta, colour = muted)
-            }
+            control()
         }
     }
 }

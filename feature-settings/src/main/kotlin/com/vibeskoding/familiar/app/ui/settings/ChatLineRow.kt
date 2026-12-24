@@ -1,10 +1,7 @@
 package com.vibeskoding.familiar.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,7 +12,6 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.settings.ChatLineHeight
 import com.vibeskoding.familiar.core.settings.LineHeightChoice
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
-import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.SliderTexts
 import com.vibeskoding.familiar.ui.system.component.StepSlider
@@ -39,31 +35,24 @@ internal fun ChatLineRow(row: SettingsRow.Slider, actions: SettingsActions) {
         stringResource(R.string.settings_chat_line_value, chosen)
     }
     val name = stringResource(texts.title)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(SpacingTokens.padding.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
-    ) {
-        FamiliarIconImage(texts.icon, label = null, colour = muted)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
-            FamiliarText(name, role = TextRole.Row)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FamiliarText(value, Modifier.weight(1f), role = TextRole.Meta, colour = muted)
-                if (chosen != null) {
-                    FamiliarButton(stringResource(R.string.settings_chat_line_reset), { actions.slide(row.item, "") })
-                }
+    ControlRow(texts) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FamiliarText(value, Modifier.weight(1f), role = TextRole.Meta, colour = muted)
+            if (chosen != null) {
+                FamiliarButton(stringResource(R.string.settings_chat_line_reset), { actions.slide(row.item, "") })
             }
-            StepSlider(
-                count = ChatLineHeight.keys.size,
-                index = LineHeightChoice.of(row.stored).ordinal,
-                onIndex = { actions.slide(row.item, ChatLineHeight.keys[it]) },
-                texts = SliderTexts(name, value),
-            )
-            Sample(shown)
-            texts.help?.let { FamiliarText(stringResource(it), role = TextRole.Meta, colour = muted) }
         }
+        StepSlider(
+            count = ChatLineHeight.keys.size,
+            index = LineHeightChoice.of(row.stored).ordinal,
+            onIndex = { actions.slide(row.item, ChatLineHeight.keys[it]) },
+            texts = SliderTexts(name, value),
+        )
+        Sample(shown)
+        texts.help?.let { FamiliarText(stringResource(it), role = TextRole.Meta, colour = muted) }
     }
 }
 
