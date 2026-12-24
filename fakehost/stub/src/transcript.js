@@ -106,6 +106,8 @@ function createDetachedTranscript(file, source) {
   return {
     file, detached: true, user: none, assistant: () => [], toolUse: () => ({ id: source.token('toolu_'), rowUuid: null }), toolResult: none, system: none, compact: none, title: none, lastPrompt: none,
     moveTo: () => file,
+    tip: () => null,
+    rewindTo: none,
   };
 }
 
@@ -129,6 +131,12 @@ function createTranscript({ file, sessionId, cwd, version, source }) {
 
   return {
     file,
+    /** The uuid the next row hangs on. */
+    tip: () => parentUuid,
+    /** After a rewind the next row hangs on an earlier one; the rows in between stay in the file. */
+    rewindTo: (uuid) => {
+      parentUuid = uuid;
+    },
     user: (text, promptId) => append({ type: 'user', promptId, message: { role: 'user', content: text }, origin: { kind: 'human' } }),
     /** One assistant message of `blocks`; every block becomes a row, all sharing one `message.id`. */
     assistant(blocks, stopReason = 'end_turn') {

@@ -1,0 +1,1 @@
+# Seeded violation: nothing is allowed (tools/gates/seeds.tsv).

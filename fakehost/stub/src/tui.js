@@ -5,6 +5,8 @@
 //  - Enter outside a paste submits the composer; a paste that never ends is never submitted (and is reported at end of input);
 //  - while a dialog is pending, EVERY input reaches the dialog and is recorded: a client that must not answer a trust or
 //    permission dialog (TE-39) is caught by any `dialog-input` event;
+//  - Ctrl+U clears the composer (`clear`); on a terminal `screen` takes Esc, Shift+Tab and every key of the Rewind dialog
+//    (`screen-key`), see screen.js;
 //  - C0 control bytes other than Enter, Tab and Esc are recorded as `control` (TE-40: none may reach the PTY).
 // Events go to `emit`; they are the TUI oracle written to tui-events.jsonl. Cost: O(bytes); the carry is a partial marker (at most 5 bytes) or a partial escape sequence (at most MAX_CSI_BYTES).
 const crypto = require('crypto');
@@ -13,6 +15,7 @@ const ESC = 0x1b;
 const CR = 0x0d;
 const LF = 0x0a;
 const TAB = 0x09;
+const CTRL_U = 0x15;
 const PASTE_BEGIN = Buffer.from('\x1b[200~');
 const PASTE_END = Buffer.from('\x1b[201~');
 const MAX_PASTE_BYTES = 1024 * 1024;
@@ -54,9 +57,10 @@ function choice(dialog, n) {
 
 /**
  * `getDialog()` returns the pending dialog or null; `emit(event)` receives oracle events; `submit(text)` gets a submitted prompt;
- * `answer(dialog, reply)` gets a dialog reply. Returns `{write(chunk), flush(), end()}`.
+ * `answer(dialog, reply)` gets a dialog reply. `screen`, only on a terminal, is `{isOpen(), key(bytes, draft)}`: `key` returns null for a
+ * key it leaves alone, or an object whose `draft`, when set, is the new composer text. Returns `{write(chunk), flush(), end(), draft()}`.
  */
-function createInput({ getDialog, emit, submit, answer }) {
+function createInput({ getDialog, emit, submit, answer, screen = null }) {
   let carry = Buffer.alloc(0);
   let paste = null;
   let composer = [];
@@ -88,6 +92,7 @@ function createInput({ getDialog, emit, submit, answer }) {
     const content = Buffer.concat(done.chunks);
     if (getDialog()) return dialogInput('paste', content);
     emit({ k: 'paste-end', bytes: done.bytes, sha256: done.hash.digest('hex'), controlBytes: done.control, overflow: done.overflow });
+    if (screenKey(content, 'paste')) return undefined;
     if (!done.overflow) composer.push(content);
     return undefined;
   }
@@ -130,19 +135,42 @@ function createInput({ getDialog, emit, submit, answer }) {
     return j;
   }
 
+  const draft = () => Buffer.concat(composer).toString('utf8');
+
+  /** True when the screen took the input. It sees every one; the Rewind dialog, while open, takes text one character at a time. */
+  function screenKey(bytes, kind) {
+    if (!screen) return false;
+    for (const part of kind === 'text' && screen.isOpen() ? bytes.toString('utf8') : [bytes.toString('latin1')]) {
+      const did = screen.key(part, draft());
+      if (!did) return false;
+      emit({ k: 'screen-key', input: kind, hex: Buffer.from(part).toString('hex') });
+      if (did.draft !== undefined) composer = did.draft ? [Buffer.from(did.draft)] : [];
+    }
+    return true;
+  }
+
+  /** Typed text; Ctrl+U in it drops everything before it. */
+  function typed(bytes) {
+    const cleared = bytes.lastIndexOf(CTRL_U);
+    if (cleared >= 0) {
+      composer = [];
+      emit({ k: 'clear' });
+    }
+    const rest = [...bytes].filter((b) => b !== CTRL_U);
+    const controls = rest.filter(isControl).length;
+    if (controls) emit({ k: 'control', count: controls });
+    composer.push(Buffer.from([...bytes.subarray(cleared + 1)].filter((b) => !isControl(b))));
+  }
+
   function key(bytes, kind) {
     if (getDialog()) {
       if (kind === 'text') for (const b of bytes) dialogInput('key', Buffer.from([b]));
       else dialogInput(kind, bytes);
       return;
     }
+    if (screenKey(bytes, kind)) return undefined;
     if (kind === 'enter') return enter();
-    if (kind === 'text') {
-      const controls = [...bytes].filter(isControl).length;
-      if (controls) emit({ k: 'control', count: controls });
-      composer.push(Buffer.from(bytes.filter((b) => !isControl(b))));
-      return undefined;
-    }
+    if (kind === 'text') return typed(bytes);
     return emit({ k: 'key', input: kind, hex: Buffer.from(bytes).toString('hex') });
   }
 
@@ -197,7 +225,7 @@ function createInput({ getDialog, emit, submit, answer }) {
     composer = [];
   }
 
-  return { write, flush, end };
+  return { write, flush, end, draft };
 }
 
 module.exports = { createInput, replyFor, partialSuffix, MAX_PASTE_BYTES };

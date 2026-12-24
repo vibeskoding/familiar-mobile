@@ -37,3 +37,6 @@ star-icon-spark	:architecture-test:test	path data draws a spark or star shape
 unindexed-query	:androidApp:testDebugUnitTest	\[full-scan\] SeededUnindexed.sq:seededUnindexedLookup: SCAN bookmark
 lossy-migration	:androidApp:testDebugUnitTest	[0-9]+ row\(s\) lost or changed in bookmark
 unaudited-store-operation	:androidApp:testDebugUnitTest	not audited.*SeededBookmarkStore\.addTwo
+forbidden-licence	:androidApp:checkShippedLibraries	'BSL-1\.0' is not allowed
+unlisted-library	:androidApp:checkShippedLibraries	ships but is not in the register
+unlisted-permission	:androidApp:checkPermissions	android.permission.INTERNET is asked for but not on the list
