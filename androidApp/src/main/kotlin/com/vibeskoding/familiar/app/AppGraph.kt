@@ -31,6 +31,7 @@ import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
+import com.vibeskoding.familiar.host.files.DraftStore
 import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
@@ -89,6 +90,9 @@ internal class AppGraph(override val platform: Platform) : AppServices {
 
     /** Builds what works without a screen: the queue sends the messages that were held before a restart. */
     fun startQueue(): PromptDesk = prompts
+
+    /** Deletes the unsaved edits of computers that were removed, now and from now on. */
+    fun startDrafts(): DraftStore = files.startDrafts()
 
     /** Shows [content], the whole app, only while the app lock is open (US-071). */
     @Composable

@@ -21,6 +21,7 @@ class FamiliarApplication :
         if (Process.isIsolated()) return
         installGuards()
         graph.startQueue()
+        platform.scope.launch { graph.startDrafts() }
         platform.scope.launch { platform.records.purgeExpired() }
     }
 
