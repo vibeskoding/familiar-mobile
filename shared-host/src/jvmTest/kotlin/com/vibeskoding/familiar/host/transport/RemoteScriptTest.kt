@@ -56,8 +56,9 @@ class RemoteScriptTest {
         }
     }
 
-    private fun start(script: String, timeout: Duration = 1.days): Running {
-        val runId = Random.nextLong(Long.MAX_VALUE)
+    private fun newRunId() = Random.nextLong(Long.MAX_VALUE)
+
+    private fun start(script: String, timeout: Duration = 1.days, runId: Long = newRunId()): Running {
         val pipeline = listOf(ProcessBuilder("cat"), ProcessBuilder("/bin/sh", "-s"))
         val (channel, shell) = ProcessBuilder.startPipeline(pipeline)
         val wrapped = assertNotNull(remoteScript(script, runId, timeout).getOrNull())
@@ -109,7 +110,10 @@ class RemoteScriptTest {
     /** A script can end before its watchers have started; some of these runs hit that moment. */
     @Test
     fun aShortScriptLeavesNoWatcherBehind() {
-        val left = List(SHORT_RUNS) { start("echo up") }.flatMap { it.leftovers() }
+        val sharedId = newRunId()
+        val runs = List(SHORT_RUNS) { start("echo up", runId = sharedId).also { run -> run.shell.waitFor() } }
+        val left = runs.last().leftovers()
+        runs.forEach { it.closeInput() }
         assertEquals(emptyList(), left)
     }
 

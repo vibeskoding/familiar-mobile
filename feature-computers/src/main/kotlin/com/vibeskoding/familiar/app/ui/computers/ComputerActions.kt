@@ -15,6 +15,7 @@ data class ComputersActions(
     val add: () -> Unit,
     val open: (Computer) -> Unit,
     val remove: (Computer) -> Unit,
+    val putStopAway: () -> Unit,
     val text: TextActions,
 )
 

@@ -10,4 +10,33 @@
     <string name="computers_vpn_hint">Apakah VPN Anda aktif?</string>
     <string name="computers_connected_explained">Ponsel ini dan komputer sudah saling percaya. Sesi Anda tampil di daftar.</string>
     <string name="computers_done">Selesai</string>
+    <string name="computers_disconnect">Putuskan</string>
+    <string name="computers_background_channel">Sambungan latar belakang</string>
+    <string name="computers_background_channel_explained">Tampil selama aplikasi menjaga sambungan di latar belakang</string>
+    <string name="computers_notice_connected">Tersambung ke %1$s</string>
+    <string name="computers_notice_connecting">Menyambung ke %1$s</string>
+    <plurals name="computers_count">
+        <item quantity="other">%1$d komputer</item>
+    </plurals>
+    <plurals name="computers_notice_working">
+        <item quantity="other">%1$d bekerja</item>
+    </plurals>
+    <plurals name="computers_notice_waiting">
+        <item quantity="other">%1$d menunggu Anda</item>
+    </plurals>
+    <string name="computers_health">Kesehatan sambungan</string>
+    <string name="computers_health_none">Android belum pernah menghentikan sambungan latar belakang.</string>
+    <string name="computers_health_stopped_at">Sambungan latar belakang dihentikan Android pada %1$s; mungkin ada notifikasi yang terlewat.</string>
+    <string name="computers_health_failed_at">Sambungan latar belakang berakhir pada %1$s karena aplikasi gagal; mungkin ada notifikasi yang terlewat.</string>
+    <string name="computers_health_stopped">Sambungan latar belakang dihentikan Android; mungkin ada notifikasi yang terlewat.</string>
+    <string name="computers_health_put_away">Mengerti</string>
+    <string name="computers_health_started">Mulai %1$s</string>
+    <string name="computers_health_ended">berakhir %1$s</string>
+    <string name="computers_health_noticed">aplikasi berjalan lagi %1$s</string>
+    <string name="computers_health_by_system">Dihentikan Android</string>
+    <string name="computers_health_closed">Aplikasi ditutup atau dihentikan paksa</string>
+    <string name="computers_health_fault">Aplikasi gagal</string>
+    <string name="computers_health_updated">Aplikasi diperbarui</string>
+    <string name="computers_health_restarted">Ponsel dimulai ulang</string>
+    <string name="computers_health_unknown">Android tidak memberi alasan</string>
 </resources>

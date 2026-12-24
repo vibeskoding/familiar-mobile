@@ -1244,6 +1244,8 @@ the computer continues from my phone.
 Out of scope: continuing as a copy (rejected).
 - US-051.1 Given a saved session, when I send, then `claude --resume <id> --bg [--name=<n>] -- <message>` runs in its folder (the name only as US-051.3 allows). The chat
   shows "Resumed on <computer>" as a system note, and the session id is unchanged (I: id before and after).
+  Built differently (orchestrator, 2026-12-24): the session is resumed without the message, which is then typed into it like every other one. So there is
+  one way to send and nothing is sent twice, and the message does not appear in the process list of the computer.
 - US-051.2 Given its folder no longer exists, then the send is refused with "Folder no longer exists" and "Move to
   folder…" (US-099, M2; until then, the Terminal).
 - US-051.3 Given a session the CLI keeps a job record of (listed as a background job, or its job file on disk), then it is continued with **no flag**: any flag starts

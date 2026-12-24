@@ -31,7 +31,7 @@ data class ComputerDetailsUi(
 
 /** Shows the computers and leads one of them to its first connection (pattern: MVVM). */
 class ConnectionsModel(
-    private val computers: ComputersModel,
+    computers: ComputersModel,
     private val repository: ComputerRepository,
     private val connections: HostConnections,
     private val problems: Flow<Map<Long, ConnectError>>,
