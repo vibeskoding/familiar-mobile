@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_appearance">Display</string>
+    <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_about">Theme and density</string>
     <string name="settings_chat">Sessions</string>
     <string name="settings_chat_about">What Familiar does by itself in a conversation</string>

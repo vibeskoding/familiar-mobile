@@ -88,9 +88,9 @@ class SettingsScreenTest {
         compose.onNodeWithText("App lock").assertDoesNotExist()
         tap("Privacy and security")
         compose.onNodeWithText("App lock").assertIsDisplayed()
-        compose.onNodeWithText("Display").assertDoesNotExist()
+        compose.onNodeWithText("Appearance").assertDoesNotExist()
         systemBack()
-        compose.onNodeWithText("Display").assertIsDisplayed()
+        compose.onNodeWithText("Appearance").assertIsDisplayed()
         tap("About")
         assertEquals(listOf("about"), events)
     }
@@ -98,11 +98,11 @@ class SettingsScreenTest {
     @Test
     fun onAWideWindowTheCategoriesStayBesideTheOpenOne() {
         show(EXPANDED) { SettingsScreen(ui, actions) }
-        compose.onNodeWithText("Display").assertIsDisplayed()
+        compose.onNodeWithText("Appearance").assertIsDisplayed()
         compose.onNodeWithText("Dark").assertIsSelected()
         tap("Privacy and security")
         compose.onNodeWithText("App lock").assertIsDisplayed()
-        compose.onNodeWithText("Display").assertIsDisplayed()
+        compose.onNodeWithText("Appearance").assertIsDisplayed()
     }
 
     @Test
