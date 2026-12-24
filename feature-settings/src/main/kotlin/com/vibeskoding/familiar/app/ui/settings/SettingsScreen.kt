@@ -73,7 +73,7 @@ private fun BesideEachOther(
     ask: (Question) -> Unit,
 ) {
     Column {
-        AppBar(stringResource(R.string.settings_title), onBack = actions.back)
+        AppBar(stringResource(R.string.settings_title), onBack = actions.moves.back)
         Failure(ui.failure)
         Row {
             Categories(ui, open, onOpen, actions, Modifier.width(PaneTokens.sidebar.toComposeDp()))
@@ -92,7 +92,7 @@ private fun OneAtATime(
 ) {
     Column {
         val title = open?.let { textsOf(it.section).title } ?: R.string.settings_title
-        AppBar(stringResource(title), onBack = { if (open == null) actions.back() else onOpen(null) })
+        AppBar(stringResource(title), onBack = { if (open == null) actions.moves.back() else onOpen(null) })
         Failure(ui.failure)
         if (open == null) {
             Categories(ui, chosen = null, onOpen, actions, Modifier.fillMaxWidth())
@@ -121,7 +121,7 @@ private fun Categories(
         item(key = "about") {
             val help = stringResource(R.string.settings_about_help)
             val icon = ActionIcons.of(UiAction.Details)
-            ActionRow(RowTexts(stringResource(R.string.settings_about), help, icon), actions.about)
+            ActionRow(RowTexts(stringResource(R.string.settings_about), help, icon), actions.moves.about)
         }
     }
 }
@@ -137,6 +137,7 @@ private fun keyOf(row: SettingsRow): String = when (row) {
     is SettingsRow.Switch -> "switch ${row.item.name}"
     is SettingsRow.Choice -> "choice ${row.item.name}"
     is SettingsRow.Place -> "place ${row.item.name}"
+    is SettingsRow.Updates -> "updates"
     is SettingsRow.Clear -> "clear ${row.computer?.id}"
 }
 

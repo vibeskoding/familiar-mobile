@@ -22,7 +22,8 @@ internal class PhonePages(private val context: Context) {
         return AppVersion(info.versionName.orEmpty(), info.longVersionCode)
     }
 
-    private fun open(intent: Intent): Boolean = try {
+    /** Opens the page of [intent] over the app; false when the phone has none. */
+    fun open(intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (_: ActivityNotFoundException) {

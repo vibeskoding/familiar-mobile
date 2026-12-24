@@ -27,6 +27,7 @@ import com.vibeskoding.familiar.app.presentation.settings.SettingsRow
 import com.vibeskoding.familiar.app.presentation.settings.SettingsSection
 import com.vibeskoding.familiar.app.presentation.settings.SettingsUi
 import com.vibeskoding.familiar.app.presentation.settings.SwitchItem
+import com.vibeskoding.familiar.app.ui.update.UpdateActions
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -48,12 +49,11 @@ class SettingsScreenTest {
 
     private val events = mutableListOf<String>()
     private val actions = SettingsActions(
-        back = { events += "back" },
+        moves = SettingsMoves({ events += "back" }, { events += "open $it" }, { events += "about" }),
         switch = { item, on -> events += "$item $on" },
         choose = { item, choice -> events += "$item ${choice.key}" },
-        open = { events += "open $it" },
-        about = { events += "about" },
         clear = { events += "clear ${it?.label}" },
+        updates = UpdateActions({}, {}, {}, {}, {}),
     )
     private val desk = Computer(1, "Desk", SshAddress("desk.lan", 22, "user"))
     private val ui = SettingsUi(

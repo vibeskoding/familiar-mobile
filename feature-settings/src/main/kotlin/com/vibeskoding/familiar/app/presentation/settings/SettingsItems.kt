@@ -34,6 +34,7 @@ enum class SwitchItem(
     LockScreenDetails(SettingsSection.Notifications, Settings.lockScreenDetails),
     AppLock(SettingsSection.Security, Settings.appLock),
     ProtectScreens(SettingsSection.Security, Settings.blockScreenshots),
+    ProblemReports(SettingsSection.Security, Settings.problemReports),
     EnterSends(SettingsSection.Keyboard, Settings.enterSends),
     CheckForUpdates(SettingsSection.Updates, UpdateSettings.checkForUpdates),
     AnyNetwork(SettingsSection.Updates, UpdateSettings.useAnyNetwork, CheckForUpdates),

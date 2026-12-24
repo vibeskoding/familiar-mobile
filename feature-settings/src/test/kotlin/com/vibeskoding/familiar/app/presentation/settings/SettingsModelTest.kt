@@ -1,5 +1,7 @@
 package com.vibeskoding.familiar.app.presentation.settings
 
+import com.vibeskoding.familiar.app.presentation.about.AppVersion
+import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
@@ -14,6 +16,7 @@ import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.InMemorySettings
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,6 +25,7 @@ import kotlin.test.assertNull
 class SettingsModelTest {
     private val failed = Outcome.Failure(RepositoryError.Unavailable("test"))
     private val desk = Computer(1, "Desk", SshAddress("desk.lan", 22, "user"))
+    private val updates = UpdatesUi(AppVersion("1.0", 1), live = null)
     private val store = InMemorySettings()
     private val cleared = mutableListOf<Long?>()
     private var clearResult: Outcome<Unit, RepositoryError> = Outcome.Success(Unit)
@@ -29,7 +33,7 @@ class SettingsModelTest {
         (SwitchItem.entries.map { it.setting } + ChoiceItem.entries.map { it.setting }).toSet()
 
     private fun model(wired: Set<Setting<*>> = every, store: SettingsStore = this.store) =
-        SettingsModel(store, FakeComputers(desk), {
+        SettingsModel(store, FakeComputers(desk), flowOf(updates), {
             cleared += it
             clearResult
         }, wired)
@@ -46,6 +50,7 @@ class SettingsModelTest {
             listOf(
                 SettingsRow.Switch(SwitchItem.AppLock, on = true),
                 SettingsRow.Switch(SwitchItem.ProtectScreens, on = false),
+                SettingsRow.Switch(SwitchItem.ProblemReports, on = true),
                 SettingsRow.Choice(ChoiceItem.LockDelay, "5"),
                 SettingsRow.Place(PlaceItem.ApprovalHistory),
             ),
@@ -62,13 +67,14 @@ class SettingsModelTest {
                 SettingsSection.Notifications,
                 SettingsSection.Security,
                 SettingsSection.Keyboard,
+                SettingsSection.Updates,
                 SettingsSection.Storage,
             ),
             sections.map { it.section },
         )
         val shown = sections.flatMap { it.rows }.filter { it is SettingsRow.Switch || it is SettingsRow.Choice }
         assertEquals(listOf<SettingsRow>(SettingsRow.Switch(SwitchItem.EnterSends, on = true)), shown)
-        assertEquals(4, model(wired = emptySet()).ui.first().sections.size)
+        assertEquals(5, model(wired = emptySet()).ui.first().sections.size)
     }
 
     @Test
@@ -88,10 +94,13 @@ class SettingsModelTest {
     @Test
     fun aRowThatDependsOnAnotherShowsOnlyWhileThatIsOn() = runTest {
         val model = model()
-        assertEquals(3, model.rows(SettingsSection.Updates).size)
+        assertEquals(4, model.rows(SettingsSection.Updates).size)
         model.switch(SwitchItem.CheckForUpdates, false)
         assertEquals(
-            listOf(SettingsRow.Switch(SwitchItem.CheckForUpdates, false)),
+            listOf(
+                SettingsRow.Updates(updates, isCheckOn = false),
+                SettingsRow.Switch(SwitchItem.CheckForUpdates, false),
+            ),
             model.rows(SettingsSection.Updates),
         )
         model.switch(SwitchItem.AppLock, false)

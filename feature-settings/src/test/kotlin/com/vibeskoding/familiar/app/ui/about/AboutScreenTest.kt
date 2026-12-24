@@ -55,7 +55,7 @@ class AboutScreenTest {
         compose.onNodeWithText("Familiar 1.2.3 (build 45)", substring = true).assertIsDisplayed()
         reach("independent, unofficial app").assertIsDisplayed()
         reach("over SSH").assertIsDisplayed()
-        reach("does not look for updates").assertIsDisplayed()
+        reach("Updates off").assertIsDisplayed()
         reach("Nothing is sent to us").assertIsDisplayed()
     }
 

@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.presentation.settings
 
 import androidx.compose.runtime.Immutable
+import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.core.computer.Computer
 
 /** One row with its value. */
@@ -12,6 +13,9 @@ sealed interface SettingsRow {
     data class Choice(val item: ChoiceItem, val chosen: String) : SettingsRow
 
     data class Place(val item: PlaceItem) : SettingsRow
+
+    /** The version and its update; a check needs [isCheckOn]. */
+    data class Updates(val updates: UpdatesUi, val isCheckOn: Boolean) : SettingsRow
 
     /** Clears what the phone keeps of [computer], or of every computer when it is null (US-082). */
     data class Clear(val computer: Computer?) : SettingsRow

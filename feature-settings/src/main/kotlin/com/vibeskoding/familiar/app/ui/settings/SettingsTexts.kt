@@ -54,6 +54,9 @@ internal fun textsOf(item: SwitchItem): ItemTexts = when (item) {
 
     SwitchItem.ProtectScreens -> texts(R.string.settings_protect, R.string.settings_protect_help, UiAction.Security)
 
+    SwitchItem.ProblemReports ->
+        texts(R.string.settings_problems, R.string.settings_problems_help, UiAction.Diagnostics)
+
     SwitchItem.EnterSends -> texts(R.string.settings_enter, R.string.settings_enter_help, UiAction.Keyboard)
 
     SwitchItem.CheckForUpdates -> texts(R.string.settings_check, R.string.settings_check_help, UiAction.Updates)

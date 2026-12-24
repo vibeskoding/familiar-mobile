@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.presentation.settings
 
+import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.map
 class SettingsModel(
     private val store: SettingsStore,
     computers: ComputerRepository,
+    updates: Flow<UpdatesUi>,
     private val clearCache: suspend (computerId: Long?) -> Outcome<Unit, RepositoryError>,
     wired: Set<Setting<*>>,
 ) {
@@ -31,8 +33,8 @@ class SettingsModel(
         listOf(SwitchItem.entries, ChoiceItem.entries).flatten().filter { it.setting in wired }
 
     val ui: Flow<SettingsUi> =
-        combine(values(), computers.computers(), failure) { rows, known, failed ->
-            SettingsUi(sectionsOf(rows, known.getOrNull().orEmpty()), failed)
+        combine(values(), computers.computers(), updates, failure) { rows, known, update, failed ->
+            SettingsUi(sectionsOf(rows, known.getOrNull().orEmpty(), update), failed)
         }
 
     suspend fun switch(item: SwitchItem, on: Boolean) = report(store.set(item.setting, on), SettingsFailure.NotSaved)
@@ -63,20 +65,31 @@ class SettingsModel(
     private fun sectionsOf(
         values: List<Pair<PreferenceItem, SettingsRow>>,
         computers: List<Computer>,
+        updates: UpdatesUi,
     ): List<SectionUi> {
         val off = values.map { it.second }.filterIsInstance<SettingsRow.Switch>().filterNot { it.on }.map { it.item }
         val shown = values.filter { (item, _) -> off.none { it == item.parent } }
         return SettingsSection.entries.map { section ->
             val rows = shown.filter { (item, _) -> item.section == section }.map { it.second }
-            SectionUi(section, rows + placesOf(section) + clearsOf(section, computers))
+            val own = when (section) {
+                SettingsSection.Storage -> (listOf(null) + computers).map(SettingsRow::Clear)
+
+                SettingsSection.Updates -> listOf(SettingsRow.Updates(updates, SwitchItem.CheckForUpdates !in off))
+
+                SettingsSection.Appearance,
+                SettingsSection.Chat,
+                SettingsSection.Background,
+                SettingsSection.Notifications,
+                SettingsSection.Security,
+                SettingsSection.Keyboard,
+                -> emptyList()
+            }
+            SectionUi(section, own + rows + placesOf(section))
         }.filter { it.rows.isNotEmpty() }
     }
 
     private fun placesOf(section: SettingsSection) =
         PlaceItem.entries.filter { it.section == section }.map(SettingsRow::Place)
-
-    private fun clearsOf(section: SettingsSection, computers: List<Computer>): List<SettingsRow> =
-        if (section == SettingsSection.Storage) (listOf(null) + computers).map(SettingsRow::Clear) else emptyList()
 }
 
 /** The choice that the app uses for the stored [text], which may be damaged. */
