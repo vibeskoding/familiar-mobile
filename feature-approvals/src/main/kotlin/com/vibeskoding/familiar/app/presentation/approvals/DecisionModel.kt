@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.presentation.approvals
 
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.isOpen
+import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.report.ProblemState
 import com.vibeskoding.familiar.core.report.ReportAction
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.update
 class DecisionModel(private val desk: DecisionCards, private val record: ProblemRecorder) {
     private val problems = MutableStateFlow<Map<String, CardProblem>>(emptyMap())
 
+    /** The closed cards that a popup has shown already. */
+    private val seen = MutableStateFlow<Set<String>>(emptySet())
+
     /** Only the cards that still wait for an answer (DEC-194), oldest first. */
     fun session(session: SessionRef): Flow<SessionDecisions> =
         combine(desk.cards(), problems, desk.terminalOnly()) { cards, problems, terminalOnly ->
@@ -31,8 +35,24 @@ class DecisionModel(private val desk: DecisionCards, private val record: Problem
         cards.find { it.request.decision.id == id }?.withProblem(problems)
     }.distinctUntilChanged()
 
+    /** What became of the requests of [session], for the popup of its Approvals button. O(n log n) for n cards. */
+    fun outcomes(session: SessionRef): Flow<OutcomesUi> =
+        combine(desk.cards(), desk.modes(), desk.terminalOnly(), seen) { cards, modes, terminalOnly, seen ->
+            val own = cards.filter { it.request.decision.session == session }
+            val closed = own.filterNot { it.state.isOpen }.sortedByDescending { it.closedAtMillis }
+            OutcomesUi(
+                closed = closed.map { it.withProblem(emptyMap()) },
+                unseen = closed.count { it.request.decision.id !in seen },
+                isBypass = modes[session] == SessionMode.Bypass.key,
+                isWaiting = session in terminalOnly || own.any { it.state.isOpen },
+            )
+        }.distinctUntilChanged()
+
+    /** The popup showed [shown]. The ids are a few dozen for each computer and end with the process. */
+    fun markSeen(shown: List<CardUi>) = seen.update { old -> old + shown.map { it.request.decision.id } }
+
     private fun ApprovalCard.withProblem(all: Map<String, CardProblem>) =
-        CardUi(request, state, all[request.decision.id])
+        CardUi(request, state, all[request.decision.id], closedAtMillis)
 
     /** Sends [answer]; the system prompt shows [reason]. The caller's scope ends the prompt with the screen. */
     suspend fun answer(id: String, answer: PersonAnswer, reason: String) {

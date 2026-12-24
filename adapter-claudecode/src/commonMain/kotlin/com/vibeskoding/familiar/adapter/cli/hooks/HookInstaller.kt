@@ -39,25 +39,28 @@ internal class PreparedInstall(
     val place: HookPlace get() = facts.place
 }
 
+/** The keys of this phone as an install needs them: the ones it signs with now, and the ones it gave up. */
+internal class PhoneKeys(val signer: PhoneSigner, val retired: Set<String>)
+
 /** One look at the computer and the steps of an install (TE-28). A step that fails leaves the settings file alone. */
 internal class HookInstaller(private val sha256: Sha256, private val bundle: ByteArray) {
     val bundleSha: String = sha256.hex(bundle)
 
     /** Works out an install with the host id that [ids] allows. It writes nothing. */
-    suspend fun prepare(link: HostLink, ids: HostIds, own: PhoneSigner): Outcome<PreparedInstall, InstallError> =
+    suspend fun prepare(link: HostLink, ids: HostIds, own: PhoneKeys): Outcome<PreparedInstall, InstallError> =
         script(link, HookScripts.PROBE).flatMap(HostFacts::of).flatMap { preparedFor(link, it, ids, own) }
 
     private suspend fun preparedFor(
         link: HostLink,
         facts: HostFacts,
         ids: HostIds,
-        own: PhoneSigner,
+        own: PhoneKeys,
     ): Outcome<PreparedInstall, InstallError> {
         val old = link.files.text(facts.place.manifest).getOrNull()?.let(HostManifest::parse)
         val hostId = ids.choose(old?.hostId)
         val entries = HookEntries(facts.place, hostId, facts.userHome)
         val others = link.files.text(facts.place.signers).getOrNull().orEmpty()
-        val foreign = SignerFile(SignerFile.parse(others).lines - own.lines.toSet())
+        val foreign = SignerFile(SignerFile.parse(others).lines - own.signer.lines.toSet()).without(own.retired)
         return settingsNow(link, facts.place).flatMap { settings ->
             val replaced = settings.text?.let { SettingsText.ours(it, entries::isOurs) }.orEmpty()
             withoutOld(settings, old, entries).flatMap { SettingsText.merged(it, entries.all) }.map { merged ->

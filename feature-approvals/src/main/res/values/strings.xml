@@ -48,10 +48,24 @@
     <string name="approvals_state_answered">Answered by you</string>
     <string name="approvals_state_computer">Answered on the computer</string>
     <string name="approvals_state_elsewhere">Answered on another device</string>
-    <string name="approvals_state_expired">Closed before an answer was confirmed. If the session still asks, answer in Terminal.</string>
-    <string name="approvals_expired_no_answer">No answer in time. If the session still asks, answer in Terminal.</string>
+    <string name="approvals_state_expired">Closed before an answer was confirmed. If the session still asks, answer it in the Terminal.</string>
+    <plurals name="approvals_expired_no_answer">
+        <item quantity="one">No answer within %1$d minute. If the session still asks, answer it in the Terminal.</item>
+        <item quantity="other">No answer within %1$d minutes. If the session still asks, answer it in the Terminal.</item>
+    </plurals>
     <string name="approvals_expired_turn">The turn stopped before an answer.</string>
     <string name="approvals_expired_refused">The request changed or closed, so your answer was not sent.</string>
+    <string name="approvals_outcome_expired">Expired</string>
+    <string name="approvals_outcome_line">%1$s · %2$s</string>
+
+    <!-- The Approvals popup of a session -->
+    <string name="approvals_popup_title">Approvals</string>
+    <string name="approvals_popup_button_count">Approvals · %1$d</string>
+    <string name="approvals_popup_waiting">A request waits for your answer.</string>
+    <string name="approvals_popup_bypass">Bypass mode: rarely asks</string>
+    <string name="approvals_popup_bypass_detail">The agent rarely asks in this mode, but a request can still appear here.</string>
+    <string name="approvals_popup_details">Show details</string>
+    <string name="approvals_popup_question">Question</string>
     <string name="approvals_gone_title">This request no longer exists</string>
     <string name="approvals_gone_body">It may have been answered on your computer.</string>
     <string name="approvals_open_terminal">Open Terminal</string>
@@ -192,4 +206,11 @@
         <item quantity="one">%1$d hidden or lookalike character is shown as a \\u code.</item>
         <item quantity="other">%1$d hidden or lookalike characters are shown as \\u codes.</item>
     </plurals>
+    <string name="approvals_setup_new_key">Make a new approval key</string>
+    <string name="approvals_setup_new_key_body">This phone replaces its approval key. You confirm it with your fingerprint, face or screen lock, then agree to set up this computer again. Cards of every other computer stay off until you set it up again there, too.</string>
+    <string name="approvals_setup_again">Set up again</string>
+    <string name="approvals_setup_continue">Continue</string>
+    <string name="approvals_setup_cli_old">Update the command on this computer</string>
+    <string name="approvals_setup_cli_old_body">It is older than this app supports, so approval cards are off for this computer. Answer in Terminal, update the command there, then run the check of the computer again.</string>
+    <string name="approvals_setup_notice_cli">Cards off: update the command on the computer.</string>
 </resources>

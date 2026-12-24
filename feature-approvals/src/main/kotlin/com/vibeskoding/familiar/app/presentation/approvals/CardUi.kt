@@ -24,9 +24,29 @@ enum class CardProblem {
     AlreadyAnswered,
 }
 
-/** One request, where it stands and why its last answer was not sent. */
+/** One request, where it stands and why its last answer was not sent; [closedAtMillis] once it takes none. */
 @Immutable
-data class CardUi(val request: ApprovalRequest, val state: CardState, val problem: CardProblem? = null)
+data class CardUi(
+    val request: ApprovalRequest,
+    val state: CardState,
+    val problem: CardProblem? = null,
+    val closedAtMillis: Long? = null,
+)
+
+/**
+ * What the Approvals popup of a session holds (DEC-194): the [closed] requests, newest first, of which [unseen] were
+ * not shown yet; whether the session rarely asks in its mode, and whether a request waits now.
+ */
+@Immutable
+data class OutcomesUi(
+    val closed: List<CardUi> = emptyList(),
+    val unseen: Int = 0,
+    val isBypass: Boolean = false,
+    val isWaiting: Boolean = false,
+) {
+    /** The button of the popup is there only while the popup holds something. */
+    val isHeld: Boolean get() = closed.isNotEmpty() || isBypass
+}
 
 /** What stands above the message box of a session. */
 @Immutable

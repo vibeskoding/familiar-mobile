@@ -31,6 +31,12 @@ public class HookRecords(private val phoneState: PhoneState) {
 
     internal suspend fun decline(computerId: Long) = write(declinedKey(computerId) to "yes")
 
+    /** Remembers a public key that this phone gave up, in the form of a signers line, so that it never stays. */
+    internal suspend fun retire(publicKey: String) = write("$RETIRED$publicKey" to "yes")
+
+    internal suspend fun retired(): Set<String> =
+        stored().keys.filter { it.startsWith(RETIRED) }.map { it.removePrefix(RETIRED) }.toSet()
+
     private suspend fun stored(): Map<String, String> = phoneState.entries(NAMESPACE).first().getOrNull().orEmpty()
 
     private suspend fun write(vararg changes: Pair<String, String?>) {
@@ -40,6 +46,7 @@ public class HookRecords(private val phoneState: PhoneState) {
     private companion object {
         const val NAMESPACE = "approvals"
         const val RECORD = "hook:"
+        const val RETIRED = "retired:"
 
         fun recordKey(computerId: Long) = "$RECORD$computerId"
 

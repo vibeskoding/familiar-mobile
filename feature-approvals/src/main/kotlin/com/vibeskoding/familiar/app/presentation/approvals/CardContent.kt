@@ -32,8 +32,8 @@ enum class PieceKind {
 
 /**
  * A part of the input that a lazy list draws on its own. [text] hides nothing: see [cardText]. [hidden] is how many
- * characters of the source it, or the pieces that follow it from the same source, show as codes. [copy] is the code of a
- * block of a plan exactly as written, on the first piece of that block.
+ * characters of its source are shown as codes, on the first piece of that source. [copy] is the code of a block of a
+ * plan exactly as written, also on its first piece.
  */
 data class InputPiece(val kind: PieceKind, val text: String, val hidden: Int = 0, val copy: String? = null)
 
@@ -59,6 +59,17 @@ fun inputPieces(request: ApprovalRequest): List<InputPiece> {
         is RequestContent.NewContent, is RequestContent.Questions, is RequestContent.Tool -> emptyList()
     }
     return special + request.fields.filterNot { it.name in content.completeFields }.flatMap(::fieldPieces)
+}
+
+/** The whole input of a request that is over, where no form stands for the questions any more. */
+fun wholeInput(request: ApprovalRequest): List<InputPiece> = when (request.content) {
+    is RequestContent.Questions -> request.fields.flatMap(::fieldPieces)
+
+    is RequestContent.Edit,
+    is RequestContent.NewContent,
+    is RequestContent.Plan,
+    is RequestContent.Tool,
+    -> inputPieces(request)
 }
 
 private fun editPieces(edit: TextEdit): List<InputPiece> =

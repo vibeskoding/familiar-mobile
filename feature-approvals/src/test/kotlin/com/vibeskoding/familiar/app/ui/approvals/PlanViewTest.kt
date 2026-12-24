@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.ui.approvals
 
 import android.Manifest
 import android.app.Application
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -27,6 +28,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** A plan is drawn as Markdown that hides and runs nothing (US-037.7). */
 @RunWith(AndroidJUnit4::class)
@@ -51,7 +53,7 @@ class PlanViewTest {
         val request = assertNotNull(RequestReader(JvmSha256).read(ticket, text.encodeToByteArray()))
         compose.setContent {
             FamiliarTheme {
-                val actions = CardActions(onAnswer = { answers += it }, onOpenTerminal = {})
+                val actions = CardActions(onAnswer = { answers += it }, onOpenTerminal = {}, onOpenCards = {})
                 RequestCard(CardUi(request, CardState.Pending), actions)
             }
         }
@@ -102,6 +104,11 @@ class PlanViewTest {
         show("""```\nrm x\u200B\n\ncd /\n```""")
         compose.onNodeWithContentDescription("Copy block").performClick()
         assertEquals("rm x\u200B\n\ncd /", copied())
+        // A command can hold a secret: the clip says so, and the system shows no preview of it.
+        val clipboard = ApplicationProvider.getApplicationContext<Application>()
+            .getSystemService(ClipboardManager::class.java)
+        val extras = assertNotNull(clipboard.primaryClipDescription?.extras)
+        assertTrue(extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
         assertEquals(emptyList(), answers)
     }
 

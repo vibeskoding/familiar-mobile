@@ -103,7 +103,7 @@ open class ApprovalScreensTest {
     @Test
     fun aRequestWithoutACardPointsToTheTerminal() {
         var shown by mutableStateOf(SessionDecisions())
-        compose.setContent { FamiliarTheme { SessionCards(shown, { _, _ -> }, { done += "terminal" }) } }
+        compose.setContent { FamiliarTheme { SessionCards(shown, { _, _ -> }, CardWays({ done += "terminal" }, {})) } }
         compose.onNodeWithText("Open Terminal").assertDoesNotExist()
         shown = SessionDecisions(terminalOnly = true)
         compose.onNodeWithText("Open Terminal").performClick()
@@ -112,7 +112,7 @@ open class ApprovalScreensTest {
 
     @Test
     fun aRequestThatIsGoneSaysSo() {
-        compose.setContent { FamiliarTheme { DecisionScreen(null, { _, _ -> }, {}, { done += "back" }) } }
+        compose.setContent { FamiliarTheme { DecisionScreen(null, { _, _ -> }, CardWays({}, {}), { done += "back" }) } }
         compose.onNodeWithText("This request no longer exists").assertIsDisplayed()
         compose.onNodeWithText("It may have been answered on your computer.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()

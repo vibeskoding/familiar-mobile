@@ -27,9 +27,6 @@ import com.vibeskoding.familiar.app.presentation.approvals.CardProblem
 import com.vibeskoding.familiar.app.presentation.approvals.QuestionChoice
 import com.vibeskoding.familiar.app.presentation.approvals.answersOf
 import com.vibeskoding.familiar.core.approval.AgentQuestion
-import com.vibeskoding.familiar.core.approval.CardDecision
-import com.vibeskoding.familiar.core.approval.CardState
-import com.vibeskoding.familiar.core.approval.ExpiryReason
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.ProposedRule
 import com.vibeskoding.familiar.core.approval.RuleDestination
@@ -167,26 +164,6 @@ private fun OwnAnswer(id: String, onChange: (String) -> Unit) {
     }
 }
 
-/** What became of a closed card, or null while it is open. */
-@Composable
-internal fun closedText(state: CardState): String? = when (state) {
-    CardState.Pending, CardState.Failed, is CardState.Sending -> null
-
-    is CardState.AnsweredHere -> stringResource(
-        when (state.decision) {
-            CardDecision.Allowed -> R.string.approvals_state_allowed
-            CardDecision.Denied -> R.string.approvals_state_denied
-            CardDecision.Answered -> R.string.approvals_state_answered
-        },
-    )
-
-    CardState.AnsweredOnComputer -> stringResource(R.string.approvals_state_computer)
-
-    CardState.AnsweredElsewhere -> stringResource(R.string.approvals_state_elsewhere)
-
-    is CardState.Expired -> stringResource(wordOf(state.why))
-}
-
 /** Why an answer was not sent, and what to do now. */
 internal fun textOf(problem: CardProblem): Int = when (problem) {
     CardProblem.AlreadyAnswered -> R.string.approvals_error_not_open
@@ -198,11 +175,4 @@ internal fun textOf(problem: CardProblem): Int = when (problem) {
     CardProblem.NotConfirmed -> R.string.approvals_error_cancelled
     CardProblem.NotSent -> R.string.approvals_error_host
     CardProblem.TooLong -> R.string.approvals_error_too_long
-}
-
-private fun wordOf(why: ExpiryReason): Int = when (why) {
-    ExpiryReason.NoAnswer -> R.string.approvals_expired_no_answer
-    ExpiryReason.TurnEnded -> R.string.approvals_expired_turn
-    ExpiryReason.Refused -> R.string.approvals_expired_refused
-    ExpiryReason.Unknown -> R.string.approvals_state_expired
 }

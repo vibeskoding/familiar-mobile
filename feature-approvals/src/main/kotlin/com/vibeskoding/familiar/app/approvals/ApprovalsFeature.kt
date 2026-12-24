@@ -24,14 +24,20 @@ import com.vibeskoding.familiar.app.presentation.approvals.DecisionModel
 import com.vibeskoding.familiar.app.presentation.approvals.HistoryModel
 import com.vibeskoding.familiar.app.presentation.approvals.LockModel
 import com.vibeskoding.familiar.app.presentation.approvals.LockUi
+import com.vibeskoding.familiar.app.presentation.approvals.OutcomesUi
 import com.vibeskoding.familiar.app.presentation.approvals.SessionDecisions
+import com.vibeskoding.familiar.app.ui.approvals.ApprovalsButton
+import com.vibeskoding.familiar.app.ui.approvals.CardWays
 import com.vibeskoding.familiar.app.ui.approvals.CardsNotice
 import com.vibeskoding.familiar.app.ui.approvals.CardsSetupScreen
 import com.vibeskoding.familiar.app.ui.approvals.ConsentActions
 import com.vibeskoding.familiar.app.ui.approvals.DecisionScreen
 import com.vibeskoding.familiar.app.ui.approvals.HistoryActions
 import com.vibeskoding.familiar.app.ui.approvals.HistoryScreen
+import com.vibeskoding.familiar.app.ui.approvals.InstalledActions
 import com.vibeskoding.familiar.app.ui.approvals.LockPage
+import com.vibeskoding.familiar.app.ui.approvals.NewKeyActions
+import com.vibeskoding.familiar.app.ui.approvals.OutcomeActions
 import com.vibeskoding.familiar.app.ui.approvals.RemovalActions
 import com.vibeskoding.familiar.app.ui.approvals.SessionCards
 import com.vibeskoding.familiar.app.ui.approvals.SetupActions
@@ -91,10 +97,11 @@ private fun rememberAnswer(model: DecisionModel): (CardUi, PersonAnswer) -> Unit
 }
 
 @Composable
-private fun SetupPane(model: CardsSetupModel, computerId: Long, navigator: Navigator, modifier: Modifier) {
+internal fun SetupPane(model: CardsSetupModel, computerId: Long, navigator: Navigator, modifier: Modifier) {
+    val reason = stringResource(R.string.approvals_setup_new_key)
     val ui by remember(model, computerId) { model.page(computerId) }.collectAsStateWithLifecycle(null)
     LaunchedEffect(model, computerId) { model.look(computerId) }
-    val actions = remember(model, computerId, navigator) {
+    val actions = remember(model, computerId, navigator, reason) {
         SetupActions(
             onBack = navigator::back,
             onLook = { model.look(computerId) },
@@ -105,16 +112,33 @@ private fun SetupPane(model: CardsSetupModel, computerId: Long, navigator: Navig
                 onDecline = { model.decline(computerId) },
                 onClose = { model.close(computerId) },
             ),
-            removal = RemovalActions(
-                onAsk = { model.removal.ask(computerId) },
-                onRemove = { model.removal.remove(computerId) },
-                onRestore = { model.removal.restore(computerId) },
-                onClose = { model.close(computerId) },
-                timeOf = ::localTime,
+            installed = InstalledActions(
+                removal = RemovalActions(
+                    onAsk = { model.removal.ask(computerId) },
+                    onRemove = { model.removal.remove(computerId) },
+                    onRestore = { model.removal.restore(computerId) },
+                    onClose = { model.close(computerId) },
+                    timeOf = ::localTime,
+                ),
+                newKey = NewKeyActions(
+                    onAsk = { model.askNewKey(computerId) },
+                    onRenew = { model.renewKey(computerId, reason) },
+                    onClose = { model.close(computerId) },
+                ),
             ),
         )
     }
     ui?.let { CardsSetupScreen(it, actions, modifier) }
+}
+
+/** The Approvals button of a session with its popup; nothing while the popup would be empty. */
+@Composable
+internal fun SessionOutcomesSlot(model: DecisionModel, session: SessionRef, navigator: Navigator, modifier: Modifier) {
+    val ui by remember(model, session) { model.outcomes(session) }.collectAsStateWithLifecycle(OutcomesUi())
+    val actions = remember(model, navigator) {
+        OutcomeActions(model::markSeen, onDetails = { navigator.open(Destination.Decision(it.request.decision.id)) })
+    }
+    ApprovalsButton(ui, actions, modifier)
 }
 
 /** The open requests of a session, or why none can come. */
@@ -131,7 +155,11 @@ internal fun SessionDecisionsSlot(
         .collectAsStateWithLifecycle(CardsUi.NotChecked)
     LaunchedEffect(setup, session.computerId) { setup.lookOnce(session.computerId) }
     Column(modifier) {
-        SessionCards(shown, rememberAnswer(model), { navigator.open(Destination.Terminal(session)) })
+        val ways = CardWays(
+            onOpenTerminal = { navigator.open(Destination.Terminal(session)) },
+            onOpenCards = { navigator.open(Destination.ComputerCards(session.computerId)) },
+        )
+        SessionCards(shown, rememberAnswer(model), ways)
         if (shown.cards.isEmpty()) {
             CardsNotice(cards, { navigator.open(Destination.ComputerCards(session.computerId)) })
         }
@@ -141,8 +169,13 @@ internal fun SessionDecisionsSlot(
 @Composable
 private fun DecisionPane(model: DecisionModel, id: String, navigator: Navigator, modifier: Modifier) {
     val shown by remember(model, id) { model.card(id) }.collectAsStateWithLifecycle(null)
-    val openTerminal = { shown?.let { navigator.open(Destination.Terminal(it.request.decision.session)) } ?: Unit }
-    DecisionScreen(shown, rememberAnswer(model), openTerminal, navigator::back, modifier)
+    val ways = CardWays(
+        onOpenTerminal = { shown?.let { navigator.open(Destination.Terminal(it.request.decision.session)) } },
+        onOpenCards = {
+            shown?.let { navigator.open(Destination.ComputerCards(it.request.decision.session.computerId)) }
+        },
+    )
+    DecisionScreen(shown, rememberAnswer(model), ways, navigator::back, modifier)
 }
 
 @Composable

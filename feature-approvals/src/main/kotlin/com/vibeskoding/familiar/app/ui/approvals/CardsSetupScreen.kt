@@ -23,6 +23,8 @@ import com.vibeskoding.familiar.ui.system.component.Banner
 import com.vibeskoding.familiar.ui.system.component.BannerTone
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.CodeBlock
+import com.vibeskoding.familiar.ui.system.component.ConfirmDialog
+import com.vibeskoding.familiar.ui.system.component.ConfirmTexts
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.TextRole
@@ -37,13 +39,33 @@ internal fun CardsSetupScreen(ui: CardsPageUi, actions: SetupActions, modifier: 
     SecureSurface {
         when (val step = ui.step) {
             is SetupStep.Overview -> Overview(ui.cards, step, actions, modifier)
+
+            SetupStep.AskingNewKey -> {
+                Overview(ui.cards, SetupStep.Overview(), actions, modifier)
+                NewKeyQuestion(actions.installed.newKey)
+            }
+
             is SetupStep.Asking -> ConsentPage(step.consent, actions.consent, modifier)
-            is SetupStep.AskingRemoval -> RemovalPage(step.backup, actions.removal, modifier)
+
+            is SetupStep.AskingRemoval -> RemovalPage(step.backup, actions.installed.removal, modifier)
+
             SetupStep.Reading -> Working(R.string.approvals_setup_reading, actions, modifier)
+
             SetupStep.Installing -> Working(R.string.approvals_setup_installing, actions, modifier)
+
             SetupStep.Removing -> Working(R.string.approvals_setup_removing, actions, modifier)
         }
     }
+}
+
+@Composable
+private fun NewKeyQuestion(actions: NewKeyActions) {
+    val name = stringResource(R.string.approvals_setup_new_key)
+    ConfirmDialog(
+        texts = ConfirmTexts(name, stringResource(R.string.approvals_setup_new_key_body), name),
+        onConfirm = actions.onRenew,
+        onCancel = actions.onClose,
+    )
 }
 
 @Composable
@@ -97,14 +119,18 @@ private fun OverviewActions(cards: CardsUi, actions: SetupActions) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp(), Alignment.End),
     ) {
-        if (isInstalled(cards)) Quiet(R.string.approvals_setup_remove, actions.removal.onAsk)
+        if (isInstalled(cards)) {
+            Quiet(R.string.approvals_setup_remove, actions.installed.removal.onAsk)
+            // For a key that stopped working, after a change of the fingerprints for example.
+            if (cards !is CardsUi.CliTooOld) Quiet(R.string.approvals_setup_new_key, actions.installed.newKey.onAsk)
+        }
         when (cards) {
             CardsUi.NotChecked -> Main(R.string.approvals_history_retry, actions.onLook)
             is CardsUi.Off -> Main(R.string.approvals_setup_start, actions.onPrepare)
             CardsUi.Outdated -> Main(R.string.approvals_setup_update, actions.onPrepare)
             CardsUi.Changed -> Main(R.string.approvals_setup_reinstall, actions.onPrepare)
             is CardsUi.NewPhones -> NewPhoneActions(cards.phones, actions)
-            CardsUi.On, CardsUi.AppTooOld -> Unit
+            CardsUi.On, CardsUi.AppTooOld, is CardsUi.CliTooOld -> Unit
         }
     }
 }

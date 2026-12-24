@@ -14,6 +14,7 @@ import com.vibeskoding.familiar.host.approval.PlannedUse
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.security.AnswerKey
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
@@ -33,6 +34,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Consent, install, drift and removal (TE-27, TE-28, TE-161) with the real scripts in a scratch home. */
@@ -275,6 +277,21 @@ class HookPackagesTest {
     }
 
     @Test
+    fun aCommandBelowTheFloorTurnsTheCardsOffUntilItIsUpdated() = runBlocking {
+        phone.isCliSupported.value = false
+        assertNull(phone.packages.check(ID).errorOrNull())
+        assertEquals(CardsState.CliTooOld(installed = false), phone.packages.state(ID).first())
+        phone.isCliSupported.value = true
+        phone.installed()
+        phone.isCliSupported.value = false
+        phone.look()
+        assertEquals(CardsState.CliTooOld(installed = true), phone.packages.state(ID).first())
+        phone.isCliSupported.value = true
+        phone.look()
+        assertEquals(CardsState.Watching, phone.packages.state(ID).first())
+    }
+
+    @Test
     fun aPhoneThatLostItsKeyIsNotPairedAnyMoreUntilItInstallsAgain() = runBlocking {
         phone.installed()
         phone.keys.renewApproveKey()
@@ -408,6 +425,8 @@ internal class Phone(
     val state: InMemoryPhoneState = InMemoryPhoneState(),
     val keys: SoftwareKeys = SoftwareKeys(),
 ) {
+    /** What the last check-up said about the version of the command there. */
+    val isCliSupported = MutableStateFlow(true)
     val connections = FakeConnections(mutableMapOf(ID to computer))
     val records = HookRecords(state)
     val packages = HostHookPackages(
@@ -420,6 +439,7 @@ internal class Phone(
             name = name,
             newId = { "${UUID.randomUUID()}" },
         ),
+        supported = { isCliSupported },
     )
 
     /** One look at the computer, as the desk does every 15 s. */

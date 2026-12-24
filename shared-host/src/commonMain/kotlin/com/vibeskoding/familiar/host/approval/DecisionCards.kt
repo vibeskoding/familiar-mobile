@@ -9,8 +9,8 @@ import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.security.KeyError
 import kotlinx.coroutines.flow.Flow
 
-/** One request and where it stands. */
-public data class ApprovalCard(val request: ApprovalRequest, val state: CardState)
+/** One request and where it stands; [closedAtMillis] is when it stopped taking an answer. */
+public data class ApprovalCard(val request: ApprovalRequest, val state: CardState, val closedAtMillis: Long? = null)
 
 /** Why an answer was not sent. The computer's own dialog stays open in every case. */
 public sealed interface AnswerError {

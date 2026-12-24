@@ -36,6 +36,7 @@ import com.vibeskoding.familiar.app.presentation.approvals.inputPieces
 import com.vibeskoding.familiar.core.approval.ApprovalRequest
 import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.core.approval.CardState
+import com.vibeskoding.familiar.core.approval.ExpiryReason
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.TapGuard
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -57,6 +58,7 @@ open class RequestCardTest {
     val compose = createComposeRule()
 
     private val answers = mutableListOf<PersonAnswer>()
+    private var repairs = 0
     private var state by mutableStateOf<CardState>(CardState.Pending)
 
     /** The manifest asks for it and every phone grants it at install; the test's application starts without it. */
@@ -78,7 +80,11 @@ open class RequestCardTest {
         shown = request
         compose.setContent {
             FamiliarTheme {
-                val actions = CardActions(onAnswer = { answers += it }, onOpenTerminal = {})
+                val actions = CardActions(
+                    onAnswer = { answers += it },
+                    onOpenTerminal = {},
+                    onOpenCards = { repairs++ },
+                )
                 shown?.let { RequestCard(CardUi(it, state, problem), actions, now = { compose.mainClock.currentTime }) }
             }
         }
@@ -302,9 +308,37 @@ open class RequestCardTest {
         compose.onNodeWithText("Allow once").assertIsNotEnabled()
         compose.onNodeWithText("Deny").assertIsNotEnabled()
         compose.onNodeWithText("Sending your answer…").assertExists()
+    }
+
+    @Test
+    fun aClosedRequestSaysWhatBecameOfItAndHasNoControlThatLooksLikeAnAnswer() {
+        card()
         state = CardState.AnsweredOnComputer
+        compose.waitForIdle()
         compose.onNodeWithText("Answered on the computer").assertExists()
-        compose.onNodeWithText("Deny").assertIsNotEnabled()
+        compose.onNodeWithText("Deny").assertDoesNotExist()
+        compose.onNodeWithText("Allow once").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More actions").assertDoesNotExist()
+        compose.onNodeWithText("Run: npm test").assertExists()
+    }
+
+    @Test
+    fun anExpiredRequestSaysOnlyTheCauseThatTheAppSaw() {
+        card()
+        val causes = mapOf(
+            ExpiryReason.NoAnswer to
+                "No answer within 10 minutes. If the session still asks, answer it in the Terminal.",
+            ExpiryReason.TurnEnded to "The turn stopped before an answer.",
+            ExpiryReason.Refused to "The request changed or closed, so your answer was not sent.",
+            ExpiryReason.Unknown to
+                "Closed before an answer was confirmed. If the session still asks, answer it in the Terminal.",
+        )
+        causes.forEach { (why, text) ->
+            state = CardState.Expired(why)
+            compose.waitForIdle()
+            compose.onNodeWithText("Expired").assertExists()
+            compose.onNodeWithText(text).assertExists()
+        }
     }
 
     @Test
@@ -319,6 +353,20 @@ open class RequestCardTest {
             problem = error
             compose.onNodeWithText(text).assertExists()
         }
+    }
+
+    @Test
+    fun aLostKeyOrChangedFilesLeadToThePageThatRepairsThem() {
+        card()
+        compose.onNodeWithText("Set up again").assertDoesNotExist()
+        listOf(CardProblem.KeyLost, CardProblem.CardsOff).forEach { error ->
+            problem = error
+            compose.onNodeWithText("Set up again").performClick()
+        }
+        assertEquals(2, repairs)
+        problem = CardProblem.NotSent
+        compose.onNodeWithText("Set up again").assertDoesNotExist()
+        assertEquals(emptyList(), answers)
     }
 
     private companion object {

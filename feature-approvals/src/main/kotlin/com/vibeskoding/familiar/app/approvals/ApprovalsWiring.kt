@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.approvals
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.vibeskoding.familiar.adapter.cli.CliConversationReader
 import com.vibeskoding.familiar.adapter.cli.hooks.DeskTools
 import com.vibeskoding.familiar.adapter.cli.hooks.HOOK_FILE
@@ -15,17 +16,22 @@ import com.vibeskoding.familiar.app.adapter.approvals.KeystoreApprovalKeys
 import com.vibeskoding.familiar.app.adapter.approvals.PersonPrompt
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.feature.SessionSlot
 import com.vibeskoding.familiar.app.presentation.approvals.CardsSetupModel
 import com.vibeskoding.familiar.app.presentation.approvals.DecisionModel
 import com.vibeskoding.familiar.app.presentation.approvals.LockModel
+import com.vibeskoding.familiar.app.presentation.approvals.SetupTools
+import com.vibeskoding.familiar.core.computer.VersionVerdict
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.approval.DecisionCards
 import com.vibeskoding.familiar.host.approval.HookPackages
+import com.vibeskoding.familiar.host.computer.CliProfiles
 import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -47,13 +53,18 @@ class ApprovalsWiring(val services: AppServices, private val io: CoroutineDispat
             name = "${Build.MANUFACTURER} ${Build.MODEL}",
             newId = { UUID.randomUUID().toString() },
         )
-        HostHookPackages(services.connections, records, keys, JvmSha256, source)
+        val profiles = CliProfiles(services.platform.phoneState)
+        HostHookPackages(services.connections, records, keys, JvmSha256, source, supported = { computerId ->
+            profiles.verdict(computerId).map { it !is VersionVerdict.BelowFloor }
+        })
     }
 
     /** What is installed on the computers, for the check-up of another feature. Only the page here installs. */
     val packages: HookPackages get() = hooks
 
-    private val setup by lazy { CardsSetupModel(hooks, services.problems, services.platform.scope) }
+    private val setup by lazy {
+        CardsSetupModel(hooks, SetupTools(services.problems, prompt), services.platform.scope)
+    }
 
     private val cards: DecisionCards by lazy {
         val conversations = CliConversationReader(services.connections)
@@ -82,8 +93,21 @@ class ApprovalsWiring(val services: AppServices, private val io: CoroutineDispat
         SessionDecisionsSlot(model, setup, session, navigator, modifier)
     }
 
+    /** The Approvals button of a session for the message box, with what became of its requests (DEC-194). */
+    val outcomes: SessionSlot = SessionSlot { session, navigator, modifier ->
+        SessionOutcomesSlot(model, session, navigator, modifier)
+    }
+
     /** The screens of this feature. */
     val feature: Feature = ApprovalsFeature({ model }, { setup }, { services.platform.records.approvals })
+
+    /**
+     * The step "Approvals on your phone" of the setup wizard (US-013): the cards page of [computerId]. [onDone] goes
+     * on, whether the person set the cards up or not.
+     */
+    @Composable
+    fun SetupStep(computerId: Long, navigator: Navigator, modifier: Modifier, onDone: () -> Unit) =
+        WizardStep(setup, computerId, navigator, modifier, onDone)
 
     /** Shows [content] only while the app is unlocked (US-071). The shell puts the whole app into it. */
     @Composable

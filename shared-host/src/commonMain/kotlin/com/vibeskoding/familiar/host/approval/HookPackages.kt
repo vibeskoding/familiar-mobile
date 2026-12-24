@@ -22,6 +22,12 @@ public sealed interface CardsState {
     /** This app has newer files; the installed ones still work. */
     public data object Outdated : CardsState
 
+    /**
+     * The command on the computer is older than the app supports: no card and no answer (US-012.2). [installed] says
+     * that files of this phone are there and can be removed.
+     */
+    public data class CliTooOld(val installed: Boolean) : CardsState
+
     /** The computer has files of a newer app version. */
     public data object AppTooOld : CardsState
 
@@ -123,6 +129,13 @@ public interface HookPackages {
 
     /** Installs or renews the files after the person agreed to [plan] and [confirmed] other phones by fingerprint. */
     public suspend fun install(plan: InstallPlan, confirmed: Set<String>): Outcome<Unit, InstallError>
+
+    /**
+     * Replaces the approval key of this phone and says what the install of [computerId] then changes (US-035.8). The
+     * computer must be reachable, or the key stays. The old key signs nothing any more, so the cards of every computer
+     * are off until it is installed again.
+     */
+    public suspend fun renewApproveKey(computerId: Long): Outcome<InstallPlan, InstallError>
 
     /** The person said no: nothing changes on the computer. */
     public suspend fun decline(computerId: Long)

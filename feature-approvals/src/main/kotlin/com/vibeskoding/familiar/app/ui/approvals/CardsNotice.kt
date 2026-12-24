@@ -20,7 +20,7 @@ internal fun CardsNotice(cards: CardsUi, onOpen: () -> Unit, modifier: Modifier 
 }
 
 private fun toneOf(cards: CardsUi): BannerTone? = when (cards) {
-    CardsUi.Changed, is CardsUi.NewPhones -> BannerTone.Warning
+    CardsUi.Changed, is CardsUi.NewPhones, is CardsUi.CliTooOld -> BannerTone.Warning
     CardsUi.AppTooOld, CardsUi.Outdated -> BannerTone.Info
     is CardsUi.Off -> BannerTone.Info.takeUnless { cards.declined }
     CardsUi.NotChecked, CardsUi.On -> null
@@ -28,6 +28,7 @@ private fun toneOf(cards: CardsUi): BannerTone? = when (cards) {
 
 private fun noticeOf(cards: CardsUi): Int = when (cards) {
     CardsUi.AppTooOld -> R.string.approvals_setup_notice_app
+    is CardsUi.CliTooOld -> R.string.approvals_setup_notice_cli
     CardsUi.Changed -> R.string.approvals_setup_notice_changed
     is CardsUi.NewPhones -> R.string.approvals_setup_notice_phone
     is CardsUi.Off -> R.string.approvals_setup_notice

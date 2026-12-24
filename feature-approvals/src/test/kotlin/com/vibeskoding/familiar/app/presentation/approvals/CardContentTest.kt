@@ -76,7 +76,14 @@ class CardContentTest {
         val pieces = inputPieces(request("ExitPlanMode", """{"plan":"$plan"}"""))
         val kinds = listOf(PieceKind.PlanHeadingLarge, PieceKind.PlanCode, PieceKind.PlanProse)
         assertEquals(kinds, pieces.map { it.kind })
-        assertEquals("# T\\u200B\n```\nx\\u202E\\u202E\n```\nend", pieces.joinToString("\n") { it.text })
+        val shown = """
+            # T\u200B
+            ```
+            x\u202E\u202E
+            ```
+            end
+        """.trimIndent()
+        assertEquals(shown, pieces.joinToString("\n") { it.text })
         assertEquals(listOf(1, 2, 0), pieces.map { it.hidden })
         assertEquals(listOf(null, "x\u202E\u202E", null), pieces.map { it.copy })
     }

@@ -3,9 +3,13 @@ package com.vibeskoding.familiar.app.presentation.approvals
 import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
+import com.vibeskoding.familiar.core.result.flatMap
+import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.host.approval.CardsState
 import com.vibeskoding.familiar.host.approval.HookPackages
 import com.vibeskoding.familiar.host.approval.InstallError
+import com.vibeskoding.familiar.host.security.KeyError
+import com.vibeskoding.familiar.host.security.PersonCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -13,13 +17,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+/** What the page needs beside the computer: the record of problems and the check of the person. */
+class SetupTools(val record: ProblemRecorder, val person: PersonCheck)
+
 /**
  * State holder of the page where the person installs, renews and removes the hook files (MVVM). Only [install] writes
  * anything new to a computer, and only for the very consent that is on the screen. [scope] lives as long as the
  * process, so a page that goes away does not cut a change of the computer in half.
  */
-class CardsSetupModel(private val packages: HookPackages, private val record: ProblemRecorder, scope: CoroutineScope) {
-    private val steps = SetupSteps(record, scope)
+class CardsSetupModel(private val packages: HookPackages, private val tools: SetupTools, scope: CoroutineScope) {
+    private val steps = SetupSteps(tools.record, scope)
 
     /** Taking everything off a computer again. */
     val removal = CardsRemoval(packages, steps)
@@ -38,7 +45,7 @@ class CardsSetupModel(private val packages: HookPackages, private val record: Pr
     fun look(computerId: Long) {
         if (steps.now(computerId) !is SetupStep.Overview) return
         steps.begin(computerId, SetupStep.Reading) { before ->
-            val error = packages.check(computerId).errorOrNull()?.also { record.cardFailed(reasonOf(it)) }
+            val error = packages.check(computerId).errorOrNull()?.also { tools.record.cardFailed(reasonOf(it)) }
             val installed = (before?.step as? SetupStep.Overview)?.justInstalled == true
             SetupWork(SetupStep.Overview(error?.let { SetupProblem.NotReached }, justInstalled = installed))
         }
@@ -63,6 +70,22 @@ class CardsSetupModel(private val packages: HookPackages, private val record: Pr
             }
             if (error == null) SetupWork(SetupStep.Overview(justInstalled = true)) else steps.overview(error)
         }
+
+    /** Asks before the approval key of this phone is replaced. */
+    fun askNewKey(computerId: Long) = steps.begin(computerId, SetupStep.Reading) { SetupWork(SetupStep.AskingNewKey) }
+
+    /**
+     * The person agreed to a new key: after the check of the person, which [reason] names, the old key goes and the
+     * consent to install this computer with the new one follows (US-035.8).
+     */
+    fun renewKey(computerId: Long, reason: String) = steps.begin(computerId, SetupStep.Reading) {
+        val checked = tools.person.confirm(reason)
+            .mapError { cause -> InstallError.Key(KeyError.NotConfirmed(cause)) }
+        when (val plan = checked.flatMap { packages.renewApproveKey(computerId) }) {
+            is Outcome.Failure -> steps.overview(plan.error)
+            is Outcome.Success -> SetupWork(SetupStep.Asking(consentOf(plan.value)), plan = plan.value)
+        }
+    }
 
     /** "Not now": nothing changes on the computer. Where nothing is installed it is remembered as the answer. */
     fun decline(computerId: Long) = steps.begin(computerId, SetupStep.Reading) {

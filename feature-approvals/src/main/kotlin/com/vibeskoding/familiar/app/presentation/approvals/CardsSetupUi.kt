@@ -21,6 +21,9 @@ sealed interface CardsUi {
 
     data object AppTooOld : CardsUi
 
+    /** The command on the computer is too old; [installed] when files of this phone are there. */
+    data class CliTooOld(val installed: Boolean) : CardsUi
+
     /** A file of ours is not what this phone installed. */
     data object Changed : CardsUi
 
@@ -74,6 +77,9 @@ sealed interface SetupProblem {
 
     data class UnsafeFolder(val path: String) : SetupProblem
 
+    /** The person was not confirmed; nothing was changed. */
+    data object NotConfirmed : SetupProblem
+
     /** This phone could not make or read its own answer keys. */
     data object Key : SetupProblem
 
@@ -99,6 +105,9 @@ sealed interface SetupStep {
     data object Installing : SetupStep {
         override val isBusy: Boolean get() = true
     }
+
+    /** Asks before this phone gives up its approval key for a new one. */
+    data object AskingNewKey : SetupStep
 
     /** Asks before a removal; a [backup] is there when putting it back would give another file. */
     data class AskingRemoval(val backup: BackupUi?) : SetupStep

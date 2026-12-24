@@ -37,6 +37,9 @@ public sealed interface CardState : FsmState {
     public data class Expired(val why: ExpiryReason) : CardState
 }
 
+/** How long a request waits for an answer from a phone before the computer's own dialog is all there is. */
+public const val ANSWER_WAIT_MINUTES: Int = 10
+
 /** Why a card closed without an answer, as far as the app saw it (DEC-227). */
 public enum class ExpiryReason {
     /** Nobody answered in time. */
@@ -56,7 +59,12 @@ public enum class ExpiryReason {
 public val CardState.isOpen: Boolean
     get() = when (this) {
         CardState.Pending, is CardState.Sending, CardState.Failed -> true
-        is CardState.AnsweredHere, CardState.AnsweredOnComputer, CardState.AnsweredElsewhere, is CardState.Expired -> false
+
+        is CardState.AnsweredHere,
+        CardState.AnsweredOnComputer,
+        CardState.AnsweredElsewhere,
+        is CardState.Expired,
+        -> false
     }
 
 /** What happens to a card. */

@@ -12,8 +12,16 @@ internal class SetupActions(
     val onPrepare: () -> Unit,
     val onConfirm: (List<PhoneUi>) -> Unit,
     val consent: ConsentActions,
-    val removal: RemovalActions,
+    val installed: InstalledActions,
 )
+
+/** What can be done with cards that are installed already. */
+@Immutable
+internal class InstalledActions(val removal: RemovalActions, val newKey: NewKeyActions)
+
+/** The new approval key: asking for it, and the yes or no to the question. */
+@Immutable
+internal class NewKeyActions(val onAsk: () -> Unit, val onRenew: () -> Unit, val onClose: () -> Unit)
 
 /** The answers to the consent. [onClose] is none: nothing is installed and nothing is remembered. */
 @Immutable

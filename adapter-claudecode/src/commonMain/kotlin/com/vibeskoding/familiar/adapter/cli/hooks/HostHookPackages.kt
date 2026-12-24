@@ -14,12 +14,15 @@ import com.vibeskoding.familiar.host.approval.InstallPlan
 import com.vibeskoding.familiar.host.approval.SettingsBackup
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
+import com.vibeskoding.familiar.host.security.AnswerKey
 import com.vibeskoding.familiar.host.security.ApprovalKeys
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -40,6 +43,8 @@ public class HostHookPackages(
     private val sha256: Sha256,
     private val source: HookSource,
     private val work: CoroutineDispatcher = Dispatchers.Default,
+    /** False while the command of a computer is older than the app supports (US-012.2); emits now and on a change. */
+    internal val supported: (Long) -> Flow<Boolean> = { flowOf(true) },
 ) : HookPackages {
     private val installer by lazy { HookInstaller(sha256, source.hook()) }
     private val remover by lazy { HookRemover(sha256, installer) }
@@ -54,7 +59,8 @@ public class HostHookPackages(
     override suspend fun check(computerId: Long): Outcome<Unit, HostError> {
         val seen = verify(computerId)
         // Nothing is installed for this phone: that is known without a look at the computer.
-        return if (states.value[computerId] is CardsState.Off) Outcome.Success(Unit) else seen.map { }
+        val isKnown = states.value[computerId].let { it is CardsState.Off || it is CardsState.CliTooOld }
+        return if (isKnown) Outcome.Success(Unit) else seen.map { }
     }
 
     /** One look at [computerId]: the check before a lease and before every answer. */
@@ -62,8 +68,12 @@ public class HostHookPackages(
         // After a reset or a renewal the phone has other keys than the computer knows: that is not paired any more.
         val own = keys.phoneSigner(source.name).getOrNull()
         val record = records.of(computerId)?.takeIf { own != null && it.signers.has(own) }
-        val seen = if (record == null) {
-            report(computerId, CardsState.Off(declined = records.wasDeclined(computerId)))
+        val isSupported = supported(computerId).first()
+        val seen = if (!isSupported) {
+            states.report(computerId, CardsState.CliTooOld(installed = record != null))
+            Outcome.Failure(HostError.Failed("the command of the computer is too old for cards"))
+        } else if (record == null) {
+            states.report(computerId, CardsState.Off(declined = records.wasDeclined(computerId)))
             Outcome.Failure(HostError.Failed("no hook files of this phone"))
         } else {
             connections.link(computerId).flatMap { link ->
@@ -72,7 +82,7 @@ public class HostHookPackages(
         }
         seen.getOrNull()?.let { verified ->
             if (verified.record != record) records.save(computerId, verified.record)
-            report(computerId, verified.state)
+            states.report(computerId, verified.state)
         }
         return seen
     }
@@ -80,12 +90,28 @@ public class HostHookPackages(
     override suspend fun plan(computerId: Long): Outcome<InstallPlan, InstallError> =
         withLink(computerId) { reach -> reach.prepare().map { installer.planOf(computerId, it) } }
 
+    override suspend fun renewApproveKey(computerId: Long): Outcome<InstallPlan, InstallError> {
+        val renewed = changing.withLock {
+            // The computer has to be in reach before the old key goes: without it no computer could be set up again.
+            connections.link(computerId).mapError(InstallError::Host).flatMap {
+                keys.publicKey(AnswerKey.Approve).getOrNull()?.let { old -> records.retire(old.keyFileFields()) }
+                keys.renewApproveKey().mapError(InstallError::Key)
+            }
+        }
+        return renewed.flatMap {
+            // The computer knows the old key: its cards are off until the person agrees to the new install.
+            verify(computerId)
+            plan(computerId)
+        }
+    }
+
     override suspend fun install(plan: InstallPlan, confirmed: Set<String>): Outcome<Unit, InstallError> =
         withLink(plan.computerId) { reach ->
             reach.prepare().flatMap { prepared ->
                 // The person agreed to one plan; if the computer changed since, they have to see the new one.
                 if (installer.planOf(plan.computerId, prepared) == plan) {
-                    val signers = SignerFile(prepared.others.keeping(confirmed, sha256).lines + reach.own.lines)
+                    val kept = prepared.others.keeping(confirmed, sha256)
+                    val signers = SignerFile(kept.lines + reach.own.signer.lines)
                     installer.install(reach.link, prepared, signers).map { records.save(plan.computerId, it) }
                 } else {
                     Outcome.Failure(InstallError.SettingsChanged)
@@ -95,7 +121,7 @@ public class HostHookPackages(
 
     override suspend fun decline(computerId: Long) {
         records.decline(computerId)
-        if (records.of(computerId) == null) report(computerId, CardsState.Off(declined = true))
+        if (records.of(computerId) == null) states.report(computerId, CardsState.Off(declined = true))
     }
 
     override suspend fun confirmPhones(computerId: Long, fingerprints: Set<String>): Outcome<Unit, InstallError> =
@@ -127,12 +153,12 @@ public class HostHookPackages(
             removed.map {
                 records.remove(computerId)
                 hostIds.remove(computerId)
-                states.update { it + (computerId to CardsState.Off(declined = false)) }
+                states.report(computerId, CardsState.Off(declined = false))
             }
         }
 
     /** The connection to a computer, this phone's own keys and the ids that the computer may have. */
-    private inner class Reach(val link: HostLink, val own: PhoneSigner, val ids: HostIds) {
+    private inner class Reach(val link: HostLink, val own: PhoneKeys, val ids: HostIds) {
         suspend fun prepare(): Outcome<PreparedInstall, InstallError> = installer.prepare(link, ids, own)
     }
 
@@ -143,10 +169,12 @@ public class HostHookPackages(
         keys.phoneSigner(source.name).flatMap { own ->
             connections.link(computerId).mapError(InstallError::Host).flatMap { link ->
                 val ids = HostIds(hostIds.getOrPut(computerId, source.newId), records.hostIdsBeside(computerId))
-                withContext(work) { action(Reach(link, own, ids)) }
+                val phone = PhoneKeys(own, records.retired())
+                withContext(work) { action(Reach(link, phone, ids)) }
             }
         }
     }
-
-    private fun report(computerId: Long, state: CardsState) = states.update { it + (computerId to state) }
 }
+
+private fun MutableStateFlow<Map<Long, CardsState>>.report(computerId: Long, state: CardsState) =
+    update { it + (computerId to state) }

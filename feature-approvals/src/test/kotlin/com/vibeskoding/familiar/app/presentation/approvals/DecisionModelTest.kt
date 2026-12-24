@@ -41,7 +41,9 @@ class DecisionModelTest {
 
         override fun terminalOnly() = hidden
 
-        override fun modes() = flowOf(emptyMap<SessionRef, String>())
+        val mode = MutableStateFlow<Map<SessionRef, String>>(emptyMap())
+
+        override fun modes() = mode
 
         override fun pending() = flowOf(all.value.map { it.request.decision })
 
@@ -71,6 +73,42 @@ class DecisionModelTest {
         desk.hidden.value = setOf(session)
         assertEquals(true, model.session(session).first().terminalOnly)
         assertEquals(false, model.session(other.decision.session).first().terminalOnly)
+    }
+
+    private fun closed(id: String, at: Long, state: CardState = CardState.AnsweredOnComputer) =
+        ApprovalCard(exampleRequest(id), state, closedAtMillis = at)
+
+    @Test
+    fun thePopupHoldsTheClosedRequestsNewestFirstAndCountsTheUnseen() = runTest {
+        assertEquals(false, model.outcomes(session).first().isHeld)
+        desk.all.value = listOf(closed("old", at = 1), closed("new", at = 2), card(other))
+        val shown = model.outcomes(session).first()
+        assertEquals(listOf("new", "old"), shown.closed.map { it.request.decision.id })
+        assertEquals(2, shown.unseen)
+        assertEquals(false, shown.isWaiting)
+        model.markSeen(shown.closed)
+        assertEquals(0, model.outcomes(session).first().unseen)
+        desk.all.value += closed("late", at = 3)
+        assertEquals(1, model.outcomes(session).first().unseen)
+        // Another session holds nothing of this one.
+        assertEquals(emptyList(), model.outcomes(other.decision.session).first().closed)
+    }
+
+    @Test
+    fun onlyBypassIsSaidToRarelyAskAndAWaitingRequestIsKnown() = runTest {
+        listOf("default", "acceptEdits", "plan", "auto").forEach { mode ->
+            desk.mode.value = mapOf(session to mode)
+            assertEquals(false, model.outcomes(session).first().isBypass, mode)
+        }
+        desk.mode.value = mapOf(session to "bypassPermissions")
+        val bypass = model.outcomes(session).first()
+        assertEquals(true, bypass.isBypass)
+        assertEquals(true, bypass.isHeld)
+        desk.all.value = listOf(card(open))
+        assertEquals(true, model.outcomes(session).first().isWaiting)
+        desk.all.value = emptyList()
+        desk.hidden.value = setOf(session)
+        assertEquals(true, model.outcomes(session).first().isWaiting)
     }
 
     @Test

@@ -127,6 +127,16 @@ class HookDeskTest {
         assertEquals("", output(hook))
     }
 
+    /** Without a lease the hook asks nobody: the computer's own dialog is all there is. */
+    @Test
+    fun aComputerWithACommandBelowTheFloorGetsNoCard() {
+        phone.isCliSupported.value = false
+        watched {
+            assertEquals("", output(ask(requestText())))
+            assertEquals(emptyList(), desk.cards().first())
+        }
+    }
+
     @Test
     fun theComputerAnswersFirst() = watched {
         val hook = ask(requestText())

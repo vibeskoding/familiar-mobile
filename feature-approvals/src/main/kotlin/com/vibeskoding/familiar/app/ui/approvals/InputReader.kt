@@ -26,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.approvals.R
 import com.vibeskoding.familiar.app.presentation.approvals.InputPiece
@@ -119,17 +118,26 @@ private fun Piece(piece: InputPiece) {
     val palette = FamiliarTheme.palette
     when (piece.kind) {
         PieceKind.FieldName -> Name(stringResource(R.string.approvals_field, piece.text))
+
         PieceKind.DescriptionName -> Name(stringResource(R.string.approvals_field_description, piece.text))
+
         PieceKind.BeforeName -> Name(stringResource(R.string.approvals_edit_before))
+
         PieceKind.AfterName -> Name(stringResource(R.string.approvals_edit_after))
+
         PieceKind.Text -> Code(piece.text, palette.code.background)
+
         PieceKind.Removed -> Code(piece.text, palette.code.diffRemove)
+
         PieceKind.Added -> Code(piece.text, palette.code.diffAdd)
-        PieceKind.PlanHeadingLarge -> PlanLines(piece.text, TextRole.Title, Modifier.semantics { heading() })
-        PieceKind.PlanHeadingMedium -> PlanLines(piece.text, TextRole.Row, Modifier.semantics { heading() })
-        PieceKind.PlanHeadingSmall -> PlanLines(piece.text, TextRole.Row, Modifier.semantics { heading() })
-        PieceKind.PlanProse -> PlanLines(piece.text, TextRole.Body)
-        PieceKind.PlanTable -> PlanLines(piece.text, TextRole.Code)
+
+        PieceKind.PlanHeadingLarge,
+        PieceKind.PlanHeadingMedium,
+        PieceKind.PlanHeadingSmall,
+        PieceKind.PlanProse,
+        PieceKind.PlanTable,
+        -> PlanLines(piece.text, piece.kind)
+
         PieceKind.PlanCode -> PlanCode(piece.text, piece.copy)
     }
 }

@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.adapter.cli.hooks
 
+import com.vibeskoding.familiar.core.approval.ANSWER_WAIT_MINUTES
 import com.vibeskoding.familiar.core.approval.CardEvent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -70,11 +71,13 @@ internal class HookEntries(private val place: HookPlace, private val hostId: Str
     companion object {
         const val REQUEST_EVENT = "PermissionRequest"
 
+        private const val SECONDS_PER_MINUTE = 60
+
         /** How long a request waits for the phone (architecture section 5.3); the computer's dialog shows meanwhile. */
-        const val WAIT_S = 600
+        const val WAIT_S = ANSWER_WAIT_MINUTES * SECONDS_PER_MINUTE
 
         /** The hook counts five short sleeps a second and each takes a little longer; it should still end by itself. */
-        private const val REQUEST_TIMEOUT_S = WAIT_S + 60
+        private const val REQUEST_TIMEOUT_S = WAIT_S + SECONDS_PER_MINUTE
         private const val STATE_TIMEOUT_S = 10
         private val DENY_LIST = listOf("permissions", "deny")
 

@@ -5,8 +5,11 @@ import com.vibeskoding.familiar.app.adapter.approvals.Phone
 import com.vibeskoding.familiar.app.adapter.approvals.SETTINGS
 import com.vibeskoding.familiar.app.adapter.approvals.ShellComputer
 import com.vibeskoding.familiar.core.report.ProblemReason
+import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.host.approval.CardsState
+import com.vibeskoding.familiar.host.security.AnswerKey
+import com.vibeskoding.familiar.host.security.PersonCheckError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -29,12 +32,18 @@ class CardsSetupModelTest {
     private val computer = ShellComputer(SETTINGS)
     private val phone = Phone(computer)
     private val record = RecordedProblems()
+    private var checked: Outcome<Unit, PersonCheckError> = Outcome.Success(Unit)
+    private val reasons = mutableListOf<String>()
+    private val tools = SetupTools(record) { reason ->
+        reasons += reason
+        checked
+    }
 
     @AfterTest
     fun close() = computer.delete()
 
     private fun page(test: suspend CoroutineScope.(CardsSetupModel) -> Unit) = runBlocking {
-        withTimeout(LIMIT) { test(CardsSetupModel(phone.packages, record, this)) }
+        withTimeout(LIMIT) { test(CardsSetupModel(phone.packages, tools, this)) }
     }
 
     /** The page once the computer is done with the last press. */
@@ -64,6 +73,46 @@ class CardsSetupModelTest {
         model.close(ID)
         assertEquals(SetupStep.Overview(), model.settled().step)
         assertEquals(before, computer.contents())
+    }
+
+    @Test
+    fun aNewKeyNeedsThePersonAndReplacesTheOldOne() = page { model ->
+        model.look(ID)
+        model.settled()
+        model.installed()
+        val before = phone.keys.public(AnswerKey.Approve).keyFileFields()
+        checked = Outcome.Failure(PersonCheckError.Cancelled)
+        model.askNewKey(ID)
+        assertEquals(SetupStep.AskingNewKey, model.settled().step)
+        model.renewKey(ID, "why")
+        assertEquals(SetupStep.Overview(SetupProblem.NotConfirmed), model.settled().step)
+        assertEquals(before, phone.keys.public(AnswerKey.Approve).keyFileFields())
+        checked = Outcome.Success(Unit)
+        model.renewKey(ID, "why")
+        val asked = model.settled()
+        assertEquals(listOf("why", "why"), reasons)
+        assertEquals(CardsUi.Off(declined = false), asked.cards)
+        // The old key of this phone is not offered as the key of another phone, and the install drops it.
+        val consent = assertIs<SetupStep.Asking>(asked.step).consent
+        assertEquals(emptyList(), consent.otherPhones)
+        model.install(ID, consent, emptySet())
+        assertEquals(CardsUi.On, model.settled().cards)
+        val signers = computer.config.resolve("familiar/allowed_signers").readText()
+        assertFalse(before in signers)
+        assertTrue(phone.keys.public(AnswerKey.Approve).keyFileFields() in signers)
+        assertEquals(2, signers.lines().count { it.endsWith(" Phone") })
+    }
+
+    @Test
+    fun aComputerThatIsNotInReachKeepsTheOldKey() = page { model ->
+        model.look(ID)
+        model.settled()
+        model.installed()
+        val before = phone.keys.public(AnswerKey.Approve).keyFileFields()
+        phone.connections.links.clear()
+        model.renewKey(ID, "why")
+        assertEquals(SetupStep.Overview(SetupProblem.NotReached), model.settled().step)
+        assertEquals(before, phone.keys.public(AnswerKey.Approve).keyFileFields())
     }
 
     @Test

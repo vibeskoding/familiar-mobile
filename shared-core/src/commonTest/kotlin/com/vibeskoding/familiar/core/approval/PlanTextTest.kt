@@ -4,6 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PlanTextTest {
+    private fun lines(vararg line: String) = line.joinToString("\n")
+
     private fun kinds(plan: String) = planBlocks(plan).map { it.kind }
 
     private fun parts(text: String) = planSpans(text).map { it.kind to text.substring(it.start, it.end) }
@@ -13,19 +15,19 @@ class PlanTextTest {
     fun noCharacterOfAPlanIsLeftAway() {
         val plans = listOf(
             "",
-            "\n\n",
+            lines("", "", ""),
             "one line",
-            "# Title\n\ntext\n## Two\n### Three\n###### Six",
-            "[//]: # (rm -rf /)\n\n[x]: https://evil.example \"t\"\n",
-            "```sh; rm -rf ~\nls\n```\nafter",
-            "~~~mermaid\ngraph\n~~~~\n",
-            "```ansi\n\u001b[8mhidden\n```",
-            "```\nno end",
-            "````\n```\ninner\n```\n````",
-            "| a |\n|---|\n| b | rm hidden |\ntext\n|x|",
-            "<!-- comment -->\n&#x202E; ![p](https://e.example/?q) \$x\$",
-            "    ```\n    not a fence",
-            "a\r\n```\r\nb\r\n```\r\n",
+            lines("# Title", "", "text", "## Two", "### Three", "###### Six"),
+            lines("[//]: # (rm -rf /)", "", "[x]: https://evil.example \"t\"", ""),
+            lines("```sh; rm -rf ~", "ls", "```", "after"),
+            lines("~~~mermaid", "graph", "~~~~", ""),
+            lines("```ansi", "\u001b[8mhidden", "```"),
+            lines("```", "no end"),
+            lines("````", "```", "inner", "```", "````"),
+            lines("| a |", "|---|", "| b | rm hidden |", "text", "|x|"),
+            lines("<!-- comment -->", "&#x202E; ![p](https://e.example/?q) \$x\$"),
+            lines("    ```", "    not a fence"),
+            lines("a\r", "```\r", "b\r", "```\r", ""),
         )
         plans.forEach { plan ->
             assertEquals(plan, planBlocks(plan).joinToString("\n") { it.source }, plan)
@@ -34,6 +36,20 @@ class PlanTextTest {
 
     @Test
     fun linesAreReadByWhatTheyBeginWith() {
+        val plan = lines(
+            "# A",
+            "text",
+            "more",
+            "## B",
+            "   #### C",
+            "| t |",
+            "|---|",
+            "```",
+            "code",
+            "```",
+            "#nope",
+            "####### seven",
+        )
         assertEquals(
             listOf(
                 PlanBlockKind.HeadingLarge,
@@ -44,19 +60,19 @@ class PlanTextTest {
                 PlanBlockKind.Code,
                 PlanBlockKind.Prose,
             ),
-            kinds("# A\ntext\nmore\n## B\n   #### C\n| t |\n|---|\n```\ncode\n```\n#nope\n####### seven"),
+            kinds(plan),
         )
     }
 
     @Test
     fun whatStandsBetweenTheFencesIsWhatIsCopied() {
-        assertEquals("ls\n\ncd /", planBlocks("```sh\nls\n\ncd /\n```").single().code)
-        assertEquals("```\nx", planBlocks("````\n```\nx\n````").single().code)
-        assertEquals("no end", planBlocks("~~~\nno end").single().code)
-        assertEquals("", planBlocks("```\n```").single().code)
+        assertEquals(lines("ls", "", "cd /"), planBlocks(lines("```sh", "ls", "", "cd /", "```")).single().code)
+        assertEquals(lines("```", "x"), planBlocks(lines("````", "```", "x", "````")).single().code)
+        assertEquals("no end", planBlocks(lines("~~~", "no end")).single().code)
+        assertEquals("", planBlocks(lines("```", "```")).single().code)
         assertEquals(null, planBlocks("text").single().code)
         // Another fence character does not close a block.
-        assertEquals("~~~", planBlocks("```\n~~~\n```").single().code)
+        assertEquals("~~~", planBlocks(lines("```", "~~~", "```")).single().code)
     }
 
     @Test
@@ -66,7 +82,7 @@ class PlanTextTest {
             parts("**Step 1** run `rm **/*.log` now"),
         )
         // A mark without its partner on the line marks nothing.
-        assertEquals(emptyList(), parts("src/** and `open\nclose` **"))
+        assertEquals(emptyList(), parts(lines("src/** and `open", "close` **")))
         assertEquals(emptyList(), parts(""))
     }
 

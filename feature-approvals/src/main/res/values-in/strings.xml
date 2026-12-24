@@ -48,10 +48,22 @@
     <string name="approvals_state_answered">Anda jawab</string>
     <string name="approvals_state_computer">Dijawab di komputer</string>
     <string name="approvals_state_elsewhere">Dijawab di perangkat lain</string>
-    <string name="approvals_state_expired">Ditutup sebelum ada jawaban yang pasti. Jika sesi masih bertanya, jawab di Terminal.</string>
-    <string name="approvals_expired_no_answer">Tidak dijawab pada waktunya. Jika sesi masih bertanya, jawab di Terminal.</string>
+    <string name="approvals_state_expired">Ditutup sebelum jawaban dipastikan. Jika sesi masih bertanya, jawab di Terminal.</string>
+    <plurals name="approvals_expired_no_answer">
+        <item quantity="other">Tidak ada jawaban dalam %1$d menit. Jika sesi masih bertanya, jawab di Terminal.</item>
+    </plurals>
     <string name="approvals_expired_turn">Giliran berhenti sebelum ada jawaban.</string>
     <string name="approvals_expired_refused">Permintaan berubah atau ditutup, jadi jawaban tidak terkirim.</string>
+    <string name="approvals_outcome_expired">Kedaluwarsa</string>
+    <string name="approvals_outcome_line">%1$s · %2$s</string>
+
+    <string name="approvals_popup_title">Persetujuan</string>
+    <string name="approvals_popup_button_count">Persetujuan · %1$d</string>
+    <string name="approvals_popup_waiting">Ada permintaan yang menunggu jawaban Anda.</string>
+    <string name="approvals_popup_bypass">Mode bypass: jarang bertanya</string>
+    <string name="approvals_popup_bypass_detail">Agen jarang bertanya dalam mode ini, tetapi permintaan masih bisa muncul di sini.</string>
+    <string name="approvals_popup_details">Lihat detail</string>
+    <string name="approvals_popup_question">Pertanyaan</string>
     <string name="approvals_gone_title">Permintaan ini sudah tidak ada</string>
     <string name="approvals_gone_body">Mungkin sudah dijawab di komputer Anda.</string>
     <string name="approvals_open_terminal">Buka Terminal</string>
@@ -190,4 +202,11 @@
     <plurals name="approvals_hidden">
         <item quantity="other">%1$d karakter tersembunyi atau mirip huruf lain ditampilkan sebagai kode \\u.</item>
     </plurals>
+    <string name="approvals_setup_new_key">Buat kunci persetujuan baru</string>
+    <string name="approvals_setup_new_key_body">Ponsel ini mengganti kunci persetujuannya. Anda mengonfirmasi dengan sidik jari, wajah, atau kunci layar, lalu menyetujui pemasangan ulang di komputer ini. Kartu di komputer lain tetap mati sampai Anda memasangnya lagi di sana.</string>
+    <string name="approvals_setup_again">Pasang ulang</string>
+    <string name="approvals_setup_continue">Lanjutkan</string>
+    <string name="approvals_setup_cli_old">Perbarui perintah di komputer ini</string>
+    <string name="approvals_setup_cli_old_body">Versinya lebih lama daripada yang didukung aplikasi ini, jadi kartu persetujuan mati untuk komputer ini. Jawab di Terminal, perbarui perintah di sana, lalu jalankan lagi pemeriksaan komputer.</string>
+    <string name="approvals_setup_notice_cli">Kartu mati: perbarui perintah di komputer.</string>
 </resources>

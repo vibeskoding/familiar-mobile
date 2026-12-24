@@ -15,16 +15,10 @@ public enum class PlanBlockKind { HeadingLarge, HeadingMedium, HeadingSmall, Pro
  */
 public data class PlanBlock(val kind: PlanBlockKind, val source: String, val code: String? = null)
 
-/** What a part of a line of a plan looks like; its marks, such as `**`, stay part of it. */
-public enum class PlanSpanKind { Bold, Code, Link }
-
-/** The characters [start] until [end] of a text. */
-public data class PlanSpan(val start: Int, val end: Int, val kind: PlanSpanKind)
-
 private const val FENCE_CHARS = 3
+private const val FENCE_MARKS = "`~"
 private const val MOST_INDENT = 3
 private const val MOST_HASHES = 6
-private const val BOLD = "**"
 
 /** The blocks of [markdown] in order. Time and space O(n). */
 public fun planBlocks(markdown: String): List<PlanBlock> {
@@ -49,11 +43,8 @@ public fun planBlocks(markdown: String): List<PlanBlock> {
 }
 
 /** The fence that [line] opens, such as "```" or "~~~~"; null when it opens none. */
-private fun fenceOf(line: String): String? {
-    val text = line.unindented() ?: return null
-    val mark = text.firstOrNull()?.takeIf { it == '`' || it == '~' } ?: return null
-    val run = text.takeWhile { it == mark }
-    return run.takeIf { it.length >= FENCE_CHARS }
+private fun fenceOf(line: String): String? = line.unindented()?.let { text ->
+    FENCE_MARKS.map { mark -> text.takeWhile { it == mark } }.firstOrNull { it.length >= FENCE_CHARS }
 }
 
 private fun closes(line: String, fence: String): Boolean {
@@ -75,12 +66,12 @@ private fun readFence(lines: List<String>, from: Int, fence: String, out: Mutabl
 }
 
 private fun headingOf(line: String): PlanBlockKind? {
-    val text = line.unindented() ?: return null
+    val text = line.unindented().orEmpty()
     val hashes = text.takeWhile { it == '#' }.length
-    if (hashes !in 1..MOST_HASHES || text.getOrNull(hashes) != ' ') return null
-    return when (hashes) {
-        1 -> PlanBlockKind.HeadingLarge
-        2 -> PlanBlockKind.HeadingMedium
+    return when {
+        hashes !in 1..MOST_HASHES || text.getOrNull(hashes) != ' ' -> null
+        hashes == 1 -> PlanBlockKind.HeadingLarge
+        hashes == 2 -> PlanBlockKind.HeadingMedium
         else -> PlanBlockKind.HeadingSmall
     }
 }
@@ -99,79 +90,3 @@ private fun readRun(lines: List<String>, from: Int, out: MutableList<PlanBlock>)
 
 private fun continues(line: String, isTable: Boolean): Boolean =
     fenceOf(line) == null && headingOf(line) == null && isTableLine(line) == isTable
-
-/** A web address ends before a space, a quote, a bracket of HTML or a backtick. */
-private val ADDRESS = Regex("""https?://[^\s<>"'`]+""")
-private const val END_MARKS = ".,;:!?*_~]|}"
-
-/**
- * The parts of [text], a visible text, that look different, sorted by their start. A web address counts only when it
- * holds no backslash: what is shown as a `\u` code is not the address itself, so it is never offered to copy.
- * Time and space O(n log n) for n characters at most.
- */
-public fun planSpans(text: String): List<PlanSpan> {
-    val spans = mutableListOf<PlanSpan>()
-    var start = 0
-    while (start <= text.length) {
-        val end = text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
-        marked(text, start, end, spans)
-        start = end + 1
-    }
-    ADDRESS.findAll(text).forEach { match ->
-        if ('\\' !in match.value) {
-            val length = addressLength(match.value)
-            spans += PlanSpan(match.range.first, match.range.first + length, PlanSpanKind.Link)
-        }
-    }
-    return spans.sortedBy { it.start }
-}
-
-/** Pairs of backticks, and outside of them pairs of `**`, on the line from [from] until [until]. */
-private fun marked(text: String, from: Int, until: Int, out: MutableList<PlanSpan>) {
-    var codeFrom = -1
-    var boldFrom = -1
-    var at = from
-    while (at < until) {
-        when {
-            text[at] == '`' -> {
-                var end = at
-                while (end < until && text[end] == '`') end++
-                if (codeFrom < 0) {
-                    codeFrom = at
-                } else {
-                    out += PlanSpan(codeFrom, end, PlanSpanKind.Code)
-                    codeFrom = -1
-                }
-                at = end
-            }
-
-            codeFrom < 0 && at + 1 < until && text.startsWith(BOLD, at) -> {
-                if (boldFrom < 0) {
-                    boldFrom = at
-                } else {
-                    out += PlanSpan(boldFrom, at + BOLD.length, PlanSpanKind.Bold)
-                    boldFrom = -1
-                }
-                at += BOLD.length
-            }
-
-            else -> at++
-        }
-    }
-}
-
-/** [address] without the punctuation of the sentence around it, such as the ")" of a Markdown link. O(n). */
-private fun addressLength(address: String): Int {
-    var unopened = address.count { it == ')' } - address.count { it == '(' }
-    var length = address.length
-    while (length > 0) {
-        val last = address[length - 1]
-        if (last == ')' && unopened > 0) {
-            unopened--
-        } else if (last !in END_MARKS) {
-            break
-        }
-        length--
-    }
-    return length
-}

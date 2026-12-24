@@ -26,6 +26,7 @@ import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.cardLine
 import com.vibeskoding.familiar.core.approval.cardText
+import com.vibeskoding.familiar.core.approval.isOpen
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.AppBar
 import com.vibeskoding.familiar.ui.system.component.ConfirmDialog
@@ -38,21 +39,24 @@ import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
+/** Where a card leads besides its answer. */
+internal class CardWays(val onOpenTerminal: () -> Unit, val onOpenCards: () -> Unit)
+
 /** The open cards of a session above its message box. With nothing to answer it takes no room at all. */
 @Composable
 internal fun SessionCards(
     decisions: SessionDecisions,
     onAnswer: (CardUi, PersonAnswer) -> Unit,
-    onOpenTerminal: () -> Unit,
+    ways: CardWays,
     modifier: Modifier = Modifier,
 ) {
     if (decisions.cards.isEmpty() && !decisions.terminalOnly) return
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.gapBlock.toComposeDp())) {
         // One card at a time: the next one shows when this one is answered, so no press can reach the wrong one.
         decisions.cards.firstOrNull()?.let { shown ->
-            RequestCard(shown, CardActions({ onAnswer(shown, it) }, onOpenTerminal))
+            RequestCard(shown, CardActions({ onAnswer(shown, it) }, ways.onOpenTerminal, ways.onOpenCards))
         }
-        if (decisions.terminalOnly) TerminalOnly(onOpenTerminal)
+        if (decisions.terminalOnly) TerminalOnly(ways.onOpenTerminal)
     }
 }
 
@@ -68,21 +72,28 @@ private fun TerminalOnly(onOpenTerminal: () -> Unit) {
 internal fun DecisionScreen(
     shown: CardUi?,
     onAnswer: (CardUi, PersonAnswer) -> Unit,
-    onOpenTerminal: () -> Unit,
+    ways: CardWays,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
-        val gone = stringResource(R.string.approvals_gone_title)
-        AppBar(title = shown?.let { titleOf(it.request) } ?: gone, onBack = onBack)
+        AppBar(title = screenTitle(shown), onBack = onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(SpacingTokens.padding.toComposeDp())) {
             if (shown == null) {
                 FamiliarText(stringResource(R.string.approvals_gone_body))
             } else {
-                RequestCard(shown, CardActions({ onAnswer(shown, it) }, onOpenTerminal))
+                RequestCard(shown, CardActions({ onAnswer(shown, it) }, ways.onOpenTerminal, ways.onOpenCards))
             }
         }
     }
+}
+
+/** A request that is over is named by its outcome, never by the words that asked (US-038.8). */
+@Composable
+private fun screenTitle(shown: CardUi?): String = when {
+    shown == null -> stringResource(R.string.approvals_gone_title)
+    shown.state.isOpen -> titleOf(shown.request)
+    else -> outcomeLine(shown)
 }
 
 /** What the history screen can ask for. */

@@ -35,9 +35,11 @@ import com.vibeskoding.familiar.core.approval.CardState
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.RequestContent
 import com.vibeskoding.familiar.core.approval.cardLine
+import com.vibeskoding.familiar.core.approval.isOpen
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.EntryWeight
+import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.MenuEntry
 import com.vibeskoding.familiar.ui.system.component.MoreActions
@@ -49,7 +51,12 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 /** What a card can ask for. The answer goes to the desk; nothing here decides anything. */
 @Stable
-internal class CardActions(val onAnswer: (PersonAnswer) -> Unit, val onOpenTerminal: () -> Unit)
+internal class CardActions(
+    val onAnswer: (PersonAnswer) -> Unit,
+    val onOpenTerminal: () -> Unit,
+    /** The page of the cards of the computer that asks: where a problem of its files or keys is repaired. */
+    val onOpenCards: () -> Unit,
+)
 
 /** The parts of a card that replace its buttons while the person writes or confirms something more. */
 internal enum class CardPage { Buttons, Reason, Always }
@@ -76,7 +83,11 @@ private fun OneCard(card: CardUi, actions: CardActions, modifier: Modifier, now:
     val press = remember { PressGate(now) }
     LaunchedEffect(card.state) { press.moved() }
     val gated = remember(actions, press) {
-        CardActions(onAnswer = { answer -> press.pass { actions.onAnswer(answer) } }, actions.onOpenTerminal)
+        CardActions(
+            onAnswer = { answer -> press.pass { actions.onAnswer(answer) } },
+            actions.onOpenTerminal,
+            actions.onOpenCards,
+        )
     }
     val edge = FamiliarTheme.palette.surface.border.toColor()
     val shape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
@@ -89,11 +100,21 @@ private fun OneCard(card: CardUi, actions: CardActions, modifier: Modifier, now:
                 .padding(SpacingTokens.padding.toComposeDp()),
             verticalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
         ) {
-            CardBody(request, card.state, gated)
-            Notice(card.state, card.problem, press.dropped)
+            if (card.state.isOpen) {
+                CardBody(request, card.state, gated)
+                Notice(card.state, card.problem, press.dropped)
+                if (card.problem?.isRepairedOnTheCardsPage == true) {
+                    FamiliarButton(stringResource(R.string.approvals_setup_again), actions.onOpenCards)
+                }
+            } else {
+                ClosedBody(card)
+            }
         }
     }
 }
+
+private val CardProblem.isRepairedOnTheCardsPage: Boolean
+    get() = this == CardProblem.KeyLost || this == CardProblem.CardsOff
 
 /** A quarter of the smallest space: the hairline of a card. */
 internal const val BORDER_SHARE: Int = 4
@@ -160,8 +181,8 @@ private fun menuOf(
 
 /** Copies the plan as it is written: its own characters, never the marks that show them (DEC-227). */
 @Composable
-private fun copyOf(plan: RequestContent.Plan): MenuEntry {
-    val copy = rememberCopy()
+internal fun copyOf(plan: RequestContent.Plan): MenuEntry {
+    val copy = rememberSensitiveCopy()
     val name = stringResource(R.string.approvals_plan_copy)
     return MenuEntry(UiAction.Copy, name, { copy(plan.markdown) })
 }
@@ -171,8 +192,7 @@ private fun CardHead(request: ApprovalRequest, menu: List<MenuEntry>) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             FamiliarText(titleOf(request), Modifier.semantics { heading() }, TextRole.Row, maxLines = 2)
-            request.origin.agent?.let { Muted(stringResource(R.string.approvals_from_agent, cardLine(it))) }
-            request.origin.folder?.let { Muted(stringResource(R.string.approvals_folder, cardLine(it))) }
+            OriginLines(request)
         }
         MoreActions(menu)
     }
@@ -212,14 +232,14 @@ internal fun Muted(text: String, modifier: Modifier = Modifier) {
     FamiliarText(text, modifier, TextRole.Meta, FamiliarTheme.palette.surface.foregroundMuted)
 }
 
-/** One line that says what happened, also to a screen reader. */
+/** One line that says what happens to an open card, also to a screen reader. */
 @Composable
 private fun Notice(state: CardState, problem: CardProblem?, dropped: Boolean) {
     val text = when {
         state is CardState.Sending -> stringResource(R.string.approvals_sending)
         dropped -> stringResource(R.string.approvals_too_quick)
         problem != null -> return ErrorLine(stringResource(textOf(problem)))
-        else -> closedText(state)
-    } ?: return
+        else -> return
+    }
     Muted(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }

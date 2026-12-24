@@ -54,12 +54,19 @@ open class CardsSetupScreenTest {
             onDecline = { done += "decline" },
             onClose = { done += "close" },
         ),
-        removal = RemovalActions(
-            onAsk = { done += "ask removal" },
-            onRemove = { done += "remove" },
-            onRestore = { done += "restore" },
-            onClose = { done += "close" },
-            timeOf = { "time $it" },
+        installed = InstalledActions(
+            removal = RemovalActions(
+                onAsk = { done += "ask removal" },
+                onRemove = { done += "remove" },
+                onRestore = { done += "restore" },
+                onClose = { done += "close" },
+                timeOf = { "time $it" },
+            ),
+            newKey = NewKeyActions(
+                onAsk = { done += "ask key" },
+                onRenew = { done += "renew" },
+                onClose = { done += "close" },
+            ),
         ),
     )
 
@@ -79,6 +86,17 @@ open class CardsSetupScreenTest {
     private var started = false
 
     private fun press(label: String) = compose.onNodeWithText(label).performClick()
+
+    @Test
+    fun aNewKeyIsMadeOnlyAfterTheQuestion() {
+        show(CardsUi.On)
+        press("Make a new approval key")
+        assertEquals(listOf("ask key"), done)
+        show(CardsUi.On, SetupStep.AskingNewKey)
+        compose.onNodeWithText("Cards of every other computer stay off", substring = true).assertExists()
+        press("Cancel")
+        assertEquals(listOf("ask key", "close"), done)
+    }
 
     @Test
     fun everyStateSaysWhatItIsAndOffersItsNextStep() {

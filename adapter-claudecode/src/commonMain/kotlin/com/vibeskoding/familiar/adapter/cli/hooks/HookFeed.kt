@@ -24,6 +24,7 @@ internal val CardsState.takesAnswers: Boolean
 
         CardsState.AppTooOld,
         CardsState.Changed,
+        is CardsState.CliTooOld,
         CardsState.NotChecked,
         is CardsState.NewPhones,
         is CardsState.Off,

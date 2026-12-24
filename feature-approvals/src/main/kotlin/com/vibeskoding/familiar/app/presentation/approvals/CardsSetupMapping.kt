@@ -6,11 +6,14 @@ import com.vibeskoding.familiar.host.approval.InstallPlan
 import com.vibeskoding.familiar.host.approval.PairedPhone
 import com.vibeskoding.familiar.host.approval.PlannedUse
 import com.vibeskoding.familiar.host.approval.SettingsBackup
+import com.vibeskoding.familiar.host.security.KeyError
+import com.vibeskoding.familiar.host.security.PersonCheckError
 import kotlin.time.Duration.Companion.seconds
 
 internal fun cardsOf(state: CardsState): CardsUi = when (state) {
     CardsState.AppTooOld -> CardsUi.AppTooOld
     CardsState.Changed -> CardsUi.Changed
+    is CardsState.CliTooOld -> CardsUi.CliTooOld(state.installed)
     is CardsState.NewPhones -> CardsUi.NewPhones(state.phones.map(::phoneOf))
     CardsState.NotChecked -> CardsUi.NotChecked
     is CardsState.Off -> CardsUi.Off(state.declined)
@@ -46,13 +49,16 @@ private fun useOf(use: PlannedUse): FileUse = when (use) {
     PlannedUse.Events -> FileUse.Events
 }
 
+private fun keyProblemOf(error: KeyError): SetupProblem =
+    if (error == KeyError.NotConfirmed(PersonCheckError.Cancelled)) SetupProblem.NotConfirmed else SetupProblem.Key
+
 internal fun backupOf(backup: SettingsBackup): BackupUi =
     BackupUi(backup.name, backup.savedAtMillis, backup.settingsPath, backup.settingsChangedAtMillis)
 
 internal fun problemOf(error: InstallError): SetupProblem = when (error) {
     InstallError.HooksDisabled -> SetupProblem.HooksDisabled
     is InstallError.Host -> SetupProblem.NotReached
-    is InstallError.Key -> SetupProblem.Key
+    is InstallError.Key -> keyProblemOf(error.cause)
     InstallError.SettingsChanged -> SetupProblem.SettingsChanged
     InstallError.SettingsUnreadable -> SetupProblem.SettingsUnreadable
     is InstallError.ToolMissing -> SetupProblem.ToolMissing(error.tool)
