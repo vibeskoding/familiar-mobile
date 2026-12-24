@@ -13,6 +13,7 @@ import com.vibeskoding.familiar.host.session.SessionChange
 import com.vibeskoding.familiar.host.session.SessionControl
 import com.vibeskoding.familiar.host.session.SessionMemory
 import com.vibeskoding.familiar.host.session.SessionRemovals
+import com.vibeskoding.familiar.host.session.TrashControl
 import com.vibeskoding.familiar.host.time.WallClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -27,7 +28,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 /** How many sessions of a batch the computer works on at once, so that a large one does not slow it down. */
-private const val BATCH_WIDTH = 4
+internal const val BATCH_WIDTH = 4
 
 /** What the phone keeps about sessions and projects. */
 class OrganiserMemories(
@@ -45,6 +46,7 @@ class SessionOrganiser(
     private val filter: ListChoices,
     private val memories: OrganiserMemories,
     private val control: SessionControl,
+    trash: TrashControl,
     clock: WallClock,
     private val scope: CoroutineScope,
 ) {
@@ -57,6 +59,14 @@ class SessionOrganiser(
             },
         )
     }
+
+    private val trashing = SessionTrashing(TrashPorts(trash, control, told::send), scope)
+
+    /** The question before a delete, while one is asked. */
+    val question: StateFlow<DeleteQuestion?> get() = trashing.question
+
+    /** The deleted sessions of each computer, while the person looks at them. */
+    val trashPage: StateFlow<Map<Long, TrashState>?> get() = trashing.page
 
     /** The sessions that leave the background list soon. */
     val removed: StateFlow<Map<SessionRef, PendingRemoval>> get() = removals.pending
@@ -72,7 +82,17 @@ class SessionOrganiser(
             is ListEvent.TakeBack -> event.sessions.forEach(removals::restore)
             is ListEvent.OnPhone -> scope.launch { keep(event) }
             is ListEvent.OnComputer -> scope.launch { change(event) }
+            is ListEvent.OnTrash -> handleTrash(event)
         }
+    }
+
+    private fun handleTrash(event: ListEvent.OnTrash) = when (event) {
+        is ListEvent.AskDelete -> trashing.ask(event.sessions)
+        ListEvent.ConfirmDelete -> trashing.confirm { removals.restore(it.ref) }
+        ListEvent.DropDelete -> trashing.drop()
+        is ListEvent.OpenTrash -> trashing.open(event.computers, event.offline)
+        ListEvent.CloseTrash -> trashing.close()
+        is ListEvent.Restore -> trashing.restore(event.computerId, event.entry)
     }
 
     private suspend fun keep(event: ListEvent.OnPhone) = when (event) {
@@ -171,6 +191,12 @@ internal fun problemOf(error: ChangeError): ChangeProblem = when (error) {
     ChangeError.FolderGone -> ChangeProblem.FolderGone
     ChangeError.NotStopped -> ChangeProblem.NotStopped
     ChangeError.NotSeen, ChangeError.AsksFirst -> ChangeProblem.NotSeen
+    ChangeError.NothingToDelete -> ChangeProblem.NothingToDelete
+    ChangeError.PlanGrew -> ChangeProblem.PlanGrew
+    ChangeError.Outside -> ChangeProblem.Outside
+    ChangeError.InTheWay -> ChangeProblem.InTheWay
+    ChangeError.TrashDamaged -> ChangeProblem.TrashDamaged
+    is ChangeError.NotMoved -> ChangeProblem.NotMoved(error.path, error.putBack)
     is ChangeError.Refused -> ChangeProblem.Refused(error.message)
     is ChangeError.Host -> ChangeProblem.NoConnection
 }

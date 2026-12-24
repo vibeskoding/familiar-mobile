@@ -201,4 +201,67 @@
     <string name="sessions_new_session_not_trusted">Folder %1$s belum dipercaya di komputer ini, jadi tidak ada yang dimulai. Buka %2$s di dalamnya sekali di komputer dan jawab pertanyaannya, lalu mulai lagi.</string>
     <string name="sessions_new_session_asks_first">Sesi ini menanyakan sesuatu dulu. Buka terminalnya dan baca pertanyaannya sebelum menjawab.</string>
     <string name="sessions_news_asks_first">Sudah dipindahkan, dan menanyakan sesuatu dulu. Buka terminalnya dan baca pertanyaannya sebelum menjawab.</string>
+
+    <string name="sessions_trash_delete">Hapus permanen…</string>
+    <string name="sessions_trash_delete_all">Hapus semua…</string>
+    <string name="sessions_trash_menu">Pulihkan sesi terhapus…</string>
+    <string name="sessions_trash_reading">Membaca yang akan dipindahkan…</string>
+    <string name="sessions_trash_ask">Hapus “%1$s” secara permanen?</string>
+    <string name="sessions_trash_ask_running">Hentikan dan hapus “%1$s” secara permanen?</string>
+    <plurals name="sessions_trash_ask_all">
+        <item quantity="other">Hapus %1$d sesi secara permanen?</item>
+    </plurals>
+    <string name="sessions_trash_confirm">Hapus</string>
+    <string name="sessions_trash_confirm_running">Hentikan dan hapus</string>
+    <string name="sessions_trash_moves">Ini dipindahkan ke trash di komputer:</string>
+    <plurals name="sessions_trash_files">
+        <item quantity="other">%1$d berkas</item>
+    </plurals>
+    <string name="sessions_trash_kind_transcript">Transkrip</string>
+    <string name="sessions_trash_kind_session">Folder sesi</string>
+    <string name="sessions_trash_kind_job">Job latar belakang</string>
+    <string name="sessions_trash_kind_environment">Environment sesi</string>
+    <string name="sessions_trash_kind_history">Riwayat berkas</string>
+    <string name="sessions_trash_kind_tasks">Daftar tugas</string>
+    <string name="sessions_trash_where">Ke %1$s/trash, dengan manifest.json</string>
+    <string name="sessions_trash_note">Riwayat prompt bersama tidak diubah. Tidak ada yang dihapus permanen: kamu bisa memulihkannya dari Pulihkan sesi terhapus.</string>
+    <string name="sessions_trash_running_note">Prosesnya dihentikan dulu, dan pekerjaan yang sedang berjalan berakhir.</string>
+    <plurals name="sessions_trash_stopped_first">
+        <item quantity="other">%1$d dihentikan dulu: %2$s</item>
+    </plurals>
+    <plurals name="sessions_trash_open_stays">
+        <item quantity="other">%1$d sedang dibuka di Visual Studio Code atau terminal dan tetap ada.</item>
+    </plurals>
+    <plurals name="sessions_trash_unread_stays">
+        <item quantity="other">%1$d tidak bisa dibaca dan tetap ada.</item>
+    </plurals>
+    <string name="sessions_trash_deleted_one">Dihapus. Pulihkan dari ⋮ › Pulihkan sesi terhapus…</string>
+    <plurals name="sessions_trash_deleted">
+        <item quantity="other">%1$d dihapus</item>
+    </plurals>
+    <plurals name="sessions_trash_skipped_open">
+        <item quantity="other">%1$d dilewati (dibuka di Visual Studio Code atau terminal)</item>
+    </plurals>
+    <plurals name="sessions_trash_not_deleted">
+        <item quantity="other">%1$d tidak dihapus</item>
+    </plurals>
+    <string name="sessions_trash_restored">“%1$s” dipulihkan</string>
+    <string name="sessions_trash_nothing">Tidak ada yang bisa dihapus dari sesi ini</string>
+    <string name="sessions_trash_grew">Sesi menulis lagi saat dihentikan, jadi tidak ada yang dihapus. Hapus lagi untuk melihat isinya sekarang.</string>
+    <string name="sessions_trash_outside">Sebuah folder mengarah ke luar folder milik command, jadi tidak ada yang disentuh</string>
+    <string name="sessions_trash_in_the_way">Sesi dengan id ini sudah ada lagi. Hapus yang lebih baru dulu.</string>
+    <string name="sessions_trash_damaged">Manifest trash tidak bisa dibaca</string>
+    <string name="sessions_trash_not_moved">%1$s tidak bisa dipindahkan. Semua tetap di tempatnya.</string>
+    <string name="sessions_trash_half_moved">%1$s tidak bisa dipindahkan, dan tidak semuanya bisa dikembalikan. Periksa folder trash.</string>
+    <string name="sessions_trash_title">Sesi terhapus</string>
+    <string name="sessions_trash_empty">Trash kosong</string>
+    <string name="sessions_trash_connect">Hubungkan untuk memulihkan</string>
+    <string name="sessions_trash_looking">Membaca trash…</string>
+    <string name="sessions_trash_deleted_at">Dihapus %1$s</string>
+    <plurals name="sessions_trash_items">
+        <item quantity="other">%1$d item</item>
+    </plurals>
+    <string name="sessions_trash_restore_title">Pulihkan “%1$s”?</string>
+    <string name="sessions_trash_restore_body">Ini dikembalikan:</string>
+    <string name="sessions_trash_restore">Pulihkan</string>
 </resources>

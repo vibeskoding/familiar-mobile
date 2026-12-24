@@ -24,11 +24,13 @@ import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
 import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
 import com.vibeskoding.familiar.app.ui.projects.nameOf
 import com.vibeskoding.familiar.app.ui.sessions.CopiedText
+import com.vibeskoding.familiar.app.ui.sessions.DeleteDialog
 import com.vibeskoding.familiar.app.ui.sessions.ProjectScreen
 import com.vibeskoding.familiar.app.ui.sessions.ProjectTool
 import com.vibeskoding.familiar.app.ui.sessions.RemovalBar
 import com.vibeskoding.familiar.app.ui.sessions.SessionListActions
 import com.vibeskoding.familiar.app.ui.sessions.SessionListScreen
+import com.vibeskoding.familiar.app.ui.sessions.TrashSheet
 import com.vibeskoding.familiar.app.ui.sessions.problemText
 import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.session.SessionEntry
@@ -59,6 +61,7 @@ internal fun SessionListPlace(
     val actions = remember(parts, navigator) { actionsOf(parts, navigator) { moving = it } }
     OnShortcut(AppShortcut.NewSession, action = actions.onNewSession)
     TellNews(parts.organiser, navigator)
+    TrashOverlays(parts.organiser, ui.controls.computers)
     val session = moving
     if (session == null) {
         Column(modifier) {
@@ -114,6 +117,15 @@ private fun actionsOf(parts: SessionsParts, navigator: Navigator, onMove: (Sessi
     onEvent = parts.organiser::handle,
 )
 
+/** The question before a delete and the page of the deleted sessions, above the list. */
+@Composable
+private fun TrashOverlays(organiser: SessionOrganiser, computers: Map<Long, String>) {
+    val question by organiser.question.collectAsStateWithLifecycle()
+    val page by organiser.trashPage.collectAsStateWithLifecycle()
+    page?.let { TrashSheet(it, computers, organiser::handle) }
+    question?.let { DeleteDialog(it, organiser::handle) }
+}
+
 /** Says what came of what the person asked for. A session that asks something opens as a chat, never as a terminal. */
 @Composable
 private fun TellNews(organiser: SessionOrganiser, navigator: Navigator) {
@@ -135,7 +147,7 @@ private fun undoOf(news: ListNews, resources: Resources, onEvent: (ListEvent) ->
         is ListNews.GroupDeleted -> ListEvent.RestoreGroup(news.group, news.members)
 
         is ListNews.AsksFirst, is ListNews.Failed, is ListNews.Moved, is ListNews.Renamed, is ListNews.Stopped,
-        ListNews.Restarted, ListNews.Dismissed,
+        is ListNews.Deleted, is ListNews.Restored, ListNews.Restarted, ListNews.Dismissed,
         -> null
     }
     return undo?.let { NoticeAction(resources.getString(R.string.sessions_news_undo)) { onEvent(it) } }
@@ -149,6 +161,8 @@ private fun textOf(news: ListNews, resources: Resources): String = when (news) {
     is ListNews.Moved -> resources.getString(R.string.sessions_news_moved, nameOf(news.folder))
     is ListNews.AsksFirst -> resources.getString(R.string.sessions_news_asks_first)
     is ListNews.Failed -> problemText(news.problem, resources)
+    is ListNews.Deleted -> deletedText(news, resources)
+    is ListNews.Restored -> resources.getString(R.string.sessions_trash_restored, news.title)
     ListNews.Restarted -> resources.getString(R.string.sessions_news_restarted)
     ListNews.Dismissed -> resources.getString(R.string.sessions_news_dismissed)
 }
@@ -159,6 +173,18 @@ private fun renamedText(hidden: Int, resources: Resources): String = listOfNotNu
     resources.getString(R.string.sessions_news_renamed),
     hidden.takeIf { it > 0 }?.let { resources.countText(R.plurals.sessions_news_hidden, it) },
 ).joinToString(" · ")
+
+/** One session says where to find it again; several are counted, and the ones left out are named. */
+private fun deletedText(news: ListNews.Deleted, resources: Resources): String {
+    if (news.deleted == 1 && news.elsewhere == 0 && news.failed == 0) {
+        return resources.getString(R.string.sessions_trash_deleted_one)
+    }
+    return listOfNotNull(
+        resources.countText(R.plurals.sessions_trash_deleted, news.deleted),
+        news.elsewhere.takeIf { it > 0 }?.let { resources.countText(R.plurals.sessions_trash_skipped_open, it) },
+        news.failed.takeIf { it > 0 }?.let { resources.countText(R.plurals.sessions_trash_not_deleted, it) },
+    ).joinToString(" · ")
+}
 
 private fun stoppedText(news: ListNews.Stopped, resources: Resources): String = listOfNotNull(
     resources.countText(R.plurals.sessions_news_stopped, news.stopped),

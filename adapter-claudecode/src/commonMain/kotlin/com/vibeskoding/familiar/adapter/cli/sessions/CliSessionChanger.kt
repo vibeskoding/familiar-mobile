@@ -42,6 +42,7 @@ public object CliSessionChanger : SessionChanger {
             SessionChange.Dismiss -> dismiss(jobs)
             is SessionChange.Rename -> SessionTelling(link, jobs, row).rename(change.name)
             is SessionChange.Move -> SessionTelling(link, jobs, row).move(change.folder)
+            is SessionChange.Delete -> SessionDeleting(link, jobs, row).delete(change)
         }
     }
 

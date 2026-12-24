@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.core.organise.SessionGroup
 import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.session.TrashEntry
 
 /** What a person does to the list and to the sessions on it. */
 sealed interface ListEvent {
@@ -13,6 +14,23 @@ sealed interface ListEvent {
 
     /** Something the computer has to do. */
     sealed interface OnComputer : ListEvent
+
+    /** Deleting into the trash of a computer and coming back from it (US-142, US-149). */
+    sealed interface OnTrash : ListEvent
+
+    /** Asks what deleting [sessions] would move; nothing is deleted before [ConfirmDelete]. */
+    data class AskDelete(val sessions: List<SessionEntry>) : OnTrash
+
+    data object ConfirmDelete : OnTrash
+
+    data object DropDelete : OnTrash
+
+    /** Shows the deleted sessions of [computers]; those in [offline] cannot be read. */
+    data class OpenTrash(val computers: List<Long>, val offline: Set<Long>) : OnTrash
+
+    data object CloseTrash : OnTrash
+
+    data class Restore(val computerId: Long, val entry: TrashEntry) : OnTrash
 
     data class Show(val view: ListView) : OnPhone
 
@@ -89,6 +107,12 @@ sealed interface ListNews {
 
     data class Moved(val folder: String) : ListNews
 
+    /** [deleted] are in the trash; [elsewhere] run in an editor or a terminal and [failed] could not be deleted. */
+    data class Deleted(val deleted: Int, val elsewhere: Int, val failed: Int) : ListNews
+
+    /** The session called [title] is back. */
+    data class Restored(val title: String) : ListNews
+
     /** The session moved, and only its own screen shows what it asks now. */
     data class AsksFirst(val session: SessionRef) : ListNews
 
@@ -116,6 +140,19 @@ sealed interface ChangeProblem {
     data object NotSeen : ChangeProblem
 
     data object NoConnection : ChangeProblem
+
+    data object NothingToDelete : ChangeProblem
+
+    data object PlanGrew : ChangeProblem
+
+    data object Outside : ChangeProblem
+
+    data object InTheWay : ChangeProblem
+
+    data object TrashDamaged : ChangeProblem
+
+    /** The file at [path] did not move; [putBack] when everything else is where it was. */
+    data class NotMoved(val path: String, val putBack: Boolean) : ChangeProblem
 
     /** The command on the computer said no, in these words. */
     data class Refused(val message: String) : ChangeProblem

@@ -51,7 +51,7 @@ internal fun ListHeader(ui: SessionListUi, actions: SessionListActions, onDialog
     if (query != null) {
         SearchBar(query, actions.onEvent)
     } else {
-        AppBar(stringResource(R.string.sessions_title), more = viewMenu(ui.controls, actions, onDialog)) {
+        AppBar(stringResource(R.string.sessions_title), more = viewMenu(ui, actions, onDialog)) {
             if (ui.computerCount > 0) HeaderActions(actions)
         }
     }
@@ -119,11 +119,12 @@ private fun ComputerChip(controls: ListControls, onEvent: (ListEvent) -> Unit) {
 
 /** How the list is shown, and the rest of the app (US-095.4, US-096.1). */
 @Composable
-private fun viewMenu(
-    controls: ListControls,
-    actions: SessionListActions,
-    onDialog: (ListDialog) -> Unit,
-): List<MenuEntry> {
+private fun viewMenu(ui: SessionListUi, actions: SessionListActions, onDialog: (ListDialog) -> Unit): List<MenuEntry> {
+    val controls = ui.controls
+    val openTrash = ListEvent.OpenTrash(
+        computers = controls.computers.keys.toList(),
+        offline = ui.notices.mapTo(mutableSetOf()) { it.computerId },
+    )
     val view = controls.view
     val show = { changed: ListView -> actions.onEvent(ListEvent.Show(changed)) }
     return listOf(
@@ -150,6 +151,11 @@ private fun viewMenu(
             action = UiAction.GroupBy,
             label = stringResource(R.string.sessions_organise_groups_action),
             onClick = { onDialog(ListDialog.Groups) },
+        ),
+        MenuEntry(
+            action = UiAction.Unarchive,
+            label = stringResource(R.string.sessions_trash_menu),
+            onClick = { actions.onEvent(openTrash) },
         ),
         MenuEntry(UiAction.Refresh, stringResource(SystemR.string.refresh), actions.onRefresh),
         MenuEntry(UiAction.Computers, stringResource(SystemR.string.computers), actions.onComputers),

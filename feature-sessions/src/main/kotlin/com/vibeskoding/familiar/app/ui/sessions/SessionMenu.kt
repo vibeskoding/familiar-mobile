@@ -98,7 +98,7 @@ private fun reasonAgainst(card: OverviewCard, context: RowContext): String? {
 }
 
 @Composable
-private fun withReason(label: String, reason: String?): String =
+internal fun withReason(label: String, reason: String?): String =
     if (reason == null) label else stringResource(R.string.sessions_organise_with_reason, label, reason)
 
 @Composable
@@ -141,7 +141,11 @@ private fun copyEntries(card: OverviewCard, actions: SessionListActions): List<M
 
 /** Only for a session whose process Familiar may end: one that runs in the background. */
 @Composable
-private fun endEntries(card: OverviewCard, context: RowContext, targets: MenuTargets): List<MenuEntry> {
+private fun endEntries(card: OverviewCard, context: RowContext, targets: MenuTargets): List<MenuEntry> =
+    processEntries(card, context, targets) + listOfNotNull(deleteEntry(card, context, targets))
+
+@Composable
+private fun processEntries(card: OverviewCard, context: RowContext, targets: MenuTargets): List<MenuEntry> {
     val entry = card.entry
     if (!isStoppable(entry.row)) return emptyList()
     val isReachable = entry.ref.computerId !in context.offline && entry.ref !in context.changing

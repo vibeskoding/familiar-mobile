@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionChanger
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionFeed
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionLauncher
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionStarter
+import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionTrash
 import com.vibeskoding.familiar.app.adapter.clipboard.Clipboard
 import com.vibeskoding.familiar.app.data.sessions.RecordedSessionLists
 import com.vibeskoding.familiar.app.feature.AppServices
@@ -25,6 +26,7 @@ import com.vibeskoding.familiar.host.session.DirectoryPorts
 import com.vibeskoding.familiar.host.session.GroupMemory
 import com.vibeskoding.familiar.host.session.LiveSessionControl
 import com.vibeskoding.familiar.host.session.LiveSessionDirectory
+import com.vibeskoding.familiar.host.session.LiveTrashControl
 import com.vibeskoding.familiar.host.session.NewSessionPorts
 import com.vibeskoding.familiar.host.session.NewSessions
 import com.vibeskoding.familiar.host.session.SessionControl
@@ -61,7 +63,11 @@ class SessionsWiring(val services: AppServices, private val compute: CoroutineDi
         LiveSessionControl(ports, services.platform.scope)
     }
 
-    /** Renames, moves, stops, restarts and dismisses sessions. */
+    private val trash by lazy {
+        LiveTrashControl(services.connections, CliSessionTrash, live::readChanges, services.platform.scope)
+    }
+
+    /** Renames, moves, stops, restarts, dismisses and deletes sessions. */
     val control: SessionControl get() = changes
 
     /** Every session of every computer. */
@@ -83,7 +89,7 @@ class SessionsWiring(val services: AppServices, private val compute: CoroutineDi
         val background = BackgroundChoice(platform.phoneState)
         val choices = ListChoices()
         val memories = OrganiserMemories(marks, groups, memory, background)
-        val organiser = SessionOrganiser(choices, memories, control, platform.clock, platform.scope)
+        val organiser = SessionOrganiser(choices, memories, control, trash, platform.clock, platform.scope)
         val changing = control.running.map { it.keys }
         val organise = OrganiseSources(
             choices = choices,

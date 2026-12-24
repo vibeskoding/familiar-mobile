@@ -200,7 +200,8 @@ private fun sectionMenu(section: OverviewSection, open: OpenParts, targets: Sect
     val ofGroup = group?.let { groupActions(it, targets.actions.onEvent) { next -> next?.let(targets.onDialog) } }
     val project = (section.heading as? ListHeading.Project)?.project?.takeIf { it.folder.isNotEmpty() }
     val ofProject = project?.let { projectEntries(it, targets.actions) }
-    val ofAll = stopEntries(section, targets)
+    val ofDelete = listOfNotNull(deleteAllEntry(section.cards, targets.context, targets.actions))
+    val ofAll = stopEntries(section, targets) + ofDelete
     return ofProject.orEmpty() + folding + ofGroup.orEmpty() + archiveEntry(section, targets) + ofAll
 }
 

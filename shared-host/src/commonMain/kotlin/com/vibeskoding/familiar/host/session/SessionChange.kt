@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.host.session
 
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.DeletePlan
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
@@ -21,6 +22,12 @@ public sealed interface SessionChange {
 
     /** Goes on in [folder], an absolute path; an idle process of the session is ended first. */
     public data class Move(val folder: String) : SessionChange
+
+    /**
+     * Moves the files of the session to the trash of the computer, after its background jobs ended. [confirmed] is what
+     * the person saw; when there is more to move by then, nothing is moved.
+     */
+    public data class Delete(val confirmed: DeletePlan, val title: String) : SessionChange
 }
 
 /** Why a [SessionChange] did not happen. */
@@ -54,6 +61,24 @@ public sealed interface ChangeError {
 
     /** The command ran, but the computer's list does not show the change; it may still come. */
     public data object NotSeen : ChangeError
+
+    /** There is nothing of the session to move. */
+    public data object NothingToDelete : ChangeError
+
+    /** More files or a new job appeared while the session was stopped, so nothing was deleted. */
+    public data object PlanGrew : ChangeError
+
+    /** A file or folder on the way leads outside the config folder of the CLI, so nothing was touched. */
+    public data object Outside : ChangeError
+
+    /** A session with this id exists again, or a file is where one should go back to. */
+    public data object InTheWay : ChangeError
+
+    /** The trash folder has no readable manifest, or lacks a file the manifest names. */
+    public data object TrashDamaged : ChangeError
+
+    /** A file could not be moved; [putBack] says whether everything moved before it is in its place again. */
+    public data class NotMoved(val path: String, val putBack: Boolean) : ChangeError
 
     /** The command refused, in these words. */
     public data class Refused(val message: String) : ChangeError

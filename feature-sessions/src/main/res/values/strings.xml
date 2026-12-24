@@ -212,4 +212,76 @@
     <string name="sessions_new_session_not_trusted">Nobody has trusted the folder %1$s on this computer yet, so nothing started. Open %2$s in it once on the computer and answer its question, then start again.</string>
     <string name="sessions_new_session_asks_first">It asks something first. Open its terminal and read the question before you answer.</string>
     <string name="sessions_news_asks_first">It moved, and asks something first. Open its terminal and read the question before you answer.</string>
+
+    <string name="sessions_trash_delete">Delete permanently…</string>
+    <string name="sessions_trash_delete_all">Delete all…</string>
+    <string name="sessions_trash_menu">Restore deleted session…</string>
+    <string name="sessions_trash_reading">Reading what would move…</string>
+    <string name="sessions_trash_ask">Delete “%1$s” permanently?</string>
+    <string name="sessions_trash_ask_running">Stop and delete “%1$s” permanently?</string>
+    <plurals name="sessions_trash_ask_all">
+        <item quantity="one">Delete %1$d session permanently?</item>
+        <item quantity="other">Delete %1$d sessions permanently?</item>
+    </plurals>
+    <string name="sessions_trash_confirm">Delete</string>
+    <string name="sessions_trash_confirm_running">Stop and Delete</string>
+    <string name="sessions_trash_moves">This moves to the trash on the computer:</string>
+    <plurals name="sessions_trash_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="sessions_trash_kind_transcript">Transcript</string>
+    <string name="sessions_trash_kind_session">Session folder</string>
+    <string name="sessions_trash_kind_job">Background job</string>
+    <string name="sessions_trash_kind_environment">Session environment</string>
+    <string name="sessions_trash_kind_history">File history</string>
+    <string name="sessions_trash_kind_tasks">Task list</string>
+    <string name="sessions_trash_where">Into %1$s/trash, with a manifest.json</string>
+    <string name="sessions_trash_note">Your shared prompt history is not edited. Nothing is erased: you can restore it from Restore deleted session.</string>
+    <string name="sessions_trash_running_note">Its process is stopped first, and any work it does ends.</string>
+    <plurals name="sessions_trash_stopped_first">
+        <item quantity="one">%1$d is stopped first: %2$s</item>
+        <item quantity="other">%1$d are stopped first: %2$s</item>
+    </plurals>
+    <plurals name="sessions_trash_open_stays">
+        <item quantity="one">%1$d is open in Visual Studio Code or a terminal and stays.</item>
+        <item quantity="other">%1$d are open in Visual Studio Code or a terminal and stay.</item>
+    </plurals>
+    <plurals name="sessions_trash_unread_stays">
+        <item quantity="one">%1$d could not be read and stays.</item>
+        <item quantity="other">%1$d could not be read and stay.</item>
+    </plurals>
+    <string name="sessions_trash_deleted_one">Deleted. Restore from ⋮ › Restore deleted session…</string>
+    <plurals name="sessions_trash_deleted">
+        <item quantity="one">Deleted %1$d</item>
+        <item quantity="other">Deleted %1$d</item>
+    </plurals>
+    <plurals name="sessions_trash_skipped_open">
+        <item quantity="one">skipped %1$d (open in Visual Studio Code or a terminal)</item>
+        <item quantity="other">skipped %1$d (open in Visual Studio Code or a terminal)</item>
+    </plurals>
+    <plurals name="sessions_trash_not_deleted">
+        <item quantity="one">%1$d not deleted</item>
+        <item quantity="other">%1$d not deleted</item>
+    </plurals>
+    <string name="sessions_trash_restored">Restored “%1$s”</string>
+    <string name="sessions_trash_nothing">There is nothing of this session to delete</string>
+    <string name="sessions_trash_grew">The session wrote more while it was stopped, so nothing was deleted. Delete it again to see what it holds now.</string>
+    <string name="sessions_trash_outside">A folder on the way leads outside the command’s own folder, so nothing was touched</string>
+    <string name="sessions_trash_in_the_way">A session with this id exists again. Remove the newer one first.</string>
+    <string name="sessions_trash_damaged">Could not read the trash manifest</string>
+    <string name="sessions_trash_not_moved">Could not move %1$s. Everything is where it was.</string>
+    <string name="sessions_trash_half_moved">Could not move %1$s, and not everything could be put back. Look in the trash folder.</string>
+    <string name="sessions_trash_title">Deleted sessions</string>
+    <string name="sessions_trash_empty">Trash is empty</string>
+    <string name="sessions_trash_connect">Connect to restore</string>
+    <string name="sessions_trash_looking">Reading the trash…</string>
+    <string name="sessions_trash_deleted_at">Deleted %1$s</string>
+    <plurals name="sessions_trash_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="sessions_trash_restore_title">Restore “%1$s”?</string>
+    <string name="sessions_trash_restore_body">These move back:</string>
+    <string name="sessions_trash_restore">Restore</string>
 </resources>

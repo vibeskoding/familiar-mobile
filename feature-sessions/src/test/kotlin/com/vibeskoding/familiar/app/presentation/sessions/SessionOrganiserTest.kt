@@ -10,6 +10,7 @@ import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.session.TrashEntry
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.project.ProjectMemory
@@ -19,6 +20,7 @@ import com.vibeskoding.familiar.host.session.GroupMemory
 import com.vibeskoding.familiar.host.session.SessionChange
 import com.vibeskoding.familiar.host.session.SessionControl
 import com.vibeskoding.familiar.host.session.SessionMemory
+import com.vibeskoding.familiar.host.session.TrashControl
 import com.vibeskoding.familiar.host.time.WallClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +54,13 @@ class SessionOrganiserTest {
             return answers[id]?.let { Outcome.Failure(it) } ?: Outcome.Success(Unit)
         }
     }
+    private val noTrash = object : TrashControl {
+        override suspend fun plan(session: SessionEntry) = error("not asked")
+
+        override suspend fun entries(computerId: Long) = error("not asked")
+
+        override suspend fun restore(computerId: Long, entry: TrashEntry) = error("not asked")
+    }
     private val news = mutableListOf<ListNews>()
 
     private fun entry(id: String) =
@@ -59,7 +68,7 @@ class SessionOrganiserTest {
 
     private fun TestScope.told(vararg events: ListEvent): List<ListNews> {
         val memories = OrganiserMemories(memory, GroupMemory(memory, phone, clock), projects, background)
-        val organiser = SessionOrganiser(choices, memories, control, clock, backgroundScope)
+        val organiser = SessionOrganiser(choices, memories, control, noTrash, clock, backgroundScope)
         backgroundScope.launch { organiser.news.collect { news += it } }
         events.forEach { organiser.handle(it) }
         runCurrent()
