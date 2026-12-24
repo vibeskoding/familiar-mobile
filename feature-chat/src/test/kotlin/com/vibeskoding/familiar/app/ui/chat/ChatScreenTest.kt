@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.hasNoClickAction
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -51,6 +54,7 @@ import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.InlineSpan
 import com.vibeskoding.familiar.core.render.InlineStyle
 import com.vibeskoding.familiar.core.render.MarkdownBlock
+import com.vibeskoding.familiar.core.render.PathKind
 import com.vibeskoding.familiar.core.render.RichLine
 import com.vibeskoding.familiar.core.render.diffLines
 import com.vibeskoding.familiar.core.render.terminalText
@@ -59,8 +63,10 @@ import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolTally
 import com.vibeskoding.familiar.ui.system.render.DiffText
+import com.vibeskoding.familiar.ui.system.render.LocalPathLinks
 import com.vibeskoding.familiar.ui.system.render.LocalProjectFolder
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
+import com.vibeskoding.familiar.ui.system.render.PathLinks
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
 import org.junit.Test
@@ -632,5 +638,55 @@ open class ChatScreenTest {
         compose.onNodeWithContentDescription("Copy reply").performClick()
 
         compose.onNodeWithContentDescription("Copied").assertIsDisplayed()
+    }
+
+    private fun hasNoCustomActions() = SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions)
+
+    private fun shownOnAComputer(found: Map<String, PathKind>, vararg lines: String) {
+        val links = PathLinks(found, { events += "check $it" }, { events += "file $it" }, { events += "folder $it" })
+        val blocks = NativeMarkdown.parse(lines.joinToString("\n\n"))
+        val shown = content(*blocks.mapIndexed { index, block -> ChatRow.Reply("$index", block) }.toTypedArray())
+        compose.setContent {
+            CompositionLocalProvider(LocalPathLinks provides links) {
+                FamiliarTheme { ChatScreen("s", shown, actions, ChatParts({ NOW })) }
+            }
+        }
+    }
+
+    @Test
+    fun aPathThatIsOnTheComputerOpensWithItsLine() {
+        shownOnAComputer(mapOf("src/a.kt" to PathKind.File), "src/a.kt:12")
+
+        compose.onNodeWithText("src/a.kt:12").performFirstLinkClick()
+
+        assertEquals(listOf("check [src/a.kt]", "file src/a.kt:12"), events)
+    }
+
+    @Test
+    fun aPathThatIsNotThereIsPlainText() {
+        shownOnAComputer(emptyMap(), "src/gone.kt")
+
+        compose.onNodeWithText("src/gone.kt").assert(hasNoClickAction()).assert(hasNoCustomActions())
+
+        assertEquals(listOf("check [src/gone.kt]"), events)
+    }
+
+    @Test
+    fun theMenuOfAPathThatIsThereOpensItAndShowsItsFolder() {
+        shownOnAComputer(mapOf("src/a.kt" to PathKind.File), "src/a.kt")
+
+        compose.onNodeWithText("src/a.kt").performTouchInput { longClick(centerLeft + Offset(8f, 0f)) }
+        compose.onNodeWithText("Show in folder").performClick()
+
+        assertEquals("folder src/a.kt", events.last())
+    }
+
+    @Test
+    fun aLinkToAFileThatIsThereOpensItWithoutAsking() {
+        shownOnAComputer(mapOf("docs/plan.md" to PathKind.File), "[plan](docs/plan.md)")
+
+        compose.onNodeWithText("plan").performFirstLinkClick()
+
+        assertEquals("file docs/plan.md", events.last())
     }
 }

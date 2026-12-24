@@ -55,4 +55,5 @@
     <string name="render_copy_link">Copy link</string>
     <string name="render_copy_path">Copy path</string>
     <string name="render_copy_relative_path">Copy relative path</string>
+    <string name="render_link_show_in_folder">Show in folder</string>
 </resources>

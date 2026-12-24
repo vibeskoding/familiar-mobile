@@ -45,6 +45,7 @@ import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.host.transcript.ConversationReader
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import com.vibeskoding.familiar.ui.system.render.LocalPathLinks
 import com.vibeskoding.familiar.ui.system.render.LocalProjectFolder
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineDispatcher
@@ -152,9 +153,10 @@ class ChatWiring(
                 sent = { sent.value },
             )
         }
+        val pathLinks = rememberPathLinks(services, session, navigator, entry?.row?.cwd)
         val title = entry?.let(::titleOf)
         val shown = state.ofSession(entry?.row?.hasProcess == true)
-        CompositionLocalProvider(LocalProjectFolder provides entry?.row?.cwd) {
+        CompositionLocalProvider(LocalProjectFolder provides entry?.row?.cwd, LocalPathLinks provides pathLinks) {
             ChatScreen(title, shown, actions, parts, modifier)
             val main = MainAgent(title.orEmpty(), (shown as? ChatState.Content)?.working)
             Panel(panel, main, actions, parts.now, onPanelClosed)

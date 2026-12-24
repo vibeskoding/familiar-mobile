@@ -171,4 +171,6 @@
     <string name="chat_pinned_go">Ke pesan Anda</string>
     <string name="chat_pinned_expand">Perluas pesan</string>
     <string name="chat_pinned_collapse">Ciutkan pesan</string>
+    <string name="chat_path_gone">File tidak ditemukan di %1$s.</string>
+    <string name="chat_path_unreachable">Tidak bisa menghubungi %1$s.</string>
 </resources>

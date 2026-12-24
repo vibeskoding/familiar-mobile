@@ -193,4 +193,6 @@
     <string name="chat_pinned_go">Go to your message</string>
     <string name="chat_pinned_expand">Expand message</string>
     <string name="chat_pinned_collapse">Collapse message</string>
+    <string name="chat_path_gone">File not found on %1$s.</string>
+    <string name="chat_path_unreachable">Cannot reach %1$s.</string>
 </resources>

@@ -49,4 +49,5 @@
     <string name="render_copy_link">Salin tautan</string>
     <string name="render_copy_path">Salin path</string>
     <string name="render_copy_relative_path">Salin path relatif</string>
+    <string name="render_link_show_in_folder">Tampilkan di folder</string>
 </resources>

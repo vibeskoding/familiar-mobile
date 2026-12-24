@@ -26,6 +26,7 @@ import com.vibeskoding.familiar.core.render.InlineStyle
 import com.vibeskoding.familiar.core.render.LinkCopy
 import com.vibeskoding.familiar.core.render.RichLine
 import com.vibeskoding.familiar.core.render.linkCopyOf
+import com.vibeskoding.familiar.core.render.linkedPath
 import com.vibeskoding.familiar.ui.system.component.ActionRow
 import com.vibeskoding.familiar.ui.system.component.ContentSheet
 import com.vibeskoding.familiar.ui.system.component.RowTexts
@@ -33,16 +34,21 @@ import com.vibeskoding.familiar.ui.system.component.RowTexts
 /** The title of the menu shows this much of a target at most; the copy is the whole of it. */
 private const val TITLE_CHARS = 120
 
-/** A link or a path of a line: where it stands and the [target] it names, as written. */
-internal data class LineLink(val start: Int, val end: Int, val target: String, val opens: Boolean)
+/**
+ * A link or a path of a line: where it stands and the [target] it names, as written. [path] is the file it names,
+ * without its line, or `null` for an address.
+ */
+internal data class LineLink(val start: Int, val end: Int, val target: String, val opens: Boolean, val path: String?)
 
 /** The links and the paths of this line, in the order they stand. */
 internal fun RichLine.links(): List<LineLink> = spans.mapNotNull { span ->
     when (val style = span.style) {
-        is InlineStyle.Link -> LineLink(span.start, span.end, style.target, opens = true)
+        is InlineStyle.Link ->
+            LineLink(span.start, span.end, style.target, opens = true, path = linkedPath(style.target))
 
         // A path opens only once it is known to exist; it can be copied without that.
-        is InlineStyle.Path -> LineLink(span.start, span.end, text.substring(span.start, span.end), opens = false)
+        is InlineStyle.Path ->
+            LineLink(span.start, span.end, text.substring(span.start, span.end), opens = false, path = style.path)
 
         InlineStyle.Bold, InlineStyle.Italic, InlineStyle.Strike, InlineStyle.Code, InlineStyle.Hidden -> null
     }
@@ -132,31 +138,35 @@ internal val LinkCopy.main: String
         is LinkCopy.File -> path
     }
 
+/** What the menu of a link can do; [onShowInFolder] is `null` for what is no file on the computer. */
+internal class LinkChoices(
+    val onOpen: (() -> Unit)?,
+    val onShowInFolder: (() -> Unit)?,
+    val onCopy: (String) -> Unit,
+)
+
 /** The menu of one link: its title names the real target. Copying opens and checks nothing. */
 @Composable
-internal fun LinkMenu(
-    link: LineLink,
-    project: String?,
-    onOpen: (String) -> Unit,
-    onCopy: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
+internal fun LinkMenu(link: LineLink, project: String?, choices: LinkChoices, onDismiss: () -> Unit) {
     val copied = copyOf(link, project)
     val choose = { action: () -> Unit ->
         action()
         onDismiss()
     }
     ContentSheet(shortened(copied.main), onDismiss) {
-        if (link.opens) {
-            ActionRow(RowTexts(stringResource(R.string.render_link_open)), { choose { onOpen(link.target) } })
+        choices.onOpen?.let { open ->
+            ActionRow(RowTexts(stringResource(R.string.render_link_open)), { choose(open) })
+        }
+        choices.onShowInFolder?.let { show ->
+            ActionRow(RowTexts(stringResource(R.string.render_link_show_in_folder)), { choose(show) })
         }
         val main = when (copied) {
             is LinkCopy.Address -> R.string.render_copy_link
             is LinkCopy.File -> R.string.render_copy_path
         }
-        ActionRow(RowTexts(stringResource(main)), { choose { onCopy(copied.main) } })
+        ActionRow(RowTexts(stringResource(main)), { choose { choices.onCopy(copied.main) } })
         (copied as? LinkCopy.File)?.relative?.let { relative ->
-            ActionRow(RowTexts(stringResource(R.string.render_copy_relative_path)), { choose { onCopy(relative) } })
+            ActionRow(RowTexts(stringResource(R.string.render_copy_relative_path)), { choose { choices.onCopy(relative) } })
         }
     }
 }
