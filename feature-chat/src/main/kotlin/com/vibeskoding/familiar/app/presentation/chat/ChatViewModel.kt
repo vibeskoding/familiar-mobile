@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.result.Outcome
-import com.vibeskoding.familiar.core.transcript.ConversationEntry
-import com.vibeskoding.familiar.core.transcript.LineLink
-import com.vibeskoding.familiar.core.transcript.ToolResult
+import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.core.transcript.AgentRun
 import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import com.vibeskoding.familiar.host.transcript.ConversationPage
 import com.vibeskoding.familiar.host.transcript.LiveConversation
 import com.vibeskoding.familiar.host.transcript.PageCursor
@@ -17,8 +17,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -27,38 +30,39 @@ import kotlin.time.Duration.Companion.seconds
 /** A rotation takes the screen away for less than this; a screen that stays away stops the reading. */
 private val LINGER = 5.seconds
 
-/** The pages before the live part of the conversation. They belong to one [opening] of it and are void after it. */
-private data class OlderPages(
-    val opening: Long? = null,
-    val entries: List<ConversationEntry> = emptyList(),
-    val results: Map<String, ToolResult> = emptyMap(),
-    val links: List<LineLink> = emptyList(),
-    val cursor: PageCursor? = null,
-    val reading: Older = Older.More,
-)
-
 /**
  * Holds one conversation while its screen exists (pattern: MVVM, state out and events in). [live] is the followed end
  * of it, which goes on by itself after a [reconnect], and [earlier] reads the pages before; both stay in memory only.
+ * [turn] is what the session does now and [agents] what is known of the agents it started.
  * Rows are built on [work], never on the main thread, and nothing is followed while no screen shows them.
  */
 class ChatViewModel(
     live: Flow<LiveConversation>,
-    private val earlier: suspend (PageCursor) -> Outcome<ConversationPage, HostError>,
+    turn: Flow<TurnState>,
+    agents: Flow<AgentsNow>,
+    earlier: suspend (PageCursor) -> Outcome<ConversationPage, HostError>,
     private val reconnect: suspend () -> Unit,
     markdown: MarkdownParser,
     work: CoroutineDispatcher,
 ) : ViewModel() {
-    private val pages = MutableStateFlow(OlderPages())
+    private val pages = EarlierPages(earlier)
     private val open = MutableStateFlow<OpenSteps>(emptyMap())
     private val builder = ChatRowBuilder(markdown)
 
-    /** Where the live part starts now; set by the same flow the screen shows. */
-    private val liveStart = MutableStateFlow<LiveConversation.Open?>(null)
-
     val state: StateFlow<ChatState> =
-        combine(live.onEach { liveStart.value = it as? LiveConversation.Open }, pages, open, ::stateOf)
-            .flowOn(work)
+        combine(
+            live.onEach(pages::follow),
+            // The conversation is shown before anything is known about the turn or the agents.
+            combine(
+                turn.onStart { emit(TurnState.Unknown) }.distinctUntilChanged(),
+                agents.onStart { emit(AgentsNow.Loading) }.map(::agentsOf).distinctUntilChanged(),
+                ::Pair,
+            ),
+            pages.pages,
+            open,
+        ) { conversation, (turn, agents), pages, open ->
+            stateOf(conversation, Now(turn, agents), pages, open)
+        }.flowOn(work)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LINGER.inWholeMilliseconds), ChatState.Loading)
 
     /** The person asked to try again after a failure. */
@@ -68,53 +72,36 @@ class ChatViewModel(
 
     /** Reads the page before the first row; does nothing while one is read and at the start of the conversation. */
     fun loadOlder() {
-        val start = liveStart.value ?: return
-        val before = pages.value.takeIf { it.opening == start.opening }
-            ?: OlderPages(start.opening, cursor = start.earlier)
-        val cursor = before.cursor
-        if (cursor == null || before.reading == Older.Loading) return
-        pages.value = before.copy(reading = Older.Loading)
-        viewModelScope.launch {
-            val next = when (val page = earlier(cursor)) {
-                is Outcome.Failure -> before.copy(reading = Older.Failed)
-                is Outcome.Success -> before.with(page.value)
-            }
-            // A new opening meanwhile made these pages void.
-            pages.update { if (it.opening == next.opening) next else it }
-        }
+        viewModelScope.launch { pages.load() }
     }
 
     /** Opens the step with [key], or closes it. */
     fun toggle(key: String) = open.update { it.toggled(key) }
 
-    private fun stateOf(conversation: LiveConversation, pages: OlderPages, open: OpenSteps): ChatState =
+    private fun stateOf(conversation: LiveConversation, now: Now, pages: OlderPages, open: OpenSteps): ChatState =
         when (conversation) {
             LiveConversation.Loading -> ChatState.Loading
             is LiveConversation.Failed -> ChatState.Failed(problemOf(conversation.error))
-            is LiveConversation.Open -> contentOf(conversation, pages.of(conversation), open)
+            is LiveConversation.Open -> contentOf(conversation, now, readConversation(conversation, pages), open)
         }
 
-    private fun contentOf(conversation: LiveConversation.Open, pages: OlderPages?, open: OpenSteps): ChatState {
-        val cursor = if (pages == null) conversation.earlier else pages.cursor
-        val older = if (cursor == null) Older.None else pages?.reading ?: Older.More
-        val rows = builder.rows(
-            pages?.entries.orEmpty() + conversation.entries,
-            pages?.results.orEmpty() + conversation.results,
-            open,
-            pages?.links.orEmpty() + conversation.links,
-        )
-        val problem = conversation.problem?.let(::problemOf)
-        val isEmpty = rows.isEmpty() && older == Older.None && problem == null
-        return if (isEmpty) ChatState.Empty else ChatState.Content(rows, older, problem)
+    private fun contentOf(live: LiveConversation.Open, now: Now, read: ReadConversation, open: OpenSteps): ChatState {
+        val progress = live.progress
+        val facts = CallFacts(read.results, progress.openCalls.keys, now.turn, now.agents)
+        val rows = builder.rows(read.entries, facts, open, read.links)
+        val problem = live.problem?.let(::problemOf)
+        val isEmpty = rows.isEmpty() && read.older == Older.None && problem == null
+        if (isEmpty) return ChatState.Empty
+        val working = workingOf(progress, now.turn, now.agents)
+        return ChatState.Content(rows, read.older, problem, working, progress.context?.limitTokens)
     }
 
-    private fun OlderPages.of(live: LiveConversation.Open): OlderPages? = takeIf { it.opening == live.opening }
+    /** What the session does, beside what its conversation says. */
+    private data class Now(val turn: TurnState, val agents: Map<String, AgentRun>)
+}
 
-    private fun OlderPages.with(page: ConversationPage) = copy(
-        entries = page.lines.entries + entries,
-        results = page.lines.results + results,
-        links = page.lines.links + links,
-        cursor = page.earlier,
-        reading = Older.More,
-    )
+/** The agents by the call that started them. O(n). */
+private fun agentsOf(now: AgentsNow): Map<String, AgentRun> = when (now) {
+    AgentsNow.Loading, is AgentsNow.Failed -> emptyMap()
+    is AgentsNow.Known -> now.runs.mapNotNull { run -> run.facts.callId?.let { it to run } }.toMap()
 }

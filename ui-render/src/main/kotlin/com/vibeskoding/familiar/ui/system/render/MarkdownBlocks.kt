@@ -56,7 +56,9 @@ fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, modifier: 
         is MarkdownBlock.Heading ->
             RichLineText(block.line, onLink, modifier.semantics { heading() }, headingStyle(block.level))
 
-        is MarkdownBlock.Code -> CodeBlockView(CodeInput(block.text, block.language), modifier)
+        is MarkdownBlock.Code -> CodeBlockView(block, modifier)
+
+        is MarkdownBlock.CodePart -> CodePartView(block, modifier)
 
         is MarkdownBlock.Quote -> QuoteView(block, onLink, modifier)
 

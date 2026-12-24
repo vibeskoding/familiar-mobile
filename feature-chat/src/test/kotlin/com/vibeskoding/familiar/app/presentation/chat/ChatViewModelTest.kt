@@ -5,12 +5,22 @@ import com.vibeskoding.familiar.app.data.chat.LiveConversations
 import com.vibeskoding.familiar.app.support.TestComputer
 import com.vibeskoding.familiar.app.support.TestComputer.Companion.prompt
 import com.vibeskoding.familiar.core.render.plainText
+import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.core.transcript.AgentFacts
+import com.vibeskoding.familiar.core.transcript.AgentId
+import com.vibeskoding.familiar.core.transcript.AgentRun
+import com.vibeskoding.familiar.core.transcript.AgentState
+import com.vibeskoding.familiar.core.transcript.AgentTally
+import com.vibeskoding.familiar.core.transcript.ToolKind
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -31,6 +41,8 @@ class ChatViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val scope = CoroutineScope(dispatcher + SupervisorJob())
     private val computer = TestComputer()
+    private val turn = MutableSharedFlow<TurnState>(replay = 1)
+    private val agents = MutableStateFlow<AgentsNow>(AgentsNow.Loading)
     private var retries = 0
 
     @BeforeEach
@@ -48,6 +60,8 @@ class ChatViewModelTest {
         val live = LiveConversations({ reader }, scope, dispatcher).of(computer.session)
         val holder = ChatViewModel(
             live = live,
+            turn = turn,
+            agents = agents,
             earlier = { reader.earlier(computer.session, it) },
             reconnect = { retries++ },
             markdown = NativeMarkdown,
@@ -68,6 +82,46 @@ class ChatViewModelTest {
         val state = content(open())
         assertEquals(listOf("hello", "hi"), state.rows.map(::textOf))
         assertEquals(Older.None, state.older)
+    }
+
+    @Test
+    fun aCallFollowsTheTurnUntilItsResultComes() {
+        computer.connect()
+        val call = """{"type":"tool_use","id":"t","name":"Bash","input":{}}"""
+        computer.write("""{"type":"assistant","message":{"content":[$call]}}""")
+        val holder = open()
+        fun outcome() = assertIs<ChatRow.Step>(content(holder).rows.single()).outcome
+        assertEquals(StepOutcome.NoResult, outcome())
+        turn.tryEmit(TurnState.Working)
+        assertEquals(StepOutcome.Running, outcome())
+        assertEquals(Working(null, 0L, ToolKind.Run, agents = 0), content(holder).working)
+        turn.tryEmit(TurnState.WaitingForPerson)
+        assertEquals(null, content(holder).working)
+        assertEquals(StepOutcome.WaitingForPermission, outcome())
+    }
+
+    @Test
+    fun anAgentBesideTheConversationIsFollowedByItsOwnState() {
+        computer.connect()
+        val call = """{"type":"tool_use","id":"t","name":"Agent","input":{"subagent_type":"Explore"}}"""
+        val block = """{"type":"tool_result","tool_use_id":"t","content":"Started"}"""
+        computer.write(
+            """{"type":"assistant","message":{"content":[$call]}}""",
+            """{"type":"user","message":{"content":[$block]},"toolUseResult":{"isAsync":true}}""",
+        )
+        val holder = open()
+        fun step() = assertIs<ChatRow.Step>(content(holder).rows.single())
+        assertEquals(StepOutcome.NoResult to null, step().outcome to step().agentId)
+        val id = checkNotNull(AgentId.parse("a1"))
+        val run = AgentRun(AgentFacts(id, callId = "t"), AgentState.Running, 0, 3L, 5L, millis = null)
+        turn.tryEmit(TurnState.Working)
+        agents.value = AgentsNow.Known(listOf(run), aheadMillis = 0L)
+        assertEquals(StepOutcome.Running to id, step().outcome to step().agentId)
+        assertEquals(null, step().agent)
+        assertEquals(1, content(holder).working?.agents)
+        agents.value = AgentsNow.Known(listOf(run.copy(state = AgentState.Done, millis = 7L)), aheadMillis = 0L)
+        assertEquals(StepOutcome.Done to AgentTally(3L, 5L, 7L), step().outcome to step().agent)
+        assertEquals(0, content(holder).working?.agents)
     }
 
     @Test

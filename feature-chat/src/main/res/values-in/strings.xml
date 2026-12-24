@@ -42,7 +42,6 @@
     <plurals name="chat_pictures">
         <item quantity="other">%1$d gambar</item>
     </plurals>
-    <string name="chat_point_compacted">Percakapan dipadatkan</string>
     <string name="chat_point_interrupted">Anda menghentikan giliran ini</string>
     <string name="chat_point_unsupported">Pesan yang tidak dapat ditampilkan aplikasi ini</string>
     <string name="chat_point_rewound_end">Akhir pesan yang diputar balik</string>
@@ -84,4 +83,91 @@
     </plurals>
     <string name="chat_large_item">Item besar (%1$s)</string>
     <string name="chat_failure_empty">Giliran ini gagal</string>
+    <string name="chat_outcome_running">Berjalan</string>
+    <string name="chat_outcome_waiting_permission">Menunggu izin</string>
+    <string name="chat_outcome_waiting_answer">Menunggu jawaban Anda</string>
+    <string name="chat_does_read">Membaca file…</string>
+    <string name="chat_does_search">Mencari…</string>
+    <string name="chat_does_fetch">Mengambil halaman…</string>
+    <string name="chat_does_run">Menjalankan perintah…</string>
+    <string name="chat_does_agent">Menjalankan agen…</string>
+    <string name="chat_does_other">Memakai alat…</string>
+    <string name="chat_does_create">Membuat file…</string>
+    <string name="chat_does_edit">Mengubah file…</string>
+    <plurals name="chat_result_lines">
+        <item quantity="other">%1$d baris</item>
+    </plurals>
+    <plurals name="chat_group_calls">
+        <item quantity="other">%1$d panggilan alat</item>
+    </plurals>
+    <plurals name="chat_group_running">
+        <item quantity="other">%1$d berjalan</item>
+    </plurals>
+    <plurals name="chat_group_waiting">
+        <item quantity="other">%1$d menunggu</item>
+    </plurals>
+    <plurals name="chat_group_waiting_to_run">
+        <item quantity="other">Menunggu untuk menjalankan %1$d panggilan</item>
+    </plurals>
+    <string name="chat_working">Bekerja</string>
+    <string name="chat_working_verb">%1$s…</string>
+    <string name="chat_working_tokens">%1$s token</string>
+    <plurals name="chat_working_agents">
+        <item quantity="other">%1$d agen</item>
+    </plurals>
+    <string-array name="chat_working_verbs">
+        <item>Mengendap</item>
+        <item>Mengais</item>
+        <item>Mengendus</item>
+        <item>Meremas</item>
+        <item>Menerkam</item>
+        <item>Mendengkur</item>
+        <item>Mengintai bug</item>
+        <item>Menepuk-nepuk</item>
+        <item>Mengejar kursor</item>
+        <item>Menggerakkan kumis</item>
+        <item>Mengibaskan ekor</item>
+        <item>Menggeliat</item>
+        <item>Berputar-putar</item>
+        <item>Berjingkat</item>
+        <item>Bertengger</item>
+        <item>Mengamati</item>
+        <item>Menyenggol</item>
+        <item>Mondar-mandir</item>
+        <item>Mengurai benang</item>
+        <item>Mengasah cakar</item>
+    </string-array>
+    <string name="chat_step_summary">Ringkasan</string>
+    <string name="chat_compacted">Dipadatkan</string>
+    <string name="chat_compacted_auto">Dipadatkan otomatis</string>
+    <string name="chat_compacted_share">%1$d%% dari konteks %2$s</string>
+    <string name="chat_compacted_before">Sebelum: %1$s token</string>
+    <string name="chat_compacted_after">Sesudah: %1$s token</string>
+    <plurals name="chat_agent_tools">
+        <item quantity="other">%1$d panggilan alat</item>
+    </plurals>
+    <string name="chat_agent_prompt">Prompt</string>
+    <string name="chat_agent_report_pending">Masih bekerja</string>
+    <string name="chat_agent_report_none">Berakhir tanpa laporan</string>
+    <string name="chat_agents_title">Agen</string>
+    <string name="chat_agents_open">Tampilkan agen</string>
+    <string name="chat_agents_none">Belum ada agen</string>
+    <string name="chat_agents_loading">Membaca agen…</string>
+    <string name="chat_agents_main_idle">Tidak bekerja</string>
+    <plurals name="chat_agents_earlier">
+        <item quantity="other">%1$d agen sebelumnya</item>
+    </plurals>
+    <string name="chat_agent_open">Tampilkan agen ini</string>
+    <string name="chat_agent_untitled">Agen tanpa nama</string>
+    <string name="chat_agent_finished">Selesai</string>
+    <string name="chat_agent_stopped">Dihentikan</string>
+    <string name="chat_agent_calls">Panggilan alat (%1$d dari %2$d)</string>
+    <string name="chat_agent_calls_all">Tampilkan semua</string>
+    <string name="chat_agent_report">Laporan</string>
+    <string name="chat_error_mark">Kesalahan</string>
+    <string name="chat_previous_turn">Giliran sebelumnya</string>
+    <string name="chat_pinned_region">Pesan Anda untuk giliran ini</string>
+    <string name="chat_pinned_go">Ke pesan Anda</string>
+    <string name="chat_pinned_expand">Perluas pesan</string>
+    <string name="chat_pinned_collapse">Ciutkan pesan</string>
 </resources>

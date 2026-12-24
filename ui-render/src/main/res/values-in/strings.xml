@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="render_copy_code">Salin kode</string>
+    <string name="render_copied">Tersalin</string>
     <string name="render_copy_table">Salin tabel</string>
     <string name="render_copy_markdown">Salin sebagai Markdown</string>
     <string name="render_copy_tsv">Salin sebagai TSV</string>
@@ -15,9 +16,22 @@
     <plurals name="render_all_rows">
         <item quantity="other">Tampilkan semua %1$d baris</item>
     </plurals>
-    <plurals name="render_all_lines">
-        <item quantity="other">Tampilkan semua %1$d baris</item>
-    </plurals>
     <string name="render_task_done">Selesai</string>
     <string name="render_task_open">Belum selesai</string>
+    <string name="render_wrap">Lipat baris panjang</string>
+    <string name="render_wrap_on">Aktif</string>
+    <string name="render_wrap_off">Nonaktif</string>
+    <string name="render_diff_added">Ditambah</string>
+    <string name="render_diff_removed">Dihapus</string>
+    <string name="render_diff_line">baris %1$d</string>
+    <plurals name="render_added">
+        <item quantity="other">%1$d baris ditambah</item>
+    </plurals>
+    <plurals name="render_removed">
+        <item quantity="other">%1$d baris dihapus</item>
+    </plurals>
+    <plurals name="render_more_lines">
+        <item quantity="other">Tampilkan %1$d baris lagi</item>
+    </plurals>
+    <string name="render_outside_project">di luar proyek</string>
 </resources>

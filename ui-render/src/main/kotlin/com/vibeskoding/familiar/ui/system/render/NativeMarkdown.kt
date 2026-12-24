@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownItem
 import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.core.render.withPaths
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension
 import org.commonmark.ext.gfm.tables.TableBlock
 import org.commonmark.ext.gfm.tables.TableCell
@@ -109,7 +110,7 @@ private class BlockReader(private val source: String) {
 
 internal fun childrenOf(node: Node): Sequence<Node> = generateSequence(node.firstChild) { it.next }
 
-private fun richLine(node: Node): RichLine = InlineReader().read(node)
+private fun richLine(node: Node): RichLine = InlineReader().read(node).withPaths()
 
 private fun languageOf(info: String?): String? = info?.trim()?.substringBefore(' ')?.ifEmpty { null }
 

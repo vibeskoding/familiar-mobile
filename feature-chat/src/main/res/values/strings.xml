@@ -44,7 +44,6 @@
         <item quantity="one">%1$d picture</item>
         <item quantity="other">%1$d pictures</item>
     </plurals>
-    <string name="chat_point_compacted">Conversation compacted</string>
     <string name="chat_point_interrupted">You stopped the turn</string>
     <string name="chat_point_unsupported">A message this app cannot show</string>
     <string name="chat_point_rewound_end">End of the rewound messages</string>
@@ -98,4 +97,99 @@
     </plurals>
     <string name="chat_large_item">Large item (%1$s)</string>
     <string name="chat_failure_empty">The turn failed</string>
+    <string name="chat_outcome_running">Running</string>
+    <string name="chat_outcome_waiting_permission">Waiting for permission</string>
+    <string name="chat_outcome_waiting_answer">Waiting for your answer</string>
+    <string name="chat_does_read">Reading a file…</string>
+    <string name="chat_does_search">Searching…</string>
+    <string name="chat_does_fetch">Fetching a page…</string>
+    <string name="chat_does_run">Running a command…</string>
+    <string name="chat_does_agent">Running an agent…</string>
+    <string name="chat_does_other">Using a tool…</string>
+    <string name="chat_does_create">Creating a file…</string>
+    <string name="chat_does_edit">Editing a file…</string>
+    <plurals name="chat_result_lines">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
+    <plurals name="chat_group_calls">
+        <item quantity="one">%1$d tool call</item>
+        <item quantity="other">%1$d tool calls</item>
+    </plurals>
+    <plurals name="chat_group_running">
+        <item quantity="one">%1$d running</item>
+        <item quantity="other">%1$d running</item>
+    </plurals>
+    <plurals name="chat_group_waiting">
+        <item quantity="one">%1$d waiting</item>
+        <item quantity="other">%1$d waiting</item>
+    </plurals>
+    <plurals name="chat_group_waiting_to_run">
+        <item quantity="one">Waiting to run %1$d call</item>
+        <item quantity="other">Waiting to run %1$d calls</item>
+    </plurals>
+    <string name="chat_working">Working</string>
+    <string name="chat_working_verb">%1$s…</string>
+    <string name="chat_working_tokens">%1$s tokens</string>
+    <plurals name="chat_working_agents">
+        <item quantity="one">%1$d agent</item>
+        <item quantity="other">%1$d agents</item>
+    </plurals>
+    <string-array name="chat_working_verbs">
+        <item>Prowling</item>
+        <item>Pawing through</item>
+        <item>Sniffing around</item>
+        <item>Kneading</item>
+        <item>Pouncing</item>
+        <item>Purring</item>
+        <item>Stalking the bug</item>
+        <item>Batting at it</item>
+        <item>Chasing the cursor</item>
+        <item>Whisker-twitching</item>
+        <item>Tail-flicking</item>
+        <item>Stretching</item>
+        <item>Circling</item>
+        <item>Tiptoeing</item>
+        <item>Perching</item>
+        <item>Eyeing it</item>
+        <item>Nudging</item>
+        <item>Pacing</item>
+        <item>Untangling yarn</item>
+        <item>Sharpening claws</item>
+    </string-array>
+    <string name="chat_step_summary">Summary</string>
+    <string name="chat_compacted">Compacted</string>
+    <string name="chat_compacted_auto">Auto-compacted</string>
+    <string name="chat_compacted_share">%1$d%% of %2$s context</string>
+    <string name="chat_compacted_before">Before: %1$s tokens</string>
+    <string name="chat_compacted_after">After: %1$s tokens</string>
+    <plurals name="chat_agent_tools">
+        <item quantity="one">%1$d tool call</item>
+        <item quantity="other">%1$d tool calls</item>
+    </plurals>
+    <string name="chat_agent_prompt">Prompt</string>
+    <string name="chat_agent_report_pending">Still working</string>
+    <string name="chat_agent_report_none">Ended without a report</string>
+    <string name="chat_agents_title">Agents</string>
+    <string name="chat_agents_open">Show agents</string>
+    <string name="chat_agents_none">No agents yet</string>
+    <string name="chat_agents_loading">Reading the agents…</string>
+    <string name="chat_agents_main_idle">Not working</string>
+    <plurals name="chat_agents_earlier">
+        <item quantity="one">%1$d earlier agent</item>
+        <item quantity="other">%1$d earlier agents</item>
+    </plurals>
+    <string name="chat_agent_open">Show agent</string>
+    <string name="chat_agent_untitled">Agent without a name</string>
+    <string name="chat_agent_finished">Finished</string>
+    <string name="chat_agent_stopped">Stopped</string>
+    <string name="chat_agent_calls">Tool calls (%1$d of %2$d)</string>
+    <string name="chat_agent_calls_all">Show all</string>
+    <string name="chat_agent_report">Report</string>
+    <string name="chat_error_mark">Error</string>
+    <string name="chat_previous_turn">Previous turn</string>
+    <string name="chat_pinned_region">Your message for this turn</string>
+    <string name="chat_pinned_go">Go to your message</string>
+    <string name="chat_pinned_expand">Expand message</string>
+    <string name="chat_pinned_collapse">Collapse message</string>
 </resources>

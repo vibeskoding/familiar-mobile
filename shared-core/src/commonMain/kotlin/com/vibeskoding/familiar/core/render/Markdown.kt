@@ -13,6 +13,9 @@ public sealed interface InlineStyle {
     /** An escape the app wrote in place of a hidden character; not text of the source. */
     public data object Hidden : InlineStyle
 
+    /** The words name the file or folder [path] of the computer; [isInCode] when they are drawn as code already. */
+    public data class Path(val path: String, val isInCode: Boolean) : InlineStyle
+
     /** [target] is the address exactly as written: untrusted, and to be shown before it opens (SR-27). */
     public data class Link(val target: String) : InlineStyle
 }
@@ -40,6 +43,10 @@ public sealed interface MarkdownBlock {
 
     /** Code exactly as written; [language] is the first word after the fence. */
     public data class Code(val language: String?, val text: String) : MarkdownBlock
+
+    /** The piece [text] of the code [whole], for a list that draws only what is on the screen ([codeParts]). */
+    public data class CodePart(val whole: Code, val text: String, val isFirst: Boolean, val isLast: Boolean) :
+        MarkdownBlock
 
     public data class Quote(val blocks: List<MarkdownBlock>) : MarkdownBlock
 
