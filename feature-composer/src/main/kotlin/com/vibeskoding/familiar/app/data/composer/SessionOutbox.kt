@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.compose.Typing
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.SendProblem
 import com.vibeskoding.familiar.host.session.WakeError
@@ -40,12 +41,13 @@ import kotlinx.coroutines.launch
  */
 internal class SessionOutbox(
     private val session: SessionRef,
-    private val ports: OutboxPorts,
+    private val ports: ComposerPorts,
     private val scope: CoroutineScope,
     initial: OutboxState,
     private val keep: OutboxKeeper,
 ) {
     private val shown = MutableStateFlow(OutboxView(initial))
+    private val report = OutboxReport(ports.problems)
     private val viewers = MutableStateFlow(0)
     private val events = Channel<OutboxEvent>(Channel.UNLIMITED)
     private val toType = Channel<Pair<OutgoingPrompt, String?>>(Channel.UNLIMITED)
@@ -90,12 +92,23 @@ internal class SessionOutbox(
             val before = view.value.outbox
             val step = Outbox.step(before, event, ports.clock.nowMillis())
             shown.update { it.copy(outbox = step.state, problem = it.problem.takeUnless { event.settlesProblem() }) }
+            report.stepped(event, before, step.state)
             val saved = keep.save(stored, step.state)
             if (saved) stored = step.state
-            step.type?.let { if (saved) toType.send(it to before.unanswered) else notStored(it) }
+            step.type?.let {
+                if (saved) {
+                    toType.send(it to before.unanswered)
+                } else {
+                    fail(SendProblem.NotStored, OutboxEvent.Impossible(it.id))
+                }
+            }
             timer?.cancel()
             timer = step.tickAtMillis?.let(::tickAt)
-            if (step.startsSession) if (saved) scope.launch { startSession() } else notStarted(SendProblem.NotStored)
+            when {
+                !step.startsSession -> Unit
+                saved -> scope.launch { startSession() }
+                else -> fail(SendProblem.NotStored, OutboxEvent.NotWoken)
+            }
         }
     }
 
@@ -104,35 +117,34 @@ internal class SessionOutbox(
         events.send(OutboxEvent.Tick)
     }
 
-    /** Starts a process for the session and says how it ended. The launch goes on when nobody waits for it any more. */
+    /** Starts a process for the session. The launch goes on when nobody waits for it any more. */
     private suspend fun startSession() {
         shown.update { it.copy(problem = null) }
-        when (val woken = ports.sessions().wake(session)) {
-            is Outcome.Failure -> notStarted(SendProblem.NotStarted(woken.error))
+        val error = when (val woken = ports.sessions().wake(session)) {
+            is Outcome.Failure -> woken.error
 
             // Another session is a copy, and a message never goes to a conversation the person did not choose.
-            is Outcome.Success ->
-                if (woken.value == session) {
-                    post(OutboxEvent.Woken)
-                } else {
-                    notStarted(SendProblem.NotStarted(WakeError.Copied(isRemoved = false)))
-                }
+            is Outcome.Success -> WakeError.Copied(isRemoved = false).takeIf { woken.value != session }
         }
+        if (error == null) post(OutboxEvent.Woken) else fail(SendProblem.NotStarted(error), OutboxEvent.NotWoken)
     }
 
-    private fun notStarted(problem: SendProblem) {
+    private fun fail(problem: SendProblem, event: OutboxEvent) {
+        show(problem)
+        post(event)
+    }
+
+    private fun show(problem: SendProblem) {
         shown.update { it.copy(problem = problem) }
-        post(OutboxEvent.NotWoken)
-    }
-
-    private fun notStored(prompt: OutgoingPrompt) {
-        shown.update { it.copy(problem = SendProblem.NotStored) }
-        post(OutboxEvent.Impossible(prompt.id))
+        report.failed(problem, view.value.outbox)
     }
 
     private suspend fun type(prompt: OutgoingPrompt, unanswered: String?) = coroutineScope {
+        // The driver tells its progress from the first key on, so none of it means that nothing was typed.
+        var wasTyped = false
         val typing = async(start = CoroutineStart.LAZY) {
             ports.terminal().submit(session, prompt.typedText, unanswered) { share ->
+                wasTyped = true
                 shown.update { it.copy(typing = Typing(prompt.id, share)) }
             }
         }
@@ -140,18 +152,10 @@ internal class SessionOutbox(
         typing.join()
         currentCoroutineContext().ensureActive()
         current.value = null
-        val event = if (typing.isCancelled) OutboxEvent.Uncertain(prompt.id) else answer(prompt.id, typing.await())
+        val outcome = if (typing.isCancelled) null else typing.await()
+        if (outcome is Outcome.Failure) show(SendProblem.Refused(outcome.error))
         shown.update { it.copy(typing = null) }
-        events.send(event)
-    }
-
-    private fun answer(id: String, outcome: Outcome<Unit, TypeError>): OutboxEvent = when (outcome) {
-        is Outcome.Success -> OutboxEvent.Typed(id)
-
-        is Outcome.Failure -> {
-            shown.update { it.copy(problem = SendProblem.Refused(outcome.error)) }
-            afterError(id, outcome.error)
-        }
+        events.send(eventOf(prompt.id, outcome, wasTyped))
     }
 
     private suspend fun listen(): Unit = coroutineScope {
@@ -175,14 +179,21 @@ internal class SessionOutbox(
 
 private fun OutboxEvent.settlesProblem(): Boolean = this is OutboxEvent.Typed || this is OutboxEvent.Remove
 
+/** What the answer of the driver means for the message [id]; without one the typing was cancelled. */
+private fun eventOf(id: String, outcome: Outcome<Unit, TypeError>?, wasTyped: Boolean): OutboxEvent = when (outcome) {
+    null -> OutboxEvent.Uncertain(id)
+    is Outcome.Success -> OutboxEvent.Typed(id)
+    is Outcome.Failure -> afterError(id, outcome.error, wasTyped)
+}
+
 /** What an error of the driver means for the message: only [TypeError.Uncertain] leaves room for a double. */
-private fun afterError(id: String, error: TypeError): OutboxEvent = when (error) {
+private fun afterError(id: String, error: TypeError, wasTyped: Boolean): OutboxEvent = when (error) {
     TypeError.Uncertain -> OutboxEvent.Uncertain(id)
 
     TypeError.NotAtPrompt, TypeError.TurnRuns, TypeError.HeldElsewhere, is TypeError.TypedElsewhere,
     is TypeError.Host,
     ->
-        OutboxEvent.Refused(id)
+        OutboxEvent.Refused(id, wasTyped)
 
     TypeError.UnknownScreen, TypeError.NotOffered, TypeError.NothingToType, is TypeError.PassesLooserMode ->
         OutboxEvent.Impossible(id)

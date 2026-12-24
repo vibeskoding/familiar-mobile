@@ -1,5 +1,7 @@
 package com.vibeskoding.familiar.adapter.cli.driver
 
+import com.vibeskoding.familiar.core.compose.PromptBar
+import com.vibeskoding.familiar.core.compose.barOf
 import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
@@ -15,15 +17,21 @@ import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
+import com.vibeskoding.familiar.host.terminal.SeenMode
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.terminal.TypeError
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /**
  * The CLI versions whose message box was recorded, with the flows whose screens were recorded too. On any other version
- * no key is pressed at all; a flow that is missing is hidden and refused.
+ * no key is pressed at all; a flow that is missing is hidden and refused. No screen of the shell mode was recorded yet,
+ * and its box may not look like the box of a message, so [GuardedAction.RunCommand] is missing everywhere.
  */
 private val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
     "2.1.348" to setOf(GuardedAction.SwitchMode, GuardedAction.Rewind),
@@ -37,6 +45,7 @@ private val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
 public class DrivenTerminal(private val connections: HostConnections, sessions: SessionDirectory) :
     SessionTerminal {
     private val attacher = SessionAttacher(connections, sessions)
+    private val seen = MutableStateFlow<Map<SessionRef, SeenMode>>(emptyMap())
 
     override fun offered(session: SessionRef): Flow<Set<GuardedAction>> = flow {
         emit(emptySet())
@@ -50,20 +59,29 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
         onProgress: (Float) -> Unit,
     ): Outcome<Unit, TypeError> {
         val paste = PasteText.of(text) ?: return Outcome.Failure(TypeError.NothingToType)
-        return onRecorded(session) {
-            attacher.attached(session) { row, screen ->
-                if (isBusy(row)) stop(TypeError.TurnRuns)
-                MessageDrive(screen).submit(paste, unanswered, onProgress)
+        return onRecorded(session) { version ->
+            val mayType = when (barOf(text)) {
+                null -> true
+                PromptBar.ShellCommand -> GuardedAction.RunCommand in PROVEN[version].orEmpty()
+                PromptBar.SideQuestion -> false
+            }
+            if (!mayType) return@onRecorded Outcome.Failure(TypeError.UnknownScreen)
+            attached(session) { attached ->
+                requireIdle(attached.row)
+                val ours = listOfNotNull(unanswered, text)
+                MessageDrive(attached.screen).submit(paste, ours, attached::requireStillIdle, onProgress)
             }
         }
     }
 
     override suspend fun interrupt(session: SessionRef): Outcome<Unit, TypeError> = onRecorded(session) {
-        attacher.attached(session) { row, screen -> MessageDrive(screen).interrupt(isBusy(row)) }
+        attached(session) { MessageDrive(it.screen).interrupt(isBusy(it.row)) }
     }
 
+    override fun seenMode(session: SessionRef): Flow<SeenMode?> = seen.map { it[session] }.distinctUntilChanged()
+
     override suspend fun mode(session: SessionRef): Outcome<SessionMode, TypeError> =
-        attacher.attached(session) { _, screen -> ModeDrive(screen, cycle = null).current() }
+        attached(session) { ModeDrive(it.screen, cycle = null).current() }
 
     override suspend fun perform(session: SessionRef, flow: GuardedFlow): Outcome<Unit, TypeError> =
         onRecorded(session) { version ->
@@ -75,11 +93,14 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
         }
 
     private suspend fun perform(session: SessionRef, flow: GuardedFlow, version: String): Outcome<Unit, TypeError> =
-        attacher.attached(session) { _, screen ->
+        attached(session) { attached ->
+            requireIdle(attached.row)
             when (flow) {
-                is GuardedFlow.SwitchMode -> ModeDrive(screen, modeCycleOf(version)).switch(flow)
+                is GuardedFlow.SwitchMode ->
+                    ModeDrive(attached.screen, modeCycleOf(version)).switch(flow, attached::requireStillIdle)
 
-                is GuardedFlow.Rewind -> RewindDrive(screen).rewind(flow.prompt, flow.scope)
+                is GuardedFlow.Rewind ->
+                    RewindDrive(attached.screen).rewind(flow.prompt, flow.scope, attached::requireStillIdle)
 
                 // Their screens were never recorded, so no version proves them and the check above refuses them.
                 is GuardedFlow.Fork, is GuardedFlow.StopAgent, is GuardedFlow.StopTask, is GuardedFlow.TakeBack,
@@ -88,11 +109,20 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
             }
         }
 
+    /** Runs [drive] on [session] and keeps the mode its screen shows after it, however it ended. */
+    private suspend fun <T> attached(session: SessionRef, drive: suspend (Attachment) -> T): Outcome<T, TypeError> =
+        attacher.attached(session) { attached ->
+            try {
+                drive(attached)
+            } finally {
+                val mode = attached.screen.shownMode()
+                val pid = attached.row.pid
+                seen.update { if (mode == null || pid == null) it - session else it + (session to SeenMode(mode, pid)) }
+            }
+        }
+
     /** Not read from the screen yet: the reply shows when the transcript has it. */
     override fun liveReply(session: SessionRef): Flow<List<String>> = flowOf(emptyList())
-
-    /** What the list says, because a streaming reply hides the status on the screen. */
-    private fun isBusy(row: SessionRow): Boolean = turnStateOf(row, progress = null) == TurnState.Working
 
     /** Runs [act] with the CLI version when its message box was recorded; else nothing is attached or pressed. */
     private suspend fun onRecorded(
@@ -109,3 +139,6 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
             .map { output -> versionOf(output.stdout).takeIf { output.exitCode == 0 } }
             .mapError { TypeError.Host(it) }
 }
+
+/** What the list says, because a streaming reply hides the status on the screen. */
+private fun isBusy(row: SessionRow): Boolean = turnStateOf(row, progress = null) == TurnState.Working

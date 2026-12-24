@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
+import com.vibeskoding.familiar.host.terminal.SeenMode
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.terminal.TypeError
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,11 @@ public class FakeSessionTerminal(public var answer: Outcome<Unit, TypeError> = O
 
     /** What [mode] answers while [answer] is a success. */
     public var mode: SessionMode = SessionMode.AskFirst
+
+    /** What [seenMode] emits; nothing is seen until a test says so. */
+    public val seen: MutableStateFlow<SeenMode?> = MutableStateFlow(null)
+
+    override fun seenMode(session: SessionRef): Flow<SeenMode?> = seen
 
     override fun offered(session: SessionRef): Flow<Set<GuardedAction>> = actions
 

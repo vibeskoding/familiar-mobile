@@ -9,8 +9,8 @@ import com.vibeskoding.familiar.host.agent.HostError
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Why the phone did not do what was asked. Nothing of a message was typed unless [Uncertain], so a message may be sent
- * again after every other error and never by itself after that one.
+ * Why the phone did not do what was asked. Unless it is [Uncertain], a message was not submitted and nothing of it is
+ * left on the computer, so it may be sent again after every other error and never by itself after that one.
  */
 public sealed interface TypeError {
     /** A dialog or an unknown screen is open, so a key could answer it. */
@@ -47,8 +47,13 @@ public sealed interface TypeError {
     public data class Host(val cause: HostError) : TypeError
 }
 
-/** The kinds of [GuardedFlow], to show or hide a control before anything is known about its target. */
+/** The [mode] a session's screen showed when the phone last looked at it, and the process [pid] that showed it. */
+public data class SeenMode(val mode: SessionMode, val pid: Long)
+
+/** What a version of the program must be proven for, to show or hide a control before its target is known. */
 public enum class GuardedAction {
+    /** [SessionTerminal.submit] of a text that runs as a shell command; every other action is a [GuardedFlow]. */
+    RunCommand,
     SwitchMode,
     Rewind,
     Fork,
@@ -122,12 +127,16 @@ public interface SessionTerminal {
 
     /**
      * Types [text] as one bracketed paste and submits it. It never answers a dialog, and while a turn runs it types
-     * nothing ([TypeError.TurnRuns]). Success means the message box took it and is empty again; the transcript confirms
-     * it.
+     * nothing ([TypeError.TurnRuns]). Just before the submit key the session list is read once more: unless the same
+     * process still runs this conversation and is idle, the text is taken out of the box again. Success means the
+     * message box took it and is empty again; the transcript confirms it.
      *
      * [unanswered] is the last prompt of the transcript when it has neither a reply nor an interrupt marker, else null:
-     * the program may have put that text back into its box. Exactly that text is cleared first; any other text there is
-     * someone's draft and gives [TypeError.TypedElsewhere].
+     * the program may have put that text back into its box. Exactly that text, or [text] itself from an earlier try, is
+     * cleared first; any other text there is someone's draft and gives [TypeError.TypedElsewhere].
+     *
+     * A text that would run as a shell command is typed only where [GuardedAction.RunCommand] is offered, and a side
+     * question never: it would enter the conversation. Both give [TypeError.UnknownScreen].
      *
      * [onProgress] gets the share of the text that is written, from 0 to 1, never falling. Cancelling the call before
      * the submit key is written ends the paste without that key, so the message is not sent.
@@ -141,6 +150,13 @@ public interface SessionTerminal {
 
     /** Stops the turn that runs now; success without a key when none runs. */
     public suspend fun interrupt(session: SessionRef): Outcome<Unit, TypeError>
+
+    /**
+     * The mode the screen of [session] showed at the end of the last action of the phone, or null when none was seen
+     * then. It reads nothing by itself, so a switch on the computer is not noticed, and it says nothing about another
+     * process than [SeenMode.pid]: a session that is started again starts in its own mode.
+     */
+    public fun seenMode(session: SessionRef): Flow<SeenMode?>
 
     /** The mode the session's screen shows now. It only reads. */
     public suspend fun mode(session: SessionRef): Outcome<SessionMode, TypeError>

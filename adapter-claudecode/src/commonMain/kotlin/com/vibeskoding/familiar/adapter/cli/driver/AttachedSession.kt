@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.adapter.cli.driver
 
+import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.terminal.ScreenEmulator
 import com.vibeskoding.familiar.core.terminal.TerminalScreen
@@ -78,6 +79,10 @@ internal class AttachedSession(private val channel: TerminalChannel, size: Termi
         return found(frame ?: stop(TypeError.NotAtPrompt), match)
     }
 
+    /** The mode the last whole frame shows, or null when it shows none or another one is being drawn. */
+    fun shownMode(): SessionMode? = frames.value.takeIf { it.phase != FramePhase.Drawing }
+        ?.screen?.let(::promptScreenOf)?.mode
+
     private fun <T : Any> found(frame: Frame, match: (TerminalScreen) -> T?): T? =
         frame.screen?.takeUnless { frame.isEnded }?.let(match)
 
@@ -97,14 +102,23 @@ internal class AttachedSession(private val channel: TerminalChannel, size: Termi
     }
 
     /** Presses [key] when [isExpected] holds for the whole screen now; else it stops the drive and sends nothing. */
-    suspend fun press(key: DriverKey, isExpected: (TerminalScreen) -> Boolean) = press(key.bytes, isExpected)
+    suspend fun press(key: DriverKey, isExpected: (TerminalScreen) -> Boolean) {
+        if (!pressIf(key, isExpected)) stop(TypeError.NotAtPrompt)
+    }
+
+    /** Presses [key] and is true, or is false and sends nothing when [isExpected] does not hold for the screen now. */
+    suspend fun pressIf(key: DriverKey, isExpected: (TerminalScreen) -> Boolean): Boolean =
+        pressIf(key.bytes, isExpected)
 
     /** Presses the number of a choice, which the caller has read from the screen that [isExpected] checks. */
-    suspend fun choose(number: Char, isExpected: (TerminalScreen) -> Boolean) = press(number.toString(), isExpected)
+    suspend fun choose(number: Char, isExpected: (TerminalScreen) -> Boolean) {
+        if (!pressIf(number.toString(), isExpected)) stop(TypeError.NotAtPrompt)
+    }
 
-    private suspend fun press(bytes: String, isExpected: (TerminalScreen) -> Boolean) {
-        now { screen -> isExpected(screen).takeIf { it } } ?: stop(TypeError.NotAtPrompt)
-        write(bytes)
+    private suspend fun pressIf(bytes: String, isExpected: (TerminalScreen) -> Boolean): Boolean {
+        val isShown = now { screen -> isExpected(screen).takeIf { it } } != null
+        if (isShown) write(bytes)
+        return isShown
     }
 
     /** Writes [text] as it is; only a piece of a cleaned paste may come here. */

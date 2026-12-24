@@ -10,22 +10,25 @@ internal val OutgoingPrompt.waitsForSession: Boolean get() = hold == PromptHold.
 internal fun wake(state: OutboxState): OutboxState {
     if (!state.connected || !state.asleep || state.starting) return state
     val rest = state.withStarted { it.unsent(NotSentReason.NotStarted) }
-    if (rest.next?.hold != PromptHold.Turn) return rest
-    return rest.copy(starting = true, items = rest.items.map { if (it.isNew) it.copy(hold = PromptHold.Start) else it })
+    return if (rest.next?.hold == PromptHold.Turn) rest.withNewStarted().copy(starting = true) else rest
 }
 
 /** Without a connection nothing is known about the session, so the messages wait for the next one (US-051.6). */
 internal fun notWoken(state: OutboxState): OutboxState {
     val told = state.copy(starting = false)
     return if (state.connected) {
-        told.copy(items = told.items.map { if (it.isNew) it.copy(hold = PromptHold.Start) else it })
-            .withStarted { it.unsent(NotSentReason.NotStarted) }
+        told.withNewStarted().withStarted { it.unsent(NotSentReason.NotStarted) }
     } else {
         told.withStarted { it.copy(hold = PromptHold.Turn) }
     }
 }
 
-private val OutgoingPrompt.isNew: Boolean get() = delivery == PromptDelivery.Held && hold == PromptHold.Turn
+/** Counts every waiting message among those the session is started for. */
+private fun OutboxState.withNewStarted(): OutboxState = copy(
+    items = items.map {
+        if (it.delivery == PromptDelivery.Held && it.hold == PromptHold.Turn) it.copy(hold = PromptHold.Start) else it
+    },
+)
 
 /** Changes every waiting message the session was started for. */
 private fun OutboxState.withStarted(by: (OutgoingPrompt) -> OutgoingPrompt): OutboxState = copy(
