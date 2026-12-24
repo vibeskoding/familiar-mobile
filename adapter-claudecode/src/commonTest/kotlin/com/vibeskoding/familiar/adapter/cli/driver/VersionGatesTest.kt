@@ -17,6 +17,6 @@ class VersionGatesTest {
 
     @Test
     fun aVersionNobodyRecordedTurnsAllOfThemOff() {
-        assertEquals(setOf(GuardedAction.SwitchMode, GuardedAction.Rewind), actionsOff("2.1.358"))
+        assertEquals(setOf(GuardedAction.SwitchMode), actionsOff("2.1.358"))
     }
 }

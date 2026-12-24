@@ -47,4 +47,7 @@ internal class WrittenConversation : ConversationReader {
 
     override suspend fun earlier(session: SessionRef, cursor: PageCursor): Outcome<ConversationPage, HostError> =
         Outcome.Failure(HostError.NotConnected)
+
+    override suspend fun beginning(session: SessionRef, cursor: PageCursor): Outcome<ConversationLines, HostError> =
+        Outcome.Failure(HostError.NotConnected)
 }
