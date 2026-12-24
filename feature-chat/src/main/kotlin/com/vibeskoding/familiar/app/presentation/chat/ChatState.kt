@@ -29,12 +29,16 @@ sealed interface ChatState {
     /** The conversation has no message. */
     data object Empty : ChatState
 
-    /** [problem] says why new messages cannot be seen now, and [working] what the running turn does; else `null`. */
+    /**
+     * [problem] says why new messages cannot be seen now, and [working] what the running turn does; else `null`.
+     * [contextWindow] is how many tokens the context can hold, as far as the last request said.
+     */
     data class Content(
         val rows: List<ChatRow>,
         val older: Older,
         val problem: ChatProblem? = null,
         val working: Working? = null,
+        val contextWindow: Long? = null,
     ) : ChatState
 }
 

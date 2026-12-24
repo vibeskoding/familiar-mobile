@@ -11,6 +11,9 @@ import com.vibeskoding.familiar.core.transcript.toolKindOf
 private val TELLING_FIELDS =
     listOf("command", "file_path", "notebook_path", "path", "pattern", "query", "url", "description", "prompt")
 
+/** An agent goes by what it is, not by the tool that starts it. */
+private const val AGENT_TYPE = "subagent_type"
+
 /** The rows of the call [step]: one line and, when it is open, everything it was asked and gave back. */
 internal fun toolRows(key: String, step: ToolStep, facts: CallFacts, open: Set<String>): List<ChatRow> {
     val result = facts.results[step.id]
@@ -22,12 +25,13 @@ internal fun toolRows(key: String, step: ToolStep, facts: CallFacts, open: Set<S
     val row = ChatRow.Step(
         key = key,
         kind = StepKind.Tool,
-        name = headlineOf(step.name),
+        name = headlineOf(step.input.find { it.name == AGENT_TYPE }?.value.orEmpty().ifBlank { step.name }),
         headline = headlineOf(telling?.value.orEmpty()),
         outcome = outcome,
         expansion = expansion,
         lines = result?.let { lineCount(it.text) }?.takeIf { it > 0 },
         stat = if (isProven(step, outcome, result?.patch.orEmpty())) diffStat(change) else null,
+        agent = result?.agent.takeIf { toolKindOf(step.name) == ToolKind.Agent },
     )
     if (expansion != Expansion.Open) return listOf(row)
     val details = DetailRows(open)

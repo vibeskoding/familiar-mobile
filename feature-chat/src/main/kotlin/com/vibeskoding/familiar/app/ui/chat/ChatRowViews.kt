@@ -80,7 +80,6 @@ internal fun FailureView(row: ChatRow.Failure) {
 @Composable
 internal fun PointView(row: ChatRow.Point) {
     val text = when (row.kind) {
-        PointKind.Compacted -> R.string.chat_point_compacted
         PointKind.Interrupted -> R.string.chat_point_interrupted
         PointKind.Unsupported -> R.string.chat_point_unsupported
         PointKind.RewoundEnd -> R.string.chat_point_rewound_end

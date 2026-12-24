@@ -151,7 +151,7 @@ class ChatRowsTest {
         )
         val rows = ChatRowBuilder(NativeMarkdown).rows(entries, CallFacts(), emptyMap())
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
-        assertEquals(ChatRow.Point("1", PointKind.Compacted), rows.first())
+        assertEquals("1", assertIs<ChatRow.Compacted>(rows.first()).key)
         assertEquals(StepKind.Task, rows.filterIsInstance<ChatRow.Step>().single().kind)
         assertEquals(ChatRow.Large("6", 9L), rows.last())
     }

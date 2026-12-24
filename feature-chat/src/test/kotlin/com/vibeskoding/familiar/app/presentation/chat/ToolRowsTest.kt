@@ -5,6 +5,8 @@ import com.vibeskoding.familiar.core.render.DiffLineKind
 import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.TextEdit
 import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.core.transcript.AgentTally
+import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.ToolField
 import com.vibeskoding.familiar.core.transcript.ToolKind
@@ -144,5 +146,27 @@ class ToolRowsTest {
         val stopped = groupOf(TurnState.Idle, 2, "Bash", "Bash", "Bash")
         assertEquals(listOf(GroupNow.Over, 1), listOf(stopped.now, stopped.open))
         assertEquals(Expansion.Closed, stopped.expansion)
+    }
+
+    @Test
+    fun anAgentGoesByWhatItIsAndSaysWhatItUsed() {
+        val input = listOf(ToolField("description", "Find it"), ToolField("subagent_type", "Explore"))
+        val tally = AgentTally(tools = 3, tokens = 1_000, millis = 5_000)
+        val row = rowOf(ToolStep("t", "Task", input), ToolResult("ok", agent = tally))
+        assertEquals(listOf("Explore", "Find it", tally), listOf(row.name, row.headline, row.agent))
+        assertEquals("Task", rowOf(ToolStep("t", "Task", emptyList()), null).name)
+        assertNull(rowOf(ToolStep("t", "Bash", emptyList()), ToolResult("ok", agent = tally)).agent)
+    }
+
+    @Test
+    fun aCompactionOpensOnlyWhenItSaysMore() {
+        fun rowOf(facts: CompactionFacts?) = ChatRowBuilder(NativeMarkdown).rows(
+            listOf(ConversationEntry.Said(1L, TranscriptItem.Compaction(0), compaction = facts)),
+            CallFacts(),
+            emptyMap(),
+        ).single()
+        val facts = CompactionFacts(isAuto = true, before = 9, after = null, atMillis = null)
+        assertEquals(ChatRow.Compacted("1", facts, Expansion.Closed), rowOf(facts))
+        assertEquals(Expansion.Nothing, assertIs<ChatRow.Compacted>(rowOf(null)).expansion)
     }
 }

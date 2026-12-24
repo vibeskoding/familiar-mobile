@@ -42,7 +42,6 @@
     <plurals name="chat_pictures">
         <item quantity="other">%1$d gambar</item>
     </plurals>
-    <string name="chat_point_compacted">Percakapan dipadatkan</string>
     <string name="chat_point_interrupted">Anda menghentikan giliran ini</string>
     <string name="chat_point_unsupported">Pesan yang tidak dapat ditampilkan aplikasi ini</string>
     <string name="chat_point_rewound_end">Akhir pesan yang diputar balik</string>
@@ -138,4 +137,13 @@
         <item>Mengurai benang</item>
         <item>Mengasah cakar</item>
     </string-array>
+    <string name="chat_step_summary">Ringkasan</string>
+    <string name="chat_compacted">Dipadatkan</string>
+    <string name="chat_compacted_auto">Dipadatkan otomatis</string>
+    <string name="chat_compacted_share">%1$d%% dari konteks %2$s</string>
+    <string name="chat_compacted_before">Sebelum: %1$s token</string>
+    <string name="chat_compacted_after">Sesudah: %1$s token</string>
+    <plurals name="chat_agent_tools">
+        <item quantity="other">%1$d panggilan alat</item>
+    </plurals>
 </resources>

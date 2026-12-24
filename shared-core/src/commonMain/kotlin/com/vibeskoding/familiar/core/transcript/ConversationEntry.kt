@@ -12,18 +12,32 @@ public sealed interface ConversationEntry {
 
     /**
      * A line drawn as [item]. [body] is the text behind an item that has none of its own: the thinking, the notice as
-     * recorded, the shell command or its output. [steps] are all tool calls of the line.
+     * recorded, the shell command or its output. [steps] are all tool calls of the line and [compaction] is what the
+     * line says about the compaction it stands for.
      */
     public data class Said(
         override val offset: Long,
         val item: TranscriptItem,
         val body: String? = null,
         val steps: List<ToolStep> = emptyList(),
+        val compaction: CompactionFacts? = null,
     ) : ConversationEntry
+
+    /** What the agent remembers of the messages before a compaction. */
+    public data class Summary(override val offset: Long, val text: String) : ConversationEntry
 
     /** A message of [bytes] bytes: too large to be read with the others, so it is only named. */
     public data class Large(override val offset: Long, val bytes: Long) : ConversationEntry
 }
+
+/**
+ * A compaction at [atMillis], the computer's time: the context held [before] tokens and then [after]. [isAuto] when the
+ * program did it by itself. What the line does not say is `null`.
+ */
+public data class CompactionFacts(val isAuto: Boolean, val before: Long?, val after: Long?, val atMillis: Long?)
+
+/** What an agent used until it was done; `null` where the computer does not say. */
+public data class AgentTally(val tools: Long?, val tokens: Long?, val millis: Long?)
 
 /**
  * A tool call: every field the agent filled in, none left out. Its result is found by [id]. [edits] is what the fields
@@ -42,7 +56,7 @@ public data class ToolField(val name: String, val value: String)
 
 /**
  * What a tool gave back. [omittedBytes] is the size of a result too large to be read, else `null`. [patch] is what it
- * changed in its file, empty when it changed none or does not say.
+ * changed in its file, empty when it changed none or does not say. [agent] is what an agent used that is done.
  */
 public data class ToolResult(
     val text: String,
@@ -50,4 +64,5 @@ public data class ToolResult(
     val failed: Boolean = false,
     val omittedBytes: Long? = null,
     val patch: List<DiffHunk> = emptyList(),
+    val agent: AgentTally? = null,
 )

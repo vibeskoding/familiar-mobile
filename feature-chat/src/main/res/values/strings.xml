@@ -44,7 +44,6 @@
         <item quantity="one">%1$d picture</item>
         <item quantity="other">%1$d pictures</item>
     </plurals>
-    <string name="chat_point_compacted">Conversation compacted</string>
     <string name="chat_point_interrupted">You stopped the turn</string>
     <string name="chat_point_unsupported">A message this app cannot show</string>
     <string name="chat_point_rewound_end">End of the rewound messages</string>
@@ -158,4 +157,14 @@
         <item>Untangling yarn</item>
         <item>Sharpening claws</item>
     </string-array>
+    <string name="chat_step_summary">Summary</string>
+    <string name="chat_compacted">Compacted</string>
+    <string name="chat_compacted_auto">Auto-compacted</string>
+    <string name="chat_compacted_share">%1$d%% of %2$s context</string>
+    <string name="chat_compacted_before">Before: %1$s tokens</string>
+    <string name="chat_compacted_after">After: %1$s tokens</string>
+    <plurals name="chat_agent_tools">
+        <item quantity="one">%1$d tool call</item>
+        <item quantity="other">%1$d tool calls</item>
+    </plurals>
 </resources>

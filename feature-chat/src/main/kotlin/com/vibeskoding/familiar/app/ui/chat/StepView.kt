@@ -23,6 +23,9 @@ import com.vibeskoding.familiar.app.presentation.chat.StepOutcome
 import com.vibeskoding.familiar.core.design.Argb
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.format.formatElapsed
+import com.vibeskoding.familiar.core.format.formatTokens
+import com.vibeskoding.familiar.core.transcript.AgentTally
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.StatusMark
@@ -64,7 +67,8 @@ internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
     TimelineRow(row.key, row.expansion, onToggle) {
         val outcome = row.outcome?.let { outcomeName(it) }
         // A figure at the end of the row does not say how the call ended, so the mark does.
-        val hasFigure = row.stat != null || (row.outcome == StepOutcome.Done && row.lines != null)
+        val agent = row.agent?.let { tallyText(it) }.orEmpty()
+        val hasFigure = row.stat != null || agent.isNotEmpty() || (row.outcome == StepOutcome.Done && row.lines != null)
         OutcomeMark(row.outcome, outcome.takeIf { hasFigure })
         // The computer chooses the name: a long one must not push what the tool did off the row.
         val name = row.name.ifEmpty { kindName(row.kind) }
@@ -74,6 +78,8 @@ internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
         val lines = row.lines
         when {
             stat != null -> DiffStatText(stat)
+
+            agent.isNotEmpty() -> FamiliarText(agent, role = TextRole.Meta, colour = muted, maxLines = 1)
 
             hasFigure && lines != null ->
                 FamiliarText(
@@ -87,6 +93,13 @@ internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun tallyText(agent: AgentTally): String = listOfNotNull(
+    agent.tools?.let { pluralStringResource(R.plurals.chat_agent_tools, it.toInt(), it) },
+    agent.millis?.let { formatElapsed(it) },
+    agent.tokens?.let { stringResource(R.string.chat_working_tokens, formatTokens(it)) },
+).joinToString(SEPARATOR)
 
 /** Shows what became of a call; [name] says it where no word beside the mark does. */
 @Composable
@@ -142,6 +155,7 @@ private fun kindName(kind: StepKind): String = stringResource(
     when (kind) {
         StepKind.Tool -> R.string.chat_step_tool
         StepKind.Thinking -> R.string.chat_step_thinking
+        StepKind.Summary -> R.string.chat_step_summary
         StepKind.Task -> R.string.chat_step_task
         StepKind.Command -> R.string.chat_step_command
         StepKind.CommandOutput -> R.string.chat_step_command_output

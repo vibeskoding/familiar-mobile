@@ -39,6 +39,8 @@ import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
 import com.vibeskoding.familiar.core.render.diffLines
 import com.vibeskoding.familiar.core.render.terminalText
+import com.vibeskoding.familiar.core.transcript.AgentTally
+import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolTally
 import com.vibeskoding.familiar.ui.system.render.DiffText
@@ -386,5 +388,31 @@ open class ChatScreenTest {
     fun nothingWorksWithoutAWorkingLine() {
         show(content(reply("1", "hi")))
         compose.onNodeWithContentDescription("Working", substring = true).assertDoesNotExist()
+    }
+
+    private fun compacted(facts: CompactionFacts, window: Long?, expansion: Expansion = Expansion.Closed) =
+        show(ChatState.Content(listOf(ChatRow.Compacted("c", facts, expansion)), Older.None, contextWindow = window))
+
+    @Test
+    fun aCompactionSaysHowFullTheContextWas() {
+        compacted(CompactionFacts(true, 170_000L, 12_000L, null), 1_000_000L, Expansion.Open)
+        compose.onNodeWithText("Auto-compacted \u00b7 17% of 1.0M context").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Before: 170.0k tokens").assertIsDisplayed()
+        compose.onNodeWithText("After: 12.0k tokens").assertIsDisplayed()
+        assertEquals(listOf("toggle c"), events)
+    }
+
+    @Test
+    fun aCompactionWithoutFiguresSaysOnlyThatItWas() {
+        compacted(CompactionFacts(false, 170_000L, null, null), window = null)
+        compose.onNodeWithText("Compacted").assertIsDisplayed()
+    }
+
+    @Test
+    fun anAgentThatIsDoneSaysWhatItUsed() {
+        val agent = step(StepOutcome.Done, Expansion.Closed).copy(agent = AgentTally(1, 2_000L, 61_000L), lines = 9)
+        show(content(agent))
+        compose.onNodeWithText("1 tool call \u00b7 1m 1s \u00b7 2.0k tokens").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Done").assertIsDisplayed()
     }
 }

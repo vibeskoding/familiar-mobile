@@ -123,10 +123,11 @@ class ChatViewModel(
             open,
             pages?.links.orEmpty() + conversation.links,
         )
+        val progress = conversation.progress
         val problem = conversation.problem?.let(::problemOf)
         val isEmpty = rows.isEmpty() && older == Older.None && problem == null
         if (isEmpty) return ChatState.Empty
-        return ChatState.Content(rows, older, problem, workingOf(conversation.progress, turn))
+        return ChatState.Content(rows, older, problem, workingOf(progress, turn), progress.context?.limitTokens)
     }
 
     private fun OlderPages.of(live: LiveConversation.Open): OlderPages? = takeIf { it.opening == live.opening }

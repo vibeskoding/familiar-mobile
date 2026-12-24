@@ -73,7 +73,10 @@ private fun Rows(list: LazyListState, content: ChatState.Content, actions: ChatA
             count = rows.size,
             key = { rows[rows.lastIndex - it].key },
             contentType = { rows[rows.lastIndex - it]::class },
-        ) { ChatRowView(rows[rows.lastIndex - it], actions, onLink = { target -> asked = target }) }
+        ) {
+            val row = rows[rows.lastIndex - it]
+            ChatRowView(row, content.contextWindow, actions, onLink = { target -> asked = target })
+        }
         item(OLDER_KEY) { OlderRow(content.older, actions.onLoadOlder) }
     }
 }
@@ -111,13 +114,14 @@ private fun OlderRow(older: Older, onLoadOlder: () -> Unit) {
 }
 
 @Composable
-private fun ChatRowView(row: ChatRow, actions: ChatActions, onLink: (String) -> Unit) {
+private fun ChatRowView(row: ChatRow, contextWindow: Long?, actions: ChatActions, onLink: (String) -> Unit) {
     when (row) {
         is ChatRow.Message -> MessageView(row)
         is ChatRow.Reply -> ReplyView(row, onLink)
         is ChatRow.Attached -> AttachedView(row)
         is ChatRow.Step -> StepView(row, actions.onToggle)
         is ChatRow.Group -> GroupView(row, actions.onToggle)
+        is ChatRow.Compacted -> CompactedView(row, contextWindow, actions.onToggle)
         is ChatRow.ShowAll -> ShowAllView(row, actions.onToggle)
         is ChatRow.Detail -> DetailView(row)
         is ChatRow.Output -> OutputView(row)

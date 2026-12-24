@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.core.render.richPieces
 import com.vibeskoding.familiar.core.render.terminalText
 import com.vibeskoding.familiar.core.render.textPieces
 import com.vibeskoding.familiar.core.render.visibleText
+import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.LineLink
 import com.vibeskoding.familiar.core.transcript.NoticeVariant
@@ -86,7 +87,7 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
 
 private fun ConversationEntry.steps(): List<ToolStep> = when (this) {
     is ConversationEntry.Said -> steps
-    is ConversationEntry.Large -> emptyList()
+    is ConversationEntry.Large, is ConversationEntry.Summary -> emptyList()
 }
 
 /** Whether both hold the very same objects: a line is read once, so equal texts need no comparing. */
@@ -110,6 +111,8 @@ private class LineRows(
         val key = entry.offset.toString()
         when (entry) {
             is ConversationEntry.Large -> rows += ChatRow.Large(key, entry.bytes)
+
+            is ConversationEntry.Summary -> addBody(key, StepKind.Summary, entry.text)
 
             is ConversationEntry.Said -> {
                 addItem(key, entry)
@@ -135,13 +138,18 @@ private class LineRows(
 
             is TranscriptItem.Shell -> addBody(key, shellKind(item.stream), entry.body)
 
-            is TranscriptItem.Compaction -> rows += ChatRow.Point(key, PointKind.Compacted)
+            is TranscriptItem.Compaction -> addCompaction(key, entry.compaction)
 
             is TranscriptItem.Interrupted -> rows += ChatRow.Point(key, PointKind.Interrupted)
 
             // A prompt of the same line may have the plain key.
             is TranscriptItem.Unsupported -> rows += ChatRow.Point("$key/unsupported", PointKind.Unsupported)
         }
+    }
+
+    private fun addCompaction(key: String, known: CompactionFacts?) {
+        val facts = known ?: CompactionFacts(isAuto = false, before = null, after = null, atMillis = null)
+        rows += ChatRow.Compacted(key, facts, expansionOf(key, facts.before == null && facts.after == null, open))
     }
 
     private fun addPrompt(key: String, prompt: TranscriptItem.Prompt) {

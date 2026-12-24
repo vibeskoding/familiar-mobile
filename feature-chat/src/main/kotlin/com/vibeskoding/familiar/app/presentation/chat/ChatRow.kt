@@ -5,14 +5,16 @@ import com.vibeskoding.familiar.core.render.DiffLine
 import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.TerminalText
+import com.vibeskoding.familiar.core.transcript.AgentTally
+import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolTally
 
 /** A point in the conversation that says nothing by itself. */
-enum class PointKind { Compacted, Interrupted, Unsupported, RewoundEnd }
+enum class PointKind { Interrupted, Unsupported, RewoundEnd }
 
 /** What a step row stands for; a tool carries its own name. */
-enum class StepKind { Tool, Thinking, Task, Command, CommandOutput, ShellInput, ShellOutput }
+enum class StepKind { Tool, Thinking, Summary, Task, Command, CommandOutput, ShellInput, ShellOutput }
 
 /** What became of a tool call, as far as it is proven; without proof a call without a result is [NoResult]. */
 enum class StepOutcome { Done, Failed, Running, WaitingForPermission, WaitingForAnswer, NoResult }
@@ -54,7 +56,8 @@ sealed interface ChatRow {
 
     /**
      * One line for a tool call, a thought or a notice. [name] and [headline] are safe to show. [stat] is what it
-     * changed in a file and [lines] the length of its result, `null` when there is nothing to say.
+     * changed in a file and [lines] the length of its result; [agent] is what an agent used that is done.
+     * `null` when there is nothing to say.
      */
     data class Step(
         override val key: String,
@@ -65,7 +68,11 @@ sealed interface ChatRow {
         val expansion: Expansion,
         val lines: Int? = null,
         val stat: DiffStat? = null,
+        val agent: AgentTally? = null,
     ) : ChatRow
+
+    /** Where the conversation was compacted; open, it says how much the context held before and after. */
+    data class Compacted(override val key: String, val facts: CompactionFacts, val expansion: Expansion) : ChatRow
 
     /**
      * Stands for [calls] tool calls in a row. [tally] is what those did that are over, [failed] of them failed and

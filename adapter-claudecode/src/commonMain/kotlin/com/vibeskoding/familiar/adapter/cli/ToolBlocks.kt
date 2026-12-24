@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.adapter.cli
 
-import com.vibeskoding.familiar.core.render.DiffHunk
 import com.vibeskoding.familiar.core.transcript.ToolField
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.core.transcript.ToolStep
@@ -37,17 +36,21 @@ private fun JsonElement.asWritten(): String = string() ?: toString()
 
 /**
  * The tool results of the user record [line] by the id of their call; a result without an id belongs to no call. What
- * the record says about a changed file is the only result's: among several it would be a guess.
+ * the record says about a changed file or an agent is the only result's: among several it would be a guess.
  */
 internal fun toolResults(line: JsonObject): Map<String, ToolResult> {
     val blocks = (line.messageContent() as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
         .filter { it.isBlock(TOOL_RESULT) }
-    val patch = if (blocks.size == 1) patchOf(line) else emptyList()
-    return blocks.mapNotNull { block -> block["tool_use_id"].string()?.let { it to resultOf(block, patch) } }.toMap()
+    val results = blocks.mapNotNull { block -> block["tool_use_id"].string()?.let { it to resultOf(block) } }.toMap()
+    return if (blocks.size == 1) {
+        results.mapValues { (_, result) -> result.copy(patch = patchOf(line), agent = agentTallyOf(line)) }
+    } else {
+        results
+    }
 }
 
 /** The text of a result. A block that is neither text nor picture is kept as its JSON: nothing is dropped unseen. */
-private fun resultOf(block: JsonObject, patch: List<DiffHunk>): ToolResult {
+private fun resultOf(block: JsonObject): ToolResult {
     val content = block["content"]
     val parts = (content as? JsonArray).orEmpty()
     val text = when (content) {
@@ -55,5 +58,5 @@ private fun resultOf(block: JsonObject, patch: List<DiffHunk>): ToolResult {
         is JsonArray -> parts.filterNot { it.isBlock("image") }.joinToString("\n") { it.blockText() ?: it.toString() }
         is JsonObject, is JsonPrimitive -> content.asWritten()
     }
-    return ToolResult(text, parts.count { it.isBlock("image") }, block["is_error"].isTrue(), patch = patch)
+    return ToolResult(text, parts.count { it.isBlock("image") }, block["is_error"].isTrue())
 }
