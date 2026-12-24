@@ -121,7 +121,11 @@ internal class AppGraph(override val platform: Platform) : AppServices {
 
     /** Places whose feature does not draw them yet. */
     private companion object {
-        val pending =
-            setOf(Destination.ComputerCards::class, Destination.Project::class, Destination.FolderTerminal::class)
+        val pending = setOf(
+            Destination.ComputerCards::class,
+            Destination.Project::class,
+            Destination.FolderTerminal::class,
+            Destination.Report::class,
+        )
     }
 }

@@ -58,6 +58,7 @@ class PlaceLinkTest {
             Destination.FolderTerminal(1, "/etc"),
             Destination.Project(1, "/etc"),
             Destination.NewSession,
+            Destination.Report(),
         )
         refused.forEach { place ->
             assertFailsWith<IllegalArgumentException> { PlaceLink.intent(context, listOf(place)) }
