@@ -32,7 +32,7 @@ internal fun ComputerNotices(notices: List<ComputerNotice>, commandName: String,
     Column(Modifier.fillMaxWidth().background(FamiliarTheme.palette.surface.surfaceVariant.toColor())) {
         notices.forEach { notice ->
             Row(
-                modifier = Modifier.padding(SpacingTokens.s4.toComposeDp(), SpacingTokens.s2.toComposeDp()),
+                modifier = Modifier.padding(SpacingTokens.edgeWide.toComposeDp(), SpacingTokens.rowPad.toComposeDp()),
                 horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

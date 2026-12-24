@@ -49,7 +49,7 @@ internal fun UpdateRows(ui: UpdatesUi, isCheckOn: Boolean, actions: UpdateAction
                     text = statusOf(live),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp())) {
                     live.nextStep()?.let { next ->
                         FamiliarButton(labelOf(next), { take(next) }, weight = ButtonWeight.Primary)
                     }

@@ -149,5 +149,5 @@ private fun Cell(line: RichLine, alignment: ColumnAlignment, onLink: (String) ->
             ColumnAlignment.End -> TextAlign.End
         },
     )
-    RichLineText(line, onLink, Modifier.padding(SpacingTokens.s2.toComposeDp(), SpacingTokens.s1.toComposeDp()), style)
+    RichLineText(line, onLink, Modifier.padding(SpacingTokens.linePad.toComposeDp(), SpacingTokens.s1.toComposeDp()), style)
 }

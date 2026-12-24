@@ -115,7 +115,7 @@ private fun PromptField(prompt: PasswordPrompt, actions: PasswordActions) {
         }
         FamiliarText(
             text = stringResource(R.string.terminal_password_note),
-            modifier = Modifier.padding(bottom = SpacingTokens.s2.toComposeDp()),
+            modifier = Modifier.padding(bottom = SpacingTokens.rowPad.toComposeDp()),
             role = TextRole.Meta,
             colour = palette.surface.foregroundMuted,
         )

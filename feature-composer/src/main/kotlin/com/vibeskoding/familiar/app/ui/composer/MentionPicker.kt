@@ -50,7 +50,7 @@ internal fun MentionPicker(state: MentionState, filter: TextFieldState, actions:
     val focus = remember { FocusRequester() }
     val gap = SpacingTokens.s3.toComposeDp()
     ContentSheet(stringResource(R.string.composer_mention_title), actions.onDismiss) {
-        val rows = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())
+        val rows = Arrangement.spacedBy(SpacingTokens.block.toComposeDp())
         Column(Modifier.fillMaxWidth().padding(horizontal = gap), rows) {
             LabelledField(
                 state = filter,

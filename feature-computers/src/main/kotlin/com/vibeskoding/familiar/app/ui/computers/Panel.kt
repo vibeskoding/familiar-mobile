@@ -61,7 +61,7 @@ internal fun Panel(
 @Composable
 private fun PanelActions(actions: @Composable () -> Unit) {
     FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(top = SpacingTokens.s2.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp(), Alignment.End),
+        modifier = Modifier.fillMaxWidth().padding(top = SpacingTokens.block.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp(), Alignment.End),
     ) { actions() }
 }

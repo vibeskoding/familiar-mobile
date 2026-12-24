@@ -55,7 +55,7 @@ private fun ByteRow(offset: Long, width: Int, pages: Map<Long, ByteArray>, onEve
     val row = HexRow.of(page ?: ByteArray(0), (offset % HEX_PAGE_BYTES).toInt(), width)
     FamiliarText(
         text = "${HexRow.offsetText(offset)}  ${row.hex}  ${row.text}",
-        modifier = Modifier.padding(horizontal = SpacingTokens.s2.toComposeDp()),
+        modifier = Modifier.padding(horizontal = SpacingTokens.linePad.toComposeDp()),
         role = TextRole.Code,
         maxLines = 1,
     )

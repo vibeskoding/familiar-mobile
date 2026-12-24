@@ -85,7 +85,7 @@ internal fun RequestCard(
                 .border(SpacingTokens.s1.toComposeDp() / BORDER_SHARE, edge, shape)
                 .watchPresses(press)
                 .padding(SpacingTokens.padding.toComposeDp()),
-            verticalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.block.toComposeDp()),
         ) {
             CardBody(request, card.state, gated)
             Notice(card.state, problem, press.dropped)
@@ -189,7 +189,7 @@ internal class PairButton(val label: String, val enabled: Boolean, val onClick: 
 /** The one pair of buttons that ends every card: the same size, the same type, no icon (US-035.9). */
 @Composable
 internal fun ButtonPair(first: PairButton, second: PairButton, weight: ButtonWeight = ButtonWeight.Primary) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp())) {
         Half(first, ButtonWeight.Quiet)
         Half(second, weight)
     }

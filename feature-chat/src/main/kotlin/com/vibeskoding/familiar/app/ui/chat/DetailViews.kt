@@ -42,7 +42,7 @@ private fun CodeBox(heading: DetailHeading, name: String, content: @Composable (
             Modifier
                 .fillMaxWidth()
                 .background(FamiliarTheme.palette.code.background.toColor())
-                .padding(SpacingTokens.s2.toComposeDp()),
+                .padding(SpacingTokens.edge.toComposeDp(), SpacingTokens.rowPad.toComposeDp()),
             content = content,
         )
     }

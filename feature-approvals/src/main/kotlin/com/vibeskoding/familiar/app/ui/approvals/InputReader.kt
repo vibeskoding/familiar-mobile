@@ -79,7 +79,7 @@ internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modi
                     },
                 )
             }
-            .padding(SpacingTokens.s2.toComposeDp()),
+            .padding(SpacingTokens.edge.toComposeDp(), SpacingTokens.rowPad.toComposeDp()),
         state = list,
     ) {
         // The pieces never move or change while a card is open, so the index is a stable key.

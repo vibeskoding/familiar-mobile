@@ -111,7 +111,7 @@ private fun Bubble(prompt: OutgoingPrompt, place: Place) {
             modifier = Modifier
                 .weight(BUBBLE_SHARE, fill = false)
                 .outline(edge.toColor(), dashed = prompt.delivery == PromptDelivery.Held)
-                .padding(SpacingTokens.s3.toComposeDp(), SpacingTokens.s2.toComposeDp()),
+                .padding(SpacingTokens.edge.toComposeDp(), SpacingTokens.rowPad.toComposeDp()),
         ) {
             FoldedText(prompt.id, name, shownText(prompt))
         }

@@ -87,7 +87,7 @@ internal fun CodeBlockView(code: CodeInput, modifier: Modifier = Modifier) {
                 Box(Modifier.horizontalScroll(rememberScrollState())) {
                     CodeText(
                         CodeInput(shown, code.language),
-                        Modifier.padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s2.toComposeDp())
+                        Modifier.padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.rowPad.toComposeDp())
                             .padding(end = ControlTokens.hitTouch.toComposeDp()),
                     )
                 }

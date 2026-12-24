@@ -149,7 +149,7 @@ private fun LineView(line: DiffLine, numberWidth: Int) {
     }
     val muted = FamiliarTheme.palette.surface.foregroundMuted.toColor()
     Row(
-        Modifier.fillMaxWidth().background(background).padding(horizontal = SpacingTokens.s2.toComposeDp())
+        Modifier.fillMaxWidth().background(background).padding(horizontal = SpacingTokens.linePad.toComposeDp())
             .semantics(mergeDescendants = true) {},
         Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
     ) {

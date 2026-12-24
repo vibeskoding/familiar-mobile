@@ -76,7 +76,7 @@ private fun ChoiceRow(row: SettingsRow.Choice, actions: SettingsActions) {
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
     ) {
         FamiliarIconImage(texts.icon, label = null, colour = muted)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(SpacingTokens.block.toComposeDp())) {
             FamiliarText(stringResource(texts.title), role = TextRole.Row)
             SegmentedRow(
                 segments = row.item.choices.map { Segment(it.key, stringResource(textsOf(it).label)) },

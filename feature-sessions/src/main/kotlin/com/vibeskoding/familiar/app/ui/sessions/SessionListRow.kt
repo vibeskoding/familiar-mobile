@@ -57,7 +57,7 @@ internal fun SessionListRow(
                     onClick = { actions.onOpen(card.entry.ref) },
                 )
                 .heightIn(min = RowTokens.sessionTwoLineCompact.toComposeDp())
-                .padding(SpacingTokens.s4.toComposeDp(), SpacingTokens.s2.toComposeDp()),
+                .padding(SpacingTokens.edgeWide.toComposeDp(), SpacingTokens.rowPad.toComposeDp()),
             horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -63,7 +63,7 @@ import com.vibeskoding.familiar.ui.system.theme.toTextUnit
 private val INDENT: Dp = Dp.of(12)
 private val CHANGE_DOT: Dp = Dp.of(6)
 
-private fun indentOf(level: Int): DensityDp = SpacingTokens.s2 + INDENT * level.toFloat()
+private fun indentOf(level: Int): DensityDp = SpacingTokens.edge + INDENT * level.toFloat()
 
 /** The colour of a name: its own git state, else the most urgent one inside a folder. */
 @Composable

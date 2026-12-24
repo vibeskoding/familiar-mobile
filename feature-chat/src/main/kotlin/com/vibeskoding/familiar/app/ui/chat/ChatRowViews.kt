@@ -46,7 +46,7 @@ internal fun MessageView(row: ChatRow.Message) {
                     FamiliarTheme.palette.surface.surfaceVariant.toColor(),
                     RoundedCornerShape(ShapeTokens.box.toComposeDp()),
                 )
-                .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s2.toComposeDp()),
+                .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.rowPad.toComposeDp()),
         ) { PlainText(row.text) }
     }
 }

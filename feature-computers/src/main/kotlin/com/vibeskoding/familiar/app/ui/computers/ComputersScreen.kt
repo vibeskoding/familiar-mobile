@@ -103,7 +103,7 @@ private fun ComputerRow(computer: Computer, state: ConnectionState, onOpen: () -
 private fun RemoveQuestion(computer: Computer, onKeep: () -> Unit, onRemove: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = SpacingTokens.s7.toComposeDp())) {
         FamiliarText(stringResource(R.string.remove_explained, computer.label))
-        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp())) {
             FamiliarButton(stringResource(R.string.cancel), onKeep)
             FamiliarButton(stringResource(R.string.remove_confirm), onRemove, icon = ActionIcons.of(UiAction.Delete))
         }

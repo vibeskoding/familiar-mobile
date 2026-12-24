@@ -144,6 +144,9 @@ public object SpacingTokens {
     /** Above and below the text of a session row, of a message of the person and of code. */
     public val rowPad: DensityDp = DensityDp.of(8, 12)
 
+    /** At the sides of a line of code in a viewer or a difference, and of a table cell. */
+    public val linePad: DensityDp = DensityDp.of(8, 12)
+
     /** At the sides of a button. */
     public val buttonPad: DensityDp = DensityDp.of(12, 16)
 
