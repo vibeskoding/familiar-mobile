@@ -3,7 +3,7 @@
 # root, because tcpdump needs it:
 #   sudo sh fakehost/capture/hotspot-capture.sh <interface> <file.pcap> [seconds]
 # It ends by itself after `seconds` (default 900), or with Ctrl-C, and leaves no process. Read the result with
-#   node fakehost/capture/pcap.js <file.pcap> --allow <test host> --allow <update host>
+#   node fakehost/capture/pcap.js <file.pcap> --allow <test host> --allow <update host> --dns <the hotspot's resolver>
 set -eu
 
 DEFAULT_SECONDS=900
