@@ -29,8 +29,10 @@ class AppMigrationTest {
     }
 
     @Test
-    fun theSeedOfVersionOneFitsItsSnapshotAndCoversEveryTable() {
-        assertNotNull(AppMigrationSubject.snapshot(1))
-        assertEquals(emptyList(), harness.run(StoreMigrations.caseFor(1), to = 1))
+    fun theSeedOfEveryVersionFitsItsSnapshotAndCoversEveryTable() {
+        (1..AppMigrationSubject.latestVersion).forEach { version ->
+            assertNotNull(AppMigrationSubject.snapshot(version), "snapshot $version.db")
+            assertEquals(emptyList(), harness.run(StoreMigrations.caseFor(version), to = version))
+        }
     }
 }
