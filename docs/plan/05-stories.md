@@ -856,7 +856,8 @@ Out of scope: attachments (US-103, M3).
 - US-031.1 Given `@` typed in the composer or "Mention @" in its `+` menu, then a picker (a centred popup modal with a
   pinned filter, one-line 32 dp rows, 40 dp on touch, file-type icons; DEC-94) lists the files and folders of the session's own folder
   and of the folders added to it, never the folders around them, the files opened on this phone first, and fuzzy-matches as I type (DEC-197; U: a session in a
-  subfolder, a worktree, an added folder, a link that leads out (TN)); "No file matches" shows when nothing matches.
+  subfolder, a worktree, an added folder). A link is listed, wherever it leads, and never entered: nothing behind it is offered (U: a link out of the folder, one
+  that leads in a circle; TN: a folder that is no link); "No file matches" shows when nothing matches.
 - US-031.2 Given a selection, then the relative path is inserted as text after `@`; a path with spaces is inserted quoted
   as the CLI expects (`@"my docs/a b.txt"`); a path that contains a double quote has no quoting and is inserted as the plain
   absolute path (familiar-vscode D-13, H-16; U: plain, space, tab, quote, already absolute, no folder; the bubble draws a
@@ -943,8 +944,13 @@ Out of scope: Allow from a notification (US-118, Later); session rules (US-119, 
   and echoes the answer without a check or cross. A card with one action ("Open Terminal") is not a pair. Deny with
   reason and the other extra choices sit in the More menu (C: the pair's measured sizes are equal on every card type).
 - US-035.10 Given an answer, then the focus goes to the message box and never to another card, and on touch the on-screen keyboard stays closed until the box is
-  tapped. Given a held Enter, Space, Escape or digit, or the second tap of a double tap (the same place within 300 ms, nothing typed in between), then it presses nothing on any card, and a held Enter in the
-  message box sends nothing (DEC-194; C: TP on the same card and on the next one; TN: two separate taps, one key press).
+  tapped. Given a press on an answer (allow, deny, an option, submit), then it does nothing when a card arrived, moved or left less than 500 ms before the finger
+  went down, or when it is the second tap of a double tap (the same place within 300 ms, nothing typed in between); a press that was dropped starts the 500 ms
+  again, so steady tapping never answers a second card. Given a held Enter, Space, Escape or digit, then it presses nothing on any card and types nothing into the
+  message box until it is released; an Enter within 500 ms of an answered card neither sends nor queues the draft there, and a held Enter in the box sends nothing
+  (DEC-194; C with real mouse and touch: a second press after 350, 410, 450, 490 and 600 ms and five presses 350 ms apart answer one card, on a tabletop, a book, a
+  tablet and a phone on its side; a card that arrived 60 ms before the press; TN: a press on the next card after 1,000 ms, an option and then Submit, a key held in
+  the box).
 - CAC: A11Y, HOST, LOG, HUMAN.
 
 ### US-036 Answer the agent's question
@@ -1005,7 +1011,8 @@ Out of scope: notification behaviour (E-13).
 - US-038.5 Given a reconnect while a card is pending, then after Ready the card shows its current host state: still
   pending, answered elsewhere, or expired.
 - US-038.6 Given the hook is uninstalled while a card is pending, then the card turns "Answer in Terminal".
-- US-038.7 Given a card that is over, then it leaves the chat: its call stays there as a tool row (refused or timed out: failed, with the reason), and its outcome is in
+- US-038.7 Given a card that is over, then it leaves the chat: its call stays there as a tool row (refused: "Denied a command", failed, with the reason; decided on the computer, timed out or no longer needed:
+  "Asked to run a command", with no outcome claimed; "Ran a command" only when it was allowed here), and its outcome is in
   the Approvals popup behind a button of the composer (SC-108), newest first, with "Show details" for the whole input. The button counts what the popup has not shown
   yet and is there only while the popup holds something; the outcome is announced once. Only cards to answer stand above the message box (DEC-194; C, TN).
 - CAC: A11Y, TIME.
@@ -1245,6 +1252,10 @@ Out of scope: continuing as a copy (rejected).
 - US-051.4 Given the CLI starts a copy all the same, then nothing counts as sent: the message stays as "Not sent" with the reason, and no second try is made for that
   session. The copy is removed only when this launch made it and it is empty: a new id, created after the launch, marked as copied from this session, no transcript and
   no worktree; else it is kept and the chat says so (I, TN: a copy with a transcript is never removed).
+- US-051.5 Given several messages before the process of the session runs, then the first one starts it and the others wait and go to that process, in order: one
+  launch at a time for each session. When the first is cancelled, the next one starts the session (U: two messages 100 ms apart, a cancelled first one; I: one job).
+- US-051.6 Given no connection, then nothing is started and nothing is said about the computer: the message reads "Will send when connected", and the session is
+  continued once the connection is back (U: two messages offline, one launch; TN: no "empty copy" before a launch).
 - CAC: A11Y, HOST, HUMAN.
 
 ### US-052 Leave a session without ever stopping it
@@ -2432,7 +2443,7 @@ Out of scope: listing models from an API.
   transcript confirms it (an effort level at once, as pending: US-033.2). If no confirmation arrives within 10 s, the chip shows "Not confirmed". The chip shows the
   CLI-reported model name as data, never as our branding.
 - US-033.2 Given a chosen effort level, then it stays chosen and reads "<level>, applying…" in the picker, the chip and the command menu until the CLI took it,
-  whatever else changes meanwhile; "<level>, queued" while a card waits or the computer is not connected, and it is sent once that ends. During a turn the
+  whatever else changes meanwhile; "<level>, queued" while a card waits, the computer is not connected or no process runs the session, and it is sent once that ends. During a turn the
   CLI's own line on the screen confirms it and a row says "It applies from your next message; the running turn keeps the old level." A level that cannot be set goes
   back with the reason (DEC-195; U: confirmed by a record, by the screen, by neither; C: applying, queued, an unrelated update in between).
 - CAC: A11Y, HUMAN.
@@ -3917,8 +3928,9 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
   block of any other language is untouched (TN) (C).
 - US-154.2 Given a source that does not parse, then Source shows with the one-line "Diagram error: <message>" of at most
   140 characters and no preview (U, C).
-- US-154.3 Given a small, plain diagram of a measured kind (at most 50 lines or statements, 3,000 characters, 300 in one line, 80 links, 8 `&`, 50 line breaks in
-  labels, 400 words of any kind, separated by spaces or punctuation; no directive, front matter, `@`, formula (four `$`) or control character; styles that only paint, with whole dashes), then it draws without a
+- US-154.3 Given a small, plain diagram of a measured kind (at most 50 lines or statements, 3,000 characters, 300 in one line, 80 links, 8 `&`, 10 line breaks and
+  tags in labels, 400 words of any kind, separated by spaces or punctuation; no directive, front matter, `@`, formula (four `$`), control character or character
+  written as a reference (`&dollar;`, `&#36;`, `#36;`); styles that only paint, with whole dashes), then it draws without a
   tap. Given any other source, a kind that is not measured (gantt, packet, block and every unknown one), or a source that took more than 500 ms to draw before
   (PP-26), then the block shows why with "Show preview", and it is neither parsed nor drawn until it is tapped (U: an ordinary diagram of each measured kind, limit
   ± 1, each setting that asks). No diagram is refused for its size: the renderer's own limits (50,000 characters, 500 links) are lifted (DEC-191; U, C: 600 links and

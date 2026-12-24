@@ -1111,10 +1111,14 @@ and the relation rows of §C.4 and §D.1 are superseded.
   selection into the composer as a Markdown quote (`> line` per line, the caret on the next line, no blank line) on its own line and focuses the composer
   (`composer.insertQuote(text)`); Ask about this opens SC-99 with the quote in its input.
 - **Nothing but a card to answer stands above the composer** (US-038.7, US-187.2, DEC-194): a request that is over (answered here or on the computer, timed
-  out, no longer needed) leaves the chat, its call stays there as a tool row (allowed: done; refused or timed out: red, with the reason), and its outcome is in
+  out, no longer needed) leaves the chat, its call stays there as a tool row (allowed here: "Ran a command", done; refused: "Denied a command", red, "Denied" and the reason; answered on the
+  computer or no longer needed: "Asked to run a command", a grey ring, "No result" or "Not needed"; timed out: the same words, red, "Timed out"), and its outcome is in
   the **Approvals** popup (SC-108), as is "No approvals needed in this mode". The outcome is announced once, politely. After an answer the focus goes to the
-  message box, never to another card, and on touch the on-screen keyboard stays closed until the box is tapped. A held Enter, Space, Escape or digit and the
-  second tap of a double tap (the same place within 300 ms, or the system's double click with a mouse; nothing typed in between) press nothing on a card, and a held Enter in the message box sends nothing (US-035.10).
+  message box, never to another card, and on touch the on-screen keyboard stays closed until the box is tapped. **Presses that answer nothing**
+  (US-035.10; allow, deny, an option, submit): one that begins less than **500 ms** after a card arrived, moved or left, and the second tap of a double tap (the
+  same place within 300 ms, or the system's double click with a mouse; nothing typed or chosen in between). A dropped press starts the 500 ms again, so steady
+  tapping never answers a second card. A held Enter, Space, Escape or digit presses nothing on a card and types nothing into the message box until it is released; an
+  Enter within 500 ms of an answered card leaves the draft in the box; a held Enter in the box sends nothing. Acceptance: PD-05, PD-14, PD-15, PD-16.
 - "Needs you" bar (US-135, LS-09; it floats with the dock, DEC-151, and counts in the bottom padding): when a pending card is off-screen, a 32 dp bar above the composer "Needs you:
   Allow `npm run build`?" + **Review** (scrolls to the card and focuses its first button). With a support pane open it stays
   in main. A **digest question never counts here**: it blocks nothing, so it is not a "Needs you" item, has no bar, no bell and no notification (§SC-15 Decision digest); while a card is pending the digest refuses taps and says so.
@@ -1146,7 +1150,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   | context ring | A 16 px **pie** at every level (DEC-167): a 2 px ring and the same colour at 40 % clockwise from 12 o'clock for the share of the context window used; purple (`#8B6CF0` dark, `#6A45D9` light) at every level (DEC-190); from 80 % and from 95 % its name adds "The context is filling up" and "The context is almost full"; between 0 and 100 % the drawn wedge stays within 4 to 96 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2); it follows the records of a running turn within 0.5 s (US-145.5). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
   | agents chip | agent glyph + number on a phone (the running agents and background tasks while any runs, else all agents), from 840 dp "{n} agents, {m} running", or "{live} running" while a background task runs; accessible name "{n} agents, {m} running, {k} background task(s)" (H-10: the main agent is not counted; Running only on evidence, see SC-85); brand colour while any runs, muted otherwise, hidden when no agent ever ran and no task runs; opens SC-85; the **last item to overflow** (§30 #53) |
   | decisions chip | checklist glyph + count ("3"; `99+`; the word "waiting" from 840 dp) after the agents chip, visible only while a digest question waits (quiet "decided" while only unseen decisions stand, hidden at 0 and 0); a 7 px warning dot; opens SC-102 (owner request 2026-12-22, DEC-153; §SC-15 Decision digest) |
-  | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23. A chosen effort level that the CLI has not taken yet reads "High, applying…", or "High, queued" while a card waits or the computer is not connected (US-033.2, DEC-195) |
+  | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23. A chosen effort level that the CLI has not taken yet reads "High, applying…", or "High, queued" while a card waits, the computer is not connected or no process runs the session (US-033.2, DEC-195) |
   | Approvals | `pass` glyph with the number of closed requests the popup has not shown yet; name "Approvals" or "Approvals, 2 new"; there only while the popup holds something (a closed request or the sentence of the mode); opens SC-108; the last item to move into the ⋮ (DEC-194) |
   | clock | **The prompt-cache clock** (H-02, US-164, DEC-146, DEC-156; sessions-16, demos s01, s05, s06, s09, s10, s15, s17); it replaces the elapsed run clock (the elapsed time stays in the working line). Chip: clock glyph and "4m"; cooling is emphasised; cold shows the glyph `circle-slash` and no number; accessible name "Prompt cache: 4 minutes left" / "Prompt cache: cold"; it is a button (description "Change the cache lifetime") that opens SC-105, also from the ⋮ when it has overflowed; it is the first item to overflow. While a turn works it shows the full lifetime of the last real reply's TTL ("60m" or "5m"; five minutes when unknown), warm, never cooling or cold; after the turn ends it counts down from the timestamp of the last real reply (an error reply of a failed or stopped turn does not count: the last real reply before it does); between turns as before; hidden when there is nothing to show (no counting reply, no cache tokens, a compaction, only error replies); cooling in the last fifth of the TTL, cold at 0. Entries carry `cache: {ttl: '1h'|'5m', tokens}` on real replies; a reply from a simulated turn gets a 5-minute one; error replies carry `error: true` and never count; the minutes refresh once a simulated minute and on every transcript change. |
   | mode | icon, plus the mode name only from 840 dp (#59); opens SC-64; Shift+Tab cycles the session's modes |
@@ -1311,7 +1315,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   Typing `@` or **Mention @** in the composer's `+` menu opens a fuzzy file search over the **session's own folder** and the folders added to it, never the
   folders around them (US-031.1, DEC-197): each row has its file or folder icon, the name and the muted folder path relative to that root. Files opened on this
   phone come first, the last one on top; then what is near, folders before files, by name; dot files last. Never listed: a parent folder, a path on the deny
-  list, dependencies, version control, build output and caches. An added folder's file is shown under that folder's name and written with its full path. Selecting inserts `@src/app.ts ` as text; a path with a space or tab is inserted quoted as `@"my docs/a b.txt"` (the CLI reads it as one mention), a path
+  list, dependencies, version control, build output and caches. A link is listed with its own icon and never entered. An added folder's file is shown under that folder's name and written with its full path. Selecting inserts `@src/app.ts ` as text; a path with a space or tab is inserted quoted as `@"my docs/a b.txt"` (the CLI reads it as one mention), a path
   that contains a double quote cannot be quoted and is inserted as the plain absolute path (session folder + path) (H-16, US-031.2); a sent bubble draws `@"…"` as one path button. One-line 32 / 40 dp rows with Material Icon Theme icons.
   Arrows + Enter, Esc closes. States: loading "Listing files…", empty "No file matches".
 
@@ -2019,7 +2023,7 @@ the Markdown viewer's Preview.
 - **Default = Preview when the source parses.** A source that does not parse opens **Source** with one inline line above it, "Diagram error: <first line of
   the parser's message>" (at most 140 characters); Preview shows the same line instead of a picture.
 - **A tap first, never a refusal** (DEC-191): **only a small, plain diagram draws on its own**; every other one shows the reason ("Large diagram (52 lines).",
-  "This diagram has settings, data or text sizes of its own.", "This kind of diagram does not say how large it is.", "This diagram took long to draw before.") with
+  "This diagram has settings, data or text sizes of its own.", "This diagram has characters written as references.", "This kind of diagram does not say how large it is.", "This diagram took long to draw before.") with
   "The preview may be slow." and a **Show preview** button, and the tap draws it. The rule is familiar-vscode's (`auto-draw.js`), so a diagram behaves the same in
   both; the rows marked + are ours. A diagram is small and plain when all of these hold:
   | What | At most |
@@ -2029,8 +2033,9 @@ the Markdown viewer's Preview.
   | `&` signs (`a & b --> c & d` makes a link for every pair) | 8 |
   | `$` signs (a formula needs four, `$$...$$`; its macros expand without a bound) | 3 |
   | words of any kind of diagram, separated by spaces or by punctuation, whichever is more (US-154.3) | 400 |
-  | `<br>` and `\n` in labels + | 50 |
+  | `<br>`, any other tag and `\n` in labels | 10 |
   | settings and data | none: no `%%{...}%%` directive, no front matter, no `@`, no control or line separator character |
+  | characters written as references | none: no `&` followed by a letter or `#` (`&dollar;`, `&#36;`, also `R&D`), no `#36;` (a colour that ends a style statement, `fill:#fff;`, is none) |
   | `style`, `classDef`, `linkStyle` + | paint only: `fill`, `stroke`, `color`, their opacity, width and dashes, `opacity`, `font-weight`, `font-style`; any other property (`font-size`, `letter-spacing`) asks, and so does a `stroke-dasharray` that is not whole numbers of 1 or more (`5 5`, `5px 2px` and `5\,5` draw; `0`, `0.0005` and `50%` ask) |
   | kind + | a measured one: flow chart, sequence, class, state, entity relationship, mind map, timeline, journey, git graph, pie, quadrant, XY chart, sankey; gantt, packet, block and every other kind ask |
 
