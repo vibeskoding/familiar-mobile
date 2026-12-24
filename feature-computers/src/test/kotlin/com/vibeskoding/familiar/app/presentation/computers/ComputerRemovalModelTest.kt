@@ -1,10 +1,10 @@
 package com.vibeskoding.familiar.app.presentation.computers
 
 import com.vibeskoding.familiar.core.computer.Computer
+import com.vibeskoding.familiar.core.computer.KeyRemoval
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
-import com.vibeskoding.familiar.host.computer.KeyRemoval
 import com.vibeskoding.familiar.host.computer.PhoneKeyRemoval
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.FakeConnections

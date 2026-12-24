@@ -33,6 +33,8 @@ data class ComputerDetailsUi(
     val phoneKey: PhoneKeyState,
     val identity: IdentityUi = IdentityUi(),
     val password: PasswordInstall = PasswordInstall.Idle,
+    /** The networks the phone is in now, for the limit of the key line (US-003.3). */
+    val networks: List<String> = emptyList(),
 )
 
 /** The saved identity of a computer: its [fingerprint], and every time the person replaced it, the newest first. */

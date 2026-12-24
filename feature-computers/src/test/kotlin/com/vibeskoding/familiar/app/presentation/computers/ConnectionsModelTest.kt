@@ -46,7 +46,7 @@ class ConnectionsModelTest {
     }
 
     private fun model(repository: ComputerRepository = stored): ConnectionsModel {
-        val computers = ComputersModel(repository, { Outcome.Success(PhonePublicKey("key line")) })
+        val computers = ComputersModel(repository, keys = { Outcome.Success(PhonePublicKey("key line")) })
         return ConnectionsModel(computers, repository, connections, problems, TrustRecord(replacements) { NOW })
     }
 

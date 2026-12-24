@@ -29,7 +29,6 @@ fun ComputerDetailsScreen(
     notStored: Boolean,
     actions: DetailsActions,
     modifier: Modifier = Modifier,
-    networks: List<String> = emptyList(),
     checkUp: @Composable () -> Unit = {},
 ) {
     var ranCommand by rememberSaveable { mutableStateOf(false) }
@@ -38,7 +37,7 @@ fun ComputerDetailsScreen(
         ConnectionStatus(ui, actions, modifier, checkUp)
     } else {
         ConnectionBlockerScreen(
-            ui = BlockerUi(blocker, ui.computer, ui.phoneKey, ranCommand, notStored, networks, ui.password),
+            ui = BlockerUi(blocker, ui.computer, ui.phoneKey, ranCommand, notStored, ui.networks, ui.password),
             actions = actions.copy(
                 retry = {
                     ranCommand = blocker == ConnectionBlocker.AllowPhone

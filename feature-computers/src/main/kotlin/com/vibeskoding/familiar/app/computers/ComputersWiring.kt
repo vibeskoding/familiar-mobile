@@ -63,9 +63,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.vibeskoding.familiar.ui.system.R as SystemR
 import java.security.MessageDigest
 import kotlin.random.Random
+import com.vibeskoding.familiar.ui.system.R as SystemR
 
 /**
  * Computers, connections, notifications and the background service.

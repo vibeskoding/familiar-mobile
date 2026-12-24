@@ -17,9 +17,12 @@ class KeyFileTest {
 
     @Test
     fun theLinesOfThisPhoneGoWhateverTheirDayAndLimits() {
-        val older = "restrict,pty,from=\"100.64.0.0/10\" ecdsa-sha2-nistp256 AAAA+/= familiar@Pixel 2026-01-01"
-        val result = without("ssh-ed25519 BBBB you\r\n$PHONE\n\n  # note\n$older\nssh-rsa CCCC other")
-        assertEquals("ssh-ed25519 BBBB you\r\n\n  # note\nssh-rsa CCCC other", result.text())
+        val older = """restrict,pty,from="100.64.0.0/10" ecdsa-sha2-nistp256 AAAA+/= familiar@Pixel 2026-01-01"""
+        val windows = "ssh-ed25519 BBBB you\r"
+        val others = listOf("", "  # note")
+        val last = "ssh-rsa CCCC other"
+        val result = without((listOf(windows, PHONE) + others + older + last).joinToString("\n"))
+        assertEquals((listOf(windows) + others + last).joinToString("\n"), result.text())
         assertEquals(2, result.removed)
         assertFalse(result.otherStays)
     }
@@ -58,8 +61,8 @@ class KeyFileTest {
 
     @Test
     fun aKeyTypeWrittenInsideTheOptionsIsNotTheKeyOfTheLine() {
-        val quoted = "command=\"echo ssh-ed25519 ZZZZ\",no-pty $KEY"
-        val escaped = "command=\"say \\\"ssh-rsa x\\\" now\",from=\"10.0.0.0/8\" $KEY"
+        val quoted = """command="echo ssh-ed25519 ZZZZ",no-pty $KEY"""
+        val escaped = """command="say \"ssh-rsa x\" now",from="10.0.0.0/8" $KEY"""
         val result = without("$quoted\n  $escaped\n")
         assertEquals("", result.text())
         assertEquals(2, result.removed)
@@ -67,7 +70,7 @@ class KeyFileTest {
 
     @Test
     fun aLineThatCannotBeReadButHoldsTheKeyCountsAsStaying() {
-        val unreadable = listOf("command=\"never closed $KEY", "x-new-type@example.com AAAA+/= familiar@Pixel")
+        val unreadable = listOf("""command="never closed $KEY""", "x-new-type@example.com AAAA+/= familiar@Pixel")
         unreadable.forEach { line ->
             val result = without("$line\n")
             assertEquals("$line\n", result.text())

@@ -228,7 +228,12 @@ class ComputersScreensTest {
 
     @Test
     fun aComputerIsRenamedInPlaceAndShowsItsSavedIdentity() {
-        val named = details.copy(rename = { name -> events += "rename $name"; SaveResult.LabelTaken })
+        val named = details.copy(
+            rename = { name ->
+                events += "rename $name"
+                SaveResult.LabelTaken
+            },
+        )
         val identity = IdentityUi("SHA256:saved", listOf(KeyReplacement(0, "SHA256:was", "SHA256:saved")))
         val ui = ComputerDetailsUi(desk, ConnectionState.Online(0), null, null, key, identity)
         compose.setContent { FamiliarTheme { ComputerDetailsScreen(ui, notStored = false, named) } }
@@ -321,13 +326,12 @@ class ComputersScreensTest {
         val refused = ConnectionState.Offline(OfflineReason.SignInRefused)
         val ready = PhoneKeyState.Ready("restrict,pty t AAAA familiar@p 2026-12-24", "install command")
         val ui = ComputerDetailsUi(desk, refused, null, ConnectionBlocker.AllowPhone, ready)
-        compose.setContent {
-            FamiliarTheme { ComputerDetailsScreen(ui, false, details, networks = listOf("192.168.1.0/24")) }
-        }
+        val there = ui.copy(networks = listOf("192.168.1.0/24"))
+        compose.setContent { FamiliarTheme { ComputerDetailsScreen(there, notStored = false, details) } }
         absent("from=")
         compose.onNodeWithText("Limit to my networks").performScrollTo().performClick()
         seen("Only Tailscale and 192.168.1.0/24 will get in.")
-        seen("from=\\\"100.64.0.0/10,192.168.1.0/24\\\"")
+        seen("""from=\"100.64.0.0/10,192.168.1.0/24\"""")
         compose.onNodeWithText("Limit to my networks").performScrollTo().performClick()
         absent("from=")
     }
@@ -335,7 +339,9 @@ class ComputersScreensTest {
     @Test
     fun thePasswordIsTypedOnceAndLeavesTheFieldEmpty() {
         val refused = ConnectionState.Offline(OfflineReason.SignInRefused)
-        val password = details.copy(installWithPassword = { typed, line -> events += "${typed.concatToString()} $line" })
+        val password = details.copy(
+            installWithPassword = { typed, line -> events += "${typed.concatToString()} $line" },
+        )
         var ui by mutableStateOf(ComputerDetailsUi(desk, refused, null, ConnectionBlocker.AllowPhone, key))
         compose.setContent { FamiliarTheme { ComputerDetailsScreen(ui, false, password) } }
         compose.onNodeWithContentDescription("Password of user").performScrollTo().performTextInput("secret")

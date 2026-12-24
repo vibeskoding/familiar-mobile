@@ -27,10 +27,9 @@ class KeyLineTest {
     fun theLimitedLineNamesTailscaleAndEachNetworkOnce() {
         val line = "restrict,pty ecdsa AAAA familiar@phone 2026-12-24"
         val limited = limitedKeyLine(line, listOf("192.168.1.0/24", "192.168.1.0/24"))
-        assertEquals(
-            "restrict,pty,from=\"100.64.0.0/10,192.168.1.0/24\" ecdsa AAAA familiar@phone 2026-12-24",
-            limited,
-        )
-        assertEquals("restrict,pty,from=\"100.64.0.0/10\" ecdsa AAAA", limitedKeyLine("restrict,pty ecdsa AAAA", emptyList()))
+        val expected = """restrict,pty,from="100.64.0.0/10,192.168.1.0/24" ecdsa AAAA familiar@phone 2026-12-24"""
+        assertEquals(expected, limited)
+        val tailscaleOnly = limitedKeyLine("restrict,pty ecdsa AAAA", emptyList())
+        assertEquals("""restrict,pty,from="100.64.0.0/10" ecdsa AAAA""", tailscaleOnly)
     }
 }

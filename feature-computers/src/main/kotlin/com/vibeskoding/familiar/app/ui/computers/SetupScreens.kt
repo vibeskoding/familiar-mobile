@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,11 +61,16 @@ internal fun SetupFrame(
 
 /** The page of the approval cards inside the wizard, with the way on under it (US-010.1, US-013). */
 @Composable
-internal fun SetupApprovals(onContinue: () -> Unit, modifier: Modifier = Modifier, page: @Composable (Modifier) -> Unit) {
+internal fun SetupApprovals(
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier,
+    page: @Composable (Modifier) -> Unit,
+) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         page(Modifier.weight(1f).fillMaxWidth())
         val inset = SpacingTokens.edgeWide.toComposeDp()
-        Box(Modifier.widthIn(max = CapTokens.dialog.toComposeDp()).padding(start = inset, end = inset, bottom = inset)) {
+        val width = Modifier.widthIn(max = CapTokens.dialog.toComposeDp())
+        Box(width.padding(start = inset, end = inset, bottom = inset)) {
             PanelActions {
                 FamiliarButton(
                     stringResource(R.string.computers_check_continue),

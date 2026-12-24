@@ -90,7 +90,9 @@ class SetupModel(
 private val SetupStep.unfinishedComputer: Long?
     get() = when (this) {
         is SetupStep.Identity -> computerId
+
         is SetupStep.Key -> computerId
+
         SetupStep.Hello, SetupStep.AddComputer, is SetupStep.CheckUp, is SetupStep.Approvals, is SetupStep.Done,
         -> null
     }

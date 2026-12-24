@@ -4,23 +4,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
-import com.vibeskoding.familiar.app.presentation.computers.PasswordInstall
 import com.vibeskoding.familiar.app.presentation.computers.SetupModel
 import com.vibeskoding.familiar.app.ui.computers.AddComputerActions
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
 import com.vibeskoding.familiar.app.ui.computers.CheckStepActions
 import com.vibeskoding.familiar.app.ui.computers.ComputerDetailsScreen
-import com.vibeskoding.familiar.app.ui.computers.DetailsActions
 import com.vibeskoding.familiar.app.ui.computers.FormStart
 import com.vibeskoding.familiar.app.ui.computers.SetupApprovals
 import com.vibeskoding.familiar.app.ui.computers.SetupCheck
@@ -95,24 +91,8 @@ private class BackOnly(private val onBack: () -> Unit) : Navigator {
 /** The same screen as outside the wizard, so the words of the security questions are the same too (US-010.5). */
 @Composable
 private fun OnTheWay(id: Long, ports: ComputersPorts, back: () -> Unit, modifier: Modifier) {
-    val model = ports.connections
-    val ui by remember(id) { model.details(id) }.collectAsStateWithLifecycle(initialValue = null)
-    var notStored by remember(id) { mutableStateOf(false) }
-    val answers = rememberCoroutineScope()
-    val text = textActionsOf(LocalContext.current, ports.phone.copies)
-    val networks by produceState(emptyList<String>()) { value = ports.phone.networks() }
-    val password by remember(id) { ports.keyInstall.state(id) }.collectAsStateWithLifecycle(PasswordInstall.Idle)
-    ui?.let { shown ->
-        val actions = DetailsActions(
-            leave = back,
-            retry = { ports.scope.launch { model.retry(id) } },
-            trust = { identity -> answers.launch { notStored = !model.trust(id, identity) } },
-            text = text,
-            replaceKey = { changed -> answers.launch { notStored = !model.replaceKey(id, changed) } },
-            installWithPassword = { typed, line -> ports.scope.launch { ports.keyInstall.install(id, typed, line) } },
-        )
-        ComputerDetailsScreen(shown.copy(password = password), notStored, actions, modifier, networks)
-    }
+    val pane = rememberComputerPane(id, ports, back) ?: return
+    ComputerDetailsScreen(pane.ui, pane.notStored, pane.actions, modifier)
 }
 
 /** The check-up starts by itself here; a failed row does not hold the person back (US-011.8). */

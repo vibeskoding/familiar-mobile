@@ -56,9 +56,17 @@ public class ConnectionKeeper(
 
                 is KeptConnections.Only -> {
                     pool.keepOnly(decision.computers.keys)
-                    if (resuming.value) (decision.computers.keys - called).forEach { called += it; pool.retry(it) }
+                    if (resuming.value) call(decision.computers.keys, called)
                 }
             }
+        }
+    }
+
+    /** Dials those of [computers] that a resume has not dialled yet. */
+    private suspend fun call(computers: Set<Long>, called: MutableSet<Long>) {
+        for (computer in computers - called) {
+            called += computer
+            pool.retry(computer)
         }
     }
 

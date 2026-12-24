@@ -16,9 +16,9 @@ import com.vibeskoding.familiar.app.computers.R
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.app.presentation.computers.RemovalReport
 import com.vibeskoding.familiar.core.computer.Computer
+import com.vibeskoding.familiar.core.computer.KeyRemoval
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.host.computer.KeyRemoval
 import com.vibeskoding.familiar.ui.system.component.CheckRow
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText

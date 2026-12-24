@@ -38,9 +38,8 @@ public class KeyReplacements(private val store: PhoneState) {
     private fun prefixOf(computerId: Long) = "$computerId$KEY_SEPARATOR"
 
     private fun replacementOf(computerId: Long, key: String, value: String): KeyReplacement? {
-        if (!key.startsWith(prefixOf(computerId))) return null
-        val at = key.removePrefix(prefixOf(computerId)).toLongOrNull()
-        val (before, after) = value.split(VALUE_SEPARATOR).takeIf { it.size == 2 } ?: return null
-        return at?.let { KeyReplacement(it, before, after) }
+        val at = key.takeIf { it.startsWith(prefixOf(computerId)) }?.removePrefix(prefixOf(computerId))?.toLongOrNull()
+        val both = value.split(VALUE_SEPARATOR).takeIf { it.size == 2 }
+        return if (at == null || both == null) null else KeyReplacement(at, both[0], both[1])
     }
 }

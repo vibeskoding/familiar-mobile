@@ -44,13 +44,13 @@ class SetupScreensTest {
     private fun show(content: @Composable () -> Unit) = compose.setContent { FamiliarTheme { content() } }
 
     @Composable
-    private fun frame(step: SetupStep, back: (() -> Unit)? = null, content: @Composable (Modifier) -> Unit) =
+    private fun Frame(step: SetupStep, back: (() -> Unit)? = null, content: @Composable (Modifier) -> Unit) =
         SetupFrame(step, step.place(hasApprovals = false), back, content)
 
-    private fun hello() = show { frame(SetupStep.Hello) { SetupHello({ events += "start" }, it) } }
+    private fun hello() = show { Frame(SetupStep.Hello) { SetupHello({ events += "start" }, it) } }
 
     private fun done(notStored: Boolean = false) = show {
-        frame(SetupStep.Done(1)) { SetupDone("Desk", notStored, { events += "finish" }, it) }
+        Frame(SetupStep.Done(1)) { SetupDone("Desk", notStored, { events += "finish" }, it) }
     }
 
     private fun checkHello() {
@@ -87,7 +87,7 @@ class SetupScreensTest {
         val form = AddComputerActions(save = { SaveResult.LabelTaken }, saved = {}, cancel = back)
         show {
             val start = FormStart(ComputerForm(host = "desk.lan"))
-            frame(SetupStep.AddComputer, back) { AddComputerScreen(form, it, start) }
+            Frame(SetupStep.AddComputer, back) { AddComputerScreen(form, it, start) }
         }
         compose.onNodeWithContentDescription("Step 2 of 6").assertIsDisplayed()
         compose.onNodeWithText("desk.lan").performScrollTo().assertIsDisplayed()
@@ -124,7 +124,7 @@ class SetupScreensTest {
     @Test
     fun noStepBeforeTheLastOneCelebrates() {
         compose.mainClock.autoAdvance = false
-        show { frame(SetupStep.Identity(1)) {} }
+        show { Frame(SetupStep.Identity(1)) {} }
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithTag(CELEBRATION_TAG).assertDoesNotExist()
     }
@@ -132,7 +132,7 @@ class SetupScreensTest {
     @Test
     fun aCompletedStepShowsACheckButASecurityQuestionDoesNot() {
         var step by mutableStateOf<SetupStep>(SetupStep.AddComputer)
-        show { frame(step) {} }
+        show { Frame(step) {} }
         compose.onNodeWithTag(STEP_DONE_TAG, useUnmergedTree = true).assertDoesNotExist()
         step = SetupStep.Identity(1)
         compose.onNodeWithTag(STEP_DONE_TAG, useUnmergedTree = true).assertDoesNotExist()

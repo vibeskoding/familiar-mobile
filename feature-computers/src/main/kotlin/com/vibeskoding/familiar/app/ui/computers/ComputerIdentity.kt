@@ -8,9 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.computers.R
 import com.vibeskoding.familiar.app.presentation.computers.IdentityUi

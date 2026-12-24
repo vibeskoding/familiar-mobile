@@ -2,8 +2,8 @@ package com.vibeskoding.familiar.app.presentation.computers
 
 import androidx.compose.runtime.Immutable
 import com.vibeskoding.familiar.core.computer.Computer
+import com.vibeskoding.familiar.core.computer.KeyRemoval
 import com.vibeskoding.familiar.core.result.Outcome
-import com.vibeskoding.familiar.host.computer.KeyRemoval
 import com.vibeskoding.familiar.host.computer.PhoneKeyRemoval
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

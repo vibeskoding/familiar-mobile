@@ -11,8 +11,6 @@ import com.vibeskoding.familiar.ui.system.component.CodeBlock
 import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
-import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
-import com.vibeskoding.familiar.ui.system.theme.TextRole
 
 /** What the person has to do before the app can connect; nothing happens in the background meanwhile. */
 @Composable

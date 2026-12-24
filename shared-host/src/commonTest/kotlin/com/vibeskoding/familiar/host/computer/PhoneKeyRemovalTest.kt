@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.host.computer
 
+import com.vibeskoding.familiar.core.computer.KeyRemoval
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.FakeLink

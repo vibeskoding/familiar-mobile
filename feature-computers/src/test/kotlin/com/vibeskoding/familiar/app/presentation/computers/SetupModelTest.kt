@@ -36,11 +36,8 @@ class SetupModelTest {
     private val problems = MutableStateFlow<Map<Long, ConnectError>>(emptyMap())
     private val form = ComputerForm("Desk", "desk.lan", "2222", "user")
 
-    private fun TestScope.wizard(
-        stored: FakeComputers = FakeComputers(),
-        hasApprovals: Boolean = false,
-    ): SetupModel {
-        val computers = ComputersModel(stored, { Outcome.Success(PhonePublicKey("key line")) })
+    private fun TestScope.wizard(stored: FakeComputers = FakeComputers(), hasApprovals: Boolean = false): SetupModel {
+        val computers = ComputersModel(stored, keys = { Outcome.Success(PhonePublicKey("key line")) })
         val model = SetupModel(
             computers,
             ConnectionsModel(computers, stored, connections, problems, trustRecord()),

@@ -4,10 +4,28 @@ private const val LINE_END = '\n'.code.toByte()
 private const val COMMENT = '#'
 private const val QUOTE = '"'
 private const val ESCAPE = '\\'
-private val SPACES = Regex("[ \\t\\r\\n]+")
+private val SPACES = Regex("""[ \t\r\n]+""")
 
 /** How the name of a key type begins, the security keys included. */
 private val KEY_TYPES = listOf("ssh-", "ecdsa-sha2-", "sk-ssh-", "sk-ecdsa-")
+
+/** What came of taking this phone's key off a computer. Only [Removed] means that the key no longer signs in. */
+public sealed interface KeyRemoval {
+    /** The computer refuses the key now. */
+    public data object Removed : KeyRemoval
+
+    /** The key still signs in: under another comment, or from another key file than the usual one. */
+    public data object StillSignsIn : KeyRemoval
+
+    /** The lines of this phone are gone, but the computer could not be asked whether the key still signs in. */
+    public data object Unchecked : KeyRemoval
+
+    /** Somebody else wrote the file while it was saved; [backup] is where that version is kept on the computer. */
+    public data class Conflict(public val backup: String) : KeyRemoval
+
+    /** The computer could not be read or written; nothing changed. */
+    public data object Failed : KeyRemoval
+}
 
 /**
  * An `authorized_keys` file without the lines of this phone: [remaining] is every other byte unchanged, [removed] how
@@ -30,7 +48,9 @@ public fun withoutPhoneKey(content: ByteArray, phoneLine: String): KeyFileWithou
         val isOwn = found != null && found.type == phone.type && found.blob == phone.blob &&
             found.comment == phone.comment
         // A safety net beside the parser: whatever a line looks like, the key in it is not overlooked.
-        if (isOwn) removed++ else if (!text.startsWith(COMMENT) && phone.blob in text) otherStays = true
+        val holdsTheKey = !text.startsWith(COMMENT) && phone.blob in text
+        if (isOwn) removed++
+        otherStays = otherStays || (!isOwn && holdsTheKey)
         !isOwn
     }
     val remaining = ByteArray(kept.sumOf { it.size })

@@ -3,8 +3,8 @@ package com.vibeskoding.familiar.app.adapter.ssh
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.host.transport.ConnectError
-import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.host.transport.KeyInstallError
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.apache.sshd.server.SshServer
@@ -31,6 +31,9 @@ class SshKeyInstallerTest {
 
     private val keys get() = home.resolve(".ssh/authorized_keys")
 
+    private fun installer(io: CoroutineDispatcher = Dispatchers.IO) =
+        SshKeyInstaller(SshjConnector({ Outcome.Success(phone) }, io))
+
     private fun withPassword(server: SshServer) =
         server.setPasswordAuthenticator { user, password, _ -> user == TEST_USER && password == PASSWORD }
 
@@ -43,8 +46,7 @@ class SshKeyInstallerTest {
         line: String = LINE,
         pinned: KeyPair = hostKey,
     ): KeyInstallError? {
-        val connector = SshjConnector({ Outcome.Success(phone) }, Dispatchers.IO)
-        val error = SshKeyInstaller(connector).install(computer.address, pinned.asHostKey(), password, line)
+        val error = installer().install(computer.address, pinned.asHostKey(), password, line)
         assertTrue(password.all { it == Char.MIN_VALUE }, "the password is overwritten")
         return error.errorOrNull()
     }
@@ -67,9 +69,10 @@ class SshKeyInstallerTest {
         val others = "ssh-ed25519 AAAA other\n# restrict,pty ecdsa-sha2-nistp256 AQID+/= commented"
         Files.writeString(keys, others)
         assertEquals(null, install(computer))
-        val limited = LINE.replace("restrict,pty", "restrict,pty,from=\"100.64.0.0/10\"")
+        val limited = LINE.replace("restrict,pty", """restrict,pty,from="100.64.0.0/10"""")
         assertEquals(null, install(computer, line = limited))
-        assertEquals("$others\n$LINE\n\n$limited\n", Files.readString(keys))
+        // Each line is added on a line of its own, with an empty one before it where the file ended already.
+        assertEquals(listOf(others, LINE, "", limited, "").joinToString("\n"), Files.readString(keys))
     }
 
     @Test

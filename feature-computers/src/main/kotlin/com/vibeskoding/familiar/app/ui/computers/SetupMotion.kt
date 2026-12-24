@@ -151,7 +151,6 @@ private fun AppMark(modifier: Modifier = Modifier) {
 private val SetupStep.isCalm: Boolean
     get() = when (this) {
         is SetupStep.Identity, is SetupStep.Approvals -> true
-
         SetupStep.Hello, SetupStep.AddComputer, is SetupStep.Key, is SetupStep.CheckUp, is SetupStep.Done -> false
     }
 

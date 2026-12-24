@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.host.computer
 
+import com.vibeskoding.familiar.core.computer.KeyRemoval
 import com.vibeskoding.familiar.core.computer.withoutPhoneKey
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
@@ -12,24 +13,6 @@ private const val KEY_FILE = ".ssh/authorized_keys"
 
 /** A file of keys is a few kilobytes. A larger one is host input that is not read into the memory of the phone. */
 private const val LARGEST_KEY_FILE_BYTES = 4L * 1024 * 1024
-
-/** What came of taking this phone's key off a computer. Only [Removed] means that the key no longer signs in. */
-public sealed interface KeyRemoval {
-    /** The computer refuses the key now. */
-    public data object Removed : KeyRemoval
-
-    /** The key still signs in: under another comment, or from another key file than the usual one. */
-    public data object StillSignsIn : KeyRemoval
-
-    /** The lines of this phone are gone, but the computer could not be asked whether the key still signs in. */
-    public data object Unchecked : KeyRemoval
-
-    /** Somebody else wrote the file while it was saved; [backup] is where that version is kept on the computer. */
-    public data class Conflict(public val backup: String) : KeyRemoval
-
-    /** The computer could not be read or written; nothing changed. */
-    public data object Failed : KeyRemoval
-}
 
 /**
  * Takes this phone's line out of the keys of a computer over the connection that is there, and then asks the computer
