@@ -186,4 +186,10 @@
     <string name="approvals_setup_short_host">The computer did not answer.</string>
     <string name="approvals_error_mark">Error</string>
     <string name="approvals_plan_copy">Copy plan</string>
+    <string name="approvals_plan_copy_block">Copy block</string>
+    <string name="approvals_link_copy">Copy link %1$s</string>
+    <plurals name="approvals_hidden">
+        <item quantity="one">%1$d hidden or lookalike character is shown as a \\u code.</item>
+        <item quantity="other">%1$d hidden or lookalike characters are shown as \\u codes.</item>
+    </plurals>
 </resources>

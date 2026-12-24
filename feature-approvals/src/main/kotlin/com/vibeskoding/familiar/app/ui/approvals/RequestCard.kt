@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.app.ui.approvals
 
-import android.content.ClipData
 import android.os.SystemClock
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -50,7 +46,6 @@ import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
-import kotlinx.coroutines.launch
 
 /** What a card can ask for. The answer goes to the desk; nothing here decides anything. */
 @Stable
@@ -166,12 +161,9 @@ private fun menuOf(
 /** Copies the plan as it is written: its own characters, never the marks that show them (DEC-227). */
 @Composable
 private fun copyOf(plan: RequestContent.Plan): MenuEntry {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
+    val copy = rememberCopy()
     val name = stringResource(R.string.approvals_plan_copy)
-    return MenuEntry(UiAction.Copy, name, {
-        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, plan.markdown))) }
-    })
+    return MenuEntry(UiAction.Copy, name, { copy(plan.markdown) })
 }
 
 @Composable

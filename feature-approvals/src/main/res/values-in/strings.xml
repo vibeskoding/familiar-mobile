@@ -185,4 +185,9 @@
     <string name="approvals_setup_short_host">Komputer tidak menjawab.</string>
     <string name="approvals_error_mark">Kesalahan</string>
     <string name="approvals_plan_copy">Salin rencana</string>
+    <string name="approvals_plan_copy_block">Salin blok</string>
+    <string name="approvals_link_copy">Salin tautan %1$s</string>
+    <plurals name="approvals_hidden">
+        <item quantity="other">%1$d karakter tersembunyi atau mirip huruf lain ditampilkan sebagai kode \\u.</item>
+    </plurals>
 </resources>

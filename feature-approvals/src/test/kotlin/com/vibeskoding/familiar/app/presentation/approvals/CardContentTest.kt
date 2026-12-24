@@ -71,6 +71,24 @@ class CardContentTest {
     }
 
     @Test
+    fun aPlanKeepsItsCharactersAndCountsWhatItShowsAsCodes() {
+        val plan = """# T\u200B\n```\nx\u202E\u202E\n```\nend"""
+        val pieces = inputPieces(request("ExitPlanMode", """{"plan":"$plan"}"""))
+        val kinds = listOf(PieceKind.PlanHeadingLarge, PieceKind.PlanCode, PieceKind.PlanProse)
+        assertEquals(kinds, pieces.map { it.kind })
+        assertEquals("# T\\u200B\n```\nx\\u202E\\u202E\n```\nend", pieces.joinToString("\n") { it.text })
+        assertEquals(listOf(1, 2, 0), pieces.map { it.hidden })
+        assertEquals(listOf(null, "x\u202E\u202E", null), pieces.map { it.copy })
+    }
+
+    /** A written "\u" of the source is no code of the app and is not counted. */
+    @Test
+    fun onlyTheCodesOfTheAppAreCounted() {
+        val pieces = inputPieces(request("Bash", """{"command":"echo \\u200B \u200B"}"""))
+        assertEquals(1, pieces.sumOf { it.hidden })
+    }
+
+    @Test
     fun anAnswerKeepsTheOrderOfTheQuestionAndTheOwnWords() {
         val question = AgentQuestion("Q", null, listOf("A", "B", "C").map { QuestionOption(it, null) }, multiple = true)
         val chosen = QuestionChoice().toggled(question, "C").toggled(question, "A").copy(own = " mine ")

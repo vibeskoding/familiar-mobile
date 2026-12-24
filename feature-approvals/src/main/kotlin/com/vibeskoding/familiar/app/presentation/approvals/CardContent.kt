@@ -3,17 +3,42 @@ package com.vibeskoding.familiar.app.presentation.approvals
 import com.vibeskoding.familiar.core.approval.AgentQuestion
 import com.vibeskoding.familiar.core.approval.ApprovalRequest
 import com.vibeskoding.familiar.core.approval.InputField
+import com.vibeskoding.familiar.core.approval.PlanBlock
+import com.vibeskoding.familiar.core.approval.PlanBlockKind
 import com.vibeskoding.familiar.core.approval.RequestContent
 import com.vibeskoding.familiar.core.approval.TextEdit
 import com.vibeskoding.familiar.core.approval.cardLine
 import com.vibeskoding.familiar.core.approval.cardText
+import com.vibeskoding.familiar.core.approval.planBlocks
+import com.vibeskoding.familiar.core.render.TextMark
 import com.vibeskoding.familiar.core.render.textPieces
 
 /** How one piece of the input is drawn. */
-enum class PieceKind { FieldName, DescriptionName, BeforeName, AfterName, Text, Removed, Added }
+enum class PieceKind {
+    FieldName,
+    DescriptionName,
+    BeforeName,
+    AfterName,
+    Text,
+    Removed,
+    Added,
+    PlanHeadingLarge,
+    PlanHeadingMedium,
+    PlanHeadingSmall,
+    PlanProse,
+    PlanTable,
+    PlanCode,
+}
 
-/** A part of the input that a lazy list draws on its own. [text] hides nothing: see [cardText]. */
-data class InputPiece(val kind: PieceKind, val text: String)
+/**
+ * A part of the input that a lazy list draws on its own. [text] hides nothing: see [cardText]. [hidden] is how many
+ * characters of the source it, or the pieces that follow it from the same source, show as codes. [copy] is the code of a
+ * block of a plan exactly as written, on the first piece of that block.
+ */
+data class InputPiece(val kind: PieceKind, val text: String, val hidden: Int = 0, val copy: String? = null)
+
+/** How one `\u` code of a visible text begins. */
+private const val CODE_START = "\\u"
 
 /** The field in which the agent explains itself; the card says who wrote it (US-034.1). */
 private const val DESCRIPTION = "description"
@@ -30,7 +55,7 @@ fun inputPieces(request: ApprovalRequest): List<InputPiece> {
     val content = request.content
     val special = when (content) {
         is RequestContent.Edit -> content.edits.flatMap(::editPieces)
-        is RequestContent.Plan -> pieces(PieceKind.Text, content.markdown)
+        is RequestContent.Plan -> planBlocks(content.markdown).flatMap(::planPieces)
         is RequestContent.NewContent, is RequestContent.Questions, is RequestContent.Tool -> emptyList()
     }
     return special + request.fields.filterNot { it.name in content.completeFields }.flatMap(::fieldPieces)
@@ -45,8 +70,33 @@ private fun fieldPieces(field: InputField): List<InputPiece> {
     return listOf(InputPiece(kind, cardLine(field.name))) + pieces(PieceKind.Text, field.value)
 }
 
-private fun pieces(kind: PieceKind, text: String): List<InputPiece> =
-    textPieces(cardText(text).text).map { InputPiece(kind, it) }
+/** A plan keeps its own characters; its blocks only choose how they look (DEC-227). */
+private fun planPieces(block: PlanBlock): List<InputPiece> {
+    val pieces = pieces(kindOf(block.kind), block.source)
+    return listOf(pieces.first().copy(copy = block.code)) + pieces.drop(1)
+}
+
+private fun kindOf(kind: PlanBlockKind): PieceKind = when (kind) {
+    PlanBlockKind.HeadingLarge -> PieceKind.PlanHeadingLarge
+    PlanBlockKind.HeadingMedium -> PieceKind.PlanHeadingMedium
+    PlanBlockKind.HeadingSmall -> PieceKind.PlanHeadingSmall
+    PlanBlockKind.Prose -> PieceKind.PlanProse
+    PlanBlockKind.Table -> PieceKind.PlanTable
+    PlanBlockKind.Code -> PieceKind.PlanCode
+}
+
+/** At least one piece, also for an empty text. */
+private fun pieces(kind: PieceKind, text: String): List<InputPiece> {
+    val shown = cardText(text)
+    val hidden = shown.marks.sumOf { countCodes(shown.text, it) }
+    return textPieces(shown.text).mapIndexed { index, piece -> InputPiece(kind, piece, if (index == 0) hidden else 0) }
+}
+
+/** The codes within [mark]; neighbouring ones share a mark. */
+private fun countCodes(text: String, mark: TextMark): Int =
+    generateSequence(text.indexOf(CODE_START, mark.start)) { text.indexOf(CODE_START, it + 1) }
+        .takeWhile { it >= 0 && it < mark.end }
+        .count()
 
 /** The short target of the title, on one line. */
 fun shortTarget(text: String): String {
