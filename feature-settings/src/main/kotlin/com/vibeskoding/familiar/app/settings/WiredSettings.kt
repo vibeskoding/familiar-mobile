@@ -14,6 +14,7 @@ internal val wiredSettings: Set<Setting<*>> =
         Settings.autoCompact,
         Settings.enterSends,
         Settings.keepConnected,
+        Settings.lockScreenDetails,
         Settings.problemReports,
     )
 
