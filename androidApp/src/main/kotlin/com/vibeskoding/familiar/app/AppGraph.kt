@@ -112,7 +112,12 @@ internal class AppGraph(override val platform: Platform) : AppServices {
             terminalView.feature,
             files.feature,
             settingsScreens.feature,
-            PendingFeature(setOf(Destination.ComputerCards::class, Destination.Project::class)),
+            PendingFeature(pending),
         )
+    }
+    /** Places whose feature does not draw them yet. */
+    private companion object {
+        val pending =
+            setOf(Destination.ComputerCards::class, Destination.Project::class, Destination.FolderTerminal::class)
     }
 }

@@ -31,6 +31,12 @@ sealed interface Destination {
     /** The command line's own view of every agent on a computer, in the terminal (US-041.8). */
     data class AgentTerminal(val computerId: Long) : Destination
 
+    /**
+     * A terminal in [folder], an absolute path on the computer, for a start that no session can show yet: the command
+     * line first asks whether the folder is trusted (US-043.1).
+     */
+    data class FolderTerminal(val computerId: Long, val folder: String) : Destination
+
     /** Files of the project of [session], opened at [path] or at the project folder. */
     data class Files(override val session: SessionRef, val path: String? = null) : InSession
 
