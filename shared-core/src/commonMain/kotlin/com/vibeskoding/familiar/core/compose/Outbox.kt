@@ -36,7 +36,9 @@ public object Outbox {
         val restored = items.mapNotNull { item ->
             when {
                 item.kind == PromptKind.Compaction && item.delivery != PromptDelivery.Held -> null
+
                 item.inFlight -> item.unsent(NotSentReason.Unconfirmed)
+
                 item.hold == PromptHold.Compaction && !compactionWaits -> item.unsent(NotSentReason.CompactionFailed)
 
                 // The start may have been cut short with the app; a session that runs is not started twice.
@@ -56,9 +58,10 @@ public object Outbox {
         is OutboxEvent.SendNow -> sendNow(state, event.id, now)
 
         is OutboxEvent.Edit -> state.change(event.id) {
-            val edited = it.copy(text = event.text)
+            // The new text was never typed, so no record of the old one may take this message off the list.
+            val edited = it.copy(text = event.text, typedAtMillis = null)
             val fixed = it.inFlight || it.kind == PromptKind.Compaction || event.text.isBlank()
-            if (fixed || edited.wouldRunAsCommand) it else edited
+            if (fixed || it.text == event.text || edited.wouldRunAsCommand) it else edited
         }
 
         is OutboxEvent.Remove -> remove(state, event.id)

@@ -38,7 +38,7 @@ class OutboxTest {
 
     @Test
     fun aShellCommandCannotComeInThroughAnEdit() {
-        for (command in listOf("!touch x", " !touch x", "\u001B!touch x", "\n!")) {
+        for (command in listOf("!touch x", " !touch x", "\u001B!touch x", "\n!", "\u200B!touch x")) {
             val rig = OutboxRig(TurnState.Working)
             rig.hold("a", "look at the tests")
             rig.on(OutboxEvent.Edit("a", command))
@@ -160,6 +160,27 @@ class OutboxTest {
         assertEquals(2, rig.typed.size)
         rig.pass(1)
         assertEquals(3, rig.typed.size)
+    }
+
+    @Test
+    fun aRefusedMessageTheTranscriptShowsIsNotSentAgain() {
+        val rig = OutboxRig()
+        rig.send("a")
+        rig.on(OutboxEvent.Refused("a"))
+        rig.showsPrompt("text a")
+        rig.pass(PromptLimits.HOLD_MILLIS)
+        assertEquals(1, rig.typed.size)
+        assertTrue(rig.state.items.isEmpty())
+    }
+
+    @Test
+    fun anEditedMessageIsNotTheOneThatWasTyped() {
+        val rig = OutboxRig()
+        rig.send("a", "old")
+        rig.on(OutboxEvent.Refused("a"))
+        rig.on(OutboxEvent.Edit("a", "new"))
+        rig.showsPrompt("new")
+        assertEquals("new", rig.state.items.single().text, "somebody else wrote it")
     }
 
     @Test

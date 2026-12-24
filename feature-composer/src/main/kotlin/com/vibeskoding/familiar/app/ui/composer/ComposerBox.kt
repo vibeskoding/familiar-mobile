@@ -38,7 +38,6 @@ import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.driver.SessionMode
-import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.ui.system.component.FamiliarMenu
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.MenuEntry

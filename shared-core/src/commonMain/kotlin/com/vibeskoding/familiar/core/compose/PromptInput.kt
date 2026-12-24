@@ -13,11 +13,18 @@ private val detachCommands = setOf("/exit", "/quit")
  */
 public fun promptText(typed: CharSequence): String = typed.replace(lineBreaks, "\n").replace(hiddenControls, "").trim()
 
+/** The mark of a shell command, also as the full-width form an East Asian keyboard types. */
+private val shellMarks = setOf('!', '\uFF01')
+
 /**
  * True for a text the computer would run as a shell command instead of reading it (US-174). Only [PromptKind.Shell] may
- * be typed with this mark, so such a text is never sent as a message.
+ * be typed with this mark, so such a text is never sent as a message. Characters nobody can see, such as a zero width
+ * space or a byte order mark, do not hide the mark: the computer may drop them. O(length).
  */
-public fun readsAsShellCommand(text: String): Boolean = text.trimStart().startsWith(OutgoingPrompt.SHELL_LEAD)
+public fun readsAsShellCommand(text: String): Boolean = text.firstOrNull { !it.isInvisible() } in shellMarks
+
+private fun Char.isInvisible(): Boolean =
+    isWhitespace() || category == CharCategory.FORMAT || category == CharCategory.CONTROL
 
 /** `/exit` and `/quit` leave the session running (US-175); any other text, also `/exit now`, is a message. */
 public fun isDetachCommand(text: String): Boolean = text in detachCommands

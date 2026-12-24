@@ -28,6 +28,20 @@ class PromptInputTest {
     }
 
     @Test
+    fun anInvisibleCharacterDoesNotHideTheMarkOfACommand() {
+        for (hidden in listOf('\u200B', '\uFEFF', '\u2060', '\u200E', '\u200F', '\u00AD', '\u061C', '\u0001')) {
+            val name = hidden.code.toString(radix = 16)
+            assertTrue(readsAsShellCommand("$hidden!ls"), name)
+            assertTrue(readsAsShellCommand(" $hidden $hidden\n!ls"), name)
+            assertFalse(readsAsShellCommand("${hidden}ls !x"), name)
+            assertFalse(readsAsShellCommand("$hidden"), name)
+        }
+        assertTrue(readsAsShellCommand("\uFF01ls"))
+        assertTrue(readsAsShellCommand("\u200B\uFF01ls"))
+        assertFalse(readsAsShellCommand("\u00A1hola!"))
+    }
+
+    @Test
     fun onlyTheBareCommandsDetach() {
         assertTrue(isDetachCommand("/exit"))
         assertTrue(isDetachCommand("/quit"))

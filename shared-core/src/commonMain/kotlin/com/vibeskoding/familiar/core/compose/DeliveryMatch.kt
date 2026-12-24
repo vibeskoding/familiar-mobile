@@ -12,11 +12,18 @@ private const val COMMAND_LEAD = "/"
  * Which messages of [waiting] the new transcript [item] shows (US-194.4). One record may join several messages, in
  * sending order. Only a message that may have been typed is matched, and only by its own words: a prompt somebody else
  * typed marks nothing, because a wrong match would hide a lost message. O(length of the record + waiting messages).
+ *
+ * A message that was typed once and waits again counts too, because sending it twice is worse than trusting the refusal
+ * less; but only its words can say so. A record without words is left to the messages whose fate is open.
  */
 internal fun deliveredBy(item: TranscriptItem, waiting: List<OutgoingPrompt>): List<OutgoingPrompt> {
-    val typed = waiting.filter { it.inFlight || it.notSent == NotSentReason.Unconfirmed }
+    val typed = waiting.filter(OutgoingPrompt::isFateOpen)
     return when (item) {
-        is TranscriptItem.Prompt -> shownBy(item, typed.filter { it.kind == PromptKind.Message })
+        is TranscriptItem.Prompt -> if (wordsOf(item.text).isEmpty()) {
+            filesOnlyBy(item, typed)
+        } else {
+            shownBy(item, waiting.filter { it.kind == PromptKind.Message && it.wasTyped })
+        }
 
         is TranscriptItem.Notice -> when (item.variant) {
             NoticeVariant.Command -> firstOf(typed) {
@@ -37,15 +44,21 @@ internal fun deliveredBy(item: TranscriptItem, waiting: List<OutgoingPrompt>): L
     }
 }
 
+/** True while nobody knows whether the message arrived. */
+private val OutgoingPrompt.isFateOpen: Boolean get() = inFlight || notSent == NotSentReason.Unconfirmed
+
+private val OutgoingPrompt.wasTyped: Boolean get() = isFateOpen || typedAtMillis != null
+
 private inline fun firstOf(all: List<OutgoingPrompt>, test: (OutgoingPrompt) -> Boolean): List<OutgoingPrompt> =
     listOfNotNull(all.firstOrNull(test))
 
+private fun filesOnlyBy(prompt: TranscriptItem.Prompt, typed: List<OutgoingPrompt>): List<OutgoingPrompt> {
+    val hasFiles = prompt.images > 0 || prompt.files.isNotEmpty()
+    return firstOf(typed) { hasFiles && it.kind == PromptKind.Message && wordsOf(it.text).isEmpty() }
+}
+
 private fun shownBy(prompt: TranscriptItem.Prompt, typed: List<OutgoingPrompt>): List<OutgoingPrompt> {
     val shown = wordsOf(prompt.text)
-    if (shown.isEmpty()) {
-        val hasFiles = prompt.images > 0 || prompt.files.isNotEmpty()
-        return firstOf(typed) { hasFiles && wordsOf(it.text).isEmpty() }
-    }
     val same = firstOf(typed) { wordsOf(it.text) == shown || wordsOf(it.typedText) == shown }
     return same.ifEmpty { joinedIn(prompt.text, typed) }
 }
