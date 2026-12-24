@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.adapter.cli.agents
 
 /** The first characters of a fact line and of the lines that end a round. */
-internal const val FACTS_MARK: String = "A"
+internal const val FACTS_MARK: String = "G"
 internal const val ROUND_MARK: String = "R"
 
 /** Between two calls in a fact line; the id of a call never holds it. */

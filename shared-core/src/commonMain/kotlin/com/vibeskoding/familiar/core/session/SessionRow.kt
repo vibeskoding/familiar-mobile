@@ -30,6 +30,8 @@ public data class SessionRow(
      * `null`, 0, a negative number and a larger one do not.
      */
     val pid: Long? = null,
+    /** How many agents of the session run now; 0 for a session without a process. */
+    val runningAgents: Int = 0,
     /** The session is open in a chat panel of this window. */
     val inPanel: Boolean = false,
     /** The session is open in a chat panel of another window. */

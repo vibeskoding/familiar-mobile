@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.host.transport.remoteScript
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File
 import java.nio.file.Files
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -256,6 +257,31 @@ class FeedScriptTest {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(END_SECONDS)
         while (!condition() && System.nanoTime() < end) Thread.sleep(POLL_MILLIS)
         return condition()
+    }
+
+    private fun agentFile(session: String, agent: String): File =
+        File(project, "$session/subagents/agent-$agent.jsonl").apply { parentFile.mkdirs() }
+
+    private fun agentLine(content: String, stop: String): String {
+        val message = """"message":{"content":[$content],"stop_reason":"$stop"}"""
+        return """{"type":"assistant","timestamp":"${Instant.now()}",$message}""" + "\n"
+    }
+
+    @Test
+    fun countsTheRunningAgentsOfAListedSessionAndNoticesThatOneEnded() {
+        val id = "0f7a2c1e-1111-4222-8333-444455556666"
+        answer("""[{"sessionId":"$id","pid":1,"cwd":"/w/app","kind":"background","state":"working"}]""")
+        val call = """{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}"""
+        agentFile(id, "a1").writeText(agentLine(call, "tool_use"))
+        agentFile(id, "a2").writeText(agentLine(call, "tool_use"))
+        agentFile(id, "old").apply { writeText(agentLine(call, "tool_use")) }
+            .setLastModified(System.currentTimeMillis() - 20.minutes.inWholeMilliseconds)
+
+        val counts = readings(rounds = 2) { round ->
+            if (round == 1) agentFile(id, "a1").appendText(agentLine(text, "end_turn"))
+        }.filter { it.isComplete }.map { reading -> reading.rows.single { it.sessionId == id }.runningAgents }
+
+        assertEquals(listOf(2, 1), counts)
     }
 
     private companion object {

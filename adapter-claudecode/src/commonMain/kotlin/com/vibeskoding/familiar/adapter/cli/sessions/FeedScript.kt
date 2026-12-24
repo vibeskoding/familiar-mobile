@@ -2,6 +2,10 @@ package com.vibeskoding.familiar.adapter.cli.sessions
 
 import com.vibeskoding.familiar.adapter.cli.EXIT_COMMAND_NOT_FOUND
 import com.vibeskoding.familiar.adapter.cli.LOCATE_COMMAND
+import com.vibeskoding.familiar.adapter.cli.agents.AGENT_GAIN_PART
+import com.vibeskoding.familiar.adapter.cli.agents.ROUND_MARK
+import com.vibeskoding.familiar.core.transcript.AGENT_LONG_QUIET
+import com.vibeskoding.familiar.core.transcript.AGENT_QUIET
 
 /** Pause between two rounds on the computer (architecture section 6.1); a round that finds no change prints nothing. */
 internal const val ROUND_PAUSE_SECONDS: Int = 15
@@ -17,6 +21,10 @@ private const val HEAD_BYTES = 65_536
 
 /** How much of the end is read: the latest titles and how the last turn ended. */
 private const val TAIL_BYTES = 262_144
+
+/** Whole minutes of the two windows of [agentRuns], rounded up: a file past one is past that patience for certain. */
+private val QUIET_MINUTES = AGENT_QUIET.inWholeMinutes + 1
+private val LONG_QUIET_MINUTES = AGENT_LONG_QUIET.inWholeMinutes + 1
 
 /**
  * `agents`: prints the agent list and the processes an editor window started, when the answer changed. `limited` keeps
@@ -97,6 +105,28 @@ private val FILES_PART = $$"""
 """.trimIndent()
 
 /**
+ * `subagents`: prints what the agent files of all sessions gained, then the computer's time. It looks only at files
+ * written so lately that their agent can still count as running, over the same channel and once a round (DEC-28). The
+ * time is printed again when a file leaves one of the two windows, because the count changes without a new byte then.
+ */
+private val SUBAGENTS_PART = $$"""
+    agent_files() {
+      minutes=$1; shift
+      find . -mindepth 4 -maxdepth 4 -type f -path '*/subagents/agent-*.jsonl' -mmin "-$minutes" "$@" 2>/dev/null
+    }
+    subagents() {
+      recent=$(agent_files $$LONG_QUIET_MINUTES -exec stat "$ids_flag" "$ids_format" {} + | sort | tr '|' '\t')
+      young=
+      if [ -n "$recent" ]; then young=$(agent_files $$QUIET_MINUTES | sort); fi
+      if [ "$recent=$young" = "$agents_before" ]; then return; fi
+      agents_before=$recent=$young
+      gain "$recent"
+      printed=1
+      printf '$$ROUND_MARK\t%s\n' "$(date +%s)" || exit 0
+    }
+""".trimIndent()
+
+/**
  * Watches the sessions of a computer until its channel closes (TE-30). Each round lists the sessions with the user's
  * own command and the conversation files by time and size, and prints only what changed since the round before; a file
  * is opened only when it changed. The phone therefore wakes only for a change. Files last written before
@@ -105,12 +135,14 @@ private val FILES_PART = $$"""
  * It only reads. The commands are the ones GNU, BSD and BusyBox share; `stat` has two spellings.
  */
 internal fun feedScript(sinceSeconds: Long, pauseSeconds: Int = ROUND_PAUSE_SECONDS): String =
-    listOf(LOCATE_COMMAND, AGENTS_PART, PAUSE_PART, FILES_PART).joinToString("\n", postfix = "\n") + $$"""
+    listOf(LOCATE_COMMAND, AGENTS_PART, PAUSE_PART, FILES_PART, AGENT_GAIN_PART, SUBAGENTS_PART)
+        .joinToString("\n", postfix = "\n") + $$"""
     since=$$sinceSeconds
     root=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects
     tab=$(printf '\t')
-    if stat -c %Y / >/dev/null 2>&1; then set -- -c '%Y %s %n'; else set -- -f '%m %z %N'; fi
-    before=none; last_names=none; last_answer=; held=
+    if stat -c %Y / >/dev/null 2>&1; then set -- -c '%Y %s %n'; ids_flag=-c ids_format='%i|%s|%n'
+    else set -- -f '%m %z %N'; ids_flag=-f ids_format='%i|%z|%N'; fi
+    before=none; last_names=none; last_answer=; held=; known=; agents_before==
     cd "$root" 2>/dev/null || cd /
     while :; do
       printed=
@@ -118,7 +150,7 @@ internal fun feedScript(sinceSeconds: Long, pauseSeconds: Int = ROUND_PAUSE_SECO
       if ! usable "$cli"; then cli=$(command -v claude 2>/dev/null); fi
       agents
       if [ "$PWD" = / ]; then cd "$root" 2>/dev/null; fi
-      if [ "$PWD" != / ]; then files "$@"; fi
+      if [ "$PWD" != / ]; then files "$@"; subagents; fi
       if [ -n "$printed" ]; then echo $${FeedMark.ROUND}; fi
       pause $$pauseSeconds
     done

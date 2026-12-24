@@ -28,6 +28,10 @@
     <string name="sessions_incompatible">This SSH server cannot be used</string>
     <string name="sessions_no_computer_title">No computer yet</string>
     <string name="sessions_no_computer_body">Add the computer your sessions run on.</string>
+    <plurals name="sessions_agents_running">
+        <item quantity="one">%d agent</item>
+        <item quantity="other">%d agents</item>
+    </plurals>
     <plurals name="sessions_older_jobs">
         <item quantity="one">Also hides %d older job of this conversation</item>
         <item quantity="other">Also hides %d older jobs of this conversation</item>

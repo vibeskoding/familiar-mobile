@@ -28,6 +28,9 @@
     <string name="sessions_incompatible">Server SSH ini tidak dapat dipakai</string>
     <string name="sessions_no_computer_title">Belum ada komputer</string>
     <string name="sessions_no_computer_body">Tambahkan komputer tempat sesi Anda berjalan.</string>
+    <plurals name="sessions_agents_running">
+        <item quantity="other">%d agen</item>
+    </plurals>
     <plurals name="sessions_older_jobs">
         <item quantity="other">Juga menyembunyikan %d pekerjaan lama dari percakapan ini</item>
     </plurals>

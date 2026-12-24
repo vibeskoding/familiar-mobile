@@ -1,5 +1,7 @@
 package com.vibeskoding.familiar.adapter.cli.sessions
 
+import com.vibeskoding.familiar.adapter.cli.agents.FACTS_MARK
+import com.vibeskoding.familiar.adapter.cli.agents.ROUND_MARK
 import com.vibeskoding.familiar.adapter.cli.backgroundRefusalIn
 import com.vibeskoding.familiar.adapter.cli.listedRows
 import com.vibeskoding.familiar.core.result.Outcome
@@ -19,12 +21,13 @@ internal class SessionLedger(known: List<SessionRow>) {
     private var panels: Set<Long> = emptySet()
     private var listed: Outcome<List<SessionRow>, SessionListError> = Outcome.Success(emptyList())
     private var backgroundOff: BackgroundOff? = null
+    private val agents = AgentRoster()
 
     /** Takes one [line]; the result is a new reading, or `null` when the line completes none. O(line), or O(rows). */
     fun take(line: String): Outcome<SessionReading, SessionListError>? {
         val fields = line.split('\t')
         val mark = fields.first()
-        store(mark, fields.drop(1))
+        if (mark == FACTS_MARK || mark == ROUND_MARK) agents.take(line) else store(mark, fields.drop(1))
         return when (mark) {
             FeedMark.AGENTS -> reading(isComplete = false)
             FeedMark.ROUND -> reading(isComplete = true)
@@ -61,7 +64,7 @@ internal class SessionLedger(known: List<SessionRow>) {
         is Outcome.Failure -> now
 
         is Outcome.Success -> {
-            val rows = mergedRows(now.value, saved, panels)
+            val rows = agents.counted(mergedRows(now.value, saved, panels))
             Outcome.Success(SessionReading(rows, isComplete, backgroundOff))
         }
     }

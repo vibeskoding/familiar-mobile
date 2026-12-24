@@ -104,6 +104,13 @@ class SessionListScreenTest {
     }
 
     @Test
+    fun aRowSaysHowManyAgentsRunAndNothingWithoutOne() {
+        show(ui(entry(waiting.copy(runningAgents = 2)), entry(saved)))
+        compose.onNodeWithText("2 agents", substring = true).assertExists()
+        compose.onNodeWithText("0 agent", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun theDetailsNameEveryKnownFact() {
         show(ui(entry(waiting)))
         compose.onNodeWithText("Fix the parser").performTouchInput { longClick() }

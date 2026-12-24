@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.vibeskoding.familiar.app.sessions.R
@@ -88,11 +89,23 @@ private fun RowText(card: OverviewCard, context: RowContext, modifier: Modifier)
             context.nameOf(card.entry.ref.computerId, row.cwd),
             card.entry.computerLabel.takeIf { context.showsComputer },
         ).joinToString(" · ")
-        MarkedText(place, context.search, Modifier.fillMaxWidth(), TextRole.Meta, muted, maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+            MarkedText(place, context.search, Modifier.weight(1f), TextRole.Meta, muted, maxLines = 1)
+            RunningAgents(row.runningAgents)
+        }
         cleanName(row.waitingFor).takeIf { it.isNotEmpty() }?.let {
             FamiliarText(stringResource(SystemR.string.waiting_for, it), role = TextRole.Meta, maxLines = 2)
         }
     }
+}
+
+/** "2 agents" while agents of the session run; nothing else (US-017.1, DEC-78). */
+@Composable
+private fun RunningAgents(count: Int) {
+    if (count <= 0) return
+    val text = pluralStringResource(R.plurals.sessions_agents_running, count, count)
+    val muted = FamiliarTheme.palette.surface.foregroundMuted
+    FamiliarText(text, role = TextRole.Meta, colour = muted, maxLines = 1)
 }
 
 /** What the session does, whether it runs in the background, and how long ago it was active. */

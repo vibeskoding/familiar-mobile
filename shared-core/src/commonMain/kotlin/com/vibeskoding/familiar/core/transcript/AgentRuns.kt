@@ -1,12 +1,13 @@
 package com.vibeskoding.familiar.core.transcript
 
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /** An agent that nothing else proves to run and that wrote nothing for this long shows no sign of life. */
-private val QUIET = 2.minutes
+public val AGENT_QUIET: Duration = 2.minutes
 
 /** The same for an agent that is known to work beside the conversation: one long command writes nothing meanwhile. */
-private val LONG_QUIET = 10.minutes
+public val AGENT_LONG_QUIET: Duration = 10.minutes
 
 /** What became of an agent, in the order a list shows them; without proof it is [NoResult], never [Running]. */
 public enum class AgentState { Running, Failed, Stopped, NoResult, Done }
@@ -88,7 +89,7 @@ private fun AgentSurroundings.stateOf(agent: AgentFacts, isStarterRunning: Boole
     val result = results[agent.callId]
     val isBeside = result?.isLaunch == true
     val quiet = agent.lastAtMillis?.let { nowMillis - it } ?: Long.MAX_VALUE
-    val patience = if (isBeside || isStarterRunning) LONG_QUIET else QUIET
+    val patience = if (isBeside || isStarterRunning) AGENT_LONG_QUIET else AGENT_QUIET
     return when {
         result != null && result.failed -> AgentState.Failed
         result != null && !isBeside -> AgentState.Done
