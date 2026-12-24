@@ -40,6 +40,9 @@ internal fun EditQueuedMessage(
     val focus = remember { FocusRequester() }
     val interaction = remember { MutableInteractionSource() }
     val gone = current == null || current.inFlight
+    val text = promptText(field.text)
+    // A shell command is meant to run; only a message must not turn into one (US-174).
+    val runs = current?.copy(text = text)?.wouldRunAsCommand == true
     val title = stringResource(R.string.composer_edit_title)
     ContentSheet(title, onDismiss) {
         Column(
@@ -47,6 +50,7 @@ internal fun EditQueuedMessage(
             verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
         ) {
             if (gone) FamiliarText(stringResource(R.string.composer_already_sent))
+            if (runs) FamiliarText(stringResource(R.string.composer_shell_mark))
             MessageField(
                 state = field,
                 texts = MessageFieldTexts(title, placeholder = ""),
@@ -61,11 +65,11 @@ internal fun EditQueuedMessage(
                 FamiliarButton(
                     label = stringResource(R.string.composer_save),
                     onClick = {
-                        onSave(promptText(field.text))
+                        onSave(text)
                         onDismiss()
                     },
                     weight = ButtonWeight.Primary,
-                    enabled = !gone && field.text.any { !it.isWhitespace() },
+                    enabled = !gone && !runs && text.isNotEmpty(),
                 )
             }
         }

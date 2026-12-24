@@ -36,6 +36,9 @@ class LocalFiles : RemoteFiles {
     /** Every path whose content was read, in order. */
     val reads = mutableListOf<String>()
 
+    /** Runs before each read, as somebody on the computer might. */
+    var beforeRead: () -> Unit = {}
+
     /** False when the connection is gone: every call fails. */
     var online = true
 
@@ -77,6 +80,7 @@ class LocalFiles : RemoteFiles {
     }
 
     override suspend fun read(path: String, offset: Long, length: Int): Outcome<ByteArray, FileError> {
+        beforeRead()
         reads += path
         return attempt {
             RandomAccessFile(path, "r").use { file ->

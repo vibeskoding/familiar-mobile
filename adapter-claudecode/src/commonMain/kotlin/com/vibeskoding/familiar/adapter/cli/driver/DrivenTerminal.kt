@@ -2,12 +2,16 @@ package com.vibeskoding.familiar.adapter.cli.driver
 
 import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.flatMap
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.result.map
+import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.core.session.SessionRef
-import com.vibeskoding.familiar.core.session.SessionState
-import com.vibeskoding.familiar.core.session.stateOf
+import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.terminal.PasteText
+import com.vibeskoding.familiar.core.transcript.turnStateOf
 import com.vibeskoding.familiar.host.connection.HostConnections
-import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
@@ -17,7 +21,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 
-/** The flows whose screens were recorded, by CLI version. A flow that is missing is hidden and refused. */
+/**
+ * The CLI versions whose message box was recorded, with the flows whose screens were recorded too. On any other version
+ * no key is pressed at all; a flow that is missing is hidden and refused.
+ */
 private val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
     "2.1.348" to setOf(GuardedAction.SwitchMode, GuardedAction.Rewind),
     "2.1.357" to setOf(GuardedAction.Rewind),
@@ -33,8 +40,7 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
 
     override fun offered(session: SessionRef): Flow<Set<GuardedAction>> = flow {
         emit(emptySet())
-        val link = connections.link(session.computerId)
-        if (link is Outcome.Success) emit(PROVEN[versionOn(link.value)].orEmpty())
+        versionOn(session).getOrNull()?.let { emit(PROVEN[it].orEmpty()) }
     }
 
     override suspend fun submit(
@@ -44,26 +50,32 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
         onProgress: (Float) -> Unit,
     ): Outcome<Unit, TypeError> {
         val paste = PasteText.of(text) ?: return Outcome.Failure(TypeError.NothingToType)
-        return attacher.attached(session) { _, screen -> MessageDrive(screen).submit(paste, unanswered, onProgress) }
+        return onRecorded(session) {
+            attacher.attached(session) { row, screen ->
+                if (isBusy(row)) stop(TypeError.TurnRuns)
+                MessageDrive(screen).submit(paste, unanswered, onProgress)
+            }
+        }
     }
 
-    override suspend fun interrupt(session: SessionRef): Outcome<Unit, TypeError> =
-        attacher.attached(session) { row, screen ->
-            MessageDrive(screen).interrupt(isBusy = stateOf(row) == SessionState.Working)
-        }
+    override suspend fun interrupt(session: SessionRef): Outcome<Unit, TypeError> = onRecorded(session) {
+        attacher.attached(session) { row, screen -> MessageDrive(screen).interrupt(isBusy(row)) }
+    }
 
     override suspend fun mode(session: SessionRef): Outcome<SessionMode, TypeError> =
         attacher.attached(session) { _, screen -> ModeDrive(screen, cycle = null).current() }
 
     override suspend fun perform(session: SessionRef, flow: GuardedFlow): Outcome<Unit, TypeError> =
-        when (val link = connections.link(session.computerId)) {
-            is Outcome.Success -> perform(session, flow, versionOn(link.value))
-            is Outcome.Failure -> Outcome.Failure(TypeError.Host(link.error))
+        onRecorded(session) { version ->
+            if (flow.action in PROVEN[version].orEmpty()) {
+                perform(session, flow, version)
+            } else {
+                Outcome.Failure(TypeError.UnknownScreen)
+            }
         }
 
-    private suspend fun perform(session: SessionRef, flow: GuardedFlow, version: String?): Outcome<Unit, TypeError> {
-        if (flow.action !in PROVEN[version].orEmpty()) return Outcome.Failure(TypeError.UnknownScreen)
-        return attacher.attached(session) { _, screen ->
+    private suspend fun perform(session: SessionRef, flow: GuardedFlow, version: String): Outcome<Unit, TypeError> =
+        attacher.attached(session) { _, screen ->
             when (flow) {
                 is GuardedFlow.SwitchMode -> ModeDrive(screen, modeCycleOf(version)).switch(flow)
 
@@ -75,14 +87,25 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
                 -> stop(TypeError.UnknownScreen)
             }
         }
-    }
 
     /** Not read from the screen yet: the reply shows when the transcript has it. */
     override fun liveReply(session: SessionRef): Flow<List<String>> = flowOf(emptyList())
 
-    private suspend fun versionOn(link: HostLink): String? =
-        when (val output = link.run(AttachScripts.VERSION, SCRIPT_LIMIT)) {
-            is Outcome.Success -> versionOf(output.value.stdout).takeIf { output.value.exitCode == 0 }
-            is Outcome.Failure -> null
-        }
+    /** What the list says, because a streaming reply hides the status on the screen. */
+    private fun isBusy(row: SessionRow): Boolean = turnStateOf(row, progress = null) == TurnState.Working
+
+    /** Runs [act] with the CLI version when its message box was recorded; else nothing is attached or pressed. */
+    private suspend fun onRecorded(
+        session: SessionRef,
+        act: suspend (String) -> Outcome<Unit, TypeError>,
+    ): Outcome<Unit, TypeError> = versionOn(session).flatMap { version ->
+        if (version != null && version in PROVEN) act(version) else Outcome.Failure(TypeError.UnknownScreen)
+    }
+
+    /** The version on the computer of [session], or null when the command does not name one. */
+    private suspend fun versionOn(session: SessionRef): Outcome<String?, TypeError> =
+        connections.link(session.computerId)
+            .flatMap { it.run(AttachScripts.VERSION, SCRIPT_LIMIT) }
+            .map { output -> versionOf(output.stdout).takeIf { output.exitCode == 0 } }
+            .mapError { TypeError.Host(it) }
 }

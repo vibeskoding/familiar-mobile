@@ -68,7 +68,7 @@ internal class ContentReader(
     suspend fun readPicture(box: PixelSize) {
         val format = state.value.detected?.format ?: return
         val size = entry.node.size
-        val source = PictureSource(format, size, files.windows(entry, 0L, size))
+        val source = PictureSource(format, size, files.wholeOf(entry))
         when (val decoded = tools.decoders.pictures.decode(source, box)) {
             is Outcome.Success -> state.update { it.copy(picture = PictureView.Shown(decoded.value)) }
 

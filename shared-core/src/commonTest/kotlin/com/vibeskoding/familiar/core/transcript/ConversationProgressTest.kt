@@ -54,8 +54,35 @@ class ConversationProgressTest {
 
     @Test
     fun aWaitingRowWinsOverTheConversation() {
-        for (waiting in listOf(row(status = "waiting"), row().copy(waitingFor = "x"), row(state = "blocked"))) {
-            assertEquals(TurnState.WaitingForPerson, turnStateOf(waiting, ended))
+        val blocked = row(state = "blocked", kind = SessionRow.KIND_BACKGROUND)
+        val waiting = listOf(
+            row(status = "waiting"),
+            row().copy(waitingFor = "x"),
+            blocked.copy(waitingFor = "permission prompt"),
+            blocked.copy(status = "waiting"),
+            blocked.copy(status = "busy"),
+            blocked.copy(status = "IDLE"),
+            blocked.copy(status = ""),
+            blocked.copy(status = null),
+            blocked.copy(pid = null),
+            blocked.copy(pid = 0L),
+        )
+        for (row in waiting) {
+            assertEquals(TurnState.WaitingForPerson, turnStateOf(row, ended), "$row")
+            assertEquals(TurnState.WaitingForPerson, turnStateOf(row, null), "$row")
+        }
+    }
+
+    @Test
+    fun aBlockedIdleRowThatNamesNothingTakesAMessageUnlessTheConversationWentOn() {
+        for (kind in listOf(SessionRow.KIND_BACKGROUND, "interactive")) {
+            val blocked = row(state = "blocked", kind = kind)
+            for (idle in listOf(blocked, blocked.copy(waitingFor = ""))) {
+                assertEquals(TurnState.Idle, turnStateOf(idle, null))
+                assertEquals(TurnState.Idle, turnStateOf(idle, ended))
+                assertEquals(TurnState.Working, turnStateOf(idle, working))
+                assertEquals(TurnState.Unknown, turnStateOf(idle, calling))
+            }
         }
     }
 

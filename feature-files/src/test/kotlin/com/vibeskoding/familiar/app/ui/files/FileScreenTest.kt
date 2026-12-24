@@ -85,7 +85,7 @@ class FileScreenTest {
     @Test
     fun thePreviewShowsTheWholeText() {
         show(text(2).copy(mode = ViewMode.Preview))
-        compose.onNodeWithText("line 1\nline 2").assertIsDisplayed()
+        compose.onNodeWithText("line 1 line 2").assertIsDisplayed()
     }
 
     @Test

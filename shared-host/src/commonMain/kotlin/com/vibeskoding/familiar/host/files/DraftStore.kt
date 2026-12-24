@@ -17,4 +17,10 @@ public interface DraftStore {
     public suspend fun keep(key: DraftKey, draft: Draft)
 
     public suspend fun drop(key: DraftKey)
+
+    /** Deletes every draft of a computer that is removed from the phone, and takes no new one for it. */
+    public suspend fun dropAll(computerId: Long)
+
+    /** Deletes what belongs to no computer of [computerIds], and what an interrupted write left behind. */
+    public suspend fun keepOnly(computerIds: Set<Long>)
 }

@@ -5,7 +5,7 @@ import com.vibeskoding.familiar.core.transcript.TranscriptItem
 
 /** Something that happened to the messages of one session. */
 public sealed interface OutboxEvent {
-    /** The person sent [prompt]: it goes at once, also into a running turn, or waits when nothing may be typed. */
+    /** The person sent [prompt]: it goes at once, or waits while nothing may be typed. */
     public data class Send(val prompt: OutgoingPrompt) : OutboxEvent
 
     /** The person put [prompt] into the queue. */
@@ -14,7 +14,7 @@ public sealed interface OutboxEvent {
     /** The person sends a waiting message now, or an unsent one again. */
     public data class SendNow(val id: String) : OutboxEvent
 
-    /** The person changed the text of a waiting message. */
+    /** The person changed the text of a waiting message. A text that would run as a command changes nothing. */
     public data class Edit(val id: String, val text: String) : OutboxEvent
 
     /** The person took a message out that is not on its way. */

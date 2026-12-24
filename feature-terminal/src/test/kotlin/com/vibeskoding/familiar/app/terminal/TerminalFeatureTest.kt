@@ -36,6 +36,7 @@ import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionEntry
@@ -51,11 +52,16 @@ import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
 import com.vibeskoding.familiar.host.records.PhoneRecords
+import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
 import com.vibeskoding.familiar.host.time.WallClock
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import com.vibeskoding.familiar.host.update.AppUpdates
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.junit.Rule
@@ -63,9 +69,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
@@ -194,6 +197,9 @@ class TerminalFeatureTest {
         override val prompts: PromptDesk get() = unused()
         override val approvals: ApprovalDesk get() = unused()
         override val personCheck: PersonCheck get() = unused()
+        override val appLocker: AppLocker get() = unused()
+        override val problems: ProblemRecorder get() = unused()
+        override val updates: AppUpdates? get() = unused()
     }
 
     private fun unused(): Nothing = error("the terminal view does not use it")

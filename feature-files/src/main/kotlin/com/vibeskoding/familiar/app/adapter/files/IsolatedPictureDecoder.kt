@@ -29,7 +29,6 @@ import com.vibeskoding.familiar.host.files.PictureError
 import com.vibeskoding.familiar.host.files.PictureSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -89,12 +88,15 @@ internal class IsolatedPictureDecoder(private val context: Context, private val 
             }
         }
 
-    /** Copies [source] in and locks the block; returns how many bytes came. A file that grew is cut at its old size. */
+    /**
+     * Copies [source] in and locks the block; returns how many bytes came. A file that grew is cut at its old size.
+     * A full block does not end it: only the end of [source] says whether the bytes may be used.
+     */
     private suspend fun SharedMemory.fill(source: PictureSource): Outcome<Int, PictureError> {
         val block = mapReadWrite()
         try {
             var problem: PictureError? = null
-            source.bytes.takeWhile { problem == null && block.hasRemaining() }.collect { window ->
+            source.bytes.collect { window ->
                 when (window) {
                     is Outcome.Success -> block.put(window.value, 0, minOf(window.value.size, block.remaining()))
                     is Outcome.Failure -> problem = PictureError.Unread(window.error)

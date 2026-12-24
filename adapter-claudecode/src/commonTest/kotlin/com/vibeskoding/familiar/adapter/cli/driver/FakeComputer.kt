@@ -10,6 +10,7 @@ import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.files.RemoteFiles
 import com.vibeskoding.familiar.host.session.SessionDirectory
+import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TerminalChannel
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.transport.ScriptOutput
@@ -25,6 +26,8 @@ internal class OneSession(private val row: () -> SessionRow?) : SessionDirectory
     override fun session(ref: SessionRef): Flow<SessionEntry?> = flowOf(row()?.let { SessionEntry(ref, "pc", it) })
 
     override suspend fun refresh() = Unit
+
+    override suspend fun wake(session: SessionRef): Outcome<SessionRef, WakeError> = error("the driver wakes nothing")
 }
 
 /** The connections to one computer; [link] is null while there is none. */
