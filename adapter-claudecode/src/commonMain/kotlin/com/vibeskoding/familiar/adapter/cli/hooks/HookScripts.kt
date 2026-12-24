@@ -137,8 +137,40 @@ internal object HookScripts {
         printf 'lease %s\n' "$tag"
     """.trimIndent()
 
-    /** The last events and then every new one, for as long as the script runs. */
-    fun follow(place: HookPlace): String = START + "exec tail -n $LAST_EVENTS -F ${quoted(place.events)} 2> /dev/null\n"
+    /**
+     * The requests that still wait, then the last events and every new one, for as long as the script runs. A busy
+     * session writes more than [LAST_EVENTS] lines while a request waits, so older lines are searched for requests whose
+     * file is still there, and for the lines that say the computer answered them. The number of the first line is fixed
+     * once, so a line that is added meanwhile comes once.
+     */
+    fun follow(place: HookPlace): String = START + words(place) + WAITING + $$"""
+        events=$state/events.jsonl
+        first=$(($(wc -l < "$events" 2> /dev/null || echo 0) - $$LAST_EVENTS + 1))
+        [ "$first" -ge 1 ] || first=1
+        { cat "$state/events.1.jsonl"; head -n "$((first - 1))" "$events"; } 2> /dev/null |
+          tail -n $$SEARCHED_EVENTS | awk -v ids="$ids" -v ends=" $${HookEntries.TURN_ENDS.joinToString(" ")} " "$waiting"
+        exec tail -n "+$first" -F "$events" 2> /dev/null
+    """.trimIndent() + "\n"
+
+    /** The words of [follow]: the [ids] with a file, and the program that picks their lines out of older ones. */
+    private val WAITING = $$"""
+        ids=$(ls "$spool/payload" 2> /dev/null | tr '\n' ' ')
+        waiting='
+          function field(name, at, rest) {
+            at = index($0, "\"" name "\":\"")
+            if (!at) return ""
+            rest = substr($0, at + length(name) + 4)
+            return substr(rest, 1, index(rest, "\"") - 1)
+          }
+          BEGIN { count = split(ids, listed, " "); for (i = 1; i <= count; i++) open[listed[i]] = 1 }
+          { session = field("session"); input = field("input") }
+          field("what") == "request" {
+            if (open[field("id")]) { waits[session] = 1; asked[session, input] = 1; print }
+            next
+          }
+          waits[session] && (asked[session, input] || index(ends, " " field("event") " ")) { print }
+        '
+    """.trimIndent() + "\n"
 
     /** Ends the trust first, so that a waiting hook stops at once; the folders follow in [remove]. */
     fun release(place: HookPlace): String = START + words(place) + $$"""
@@ -169,6 +201,9 @@ internal object HookScripts {
     private const val MAX_EVENT_BYTES = 25_000_000
     private const val EVENT_DAYS = 30
 
-    /** Enough to find a request that is still open: one waits for less than a minute. */
+    /** Enough to say what became of the cards while the connection was away. */
     const val LAST_EVENTS: Int = 300
+
+    /** Events that are searched for a request that still waits: 30 a second for as long as one waits. */
+    private const val SEARCHED_EVENTS = 18_000
 }

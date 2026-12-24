@@ -70,10 +70,15 @@ internal class HookEntries(private val place: HookPlace, private val hostId: Str
         const val REQUEST_EVENT = "PermissionRequest"
 
         /** How long a request waits for the phone (architecture section 5.3); the computer's dialog shows meanwhile. */
-        const val WAIT_S = 45
-        private const val REQUEST_TIMEOUT_S = WAIT_S + 15
+        const val WAIT_S = 600
+
+        /** The hook counts five short sleeps a second and each takes a little longer; it should still end by itself. */
+        private const val REQUEST_TIMEOUT_S = WAIT_S + 60
         private const val STATE_TIMEOUT_S = 10
         private val DENY_LIST = listOf("permissions", "deny")
+
+        /** After these no request of the turn can be open. */
+        val TURN_ENDS = setOf("Stop", "StopFailure", "Interrupt", "SessionEnd")
 
         /** Events that say what became of a request or a session; their hooks never wait. */
         val STATE_EVENTS = listOf(

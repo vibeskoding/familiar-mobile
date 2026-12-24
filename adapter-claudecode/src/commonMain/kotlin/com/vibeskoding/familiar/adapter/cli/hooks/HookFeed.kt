@@ -65,7 +65,7 @@ internal class HookFeed(
 
     private fun isNew(line: String): Boolean {
         val added = handled.add(line)
-        if (handled.size > HookScripts.LAST_EVENTS) handled.remove(handled.first())
+        if (handled.size > HANDLED_KEPT) handled.remove(handled.first())
         return added
     }
 
@@ -124,7 +124,7 @@ internal class HookFeed(
     private fun ApprovalCard.isAnsweredBy(session: SessionRef, event: HookEvent.Happened): Boolean {
         val waits = request.decision.session == session && state.isOpen && state !is CardState.Sending
         val use = ToolUse(request.tool, tools.sha256.hex(request.input))
-        return waits && (event.event in TURN_ENDS || event.use == use)
+        return waits && (event.event in HookEntries.TURN_ENDS || event.use == use)
     }
 
     /** Tells the hook to stop waiting. It would stop by itself soon, so a failure changes nothing. */
@@ -134,10 +134,10 @@ internal class HookFeed(
     }
 
     private companion object {
+        /** More than a new connection repeats: the last events and the requests before them that still wait. */
+        const val HANDLED_KEPT = 4 * HookScripts.LAST_EVENTS
+
         /** The hook's own end line says why it ended; this only closes a card whose line never came. */
         val EXPIRY_GRACE = 3.seconds
-
-        /** After these no request of the turn can be open. */
-        val TURN_ENDS = setOf("Stop", "StopFailure", "Interrupt", "SessionEnd")
     }
 }

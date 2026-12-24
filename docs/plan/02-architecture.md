@@ -233,7 +233,8 @@ Files are created with `O_EXCL`/`O_NOFOLLOW` semantics (`set -C` and no-follow c
 
 The phone rewrites `lease` (expiry epoch inside) over SFTP every 15 s while connected. The hook checks the lease
 **first**, with shell built-ins; without a fresh lease it drains stdin and exits (6.5 ms p95 in SPK-05, DEC-124). The hook blocks only when the
-lease is fresh; it then waits at most `W` (default 45 s; hook `timeout` = `W` + 15 s) for a decision. With no fresh
+lease is fresh; it then waits at most `W` (600 s, decided 2026-12-25; hook `timeout` = `W` + 60 s) for a decision, while the
+computer shows its own dialog. With no fresh
 lease it exits 0 with no output in ≤ 50 ms p95 (target; SR-16 sets 1 s as the hard ceiling). Every error path is
 "exit 0, no output", so Claude Code shows its normal dialog (fail-open, F8); never `onFailure: "block"`.
 
@@ -310,7 +311,7 @@ Every command the phone starts on the host runs through one wrapper (TE-20): its
 present, else `set -m` job control in `sh`), a timeout per command class (probes 10 s, search 30 s, feed loop and
 tails unbounded but bound to the channel), and a trap that kills the group when stdin (the channel) closes or the phone
 disconnects. No orphan `tail -F`, feed loop or search survives a disconnect. The hook exits within NFR-H1 (no lease)
-or `W` + 15 s (waiting). The fake host asserts zero leftover processes after every integration test and after a forced
+or `W` + 60 s (waiting). The fake host asserts zero leftover processes after every integration test and after a forced
 disconnect (TE-132).
 
 ## 6. Connection, sessions and transcripts

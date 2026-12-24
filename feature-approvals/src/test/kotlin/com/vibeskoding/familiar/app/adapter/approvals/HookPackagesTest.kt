@@ -141,7 +141,7 @@ class HookPackagesTest {
                 Files.createSymbolicLink(familiar.resolve("hooks/current"), computer.folder("elsewhere"))
             },
             "settings entry" to {
-                computer.settingsFile.writeText(computer.settingsFile.readText().replace("\"45\"", "\"46\""))
+                computer.settingsFile.writeText(computer.settingsFile.readText().replace("\"600\"", "\"601\""))
             },
             "deny rule" to {
                 computer.settingsFile.writeText(computer.settingsFile.readText().replace("Edit(~", "Edit(~~"))
@@ -342,7 +342,7 @@ internal val SETTINGS = """
 internal class Phone(
     computer: ShellComputer,
     name: String = "Phone",
-    private val state: InMemoryPhoneState = InMemoryPhoneState(),
+    val state: InMemoryPhoneState = InMemoryPhoneState(),
     val keys: SoftwareKeys = SoftwareKeys(),
 ) {
     val connections = FakeConnections(mutableMapOf(ID to computer))

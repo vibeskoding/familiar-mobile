@@ -43,11 +43,8 @@ class HookDeskTest {
     private val computer = ShellComputer(SETTINGS)
     private val phone = Phone(computer)
     private val log = InMemoryApprovalLog()
-    private val desk = HookDesk(
-        phone.connections,
-        phone.packages,
-        DeskTools(phone.records, phone.keys, JvmSha256, WallClock(System::currentTimeMillis), log),
-    )
+    private val tools = DeskTools(phone.records, phone.keys, JvmSha256, WallClock(System::currentTimeMillis), log)
+    private val desk = HookDesk(phone.connections, phone.packages, tools)
 
     @AfterTest
     fun close() = computer.delete()
@@ -146,6 +143,50 @@ class HookDeskTest {
         assertTrue("\"allow\"" in output(first))
     }
 
+    private val events get() = computer.root.resolve("home/.local/state/familiar/events.jsonl")
+
+    /** Lines of a second session that works on, more than a new connection repeats. */
+    private fun otherWork(): String = (1..400).joinToString("") {
+        """{"v":1,"t":$it,"id":"-","what":"state","event":"PostToolUse","session":"$OTHER",""" +
+            """"tool":"Bash","mode":"default","agent":"","input":"${"%064x".format(it)}"}""" + "\n"
+    }
+
+    private suspend fun connectAgain(whileAway: () -> Unit) {
+        phone.connections.current.value = emptyMap()
+        whileAway()
+        phone.connections.current.value = mapOf(ID to ConnectionState.Online(1))
+    }
+
+    @Test
+    fun aRequestIsFoundAgainAfterMuchOtherWork() {
+        val other = Phone(computer, state = phone.state, keys = phone.keys)
+        val later = HookDesk(phone.connections, other.packages, tools)
+        watched {
+            val hook = ask(requestText())
+            card { it == CardState.Pending }
+            events.appendText(otherWork())
+            // Another start of the app knows nothing but what the computer says.
+            val watch = launch(Dispatchers.IO) { later.run() }
+            val found = later.pending().first { it.isNotEmpty() }.single().id
+            assertEquals(null, later.answer(found, PersonAnswer.Deny, "").errorOrNull())
+            assertTrue(""""behavior":"deny"""" in output(hook))
+            watch.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun aRequestThatTheComputerAnsweredWhileAwayDoesNotOpenAgain() = watched {
+        val hook = ask(requestText())
+        val id = card { it == CardState.Pending }.request.decision.id
+        connectAgain {
+            computer.ask(command("PostToolUse"), requestText()).waitFor()
+            events.appendText(otherWork())
+        }
+        assertEquals(CardState.AnsweredOnComputer, card { it == CardState.AnsweredOnComputer }.state)
+        assertEquals(id, card { true }.request.decision.id)
+        assertEquals("", output(hook))
+    }
+
     @Test
     fun aRequestThatIsTooLargeIsLeftToTheTerminal() = watched {
         val hook = ask(requestText("x".repeat(262_144)))
@@ -157,6 +198,7 @@ class HookDeskTest {
     private companion object {
         val LIMIT = 40.seconds
         const val SESSION = "7b0c1a52-9f3e-4d21-8a77-0123456789ab"
+        const val OTHER = "11111111-2222-4333-8444-555555555555"
         const val RULE = """[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"}],""" +
             """"behavior":"allow","destination":"localSettings"}]"""
     }
