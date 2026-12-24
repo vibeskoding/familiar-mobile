@@ -180,4 +180,7 @@
     <string name="computers_replace_confirm_title">Trust the new key?</string>
     <string name="computers_replace_effect">The app forgets the old key of %1$s and trusts only the new one.</string>
     <string name="computers_replace_confirm">Replace the saved key</string>
+    <string name="computers_limit">Limit to my networks</string>
+    <string name="computers_limit_networks">Only Tailscale and %1$s will get in. From any other network the computer refuses this phone.</string>
+    <string name="computers_limit_tailscale">This phone is in no Wi-Fi now, so only Tailscale will get in. From any other network the computer refuses this phone.</string>
 </resources>

@@ -10,8 +10,11 @@ import com.vibeskoding.familiar.adapter.cli.probe.ScriptCliProbe
 import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
 import com.vibeskoding.familiar.app.adapter.background.AndroidProcessEnds
 import com.vibeskoding.familiar.app.adapter.background.NoticeButton
+import com.vibeskoding.familiar.app.adapter.clipboard.AndroidClipboard
+import com.vibeskoding.familiar.app.adapter.clipboard.ExpiringCopy
 import com.vibeskoding.familiar.app.adapter.lifecycle.ScreenWatch
 import com.vibeskoding.familiar.app.adapter.network.AndroidNetworkWatch
+import com.vibeskoding.familiar.app.adapter.network.localNetworks
 import com.vibeskoding.familiar.app.adapter.ssh.KeystoreIdentity
 import com.vibeskoding.familiar.app.adapter.ssh.SshCrypto
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
@@ -54,6 +57,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.vibeskoding.familiar.ui.system.R as SystemR
 import kotlin.random.Random
 
 /**
@@ -73,6 +78,12 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
     }
 
     private val profiles by lazy { CliProfiles(services.platform.phoneState) }
+
+    private val copies by lazy {
+        val platform = services.platform
+        val label = { platform.context.getString(SystemR.string.phone_key) }
+        ExpiringCopy(AndroidClipboard(label) { platform.context }, platform.scope)
+    }
 
     /**
      * The connection manager of the process; it starts at the first use. The scripts that look for the command are told
@@ -104,7 +115,10 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
 
     /** Shows "Set up Familiar" until the person has finished it, and then [content], the app itself (US-010). */
     @Composable
-    fun Setup(content: @Composable () -> Unit) = SetupGate(setup, screens, cards?.page, content)
+    fun Setup(content: @Composable () -> Unit) {
+        SettleCopies(copies)
+        SetupGate(setup, screens, cards?.page, content)
+    }
 
     private val places = MutableStateFlow(emptyList<Destination>())
     private val notifications = Notifications(services, ::connections, places)
@@ -141,7 +155,8 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val checkUp = CheckUp(pool, CheckTools(ScriptCliProbe(), CliSessionsLook(), look), profiles)
         val background = BackgroundChoice(services.platform.phoneState)
         val models = ComputerModels(computers, connections, CheckUpModel(checkUp, profiles, background))
-        return ComputersPorts(models, health, services.platform.scope)
+        val phone = PhoneSide(copies) { withContext(io) { localNetworks() } }
+        return ComputersPorts(models, health, phone, services.platform.scope)
     }
 
     private fun startPool(): ConnectionPool {

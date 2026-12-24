@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.adapter.ssh
 
+import com.vibeskoding.familiar.core.computer.limitedKeyLine
 import com.vibeskoding.familiar.host.transport.PhonePublicKey
 import com.vibeskoding.familiar.host.transport.installKeyCommand
 import org.junit.jupiter.api.io.TempDir
@@ -28,8 +29,8 @@ class AuthorizedKeysLineTest {
         assertEquals("familiar@phone 2026-12-24", line("\uD83D\uDCF1 ' ").substringAfter("AQID "))
     }
 
-    private fun install(): Int {
-        val command = installKeyCommand(PhonePublicKey(line("Pixel")))
+    private fun install(line: String = line("Pixel")): Int {
+        val command = installKeyCommand(PhonePublicKey(line))
         val process = ProcessBuilder("/bin/sh", "-c", "umask 002; $command").apply { environment()["HOME"] = "$home" }
         return process.start().waitFor()
     }
@@ -50,5 +51,13 @@ class AuthorizedKeysLineTest {
         assertEquals(0, install())
         val lines = Files.readAllLines(home.resolve(".ssh/authorized_keys"))
         assertEquals(listOf("ssh-ed25519 AAAA other", line("Pixel")), lines)
+    }
+
+    @Test
+    fun theLimitToNetworksArrivesAsItIsShown() {
+        val limited = limitedKeyLine(line("Pixel"), listOf("192.168.1.0/24"))
+        assertEquals(0, install(limited))
+        val written = Files.readAllLines(home.resolve(".ssh/authorized_keys")).filter { it.isNotEmpty() }
+        assertEquals(listOf(limited), written)
     }
 }

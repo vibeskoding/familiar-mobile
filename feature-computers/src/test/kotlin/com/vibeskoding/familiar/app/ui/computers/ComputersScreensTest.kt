@@ -311,4 +311,20 @@ class ComputersScreensTest {
         compose.waitForIdle()
         assertEquals(listOf("saved Desk"), events)
     }
+
+    @Test
+    fun theKeyLineCanBeLimitedToTheNetworksOfThePhone() {
+        val refused = ConnectionState.Offline(OfflineReason.SignInRefused)
+        val ready = PhoneKeyState.Ready("restrict,pty t AAAA familiar@p 2026-12-24", "install command")
+        val ui = ComputerDetailsUi(desk, refused, null, ConnectionBlocker.AllowPhone, ready)
+        compose.setContent {
+            FamiliarTheme { ComputerDetailsScreen(ui, false, details, networks = listOf("192.168.1.0/24")) }
+        }
+        absent("from=")
+        compose.onNodeWithText("Limit to my networks").performScrollTo().performClick()
+        seen("Only Tailscale and 192.168.1.0/24 will get in.")
+        seen("from=\\\"100.64.0.0/10,192.168.1.0/24\\\"")
+        compose.onNodeWithText("Limit to my networks").performScrollTo().performClick()
+        absent("from=")
+    }
 }

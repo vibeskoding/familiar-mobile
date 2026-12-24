@@ -16,4 +16,6 @@ internal data class BlockerUi(
     val phoneKey: PhoneKeyState,
     val ranCommand: Boolean,
     val notStored: Boolean,
+    /** The networks the phone is in now, for the limit of the key line (US-003.3). */
+    val networks: List<String> = emptyList(),
 )

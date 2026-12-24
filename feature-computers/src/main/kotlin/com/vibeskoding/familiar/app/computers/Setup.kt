@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -97,7 +98,8 @@ private fun OnTheWay(id: Long, ports: ComputersPorts, back: () -> Unit, modifier
     val ui by remember(id) { model.details(id) }.collectAsStateWithLifecycle(initialValue = null)
     var notStored by remember(id) { mutableStateOf(false) }
     val answers = rememberCoroutineScope()
-    val text = textActionsOf(LocalContext.current)
+    val text = textActionsOf(LocalContext.current, ports.phone.copies)
+    val networks by produceState(emptyList<String>()) { value = ports.phone.networks() }
     ui?.let { shown ->
         val actions = DetailsActions(
             leave = back,
@@ -106,7 +108,7 @@ private fun OnTheWay(id: Long, ports: ComputersPorts, back: () -> Unit, modifier
             text = text,
             replaceKey = { changed -> answers.launch { notStored = !model.replaceKey(id, changed) } },
         )
-        ComputerDetailsScreen(shown, notStored, actions, modifier)
+        ComputerDetailsScreen(shown, notStored, actions, modifier, networks)
     }
 }
 

@@ -75,28 +75,6 @@ private fun VerifyIdentity(
     }
 }
 
-/** The computer does not know this phone's key yet (US-003.2). */
-@Composable
-private fun AllowPhone(ui: BlockerUi, actions: DetailsActions, modifier: Modifier) {
-    val username = ui.computer.address.username
-    Panel(
-        title = ui.computer.label,
-        modifier = modifier,
-        onBack = actions.leave,
-        heading = stringResource(R.string.allow_title),
-        actions = {
-            FamiliarButton(stringResource(R.string.allow_done), actions.retry, weight = ButtonWeight.Primary)
-        },
-    ) {
-        if (ui.ranCommand) {
-            ErrorLine(stringResource(R.string.allow_again, username))
-        }
-        FamiliarText(stringResource(R.string.allow_body, username, ui.computer.label))
-        PhoneKeyBlock(ui.phoneKey, actions.text) { it.command }
-        FamiliarText(stringResource(R.string.allow_how), colour = FamiliarTheme.palette.surface.foregroundMuted)
-    }
-}
-
 @Composable
 private fun Stopped(computer: Computer, heading: String, body: String, actions: DetailsActions, modifier: Modifier) {
     Panel(

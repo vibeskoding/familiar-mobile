@@ -4,12 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vibeskoding.familiar.app.adapter.clipboard.ExpiringCopy
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
@@ -32,12 +34,16 @@ import kotlinx.coroutines.launch
 internal class ComputersPorts(
     private val models: ComputerModels,
     val health: BackgroundHealth,
+    val phone: PhoneSide,
     val scope: CoroutineScope,
 ) {
     val computers: ComputersModel get() = models.computers
     val connections: ConnectionsModel get() = models.connections
     val checkUp: CheckUpModel get() = models.checkUp
 }
+
+/** What the screens take from the phone itself: its clipboard, and the networks it is in now. */
+internal class PhoneSide(val copies: ExpiringCopy, val networks: suspend () -> List<String>)
 
 /** The state holders of the screens. */
 internal class ComputerModels(
@@ -79,7 +85,7 @@ private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Mod
                 open = { navigator.open(Destination.ComputerDetails(it.id)) },
                 remove = { ports.scope.launch { ports.computers.remove(it.id) } },
                 putStopAway = { ports.scope.launch { ports.health.putAway() } },
-                text = textActionsOf(context),
+                text = textActionsOf(context, ports.phone.copies),
             ),
             modifier = modifier,
         )
@@ -117,16 +123,18 @@ private fun Details(id: Long, ports: ComputersPorts, navigator: Navigator, modif
     val context = LocalContext.current
     val answers = rememberCoroutineScope()
     LaunchedEffect(id) { model.connect(id) }
+    val networks by produceState(emptyList<String>()) { value = ports.phone.networks() }
     ui?.let { shown ->
         ComputerDetailsScreen(
             ui = shown,
             checkUp = { ComputerSetUp(id, ports) { navigator.open(Destination.ComputerCards(id)) } },
             notStored = notStored,
+            networks = networks,
             actions = DetailsActions(
                 leave = navigator::back,
                 retry = { ports.scope.launch { model.retry(id) } },
                 trust = { identity -> answers.launch { notStored = !model.trust(id, identity) } },
-                text = textActionsOf(context),
+                text = textActionsOf(context, ports.phone.copies),
                 rename = { label -> ports.computers.rename(shown.computer, label) },
                 replaceKey = { changed -> answers.launch { notStored = !model.replaceKey(id, changed) } },
             ),

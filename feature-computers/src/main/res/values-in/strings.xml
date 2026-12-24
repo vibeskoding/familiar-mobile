@@ -174,4 +174,7 @@
     <string name="computers_replace_confirm_title">Percayai kunci baru?</string>
     <string name="computers_replace_effect">Aplikasi melupakan kunci lama %1$s dan hanya memercayai yang baru.</string>
     <string name="computers_replace_confirm">Ganti kunci tersimpan</string>
+    <string name="computers_limit">Batasi ke jaringan saya</string>
+    <string name="computers_limit_networks">Hanya Tailscale dan %1$s yang bisa masuk. Dari jaringan lain, komputer menolak ponsel ini.</string>
+    <string name="computers_limit_tailscale">Ponsel ini sedang tidak di Wi-Fi, jadi hanya Tailscale yang bisa masuk. Dari jaringan lain, komputer menolak ponsel ini.</string>
 </resources>

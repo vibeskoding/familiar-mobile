@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.ComputerField
 import com.vibeskoding.familiar.core.computer.ComputerForm
 import com.vibeskoding.familiar.core.computer.FieldProblem
+import com.vibeskoding.familiar.core.computer.limitedKeyLine
 import com.vibeskoding.familiar.core.computer.validateComputer
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.fold
@@ -12,6 +13,7 @@ import com.vibeskoding.familiar.host.computer.AddComputerError
 import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.transport.PhoneKeys
+import com.vibeskoding.familiar.host.transport.PhonePublicKey
 import com.vibeskoding.familiar.host.transport.installKeyCommand
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -46,6 +48,12 @@ sealed interface PhoneKeyState {
     data class Ready(val line: String, val command: String) : PhoneKeyState
 
     data object Unavailable : PhoneKeyState
+}
+
+/** The same key, let in only from Tailscale and from [networks] (US-003.3). */
+internal fun PhoneKeyState.Ready.limitedTo(networks: List<String>): PhoneKeyState.Ready {
+    val limited = PhonePublicKey(limitedKeyLine(line, networks))
+    return PhoneKeyState.Ready(limited.authorizedKeysLine, installKeyCommand(limited))
 }
 
 /** Adds, lists and removes computers, and gives this phone's public key. */
