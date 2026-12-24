@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import com.vibeskoding.familiar.app.R
 import com.vibeskoding.familiar.core.design.Argb
 import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
@@ -23,6 +22,7 @@ import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.text.AgeUnit
 import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.core.text.compactAge
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.StatusMark

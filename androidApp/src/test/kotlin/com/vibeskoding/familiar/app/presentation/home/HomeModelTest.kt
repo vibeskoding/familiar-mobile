@@ -49,7 +49,8 @@ class HomeModelTest {
         val ports = SessionPorts(
             connector = { address, pinned ->
                 dialled += address.host
-                Outcome.Failure(if (pinned == null) ConnectError.UnverifiedIdentity(key) else ConnectError.SignInRefused)
+                val error = if (pinned == null) ConnectError.UnverifiedIdentity(key) else ConnectError.SignInRefused
+                Outcome.Failure(error)
             },
             sources = { error("never signed in") },
             computers = computers,

@@ -18,7 +18,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import com.vibeskoding.familiar.app.R
 import com.vibeskoding.familiar.app.presentation.computers.ComputersState
 import com.vibeskoding.familiar.app.presentation.home.HomeUi
 import com.vibeskoding.familiar.app.ui.home.HomeActions
@@ -27,6 +26,7 @@ import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage

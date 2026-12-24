@@ -21,7 +21,8 @@ class SessionsUiTest {
 
     @Test
     fun everyDecisionOfTheUserHasItsPanel() {
-        assertEquals(Blocker.IdentityChanged("SHA256:1", "SHA256:2"), blockerFor(ConnectError.IdentityChanged(old, new)))
+        val changed = Blocker.IdentityChanged("SHA256:1", "SHA256:2")
+        assertEquals(changed, blockerFor(ConnectError.IdentityChanged(old, new)))
         assertEquals(Blocker.AllowPhone(2), blockerFor(ConnectError.SignInRefused, refusals = 2))
         assertEquals(Blocker.OutdatedServer("ssh-rsa"), blockerFor(ConnectError.NoSafeAlgorithm("ssh-rsa")))
         assertEquals(Blocker.NoPhoneKey, blockerFor(ConnectError.PhoneKeyUnavailable))

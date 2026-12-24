@@ -11,10 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.vibeskoding.familiar.app.R
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.app.ui.home.HomeActions
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.CodeBlock
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText

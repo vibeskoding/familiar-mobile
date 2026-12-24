@@ -21,9 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import com.vibeskoding.familiar.app.R
 import com.vibeskoding.familiar.core.design.PaneTokens
 import com.vibeskoding.familiar.core.design.WindowTokens
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toColor

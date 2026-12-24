@@ -19,13 +19,13 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import com.vibeskoding.familiar.app.R
 import com.vibeskoding.familiar.app.presentation.sessions.ConnectionUi
 import com.vibeskoding.familiar.app.presentation.sessions.SessionsUi
 import com.vibeskoding.familiar.core.design.BarTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.session.BoardSection
 import com.vibeskoding.familiar.core.session.SessionSection
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.IconAction

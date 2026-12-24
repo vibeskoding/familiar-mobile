@@ -82,8 +82,9 @@ internal class SshjTransport(private val client: SSHClient, private val io: Coro
         }
 
     /**
-     * Reads one stream of the script. The script may print to both, and one that never stops keeps the other stream open
-     * for ever, so whichever reader reaches the limit first closes the channel, which ends the script and both reads.
+     * Reads one stream of the script. The script may print to both, and one that never stops keeps the other stream
+     * open for ever, so whichever reader reaches the limit first closes the channel. That ends the script and both
+     * reads.
      */
     private fun readOrStop(channel: Session, stream: InputStream): StreamEnd =
         stream.readToEnd().also { if (it == StreamEnd.TooLong) channel.closeQuietly() }

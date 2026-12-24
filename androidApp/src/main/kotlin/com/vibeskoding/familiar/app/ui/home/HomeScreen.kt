@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.vibeskoding.familiar.app.R
 import com.vibeskoding.familiar.app.presentation.computers.ComputersState
 import com.vibeskoding.familiar.app.presentation.home.HomeUi
 import com.vibeskoding.familiar.app.presentation.sessions.ConnectionUi
@@ -23,6 +22,7 @@ import com.vibeskoding.familiar.app.ui.computers.ComputersScreen
 import com.vibeskoding.familiar.app.ui.sessions.BlockerScreen
 import com.vibeskoding.familiar.app.ui.sessions.SessionsBar
 import com.vibeskoding.familiar.app.ui.sessions.SessionsScreen
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -47,7 +47,7 @@ fun HomeScreen(ui: HomeUi, actions: HomeActions, copy: AgentCopy, fold: Fold?, m
             place == Place.AddComputer -> AdaptivePanes(
                 fold = fold,
                 list = sessions?.let { { ListPane(it, actions, copy, onComputers = { place = Place.Computers }) } },
-                main = { AddComputerScreen(actions.save, { place = Place.Sessions }, { place = Place.Sessions }) },
+                main = { AddComputerScreen(actions, { place = Place.Sessions }, { place = Place.Sessions }) },
             )
 
             sessions == null -> AdaptivePanes(fold, list = null) {

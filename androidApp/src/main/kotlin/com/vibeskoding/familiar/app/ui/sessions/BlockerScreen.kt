@@ -3,7 +3,6 @@ package com.vibeskoding.familiar.app.ui.sessions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.vibeskoding.familiar.app.R
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.app.presentation.sessions.Blocker
 import com.vibeskoding.familiar.app.presentation.sessions.SessionsUi
@@ -12,6 +11,7 @@ import com.vibeskoding.familiar.app.ui.computers.PhoneKeyBlock
 import com.vibeskoding.familiar.app.ui.home.HomeActions
 import com.vibeskoding.familiar.app.ui.home.Panel
 import com.vibeskoding.familiar.core.computer.Computer
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.CodeBlock
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton

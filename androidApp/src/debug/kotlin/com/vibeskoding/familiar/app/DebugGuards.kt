@@ -24,8 +24,8 @@ internal object DebugGuards {
     private fun threadPolicy(reaction: GuardReaction): StrictMode.ThreadPolicy {
         // detectAll(): main-thread disk reads and writes, network, slow calls, resource mismatches, unbuffered I/O.
         val builder = StrictMode.ThreadPolicy.Builder().detectAll()
-        // Except explicit garbage collection: the platform's own activity leak check (detectActivityLeaks below) asks for
-        // one when an activity closes, which would end the app. detekt forbids the call in our code.
+        // Except explicit garbage collection: the platform's own activity leak check (detectActivityLeaks below) asks
+        // for one when an activity closes, which would end the app. detekt forbids the call in our code.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) builder.permitExplicitGc()
         react(
             reaction,

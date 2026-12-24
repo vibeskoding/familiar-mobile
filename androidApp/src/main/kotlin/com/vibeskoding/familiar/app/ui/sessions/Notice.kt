@@ -16,12 +16,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import com.vibeskoding.familiar.app.R
 import com.vibeskoding.familiar.app.presentation.sessions.ConnectionUi
 import com.vibeskoding.familiar.app.presentation.sessions.ListProblem
 import com.vibeskoding.familiar.app.presentation.sessions.RetryReason
 import com.vibeskoding.familiar.app.presentation.sessions.SessionsUi
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText

@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.presentation.computers
 
+import androidx.compose.runtime.Immutable
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.ComputerField
 import com.vibeskoding.familiar.core.computer.ComputerForm
@@ -38,6 +39,7 @@ sealed interface SaveResult {
 }
 
 /** This phone's key, ready to be allowed on a computer. */
+@Immutable
 sealed interface PhoneKeyState {
     data object Creating : PhoneKeyState
 

@@ -25,7 +25,8 @@ class ComputersModelTest {
     private val key = PhoneKeys { Outcome.Success(PhonePublicKey("restrict,pty t AAAA familiar@x 2026-12-24")) }
     private val full = RepositoryError.Unavailable("full")
 
-    private fun model(computers: FakeComputers = FakeComputers(), keys: PhoneKeys = key) = ComputersModel(computers, keys)
+    private fun model(computers: FakeComputers = FakeComputers(), keys: PhoneKeys = key) =
+        ComputersModel(computers, keys)
 
     @Test
     fun aValidFormIsSavedAndListed() = runTest {
