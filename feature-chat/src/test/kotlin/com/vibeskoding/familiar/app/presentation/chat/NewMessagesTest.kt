@@ -1,10 +1,12 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
+import com.vibeskoding.familiar.core.render.MarkdownBlock
+import com.vibeskoding.familiar.core.render.RichLine
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 class NewMessagesTest {
-    private fun message(key: String) = ChatRow.Message(key, Speaker.Agent, key)
+    private fun message(key: String) = ChatRow.Reply(key, MarkdownBlock.Paragraph(RichLine(key)))
 
     private val rows = listOf(
         message("5"),
