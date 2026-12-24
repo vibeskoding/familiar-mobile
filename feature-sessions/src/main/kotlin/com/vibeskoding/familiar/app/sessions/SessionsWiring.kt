@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.sessions
 
+import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionChanger
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionFeed
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionLauncher
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionStarter
@@ -8,17 +9,25 @@ import com.vibeskoding.familiar.app.data.sessions.RecordedSessionLists
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.projects.ProjectSources
+import com.vibeskoding.familiar.app.presentation.sessions.ListChoices
+import com.vibeskoding.familiar.app.presentation.sessions.OrganiseSources
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListModel
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListSources
+import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.project.knownProjects
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.host.project.ProjectMemory
+import com.vibeskoding.familiar.host.session.ControlPorts
 import com.vibeskoding.familiar.host.session.DirectoryPorts
+import com.vibeskoding.familiar.host.session.GroupMemory
+import com.vibeskoding.familiar.host.session.LiveSessionControl
 import com.vibeskoding.familiar.host.session.LiveSessionDirectory
 import com.vibeskoding.familiar.host.session.NewSessionPorts
 import com.vibeskoding.familiar.host.session.NewSessions
+import com.vibeskoding.familiar.host.session.SessionControl
 import com.vibeskoding.familiar.host.session.SessionDirectory
+import com.vibeskoding.familiar.host.session.SessionMemory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +54,14 @@ class SessionsWiring(val services: AppServices, private val compute: CoroutineDi
         LiveSessionDirectory(ports, platform.clock, platform.scope)
     }
 
+    private val changes by lazy {
+        val ports = ControlPorts(services.connections, CliSessionChanger, live::readChanges)
+        LiveSessionControl(ports, services.platform.scope)
+    }
+
+    /** Renames, moves, stops, restarts and dismisses sessions. */
+    val control: SessionControl get() = changes
+
     /** Every session of every computer. */
     val directory: SessionDirectory get() = live
 
@@ -59,9 +76,15 @@ class SessionsWiring(val services: AppServices, private val compute: CoroutineDi
             labels = labels,
             projects = memory.remembered().map { it.current },
         )
+        val marks = SessionMemory(platform.phoneState, platform.clock)
+        val groups = GroupMemory(marks, platform.phoneState, platform.clock)
+        val choices = ListChoices()
+        val changing = control.running.map { it.keys }
+        val organise = OrganiseSources(choices, marks.marks(), marks.view(), changing)
         SessionsParts(
             projects = projectParts(memory),
-            list = SessionListModel(sources, platform.clock),
+            state = SessionListModel(sources, organise, platform.clock).state.flowOn(compute),
+            organiser = SessionOrganiser(choices, marks, groups, control, platform.scope),
             clipboard = Clipboard(platform.context, platform.scope),
             onRefresh = { platform.scope.launch { refreshAll() } },
         )

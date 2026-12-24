@@ -2,6 +2,8 @@ package com.vibeskoding.familiar.app.presentation.sessions
 
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
+import com.vibeskoding.familiar.core.organise.ListView
+import com.vibeskoding.familiar.core.organise.SessionMarks
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.session.ComputerSessions
@@ -9,6 +11,7 @@ import com.vibeskoding.familiar.host.session.SessionListError
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -31,6 +34,9 @@ class SessionListModelTest {
         labels = MutableStateFlow(mapOf(1L to "desk")),
         projects = MutableStateFlow(emptyMap()),
     )
+    private val choices = ListChoices()
+    private val organise =
+        OrganiseSources(choices, flowOf(SessionMarks()), flowOf(ListView()), MutableStateFlow(emptySet()))
 
     @Test
     fun aConnectedComputerWithItsListNeedsNoNotice() {
@@ -65,7 +71,7 @@ class SessionListModelTest {
 
     @Test
     fun nothingIsCalledEmptyBeforeAListIsKnown() = runTest {
-        val model = SessionListModel(sources) { 5 }
+        val model = SessionListModel(sources, organise) { 5 }
         assertNull(model.state.first().sections)
         lists.value = mapOf(1L to ComputerSessions(1, rows = emptyList()))
         assertEquals(emptyList(), model.state.first().sections)
@@ -77,7 +83,7 @@ class SessionListModelTest {
     fun agesMoveOnEveryMinuteAndANoticeNamesItsComputer() = runTest {
         connections.value = mapOf(1L to ConnectionState.Connecting)
         val seen = mutableListOf<SessionListUi>()
-        val model = SessionListModel(sources) { currentTime }
+        val model = SessionListModel(sources, organise) { currentTime }
         backgroundScope.launch { model.state.toList(seen) }
         runCurrent()
         assertEquals("desk", seen.last().notices.single().label)

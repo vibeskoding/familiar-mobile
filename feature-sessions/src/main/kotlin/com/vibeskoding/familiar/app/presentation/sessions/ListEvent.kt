@@ -1,0 +1,96 @@
+package com.vibeskoding.familiar.app.presentation.sessions
+
+import com.vibeskoding.familiar.core.organise.ListView
+import com.vibeskoding.familiar.core.organise.SessionGroup
+import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.session.SessionRef
+
+/** What a person does to the list and to the sessions on it. */
+sealed interface ListEvent {
+    /** Something that only the phone knows; it works without a connection and at once. */
+    sealed interface OnPhone : ListEvent
+
+    /** Something the computer has to do. */
+    sealed interface OnComputer : ListEvent
+
+    data class Show(val view: ListView) : OnPhone
+
+    /** Finds [query] in the names; null closes the search. */
+    data class Search(val query: String?) : OnPhone
+
+    /** Shows the sessions of one computer, or of all for null. */
+    data class OnlyComputer(val computerId: Long?) : OnPhone
+
+    data class Archive(val sessions: List<SessionRef>) : OnPhone
+
+    data class Unarchive(val sessions: List<SessionRef>) : OnPhone
+
+    /** Puts [sessions] into a group, or into none for null. */
+    data class Assign(val sessions: List<SessionRef>, val groupId: String?) : OnPhone
+
+    /** Makes a group and puts [sessions] into it. */
+    data class NewGroup(val name: String, val sessions: List<SessionRef> = emptyList()) : OnPhone
+
+    data class RenameGroup(val group: SessionGroup, val name: String) : OnPhone
+
+    data class DeleteGroup(val group: SessionGroup) : OnPhone
+
+    data class RestoreGroup(val group: SessionGroup, val members: List<SessionRef>) : OnPhone
+
+    data class Rename(val session: SessionEntry, val name: String) : OnComputer
+
+    /** Ends the processes of [sessions]; their conversations stay. */
+    data class Stop(val sessions: List<SessionEntry>) : OnComputer
+
+    data class Restart(val session: SessionEntry) : OnComputer
+
+    data class Move(val session: SessionEntry, val folder: String) : OnComputer
+}
+
+/** What came of a [ListEvent], when the list itself does not show it. */
+sealed interface ListNews {
+    data class Archived(val sessions: List<SessionRef>) : ListNews
+
+    data class GroupDeleted(val group: SessionGroup, val members: List<SessionRef>) : ListNews
+
+    /** [hidden] invisible characters were left out of the name. */
+    data class Renamed(val hidden: Int) : ListNews
+
+    /** [stopped] sessions ended, and [failed] did not. */
+    data class Stopped(val stopped: Int, val failed: Int) : ListNews
+
+    data object Restarted : ListNews
+
+    data class Moved(val folder: String) : ListNews
+
+    /** The session moved, and only its own screen shows what it asks now. */
+    data class AsksFirst(val session: SessionRef) : ListNews
+
+    data class Failed(val problem: ChangeProblem) : ListNews
+}
+
+/** Why a session was not changed. */
+sealed interface ChangeProblem {
+    data object NoName : ChangeProblem
+
+    data object HeldElsewhere : ChangeProblem
+
+    data object Busy : ChangeProblem
+
+    data object InProgress : ChangeProblem
+
+    data object NotRunning : ChangeProblem
+
+    data object OwnWorktree : ChangeProblem
+
+    data object FolderGone : ChangeProblem
+
+    data object NotStopped : ChangeProblem
+
+    data object NotSeen : ChangeProblem
+
+    data object NoConnection : ChangeProblem
+
+    /** The command on the computer said no, in these words. */
+    data class Refused(val message: String) : ChangeProblem
+}

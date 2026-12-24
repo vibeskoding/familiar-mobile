@@ -30,6 +30,23 @@ public class NameSearch(query: String, private val decompose: (String) -> String
         return next == wanted.length
     }
 
+    /**
+     * Every place in [name] that the query matches, as ranges of [name] itself; empty for an empty query. O(length).
+     */
+    public fun rangesIn(name: String): List<IntRange> {
+        if (matchesAll) return emptyList()
+        val sources = mutableListOf<Int>()
+        val letters = StringBuilder(name.length)
+        name.forEachIndexed { index, letter ->
+            letters.append(plain(letter.toString()))
+            while (sources.size < letters.length) sources += index
+        }
+        return generateSequence(letters.indexOf(wanted)) { letters.indexOf(wanted, it + wanted.length) }
+            .takeWhile { it >= 0 }
+            .map { sources[it]..sources[it + wanted.length - 1] }
+            .toList()
+    }
+
     /** Lower case is taken without a language, so Turkish rules never apply. */
     private fun plain(text: String): String = buildString(text.length) {
         for (letter in decompose(text)) {

@@ -1,0 +1,130 @@
+package com.vibeskoding.familiar.app.sessions
+
+import android.content.res.Resources
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vibeskoding.familiar.adapter.cli.CliAdapterCopy
+import com.vibeskoding.familiar.app.feature.AppShortcut
+import com.vibeskoding.familiar.app.feature.Destination
+import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.feature.OnShortcut
+import com.vibeskoding.familiar.app.presentation.sessions.ListEvent
+import com.vibeskoding.familiar.app.presentation.sessions.ListNews
+import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
+import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
+import com.vibeskoding.familiar.app.ui.projects.nameOf
+import com.vibeskoding.familiar.app.ui.sessions.CopiedText
+import com.vibeskoding.familiar.app.ui.sessions.SessionListActions
+import com.vibeskoding.familiar.app.ui.sessions.SessionListScreen
+import com.vibeskoding.familiar.app.ui.sessions.problemText
+import com.vibeskoding.familiar.core.project.ProjectRef
+import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.ui.system.component.LocalMessages
+import com.vibeskoding.familiar.ui.system.component.NoticeAction
+
+/** Before the first state: one computer is assumed, so the screen says that it loads and not that it is empty. */
+private val LOADING = SessionListUi(sections = null, notices = emptyList(), computerCount = 1, nowMillis = 0)
+
+/** The session list, and the folder picker in its place while the person looks for a new folder for a session. */
+@Composable
+internal fun SessionListPlace(parts: SessionsParts, navigator: Navigator, modifier: Modifier = Modifier) {
+    val ui by parts.state.collectAsStateWithLifecycle(LOADING)
+    var moving by remember { mutableStateOf<SessionEntry?>(null) }
+    val actions = remember(parts, navigator) { actionsOf(parts, navigator) { moving = it } }
+    OnShortcut(AppShortcut.NewSession, action = actions.onNewSession)
+    TellNews(parts.organiser, navigator)
+    val session = moving
+    if (session == null) {
+        SessionListScreen(ui, CliAdapterCopy.commandName, actions, modifier)
+    } else {
+        FolderPlace(
+            parts = parts.projects,
+            start = ProjectRef(session.ref.computerId, session.row.cwd.orEmpty()),
+            label = session.computerLabel,
+            onUse = {
+                moving = null
+                parts.organiser.handle(ListEvent.Move(session, it.folder))
+            },
+            onBack = { moving = null },
+        )
+    }
+}
+
+private fun actionsOf(parts: SessionsParts, navigator: Navigator, onMove: (SessionEntry) -> Unit) = SessionListActions(
+    onOpen = { navigator.open(Destination.Chat(it)) },
+    onCopy = { copied ->
+        when (copied) {
+            is CopiedText.Plain -> parts.clipboard.copy(copied.text)
+            is CopiedText.Sensitive -> parts.clipboard.copySensitive(copied.text)
+        }
+    },
+    onRefresh = parts.onRefresh,
+    onNewSession = { navigator.open(Destination.NewSession) },
+    onComputers = { navigator.open(Destination.Computers) },
+    onAddComputer = { navigator.open(Destination.AddComputer) },
+    onComputer = { navigator.open(Destination.ComputerDetails(it)) },
+    onSettings = { navigator.open(Destination.Settings) },
+    onMove = onMove,
+    onEvent = parts.organiser::handle,
+)
+
+/** Says what came of what the person asked for; a session that asks something shows its own screen. */
+@Composable
+private fun TellNews(organiser: SessionOrganiser, navigator: Navigator) {
+    val messages = LocalMessages.current
+    val resources by rememberUpdatedState(LocalResources.current)
+    val currentNavigator by rememberUpdatedState(navigator)
+    LaunchedEffect(organiser, messages) {
+        organiser.news.collect { news ->
+            messages.show(textOf(news, resources), undoOf(news, resources, organiser::handle))
+            if (news is ListNews.AsksFirst) {
+                currentNavigator.open(Destination.Chat(news.session))
+                currentNavigator.open(Destination.Terminal(news.session))
+            }
+        }
+    }
+}
+
+private fun undoOf(news: ListNews, resources: Resources, onEvent: (ListEvent) -> Unit): NoticeAction? {
+    val undo = when (news) {
+        is ListNews.Archived -> ListEvent.Unarchive(news.sessions)
+
+        is ListNews.GroupDeleted -> ListEvent.RestoreGroup(news.group, news.members)
+
+        is ListNews.AsksFirst, is ListNews.Failed, is ListNews.Moved, is ListNews.Renamed, is ListNews.Stopped,
+        ListNews.Restarted,
+        -> null
+    }
+    return undo?.let { NoticeAction(resources.getString(R.string.news_undo)) { onEvent(it) } }
+}
+
+private fun textOf(news: ListNews, resources: Resources): String = when (news) {
+    is ListNews.Archived -> resources.countText(R.plurals.news_archived, news.sessions.size)
+    is ListNews.GroupDeleted -> resources.countText(R.plurals.news_group_deleted, news.members.size)
+    is ListNews.Renamed -> renamedText(news.hidden, resources)
+    is ListNews.Stopped -> stoppedText(news, resources)
+    is ListNews.Moved -> resources.getString(R.string.news_moved, nameOf(news.folder))
+    is ListNews.AsksFirst -> resources.getString(R.string.news_asks_first)
+    is ListNews.Failed -> problemText(news.problem, resources)
+    ListNews.Restarted -> resources.getString(R.string.news_restarted)
+}
+
+private fun Resources.countText(id: Int, count: Int): String = getQuantityString(id, count, count)
+
+private fun renamedText(hidden: Int, resources: Resources): String = listOfNotNull(
+    resources.getString(R.string.news_renamed),
+    hidden.takeIf { it > 0 }?.let { resources.countText(R.plurals.news_hidden, it) },
+).joinToString(" · ")
+
+private fun stoppedText(news: ListNews.Stopped, resources: Resources): String = listOfNotNull(
+    resources.countText(R.plurals.news_stopped, news.stopped),
+    news.failed.takeIf { it > 0 }?.let { resources.countText(R.plurals.news_not_stopped, it) },
+).joinToString(" · ")

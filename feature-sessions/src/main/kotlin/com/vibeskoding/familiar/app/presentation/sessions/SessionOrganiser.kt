@@ -1,0 +1,133 @@
+package com.vibeskoding.familiar.app.presentation.sessions
+
+import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.text.cleanName
+import com.vibeskoding.familiar.host.session.ChangeError
+import com.vibeskoding.familiar.host.session.GroupMemory
+import com.vibeskoding.familiar.host.session.SessionChange
+import com.vibeskoding.familiar.host.session.SessionControl
+import com.vibeskoding.familiar.host.session.SessionMemory
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+/** How many sessions of a batch the computer works on at once, so that a large one does not slow it down. */
+private const val BATCH_WIDTH = 4
+
+/**
+ * Does what the person asks for on the list. The work belongs to [scope] and not to the screen; [news] waits until a
+ * screen reads it, and each is read once.
+ */
+class SessionOrganiser(
+    private val filter: ListChoices,
+    private val memory: SessionMemory,
+    private val groups: GroupMemory,
+    private val control: SessionControl,
+    private val scope: CoroutineScope,
+) {
+    private val told = Channel<ListNews>(Channel.UNLIMITED)
+
+    val news: Flow<ListNews> = told.receiveAsFlow()
+
+    fun handle(event: ListEvent) {
+        // The field and the chip follow the finger, so they never wait for a coroutine.
+        when (event) {
+            is ListEvent.Search -> filter.query.value = event.query
+            is ListEvent.OnlyComputer -> filter.computerId.value = event.computerId
+            is ListEvent.OnPhone -> scope.launch { keep(event) }
+            is ListEvent.OnComputer -> scope.launch { change(event) }
+        }
+    }
+
+    private suspend fun keep(event: ListEvent.OnPhone) = when (event) {
+        is ListEvent.Search, is ListEvent.OnlyComputer -> Unit
+
+        is ListEvent.Show -> memory.show(event.view)
+
+        is ListEvent.Archive -> {
+            memory.archive(event.sessions)
+            told.send(ListNews.Archived(event.sessions))
+        }
+
+        is ListEvent.Unarchive -> memory.unarchive(event.sessions)
+
+        is ListEvent.Assign -> memory.assign(event.sessions, event.groupId)
+
+        is ListEvent.NewGroup -> {
+            val group = groups.create(event.name)
+            if (group != null && event.sessions.isNotEmpty()) memory.assign(event.sessions, group.id)
+            Unit
+        }
+
+        is ListEvent.RenameGroup -> groups.rename(event.group, event.name)
+
+        is ListEvent.DeleteGroup -> told.send(ListNews.GroupDeleted(event.group, groups.delete(event.group)))
+
+        is ListEvent.RestoreGroup -> groups.restore(event.group, event.members)
+    }
+
+    private suspend fun change(event: ListEvent.OnComputer) {
+        val news = when (event) {
+            is ListEvent.Rename ->
+                newsOf(event.session, SessionChange.Rename(event.name), ListNews.Renamed(hiddenIn(event.name)))
+
+            is ListEvent.Restart -> newsOf(event.session, SessionChange.Restart, ListNews.Restarted)
+
+            is ListEvent.Move -> newsOf(event.session, SessionChange.Move(event.folder), ListNews.Moved(event.folder))
+
+            is ListEvent.Stop -> stop(event.sessions)
+        }
+        told.send(news)
+    }
+
+    private suspend fun newsOf(session: SessionEntry, change: SessionChange, done: ListNews): ListNews =
+        when (val outcome = control.change(session, change)) {
+            is Outcome.Success -> done
+            is Outcome.Failure -> newsOf(session, outcome.error)
+        }
+
+    private fun newsOf(session: SessionEntry, error: ChangeError): ListNews =
+        if (error == ChangeError.AsksFirst) ListNews.AsksFirst(session.ref) else ListNews.Failed(problemOf(error))
+
+    /** One session tells why it did not end; of several, the count is told. */
+    private suspend fun stop(sessions: List<SessionEntry>): ListNews {
+        val outcomes = coroutineScope {
+            val places = Semaphore(BATCH_WIDTH)
+            sessions.map { async { places.withPermit { control.change(it, SessionChange.Stop) } } }.awaitAll()
+        }
+        val failures = outcomes.filterIsInstance<Outcome.Failure<ChangeError>>()
+        val only = failures.singleOrNull()?.takeIf { sessions.size == 1 }
+        return if (only != null) {
+            ListNews.Failed(problemOf(only.error))
+        } else {
+            ListNews.Stopped(stopped = outcomes.size - failures.size, failed = failures.size)
+        }
+    }
+}
+
+/** How many visible places of [name] are lost when its invisible characters are removed. */
+private fun hiddenIn(name: String): Int = name.solidCharacters() - cleanName(name).solidCharacters()
+
+private fun String.solidCharacters(): Int = count { !it.isWhitespace() && !it.isLowSurrogate() }
+
+internal fun problemOf(error: ChangeError): ChangeProblem = when (error) {
+    ChangeError.NoName -> ChangeProblem.NoName
+    ChangeError.HeldElsewhere -> ChangeProblem.HeldElsewhere
+    ChangeError.Busy -> ChangeProblem.Busy
+    ChangeError.InProgress -> ChangeProblem.InProgress
+    ChangeError.NotRunning -> ChangeProblem.NotRunning
+    ChangeError.OwnWorktree -> ChangeProblem.OwnWorktree
+    ChangeError.FolderGone -> ChangeProblem.FolderGone
+    ChangeError.NotStopped -> ChangeProblem.NotStopped
+    ChangeError.NotSeen, ChangeError.AsksFirst -> ChangeProblem.NotSeen
+    is ChangeError.Refused -> ChangeProblem.Refused(error.message)
+    is ChangeError.Host -> ChangeProblem.NoConnection
+}

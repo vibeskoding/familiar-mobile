@@ -15,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.sessions.R
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.session.OverviewCard
+import com.vibeskoding.familiar.core.organise.OverviewCard
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.ui.system.component.ContentSheet
@@ -38,7 +38,7 @@ private data class Fact(val icon: FamiliarIcon, val name: String, val value: Str
 internal fun SessionDetails(card: OverviewCard, nowMillis: Long, onDismiss: () -> Unit) {
     ContentSheet(titleOf(card.entry.row), onDismiss) {
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(SpacingTokens.s4.toComposeDp()),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(SpacingTokens.padding.toComposeDp()),
             verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
         ) {
             factsOf(card, nowMillis).forEach { FactRow(it) }
