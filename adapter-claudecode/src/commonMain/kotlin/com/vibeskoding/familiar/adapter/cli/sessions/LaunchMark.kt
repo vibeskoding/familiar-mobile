@@ -14,6 +14,9 @@ internal object LaunchMark {
     /** `J TAB job record on one line`; the record is empty when it cannot be read. */
     const val RECORD: String = "J"
 
+    /** `F TAB path`: where a folder really is, without links. */
+    const val FOLDER: String = "F"
+
     /** The copy was removed. */
     const val REMOVED: String = "R"
 }

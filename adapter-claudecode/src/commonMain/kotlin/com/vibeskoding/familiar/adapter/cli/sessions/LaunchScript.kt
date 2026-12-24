@@ -62,6 +62,7 @@ internal fun startScript(folder: String, arguments: List<String>): String? {
         quoted(folder)?.let { "folder=$it" },
         """case "${'$'}folder" in /*) cd "${'$'}folder" 2>/dev/null ;; *) false ;; esac ||""" +
             " { echo ${LaunchMark.NO_FOLDER}; exit 0; }",
+        $$"""printf '$${LaunchMark.TIME}\t%s\n' "$(date +%s)"""",
         if (null in words) null else words.joinToString(" ", prefix = "launch \"${'$'}cli\" "),
     )
 }
@@ -81,3 +82,22 @@ internal fun removeCopyScript(jobId: String, copyId: String): String = listOf(
     "$cli" rm $$jobId >/dev/null 2>&1 </dev/null && echo $${LaunchMark.REMOVED}
     """.trimIndent(),
 ).joinToString("\n", postfix = "\n")
+
+/** What the command can do to a job that exists; [word] is its own name for it. */
+internal enum class JobCommand(val word: String) { Stop("stop"), Restart("respawn"), Remove("rm") }
+
+/** Runs [command] for the job [jobId], one that [isJobId] accepts. A restarted session goes on after the script. */
+internal fun jobScript(command: JobCommand, jobId: String): String = listOf(
+    FIND_COMMAND,
+    detachedLaunch(COMMAND_LIMIT),
+    $$"""launch "$cli" $${command.word} $$jobId""",
+).joinToString("\n", postfix = "\n")
+
+/** Prints where [folder] really is, or that it is not there; `null` when it holds a NUL. */
+internal fun realFolderScript(folder: String): String? = script(
+    quoted(folder)?.let { "folder=$it" },
+    $$"""
+    if cd "$folder" 2>/dev/null; then printf '$${LaunchMark.FOLDER}\t%s\n' "$(pwd -P)"
+    else echo $${LaunchMark.NO_FOLDER}; fi
+    """.trimIndent(),
+)

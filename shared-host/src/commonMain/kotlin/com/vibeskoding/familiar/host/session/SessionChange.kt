@@ -1,0 +1,69 @@
+package com.vibeskoding.familiar.host.session
+
+import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.connection.HostLink
+
+/** What a person can do to a session from outside its conversation. The conversation is kept by every one of them. */
+public sealed interface SessionChange {
+    /** Gives it a [name] of any length; invisible characters are left out. */
+    public data class Rename(val name: String) : SessionChange
+
+    /** Ends its background process. */
+    public data object Stop : SessionChange
+
+    /** Ends its background process and starts it again under the same id. */
+    public data object Restart : SessionChange
+
+    /** Takes its background jobs off the computer's list. */
+    public data object Dismiss : SessionChange
+
+    /** Goes on in [folder], an absolute path; an idle process of the session is ended first. */
+    public data class Move(val folder: String) : SessionChange
+}
+
+/** Why a [SessionChange] did not happen. */
+public sealed interface ChangeError {
+    /** The name has no visible character. */
+    public data object NoName : ChangeError
+
+    /** Another program on the computer, such as an editor or a terminal, runs the session. */
+    public data object HeldElsewhere : ChangeError
+
+    /** The session works or waits for an answer; the change would end that. */
+    public data object Busy : ChangeError
+
+    /** Another change of the same session is not finished yet. */
+    public data object InProgress : ChangeError
+
+    /** The session has no background process, so there is nothing to stop or to start again. */
+    public data object NotRunning : ChangeError
+
+    /** Taking the job off the list would delete a worktree of its own, or it cannot be told that it has none. */
+    public data object OwnWorktree : ChangeError
+
+    /** The folder of the session, or the one it should move to, does not exist. */
+    public data object FolderGone : ChangeError
+
+    /** The process did not end in time, so nothing else was done. */
+    public data object NotStopped : ChangeError
+
+    /** The session moved, and its own screen now asks the person something, such as whether to trust the folder. */
+    public data object AsksFirst : ChangeError
+
+    /** The command ran, but the computer's list does not show the change; it may still come. */
+    public data object NotSeen : ChangeError
+
+    /** The command refused, in these words. */
+    public data class Refused(val message: String) : ChangeError
+
+    /** The computer could not be used. */
+    public data class Host(val cause: HostError) : ChangeError
+}
+
+/** Changes sessions on a computer; the agent adapter implements it. */
+public fun interface SessionChanger {
+    /** Does [change] to the session of [row]. The caller makes sure that a session has one change at a time. */
+    public suspend fun change(link: HostLink, row: SessionRow, change: SessionChange): Outcome<Unit, ChangeError>
+}

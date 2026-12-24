@@ -3,11 +3,9 @@ package com.vibeskoding.familiar.adapter.cli.sessions
 import com.vibeskoding.familiar.adapter.cli.CliSessionSource
 import com.vibeskoding.familiar.adapter.cli.EXIT_COMMAND_NOT_FOUND
 import com.vibeskoding.familiar.adapter.cli.asHostError
-import com.vibeskoding.familiar.adapter.cli.attachIdFrom
 import com.vibeskoding.familiar.core.model.isSessionUuid
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
-import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.text.cleanName
@@ -15,14 +13,6 @@ import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.SessionLauncher
 import com.vibeskoding.familiar.host.session.WakeError
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
-
-/** Longest wait for a small read. */
-private val READ_TIMEOUT: Duration = 20.seconds
-
-/** The command names a session's own job after the first characters of the session id. */
-private const val OWN_JOB_ID_LENGTH = 8
 
 private typealias Launch = Outcome<Unit, WakeError>
 
@@ -85,31 +75,13 @@ public object CliSessionLauncher : SessionLauncher {
         before: List<SessionRow>,
     ): Launch {
         val exit = lines[LaunchMark.EXIT].orEmpty()
-        val text = exit.getOrNull(1).orEmpty()
-        val job = attachIdFrom(text)
-        return when {
-            exit.firstOrNull() != "0" -> failed(HostError.Failed(reasonIn(text)))
-            job == null || job == sessionId.take(OWN_JOB_ID_LENGTH) -> Outcome.Success(Unit)
-            else -> checkedForCopy(link, sessionId, LaunchedJob(job, before.any { it.id == job }, sinceOf(lines)))
+        if (exit.firstOrNull() != "0") return failed(HostError.Failed(reasonIn(exit.getOrNull(1).orEmpty())))
+        return when (CopyCheck(link, sessionId, before.mapTo(mutableSetOf()) { it.id }).after(lines)) {
+            Continued.Same -> Outcome.Success(Unit)
+            Continued.CopyRemoved -> Outcome.Failure(WakeError.Copied(isRemoved = true))
+            Continued.CopyKept -> Outcome.Failure(WakeError.Copied(isRemoved = false))
         }
     }
-
-    private fun sinceOf(lines: Map<String, List<String>>): Long? = lines[LaunchMark.TIME]?.firstOrNull()?.toLongOrNull()
-
-    private suspend fun checkedForCopy(link: HostLink, sessionId: String, job: LaunchedJob): Launch {
-        val output = link.run(recordScript(job.id), READ_TIMEOUT).getOrNull()
-        val record = output?.let { JobRecord.parse(linesOf(it)[LaunchMark.RECORD]?.firstOrNull().orEmpty()) }
-        val copy = record?.sessionId?.takeIf { it != sessionId }
-        return when {
-            copy == null -> Outcome.Success(Unit)
-            !record.isEmptyCopyOf(sessionId, job) -> Outcome.Failure(WakeError.Copied(isRemoved = false))
-            else -> Outcome.Failure(WakeError.Copied(isRemoved = remove(link, job.id, copy)))
-        }
-    }
-
-    private suspend fun remove(link: HostLink, jobId: String, copyId: String): Boolean =
-        link.run(removeCopyScript(jobId, copyId), READ_TIMEOUT).getOrNull()
-            ?.let { LaunchMark.REMOVED in linesOf(it) } == true
 
     private fun failed(cause: HostError): Launch = Outcome.Failure(WakeError.Host(cause))
 }

@@ -12,6 +12,9 @@ private const val MILLIS_PER_SECOND = 1000L
 /** A record may be this much older than the time taken just before the launch: that time has whole seconds only. */
 private const val SLACK_MILLIS = 1000L
 
+/** What a record says of a job that has no worktree of its own. */
+private const val NOT_ISOLATED = "none"
+
 /** The job a launch named: whether it was listed before, and when the launch began (epoch seconds of the computer). */
 internal data class LaunchedJob(val id: String, val wasListed: Boolean, val sinceSeconds: Long?)
 
@@ -21,6 +24,11 @@ internal data class JobRecord(
     val copiedFrom: String?,
     val createdAtMillis: Long?,
     val hasWorktree: Boolean,
+    /**
+     * True only when the record says that the job works in the folder of its session. Removing any other job may delete
+     * a worktree with it, so a missing or an unknown word counts as not shared.
+     */
+    val sharesFolder: Boolean = false,
 ) {
     /**
      * True when removing the job loses nothing: [job] was made by this launch as a copy of [source] and has no
@@ -40,6 +48,7 @@ internal data class JobRecord(
                 createdAtMillis = job["createdAt"].string()?.let(IsoUtc::parseMillis),
                 // Anything but an absent one counts: a wrong guess would let the command delete a folder.
                 hasWorktree = job["worktreePath"].let { it != null && it != JsonNull && it.string() != "" },
+                sharesFolder = job["bgIsolation"].string() == NOT_ISOLATED,
             )
         }
     }
