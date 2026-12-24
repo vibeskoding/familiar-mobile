@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.FilterConfiguration
+import java.util.Properties
 
 /**
  * Convention for the Android application module: AGP application plugin, Compose, shared Android settings, and the
@@ -51,7 +52,23 @@ androidComponents {
 /** Every processor type that Android 13 and later runs on; no phone is left out (owner, 2026-12-25). */
 val processorTypes = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
+/** The number of this build from gradle/version.properties, which a person raises for each test build. */
+val buildNumber = providers.fileContents(rootProject.layout.projectDirectory.file("gradle/version.properties"))
+    .asText
+    .map { text -> Properties().apply { load(text.reader()) }.getProperty("build").toInt() }
+
+/** The commit of the sources, so that a build can be told from another with the same number; "" outside of git. */
+val commit = providers.exec {
+    commandLine("git", "rev-parse", "--short", "HEAD")
+    workingDir = rootProject.projectDir
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim() }
+
 android {
+    defaultConfig {
+        versionCode = buildNumber.get()
+        versionName = "0.0.${buildNumber.get()}" + commit.get().let { if (it.isEmpty()) "" else "+$it" }
+    }
     splits {
         abi {
             isEnable = true

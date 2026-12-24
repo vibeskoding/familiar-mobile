@@ -128,9 +128,7 @@ internal class AppGraph(override val platform: Platform) : AppServices {
         val pending = setOf(
             Destination.ComputerCards::class,
             Destination.Project::class,
-            Destination.FolderTerminal::class,
             Destination.Agents::class,
-            Destination.Report::class,
         )
     }
 }
