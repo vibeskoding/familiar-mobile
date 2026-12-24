@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.approvals
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
+import com.vibeskoding.familiar.adapter.cli.CliConversationReader
 import com.vibeskoding.familiar.adapter.cli.hooks.DeskTools
 import com.vibeskoding.familiar.adapter.cli.hooks.HOOK_FILE
 import com.vibeskoding.familiar.adapter.cli.hooks.HookDesk
@@ -15,6 +16,7 @@ import com.vibeskoding.familiar.app.adapter.approvals.PersonPrompt
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.SessionSlot
+import com.vibeskoding.familiar.app.presentation.approvals.CardsSetupModel
 import com.vibeskoding.familiar.app.presentation.approvals.DecisionModel
 import com.vibeskoding.familiar.app.presentation.approvals.LockModel
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
@@ -48,15 +50,19 @@ class ApprovalsWiring(val services: AppServices, private val io: CoroutineDispat
         HostHookPackages(services.connections, records, keys, JvmSha256, source)
     }
 
-    /** The hook files of the computers: consent, install, check and removal. No screen offers an install yet. */
+    /** What is installed on the computers, for the check-up of another feature. Only the page here installs. */
     val packages: HookPackages get() = hooks
 
+    private val setup by lazy { CardsSetupModel(hooks, services.problems, services.platform.scope) }
+
     private val cards: DecisionCards by lazy {
-        val tools = DeskTools(records, keys, JvmSha256, services.platform.clock, services.platform.records.approvals)
+        val conversations = CliConversationReader(services.connections)
+        val platform = services.platform
+        val tools = DeskTools(records, keys, JvmSha256, platform.clock, platform.records.approvals, conversations)
         HookDesk(services.connections, hooks, tools).also { desk -> services.platform.scope.launch { desk.run() } }
     }
 
-    private val model by lazy { DecisionModel(cards) }
+    private val model by lazy { DecisionModel(cards, services.problems) }
     private val lock by lazy {
         val platform = services.platform
         LockModel(platform.settings, platform.phoneState, prompt, SystemClock::elapsedRealtime)
@@ -73,11 +79,11 @@ class ApprovalsWiring(val services: AppServices, private val io: CoroutineDispat
 
     /** The open requests of a session, drawn above the message box. */
     val decisions: SessionSlot = SessionSlot { session, navigator, modifier ->
-        SessionDecisionsSlot(model, session, navigator, modifier)
+        SessionDecisionsSlot(model, setup, session, navigator, modifier)
     }
 
     /** The screens of this feature. */
-    val feature: Feature = ApprovalsFeature({ model }, { services.platform.records.approvals })
+    val feature: Feature = ApprovalsFeature({ model }, { setup }, { services.platform.records.approvals })
 
     /** Shows [content] only while the app is unlocked (US-071). The shell puts the whole app into it. */
     @Composable

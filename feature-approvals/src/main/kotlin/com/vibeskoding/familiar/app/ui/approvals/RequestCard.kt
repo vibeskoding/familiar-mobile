@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.ui.approvals
 
+import android.content.ClipData
 import android.os.SystemClock
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +17,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -46,6 +50,7 @@ import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
+import kotlinx.coroutines.launch
 
 /** What a card can ask for. The answer goes to the desk; nothing here decides anything. */
 @Stable
@@ -139,7 +144,8 @@ private fun menuOf(
     read: Boolean,
     onPage: (CardPage) -> Unit,
 ): List<MenuEntry> {
-    val isPlan = request.content is RequestContent.Plan
+    val content = request.content
+    val isPlan = content is RequestContent.Plan
     val reason = if (isPlan) R.string.approvals_plan_feedback else R.string.approvals_deny_reason
     val deny = MenuEntry(UiAction.Deny, stringResource(reason), { onPage(CardPage.Reason) }, enabled = free)
     val always = MenuEntry(
@@ -150,10 +156,22 @@ private fun menuOf(
         enabled = free && read,
     )
     return when {
-        request.content is RequestContent.Questions -> emptyList()
+        content is RequestContent.Plan -> listOf(deny, copyOf(content))
+        content is RequestContent.Questions -> emptyList()
         request.proposal == null -> listOf(deny)
         else -> listOf(deny, always)
     }
+}
+
+/** Copies the plan as it is written: its own characters, never the marks that show them (DEC-227). */
+@Composable
+private fun copyOf(plan: RequestContent.Plan): MenuEntry {
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val name = stringResource(R.string.approvals_plan_copy)
+    return MenuEntry(UiAction.Copy, name, {
+        scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, plan.markdown))) }
+    })
 }
 
 @Composable
@@ -208,10 +226,8 @@ private fun Notice(state: CardState, problem: CardProblem?, dropped: Boolean) {
     val text = when {
         state is CardState.Sending -> stringResource(R.string.approvals_sending)
         dropped -> stringResource(R.string.approvals_too_quick)
-        problem != null -> stringResource(textOf(problem))
+        problem != null -> return ErrorLine(stringResource(textOf(problem)))
         else -> closedText(state)
     } ?: return
-    val palette = FamiliarTheme.palette
-    val colour = if (problem != null && !dropped) palette.accent.danger else palette.surface.foregroundMuted
-    FamiliarText(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, TextRole.Meta, colour)
+    Muted(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }

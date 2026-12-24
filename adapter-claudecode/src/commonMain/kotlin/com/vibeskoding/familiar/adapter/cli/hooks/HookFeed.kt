@@ -7,7 +7,6 @@ import com.vibeskoding.familiar.core.approval.isOpen
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.signing.hex
-import com.vibeskoding.familiar.host.approval.ApprovalCard
 import com.vibeskoding.familiar.host.approval.CardsState
 import com.vibeskoding.familiar.host.connection.FollowUse
 import com.vibeskoding.familiar.host.connection.HostConnections
@@ -50,6 +49,7 @@ internal class HookFeed(
     private val facts: SessionFacts,
 ) {
     private val reader = RequestReader(tools.sha256)
+    private val evidence = CallEvidence(tools.conversations)
 
     /** The last lines that were handled. A new connection repeats the latest ones, and an old end must not end anew. */
     private val handled = LinkedHashSet<String>()
@@ -75,7 +75,7 @@ internal class HookFeed(
             is HookEvent.Asked -> onAsked(session, event, scope)
             is HookEvent.TooLarge -> facts.withoutCard.update { it + session }
             is HookEvent.Ended -> onEnded(event)
-            is HookEvent.Happened -> onHappened(session, event)
+            is HookEvent.Happened -> onHappened(session, event, scope)
         }
     }
 
@@ -90,7 +90,7 @@ internal class HookFeed(
             cards.add(request)
             scope.launch {
                 delay(left.seconds + EXPIRY_GRACE)
-                cards.apply(asked.id, CardEvent.Ended)
+                cards.apply(asked.id, CardEvent.NoAnswer)
             }
         }
     }
@@ -105,26 +105,34 @@ internal class HookFeed(
             ?.takeIf { it.hash == asked.hash && it.decision.session == session }
     }
 
-    private fun onEnded(event: HookEvent.Ended) {
-        cards.apply(event.id, if (event.reason == HookEnd.Decided) CardEvent.Accepted else CardEvent.Ended)
-    }
+    private fun onEnded(event: HookEvent.Ended) = cards.apply(event.id, closedBy(event.reason))
 
-    /** The same tool use went on, or the turn ended, while a card was open: the person at the computer answered. */
-    private suspend fun onHappened(session: SessionRef, event: HookEvent.Happened) {
+    private suspend fun onHappened(session: SessionRef, event: HookEvent.Happened, scope: CoroutineScope) {
         event.mode?.let { mode -> facts.modes.update { it + (session to mode) } }
         facts.withoutCard.update { it - session }
-        cards.all.value.filter { it.isAnsweredBy(session, event) }.forEach { card ->
-            val id = card.request.decision.id
-            cards.apply(id, CardEvent.SeenOnComputer)
-            cancel(id)
+        val waiting = cards.all.value.filter { it.request.decision.session == session && it.state.isWaiting }
+        val end = HookEntries.TURN_ENDS[event.event]
+        if (end != null) {
+            waiting.forEach { close(it.request, end) }
+        } else {
+            waiting.filter { it.request.isAlike(event) }.forEach { card ->
+                scope.launch { if (evidence.allEnded(card.request)) close(card.request, CardEvent.SeenOnComputer) }
+            }
         }
     }
 
+    /** A call of the same agent, tool and input ended: a reason to look closer, but no proof (DEC-228). */
+    private fun ApprovalRequest.isAlike(event: HookEvent.Happened): Boolean = event.event in HookEntries.CALL_ENDS &&
+        event.agent == origin.agent && event.use == ToolUse(tool, tools.sha256.hex(input))
+
     /** An answer of this phone that is on its way says so itself, in the line that ends the hook. */
-    private fun ApprovalCard.isAnsweredBy(session: SessionRef, event: HookEvent.Happened): Boolean {
-        val waits = request.decision.session == session && state.isOpen && state !is CardState.Sending
-        val use = ToolUse(request.tool, tools.sha256.hex(request.input))
-        return waits && (event.event in HookEntries.TURN_ENDS || event.use == use)
+    private val CardState.isWaiting: Boolean get() = isOpen && this !is CardState.Sending
+
+    private suspend fun close(request: ApprovalRequest, event: CardEvent) {
+        val id = request.decision.id
+        if (cards.find(id)?.state?.isWaiting != true) return
+        cards.apply(id, event)
+        cancel(id)
     }
 
     /** Tells the hook to stop waiting. It would stop by itself soon, so a failure changes nothing. */
@@ -140,4 +148,13 @@ internal class HookFeed(
         /** The hook's own end line says why it ended; this only closes a card whose line never came. */
         val EXPIRY_GRACE = 3.seconds
     }
+}
+
+/** What the end of a hook means for its card. Only a cause that the hook itself saw is named (DEC-227). */
+private fun closedBy(end: HookEnd): CardEvent = when (end) {
+    HookEnd.Decided -> CardEvent.Accepted
+    HookEnd.Orphaned -> CardEvent.TurnEnded
+    HookEnd.Refused -> CardEvent.Refused
+    HookEnd.TimedOut -> CardEvent.NoAnswer
+    HookEnd.Cancelled, HookEnd.Removed, HookEnd.Stopped -> CardEvent.Ended
 }

@@ -30,7 +30,6 @@ import com.vibeskoding.familiar.app.approvals.R
 import com.vibeskoding.familiar.app.presentation.approvals.InputPiece
 import com.vibeskoding.familiar.app.presentation.approvals.PieceKind
 import com.vibeskoding.familiar.core.design.Argb
-import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
@@ -69,7 +68,7 @@ private fun Reader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modifier: 
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(max = RowTokens.oneLine.toComposeDp() * rows)
+            .heightIn(max = readingBoxHeight(rows))
             .background(code.background.toColor(), shape)
             .border(SpacingTokens.s1.toComposeDp() / BORDER_SHARE, code.border.toColor(), shape)
             .semantics {

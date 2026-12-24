@@ -44,11 +44,15 @@ public sealed interface HookEvent {
     /** The hook of the request [id] ended. */
     public data class Ended(override val session: SessionId, val id: String, val reason: HookEnd) : HookEvent
 
-    /** Something happened in the session. [mode] is its permission mode when the computer said it. */
+    /**
+     * Something happened in the session. [mode] is its permission mode when the computer said it, and [agent] the
+     * sub-agent it happened in, null for the main one.
+     */
     public data class Happened(
         override val session: SessionId,
         val event: String,
         val mode: String?,
+        val agent: String?,
         val use: ToolUse?,
     ) : HookEvent
 
@@ -91,8 +95,10 @@ public sealed interface HookEvent {
         private fun ended(fields: JsonObject, session: SessionId, id: String): Ended? =
             HookEnd.entries.find { it.key == fields["reason"].string() }?.let { Ended(session, id, it) }
 
-        private fun happened(fields: JsonObject, session: SessionId): Happened? = fields["event"].string()
-            ?.let { Happened(session, it, fields["mode"].string()?.ifEmpty { null }, useOf(fields)) }
+        private fun happened(fields: JsonObject, session: SessionId): Happened? = fields["event"].string()?.let {
+            val mode = fields["mode"].string()?.ifEmpty { null }
+            Happened(session, it, mode, fields["agent"].string()?.ifEmpty { null }, useOf(fields))
+        }
 
         private fun asked(fields: JsonObject, session: SessionId, id: String): Asked? {
             val hash = fields["hash"].string()?.takeIf(HASH::matches)

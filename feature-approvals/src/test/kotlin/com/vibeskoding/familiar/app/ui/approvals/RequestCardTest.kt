@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.ui.approvals
 
 import android.Manifest
 import android.app.Application
+import android.content.ClipboardManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,6 +22,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.adapter.cli.hooks.RequestReader
@@ -242,6 +247,44 @@ open class RequestCardTest {
         assertEquals(listOf<PersonAnswer>(PersonAnswer.Answers(mapOf("Which colour?" to "Blue"))), answers)
     }
 
+    /** What is copied is the plan itself: a hidden character stays one, and no mark is added (DEC-227). */
+    @Test
+    fun aPlanIsCopiedAsItIsWritten() {
+        card("ExitPlanMode", """{"plan":"1. Do it\u202E\n```mermaid\nx\n```"}""")
+        compose.onNodeWithText("""1. Do it\u202E""", substring = true).assertExists()
+        compose.onNodeWithText("```mermaid", substring = true).assertExists()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Copy plan").performClick()
+        compose.waitForIdle()
+        val clipboard = ApplicationProvider.getApplicationContext<Application>()
+            .getSystemService(ClipboardManager::class.java)
+        val copied = clipboard.primaryClip?.getItemAt(0)?.text
+        val source = listOf("1. Do it${'\u202E'}", "```mermaid", "x", "```")
+        assertEquals(source, "$copied".lines())
+        assertEquals(emptyList(), answers)
+    }
+
+    @Test
+    @Config(qualifiers = "w780dp-h360dp")
+    fun inALowWindowTheButtonsStayInView() {
+        val long = (1..200).joinToString("\\n") { "echo $it" }
+        card(input = """{"command":"$long"}""")
+        compose.onNodeWithText("Show more").performClick()
+        val box = compose.onNodeWithContentDescription("Input, verbatim").getUnclippedBoundsInRoot()
+        assertTrue(box.height <= LOW_WINDOW * SHARE, "the box is ${box.height} high")
+        compose.onNodeWithText("Deny").assertExists().assertIsEnabled()
+    }
+
+    @Test
+    fun theTwoButtonsAreAsWideAsTheirTexts() {
+        card()
+        val deny = compose.onNodeWithText("Deny").getUnclippedBoundsInRoot()
+        val allow = compose.onNodeWithText("Allow once").getUnclippedBoundsInRoot()
+        val card = compose.onNodeWithContentDescription("Input, verbatim").getUnclippedBoundsInRoot()
+        assertTrue(deny.width + allow.width < card.width, "the buttons fill the row")
+        assertEquals(deny.height, allow.height)
+    }
+
     @Test
     fun aPlanIsApprovedOrSentBack() {
         card("ExitPlanMode", """{"plan":"1. Do it"}""")
@@ -270,7 +313,7 @@ open class RequestCardTest {
         val texts = mapOf(
             CardProblem.NotConfirmed to "Not confirmed. Nothing was sent.",
             CardProblem.AlreadyAnswered to "This request is already answered.",
-            CardProblem.TooLong to "Not sent: the answer is too long for the computer. Shorten it.",
+            CardProblem.TooLong to "Not sent: make the answer shorter.",
         )
         texts.forEach { (error, text) ->
             problem = error
@@ -279,6 +322,8 @@ open class RequestCardTest {
     }
 
     private companion object {
+        val LOW_WINDOW = 360.dp
+        const val SHARE = 0.6f
         const val SESSION = "7b0c1a52-9f3e-4d21-8a77-0123456789ab"
         const val RULE = """[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"}],""" +
             """"behavior":"allow","destination":"localSettings"}]"""

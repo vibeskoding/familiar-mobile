@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.adapter.cli.hooks
 
+import com.vibeskoding.familiar.core.approval.CardEvent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -77,13 +78,19 @@ internal class HookEntries(private val place: HookPlace, private val hostId: Str
         private const val STATE_TIMEOUT_S = 10
         private val DENY_LIST = listOf("permissions", "deny")
 
-        /** After these no request of the turn can be open. */
-        val TURN_ENDS = setOf("Stop", "StopFailure", "Interrupt", "SessionEnd")
+        /** After these no request of the turn can be open. Only an interruption says that nobody answered. */
+        val TURN_ENDS = mapOf(
+            "Stop" to CardEvent.Ended,
+            "StopFailure" to CardEvent.Ended,
+            "Interrupt" to CardEvent.TurnEnded,
+            "SessionEnd" to CardEvent.TurnEnded,
+        )
+
+        /** With these a call of a tool is over. */
+        val CALL_ENDS = listOf("PostToolUse", "PostToolUseFailure", "PermissionDenied")
 
         /** Events that say what became of a request or a session; their hooks never wait. */
-        val STATE_EVENTS = listOf(
-            "PostToolUse", "PostToolUseFailure", "PermissionDenied", "SessionStart", "SessionEnd", "Stop",
-            "StopFailure", "Interrupt", "Notification",
-        )
+        val STATE_EVENTS = CALL_ENDS +
+            listOf("SessionStart", "SessionEnd", "Stop", "StopFailure", "Interrupt", "Notification")
     }
 }

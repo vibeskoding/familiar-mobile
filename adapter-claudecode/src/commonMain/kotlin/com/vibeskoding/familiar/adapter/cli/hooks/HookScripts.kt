@@ -141,16 +141,16 @@ internal object HookScripts {
 
     /**
      * The requests that still wait, then the last events and every new one, for as long as the script runs. A busy
-     * session writes more than [LAST_EVENTS] lines while a request waits, so older lines are searched for requests whose
-     * file is still there, and for the lines that say the computer answered them. The number of the first line is fixed
-     * once, so a line that is added meanwhile comes once.
+     * session writes more than [LAST_EVENTS] lines while a request waits, so older lines are searched for requests
+     * whose file is still there, and for the lines that say the computer answered them. The number of the first line
+     * is fixed once, so a line that is added meanwhile comes once.
      */
     fun follow(place: HookPlace): String = START + words(place) + WAITING + $$"""
         events=$state/events.jsonl
         first=$(($(wc -l < "$events" 2> /dev/null || echo 0) - $$LAST_EVENTS + 1))
         [ "$first" -ge 1 ] || first=1
         { cat "$state/events.1.jsonl"; head -n "$((first - 1))" "$events"; } 2> /dev/null |
-          tail -n $$SEARCHED_EVENTS | awk -v ids="$ids" -v ends=" $${HookEntries.TURN_ENDS.joinToString(" ")} " "$waiting"
+          tail -n $$SEARCHED_EVENTS | awk -v ids="$ids" -v ends=" $${HookEntries.TURN_ENDS.keys.joinToString(" ")} " "$waiting"
         exec tail -n "+$first" -F "$events" 2> /dev/null
     """.trimIndent() + "\n"
 

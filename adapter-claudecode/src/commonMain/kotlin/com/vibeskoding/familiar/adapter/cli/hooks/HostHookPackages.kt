@@ -78,11 +78,11 @@ public class HostHookPackages(
     }
 
     override suspend fun plan(computerId: Long): Outcome<InstallPlan, InstallError> =
-        withLink(computerId) { reach -> prepare(computerId, reach).map { installer.planOf(computerId, it) } }
+        withLink(computerId) { reach -> reach.prepare().map { installer.planOf(computerId, it) } }
 
     override suspend fun install(plan: InstallPlan, confirmed: Set<String>): Outcome<Unit, InstallError> =
         withLink(plan.computerId) { reach ->
-            prepare(plan.computerId, reach).flatMap { prepared ->
+            reach.prepare().flatMap { prepared ->
                 // The person agreed to one plan; if the computer changed since, they have to see the new one.
                 if (installer.planOf(plan.computerId, prepared) == plan) {
                     val signers = SignerFile(prepared.others.keeping(confirmed, sha256).lines + reach.own.lines)
@@ -92,11 +92,6 @@ public class HostHookPackages(
                 }
             }
         }.map { verify(plan.computerId) }
-
-    private suspend fun prepare(computerId: Long, reach: Reach): Outcome<PreparedInstall, InstallError> {
-        val ids = HostIds(hostIds.getOrPut(computerId, source.newId), records.hostIdsBeside(computerId))
-        return installer.prepare(reach.link, ids, reach.own)
-    }
 
     override suspend fun decline(computerId: Long) {
         records.decline(computerId)
@@ -136,8 +131,10 @@ public class HostHookPackages(
             }
         }
 
-    /** The connection to a computer and this phone's own keys. */
-    private class Reach(val link: HostLink, val own: PhoneSigner)
+    /** The connection to a computer, this phone's own keys and the ids that the computer may have. */
+    private inner class Reach(val link: HostLink, val own: PhoneSigner, val ids: HostIds) {
+        suspend fun prepare(): Outcome<PreparedInstall, InstallError> = installer.prepare(link, ids, own)
+    }
 
     private suspend fun <T> withLink(
         computerId: Long,
@@ -145,7 +142,8 @@ public class HostHookPackages(
     ): Outcome<T, InstallError> = changing.withLock {
         keys.phoneSigner(source.name).flatMap { own ->
             connections.link(computerId).mapError(InstallError::Host).flatMap { link ->
-                withContext(work) { action(Reach(link, own)) }
+                val ids = HostIds(hostIds.getOrPut(computerId, source.newId), records.hostIdsBeside(computerId))
+                withContext(work) { action(Reach(link, own, ids)) }
             }
         }
     }

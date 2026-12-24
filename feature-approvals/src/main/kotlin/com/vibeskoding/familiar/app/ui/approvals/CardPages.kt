@@ -29,13 +29,13 @@ import com.vibeskoding.familiar.app.presentation.approvals.answersOf
 import com.vibeskoding.familiar.core.approval.AgentQuestion
 import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.core.approval.CardState
+import com.vibeskoding.familiar.core.approval.ExpiryReason
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.ProposedRule
 import com.vibeskoding.familiar.core.approval.RuleDestination
 import com.vibeskoding.familiar.core.approval.RuleProposal
 import com.vibeskoding.familiar.core.approval.cardLine
 import com.vibeskoding.familiar.core.approval.cardText
-import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.CheckRow
@@ -83,7 +83,7 @@ internal fun AlwaysPage(proposal: RuleProposal, free: Boolean, actions: CardActi
     val list = key(proposal.raw) { rememberLazyListState() }
     var read by rememberSaveable(proposal.raw) { mutableStateOf(false) }
     ReadToEnd(list, proposal) { read = true }
-    LazyColumn(Modifier.heightIn(max = RowTokens.oneLine.toComposeDp() * RULE_ROWS).testTag(RULES_TAG), list) {
+    LazyColumn(Modifier.heightIn(max = readingBoxHeight(RULE_ROWS)).testTag(RULES_TAG), list) {
         itemsIndexed(lines, key = { index, _ -> index }) { _, (text, isRule) ->
             if (isRule) FamiliarText(text, role = TextRole.Code) else Muted(text)
         }
@@ -184,7 +184,7 @@ internal fun closedText(state: CardState): String? = when (state) {
 
     CardState.AnsweredElsewhere -> stringResource(R.string.approvals_state_elsewhere)
 
-    CardState.Expired -> stringResource(R.string.approvals_state_expired)
+    is CardState.Expired -> stringResource(wordOf(state.why))
 }
 
 /** Why an answer was not sent, and what to do now. */
@@ -198,4 +198,11 @@ internal fun textOf(problem: CardProblem): Int = when (problem) {
     CardProblem.NotConfirmed -> R.string.approvals_error_cancelled
     CardProblem.NotSent -> R.string.approvals_error_host
     CardProblem.TooLong -> R.string.approvals_error_too_long
+}
+
+private fun wordOf(why: ExpiryReason): Int = when (why) {
+    ExpiryReason.NoAnswer -> R.string.approvals_expired_no_answer
+    ExpiryReason.TurnEnded -> R.string.approvals_expired_turn
+    ExpiryReason.Refused -> R.string.approvals_expired_refused
+    ExpiryReason.Unknown -> R.string.approvals_state_expired
 }

@@ -48,7 +48,10 @@
     <string name="approvals_state_answered">Anda jawab</string>
     <string name="approvals_state_computer">Dijawab di komputer</string>
     <string name="approvals_state_elsewhere">Dijawab di perangkat lain</string>
-    <string name="approvals_state_expired">Kedaluwarsa. Jawab di Terminal.</string>
+    <string name="approvals_state_expired">Ditutup sebelum ada jawaban yang pasti. Jika sesi masih bertanya, jawab di Terminal.</string>
+    <string name="approvals_expired_no_answer">Tidak dijawab pada waktunya. Jika sesi masih bertanya, jawab di Terminal.</string>
+    <string name="approvals_expired_turn">Giliran berhenti sebelum ada jawaban.</string>
+    <string name="approvals_expired_refused">Permintaan berubah atau ditutup, jadi jawaban tidak terkirim.</string>
     <string name="approvals_gone_title">Permintaan ini sudah tidak ada</string>
     <string name="approvals_gone_body">Mungkin sudah dijawab di komputer Anda.</string>
     <string name="approvals_open_terminal">Buka Terminal</string>
@@ -56,14 +59,14 @@
 
     <!-- Problems -->
     <string name="approvals_error_cancelled">Tidak dikonfirmasi. Tidak ada yang dikirim.</string>
-    <string name="approvals_error_not_set_up">Atur dulu sidik jari, wajah, atau kunci layar di ponsel ini. Tidak ada yang dikirim.</string>
-    <string name="approvals_error_locked_out">Terlalu banyak percobaan. Buka ponsel dengan kunci layarnya, lalu coba lagi. Tidak ada yang dikirim.</string>
-    <string name="approvals_error_key">Kunci persetujuan ponsel ini tidak berlaku lagi. Atur ulang kartu komputer ini. Tolak tetap berfungsi.</string>
-    <string name="approvals_error_cards_off">Berkas Familiar di komputer ini berubah. Tidak ada yang dikirim. Jawab di Terminal dan atur ulang kartunya.</string>
-    <string name="approvals_error_host">Tidak terkirim: komputer tidak menjawab. Coba lagi.</string>
-    <string name="approvals_error_too_long">Tidak terkirim: jawaban terlalu panjang untuk komputer. Persingkat.</string>
+    <string name="approvals_error_not_set_up">Tidak terkirim: ponsel ini tanpa kunci layar.</string>
+    <string name="approvals_error_locked_out">Terlalu sering dicoba. Buka kunci ponsel lagi.</string>
+    <string name="approvals_error_key">Kunci persetujuan tidak berlaku lagi.</string>
+    <string name="approvals_error_cards_off">Tidak terkirim: file Familiar di sana berubah.</string>
+    <string name="approvals_error_host">Tidak terkirim: komputer tidak menjawab.</string>
+    <string name="approvals_error_too_long">Tidak terkirim: persingkat jawabannya.</string>
     <string name="approvals_error_not_open">Permintaan ini sudah dijawab.</string>
-    <string name="approvals_error_misfit">Tidak terkirim: jawaban tidak cocok dengan permintaan ini.</string>
+    <string name="approvals_error_misfit">Tidak terkirim: tidak cocok dengan permintaan.</string>
 
     <!-- System prompt -->
     <string name="approvals_prompt_title">Konfirmasi bahwa ini Anda</string>
@@ -95,4 +98,91 @@
     <string name="approvals_auth_none">tanpa pemeriksaan</string>
     <string name="approvals_history_line">%1$s · %2$s · %3$s</string>
     <string name="approvals_history_hash">Masukan %1$s · %2$s</string>
+
+    <!-- Setting up the cards of a computer -->
+    <string name="approvals_setup_title">Kartu persetujuan</string>
+    <string name="approvals_setup_notice">Kartu persetujuan belum disiapkan.</string>
+    <string name="approvals_setup_open">Buka</string>
+    <string name="approvals_setup_reading">Membaca komputer ini…</string>
+    <string name="approvals_setup_installing">Memasang…</string>
+    <string name="approvals_setup_removing">Menghapus…</string>
+    <string name="approvals_setup_not_checked">Belum diperiksa</string>
+    <string name="approvals_setup_not_checked_body">Familiar belum bisa membaca komputer ini.</string>
+    <string name="approvals_setup_not_installed">Belum disiapkan</string>
+    <string name="approvals_setup_declined">Kartu mati: jawab di Terminal</string>
+    <string name="approvals_setup_not_installed_body">Dengan kartu persetujuan, permintaan dan pertanyaan dari komputer ini dijawab di ponsel ini. Sebelumnya terlihat persis apa yang berubah di komputer.</string>
+    <string name="approvals_setup_on">Kartu aktif</string>
+    <string name="approvals_setup_on_body">Permintaan dan pertanyaan dari komputer ini muncul di ponsel ini selama tersambung.</string>
+    <string name="approvals_setup_outdated">Pembaruan tersedia</string>
+    <string name="approvals_setup_outdated_body">Kartu tetap berfungsi. Versi aplikasi ini punya file yang lebih baru untuk komputer.</string>
+    <string name="approvals_setup_app_too_old">Perbarui aplikasi</string>
+    <string name="approvals_setup_app_too_old_body">File di komputer ini berasal dari versi Familiar yang lebih baru. Kartu mati di ponsel ini sampai aplikasi diperbarui.</string>
+    <string name="approvals_setup_changed">File Familiar di komputer ini berubah</string>
+    <string name="approvals_setup_changed_body">File itu bukan yang dipasang oleh ponsel ini. Kartu tidak muncul dan jawaban tidak dikirim sampai file dipasang lagi.</string>
+    <string name="approvals_setup_new_phone">Ponsel baru dipasangkan</string>
+    <string name="approvals_setup_new_phone_body">Ponsel lain kini boleh menjawab permintaan dari komputer ini. Bandingkan sidik jari kuncinya dengan yang ada di ponsel itu. Kartu mati di sini sampai ada keputusan.</string>
+    <string name="approvals_setup_unknown_phone">Entri tidak dikenal</string>
+    <string name="approvals_setup_mine">Ini milik saya</string>
+    <string name="approvals_setup_not_mine">Pasang lagi tanpa ponsel itu</string>
+    <string name="approvals_setup_start">Siapkan kartu</string>
+    <string name="approvals_setup_update">Lihat pembaruan</string>
+    <string name="approvals_setup_reinstall">Pasang lagi</string>
+    <string name="approvals_setup_remove">Hapus kartu</string>
+    <string name="approvals_setup_install">Pasang</string>
+    <string name="approvals_setup_not_now">Jangan sekarang</string>
+    <string name="approvals_setup_restart_sessions">Sesi yang sudah berjalan mungkin perlu dimulai ulang sebelum menampilkan kartu.</string>
+    <string name="approvals_consent_title">Siapkan kartu persetujuan</string>
+    <string name="approvals_consent_cards">Menampilkan permintaan persetujuan dan pertanyaan dari komputer ini sebagai kartu di ponsel ini. Setiap persetujuan dikonfirmasi dengan sidik jari, wajah, atau kunci layar.</string>
+    <string name="approvals_consent_scope">Berlaku untuk setiap sesi pengguna ini di komputer ini, juga di terminal dan di Visual Studio Code.</string>
+    <string name="approvals_consent_rules">Aturan di bawah permissions.deny mencegah agen mengubah file ini. Tidak ada aturan lain yang ditambahkan, kecuali yang dipilih sendiri lewat “Selalu izinkan”.</string>
+    <string name="approvals_consent_settings_title">Perubahan di file pengaturan</string>
+    <string name="approvals_consent_settings">Hanya baris milik Familiar yang ditampilkan. Isi lain file tidak berubah, dan ponsel ini tidak menyimpannya.</string>
+    <string name="approvals_consent_added">+ %1$s</string>
+    <string name="approvals_consent_removed">− %1$s</string>
+    <string name="approvals_consent_same">= %1$s</string>
+    <string name="approvals_consent_backup">Jika file pengaturan ada, komputer lebih dulu menyimpan salinannya di %1$s.</string>
+    <string name="approvals_consent_files_title">File baru di komputer</string>
+    <string name="approvals_consent_phones_title">Ponsel lain yang boleh menjawab</string>
+    <string name="approvals_consent_phones">Centang hanya ponsel milik sendiri. Entri lain dihapus.</string>
+    <string name="approvals_consent_remove_title">Menghapusnya nanti</string>
+    <string name="approvals_consent_remove">Buka halaman ini lagi dan pilih “Hapus kartu”. Baris dan file yang tercantum di sini dihapus; salinan file pengaturan tetap ada di komputer.</string>
+    <string name="approvals_file_hook">Program yang bertanya ke ponsel ini:</string>
+    <string name="approvals_file_current">Tautan ke versi yang dipakai:</string>
+    <string name="approvals_file_phones">Kunci publik ponsel yang boleh menjawab:</string>
+    <string name="approvals_file_computer">Id acak untuk komputer ini, dan versinya:</string>
+    <string name="approvals_file_requests">Permintaan, hanya selama menunggu:</string>
+    <string name="approvals_file_events">Catatan kejadian tanpa isinya, disimpan 30 hari:</string>
+    <string name="approvals_removal_title">Hapus kartu persetujuan?</string>
+    <string name="approvals_removal_body">Komputer kembali bertanya di layarnya sendiri. Baris dan file milik Familiar dihapus, dan perubahan lain di file pengaturan tetap ada. Permintaan yang sedang menunggu diserahkan ke komputer.</string>
+    <string name="approvals_removal_backup_title">Atau kembalikan file pengaturan lama</string>
+    <string name="approvals_removal_settings">%1$s terakhir berubah %2$s.</string>
+    <string name="approvals_removal_copy">Salinan %1$s disimpan %2$s, sebelum kartu disiapkan.</string>
+    <string name="approvals_removal_backup_body">Perubahan di file pengaturan setelah itu hilang. Komputer menyalin filenya sendiri; ponsel ini tidak pernah membaca salinannya.</string>
+    <string name="approvals_removal_restore">Hapus kartu dan kembalikan salinan</string>
+    <string name="approvals_setup_error_settings">File pengaturan komputer ini bukan JSON yang valid atau strukturnya tidak terduga. Tidak ada yang diubah. Perbaiki di komputer, lalu coba lagi; sampai saat itu, jawab di Terminal.</string>
+    <string name="approvals_setup_error_disabled">Hook dimatikan di komputer ini, jadi kartu tidak bisa berfungsi. Tidak ada yang diubah. Jawab di Terminal.</string>
+    <string name="approvals_setup_error_settings_changed">File pengaturan berubah di antara membaca dan menulis, jadi dibiarkan seperti adanya.</string>
+    <string name="approvals_setup_error_two_folders">Sambungan ini dan terminal memakai dua folder pengaturan yang berbeda: %1$s dan %2$s. Tidak ada yang diubah. Atur CLAUDE_CONFIG_DIR ke folder yang sama untuk keduanya, lalu coba lagi.</string>
+    <string name="approvals_setup_error_tool">Komputer tidak punya %1$s, atau versinya terlalu lama. Tidak ada yang diubah.</string>
+    <string name="approvals_setup_error_folder">Folder ini berupa tautan, milik orang lain, atau tidak bisa dijadikan pribadi: %1$s. File pengaturan tidak diubah.</string>
+    <string name="approvals_setup_error_key">Ponsel ini tidak bisa membuat kunci persetujuannya. Siapkan sidik jari, wajah, atau kunci layar lebih dulu. Tidak ada yang diubah.</string>
+    <string name="approvals_setup_error_host">Komputer tidak menjawab, atau ada langkah yang gagal di sana. Periksa sambungan dan coba lagi.</string>
+    <plurals name="approvals_consent_wait">
+        <item quantity="other">Tanpa ponsel ini, komputer bertanya seperti biasa. Dengan ponsel ini, permintaan menunggu paling lama %1$d menit, dan komputer tetap menampilkan pertanyaannya sendiri.</item>
+    </plurals>
+    <string name="approvals_setup_installed">Terpasang. Mulai ulang sesi yang berjalan.</string>
+    <string name="approvals_setup_notice_changed">Kartu mati: file Familiar berubah.</string>
+    <string name="approvals_setup_notice_phone">Kartu mati: ada ponsel baru.</string>
+    <string name="approvals_setup_notice_outdated">Ada pembaruan untuk kartu.</string>
+    <string name="approvals_setup_notice_app">Kartu mati: perbarui aplikasi.</string>
+    <string name="approvals_setup_short_settings">File pengaturan tidak bisa dibaca.</string>
+    <string name="approvals_setup_short_disabled">Hook mati di komputer ini.</string>
+    <string name="approvals_setup_short_settings_changed">Pengaturan berubah di komputer, coba lagi</string>
+    <string name="approvals_setup_short_two_folders">Ada dua folder pengaturan.</string>
+    <string name="approvals_setup_short_tool">Ada alat yang kurang di komputer.</string>
+    <string name="approvals_setup_short_folder">Ada folder yang tidak pribadi.</string>
+    <string name="approvals_setup_short_key">Ponsel ini tanpa kunci persetujuan.</string>
+    <string name="approvals_setup_short_host">Komputer tidak menjawab.</string>
+    <string name="approvals_error_mark">Kesalahan</string>
+    <string name="approvals_plan_copy">Salin rencana</string>
 </resources>

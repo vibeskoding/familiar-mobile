@@ -19,6 +19,7 @@ import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.records.ApprovalLog
 import com.vibeskoding.familiar.host.security.ApprovalKeys
 import com.vibeskoding.familiar.host.time.WallClock
+import com.vibeskoding.familiar.host.transcript.ConversationReader
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -37,6 +38,7 @@ public class DeskTools(
     public val sha256: Sha256,
     public val clock: WallClock,
     public val log: ApprovalLog,
+    public val conversations: ConversationReader,
 )
 
 /**
