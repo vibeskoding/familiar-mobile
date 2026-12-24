@@ -40,4 +40,57 @@
     <string name="computers_health_updated">Aplikasi diperbarui</string>
     <string name="computers_health_restarted">Ponsel dimulai ulang</string>
     <string name="computers_health_unknown">Android tidak memberi alasan</string>
+    <string name="computers_channel_needs_you">Menunggu Anda</string>
+    <string name="computers_channel_needs_you_explained">Sebuah sesi menunggu persetujuan atau jawaban Anda</string>
+    <string name="computers_channel_finished">Selesai</string>
+    <string name="computers_channel_finished_explained">Sebuah sesi sudah menyelesaikan pekerjaannya</string>
+    <string name="computers_channel_stopped">Gagal atau berhenti</string>
+    <string name="computers_channel_stopped_explained">Sebuah sesi gagal atau dihentikan</string>
+    <string name="computers_channel_connection">Sambungan</string>
+    <string name="computers_channel_connection_explained">Yang terjadi selama sebuah komputer tidak terjangkau</string>
+    <string name="computers_alert_approval">Perlu persetujuan Anda: %1$s</string>
+    <string name="computers_alert_question">Mengajukan pertanyaan</string>
+    <string name="computers_alert_plan">Punya rencana untuk Anda tinjau</string>
+    <string name="computers_alert_waiting">Menunggu Anda</string>
+    <string name="computers_alert_finished">Selesai</string>
+    <string name="computers_alert_stopped">Gagal atau berhenti</string>
+    <string name="computers_alert_hidden_waiting">Sebuah sesi menunggu Anda</string>
+    <string name="computers_alert_hidden_finished">Sebuah sesi selesai</string>
+    <string name="computers_alert_hidden_stopped">Sebuah sesi gagal atau berhenti</string>
+    <string name="computers_alert_deny">Tolak</string>
+    <string name="computers_alert_open">Buka</string>
+    <string name="computers_alert_not_denied">Belum ditolak</string>
+    <string name="computers_alert_not_denied_explained">Jawaban tidak sampai ke komputer. Buka sesinya dan jawab di sana.</string>
+    <plurals name="computers_alert_sessions">
+        <item quantity="other">%1$d sesi</item>
+    </plurals>
+    <string name="computers_away">Selama Anda pergi: %1$s</string>
+    <string name="computers_away_show">Lihat</string>
+    <plurals name="computers_away_finished">
+        <item quantity="other">%1$d selesai</item>
+    </plurals>
+    <plurals name="computers_away_stopped">
+        <item quantity="other">%1$d gagal atau berhenti</item>
+    </plurals>
+    <string name="computers_notify_title">Tahu saat sebuah sesi menunggu Anda</string>
+    <string name="computers_notify_explained">Sesi berhenti saat perlu persetujuan atau jawaban Anda. Dengan notifikasi, Anda langsung melihatnya, juga saat aplikasi ditutup. Setelah ini Android akan bertanya.</string>
+    <string name="computers_notify_allow">Lanjutkan</string>
+    <string name="computers_notify_later">Nanti saja</string>
+    <string name="computers_notify_off">Notifikasi mati: Anda tidak akan melihat saat sebuah sesi menunggu Anda.</string>
+    <string name="computers_notify_settings">Nyalakan</string>
+    <string name="computers_put_away">Sembunyikan</string>
+    <string name="computers_setup_title">Siapkan Familiar</string>
+    <string name="computers_setup_step">Langkah %1$d dari %2$d</string>
+    <string name="computers_setup_needs">Anda perlu komputer yang terjangkau lewat SSH, dengan perintah claude yang sudah masuk.</string>
+    <string name="computers_setup_why">Mengapa?</string>
+    <string name="computers_setup_why_ssh">Komputer yang terjangkau lewat SSH, di jaringan rumah atau lewat Tailscale</string>
+    <string name="computers_setup_why_command">Perintah claude, terpasang dan sudah masuk di komputer itu (bekerja dengan Claude Code)</string>
+    <string name="computers_setup_why_time">Sekitar 5 menit</string>
+    <string name="computers_setup_ready">Siap</string>
+    <string name="computers_setup_ready_connected">Tersambung ke %1$s</string>
+    <string name="computers_setup_ready_trusted">Identitasnya sudah disimpan</string>
+    <string name="computers_setup_ready_key">Komputer itu mengenal ponsel ini</string>
+    <string name="computers_setup_updates">Familiar memeriksa pembaruan di GitHub sekali sehari; GitHub melihat IP dan versi aplikasi Anda.</string>
+    <string name="computers_setup_finish">Ke sesi saya</string>
+    <string name="computers_tailscale">Alamat Tailscale</string>
 </resources>

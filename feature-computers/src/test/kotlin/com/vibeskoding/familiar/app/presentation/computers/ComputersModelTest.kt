@@ -33,7 +33,7 @@ class ComputersModelTest {
         val model = model()
         assertEquals(SaveResult.Saved(studio), model.save(form))
         assertEquals(ComputersState.Loaded(listOf(studio)), model.state.first())
-        assertEquals(Outcome.Success(Unit), model.remove(studio))
+        assertEquals(Outcome.Success(Unit), model.remove(studio.id))
         assertEquals(ComputersState.Loaded(emptyList()), model.state.first())
     }
 

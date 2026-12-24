@@ -16,6 +16,7 @@ internal val wiredSettings: Set<Setting<*>> =
         Settings.density,
         Settings.enterSends,
         Settings.keepConnected,
+        Settings.lockScreenDetails,
         Settings.problemReports,
         Settings.theme,
     )

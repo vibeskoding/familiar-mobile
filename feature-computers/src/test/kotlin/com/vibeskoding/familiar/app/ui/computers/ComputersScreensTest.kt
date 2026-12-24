@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -123,7 +124,7 @@ class ComputersScreensTest {
 
     @Test
     fun anEmptyListStillOffersToAddAComputer() = show(list(ComputersState.Loaded(emptyList()))) {
-        button("Add computer")
+        compose.onNodeWithContentDescription("Add computer").assertIsDisplayed()
         absent("Remove")
     }
 

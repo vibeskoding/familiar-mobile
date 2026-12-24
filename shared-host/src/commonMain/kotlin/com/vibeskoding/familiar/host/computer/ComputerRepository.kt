@@ -7,7 +7,7 @@ import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.transport.HostKey
 import kotlinx.coroutines.flow.Flow
 
-/** Why a computer was not added. */
+/** Why a computer was not added or changed. */
 public sealed interface AddComputerError {
     /** Another computer already has this name, in this or another case (US-001.4). */
     public data object LabelTaken : AddComputerError
@@ -24,6 +24,13 @@ public interface ComputerRepository {
     /** Saves [computer] and returns it with its id. */
     public suspend fun add(computer: NewComputer): Outcome<Computer, AddComputerError>
 
+    /**
+     * Stores the name and the address of the computer with this id (US-009.1); its pinned key stays. A store that
+     * cannot do it refuses.
+     */
+    public suspend fun update(computer: Computer): Outcome<Unit, AddComputerError> =
+        Outcome.Failure(AddComputerError.Storage(RepositoryError.Unavailable("a computer cannot be changed")))
+
     /** Removes the computer and its pinned key from the phone; nothing on the computer changes. */
     public suspend fun remove(id: Long): Outcome<Unit, RepositoryError>
 
@@ -32,4 +39,11 @@ public interface ComputerRepository {
 
     /** Pins [key] for a computer that has none; a pinned key is never replaced (US-006). */
     public suspend fun pin(id: Long, key: HostKey): Outcome<Unit, RepositoryError>
+
+    /**
+     * Pins [offered] in the place of [pinned], after the person confirmed it twice (US-006.5). It refuses when another
+     * key than [pinned] is stored now, so a stale screen replaces nothing.
+     */
+    public suspend fun replacePin(id: Long, pinned: HostKey, offered: HostKey): Outcome<Unit, RepositoryError> =
+        Outcome.Failure(RepositoryError.Unavailable("a pinned key cannot be replaced"))
 }

@@ -99,6 +99,10 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     @Composable
     fun Locked(content: @Composable () -> Unit) = approvalCards.Locked(content)
 
+    /** Shows "Set up Familiar" until a new person has finished it, and then [content], the app itself (US-010). */
+    @Composable
+    fun Setup(content: @Composable () -> Unit) = computers.Setup(content)
+
     /** Which places the panes draw now: a session the person looks at needs no notification (US-054.6). */
     fun placesOnScreen(places: List<Destination>) = computers.placesOnScreen(places)
 

@@ -57,7 +57,9 @@ class MainActivity : ComponentActivity() {
                 FamiliarTheme(density = chosen.density, chatLineHeight = chosen.chatLineHeight) {
                     graph.Locked {
                         LocalDataGate(app.platform.localData, ::startAgain) {
-                            Shell(shell, graph.features, graph.notices, graph::placesOnScreen)
+                            graph.Setup {
+                                Shell(shell, graph.features, graph.notices, graph::placesOnScreen)
+                            }
                         }
                     }
                 }

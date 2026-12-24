@@ -110,3 +110,17 @@ public fun validateComputer(form: ComputerForm): Outcome<NewComputer, FormProble
         Outcome.Success(NewComputer(label.take(MAX_LABEL_LENGTH), SshAddress(address, port, username)))
     }
 }
+
+private const val IPV4_PARTS = 4
+private const val TAILNET_FIRST = 100
+private val TAILNET_SECOND = 64..127
+private val IPV4_PART = 0..255
+
+/** True for an address in `100.64.0.0/10`, the range Tailscale gives to computers (US-001.3). O(length). */
+public fun isTailscaleAddress(typed: String): Boolean {
+    val parts = typed.cleaned().split('.').map { part -> part.takeIf { it.all(Char::isAsciiDigit) }?.toIntOrNull() }
+    return parts.size == IPV4_PARTS && parts.all { it != null && it in IPV4_PART } &&
+        parts[0] == TAILNET_FIRST && parts[1].let { it != null && it in TAILNET_SECOND }
+}
+
+private fun Char.isAsciiDigit(): Boolean = this in '0'..'9'
