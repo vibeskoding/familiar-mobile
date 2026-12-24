@@ -16,8 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.computers.R
 import com.vibeskoding.familiar.app.presentation.computers.PasswordInstall
 import com.vibeskoding.familiar.core.design.ControlTokens
@@ -26,6 +24,8 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.ui.system.component.KeepPrivate
+import com.vibeskoding.familiar.ui.system.component.secretSemantics
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
@@ -42,6 +42,7 @@ internal fun PasswordOnce(username: String, state: PasswordInstall, install: (Ch
         FamiliarText(stringResource(R.string.computers_password_off))
         return
     }
+    KeepPrivate()
     // Not saveable: a password is never written to the state of the screen.
     val field = remember { TextFieldState() }
     val submit: () -> Unit = {
@@ -74,7 +75,7 @@ private fun PasswordField(state: TextFieldState, label: String, onSubmit: () -> 
     FamiliarText(label, role = TextRole.Meta, colour = palette.surface.foregroundMuted)
     BasicSecureTextField(
         state = state,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        modifier = Modifier.fillMaxWidth().secretSemantics(state, label),
         textStyle = TextRole.Row.style.copy(color = palette.surface.foreground.toColor()),
         onKeyboardAction = { onSubmit() },
         cursorBrush = SolidColor(palette.accent.accent.toColor()),

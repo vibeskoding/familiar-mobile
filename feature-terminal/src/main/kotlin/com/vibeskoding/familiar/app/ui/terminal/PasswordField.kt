@@ -1,8 +1,5 @@
 package com.vibeskoding.familiar.app.ui.terminal
 
-import android.view.View
-import android.view.WindowManager
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +14,6 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -26,13 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.editableText
-import androidx.compose.ui.semantics.inputText
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.vibeskoding.familiar.app.presentation.terminal.PasswordPrompt
@@ -44,13 +34,13 @@ import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.IconAction
+import com.vibeskoding.familiar.ui.system.component.KeepPrivate
+import com.vibeskoding.familiar.ui.system.component.secretSemantics
 import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
-
-private const val BULLET = "\u2022"
 
 /** Refuses keys that are no part of a password: a pasted line end, tab, escape or any other control character. */
 private val NoControls = InputTransformation {
@@ -95,14 +85,7 @@ private fun PromptField(prompt: PasswordPrompt, actions: PasswordActions) {
                 }
                 BasicSecureTextField(
                     state = password,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics {
-                        contentDescription = label
-                        // Compose only marks the field as a password; its text stays readable for every
-                        // accessibility service. They get the length, as from a field of the platform.
-                        val hidden = AnnotatedString(BULLET.repeat(password.text.length))
-                        editableText = hidden
-                        inputText = hidden
-                    },
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).secretSemantics(password, label),
                     inputTransformation = NoControls,
                     textStyle = TextRole.Row.style.copy(color = palette.surface.foreground.toColor()),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Send),
@@ -119,23 +102,5 @@ private fun PromptField(prompt: PasswordPrompt, actions: PasswordActions) {
             role = TextRole.Meta,
             colour = palette.surface.foregroundMuted,
         )
-    }
-}
-
-/** While this is on the screen, the window is left out of screenshots and the recents list, and of autofill. */
-@Composable
-private fun KeepPrivate() {
-    val window = LocalActivity.current?.window
-    val view = LocalView.current
-    DisposableEffect(window, view) {
-        val secure = WindowManager.LayoutParams.FLAG_SECURE
-        val wasSecure = window != null && window.attributes.flags and secure != 0
-        val autofill = view.importantForAutofill
-        window?.addFlags(secure)
-        view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        onDispose {
-            if (!wasSecure) window?.clearFlags(secure)
-            view.importantForAutofill = autofill
-        }
     }
 }
