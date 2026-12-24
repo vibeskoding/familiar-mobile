@@ -161,12 +161,14 @@ private fun AddMenu(actions: ComposerActions) {
     var open by rememberSaveable { mutableStateOf(false) }
     val mention = stringResource(R.string.composer_mention)
     val shell = stringResource(R.string.composer_shell_command)
+    val model = stringResource(R.string.composer_model_and_effort)
     Box {
         FooterButton(FamiliarIcon.Add, stringResource(R.string.composer_add), onClick = { open = true })
         if (open) {
             FamiliarMenu(
                 entries = listOfNotNull(
                     MenuEntry(UiAction.Mention, mention, onClick = { actions.onMention(null) }),
+                    MenuEntry(UiAction.Command, model, onClick = actions.onModel),
                     actions.onShell?.let { MenuEntry(UiAction.OpenTerminal, shell, onClick = it) },
                 ),
                 onDismiss = { open = false },

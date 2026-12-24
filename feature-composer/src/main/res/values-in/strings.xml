@@ -92,7 +92,7 @@
     <string name="composer_compact_reading">Membaca sesi…</string>
     <string name="composer_compact_waiting">Menunggu di antrean. Hapus di sana untuk membatalkan.</string>
     <string name="composer_compacting">Memadatkan. Pesan yang dikirim sekarang menunggu sampai selesai.</string>
-    <string name="composer_compact_unreachable">Komputer tidak dapat dijangkau.</string>
+    <string name="composer_compact_unreachable">%1$s tidak dapat dijangkau.</string>
     <string name="composer_mode_title">Mode</string>
     <string name="composer_mode_name">Mode: %1$s</string>
     <string name="composer_mode_unknown">Mode tidak diketahui</string>
@@ -132,4 +132,25 @@
     <plurals name="composer_shell_lines">
         <item quantity="other">%1$d baris ini berjalan sebagai perintah shell di %2$s. Periksa sebelum mengirim.</item>
     </plurals>
+    <string name="composer_open_terminal">Buka Terminal</string>
+    <string name="composer_command_not_on_phone">Ini belum ada di ponsel. Ketik di Terminal.</string>
+    <string name="composer_command_context_unknown">Angka konteks sesi ini belum diketahui.</string>
+    <string name="composer_command_account">Ini soal akun Anda, yang diurus oleh program di komputer Anda.</string>
+    <string name="composer_command_install">Ini memasang atau menyiapkan sesuatu di komputer Anda.</string>
+    <string name="composer_command_display">Ini mengubah tampilan atau cara input terminal.</string>
+    <string name="composer_command_screen">Ini membuka layar yang hanya bisa ditampilkan terminal.</string>
+    <string name="composer_window_title">Jendela auto-compact</string>
+    <string name="composer_window_auto">Otomatis</string>
+    <string name="composer_window_own">Ukuran sendiri, misalnya 500k</string>
+    <string name="composer_window_set">Pasang ukuran</string>
+    <string name="composer_window_empty">Ketik sebuah ukuran.</string>
+    <string name="composer_window_not_a_number">Itu bukan ukuran.</string>
+    <string name="composer_window_too_small">Minimal 100k.</string>
+    <string name="composer_window_too_large">Maksimal 1000M.</string>
+    <string name="composer_window_unavailable">Sesi belum bisa menerima teks, jadi jendela tidak bisa diatur di sini.</string>
+    <string name="composer_model_and_effort">Model dan effort</string>
+    <string name="composer_model">Model</string>
+    <string name="composer_effort">Effort</string>
+    <string name="composer_model_note">Pilihan Anda dikirim ke sesi sebagai perintah. Saat giliran berjalan, ia menunggu.</string>
+    <string name="composer_edit_command">Perintah ini membuka layar tersendiri. Ketik di kotak pesan saja.</string>
 </resources>

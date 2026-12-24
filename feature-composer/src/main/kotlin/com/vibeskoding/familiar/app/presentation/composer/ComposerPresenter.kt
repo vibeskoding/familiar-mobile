@@ -55,6 +55,7 @@ internal class ComposerPresenter(
     private val said = MutableStateFlow<ComposerNote?>(null)
 
     val mode = ModePresenter(session, ports, scope)
+    val commands = CommandPresenter(session, desk)
     val state: Flow<ComposerState> = desk.view(session).map(OutboxView::toState)
     val note: StateFlow<ComposerNote?> = said.asStateFlow()
 
@@ -128,9 +129,6 @@ internal class ComposerPresenter(
         }
     }
 
-    /** Asks the session to compact its conversation; it waits like a message when it cannot run now. */
-    fun compact(): Unit = tell(OutboxEvent.Send(desk.written(OutgoingPrompt.COMPACT_COMMAND)))
-
     fun act(action: PromptAction, prompt: OutgoingPrompt) {
         when (action) {
             PromptAction.SendNow, PromptAction.Retry -> tell(OutboxEvent.SendNow(prompt.id))
@@ -147,14 +145,15 @@ internal class ComposerPresenter(
     /** Gives the waiting message [id] a new text. */
     fun edit(id: String, text: String): Unit = tell(OutboxEvent.Edit(id, text))
 
-    /** The text to send, taken out of [field]; null when there is none or when it is never sent as a message. */
+    /** The text to send, taken out of [field]; null when there is none or when it is not sent. */
     private fun take(field: TextFieldState): String? {
         val text = promptText(field.text)
         val bar = barOf(text)
-        bar?.let { said.value = noteOf(it) }
+        said.value = bar?.let(::noteOf)
         if (text.isEmpty() || bar != null) return null
         field.clearText()
-        return text
+        // A bare command is answered on the phone; nothing of it goes to the computer.
+        return text.takeUnless(commands::answers)
     }
 
     private fun tell(event: OutboxEvent): Unit = desk.tell(session, event)

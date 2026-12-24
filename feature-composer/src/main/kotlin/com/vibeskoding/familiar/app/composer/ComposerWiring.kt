@@ -6,10 +6,12 @@ import com.vibeskoding.familiar.app.data.composer.Drafts
 import com.vibeskoding.familiar.app.data.composer.OutboxDesk
 import com.vibeskoding.familiar.app.data.composer.OutboxStore
 import com.vibeskoding.familiar.app.feature.AppServices
+import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.SessionSlot
 import com.vibeskoding.familiar.app.presentation.composer.ComposerPresenter
 import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.app.ui.composer.ComposerDock
+import com.vibeskoding.familiar.app.ui.composer.ComposerPlaces
 import com.vibeskoding.familiar.app.ui.composer.OutgoingList
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.composer.ComposerPlatform
@@ -48,12 +50,16 @@ class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Disp
     val prompts: PromptDesk get() = desk
 
     /** Message box, queue, chips and pickers of a session. */
-    val composer: SessionSlot = SessionSlot { session, _, modifier ->
+    val composer: SessionSlot = SessionSlot { session, navigator, modifier ->
         val mentions = remember(session) {
             val source = { MentionSource(services.connections) }
             MentionPresenter(session, source, { services.sessions }, work)
         }
-        ComposerDock(presenterOf(session), mentions, { drafts.of(session) }, modifier)
+        val places = ComposerPlaces(
+            sessions = { navigator.open(Destination.Sessions) },
+            terminal = { navigator.open(Destination.Terminal(session)) },
+        )
+        ComposerDock(presenterOf(session), mentions, { drafts.of(session) }, places, modifier)
     }
 
     /** Messages on their way to the computer, drawn by the chat as the last item of its list (US-194). */

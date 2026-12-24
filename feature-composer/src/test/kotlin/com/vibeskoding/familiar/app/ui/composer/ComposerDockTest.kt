@@ -1,9 +1,7 @@
 package com.vibeskoding.familiar.app.ui.composer
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,7 +14,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,22 +25,16 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.vibeskoding.familiar.app.composer.TestServices
 import com.vibeskoding.familiar.app.composer.composerPorts
 import com.vibeskoding.familiar.app.composer.entryOf
 import com.vibeskoding.familiar.app.composer.testSession
-import com.vibeskoding.familiar.app.data.composer.Drafts
-import com.vibeskoding.familiar.app.data.composer.OutboxDesk
-import com.vibeskoding.familiar.app.data.composer.OutboxStore
 import com.vibeskoding.familiar.app.presentation.composer.ComposerPresenter
-import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.core.compose.PromptLimits
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.ContextUse
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.host.agent.HostError
-import com.vibeskoding.familiar.host.composer.MentionSource
 import com.vibeskoding.familiar.host.fake.FakeLink
 import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.GuardedAction
@@ -51,12 +42,7 @@ import com.vibeskoding.familiar.host.terminal.TypeError
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.test.StandardTestDispatcher
-import org.junit.After
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -70,53 +56,7 @@ private const val LONG_TEXT_LINES = 60
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36], qualifiers = "w360dp-h740dp")
-class ComposerDockTest {
-    private val dispatcher = StandardTestDispatcher()
-    private val scope = CoroutineScope(dispatcher)
-    private val services = TestServices(scope, { dispatcher.scheduler.currentTime })
-    private val phone = services.platform.phoneState
-    private val desk = OutboxDesk(services.composerPorts(), scope, OutboxStore(phone), Drafts(phone, scope, dispatcher))
-        .also(OutboxDesk::start)
-    private val presenter =
-        ComposerPresenter(testSession, desk, services.composerPorts(), scope)
-    private val mentions =
-        MentionPresenter(testSession, { MentionSource(services.connections) }, { services.sessions }, dispatcher)
-    private val field = TextFieldState()
-
-    @get:Rule
-    val compose = createComposeRule()
-
-    @After
-    fun stop() = scope.cancel()
-
-    private fun show(turn: TurnState = TurnState.Idle, online: Boolean = true) {
-        services.feed.turnState.value = turn
-        services.connect(online)
-        compose.setContent {
-            FamiliarTheme {
-                Column {
-                    OutgoingList(presenter)
-                    ComposerDock(presenter, mentions, { field })
-                }
-            }
-        }
-        settle()
-    }
-
-    private fun settle(millis: Long = PromptLimits.SETTLE_MILLIS) {
-        compose.waitForIdle()
-        dispatcher.scheduler.advanceTimeBy(millis)
-        dispatcher.scheduler.runCurrent()
-        compose.waitForIdle()
-    }
-
-    private fun type(text: String) = compose.onNodeWithContentDescription("Message").performTextInput(text)
-
-    private fun tap(name: String) {
-        compose.onNodeWithContentDescription(name).performClick()
-        settle()
-    }
-
+internal class ComposerDockTest : DockRig() {
     @Test
     fun sendsOnceAndEmptiesTheBoxAtOnce() {
         show()
@@ -412,7 +352,7 @@ class ComposerDockTest {
     fun theShellOfOneSessionIsNotCarriedToAnother() {
         var shown by mutableStateOf(presenter)
         services.connect(true)
-        compose.setContent { FamiliarTheme { ComposerDock(shown, mentions, { field }) } }
+        compose.setContent { FamiliarTheme { ComposerDock(shown, mentions, { field }, places) } }
         settle()
         type("!")
         compose.onNodeWithText("on Desk").assertIsDisplayed()
@@ -506,7 +446,7 @@ class ComposerDockTest {
         compose.setContent {
             FamiliarTheme {
                 Box(Modifier.requiredSize(size.value.first.dp, size.value.second.dp).testTag("window")) {
-                    ComposerDock(presenter, mentions, { field })
+                    ComposerDock(presenter, mentions, { field }, places)
                 }
             }
         }

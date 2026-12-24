@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.composer.R
 import com.vibeskoding.familiar.core.compose.CompactPlan
+import com.vibeskoding.familiar.core.compose.CompactWindow
 import com.vibeskoding.familiar.core.compose.ContextLevel
 import com.vibeskoding.familiar.core.compose.ContextShare
 import com.vibeskoding.familiar.core.design.ControlTokens
@@ -49,17 +47,30 @@ import java.text.NumberFormat
 
 private const val WEDGE_ALPHA = 0.4f
 private const val TOP_DEGREES = -90f
+private const val TRACK_ALPHA = 0.3f
+private const val RUNNING_DEGREES = 270f
 private const val DEGREES_PER_PERCENT = 3.6f
 private const val PERCENT = 100
 
 /** The plans in which a tap asks for something; in the others it already waits or cannot reach the computer. */
 private val ASKABLE = setOf(CompactPlan.Now, CompactPlan.AfterTurn, CompactPlan.AfterQueue, CompactPlan.Reading)
 
+/** What the context sheet can ask of the session. */
+internal data class ContextActions(val onCompact: () -> Unit, val onWindow: (CompactWindow) -> Unit)
+
+/** Where compacting stands for the session on the computer the person named [computer]. */
+internal data class CompactNow(val plan: CompactPlan, val computer: String)
+
 /** The context share in the footer; a tap shows the numbers and offers to compact (US-145, US-197). */
 @Composable
-internal fun ContextButton(use: ContextUse, plan: CompactPlan, onCompact: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ContextButton(
+    use: ContextUse,
+    now: CompactNow,
+    sheet: SheetState,
+    actions: ContextActions,
+    modifier: Modifier = Modifier,
+) {
     val share = ContextShare.of(use) ?: return
-    var open by rememberSaveable { mutableStateOf(false) }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val name = listOfNotNull(usedText(share), levelText(share.level)?.let { stringResource(it) }).joinToString(". ")
@@ -68,18 +79,21 @@ internal fun ContextButton(use: ContextUse, plan: CompactPlan, onCompact: () -> 
         modifier = modifier
             .size(ControlTokens.composerFooter.toComposeDp())
             .border(SpacingTokens.s1.toComposeDp() / 2, if (focused) focus else Color.Transparent)
-            .clickable(interaction, indication = null, role = Role.Button) { open = true }
+            .clickable(interaction, indication = null, role = Role.Button) { sheet.isOpen = true }
             .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
-        ContextPie(share)
+        ContextPie(share, isCompacting = now.plan == CompactPlan.Running)
     }
-    if (open) ContextSheet(use, share, plan, onCompact) { open = false }
+    if (sheet.isOpen) ContextSheet(use, share, now, actions) { sheet.isOpen = false }
 }
 
-/** A ring with a wedge clockwise from twelve o'clock, in one colour at every level. */
+/**
+ * A ring with a wedge clockwise from twelve o'clock, in one colour at every level. While a compaction runs the ring is
+ * the running mark: a bright three quarters over a dim track (DEC of parity G-26).
+ */
 @Composable
-private fun ContextPie(share: ContextShare) {
+private fun ContextPie(share: ContextShare, isCompacting: Boolean) {
     val colour = FamiliarTheme.palette.state.idle.toColor()
     val ring = SpacingTokens.s1.toComposeDp() / 2
     Box(
@@ -95,7 +109,12 @@ private fun ContextPie(share: ContextShare) {
                 topLeft = inset,
                 size = inside,
             )
-            drawCircle(colour, radius = inside.minDimension / 2, style = Stroke(width))
+            if (isCompacting) {
+                drawCircle(colour.copy(alpha = TRACK_ALPHA), radius = inside.minDimension / 2, style = Stroke(width))
+                drawArc(colour, TOP_DEGREES, RUNNING_DEGREES, useCenter = false, inset, inside, style = Stroke(width))
+            } else {
+                drawCircle(colour, radius = inside.minDimension / 2, style = Stroke(width))
+            }
         },
     )
 }
@@ -104,10 +123,11 @@ private fun ContextPie(share: ContextShare) {
 private fun ContextSheet(
     use: ContextUse,
     share: ContextShare,
-    plan: CompactPlan,
-    onCompact: () -> Unit,
+    now: CompactNow,
+    actions: ContextActions,
     onClose: () -> Unit,
 ) {
+    val plan = now.plan
     val locale = LocalConfiguration.current.locales[0]
     val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
     ScrollingSheet(stringResource(R.string.composer_context_title), onClose) {
@@ -123,17 +143,21 @@ private fun ContextSheet(
             label = stringResource(R.string.composer_compact_now),
             onClick = {
                 onClose()
-                onCompact()
+                actions.onCompact()
             },
             modifier = Modifier.align(Alignment.End),
             enabled = plan in ASKABLE,
         )
-        Detail(stringResource(planText(plan)))
+        Detail(stringResource(planText(plan), now.computer))
+        CompactWindowSection(canChoose = plan != CompactPlan.Unreachable && plan != CompactPlan.Reading) {
+            onClose()
+            actions.onWindow(it)
+        }
     }
 }
 
 @Composable
-private fun Detail(text: String) =
+internal fun Detail(text: String) =
     FamiliarText(text, role = TextRole.Meta, colour = FamiliarTheme.palette.surface.foregroundMuted)
 
 /** The same share as a thin bar; the line above it says the number. */

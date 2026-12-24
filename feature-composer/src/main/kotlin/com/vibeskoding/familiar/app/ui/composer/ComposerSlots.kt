@@ -39,6 +39,7 @@ internal fun ComposerDock(
     presenter: ComposerPresenter,
     mentions: MentionPresenter,
     field: suspend () -> TextFieldState,
+    places: ComposerPlaces,
     modifier: Modifier = Modifier,
 ) {
     val text by produceState<TextFieldState?>(null, presenter) { value = field() }
@@ -68,17 +69,23 @@ internal fun ComposerDock(
             onQueue = { if (isShellOpen && canRun) isShellOpen = !presenter.run(state) else presenter.queue(state) },
             onStop = presenter::stop,
             onMention = { mention = MentionPlace(it) },
+            onModel = presenter.commands::chooseModel,
             onShell = { isShellOpen = true }.takeIf { canRun },
         )
     }
     val shell = if (isShell) ShellBox(computer) { isShellOpen = false } else null
     val input = ComposerInput(state, focus, enterSends, mode.known, shell)
+    val contextSheet = rememberSheetState()
     ComposerBox(input, view.outbox, noticesOf(view, note, isFreed), actions, modifier) {
-        context?.let { ContextButton(it, compactPlanOf(view.outbox), presenter::compact) }
+        context?.let {
+            val asks = ContextActions(presenter.commands::compact, presenter.commands::setWindow)
+            ContextButton(it, CompactNow(compactPlanOf(view.outbox), computer), contextSheet, asks)
+        }
         Spacer(Modifier.weight(1f))
         ModeControl(presenter.mode, mode.known)
     }
     ModeSheet(presenter.mode, mode)
+    CommandAnswer(presenter.commands, places, context?.let { { contextSheet.isOpen = true } })
     mention?.let { place ->
         MentionSheet(mentions, state, place) {
             mention = null
