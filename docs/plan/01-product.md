@@ -187,7 +187,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | Preview and files | JavaScript in HTML previews (SR-22, DEC-13); "Open with another app" (P10); picture-in-picture (LS-33) |
 | Approvals | "Allow" from a notification in M1-M3 (SR-09). The bypass permission mode is no longer a non-goal: the phone offers it for sessions that allow it (DEC-73, P9) |
 | Keys | Exporting private keys (SR-02) |
-| **Automation (LC-28, DEC-45)** | No scheduled or recurring prompts, no generated or auto-sent prompts, no auto-approve rules, no rule that answers a dialog without a person. Every prompt and every approval comes from a user action. Features near this line (US-118, US-119, US-121, E-32, E-35) are gated on counsel L-03. A person switching a session into a mode the session allows, bypass included, is a user action and not an auto-approve rule; Familiar adds no rule of its own (DEC-73; counsel L-03 reviews this line) |
+| **Automation (LC-28, DEC-45)** | No scheduled or recurring prompts, no generated or auto-sent prompts, no auto-approve rules, no rule that answers a dialog without a person. Every prompt and every approval comes from a user action. Two owner exceptions of 2026-12-24: one `/compact` after "Prompt is too long" (DEC-199) and the CLI's own suggested rule that a person picks (US-119, DEC-198). Features near this line (US-118, US-121, E-32, E-35) are gated on counsel L-03. A person switching a session into a mode the session allows, bypass included, is a user action and not an auto-approve rule; Familiar adds no rule of its own (DEC-73; counsel L-03 reviews this line) |
 
 ## 8. Success metrics (measured without telemetry)
 
@@ -221,9 +221,9 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 | Milestone | Outcome | Forecast | Range (fast to slow) |
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
-| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-07 | 2027-04-05 to 2027-11-19 |
-| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-11-01 | 2027-06-01 to 2028-06-08 |
-| M3 | Public Android beta | 2027-12-13 | 2027-06-25 to 2028-08-14 |
+| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-08 | 2027-04-06 to 2027-11-24 |
+| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-11-22 | 2027-06-10 to 2028-07-18 |
+| M3 | Public Android beta | 2028-01-03 | 2027-07-06 to 2028-09-21 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met

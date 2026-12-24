@@ -187,13 +187,15 @@ DUP-CONTROL, MENU-ICON and HINGE.
 
 | Need | Hook event and matcher | Blocking | Output the hook may print (only after a valid signature) |
 |---|---|---|---|
-| Tool approval | `PermissionRequest` | yes, only with a fresh lease | `decision.behavior` = `allow` or `deny`; **never** `updatedPermissions`; no `updatedInput` (SR-13) |
+| Tool approval | `PermissionRequest` | yes, only with a fresh lease | `decision.behavior` = `allow` or `deny`; no `updatedInput`; `updatedPermissions` only for "Always allow", and only equal, byte for byte, to a suggestion of the same request that does nothing but allow (SR-13 as narrowed by DEC-198, US-119) |
 | Question | `PermissionRequest` for `AskUserQuestion` (DEC-120) | yes, only with a fresh lease | `decision.behavior: "allow"` + `decision.updatedInput` with `answers` |
 | Plan review | `PermissionRequest` for `ExitPlanMode` (DEC-120) | yes, only with a fresh lease | `allow` + `decision.updatedInput`, or deny with feedback ("keep planning"); the next mode is applied afterwards by the mode switch (DEC-115) |
 | State | `SessionStart`, `Stop`, `StopFailure`, `SessionEnd`, `Notification` | no (`async`) | nothing |
 
 Correlation: `PermissionRequest` has no `tool_use_id` (F7), so the key is `session_id` + `tool_name` + SHA-256 of the
-raw stdin bytes for all three kinds. `PreToolUse` is never used to wait: it blocks the tool call, so the computer's
+raw stdin bytes for all three kinds. An answer goes to the waiting hook itself, by its request id, so it never depends on which call the dialog shows. Tool and input only join a
+request to a row of the chat; two open calls can be equal, so this join
+closes a card only when no other open call is equal (US-038.9), never hides a call and never offers an answer (DEC-228). `PreToolUse` is never used to wait: it blocks the tool call, so the computer's
 dialog stayed hidden for the whole wait in SPK-01, while under `PermissionRequest` it appeared in 29-45 ms (DEC-120).
 
 ### 5.2 Files on the host
@@ -271,7 +273,7 @@ sha256(raw stdin bytes) · nonce · host id · "deny" · expiry`, with no stdout
 
 | Key | Where | Auth | Namespace | What the hook prints after a valid signature |
 |---|---|---|---|---|
-| Approval key | Android Keystore, non-exportable | Biometric or device credential **per use** (SEC-03) | `familiar-decision` | The phone-signed stdout (allow, deny with reason, answers, plan approve, keep planning with feedback), only if a byte check finds no `updatedPermissions` (second control for SR-13) |
+| Approval key | Android Keystore, non-exportable | Biometric or device credential **per use** (SEC-03) | `familiar-decision` | The phone-signed stdout (allow, deny with reason, answers, plan approve, keep planning with feedback), only if a byte check finds no `updatedPermissions`, or, for the token `always`, finds exactly the offerable suggestion of this request (second control for SR-13; DEC-198) |
 | Deny key | Android Keystore, non-exportable | none (so Deny works from a notification without unlock) | `familiar-deny` | The signed token must be exactly `deny`; any other token fails verification and gives **no decision**. A `deny` token makes the hook print **its own fixed `PermissionRequest` deny constant** (DEC-120); any text is ignored; never an allow (DEC-04) |
 
 The hook checks the in-memory stdin digest, nonce single use, expiry and host id, runs
