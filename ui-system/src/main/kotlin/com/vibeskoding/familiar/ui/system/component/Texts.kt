@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.vibeskoding.familiar.core.design.Argb
 import com.vibeskoding.familiar.core.design.DensityDp
@@ -25,11 +26,12 @@ fun FamiliarText(
     role: TextRole = TextRole.Body,
     colour: Argb = FamiliarTheme.palette.surface.foreground,
     maxLines: Int = Int.MAX_VALUE,
+    align: TextAlign = TextAlign.Start,
 ) {
     BasicText(
         text = text,
         modifier = modifier,
-        style = role.style.copy(color = colour.toColor()),
+        style = role.style.copy(color = colour.toColor(), textAlign = align),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
