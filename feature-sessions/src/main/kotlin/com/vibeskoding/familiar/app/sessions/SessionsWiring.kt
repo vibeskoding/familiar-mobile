@@ -2,19 +2,29 @@ package com.vibeskoding.familiar.app.sessions
 
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionFeed
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionLauncher
+import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionStarter
 import com.vibeskoding.familiar.app.adapter.clipboard.Clipboard
 import com.vibeskoding.familiar.app.data.sessions.RecordedSessionLists
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.presentation.projects.ProjectSources
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListModel
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListSources
 import com.vibeskoding.familiar.core.connection.ConnectionState
+import com.vibeskoding.familiar.core.project.knownProjects
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.host.project.ProjectMemory
 import com.vibeskoding.familiar.host.session.DirectoryPorts
 import com.vibeskoding.familiar.host.session.LiveSessionDirectory
+import com.vibeskoding.familiar.host.session.NewSessionPorts
+import com.vibeskoding.familiar.host.session.NewSessions
 import com.vibeskoding.familiar.host.session.SessionDirectory
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -23,7 +33,7 @@ import kotlinx.coroutines.launch
  *
  * Package P4 of docs/build/parallel-plan.md. It must not read a port of [services] while it is built.
  */
-class SessionsWiring(val services: AppServices) {
+class SessionsWiring(val services: AppServices, private val compute: CoroutineDispatcher = Dispatchers.Default) {
     private val labels: Flow<Map<Long, String>> by lazy {
         services.platform.computers.computers().map { all -> all.getOrNull().orEmpty().associate { it.id to it.label } }
     }
@@ -41,11 +51,35 @@ class SessionsWiring(val services: AppServices) {
     /** The screens of this feature. */
     val feature: Feature = SessionsFeature {
         val platform = services.platform
-        val sources = SessionListSources(live.sessions(), live.lists(), services.connections.states(), labels)
+        val memory = ProjectMemory(platform.phoneState, platform.clock)
+        val sources = SessionListSources(
+            entries = live.sessions(),
+            lists = live.lists(),
+            connections = services.connections.states(),
+            labels = labels,
+            projects = memory.remembered().map { it.current },
+        )
         SessionsParts(
+            projects = projectParts(memory),
             list = SessionListModel(sources, platform.clock),
             clipboard = Clipboard(platform.context, platform.scope),
             onRefresh = { platform.scope.launch { refreshAll() } },
+        )
+    }
+
+    private fun projectParts(memory: ProjectMemory): ProjectParts {
+        val platform = services.platform
+        val known = combine(live.lists(), memory.remembered()) { lists, remembered ->
+            knownProjects(lists.mapValues { it.value.rows.orEmpty() }, remembered)
+        }.flowOn(compute)
+        val ports = NewSessionPorts(services.connections, CliSessionStarter, live::readChanges) { services.prompts }
+        return ProjectParts(
+            sources = ProjectSources(known, memory.remembered(), labels),
+            memory = memory,
+            sessions = NewSessions(ports, platform.scope),
+            phoneState = platform.phoneState,
+            connections = services.connections,
+            compute = compute,
         )
     }
 

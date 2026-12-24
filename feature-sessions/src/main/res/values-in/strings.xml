@@ -31,4 +31,40 @@
     <plurals name="sessions_older_jobs">
         <item quantity="other">Juga menyembunyikan %d pekerjaan lama dari percakapan ini</item>
     </plurals>
+    <string name="new_session_title">Sesi baru</string>
+    <string name="new_session_prompt">Prompt</string>
+    <string name="new_session_hint">Apa yang perlu dikerjakan?</string>
+    <string name="new_session_start">Mulai</string>
+    <string name="new_session_project">Proyek: %1$s</string>
+    <string name="new_session_choose_project">Pilih proyek</string>
+    <string name="new_session_waiting">Menunggu koneksi. Sesi dimulai begitu komputer menjawab.</string>
+    <string name="new_session_starting">Memulai\u2026</string>
+    <string name="new_session_no_prompt">Tulis apa yang perlu dikerjakan sesi ini.</string>
+    <string name="new_session_not_listed">Sesi sudah dimulai, tetapi belum ada di daftar komputer. Cari di Sesi sebelum memulai lagi.</string>
+    <string name="new_session_connection_failed">Koneksi gagal. Sesi mungkin sudah dimulai: lihat di Sesi sebelum memulai lagi.</string>
+    <string name="new_session_refused">Komputer tidak memulainya: %1$s\nJika folder ini belum pernah dipakai di sana, buka %2$s di dalamnya sekali dan jawab pertanyaan kepercayaannya.</string>
+    <string name="projects_switch">Ganti proyek</string>
+    <string name="projects_browse">Telusuri %1$s\u2026</string>
+    <string name="projects_folder_gone">Folder sudah tidak ada</string>
+    <string name="projects_folder_gone_body">%1$s sudah tidak ada di komputer. Sesinya tetap ada di daftar.</string>
+    <string name="projects_remove">Hapus dari daftar</string>
+    <string name="projects_current">Proyek saat ini: %1$s</string>
+    <string name="folders_title">Pilih folder</string>
+    <string name="folders_use">Pakai folder ini</string>
+    <string name="folders_filter">Saring folder ini, atau ketik path</string>
+    <string name="folders_filter_hint">~/src</string>
+    <string name="folders_show_hidden">Tampilkan folder tersembunyi</string>
+    <string name="folders_projects">Proyek</string>
+    <string name="folders_loading">Membaca folder\u2026</string>
+    <string name="folders_empty">Tidak ada subfolder</string>
+    <string name="folders_no_match">Tidak ada folder yang cocok dengan \u201c%1$s\u201d</string>
+    <string name="folders_link">Tautan</string>
+    <string name="folders_not_found">Folder tidak ditemukan</string>
+    <string name="folders_is_a_file">Ini file, bukan folder</string>
+    <string name="folders_not_allowed">Tidak ada izin membaca</string>
+    <string name="folders_no_connection">Komputer tidak menjawab</string>
+    <string name="sessions_start_one">Mulai sesi</string>
+    <plurals name="projects_sessions">
+        <item quantity="other">%1$d sesi</item>
+    </plurals>
 </resources>
