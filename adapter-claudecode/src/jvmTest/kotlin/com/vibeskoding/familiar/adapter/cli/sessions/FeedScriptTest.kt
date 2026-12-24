@@ -252,6 +252,57 @@ class FeedScriptTest {
         assertTrue(seconds < LONG_PAUSE_SECONDS / 2, "it took $seconds s")
     }
 
+    /**
+     * A process table in place of the computer's: the feed runs under the connection 101, one attach client comes from
+     * it and one, [holder], from a terminal at the computer.
+     */
+    private fun table(feed: Long, holder: Long?) {
+        File(home, "table").writeText(
+            listOfNotNull(
+                "  PID  PPID COMMAND",
+                "    1     0 /sbin/init",
+                "  100     1 sshd: u [priv]",
+                "  101   100 sshd: u@notty",
+                "$feed 101 /bin/sh -s",
+                "  200   101 claude attach aaaaaaaa",
+                "  300     1 tmux",
+                holder?.let { "$it 300 /home/u/.local/bin/claude attach bbbbbbbb" },
+            ).joinToString("\n", postfix = "\n"),
+        )
+    }
+
+    /** US-050: a client at the computer makes a background session held, the phone's own connection does not. */
+    @Test
+    fun aSessionAttachedAtTheComputerIsMarkedUntilTheClientEnds() {
+        val jobs = listOf("aaaaaaaa" to "mine", "bbbbbbbb" to "held").joinToString(",", "[", "]") { (id, session) ->
+            """{"id":"$id","sessionId":"$session","kind":"background","pid":1,"state":"working"}"""
+        }
+        answer(jobs)
+        File(command.parent, "ps").apply { writeText("#!/bin/sh\ncat \"\$HOME/table\"\n") }.setExecutable(true)
+        val client = ProcessBuilder("sleep", "300").start()
+        val process = ProcessBuilder("/bin/sh", "-s").redirectErrorStream(true).apply {
+            environment().clear()
+            environment() += mapOf("HOME" to home.path, "PATH" to "${command.parent}:/usr/bin:/bin")
+        }.start()
+        table(process.pid(), client.pid())
+        process.outputStream.bufferedWriter().use { it.write(feedScript(0, pauseSeconds = LONG_PAUSE_SECONDS)) }
+        val began = System.nanoTime()
+        try {
+            val readings = readings(rounds = 2, process = process) { round ->
+                if (round == 1) {
+                    table(process.pid(), holder = null)
+                    client.destroyForcibly()
+                }
+            }.filter { it.isComplete }
+            val held = readings.map { reading -> reading.rows.associate { it.sessionId to it.attachedElsewhere } }
+            assertEquals(listOf(false to true, false to false), held.map { it["mine"] to it["held"] })
+        } finally {
+            client.destroyForcibly()
+        }
+        val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - began)
+        assertTrue(seconds < LONG_PAUSE_SECONDS / 2, "it took $seconds s")
+    }
+
     /** Polls because the process belongs to the script, not to this test; it gives up after [END_SECONDS]. */
     private fun waitFor(condition: () -> Boolean): Boolean {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(END_SECONDS)

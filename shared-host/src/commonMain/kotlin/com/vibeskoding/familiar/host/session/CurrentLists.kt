@@ -74,4 +74,5 @@ private fun SessionRow.asSaved(): SessionRow = copy(
     pid = null,
     inPanel = false,
     inOtherWindow = false,
+    attachedElsewhere = false,
 )

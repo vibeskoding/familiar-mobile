@@ -61,16 +61,59 @@ private val AGENTS_PART = $$"""
 """.trimIndent()
 
 /**
- * `pause`: waits for the next round. While an editor window holds sessions it ends as soon as one of those processes is
- * gone, because the person can go on from the phone then. That look is a shell builtin and starts no process.
+ * `clients`: prints the jobs that an attach client of another connection is on, a terminal at the computer included,
+ * when that set changed (US-050). The clients of this connection are the phone's own: they run under the same SSH
+ * server process as this script. Where there is none, as with another SSH server, the two cannot be told apart and
+ * nothing is marked. It also collects the processes [PAUSE_PART] watches. O(processes) once a round.
+ */
+private val CLIENTS_PART = $$"""
+    attached() {
+      { ps -A -o pid,ppid,args 2>/dev/null || ps -o pid,ppid,args 2>/dev/null; } | awk -v me="$$" '
+        function server(p, steps) {
+          for (steps = 0; p > 1 && steps < 64; steps++) {
+            if (args[p] ~ /^sshd(-session)?:/) return p
+            p = parent[p]
+          }
+          return 0
+        }
+        $1 ~ /^[0-9]+$/ {
+          parent[$1] = $2; text = $0; sub(/^ *[0-9]+ +[0-9]+ +/, "", text); args[$1] = text
+        }
+        END {
+          own = server(me)
+          if (!own) exit
+          for (p in args) {
+            if (match(args[p], / attach [0-9a-f]+( |$)/) && server(p) != own) {
+              split(substr(args[p], RSTART, RLENGTH), word, " "); print p " " word[2]
+            }
+          }
+        }' | sort -n
+    }
+    clients() {
+      found=$(attached)
+      if [ "$found" != "$last_found" ]; then
+        last_found=$found; printed=1
+        printf '$${FeedMark.ATTACHED}\t%s\n' "$(printf '%s\n' "$found" | awk '{ print $2 }' | tr '\n' ' ')"
+      fi
+      watched=
+      for pid in $held $(printf '%s\n' "$found" | awk '{ print $1 }'); do
+        if kill -0 "$pid" 2>/dev/null; then watched="$watched $pid"; fi
+      done
+    }
+""".trimIndent()
+
+/**
+ * `pause`: waits for the next round. While an editor window or an attach client holds sessions it ends as soon as one
+ * of those processes is gone, because the person can go on from the phone then. That look is a shell builtin and starts
+ * no process.
  */
 private val PAUSE_PART = $$"""
     pause() {
       waited=0
-      while [ -n "$held" ] && [ "$waited" -lt "$1" ]; do
+      while [ -n "$watched" ] && [ "$waited" -lt "$1" ]; do
         sleep $$PANEL_LOOK_SECONDS; waited=$((waited + $$PANEL_LOOK_SECONDS)); alive=
-        for pid in $held; do if kill -0 "$pid" 2>/dev/null; then alive="$alive $pid"; fi; done
-        if [ "$alive" != "$held" ]; then held=$alive; return; fi
+        for pid in $watched; do if kill -0 "$pid" 2>/dev/null; then alive="$alive $pid"; fi; done
+        if [ "$alive" != "$watched" ]; then return; fi
       done
       if [ "$waited" -lt "$1" ]; then sleep $(($1 - waited)); fi
     }
@@ -135,20 +178,21 @@ private val SUBAGENTS_PART = $$"""
  * It only reads. The commands are the ones GNU, BSD and BusyBox share; `stat` has two spellings.
  */
 internal fun feedScript(sinceSeconds: Long, pauseSeconds: Int = ROUND_PAUSE_SECONDS): String =
-    listOf(LOCATE_COMMAND, AGENTS_PART, PAUSE_PART, FILES_PART, AGENT_GAIN_PART, SUBAGENTS_PART)
+    listOf(LOCATE_COMMAND, AGENTS_PART, CLIENTS_PART, PAUSE_PART, FILES_PART, AGENT_GAIN_PART, SUBAGENTS_PART)
         .joinToString("\n", postfix = "\n") + $$"""
     since=$$sinceSeconds
     root=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects
     tab=$(printf '\t')
     if stat -c %Y / >/dev/null 2>&1; then set -- -c '%Y %s %n'; ids_flag=-c ids_format='%i|%s|%n'
     else set -- -f '%m %z %N'; ids_flag=-f ids_format='%i|%z|%N'; fi
-    before=none; last_names=none; last_answer=; held=; known=; agents_before==
+    before=none; last_names=none; last_answer=; held=; known=; agents_before==; last_found=; watched=
     cd "$root" 2>/dev/null || cd /
     while :; do
       printed=
       if ! usable "$cli"; then cli=${FAMILIAR_CLI:-}; fi
       if ! usable "$cli"; then cli=$(command -v claude 2>/dev/null); fi
       agents
+      clients
       if [ "$PWD" = / ]; then cd "$root" 2>/dev/null; fi
       if [ "$PWD" != / ]; then files "$@"; subagents; fi
       if [ -n "$printed" ]; then echo $${FeedMark.ROUND}; fi

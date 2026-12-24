@@ -45,7 +45,8 @@ internal fun shownOf(jobs: List<SessionRow>): SessionRow? = jobs.maxWithOrNull(S
 private fun newestPerConversation(listed: List<SessionRow>): List<SessionRow> {
     val (named, unnamed) = listed.partition { it.sessionId != null }
     return named.groupBy { it.sessionId }.values.map { jobs ->
-        jobs.maxWith(SHOWN_ORDER).copy(olderJobs = jobs.size - 1)
+        val isAttached = jobs.any { it.attachedElsewhere }
+        jobs.maxWith(SHOWN_ORDER).copy(olderJobs = jobs.size - 1, attachedElsewhere = isAttached)
     } + unnamed
 }
 

@@ -36,6 +36,8 @@ public data class SessionRow(
     val inPanel: Boolean = false,
     /** The session is open in a chat panel of another window. */
     val inOtherWindow: Boolean = false,
+    /** A client of another connection or a terminal at the computer is attached to the background session (US-050). */
+    val attachedElsewhere: Boolean = false,
     /** How a saved conversation ended (`done`, `failed`, `waiting`, `interrupted`). */
     val endState: String? = null,
     /** Id of the conversation this one was rewound or forked into; non-empty marks the original as rewound. */

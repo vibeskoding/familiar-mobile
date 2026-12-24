@@ -19,6 +19,7 @@ internal class SessionLedger(known: List<SessionRow>) {
     private val saved: MutableMap<String, SavedFacts> =
         known.mapNotNull(SavedFacts::of).associateByTo(mutableMapOf()) { it.sessionId }
     private var panels: Set<Long> = emptySet()
+    private var attached: Set<String> = emptySet()
     private var listed: Outcome<List<SessionRow>, SessionListError> = Outcome.Success(emptyList())
     private var backgroundOff: BackgroundOff? = null
     private val agents = AgentRoster()
@@ -38,6 +39,7 @@ internal class SessionLedger(known: List<SessionRow>) {
     private fun store(mark: String, rest: List<String>) {
         when (mark) {
             FeedMark.PANELS -> panels = wordsOf(rest).mapNotNull(String::toLongOrNull).toSet()
+            FeedMark.ATTACHED -> attached = wordsOf(rest)
             FeedMark.NAMES -> saved.keys.retainAll(wordsOf(rest))
             FeedMark.SAVED -> SavedFacts.parse(rest)?.let { saved[it.sessionId] = it.completedBy(saved[it.sessionId]) }
             FeedMark.AGENTS -> listedFrom(rest)
@@ -64,7 +66,8 @@ internal class SessionLedger(known: List<SessionRow>) {
         is Outcome.Failure -> now
 
         is Outcome.Success -> {
-            val rows = agents.counted(mergedRows(now.value, saved, panels))
+            val jobs = now.value.map { it.copy(attachedElsewhere = it.id in attached) }
+            val rows = agents.counted(mergedRows(jobs, saved, panels))
             Outcome.Success(SessionReading(rows, isComplete, backgroundOff))
         }
     }
