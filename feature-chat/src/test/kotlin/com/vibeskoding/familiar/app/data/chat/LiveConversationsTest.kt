@@ -56,11 +56,10 @@ class LiveConversationsTest {
 
     private fun texts(live: LiveConversation) = assertIs<LiveConversation.Open>(live).entries.map { textOf(it) }
 
-    private fun textOf(entry: ConversationEntry) = when (val item = assertIs<ConversationEntry.Said>(entry).item) {
-        is TranscriptItem.Prompt -> item.text
-        is TranscriptItem.Reply -> item.text
-        else -> item.toString()
-    }
+    private fun textOf(entry: ConversationEntry) = textOf(assertIs<ConversationEntry.Said>(entry).item)
+
+    private fun textOf(item: TranscriptItem) =
+        (item as? TranscriptItem.Prompt)?.text ?: assertIs<TranscriptItem.Reply>(item).text
 
     @Test
     fun newLinesArriveByThemselves() = runTest {
@@ -94,24 +93,32 @@ class LiveConversationsTest {
         val random = Random(20)
         computer.connect()
         repeat(RUNS) { run ->
-            val lines = List(random.nextInt(1, 30)) { if (it % 2 == 0) prompt("$run.$it \u732b\ud83d\ude00") else reply("$it") }
-            val bytes = lines.joinToString("") { "$it\n" }.encodeToByteArray()
+            val lines = List(random.nextInt(1, 30)) {
+                if (it % 2 == 0) prompt("$run.$it \u732b\ud83d\ude00") else reply("$it")
+            }
             computer.file++
             computer.write()
             val seen = collected(conversations().of(computer.session))
-            var at = 0
-            while (at < bytes.size) {
-                val end = (at + random.nextInt(1, 400)).coerceAtMost(bytes.size)
-                computer.append(bytes.copyOfRange(at, end))
-                if (random.nextInt(3) == 0) computer.cut()
-                if (random.nextBoolean()) advanceTimeBy(1.seconds)
-                at = end
-            }
+            appendInParts(lines.joinToString("") { "$it\n" }.encodeToByteArray(), random)
             advanceTimeBy(1.minutes)
             val whole = collected(conversations().of(computer.session)).last()
             assertEquals(lines.size, texts(whole).size)
             assertEquals(texts(whole), texts(seen.last()), "run $run")
-            assertEquals(assertIs<LiveConversation.Open>(whole).progress, (seen.last() as LiveConversation.Open).progress)
+            assertEquals(progressOf(whole), progressOf(seen.last()))
+        }
+    }
+
+    private fun progressOf(live: LiveConversation) = assertIs<LiveConversation.Open>(live).progress
+
+    /** Writes [bytes] in pieces that end anywhere, and cuts the connection after some of them. */
+    private fun TestScope.appendInParts(bytes: ByteArray, random: Random) {
+        var at = 0
+        while (at < bytes.size) {
+            val end = (at + random.nextInt(1, 400)).coerceAtMost(bytes.size)
+            computer.append(bytes.copyOfRange(at, end))
+            if (random.nextInt(3) == 0) computer.cut()
+            if (random.nextBoolean()) advanceTimeBy(1.seconds)
+            at = end
         }
     }
 
@@ -221,7 +228,7 @@ class LiveConversationsTest {
         advanceTimeBy(1.minutes)
         computer.append(prompt("newer"))
         runCurrent()
-        assertEquals(listOf("new", "yes", "newer"), items.map { (it as? TranscriptItem.Prompt)?.text ?: (it as TranscriptItem.Reply).text })
+        assertEquals(listOf("new", "yes", "newer"), items.map { textOf(it) })
     }
 
     @Test
@@ -241,6 +248,44 @@ class LiveConversationsTest {
         runCurrent()
         assertEquals(TurnState.Idle, turns.last())
         reader.cancelAndJoin()
+    }
+
+    private fun idleSession() = FakeSessionDirectory(
+        listOf(SessionEntry(computer.session, "pc", SessionRow(sessionId = "s1", status = "idle", pid = 5L))),
+    )
+
+    /** A message typed on an early "idle" would be written before new items have their starting point. */
+    @Test
+    fun theTurnIsUnknownUntilAFollowedConversationIsWhole() = runTest {
+        computer.connect()
+        computer.write(prompt("old"), reply("done"))
+        computer.reading.value = false
+        val activity = ConversationActivity(conversations()) { idleSession() }
+        val items = collected(activity.newItems(computer.session))
+        val turns = collected(activity.turn(computer.session))
+        assertEquals(listOf(TurnState.Unknown), turns)
+        computer.reading.value = true
+        runCurrent()
+        assertEquals(listOf(TurnState.Unknown, TurnState.Idle), turns)
+        computer.append(prompt("typed"))
+        runCurrent()
+        assertEquals("typed", assertIs<TranscriptItem.Prompt>(items.single()).text)
+        computer.disconnect()
+        runCurrent()
+        assertEquals(TurnState.Unknown, turns.last())
+    }
+
+    /** The first message of a new session creates its transcript. */
+    @Test
+    fun theFirstMessageOfANewSessionIsNew() = runTest {
+        computer.connect()
+        val activity = ConversationActivity(conversations()) { idleSession() }
+        val items = collected(activity.newItems(computer.session))
+        val turns = collected(activity.turn(computer.session))
+        assertEquals(TurnState.Idle, turns.last())
+        computer.write(prompt("first"))
+        runCurrent()
+        assertEquals("first", assertIs<TranscriptItem.Prompt>(items.single()).text)
     }
 
     @Test

@@ -20,11 +20,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.chat.R
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
-import com.vibeskoding.familiar.app.presentation.chat.Speaker
 import com.vibeskoding.familiar.app.presentation.chat.headlineOf
 import com.vibeskoding.familiar.app.presentation.chat.messagesAfter
 import com.vibeskoding.familiar.app.presentation.chat.newestLine
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.render.plainText
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -52,8 +52,8 @@ internal fun JumpToLatest(list: LazyListState, rows: List<ChatRow>, modifier: Mo
 @Composable
 internal fun AnnounceNewMessages(rows: List<ChatRow>, modifier: Modifier = Modifier) {
     val openedAt = remember { rows.newestLine() }
-    val newest = remember(rows) { rows.messagesAfter(openedAt).firstOrNull { it.speaker == Speaker.Agent } } ?: return
-    val text = stringResource(R.string.chat_new_message, headlineOf(newest.text))
+    val newest = remember(rows) { rows.messagesAfter(openedAt).firstNotNullOfOrNull { it as? ChatRow.Reply } } ?: return
+    val text = stringResource(R.string.chat_new_message, headlineOf(plainText(newest.block)))
     Spacer(
         modifier.size(SpacingTokens.s1.toComposeDp()).semantics {
             liveRegion = LiveRegionMode.Polite

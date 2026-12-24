@@ -20,44 +20,44 @@ import com.vibeskoding.familiar.app.chat.R
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.DetailHeading
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
-import com.vibeskoding.familiar.app.presentation.chat.Speaker
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.render.CodeInput
 import com.vibeskoding.familiar.ui.system.render.CodeText
-import com.vibeskoding.familiar.ui.system.render.MarkdownText
+import com.vibeskoding.familiar.ui.system.render.MarkdownBlockView
+import com.vibeskoding.familiar.ui.system.render.PlainText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
-/** A prompt stands in a box at the end side; a reply is plain text. */
+/** What the person sent, exactly as typed, in a box at the end side. */
 @Composable
-internal fun MessageView(row: ChatRow.Message, onLink: (String) -> Unit) {
-    when (row.speaker) {
-        Speaker.Agent -> SelectionContainer { MarkdownText(row.text, onLink, Modifier.fillMaxWidth()) }
-
-        Speaker.Person -> {
-            val label = stringResource(R.string.chat_from_you)
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = SpacingTokens.s7.toComposeDp())
-                    .semantics { contentDescription = label },
-                Alignment.CenterEnd,
-            ) {
-                SelectionContainer(
-                    Modifier
-                        .background(
-                            FamiliarTheme.palette.surface.surfaceVariant.toColor(),
-                            RoundedCornerShape(ShapeTokens.box.toComposeDp()),
-                        )
-                        .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s2.toComposeDp()),
-                ) { MarkdownText(row.text, onLink) }
-            }
-        }
+internal fun MessageView(row: ChatRow.Message) {
+    val label = stringResource(R.string.chat_from_you)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = SpacingTokens.s7.toComposeDp())
+            .semantics { contentDescription = label },
+        Alignment.CenterEnd,
+    ) {
+        SelectionContainer(
+            Modifier
+                .background(
+                    FamiliarTheme.palette.surface.surfaceVariant.toColor(),
+                    RoundedCornerShape(ShapeTokens.box.toComposeDp()),
+                )
+                .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s2.toComposeDp()),
+        ) { PlainText(row.text) }
     }
+}
+
+/** What the agent wrote stands without a box. */
+@Composable
+internal fun ReplyView(row: ChatRow.Reply, onLink: (String) -> Unit) {
+    SelectionContainer { MarkdownBlockView(row.block, onLink, Modifier.fillMaxWidth()) }
 }
 
 @Composable
@@ -112,6 +112,7 @@ internal fun PointView(row: ChatRow.Point) {
         PointKind.Compacted -> R.string.chat_point_compacted
         PointKind.Interrupted -> R.string.chat_point_interrupted
         PointKind.Unsupported -> R.string.chat_point_unsupported
+        PointKind.RewoundEnd -> R.string.chat_point_rewound_end
     }
     Notice(stringResource(text))
 }

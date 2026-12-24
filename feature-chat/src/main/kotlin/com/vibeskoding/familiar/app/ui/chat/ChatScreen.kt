@@ -35,7 +35,7 @@ class ChatActions(
     val onRetry: () -> Unit,
     val onLoadOlder: () -> Unit,
     val onToggle: (String) -> Unit,
-    val onLink: (String) -> Unit,
+    val onOpenLink: (String) -> Unit,
 )
 
 /** The parts of the screen that other features draw: [outgoing] ends the list, [below] stands under it. */

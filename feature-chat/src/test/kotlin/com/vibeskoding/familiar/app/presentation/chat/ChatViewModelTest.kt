@@ -4,6 +4,8 @@ import com.vibeskoding.familiar.adapter.cli.CliConversationReader
 import com.vibeskoding.familiar.app.data.chat.LiveConversations
 import com.vibeskoding.familiar.app.support.TestComputer
 import com.vibeskoding.familiar.app.support.TestComputer.Companion.prompt
+import com.vibeskoding.familiar.core.render.plainText
+import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,10 +46,18 @@ class ChatViewModelTest {
     private fun open(): ChatViewModel {
         val reader = CliConversationReader(computer.connections)
         val live = LiveConversations({ reader }, scope, dispatcher).of(computer.session)
-        val holder = ChatViewModel(live, { reader.earlier(computer.session, it) }, { retries++ }, dispatcher)
+        val holder = ChatViewModel(
+            live = live,
+            earlier = { reader.earlier(computer.session, it) },
+            reconnect = { retries++ },
+            markdown = NativeMarkdown,
+            work = dispatcher,
+        )
         scope.launch { holder.state.collect { } }
         return holder
     }
+
+    private fun textOf(row: ChatRow) = (row as? ChatRow.Message)?.text ?: plainText(assertIs<ChatRow.Reply>(row).block)
 
     private fun content(holder: ChatViewModel) = assertIs<ChatState.Content>(holder.state.value)
 
@@ -56,7 +66,7 @@ class ChatViewModelTest {
         computer.connect()
         computer.write(prompt("hello"), """{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}""")
         val state = content(open())
-        assertEquals(listOf("hello", "hi"), state.rows.map { (it as ChatRow.Message).text })
+        assertEquals(listOf("hello", "hi"), state.rows.map(::textOf))
         assertEquals(Older.None, state.older)
     }
 
@@ -156,6 +166,37 @@ class ChatViewModelTest {
         val rows = content(holder).rows
         computer.disconnect()
         assertEquals(ChatState.Content(rows, Older.None, ChatProblem.NotConnected), holder.state.value)
+    }
+
+    private fun linked(id: String, parent: String?, text: String) =
+        """{"type":"user","uuid":"$id","parentUuid":${parent?.let { "\"$it\"" }},"message":{"content":"$text"}}"""
+
+    @Test
+    fun whatARewindLeftBehindIsFoldedAndCanBeRead() {
+        computer.connect()
+        computer.write(linked("a", null, "first"), linked("b", "a", "second"), linked("c", "b", "third"))
+        val holder = open()
+        assertEquals(3, content(holder).rows.size)
+        computer.append(linked("d", "a", "other"))
+        val (first, mark, other) = content(holder).rows
+        assertEquals(listOf("first", "other"), listOf(first, other).map(::textOf))
+        assertEquals(2, assertIs<ChatRow.Rewound>(mark).messages)
+        holder.toggle(mark.key)
+        val rows = content(holder).rows
+        assertEquals(listOf("second", "third"), rows.subList(2, 4).map(::textOf))
+        assertEquals(PointKind.RewoundEnd, assertIs<ChatRow.Point>(rows[4]).kind)
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+    }
+
+    @Test
+    fun aRewindAcrossPagesIsMarkedOnceItsParentIsRead() {
+        computer.connect()
+        val long = List(PROMPTS) { linked("m$it", if (it == 0) null else "m${it - 1}", "x".repeat(PROMPT_CHARS)) }
+        computer.write(*long.toTypedArray(), linked("z", "m0", "other"))
+        val holder = open()
+        assertEquals(emptyList(), content(holder).rows.filterIsInstance<ChatRow.Rewound>())
+        while (content(holder).older == Older.More) holder.loadOlder()
+        assertEquals(PROMPTS - 1, content(holder).rows.filterIsInstance<ChatRow.Rewound>().single().messages)
     }
 
     @Test

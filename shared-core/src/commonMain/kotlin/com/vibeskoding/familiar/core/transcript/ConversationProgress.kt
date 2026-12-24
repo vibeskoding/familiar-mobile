@@ -50,7 +50,8 @@ public data class ConversationProgress(
                 is ConversationSignal.Filled -> context = signal.use
             }
         }
-        return ConversationProgress(phase, calls, context, signals.lastOrNull { it.atMillis != null }?.atMillis ?: lastAtMillis)
+        val lastAt = signals.lastOrNull { it.atMillis != null }?.atMillis ?: lastAtMillis
+        return ConversationProgress(phase, calls, context, lastAt)
     }
 }
 

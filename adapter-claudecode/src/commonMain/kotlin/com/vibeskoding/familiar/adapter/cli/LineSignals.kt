@@ -26,12 +26,18 @@ private val INPUT_TOKENS = listOf("input_tokens", "cache_read_input_tokens", "ca
 internal fun signalsOf(record: JsonObject, items: List<TranscriptItem>): List<ConversationSignal> {
     val at = record["timestamp"].string()?.let(IsoUtc::parseMillis)
     return when (record["type"].string()) {
-        "user" -> toolResults(record).keys.map { ConversationSignal.Answered(at, it) } + startOrEnd(at, items)
+        "user" -> toolResults(record).keys.map { ConversationSignal.Answered(at, it) } + ownTurn(at, items)
         "assistant" -> replySignals(at, record, items)
         "system" -> systemSignals(at, record)
         "attachment" -> startOrEnd(at, items)
         else -> emptyList()
     }
+}
+
+/** A message that is a line of its own starts a new turn, so whatever ran before it is over. */
+private fun ownTurn(at: Long?, items: List<TranscriptItem>): List<ConversationSignal> {
+    val isMessage = items.any { it is TranscriptItem.Prompt }
+    return listOfNotNull(ConversationSignal.Ended(at).takeIf { isMessage }) + startOrEnd(at, items)
 }
 
 private fun startOrEnd(at: Long?, items: List<TranscriptItem>): List<ConversationSignal> = items.mapNotNull {
@@ -62,12 +68,11 @@ private fun replySignals(at: Long?, record: JsonObject, items: List<TranscriptIt
     return turn + listOfNotNull(message?.let(::contextOf)?.let { ConversationSignal.Filled(at, it) })
 }
 
-private fun systemSignals(at: Long?, record: JsonObject): List<ConversationSignal> =
-    when (record["subtype"].string()) {
-        "compact_boundary" -> listOf(ConversationSignal.Filled(at, use = null))
-        "turn_duration" -> listOf(ConversationSignal.Ended(at))
-        else -> emptyList()
-    }
+private fun systemSignals(at: Long?, record: JsonObject): List<ConversationSignal> = when (record["subtype"].string()) {
+    "compact_boundary" -> listOf(ConversationSignal.Filled(at, use = null))
+    "turn_duration" -> listOf(ConversationSignal.Ended(at))
+    else -> emptyList()
+}
 
 /** What the request of [message] sent and kept: that is what the context holds now. */
 private fun contextOf(message: JsonObject): ContextUse? {
