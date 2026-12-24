@@ -16,6 +16,7 @@ import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -28,6 +29,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -87,10 +89,10 @@ class RealShellTest {
         // What sudo does: the echo goes off, the question stands without a line end, the echo comes back.
         val ask = """stty -echo; printf 'Password: '; read -r p; stty echo; echo; echo "got ${"$"}{#p}""""
         display.events.typed("$ask\r".encodeToByteArray())
-        withTimeout(WAIT) { model.ui.first { it.wantsPassword } }
-        model.password.submit("canary")
+        val prompt = withTimeout(WAIT) { model.ui.mapNotNull { it.openPrompt }.first() }
+        model.password.submit(prompt, "canary")
         withTimeout(WAIT) { display.text.first { "got 6" in it.lines() } }
-        assertFalse(model.ui.value.wantsPassword)
+        assertNull(model.ui.value.openPrompt)
         assertFalse("canary" in display.given)
         running.cancelAndJoin()
     }

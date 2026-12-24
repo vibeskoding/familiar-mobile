@@ -74,6 +74,19 @@ class PromptLineTest {
     }
 
     @Test
+    fun aLineThatGoesOnIsAnotherPrompt() {
+        val line = PromptLine()
+        fun promptAfter(text: String): Long? {
+            text.forEach { line.print(it.code) }
+            return line.passwordPrompt
+        }
+        val first = assertNotNull(promptAfter("Password:"))
+        assertEquals(first, promptAfter(" \u00A0"), "blanks change nothing a person can see")
+        assertNull(promptAfter("for"))
+        assertNotEquals(first, assertNotNull(promptAfter(" the other host:")))
+    }
+
+    @Test
     fun aProgramThatDrawsItsOwnScreenDoesNotAsk() {
         val filter = OutputFilter { }
         filter.filter("Password: \u001B[5;1H".encodeToByteArray())

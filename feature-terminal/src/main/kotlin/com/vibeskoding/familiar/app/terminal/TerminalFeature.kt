@@ -101,7 +101,7 @@ internal class TerminalFeature(
             onTextSize = { textSize.value = it },
             onAgain = view.model::attachAgain,
         )
-        FocusAfterPassword(ui.wantsPassword, view.display)
+        FocusAfterPassword(ui.openPrompt != null, view.display)
         OnShortcut(AppShortcut.LargerText) { textSize.value = size.larger() }
         OnShortcut(AppShortcut.SmallerText) { textSize.value = size.smaller() }
         TerminalScreen(
@@ -111,7 +111,7 @@ internal class TerminalFeature(
                 textSize = size,
                 isCtrlHeld = isCtrlHeld,
                 hasKeyboard = LocalConfiguration.current.hasKeyboard(),
-                wantsPassword = ui.wantsPassword,
+                passwordPrompt = ui.openPrompt,
             ),
             places = places,
             actions = actions,

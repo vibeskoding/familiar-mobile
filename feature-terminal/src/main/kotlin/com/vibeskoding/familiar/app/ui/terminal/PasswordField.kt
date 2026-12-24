@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,9 +35,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import com.vibeskoding.familiar.app.presentation.terminal.PasswordPrompt
 import com.vibeskoding.familiar.app.terminal.R
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.terminal.withoutControls
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -48,21 +52,33 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 private const val BULLET = "\u2022"
 
+/** Refuses keys that are no part of a password: a pasted line end, tab, escape or any other control character. */
+private val NoControls = InputTransformation {
+    val typed = asCharSequence()
+    val kept = withoutControls(typed)
+    if (kept.length != typed.length) replace(0, length, kept)
+}
+
 /**
- * The field for a password the program asks for (US-042). The text lives only in this composition: it is not part of
- * the saved state, the keyboard learns nothing from it, no autofill service is offered to save it, and the screen
- * cannot be captured while the field is there.
+ * The field for the password that [prompt] asks for (US-042). The text lives only in this composition: it is not part
+ * of the saved state, the keyboard learns nothing from it, no autofill service is offered to save it, and the screen
+ * cannot be captured while the field is there. The next prompt gets a new and empty field.
  */
 @Composable
-internal fun PasswordField(actions: PasswordActions) {
+internal fun PasswordField(prompt: PasswordPrompt, actions: PasswordActions) {
+    KeepPrivate()
+    key(prompt) { PromptField(prompt, actions) }
+}
+
+@Composable
+private fun PromptField(prompt: PasswordPrompt, actions: PasswordActions) {
     val password = remember { TextFieldState() }
     val focus = remember { FocusRequester() }
     val submit = {
         val typed = password.text.toString()
         password.clearText()
-        actions.onSubmit(typed)
+        actions.onSubmit(prompt, typed)
     }
-    KeepPrivate()
     LaunchedEffect(focus) { focus.requestFocus() }
     val palette = FamiliarTheme.palette
     Column(
@@ -87,6 +103,7 @@ internal fun PasswordField(actions: PasswordActions) {
                         editableText = hidden
                         inputText = hidden
                     },
+                    inputTransformation = NoControls,
                     textStyle = TextRole.Row.style.copy(color = palette.surface.foreground.toColor()),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Send),
                     onKeyboardAction = { submit() },
@@ -94,7 +111,7 @@ internal fun PasswordField(actions: PasswordActions) {
                 )
             }
             FamiliarButton(stringResource(R.string.terminal_password_send), submit, weight = ButtonWeight.Primary)
-            IconAction(UiAction.Close, stringResource(R.string.terminal_password_close), actions.onClose)
+            IconAction(UiAction.Close, stringResource(R.string.terminal_password_close), { actions.onClose(prompt) })
         }
         FamiliarText(
             text = stringResource(R.string.terminal_password_note),

@@ -36,23 +36,34 @@ sealed interface TerminalQuestion {
     data class OpenLink(val address: String) : TerminalQuestion
 }
 
+/** One question for a password: number [line] of what the program said since attachment [attachment] of this view. */
+data class PasswordPrompt(val attachment: Long, val line: Long)
+
 /** Everything the terminal view draws besides the terminal itself. */
 data class TerminalUi(
     val phase: TerminalPhase = TerminalPhase.Attaching,
     val question: TerminalQuestion? = null,
-    /** The number of the open question for a password, and of the last one the person is done with. */
-    private val passwordPrompt: Long? = null,
-    private val answeredPrompt: Long? = null,
+    /** The question for a password the output ends with, and the last one the person is done with. */
+    private val passwordPrompt: PasswordPrompt? = null,
+    private val answeredPrompt: PasswordPrompt? = null,
 ) {
-    /** The program asks for a password, so it is typed into a field that hides and forgets it (US-042). */
-    val wantsPassword: Boolean get() = passwordPrompt != null && passwordPrompt != answeredPrompt
+    /**
+     * The program asks for a password, so it is typed into a field that hides and forgets it (US-042). It is null once
+     * the person is done with the question.
+     */
+    val openPrompt: PasswordPrompt? get() = passwordPrompt.takeIf { it != answeredPrompt }
 
     /** The output now ends with [prompt]; with none, the last answer is over too. */
-    internal fun asked(prompt: Long?): TerminalUi = when (prompt) {
+    internal fun asked(prompt: PasswordPrompt?): TerminalUi = when (prompt) {
         passwordPrompt -> this
         null -> copy(passwordPrompt = null, answeredPrompt = null)
         else -> copy(passwordPrompt = prompt)
     }
 
-    internal fun answered(): TerminalUi = copy(answeredPrompt = passwordPrompt)
+    /** The person is done with [prompt]; nothing changes when another one is open by now. */
+    internal fun answered(prompt: PasswordPrompt): TerminalUi =
+        if (openPrompt == prompt) copy(answeredPrompt = prompt) else this
+
+    /** Whether the program said nothing since [prompt], answered or not. */
+    internal fun endsWith(prompt: PasswordPrompt): Boolean = passwordPrompt == prompt
 }

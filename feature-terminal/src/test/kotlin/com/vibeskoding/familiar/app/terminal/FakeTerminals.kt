@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.host.terminal.PlaceTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalOpener
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
 import com.vibeskoding.familiar.host.terminal.TerminalSize
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -18,6 +19,9 @@ internal class FakeTerminal(private val endsByItself: Boolean = true) : PlaceTer
     val typed = mutableListOf<String>()
     val sizes = mutableListOf<TerminalSize>()
     var closes = 0
+
+    /** While it is set, a write waits for it, like one on a slow connection. */
+    var stall: CompletableDeferred<Unit>? = null
 
     override val output: Flow<ByteArray> = printed.receiveAsFlow()
 
@@ -32,6 +36,7 @@ internal class FakeTerminal(private val endsByItself: Boolean = true) : PlaceTer
     override suspend fun hasEnded(): Boolean = endsByItself
 
     override suspend fun write(bytes: ByteArray): Outcome<Unit, HostError> {
+        stall?.await()
         typed += bytes.decodeToString()
         return Outcome.Success(Unit)
     }

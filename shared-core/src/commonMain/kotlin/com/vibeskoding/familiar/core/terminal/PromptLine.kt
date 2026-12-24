@@ -31,16 +31,20 @@ public fun asksForPassword(line: String): Boolean {
 internal class PromptLine {
     private val line = StringBuilder()
 
-    /** Grows with every new line, so that the same question asked twice is two prompts. */
+    /**
+     * Grows with every new line, so that the same question asked twice is two prompts, and with every character that
+     * can be seen, so that a line that goes on after its question is not the prompt the person saw.
+     */
     private var number = 0L
 
     val text: String get() = line.toString()
 
-    /** The number of this line when it asks for a password, else null. */
+    /** The number of what the line says now when it asks for a password, else null. */
     val passwordPrompt: Long? get() = number.takeIf { asksForPassword(text) }
 
     fun print(codePoint: Int) {
         if (line.length <= MAX_PROMPT_CHARS) line.appendCodePointOf(codePoint)
+        if (!codePoint.isBlank()) number++
     }
 
     fun restart() {
@@ -48,3 +52,5 @@ internal class PromptLine {
         number++
     }
 }
+
+private fun Int.isBlank(): Boolean = this <= Char.MAX_VALUE.code && toChar().isWhitespace()

@@ -58,7 +58,7 @@ fun TerminalScreen(
                 ExtraKeys(ui.isCtrlHeld, actions.onKey, actions.onCtrl, Modifier.align(Alignment.BottomCenter))
             }
         }
-        if (ui.wantsPassword) PasswordField(password)
+        ui.passwordPrompt?.let { PasswordField(it, password) }
     }
 }
 

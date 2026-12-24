@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.terminal
 
+import com.vibeskoding.familiar.app.presentation.terminal.PasswordPrompt
 import com.vibeskoding.familiar.app.presentation.terminal.REOPEN_PAUSE
 import com.vibeskoding.familiar.app.presentation.terminal.RESIZE_QUIET
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalModel
@@ -17,6 +18,7 @@ import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.terminal.OpenError
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
 import com.vibeskoding.familiar.host.terminal.TerminalSize
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -27,8 +29,9 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val COMPUTER = 1L
@@ -54,6 +57,13 @@ class TerminalModelTest {
         terminal.prints("ready")
         runCurrent()
         return model
+    }
+
+    /** The program says [text], which ends in a question for a password. */
+    private fun TestScope.asks(terminal: FakeTerminal, model: TerminalModel, text: String): PasswordPrompt {
+        terminal.prints(text)
+        runCurrent()
+        return assertNotNull(model.ui.value.openPrompt)
     }
 
     private fun connectionIs(state: ConnectionState) {
@@ -264,12 +274,10 @@ class TerminalModelTest {
     fun aPasswordGoesOnlyToTheProgram() = runTest {
         val terminal = FakeTerminal()
         val model = live(terminal)
-        assertFalse(model.ui.value.wantsPassword)
-        terminal.prints("\r\n[sudo] password for me: ")
-        runCurrent()
-        assertTrue(model.ui.value.wantsPassword)
-        model.password.submit("ca\u00F1ary")
-        assertFalse(model.ui.value.wantsPassword, "it closes before the program says anything")
+        assertNull(model.ui.value.openPrompt)
+        val prompt = asks(terminal, model, "\r\n[sudo] password for me: ")
+        model.password.submit(prompt, "ca\u00F1ary")
+        assertNull(model.ui.value.openPrompt, "it closes before the program says anything")
         runCurrent()
         assertEquals(listOf("ca\u00F1ary\r"), terminal.typed)
         assertFalse("ary" in model.ui.value.toString() + display.given)
@@ -279,24 +287,20 @@ class TerminalModelTest {
     fun aWrongPasswordIsAskedAgainAlsoInOneBurst() = runTest {
         val terminal = FakeTerminal()
         val model = live(terminal)
-        terminal.prints("\r\nPassword: ")
-        runCurrent()
-        model.password.submit("x")
+        model.password.submit(asks(terminal, model, "\r\nPassword: "), "x")
         terminal.prints("\r\nSorry, try again.\r\nPassword: ")
         runCurrent()
-        assertTrue(model.ui.value.wantsPassword)
+        assertNotNull(model.ui.value.openPrompt)
     }
 
     @Test
     fun aClosedFieldStaysClosedForThatPrompt() = runTest {
         val terminal = FakeTerminal()
         val model = live(terminal)
-        terminal.prints("\r\nPassword: ")
-        runCurrent()
-        model.password.close()
+        model.password.close(asks(terminal, model, "\r\nPassword: "))
         terminal.prints("\u001B[0m")
         runCurrent()
-        assertFalse(model.ui.value.wantsPassword)
+        assertNull(model.ui.value.openPrompt)
         assertEquals(emptyList(), terminal.typed)
     }
 
@@ -304,12 +308,86 @@ class TerminalModelTest {
     fun theFieldClosesWithTheTerminal() = runTest {
         val terminal = FakeTerminal()
         val model = live(terminal)
-        terminal.prints("\r\nPassword: ")
+        val prompt = asks(terminal, model, "\r\nPassword: ")
         terminal.ends()
         runCurrent()
-        assertFalse(model.ui.value.wantsPassword)
-        model.password.submit("late")
+        assertNull(model.ui.value.openPrompt)
+        model.password.submit(prompt, "late")
+        runCurrent()
         assertEquals(emptyList(), terminal.typed)
+    }
+
+    @Test
+    fun aPasswordPressesNoKeyButOneEnter() = runTest {
+        val terminal = FakeTerminal()
+        val model = live(terminal)
+        val prompt = asks(terminal, model, "\r\nPassword: ")
+        model.password.submit(prompt, "\u0003a\r\nb\tc\u001B[A\u007F\u0085\u009B\u0000\r")
+        runCurrent()
+        assertEquals(listOf("abc[A\r"), terminal.typed)
+    }
+
+    @Test
+    fun aPasswordNeverReachesALaterPrompt() = runTest {
+        val terminal = FakeTerminal()
+        val model = live(terminal)
+        val seen = asks(terminal, model, "\r\nPassword: ")
+        val next = asks(terminal, model, "\r\nPassword: ")
+        assertNotEquals(seen, next)
+        model.password.submit(seen, "canary")
+        model.password.close(seen)
+        runCurrent()
+        assertEquals(emptyList(), terminal.typed)
+        assertEquals(next, model.ui.value.openPrompt, "the field of the new prompt stays")
+        model.password.submit(next, "right")
+        runCurrent()
+        assertEquals(listOf("right\r"), terminal.typed)
+    }
+
+    @Test
+    fun aPromptIsAnsweredOnce() = runTest {
+        val terminal = FakeTerminal()
+        val model = live(terminal)
+        val prompt = asks(terminal, model, "\r\nPassword: ")
+        model.password.submit(prompt, "one")
+        model.password.submit(prompt, "two")
+        runCurrent()
+        assertEquals(listOf("one\r"), terminal.typed)
+        val closed = asks(terminal, model, "\r\nPassword: ")
+        model.password.close(closed)
+        model.password.submit(closed, "three")
+        runCurrent()
+        assertEquals(listOf("one\r"), terminal.typed)
+    }
+
+    @Test
+    fun aPasswordNeverReachesTheNextTerminal() = runTest {
+        val broken = FakeTerminal(endsByItself = false)
+        val next = FakeTerminal()
+        val model = shown(FakeOpener(Outcome.Success(broken), Outcome.Success(next)))
+        val seen = asks(broken, model, "Password: ")
+        connectionIs(ConnectionState.Idle)
+        broken.ends()
+        advanceTimeBy(REOPEN_PAUSE * 2)
+        assertNotEquals(seen, asks(next, model, "Password: "), "the same output in another terminal")
+        model.password.submit(seen, "canary")
+        runCurrent()
+        assertEquals(emptyList(), broken.typed + next.typed)
+    }
+
+    @Test
+    fun aPasswordThatWaitsBehindOtherKeysIsDroppedWithItsPrompt() = runTest {
+        val terminal = FakeTerminal()
+        val model = live(terminal)
+        val prompt = asks(terminal, model, "\r\nPassword: ")
+        val stall = CompletableDeferred<Unit>()
+        terminal.stall = stall
+        display.press(TerminalKey.Tab)
+        model.password.submit(prompt, "canary")
+        asks(terminal, model, "\r\nPassword for another host: ")
+        stall.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("<Tab>"), terminal.typed)
     }
 
     @Test

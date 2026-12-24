@@ -60,7 +60,10 @@ class TerminalModel(
     private val again = Channel<Unit>(Channel.CONFLATED)
 
     /** Where typed bytes go while the terminal is live. */
-    private val keyboard = MutableStateFlow<Channel<ByteArray>?>(null)
+    private val keyboard = MutableStateFlow<Channel<Typed>?>(null)
+
+    /** Counts the terminals of this view, so that a prompt of one is never taken for a prompt of the next. */
+    private var attachments = 0L
 
     /** Draws the terminal of this view. */
     val display: TerminalDisplay = newDisplay(this)
@@ -71,10 +74,12 @@ class TerminalModel(
     val questions = TerminalQuestions(shown, ports.phone)
 
     /** What is typed into the password field. */
-    val password = TerminalPassword(shown, ::typed)
+    val password = TerminalPassword(shown) { bytes, prompt -> type(Typed(bytes, prompt)) }
 
-    override fun typed(bytes: ByteArray) {
-        keyboard.value?.trySend(bytes)
+    override fun typed(bytes: ByteArray) = type(Typed(bytes))
+
+    private fun type(typed: Typed) {
+        keyboard.value?.trySend(typed)
     }
 
     override fun resized(size: TerminalSize) {
@@ -124,16 +129,20 @@ class TerminalModel(
     }
 
     private suspend fun pump(terminal: PlaceTerminal, openedWith: TerminalSize) = coroutineScope {
-        val typed = Channel<ByteArray>(Channel.UNLIMITED)
-        val writer = launch { for (bytes in typed) terminal.write(bytes) }
+        val attachment = ++attachments
+        val typed = Channel<Typed>(Channel.UNLIMITED)
+        val writer = launch { for (next in typed) if (next.isWanted(shown.value)) terminal.write(next.bytes) }
         val sizes = launch { follow(terminal, openedWith) }
         val filter = OutputFilter(questions::copyRequested)
         display.draw(SOFT_RESET.encodeToByteArray())
         try {
             terminal.output.collect { bytes ->
-                display.draw(filter.filter(bytes))
+                val safe = filter.filter(bytes)
+                // First of all, so that no password goes out for a question this output has already ended.
+                shown.update { it.asked(filter.passwordPrompt?.let { line -> PasswordPrompt(attachment, line) }) }
+                display.draw(safe)
                 keyboard.value = typed
-                shown.update { it.copy(phase = TerminalPhase.Live).asked(filter.passwordPrompt) }
+                show(TerminalPhase.Live)
             }
         } finally {
             keyboard.value = null
@@ -173,6 +182,12 @@ class TerminalModel(
             retries.cancel()
         }
     }
+}
+
+/** Bytes on their way to the program; a password [answers] one prompt and no other. */
+private class Typed(val bytes: ByteArray, val answers: PasswordPrompt? = null) {
+    /** A password that had to wait for the keys before it is only written while its question still stands. */
+    fun isWanted(now: TerminalUi): Boolean = answers == null || now.endsWith(answers)
 }
 
 /** Opening dials by itself unless an attempt already runs or automatic tries stopped. */
