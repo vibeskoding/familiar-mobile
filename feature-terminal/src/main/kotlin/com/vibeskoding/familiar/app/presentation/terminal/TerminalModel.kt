@@ -11,6 +11,7 @@ import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.DisplayEvents
 import com.vibeskoding.familiar.host.terminal.OpenError
+import com.vibeskoding.familiar.host.terminal.PhoneActions
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalDisplay
 import com.vibeskoding.familiar.host.terminal.TerminalOpener
@@ -168,7 +169,7 @@ class TerminalModel(
                 shown.update { it.asked(filter.passwordPrompt?.let { line -> PasswordPrompt(attachment, line) }) }
                 watch.drew(safe)
                 display.draw(safe)
-                keyboard.value = typed
+                if (watch.isShown) keyboard.value = typed
                 show(TerminalPhase.Live)
             }
         } finally {

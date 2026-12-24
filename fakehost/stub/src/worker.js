@@ -88,6 +88,7 @@ async function runWorker(config, id, env = process.env) {
     transcript: () => transcript,
     fire: (event, payload, opts) => hooks.fire(event, payload, opts),
     recordReceived: io.receive,
+    changed: (input) => terminal.changed(input),
   });
   const commands = createLocalCommands({ config, env, store, source, io, transcript: { get: () => transcript, set: (t) => { transcript = t; } } });
   const terminal = createTerminalState({ io, transcript: () => transcript });

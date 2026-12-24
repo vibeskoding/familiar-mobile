@@ -6,8 +6,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
-import com.vibeskoding.familiar.app.presentation.terminal.PhoneActions
 import com.vibeskoding.familiar.core.terminal.isSafeLink
+import com.vibeskoding.familiar.host.terminal.PhoneActions
 
 /** The clipboard and the browser of the phone. [context] is the application's. */
 class AndroidPhone(private val context: Context) : PhoneActions {

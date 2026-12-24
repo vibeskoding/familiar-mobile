@@ -40,13 +40,12 @@ private const val CLEAR_LINE = "\u0015"
 private const val NEXT_MODE = "\u001B[Z"
 private const val FRAME_MILLIS = 500L
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class DrivenTerminalTest {
-    private val ref = SessionRef(1, requireNotNull(SessionId.parse("s1").getOrNull()))
-    private val cli = FakeCli()
-    private var version = "2.1.348 (the program)\n"
-    private var size = "$ROWS $COLUMNS\n"
-    private var row = SessionRow(
+internal open class DrivenFixture {
+    protected val ref = SessionRef(1, requireNotNull(SessionId.parse("s1").getOrNull()))
+    protected val cli = FakeCli()
+    protected var version = "2.1.348 (the program)\n"
+    protected var size = "$ROWS $COLUMNS\n"
+    protected var row = SessionRow(
         id = JOB,
         sessionId = "s1",
         kind = SessionRow.KIND_BACKGROUND,
@@ -56,47 +55,83 @@ class DrivenTerminalTest {
     )
 
     /** What the computer lists now; the app's own list stays at [row]. */
-    private var listed: List<SessionRow>? = null
+    protected var listed: List<SessionRow>? = null
 
     /** Runs each time the computer is asked for its list, before it answers. */
-    private var onList: suspend () -> Unit = {}
-    private val opened = mutableListOf<Pair<String, TerminalSize>>()
+    protected var onList: suspend () -> Unit = {}
+    protected val opened = mutableListOf<Pair<String, TerminalSize>>()
+
     /** No version offers a rewind in the app; its drive is still tested, on the versions it was recorded on. */
-    private val withRewind = mapOf(
+    protected val withRewind = mapOf(
         "2.1.348" to setOf(GuardedAction.SwitchMode, GuardedAction.Rewind),
         "2.1.357" to setOf(GuardedAction.Rewind),
     )
 
-    private val terminal = terminalOf(cli)
+    protected val terminal = terminalOf(cli)
 
-    private fun terminalOf(channel: FakeCli) = DrivenTerminal(computerOf(channel), OneSession { row }, withRewind)
+    protected val rewindDialogOfAnother = listOf(
+        "  Rewind",
+        "  Restore the code and/or conversation to the point before…",
+        "  ❯ (current)",
+        "  ↑/↓ to navigate · enter to continue · esc to cancel",
+    )
 
-    private fun computerOf(channel: FakeCli) = OneComputer(
+    protected fun terminalOf(channel: FakeCli) = DrivenTerminal(computerOf(channel), OneSession { row }, withRewind)
+
+    protected fun computerOf(channel: FakeCli) = OneComputer(
         ScriptedLink(::answer, { if (it == LIST_SESSIONS_SCRIPT) onList() }) { command, view ->
             opened += command to view
             channel.also(FakeCli::draw)
         },
     )
 
-    private fun answer(script: String): String = when (script) {
+    protected fun answer(script: String): String = when (script) {
         AttachScripts.VERSION -> version
         LIST_SESSIONS_SCRIPT -> agentsJson(listed ?: listOf(row))
         else -> size
     }
 
     /** Every action that presses a key. */
-    private suspend fun everyAction(): List<Outcome<Unit, TypeError>> = listOf(
+    protected suspend fun everyAction(): List<Outcome<Unit, TypeError>> = listOf(
         terminal.submit(ref, "hello"),
         terminal.interrupt(ref),
         terminal.perform(ref, GuardedFlow.SwitchMode(SessionMode.EditFreely)),
         terminal.perform(ref, GuardedFlow.Rewind(target("one"), RewindScope.Code)),
     )
 
-    private fun target(text: String, later: Int = 0) = PromptTarget("uuid", text, later)
+    protected fun target(text: String, later: Int = 0) = PromptTarget("uuid", text, later)
 
     /** The session is always detached, whatever happened. */
-    private fun assertDetached() = assertEquals(opened.size, cli.closes)
+    protected fun assertDetached() = assertEquals(opened.size, cli.closes)
 
+    /** No submit key left the phone, and the box holds nothing of the message. */
+    protected fun assertNotSentAndTakenBack(hint: String? = null) {
+        assertTrue(ENTER !in cli.keys && cli.sent.isEmpty(), hint)
+        assertEquals("", cli.draft, hint)
+        assertDetached()
+    }
+
+    /** The person at the computer is attached as well; only the screen can tell, the list shows one row for the job. */
+    protected fun FakeCli.onceThePasteIsIn(change: FakeCli.() -> Unit) {
+        var isDone = false
+        afterWrite = { key ->
+            if (key == PasteText.END && !isDone) {
+                isDone = true
+                change()
+                draw()
+            }
+        }
+    }
+
+    protected fun assertLeftAlone(box: FakeCli, draft: String, outcome: Outcome<Unit, TypeError>) {
+        assertEquals(TypeError.Uncertain, outcome.errorOrNull())
+        assertTrue(ENTER !in box.keys && CLEAR_LINE !in box.keys, box.keys.toString())
+        assertEquals(draft, box.draft)
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class DrivenTerminalTest : DrivenFixture() {
     @Test
     fun aMessageIsOnePasteAndOneEnter() = runTest {
         assertEquals(SENT, terminal.submit(ref, "fix it\nplease"))
@@ -223,13 +258,6 @@ class DrivenTerminalTest {
         }
         assertEquals(TypeError.TurnRuns, terminal.submit(ref, "hello").errorOrNull())
         assertNotSentAndTakenBack()
-    }
-
-    /** No submit key left the phone, and the box holds nothing of the message. */
-    private fun assertNotSentAndTakenBack(hint: String? = null) {
-        assertTrue(ENTER !in cli.keys && cli.sent.isEmpty(), hint)
-        assertEquals("", cli.draft, hint)
-        assertDetached()
     }
 
     @Test
@@ -536,61 +564,6 @@ class DrivenTerminalTest {
     }
 
     @Test
-    fun theAppOffersARewindOnNoVersion() = runTest {
-        val shipped = DrivenTerminal(computerOf(cli), OneSession { row })
-        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
-        listOf("2.1.348" to setOf(GuardedAction.SwitchMode), "2.1.357" to emptySet()).forEach { (number, offered) ->
-            version = "$number (the program)\n"
-            assertEquals(offered, shipped.offered(ref).toList().last(), number)
-            assertEquals(TypeError.UnknownScreen, shipped.perform(ref, flow).errorOrNull(), number)
-        }
-        assertTrue(opened.isEmpty())
-    }
-
-    @Test
-    fun aRewindPicksThePromptAndTheChoiceByTheirWords() = runTest {
-        cli.prompts = listOf("same", "other", "same", "last")
-        cli.options = listOf("Never mind", "Restore code", "Restore conversation")
-        val flow = GuardedFlow.Rewind(target("same", later = 1), RewindScope.Conversation)
-        assertEquals(SENT, terminal.perform(ref, flow))
-        assertEquals("same" to "Restore conversation", cli.restored)
-        assertEquals("3", cli.keys.single { it in "1".."9" })
-        assertEquals("", cli.draft)
-        assertDetached()
-    }
-
-    @Test
-    fun aRewindThatCannotBeDoneClosesItsDialog() = runTest {
-        cli.options = listOf("Restore conversation", "Never mind")
-        listOf(
-            GuardedFlow.Rewind(target("two"), RewindScope.Code),
-            GuardedFlow.Rewind(target("missing"), RewindScope.Conversation),
-        ).forEach {
-            assertEquals(TypeError.NotOffered, terminal.perform(ref, it).errorOrNull())
-            assertEquals(Outcome.Success(SessionMode.AskFirst), terminal.mode(ref))
-        }
-        assertEquals(null, cli.restored)
-    }
-
-    /** The person at the computer is attached as well; only the screen can tell, the list shows one row for the job. */
-    private fun FakeCli.onceThePasteIsIn(change: FakeCli.() -> Unit) {
-        var isDone = false
-        afterWrite = { key ->
-            if (key == PasteText.END && !isDone) {
-                isDone = true
-                change()
-                draw()
-            }
-        }
-    }
-
-    private fun assertLeftAlone(box: FakeCli, draft: String, outcome: Outcome<Unit, TypeError>) {
-        assertEquals(TypeError.Uncertain, outcome.errorOrNull())
-        assertTrue(ENTER !in box.keys && CLEAR_LINE !in box.keys, box.keys.toString())
-        assertEquals(draft, box.draft)
-    }
-
-    @Test
     fun textTypedBesideOursIsNeitherSentNorCleared() = runTest {
         val idle = row
         listOf(idle.copy(state = "working", status = "busy"), idle).forEach { now ->
@@ -701,6 +674,47 @@ class DrivenTerminalTest {
         sending.join()
         assertNotSentAndTakenBack()
     }
+}
+
+/** The walk through the Rewind dialog, driven on the versions it was recorded on. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class DrivenRewindTest : DrivenFixture() {
+    @Test
+    fun theAppOffersARewindOnNoVersion() = runTest {
+        val shipped = DrivenTerminal(computerOf(cli), OneSession { row })
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        listOf("2.1.348" to setOf(GuardedAction.SwitchMode), "2.1.357" to emptySet()).forEach { (number, offered) ->
+            version = "$number (the program)\n"
+            assertEquals(offered, shipped.offered(ref).toList().last(), number)
+            assertEquals(TypeError.UnknownScreen, shipped.perform(ref, flow).errorOrNull(), number)
+        }
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun aRewindPicksThePromptAndTheChoiceByTheirWords() = runTest {
+        cli.prompts = listOf("same", "other", "same", "last")
+        cli.options = listOf("Restore code", "Never mind", "Restore conversation")
+        val flow = GuardedFlow.Rewind(target("same", later = 1), RewindScope.Conversation)
+        assertEquals(SENT, terminal.perform(ref, flow))
+        assertEquals("same" to "Restore conversation", cli.restored)
+        assertEquals("3", cli.keys.single { it in "1".."9" })
+        assertEquals("", cli.draft)
+        assertDetached()
+    }
+
+    @Test
+    fun aRewindThatCannotBeDoneClosesItsDialog() = runTest {
+        cli.options = listOf("Restore conversation", "Never mind")
+        listOf(
+            GuardedFlow.Rewind(target("two"), RewindScope.Code),
+            GuardedFlow.Rewind(target("missing"), RewindScope.Conversation),
+        ).forEach {
+            assertEquals(TypeError.NotOffered, terminal.perform(ref, it).errorOrNull())
+            assertEquals(Outcome.Success(SessionMode.AskFirst), terminal.mode(ref))
+        }
+        assertEquals(null, cli.restored)
+    }
 
     @Test
     fun aRewindAsksTheListAgainBeforeEveryCommittingKey() = runTest {
@@ -728,12 +742,7 @@ class DrivenTerminalTest {
         listed = listOf(idle)
         onList = {
             if (++reads == 2) {
-                cli.dialog = listOf(
-                    "  Rewind",
-                    "  Restore the code and/or conversation to the point before…",
-                    "  ❯ (current)",
-                    "  ↑/↓ to navigate · enter to continue · esc to cancel",
-                )
+                cli.dialog = rewindDialogOfAnother
                 cli.draw()
                 listed = listOf(idle.copy(state = "working", status = "busy"))
                 // The new frame reaches the phone before the list does.
@@ -742,6 +751,23 @@ class DrivenTerminalTest {
         }
         val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
         assertEquals(TypeError.TurnRuns, terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.isEmpty(), cli.keys.toString())
+        assertDetached()
+    }
+
+    /** The dialog can open between the last look at the list and the first key: the person, on the computer. */
+    @Test
+    fun aRewindDialogThatStoodThereBeforeOurKeysIsNotClosed() = runTest {
+        var reads = 0
+        onList = {
+            if (++reads == 2) {
+                cli.dialog = rewindDialogOfAnother
+                cli.draw()
+                yield()
+            }
+        }
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        assertEquals(TypeError.NotAtPrompt, terminal.perform(ref, flow).errorOrNull())
         assertTrue(cli.keys.isEmpty(), cli.keys.toString())
         assertDetached()
     }

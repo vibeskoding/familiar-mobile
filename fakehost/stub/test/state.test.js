@@ -102,7 +102,7 @@ test('rows: a live job shows pid and a status by state; a dead one loses pid and
 });
 
 test('scenarios: every shipped file is valid and named after its file; the catalogue is the documented one', () => {
-  assert.deepEqual(listScenarios(), ['approve-rm', 'compaction', 'disconnect', 'echo', 'long-work', 'plan', 'question']);
+  assert.deepEqual(listScenarios(), ['approve-rm', 'compaction', 'disconnect', 'echo', 'edit', 'long-work', 'plan', 'question']);
   for (const name of listScenarios()) assert.equal(loadScenario(name).name, name);
 });
 

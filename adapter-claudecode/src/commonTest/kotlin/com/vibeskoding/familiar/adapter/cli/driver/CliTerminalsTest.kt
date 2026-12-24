@@ -7,13 +7,17 @@ import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.terminal.ScreenEmulator
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.terminal.OpenError
 import com.vibeskoding.familiar.host.terminal.TerminalChannel
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
 import com.vibeskoding.familiar.host.terminal.TerminalSize
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,6 +30,7 @@ private const val COMPUTER = 1L
 private val VIEW = TerminalSize(columns = 40, rows = 20)
 private val RUNNING = SessionRow(id = "99ee0aa8", sessionId = "s1", kind = SessionRow.KIND_BACKGROUND, pid = 4242L)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CliTerminalsTest {
     private val ref = SessionRef(COMPUTER, requireNotNull(SessionId.parse("s1").getOrNull()))
     private val session = TerminalPlace.Session(ref)
@@ -41,7 +46,7 @@ class CliTerminalsTest {
     /** The computer lists [listed] now; the app's own list still holds [row]. */
     private fun terminals(row: SessionRow? = null, listed: List<SessionRow> = listOfNotNull(row)): CliTerminals {
         answers[LIST_SESSIONS_SCRIPT] = agentsJson(listed)
-        return CliTerminals(computer, OneSession { row })
+        return CliTerminals(computer, OneSession { row }, SessionLocks())
     }
 
     @Test
@@ -172,7 +177,8 @@ class CliTerminalsTest {
     fun aSessionIsOverWhenItIsNoLongerListedWithAProcess() = runTest {
         var row: SessionRow? = RUNNING
         answers[LIST_SESSIONS_SCRIPT] = agentsJson(listOf(RUNNING))
-        val terminal = assertNotNull(CliTerminals(computer, OneSession { row }).open(session, VIEW).getOrNull())
+        val terminals = CliTerminals(computer, OneSession { row }, SessionLocks())
+        val terminal = assertNotNull(terminals.open(session, VIEW).getOrNull())
         assertFalse(terminal.isSessionOver(), "it was only left")
         row = null
         assertTrue(terminal.isSessionOver(), "it left the list")
@@ -180,6 +186,42 @@ class CliTerminalsTest {
         assertTrue(terminal.isSessionOver())
         val agents = terminals(row).open(TerminalPlace.AgentView(COMPUTER), VIEW).getOrNull()
         assertFalse(assertNotNull(agents).isSessionOver())
+    }
+
+    @Test
+    fun aSessionIsAttachedOnlyAfterWhatHoldsItsLockHasEnded() = runTest {
+        answers[LIST_SESSIONS_SCRIPT] = agentsJson(listOf(RUNNING))
+        val locks = SessionLocks()
+        val action = locks.of(ref).apply { lock() }
+        val opening = async { CliTerminals(computer, OneSession { RUNNING }, locks).open(session, VIEW) }
+        runCurrent()
+        assertEquals(emptyList(), opened)
+        // What the action left behind is read after it, not before.
+        answers[LIST_SESSIONS_SCRIPT] = agentsJson(listOf(RUNNING.copy(id = "11bb22cc", pid = 4343L)))
+        action.unlock()
+        assertNotNull(opening.await().getOrNull())
+        assertTrue(opened.single().first.trim().endsWith("attach 11bb22cc"))
+    }
+
+    @Test
+    fun theLockOfOneSessionDoesNotHoldAnotherOneOrAnotherPlace() = runTest {
+        answers[LIST_SESSIONS_SCRIPT] = agentsJson(listOf(RUNNING))
+        val locks = SessionLocks()
+        locks.of(SessionRef(COMPUTER + 1, ref.sessionId)).lock()
+        val terminals = CliTerminals(computer, OneSession { RUNNING }, locks)
+        assertNotNull(terminals.open(session, VIEW).getOrNull())
+        locks.of(ref).lock()
+        assertNotNull(terminals.open(TerminalPlace.AgentView(COMPUTER), VIEW).getOrNull())
+    }
+
+    @Test
+    fun theLineAttachPrintsFirstIsNotItsScreen() = runTest {
+        val terminal = assertNotNull(terminals(RUNNING).open(session, VIEW).getOrNull())
+        fun drawn(text: String) = ScreenEmulator(VIEW.columns, VIEW.rows)
+            .apply { feed(text.encodeToByteArray()) }.screen()
+        assertFalse(terminal.showsProgram(drawn("")))
+        assertFalse(terminal.showsProgram(drawn("claude 99ee0aa8 demo\r\n")))
+        assertTrue(terminal.showsProgram(drawn("Do you want to proceed?\r\n ❯ 1. Yes")))
     }
 
     private object SilentChannel : TerminalChannel {

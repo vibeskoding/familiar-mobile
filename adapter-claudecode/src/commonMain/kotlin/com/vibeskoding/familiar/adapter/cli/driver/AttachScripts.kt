@@ -1,9 +1,13 @@
 package com.vibeskoding.familiar.adapter.cli.driver
 
 import com.vibeskoding.familiar.adapter.cli.FIND_COMMAND
+import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.text.shellQuote
+import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.terminal.OpenError
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 
 private val JOB_ID = Regex("[0-9a-f]{6,64}")
@@ -79,3 +83,19 @@ internal fun terminalSizeOf(output: String): TerminalSize? {
 
 /** The version number the CLI printed, or null. */
 internal fun versionOf(output: String): String? = VERSION.find(output)?.groupValues?.get(1)
+
+/**
+ * The one job that runs the conversation of [session], for what only shows or reads its screen. [rows] is a list read
+ * just now: a job keeps its id when its conversation changes, so an older list could name a job that shows another one
+ * by now. A job that waits for an answer is fine, because the terminal is where the person gives it. O(rows).
+ */
+internal fun jobOf(session: SessionRef, rows: List<SessionRow>): Outcome<AttachTarget, OpenError> {
+    val running = rows.filter { it.sessionId == session.sessionId.value && it.hasProcess }
+    val target = running.singleOrNull()?.let(AttachTarget::of)
+    return when {
+        running.isEmpty() -> Outcome.Failure(OpenError.NotRunning)
+        running.any { it.kind != SessionRow.KIND_BACKGROUND } -> Outcome.Failure(OpenError.HeldElsewhere)
+        target == null -> Outcome.Failure(OpenError.Host(HostError.Rejected("no single job can be attached")))
+        else -> Outcome.Success(target)
+    }
+}

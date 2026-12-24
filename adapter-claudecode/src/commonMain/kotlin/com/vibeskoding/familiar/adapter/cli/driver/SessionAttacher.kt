@@ -20,7 +20,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -60,15 +59,14 @@ internal fun requireIdle(row: SessionRow): Unit = when (turnStateOf(row, progres
  * Attaches to a session for one action, with the size its terminal has, and detaches after it. Actions on one session
  * run one after the other.
  */
-internal class SessionAttacher(private val connections: HostConnections, private val sessions: SessionDirectory) {
-    private val guard = Mutex()
-
-    /** One lock for each session that was typed into; they are as few as the sessions a person opens. */
-    private val locks = mutableMapOf<SessionRef, Mutex>()
-
+internal class SessionAttacher(
+    private val connections: HostConnections,
+    private val sessions: SessionDirectory,
+    private val locks: SessionLocks,
+) {
     /** Runs [drive] on [session] and detaches in every case. */
     suspend fun <T> attached(session: SessionRef, drive: suspend (Attachment) -> T): Outcome<T, TypeError> =
-        lockOf(session).withLock {
+        locks.of(session).withLock {
             try {
                 refuseHeld(session)
                 val link = connections.link(session.computerId).orStop()
@@ -78,8 +76,6 @@ internal class SessionAttacher(private val connections: HostConnections, private
                 Outcome.Failure(refused.error)
             }
         }
-
-    private suspend fun lockOf(session: SessionRef): Mutex = guard.withLock { locks.getOrPut(session) { Mutex() } }
 
     /** Only the app's own list knows which window holds a session; the rest of it may be old and is not used. */
     private suspend fun refuseHeld(session: SessionRef) {

@@ -9,6 +9,7 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.terminal.TerminalKey
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
+import com.vibeskoding.familiar.host.terminal.FolderTrust
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import kotlinx.coroutines.CompletableDeferred
@@ -23,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 private const val QUESTION = "TRUST? (y/n)"
+private val ENTER = byteArrayOf(0x0D)
 private val FOLDER = TerminalPlace.Folder(1, "/work")
 private const val READY = "\u001B[2J\u001B[HREADY"
 
@@ -173,5 +175,38 @@ class TerminalTrustTest {
         // Its first line fills the narrower screen, so on the old one the question would not stand alone.
         prints("\u001B[2J\u001B[H" + "x".repeat(12) + QUESTION)
         assertEquals(TrustStep.Explain, model.step)
+    }
+
+    @Test
+    fun noKeyGoesBeforeTheSessionShowsItsScreen() = noKeyGoesEarlyIn(TerminalPlace.AgentView(1))
+
+    @Test
+    fun noKeyGoesBeforeTheFolderShowsItsScreen() = noKeyGoesEarlyIn(FOLDER)
+
+    private fun noKeyGoesEarlyIn(place: TerminalPlace) = runTest {
+        val model = shown("\u001B[?2004h", place)
+        model.typed(ENTER)
+        prints("attaching demo\r\n")
+        // Typed ahead of the dialog: it must be dropped, not kept for it.
+        model.typed(ENTER)
+        prints("\u001B[?2026h$QUESTION")
+        model.typed(ENTER)
+        runCurrent()
+        assertEquals(emptyList(), terminal.typed, "nothing of a frame that is being drawn")
+        prints("\u001B[?2026l")
+        assertEquals(TrustStep.Explain, model.step)
+        model.trust.answer()
+        assertEquals(emptyList(), terminal.typed)
+        display.press(TerminalKey.Tab)
+        runCurrent()
+        assertEquals(listOf("<Tab>"), terminal.typed)
+    }
+
+    @Test
+    fun aQuestionAfterTheProgramTookMessagesIsNotTheOneForTrust() = runTest {
+        val model = shown("hello")
+        model.trust.saw(FolderTrust.Settled)
+        model.trust.saw(FolderTrust.Asked)
+        assertNull(model.step)
     }
 }

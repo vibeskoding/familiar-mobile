@@ -3,6 +3,8 @@
 // process, socket or timer of its own; the worker (worker.js) gives it everything through `deps`, so tests can drive it directly.
 const { buildPayload } = require('./payloads');
 
+/** The tools after which a terminal shows what changed. */
+const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'NotebookEdit', 'Write']);
 const DENIED_TEXT = "The user doesn't want to proceed with this tool use. The tool use was rejected.";
 const PLAN_APPROVED_TEXT = 'User has approved your plan. You can now start coding.';
 const NOTIFICATION_DELAY_MS = 6000;
@@ -91,6 +93,7 @@ function createEngine(deps) {
     }
     const effective = decision.updatedInput || input;
     const done = success(effective, decision);
+    if (EDIT_TOOLS.has(tool)) deps.changed?.(effective);
     deps.transcript().toolResult(id, done.content, { toolUseResult: done.toolUseResult, permissionDecision: pd, sourceUuid: rowUuid });
     await fireEvent(turn, 'PostToolUse', {
       toolName: tool, toolInput: effective, toolResponse: done.toolUseResult, toolUseId: id, durationMs: source.now() - t0,

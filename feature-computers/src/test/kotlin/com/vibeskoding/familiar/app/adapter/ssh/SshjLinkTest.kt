@@ -123,6 +123,15 @@ class SshjLinkTest {
     }
 
     @Test
+    fun aTerminalScriptRunsUnderShAsItIsWritten() = linked { _, link ->
+        val script = """printf '%s|' "${'$'}0" 'a\b' "it's" 'c\'"""
+        val terminal = assertNotNull(link.openTerminal(script, SIZE).getOrNull())
+        val all = withTimeout(LIMIT) { terminal.output.toList() }
+        assertEquals("""/bin/sh|a\b|it's|c\|""", all.joinToString("") { it.decodeToString() })
+        terminal.close()
+    }
+
+    @Test
     fun theOutputOfATerminalEndsWithItsCommand() = linked { _, link ->
         val terminal = assertNotNull(link.openTerminal("printf bye", SIZE).getOrNull())
         val all = withTimeout(LIMIT) { terminal.output.toList() }

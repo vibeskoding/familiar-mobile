@@ -37,28 +37,23 @@ internal class FakeHost private constructor(private val name: String) : AutoClos
         docker("exec", "--interactive", "--user", USER, name, "bash", "-lc", script, input = input)
 
     /** Lets every later turn answer with [text], in which `{{prompt}}` is the message. */
-    fun answers(text: String) {
-        val scenario = """{"schema":1,"name":"answer","description":"","permissionMode":"default",""" +
-            """"steps":[{"op":"say","text":"$text"}]}"""
-        docker(
-            "exec",
-            "--interactive",
-            name,
-            "sh",
-            "-c",
-            "cat > $STUB/scenarios/answer.json",
-            input = scenario,
-        )
-        sh("echo answer > ~/.fake-claude/scenario")
-    }
+    fun answers(text: String) = plays("answer", """{"op":"say","text":"$text"}""")
 
     /** Lets every later turn first ask [question], with [options] to choose from. */
     fun asks(question: String, options: List<String>) {
         val labels = options.joinToString(",") { """{"label":"$it","description":""}""" }
-        val scenario = """{"schema":1,"name":"asks","description":"","permissionMode":"default","steps":[""" +
-            """{"op":"ask","questions":[{"question":"$question","options":[$labels]}]},{"op":"say","text":"Going on"}]}"""
-        docker("exec", "--interactive", name, "sh", "-c", "cat > $STUB/scenarios/asks.json", input = scenario)
-        sh("echo asks > ~/.fake-claude/scenario")
+        plays(
+            "asks",
+            """{"op":"ask","questions":[{"question":"$question","options":[$labels]}]},""" +
+                """{"op":"say","text":"Going on"}""",
+        )
+    }
+
+    /** Makes the scenario [called] with [steps], in JSON, the one every later turn plays. */
+    fun plays(called: String, steps: String) {
+        val scenario = """{"schema":1,"name":"$called","description":"","permissionMode":"default","steps":[$steps]}"""
+        docker("exec", "--interactive", name, "sh", "-c", "cat > $STUB/scenarios/$called.json", input = scenario)
+        sh("echo $called > ~/.fake-claude/scenario")
     }
 
     /** What the terminals of the sessions received, one JSON object for each event. */
@@ -97,7 +92,7 @@ internal class FakeHost private constructor(private val name: String) : AutoClos
         /** Asks [read] until it answers, for at most [TRIES] times [PAUSE_MILLIS]. */
         fun <T : Any> eventually(what: String, read: () -> T?): T {
             repeat(TRIES) {
-                read()?.let { return it }
+                read()?.let { answer -> return answer }
                 Thread.sleep(PAUSE_MILLIS)
             }
             error("$what did not come")

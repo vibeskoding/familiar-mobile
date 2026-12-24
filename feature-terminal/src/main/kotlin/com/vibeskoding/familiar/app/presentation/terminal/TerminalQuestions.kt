@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.presentation.terminal
 
 import com.vibeskoding.familiar.core.terminal.ClipboardRequest
 import com.vibeskoding.familiar.core.terminal.isSafeLink
+import com.vibeskoding.familiar.host.terminal.PhoneActions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 

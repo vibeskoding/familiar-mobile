@@ -1,11 +1,11 @@
 package com.vibeskoding.familiar.app.terminal
 
-import com.vibeskoding.familiar.app.presentation.terminal.PhoneActions
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.terminal.TerminalScreen
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.terminal.FolderTrust
 import com.vibeskoding.familiar.host.terminal.OpenError
+import com.vibeskoding.familiar.host.terminal.PhoneActions
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalOpener
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
@@ -42,6 +42,8 @@ internal class FakeTerminal(private val endsByItself: Boolean = true) : PlaceTer
 
     override fun folderTrust(screen: TerminalScreen): FolderTrust = trustOn(screen)
 
+    override fun showsProgram(screen: TerminalScreen): Boolean = showsMoreThanALine(screen)
+
     override suspend fun isSessionOver(): Boolean = isOver
 
     override suspend fun write(bytes: ByteArray): Outcome<Unit, HostError> {
@@ -59,6 +61,10 @@ internal class FakeTerminal(private val endsByItself: Boolean = true) : PlaceTer
         closes++
     }
 }
+
+/** The made-up program says "attaching" before it draws; any other text is its screen. */
+internal fun showsMoreThanALine(screen: TerminalScreen): Boolean =
+    screen.rows.any { it.text.isNotEmpty() && !it.text.startsWith("attaching") }
 
 /** The words of a made-up program; the real screens are read, and tested, by the adapter of the CLI. */
 internal fun trustOn(screen: TerminalScreen): FolderTrust {
