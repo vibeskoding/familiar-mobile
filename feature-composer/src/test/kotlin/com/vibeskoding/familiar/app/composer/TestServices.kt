@@ -135,7 +135,7 @@ internal class TestServices(
 }
 
 /** The session of the tests; without a [pid] no process runs it. */
-internal fun entryOf(pid: Long?) = SessionEntry(testSession, "Desk", SessionRow(cwd = "/home/me/app", pid = pid))
+internal fun entryOf(pid: Long?) = SessionEntry(testSession, "Desk", SessionRow(cwd = "/home/me/app", kind = SessionRow.KIND_BACKGROUND, pid = pid))
 
 /** The ports of the outbox, taken from the features a test plays. */
 internal fun TestServices.outboxPorts() =

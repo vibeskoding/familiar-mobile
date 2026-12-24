@@ -59,7 +59,7 @@ class ComposerDockTest {
     private val desk = OutboxDesk(services.outboxPorts(), scope, OutboxStore(phone), Drafts(phone, scope, dispatcher))
         .also(OutboxDesk::start)
     private val presenter =
-        ComposerPresenter(testSession, desk, { services.terminal }, scope, services.platform.settings)
+        ComposerPresenter(testSession, desk, { services.terminal }, { services.sessions }, scope, services.platform.settings)
     private val mentions =
         MentionPresenter(testSession, { MentionSource(services.connections) }, { services.sessions }, dispatcher)
     private val field = TextFieldState()
@@ -197,6 +197,34 @@ class ComposerDockTest {
         }
         assertEquals(reasons.size, services.sessions.woken.size)
         assertEquals(emptyList(), services.terminal.typed)
+    }
+
+    @Test
+    fun aSessionTheEditorHoldsCanOnlyBeReadAndFreesItselfWithTheDraft() {
+        val free = entryOf(pid = 7)
+        show()
+        type("my draft")
+        services.sessions.current.value =
+            listOf(free.copy(row = free.row.copy(name = "Billing", inOtherWindow = true)))
+        settle()
+        compose.onNodeWithText("Open in Visual Studio Code. You can read it here.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+        compose.onNodeWithText("How to continue here").performClick()
+        compose.onNodeWithText("On Desk, close the chat tab of “Billing”.").assertIsDisplayed()
+        compose.onNodeWithText("Got it").performClick()
+        services.sessions.current.value = listOf(free)
+        settle()
+        compose.onNodeWithText("my draft").assertIsDisplayed()
+        tap("Send")
+        assertEquals(listOf("my draft"), services.terminal.typed)
+    }
+
+    @Test
+    fun aSessionOfAnotherProgramNamesTheComputer() {
+        val entry = entryOf(pid = 7)
+        services.sessions.current.value = listOf(entry.copy(row = entry.row.copy(kind = "interactive")))
+        show()
+        compose.onNodeWithText("Open in another program on Desk. You can read it here.").assertIsDisplayed()
     }
 
     @Test

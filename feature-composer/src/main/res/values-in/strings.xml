@@ -64,4 +64,14 @@
     <string name="composer_mention_none">Tidak ada berkas yang cocok.</string>
     <string name="composer_mention_failed">Berkas tidak dapat didaftar.</string>
     <string name="composer_shell_mark">Pesan tidak boleh diawali \"!\": komputer akan menjalankannya sebagai perintah.</string>
+    <string name="composer_open_in_editor">Terbuka di Visual Studio Code. Anda bisa membacanya di sini.</string>
+    <string name="composer_open_elsewhere">Terbuka di program lain di %1$s. Anda bisa membacanya di sini.</string>
+    <string name="composer_how_to_continue">Cara melanjutkan di sini</string>
+    <string name="composer_this_session">sesi ini</string>
+    <string name="composer_continue_step_close_tab">Di %1$s, tutup tab obrolan “%2$s”.</string>
+    <string name="composer_continue_step_close_program">Di %1$s, keluar dari atau tutup program tempat “%2$s” terbuka.</string>
+    <string name="composer_continue_step_background">Dengan Familiar untuk Visual Studio Code, sesi tetap berjalan di latar belakang.</string>
+    <string name="composer_continue_step_message">Jika sesi berhenti di sana, pesan Anda berikutnya memulainya lagi.</string>
+    <string name="composer_continue_step_live">Layar ini bisa ditulisi lagi dalam beberapa detik.</string>
+    <string name="composer_got_it">Mengerti</string>
 </resources>

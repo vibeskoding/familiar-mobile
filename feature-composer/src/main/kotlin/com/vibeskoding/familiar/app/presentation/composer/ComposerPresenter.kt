@@ -13,12 +13,16 @@ import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.PromptOutbox
 import com.vibeskoding.familiar.host.data.SettingsStore
+import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -33,6 +37,7 @@ internal class ComposerPresenter(
     private val session: SessionRef,
     private val desk: PromptOutbox,
     private val terminal: () -> SessionTerminal,
+    private val sessions: () -> SessionDirectory,
     private val scope: CoroutineScope,
     settings: SettingsStore,
 ) {
@@ -40,6 +45,10 @@ internal class ComposerPresenter(
 
     val state: Flow<ComposerState> = desk.view(session).map(OutboxView::toState)
     val note: StateFlow<ComposerNote?> = said.asStateFlow()
+
+    /** Set while something else holds the session, so that it can only be read here. */
+    val hold: Flow<SessionHold?> =
+        flow { emitAll(sessions().session(session).map { it?.let(::holdOf) }) }.distinctUntilChanged()
     val enterSends: Flow<Boolean> = settings.observe(Settings.enterSends)
 
     /** Sends the text of [field]. The box is empty when this returns, so a second press sends nothing. */

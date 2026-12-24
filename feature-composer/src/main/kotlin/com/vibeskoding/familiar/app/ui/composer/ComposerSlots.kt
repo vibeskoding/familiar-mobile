@@ -42,8 +42,13 @@ internal fun ComposerDock(
     val view by presenter.state.collectAsStateWithLifecycle(ComposerState())
     val note by presenter.note.collectAsStateWithLifecycle()
     val enterSends by presenter.enterSends.collectAsStateWithLifecycle(initialValue = true)
+    val hold by presenter.hold.collectAsStateWithLifecycle(null)
     val focus = remember { FocusRequester() }
     var mention by remember { mutableStateOf<MentionPlace?>(null) }
+    hold?.let {
+        ReadOnlyLine(it, modifier)
+        return
+    }
     val state = text ?: return
     val actions = remember(presenter, state) {
         ComposerActions(

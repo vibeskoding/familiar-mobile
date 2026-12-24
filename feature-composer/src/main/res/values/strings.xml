@@ -65,4 +65,14 @@
     <string name="composer_mention_none">No file matches.</string>
     <string name="composer_mention_failed">The files could not be listed.</string>
     <string name="composer_shell_mark">A message cannot start with \"!\": the computer would run it as a command.</string>
+    <string name="composer_open_in_editor">Open in Visual Studio Code. You can read it here.</string>
+    <string name="composer_open_elsewhere">Open in another program on %1$s. You can read it here.</string>
+    <string name="composer_how_to_continue">How to continue here</string>
+    <string name="composer_this_session">this session</string>
+    <string name="composer_continue_step_close_tab">On %1$s, close the chat tab of “%2$s”.</string>
+    <string name="composer_continue_step_close_program">On %1$s, leave or close the program where “%2$s” is open.</string>
+    <string name="composer_continue_step_background">With Familiar for Visual Studio Code, it keeps running in the background.</string>
+    <string name="composer_continue_step_message">If it stops there, your next message starts it again.</string>
+    <string name="composer_continue_step_live">This screen becomes writable within a few seconds.</string>
+    <string name="composer_got_it">Got it</string>
 </resources>

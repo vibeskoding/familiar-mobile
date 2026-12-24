@@ -58,6 +58,13 @@ class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Disp
 
     @Composable
     private fun presenterOf(session: SessionRef): ComposerPresenter = remember(session) {
-        ComposerPresenter(session, desk, { services.terminal }, services.platform.scope, services.platform.settings)
+        ComposerPresenter(
+            session = session,
+            desk = desk,
+            terminal = { services.terminal },
+            sessions = { services.sessions },
+            scope = services.platform.scope,
+            settings = services.platform.settings,
+        )
     }
 }
