@@ -108,9 +108,12 @@ internal object LayerRules {
     private val platformPrefixes = listOf("java.", "javax.", "android.", "androidx.", "dalvik.", "sun.")
     private val sharedModules = setOf("shared-core", "shared-host", "shared-fakes", "adapter-claudecode")
 
+    /** Where a shared module keeps the platform's half of an `expect` declaration (CLAUDE.md, section 1). */
+    private const val JVM_SOURCES = "/src/jvmMain/"
+
     /** The shared modules are Kotlin Multiplatform code: no JVM or Android import (the compiler enforces it too). */
     fun platformImports(scope: KoScope): List<Violation> = scope.files
-        .filter { ProjectSources.moduleOf(it.path) in sharedModules }
+        .filter { ProjectSources.moduleOf(it.path) in sharedModules && JVM_SOURCES !in it.path }
         .flatMap { file ->
             file.imports.filter { import -> platformPrefixes.any { import.name.startsWith(it) } }.map {
                 Violation("layers", ProjectSources.relative(file.path), "platform import ${it.name} in a shared module")

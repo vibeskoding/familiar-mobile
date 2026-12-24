@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_title">Pengaturan</string>
     <string name="settings_appearance">Tampilan</string>
-    <string name="settings_appearance_about">Tema</string>
+    <string name="settings_appearance_about">Tema dan kerapatan</string>
     <string name="settings_chat">Sesi</string>
     <string name="settings_chat_about">Yang dilakukan Familiar sendiri dalam percakapan</string>
     <string name="settings_background">Koneksi latar belakang</string>
@@ -40,6 +40,11 @@
     <string name="settings_theme_light">Terang</string>
     <string name="settings_theme_dark">Gelap</string>
     <string name="settings_theme_system_help">Mengikuti tema dan ukuran huruf ponsel Anda.</string>
+    <string name="settings_density">Kerapatan</string>
+    <string name="settings_density_normal">Normal</string>
+    <string name="settings_density_compact">Ringkas</string>
+    <string name="settings_density_normal_help">Lebih banyak ruang di sekitar teks.</string>
+    <string name="settings_density_compact_help">Lebih banyak isi sekaligus di layar. Tombol tetap mudah diketuk.</string>
     <string name="settings_font_size">Mengikuti ukuran huruf ponsel Anda.</string>
     <string name="settings_background_keep">Tetap terhubung</string>
     <string name="settings_keep_work">Selama sesi berjalan</string>

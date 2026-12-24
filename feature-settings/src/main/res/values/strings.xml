@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_appearance">Appearance</string>
-    <string name="settings_appearance_about">Theme</string>
+    <string name="settings_appearance">Display</string>
+    <string name="settings_appearance_about">Theme and density</string>
     <string name="settings_chat">Sessions</string>
     <string name="settings_chat_about">What Familiar does by itself in a conversation</string>
     <string name="settings_background">Background connection</string>
@@ -40,6 +40,11 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_system_help">Follows the theme and the font size of your phone.</string>
+    <string name="settings_density">Density</string>
+    <string name="settings_density_normal">Normal</string>
+    <string name="settings_density_compact">Compact</string>
+    <string name="settings_density_normal_help">More room around the text.</string>
+    <string name="settings_density_compact_help">More on the screen at once. Buttons stay as easy to tap.</string>
     <string name="settings_font_size">Follows your phone\'s font size.</string>
     <string name="settings_background_keep">Stay connected</string>
     <string name="settings_keep_work">While sessions run</string>

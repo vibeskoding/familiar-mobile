@@ -1,4 +1,4 @@
-package com.vibeskoding.familiar.app.adapter.update
+package com.vibeskoding.familiar.app.settings
 
 import android.app.NotificationManager
 import android.content.Context
@@ -17,7 +17,7 @@ import kotlin.test.assertEquals
 class UpdateNotificationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val manager = context.getSystemService(NotificationManager::class.java)
-    private val notification = UpdateNotification(context)
+    private val notification = updateNotification(context)
 
     private fun shown() = manager.activeNotifications.map { shadowOf(it.notification).contentText.toString() }
 

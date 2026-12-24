@@ -476,7 +476,7 @@ owner's own phone (local-deploy-first rule), then publishes.
 |---|---|
 | `schema`, `channel` | Format version; channel `stable`, `pre` (GitHub pre-releases for acceptance demos; DEC-66) or `beta` (the separate beta package, DEC-38). **One acceptance rule:** a build accepts a manifest only if its channel is in the build's accepted set: the stable package accepts `stable` always and `pre` only while Settings → "Receive pre-releases" is on; the beta package accepts `beta`. With `pre` on, the app fetches and verifies the stable manifest too and applies the union of both `blocked[]` lists and either manifest's `halt`. A manifest whose APK package differs from the running app is refused (TE-75) |
 | `versionCode`, `versionName`, `minSdk` | Target release |
-| `apk.url`, `apk.size`, `apk.sha256`, `apk.signerCertSha256` | Download and checks; `signerCertSha256` must equal one pin **embedded in the app**; the manifest can never add a pin |
+| `apks.<processor type>` with `url`, `size`, `sha256`, `signerCertSha256`, `packageName` | One file per processor type (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`; `universal` in debug builds), changed on 2026-12-25; the phone takes the first type it supports. Download and checks; `signerCertSha256` must equal one pin **embedded in the app**; the manifest can never add a pin |
 | `issuedAt`, `validUntil` | `validUntil` ≤ issuedAt + 90 days; expired = staleness warning, never a block; a stale manifest still allows install of a newer verified APK |
 | `halt` | `true` stops all installs until a later manifest clears it; precedence `halt` > `blocked[]` > normal |
 | `blocked[]` | versionCodes known bad; running one triggers an urgent update prompt |

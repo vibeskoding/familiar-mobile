@@ -65,7 +65,7 @@ function manifestFields({ apk, baseUrl, nowS = Math.floor(Date.now() / 1000), ch
     versionCode: 2,
     versionName: '0.0.1',
     minSdk: 33,
-    apk: { url: `${baseUrl}/releases/familiar.apk`, size: apk.bytes.length, sha256: sha256(apk.bytes), signerCertSha256: apk.signerSha256, packageName: apk.packageName },
+    apks: { universal: { url: `${baseUrl}/releases/familiar.apk`, size: apk.bytes.length, sha256: sha256(apk.bytes), signerCertSha256: apk.signerSha256, packageName: apk.packageName } },
     issuedAt: nowS,
     validUntil: nowS + 90 * DAY_S,
     halt: false,

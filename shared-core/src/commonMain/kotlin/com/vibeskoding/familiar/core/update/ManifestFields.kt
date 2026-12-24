@@ -18,11 +18,17 @@ private const val MAX_VALID_SECONDS = 90L * 24 * 60 * 60
 private val HASH = Regex("[0-9a-f]{64}")
 private val WEB_ADDRESS = Regex("https?://[!-~]+")
 
+/** The name of a file that runs on every processor type; debug builds have only this one. */
+private const val EVERY_PROCESSOR = "universal"
+
 /**
  * Reads the fields of a payload whose signature holds. Every field is required except `halt`, `blocked` and `notes`.
  * Whether an address may be used is decided by [UpdatePolicy] with the prefixes of the app.
+ *
+ * `apks` has one file for each processor type (NFR-R7). The one for the first of [processors] is read; a release
+ * without a file for this phone is as bad as one without any.
  */
-internal object ManifestFields {
+internal class ManifestFields(private val processors: List<String>) {
     private class Bad(val field: String) : Exception()
 
     fun read(fields: DigestJson.Obj): Outcome<UpdateManifest, ManifestError> = try {
@@ -41,7 +47,7 @@ internal object ManifestFields {
             versionCode = fields.positive("versionCode"),
             versionName = fields.text("versionName"),
             minSdk = fields.whole("minSdk").coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-            file = file(fields.members["apk"] as? DigestJson.Obj ?: throw Bad("apk")),
+            file = file(fields),
             issuedAtMillis = issued * MILLIS_PER_SECOND,
             validUntilMillis = until * MILLIS_PER_SECOND,
             halt = fields.flag("halt"),
@@ -55,13 +61,18 @@ internal object ManifestFields {
         if (!holds) throw Bad(field)
     }
 
-    private fun file(apk: DigestJson.Obj): ReleaseFile = ReleaseFile(
-        url = apk.matching("url", WEB_ADDRESS),
-        sizeBytes = apk.positive("size"),
-        sha256 = apk.matching("sha256", HASH),
-        signerSha256 = apk.matching("signerCertSha256", HASH),
-        packageName = apk.text("packageName"),
-    )
+    private fun file(fields: DigestJson.Obj): ReleaseFile {
+        val files = (fields.members["apks"] as? DigestJson.Obj)?.members.orEmpty()
+        val apk = (processors + EVERY_PROCESSOR).firstNotNullOfOrNull { files[it] } as? DigestJson.Obj
+            ?: throw Bad("apks")
+        return ReleaseFile(
+            url = apk.matching("url", WEB_ADDRESS),
+            sizeBytes = apk.positive("size"),
+            sha256 = apk.matching("sha256", HASH),
+            signerSha256 = apk.matching("signerCertSha256", HASH),
+            packageName = apk.text("packageName"),
+        )
+    }
 
     private fun blocked(fields: DigestJson.Obj): List<BlockedVersion> {
         val value = fields.members["blocked"] ?: return emptyList()

@@ -11,8 +11,8 @@ import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.app.presentation.settings.SettingsRow
 import com.vibeskoding.familiar.app.settings.R
 import com.vibeskoding.familiar.app.ui.update.UpdateRows
-import com.vibeskoding.familiar.core.format.formatBytes
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.format.formatBytes
 import com.vibeskoding.familiar.ui.system.component.ActionRow
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
