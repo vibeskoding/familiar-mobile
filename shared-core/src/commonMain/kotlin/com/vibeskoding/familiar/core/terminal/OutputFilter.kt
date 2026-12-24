@@ -14,7 +14,7 @@ public data class ClipboardRequest(val text: String)
  *
  * One instance filters one channel, in order. O(1) per byte; memory is bounded by the parser.
  */
-public class OutputFilter(private val onClipboardRequest: (ClipboardRequest) -> Unit) {
+public class OutputFilter(onClipboardRequest: (ClipboardRequest) -> Unit) {
     private val safe = StringBuilder()
     private val parser = VtParser(Rewriter(safe) { onClipboardRequest(ClipboardRequest(it)) })
 

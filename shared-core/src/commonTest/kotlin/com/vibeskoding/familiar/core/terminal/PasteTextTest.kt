@@ -44,7 +44,7 @@ class PasteTextTest {
         repeat(ROUNDS) {
             val text = CharArray(LENGTH) { random.nextInt(0, LAST_CHAR).toChar() }.concatToString()
             val clean = terminalSafe(text)
-            assertTrue(clean.none { it != '\n' && it != '\t' && (it < ' ' || it in '\u007F'..'\u009F') })
+            assertTrue(clean.none { char -> char !in "\n\t" && (char < ' ' || char in '\u007F'..'\u009F') })
             assertEquals(clean, terminalSafe(clean))
         }
     }
