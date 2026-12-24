@@ -19,6 +19,7 @@ class AppGraphTest {
         Destination.Sessions,
         Destination.Search,
         Destination.NewSession,
+        Destination.Project(1L, "/p"),
         Destination.Chat(session),
         Destination.Agents(session),
         Destination.Terminal(session),

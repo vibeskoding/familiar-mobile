@@ -17,6 +17,9 @@ sealed interface Destination {
 
     data object NewSession : Destination
 
+    /** One project: the real path of its [folder] on the computer, its sessions and its files (US-044.4). */
+    data class Project(val computerId: Long, val folder: String) : Destination
+
     /** The conversation of [session]. */
     data class Chat(override val session: SessionRef) : InSession
 

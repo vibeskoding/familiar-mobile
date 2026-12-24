@@ -103,7 +103,8 @@ class PlaceStackTest {
             files, Destination.Files(session, "/پ 🚀"), Destination.FileView(session, ""),
             Destination.FileView(session, "/a", 7), Destination.Changes(session), Destination.Decision("d"),
             Destination.ApprovalHistory, Destination.Computers, Destination.AddComputer, Destination.ComputerDetails(9),
-            Destination.ComputerCards(9), Destination.Settings, Destination.About,
+            Destination.ComputerCards(9), Destination.Project(9, "/پ 🚀/a b"), Destination.Project(9, ""),
+            Destination.Settings, Destination.About,
         )
         assertEquals(all, all.map { PlaceCodec.decode(PlaceCodec.encode(it)) })
     }
@@ -128,6 +129,8 @@ class PlaceStackTest {
             listOf("file", "1", "s"),
             listOf("computer", "x"),
             listOf("computer-cards"),
+            listOf("project", "1"),
+            listOf("project", "x", "/a"),
             listOf("decision"),
         )
         assertEquals(emptyList(), broken.mapNotNull(PlaceCodec::decode))

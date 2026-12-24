@@ -112,7 +112,7 @@ internal class AppGraph(override val platform: Platform) : AppServices {
             terminalView.feature,
             files.feature,
             settingsScreens.feature,
-            PendingFeature(setOf(Destination.ComputerCards::class)),
+            PendingFeature(setOf(Destination.ComputerCards::class, Destination.Project::class)),
         )
     }
 }

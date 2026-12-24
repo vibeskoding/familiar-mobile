@@ -14,6 +14,7 @@ internal object PlaceCodec {
         Destination.Sessions -> listOf("sessions")
         Destination.Search -> listOf("search")
         Destination.NewSession -> listOf("new-session")
+        is Destination.Project -> listOf("project", place.computerId.toString(), place.folder)
         is Destination.Chat -> listOf("chat") + texts(place.session)
         is Destination.Agents -> listOf("agents") + texts(place.session)
         is Destination.Terminal -> listOf("terminal") + texts(place.session)
@@ -49,10 +50,16 @@ internal object PlaceCodec {
         return when (texts.firstOrNull()) {
             "decision" -> first?.let(Destination::Decision)
             "agent-terminal" -> first?.toLongOrNull()?.let(Destination::AgentTerminal)
+            "project" -> projectOf(first, texts.getOrNull(FOLDER))
             "computer" -> first?.toLongOrNull()?.let(Destination::ComputerDetails)
             "computer-cards" -> first?.toLongOrNull()?.let(Destination::ComputerCards)
             else -> sessionOf(texts)?.let { ofSession(texts, it) }
         }
+    }
+
+    private fun projectOf(computer: String?, folder: String?): Destination? {
+        val computerId = computer?.toLongOrNull()
+        return if (computerId != null && folder != null) Destination.Project(computerId, folder) else null
     }
 
     private fun ofSession(texts: List<String?>, session: SessionRef): Destination? {
@@ -76,6 +83,7 @@ internal object PlaceCodec {
         return if (computerId != null && sessionId != null) SessionRef(computerId, sessionId) else null
     }
 
+    private const val FOLDER = 2
     private const val PATH = 3
     private const val LINE = 4
 }

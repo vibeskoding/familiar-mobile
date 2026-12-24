@@ -85,7 +85,7 @@ internal data class PlaceStack(
             is Destination.Files, is Destination.FileView, is Destination.Changes -> SupportKind.Files
 
             is Destination.Chat, is Destination.Agents, is Destination.Decision, is Destination.ComputerDetails,
-            is Destination.AgentTerminal, is Destination.ComputerCards,
+            is Destination.AgentTerminal, is Destination.ComputerCards, is Destination.Project,
             Destination.Sessions, Destination.Search, Destination.NewSession, Destination.ApprovalHistory,
             Destination.Computers, Destination.AddComputer, Destination.Settings, Destination.About,
             -> null
