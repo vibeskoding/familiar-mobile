@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,31 +20,39 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.core.design.CapTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.component.AppBar
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 /**
- * A titled page in a pane: at most as wide as a form is readable, centred, with one scroller, and its [actions] pinned
- * below it, so the main action stays in reach at every window size.
+ * A page in a pane under the shared bar with its [title], the way back and [barActions]. The body is at most as wide as
+ * a form is readable, centred, with one scroller, and its [actions] are pinned below it, so the main action stays in
+ * reach at every window size. A question that must be read in full has a [heading]: the bar cuts a long title.
  */
 @Composable
 internal fun Panel(
     title: String,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    heading: String? = null,
+    barActions: @Composable RowScope.() -> Unit = {},
     actions: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(modifier.fillMaxSize(), Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = CapTokens.dialog.toComposeDp()).padding(SpacingTokens.s4.toComposeDp())) {
-            Column(
-                modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
-            ) {
-                FamiliarText(title, Modifier.semantics { heading() }, TextRole.Title)
-                content()
+    Column(modifier.fillMaxSize()) {
+        AppBar(title, onBack = onBack, actions = barActions)
+        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = CapTokens.dialog.toComposeDp()).padding(SpacingTokens.s4.toComposeDp())) {
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+                ) {
+                    heading?.let { FamiliarText(it, Modifier.semantics { heading() }, TextRole.Title) }
+                    content()
+                }
+                PanelActions(actions)
             }
-            PanelActions(actions)
         }
     }
 }

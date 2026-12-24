@@ -66,7 +66,7 @@ private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Mod
                 back = navigator::back,
                 add = { navigator.open(Destination.AddComputer) },
                 open = { navigator.open(Destination.ComputerDetails(it.id)) },
-                remove = { ports.scope.launch { ports.computers.remove(it) } },
+                remove = { ports.scope.launch { ports.computers.remove(it.id) } },
                 putStopAway = { ports.scope.launch { ports.health.putAway() } },
                 text = textActionsOf(context),
             ),

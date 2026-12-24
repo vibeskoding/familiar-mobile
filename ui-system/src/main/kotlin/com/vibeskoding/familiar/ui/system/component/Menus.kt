@@ -71,7 +71,7 @@ fun FamiliarMenu(entries: List<MenuEntry>, onDismiss: () -> Unit) {
                 .width(IntrinsicSize.Max)
                 .heightIn(max = currentWindowShape().overlayArea.down.size.toComposeDp())
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = SpacingTokens.s1.toComposeDp()),
+                .padding(vertical = SpacingTokens.tight.toComposeDp()),
         ) {
             entries.forEachIndexed { index, entry ->
                 val place = if (index == 0) Modifier.focusRequester(first) else Modifier
@@ -131,8 +131,8 @@ private fun MenuRow(entry: MenuEntry, onDismiss: () -> Unit, modifier: Modifier)
             .semantics { if (entry.choice != EntryChoice.None) selected = entry.choice == EntryChoice.On }
             .alpha(if (entry.enabled) 1f else DISABLED_ALPHA)
             .defaultMinSize(minHeight = RowTokens.menuTouch.toComposeDp())
-            .padding(horizontal = SpacingTokens.padding.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+            .padding(horizontal = SpacingTokens.edge.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.rowIcon.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FamiliarIconImage(ActionIcons.of(entry.action), label = null, colour = colour)

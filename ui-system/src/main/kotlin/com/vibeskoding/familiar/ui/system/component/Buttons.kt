@@ -49,7 +49,7 @@ internal const val DISABLED_ALPHA = 0.5f
 internal val boxShape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
 
 /** A box has a hairline edge, and a thick one while it has the focus. */
-internal fun edgeWidth(focused: Boolean): Dp = if (focused) SpacingTokens.s1.toComposeDp() / 2 else Dp.Hairline
+internal fun edgeWidth(focused: Boolean): Dp = if (focused) ShapeTokens.focusEdge.toComposeDp() else Dp.Hairline
 
 /** How much a button stands out. */
 enum class ButtonWeight {
@@ -100,8 +100,8 @@ fun FamiliarButton(
                 .indication(interaction, LocalIndication.current)
                 .border(edgeWidth(focused), edge, boxShape)
                 .defaultMinSize(minHeight = ControlTokens.buttonVisual.toComposeDp())
-                .padding(SpacingTokens.s3.toComposeDp(), SpacingTokens.s1.toComposeDp()),
-            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+                .padding(SpacingTokens.buttonPad.toComposeDp(), SpacingTokens.tight.toComposeDp()),
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.inline.toComposeDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon?.let { FamiliarIconImage(it, label = null, colour = content) }

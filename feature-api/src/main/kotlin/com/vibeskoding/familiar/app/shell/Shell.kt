@@ -200,8 +200,9 @@ private fun ForgetClosedPlaces(stack: PlaceStack, forget: (Long) -> Unit) {
 private fun listMinimum(): Dp {
     val measurer = rememberTextMeasurer(cacheSize = 1)
     val density = LocalDensity.current
-    return remember(measurer, density) {
-        val pixels = measurer.measure("0".repeat(LIST_MIN_CHARACTERS), TextRole.Row.style).size.width
+    val style = TextRole.Row.style
+    return remember(measurer, density, style) {
+        val pixels = measurer.measure("0".repeat(LIST_MIN_CHARACTERS), style).size.width
         with(density) { pixels.toDp() }.toTokenDp()
     }
 }

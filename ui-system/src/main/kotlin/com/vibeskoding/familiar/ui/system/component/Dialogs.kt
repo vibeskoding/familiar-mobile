@@ -31,9 +31,9 @@ fun ConfirmDialog(
     weight: ButtonWeight = ButtonWeight.Danger,
 ) {
     val cancel = remember { FocusRequester() }
-    val gap = SpacingTokens.s3.toComposeDp()
+    val gap = SpacingTokens.dialogButtonGap.toComposeDp()
     OverlayPanel(texts.title, onCancel) {
-        Column(Modifier.fillMaxWidth().padding(SpacingTokens.s4.toComposeDp()), Arrangement.spacedBy(gap)) {
+        Column(Modifier.fillMaxWidth().padding(SpacingTokens.edgeWide.toComposeDp()), Arrangement.spacedBy(gap)) {
             FamiliarText(texts.title, Modifier.semantics { heading() }, TextRole.Title)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 FamiliarText(texts.body)

@@ -50,7 +50,7 @@ import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.vibeskoding.familiar.app.feature.R
 import com.vibeskoding.familiar.core.design.Dp
-import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.design.PaneTokens
 import com.vibeskoding.familiar.core.layout.Span
 import com.vibeskoding.familiar.core.layout.WindowShape
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -120,7 +120,7 @@ internal fun Modifier.openDrawerFromEdge(enabled: Boolean, onOpen: () -> Unit): 
     val inwards = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val open by rememberUpdatedState(onOpen)
     return pointerInput(inwards) {
-        val edge = SpacingTokens.s6.toComposeDp().toPx()
+        val edge = PaneTokens.drawerEdge.toComposeDp().toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val fromEdge = if (inwards > 0) down.position.x else size.width - down.position.x

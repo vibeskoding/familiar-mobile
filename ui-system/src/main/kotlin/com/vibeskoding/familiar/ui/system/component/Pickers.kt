@@ -53,16 +53,15 @@ private fun ColumnScope.PickerContent(items: List<PickerItem>, onPick: (String) 
     LabelledField(
         state = query,
         texts = FieldTexts(stringResource(R.string.system_filter)),
-        modifier = Modifier.padding(horizontal = SpacingTokens.padding.toComposeDp()),
+        modifier = Modifier.padding(horizontal = SpacingTokens.edge.toComposeDp()),
         keyboard = KeyboardOptions(imeAction = ImeAction.Done),
         onSubmit = { found.firstOrNull()?.let { onPick(it.key) } },
     )
-    LazyColumn(Modifier.weight(1f, fill = false).padding(vertical = SpacingTokens.s2.toComposeDp())) {
+    LazyColumn(Modifier.weight(1f, fill = false).padding(vertical = SpacingTokens.inline.toComposeDp())) {
         items(found, key = { it.key }) { item ->
             ActionRow(
                 texts = RowTexts(item.label, item.detail, item.icon),
                 onClick = { onPick(item.key) },
-                selected = item.key == selected,
             ) {
                 if (item.key == selected) {
                     val accent = FamiliarTheme.palette.accent.accent
@@ -75,7 +74,7 @@ private fun ColumnScope.PickerContent(items: List<PickerItem>, onPick: (String) 
         if (found.isEmpty()) {
             FamiliarText(
                 text = stringResource(R.string.system_no_match),
-                modifier = Modifier.padding(SpacingTokens.padding.toComposeDp()),
+                modifier = Modifier.padding(SpacingTokens.edge.toComposeDp()),
                 colour = FamiliarTheme.palette.surface.foregroundMuted,
             )
         }

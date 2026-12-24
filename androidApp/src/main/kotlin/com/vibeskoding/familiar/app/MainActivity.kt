@@ -49,11 +49,17 @@ class MainActivity : ComponentActivity() {
         val app = application as FamiliarApplication
         val graph = app.graph
         setContent {
+            val appearance by remember { appearances(app.platform.settings) }
+                .collectAsStateWithLifecycle(initialValue = null)
+            // Nothing is drawn before the choice is read, so no frame has another look (US-240.7).
+            val chosen = appearance ?: return@setContent
             CompositionLocalProvider(LocalFold provides currentFold()) {
-                FamiliarTheme {
+                FamiliarTheme(density = chosen.density, chatLineHeight = chosen.chatLineHeight) {
                     graph.Locked {
                         LocalDataGate(app.platform.localData, ::startAgain) {
-                            Shell(shell, graph.features, graph.notices, graph::placesOnScreen)
+                            graph.Setup {
+                                Shell(shell, graph.features, graph.notices, graph::placesOnScreen)
+                            }
                         }
                     }
                 }

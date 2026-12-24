@@ -146,7 +146,7 @@ private fun shownText(prompt: OutgoingPrompt): String = when (prompt.kind) {
 }
 
 private fun Modifier.outline(colour: Color, dashed: Boolean): Modifier = drawBehind {
-    val dash = SpacingTokens.s1.toComposeDp().toPx()
+    val dash = ShapeTokens.dash.toComposeDp().toPx()
     val radius = ShapeTokens.box.toComposeDp().toPx()
     val effect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(dash, dash)) else null
     drawRoundRect(colour, cornerRadius = CornerRadius(radius), style = Stroke(dash / DASH_TO_LINE, pathEffect = effect))

@@ -27,7 +27,6 @@ import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.R
-import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -48,15 +47,8 @@ fun ComputersScreen(ui: ComputersUi, health: HealthUi, actions: ComputersActions
     Panel(
         title = stringResource(R.string.computers),
         modifier = modifier,
-        actions = {
-            FamiliarButton(stringResource(R.string.back), actions.back)
-            FamiliarButton(
-                label = stringResource(R.string.add_computer),
-                onClick = actions.add,
-                weight = ButtonWeight.Primary,
-                icon = FamiliarIcon.Add,
-            )
-        },
+        onBack = actions.back,
+        barActions = { IconAction(FamiliarIcon.Add, stringResource(R.string.add_computer), actions.add) },
     ) {
         health.unseen?.let { BackgroundStopNotice(it, actions.putStopAway) }
         if (ui.computers is ComputersState.Unavailable) FamiliarText(stringResource(R.string.store_unavailable))
