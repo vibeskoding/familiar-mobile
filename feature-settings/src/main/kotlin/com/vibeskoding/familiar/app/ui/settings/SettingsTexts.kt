@@ -71,7 +71,7 @@ internal fun textsOf(item: SwitchItem): ItemTexts = when (item) {
 
 internal fun textsOf(item: ChoiceItem): ItemTexts = when (item) {
     ChoiceItem.Theme -> texts(R.string.settings_theme, null, UiAction.Theme)
-    ChoiceItem.Density -> texts(R.string.settings_density, null, UiAction.GroupBy)
+    ChoiceItem.Density -> texts(R.string.settings_density, null, UiAction.Density)
     ChoiceItem.Background -> texts(R.string.settings_background_keep, null, UiAction.BackgroundConnection)
     ChoiceItem.LockDelay -> texts(R.string.settings_lock_delay, null, UiAction.LockNow)
 }
