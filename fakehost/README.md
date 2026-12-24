@@ -41,7 +41,7 @@ No network and no volume is created. Test ssh keys are generated per run under `
 | `/etc/fakehost/hostkeys` | Mount to keep host keys; missing keys are generated at start |
 | Run marker | `AcceptEnv FAMILIAR_*`: send `FAMILIAR_RUN=<id>` with the command (ssh `SetEnv` or `SendEnv`) |
 | PID 1 | `tini`, which reaps every orphan |
-| Capabilities | Drop all, add CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, SYS_CHROOT, KILL, NET_BIND_SERVICE (see `harness/host.js`) |
+| Capabilities | Drop all, add AUDIT_WRITE (a terminal needs it on Debian and Ubuntu), CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, SYS_CHROOT, KILL, NET_BIND_SERVICE (see `harness/host.js`) |
 
 Note: a cut connection ends its sshd session within 15 s (`ClientAliveInterval 5` x 2), so scan with a wait.
 

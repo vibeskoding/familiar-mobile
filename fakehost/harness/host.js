@@ -34,7 +34,8 @@ const READY_POLL_MS = 250;
 const MAX_BUFFER = 8 * 1024 * 1024;
 const RANDOM_BYTES = 3;
 // What sshd needs and nothing else: privilege separation, pty ownership, port 22, reading the home folder as root.
-const CAPABILITIES = ['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'SYS_CHROOT', 'KILL', 'NET_BIND_SERVICE'];
+// AUDIT_WRITE is for terminals: the sshd of Debian and Ubuntu writes an audit record when one opens and ends the connection when it cannot.
+const CAPABILITIES = ['AUDIT_WRITE', 'CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'SYS_CHROOT', 'KILL', 'NET_BIND_SERVICE'];
 const SAFE_NAME = /^[a-z0-9][a-z0-9.-]*$/;
 
 /** Runs `file args` without a shell. Resolves `{code, stdout, stderr}`; never rejects (a timeout gives code 124). */
@@ -166,7 +167,8 @@ const shellQuote = (s) => `'${s.replaceAll("'", "'\\''")}'`;
 
 function withCommands(host, stopHost, keyDir) {
   const environment = (runId) => ({ ...process.env, ...(runId ? { FAMILIAR_RUN: runId } : {}) });
-  const exec = (command, { run: runId, input, timeoutMs = SSH_TIMEOUT_MS } = {}) => run('ssh', [...sshArgs(host), command], { timeoutMs, input: input === undefined ? '' : input, env: environment(runId) });
+  // `tty` asks for a terminal, as the app does for its terminal screen; without it the command has plain pipes.
+  const exec = (command, { run: runId, input, tty = false, timeoutMs = SSH_TIMEOUT_MS } = {}) => run('ssh', [...(tty ? ['-tt'] : []), ...sshArgs(host), command], { timeoutMs, input: input === undefined ? '' : input, env: environment(runId) });
   const spawnSsh = (command, { run: runId } = {}) => {
     const { spawn } = require('child_process');
     return spawn('ssh', [...sshArgs(host), command], { env: environment(runId), stdio: ['pipe', 'pipe', 'pipe'] });
