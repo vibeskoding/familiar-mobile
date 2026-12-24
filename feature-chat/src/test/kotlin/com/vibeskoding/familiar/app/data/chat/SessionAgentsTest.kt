@@ -14,6 +14,7 @@ import com.vibeskoding.familiar.core.transcript.AgentState
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
 import com.vibeskoding.familiar.host.time.WallClock
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import com.vibeskoding.familiar.host.transcript.AgentsReader
 import com.vibeskoding.familiar.host.transcript.AgentsSeen
 import com.vibeskoding.familiar.host.transcript.ConversationReader

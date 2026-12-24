@@ -1,13 +1,13 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.compose.runtime.Immutable
-import com.vibeskoding.familiar.app.data.chat.AgentsNow
 import com.vibeskoding.familiar.core.transcript.AgentCount
 import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.core.transcript.AgentRun
 import com.vibeskoding.familiar.core.transcript.AgentState
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.agentCount
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 
 /** So many agents that are over show at once; older ones are folded into one row (US-024.5). */
 private const val SHOWN_OVER = 10

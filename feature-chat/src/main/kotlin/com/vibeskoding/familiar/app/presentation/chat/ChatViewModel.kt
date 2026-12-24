@@ -2,12 +2,12 @@ package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vibeskoding.familiar.app.data.chat.AgentsNow
 import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.transcript.AgentRun
 import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import com.vibeskoding.familiar.host.transcript.ConversationPage
 import com.vibeskoding.familiar.host.transcript.LiveConversation
 import com.vibeskoding.familiar.host.transcript.PageCursor

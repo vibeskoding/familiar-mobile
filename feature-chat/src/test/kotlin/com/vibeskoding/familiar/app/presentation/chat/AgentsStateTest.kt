@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
-import com.vibeskoding.familiar.app.data.chat.AgentsNow
 import com.vibeskoding.familiar.core.transcript.AgentAction
 import com.vibeskoding.familiar.core.transcript.AgentCount
 import com.vibeskoding.familiar.core.transcript.AgentFacts
@@ -9,6 +8,7 @@ import com.vibeskoding.familiar.core.transcript.AgentRun
 import com.vibeskoding.familiar.core.transcript.AgentState
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

@@ -83,7 +83,7 @@ class ChatWiring(
         }
     }
 
-    /** The agents as a place of their own, for whoever is not in the chat: the panel over it, and back when it closes. */
+    /** The agents as a place of their own, for who is not in the chat: the panel over it, and back when it closes. */
     @Composable
     private fun AgentsPlace(session: SessionRef, navigator: Navigator, modifier: Modifier) {
         val panel = panelOf(session)
@@ -98,12 +98,7 @@ class ChatWiring(
         }
 
     @Composable
-    private fun Chat(
-        session: SessionRef,
-        navigator: Navigator,
-        modifier: Modifier,
-        onPanelClosed: () -> Unit = {},
-    ) {
+    private fun Chat(session: SessionRef, navigator: Navigator, modifier: Modifier, onPanelClosed: () -> Unit = {}) {
         val holder = viewModel(key = "chat-${session.computerId}-${session.sessionId}") {
             ChatViewModel(
                 live = conversations.of(session),
@@ -148,18 +143,13 @@ class ChatWiring(
         val shown = state.ofSession(entry?.row?.hasProcess == true)
         CompositionLocalProvider(LocalProjectFolder provides entry?.row?.cwd) {
             ChatScreen(title, shown, actions, parts, modifier)
-            Panel(panel, MainAgent(title.orEmpty(), (shown as? ChatState.Content)?.working), actions, parts.now, onPanelClosed)
+            val main = MainAgent(title.orEmpty(), (shown as? ChatState.Content)?.working)
+            Panel(panel, main, actions, parts.now, onPanelClosed)
         }
     }
 
     @Composable
-    private fun Panel(
-        model: AgentsModel,
-        main: MainAgent,
-        chat: ChatActions,
-        now: () -> Long,
-        onClosed: () -> Unit,
-    ) {
+    private fun Panel(model: AgentsModel, main: MainAgent, chat: ChatActions, now: () -> Long, onClosed: () -> Unit) {
         val place by model.place.collectAsStateWithLifecycle()
         if (place == AgentPlace.Closed) return
         val state by model.state.collectAsStateWithLifecycle()

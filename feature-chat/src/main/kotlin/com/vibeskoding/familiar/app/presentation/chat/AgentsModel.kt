@@ -2,9 +2,9 @@ package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vibeskoding.familiar.app.data.chat.AgentsNow
 import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.transcript.AgentId
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow

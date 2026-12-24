@@ -10,6 +10,7 @@ import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.core.transcript.agentCount
 import com.vibeskoding.familiar.core.transcript.turnStateOf
 import com.vibeskoding.familiar.host.session.SessionDirectory
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import com.vibeskoding.familiar.host.transcript.LiveConversation
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
 import kotlinx.coroutines.flow.Flow

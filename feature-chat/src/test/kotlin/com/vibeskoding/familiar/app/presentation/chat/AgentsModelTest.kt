@@ -1,7 +1,6 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
 import com.vibeskoding.familiar.adapter.cli.agents.CliAgentsReader
-import com.vibeskoding.familiar.app.data.chat.AgentsNow
 import com.vibeskoding.familiar.app.data.chat.live
 import com.vibeskoding.familiar.app.support.TestComputer
 import com.vibeskoding.familiar.core.render.plainText
@@ -9,6 +8,7 @@ import com.vibeskoding.familiar.core.transcript.AgentFacts
 import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.core.transcript.AgentRun
 import com.vibeskoding.familiar.core.transcript.AgentState
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

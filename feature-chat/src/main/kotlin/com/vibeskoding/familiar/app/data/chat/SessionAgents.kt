@@ -4,12 +4,12 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.transcript.AgentFacts
-import com.vibeskoding.familiar.core.transcript.AgentRun
 import com.vibeskoding.familiar.core.transcript.AgentSurroundings
 import com.vibeskoding.familiar.core.transcript.agentRuns
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.time.WallClock
+import com.vibeskoding.familiar.host.transcript.AgentsNow
 import com.vibeskoding.familiar.host.transcript.AgentsReader
 import com.vibeskoding.familiar.host.transcript.AgentsSeen
 import com.vibeskoding.familiar.host.transcript.LiveConversation
@@ -32,20 +32,6 @@ private val LINGER = 5.seconds
 
 /** An agent that falls silent changes nothing on the computer, so its state is looked at again this often. */
 private val LOOK_AGAIN = 15.seconds
-
-/** What is known of the agents of a session. */
-sealed interface AgentsNow {
-    data object Loading : AgentsNow
-
-    /** Nothing was read yet; trying goes on. */
-    data class Failed(val error: HostError) : AgentsNow
-
-    /**
-     * The agents as a tree in display order. The computer's clock is [aheadMillis] before the phone's; [problem] says
-     * why changes cannot be seen now, else `null`.
-     */
-    data class Known(val runs: List<AgentRun>, val aheadMillis: Long, val problem: HostError? = null) : AgentsNow
-}
 
 /** What a session's conversation says that decides whether its agents run. */
 private data class Around(val conversation: LiveConversation.Open?, val turn: TurnState, val isAlive: Boolean)
