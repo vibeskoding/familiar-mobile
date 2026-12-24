@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.core.render.DiffLine
 import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.TerminalText
+import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.core.transcript.AgentTally
 import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ToolKind
@@ -56,7 +57,8 @@ sealed interface ChatRow {
 
     /**
      * One line for a tool call, a thought or a notice. [name] and [headline] are safe to show. [stat] is what it
-     * changed in a file and [lines] the length of its result; [agent] is what an agent used that is done.
+     * changed in a file and [lines] the length of its result; [agent] is what an agent used that is done, and
+     * [agentId] the agent that can be looked at.
      * `null` when there is nothing to say.
      */
     data class Step(
@@ -69,6 +71,7 @@ sealed interface ChatRow {
         val lines: Int? = null,
         val stat: DiffStat? = null,
         val agent: AgentTally? = null,
+        val agentId: AgentId? = null,
     ) : ChatRow
 
     /** Where the conversation was compacted; open, it says how much the context held before and after. */

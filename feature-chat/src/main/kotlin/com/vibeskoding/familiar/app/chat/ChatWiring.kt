@@ -10,22 +10,34 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibeskoding.familiar.adapter.cli.CliConversationReader
+import com.vibeskoding.familiar.adapter.cli.agents.CliAgentsReader
 import com.vibeskoding.familiar.app.adapter.chat.WebPages
+import com.vibeskoding.familiar.app.data.chat.AgentSources
 import com.vibeskoding.familiar.app.data.chat.ConversationActivity
 import com.vibeskoding.familiar.app.data.chat.LiveConversations
+import com.vibeskoding.familiar.app.data.chat.SessionAgents
+import com.vibeskoding.familiar.app.data.chat.live
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.ChatSlots
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.presentation.chat.AgentConversation
+import com.vibeskoding.familiar.app.presentation.chat.AgentPlace
+import com.vibeskoding.familiar.app.presentation.chat.AgentsModel
+import com.vibeskoding.familiar.app.presentation.chat.ChatState
 import com.vibeskoding.familiar.app.presentation.chat.ChatViewModel
 import com.vibeskoding.familiar.app.presentation.chat.ofSession
+import com.vibeskoding.familiar.app.ui.chat.AgentsActions
+import com.vibeskoding.familiar.app.ui.chat.AgentsPanel
 import com.vibeskoding.familiar.app.ui.chat.ChatActions
 import com.vibeskoding.familiar.app.ui.chat.ChatParts
 import com.vibeskoding.familiar.app.ui.chat.ChatScreen
+import com.vibeskoding.familiar.app.ui.chat.MainAgent
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.host.transcript.ConversationReader
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
 import com.vibeskoding.familiar.ui.system.render.LocalProjectFolder
@@ -47,8 +59,15 @@ class ChatWiring(
 
     private val conversations by lazy { LiveConversations({ reader }, services.platform.scope, work) }
 
+    private val agentsReader by lazy { CliAgentsReader(services.connections) }
+
+    private val agents: SessionAgents by lazy {
+        val sources = AgentSources(conversations, { activity.turn(it) }, { services.sessions })
+        SessionAgents({ agentsReader }, sources, services.platform.clock, services.platform.scope, work)
+    }
+
     /** What a conversation does now. */
-    val activity: SessionActivityFeed by lazy { ConversationActivity(conversations) { services.sessions } }
+    val activity: SessionActivityFeed by lazy { ConversationActivity(conversations, { agents }) { services.sessions } }
 
     /** The screens of this feature. */
     val feature: Feature = object : Feature {
@@ -66,11 +85,15 @@ class ChatWiring(
             ChatViewModel(
                 live = conversations.of(session),
                 turn = activity.turn(session),
+                agents = agents.of(session),
                 earlier = { reader.earlier(session, it) },
                 reconnect = { services.connections.retry(session.computerId) },
                 markdown = NativeMarkdown,
                 work = work,
             )
+        }
+        val panel = viewModel(key = "agents-${session.computerId}-${session.sessionId}") {
+            AgentsModel(agents.of(session), { agent -> conversationOf(session, agent) }, NativeMarkdown, work)
         }
         val state by holder.state.collectAsStateWithLifecycle()
         val entry by remember(session) { services.sessions.session(session) }.collectAsStateWithLifecycle(null)
@@ -78,22 +101,75 @@ class ChatWiring(
         val noBrowser = stringResource(R.string.chat_link_no_browser)
         val actions = remember(holder, navigator, context, noBrowser) {
             val pages = WebPages(context, noBrowser)
-            ChatActions(navigator::back, holder::retry, holder::loadOlder, holder::toggle, pages::open)
+            ChatActions(
+                onBack = navigator::back,
+                onRetry = holder::retry,
+                onLoadOlder = holder::loadOlder,
+                onToggle = holder::toggle,
+                onOpenLink = pages::open,
+                onAgents = panel::openList,
+                onAgent = panel::open,
+            )
         }
-        val parts = remember(session, navigator) {
+        // A part of this screen that asks for the agents gets the panel over the chat it stands in.
+        val within = remember(session, navigator, panel) { AgentsOverChat(navigator, session, panel::openList) }
+        val parts = remember(session, within) {
             ChatParts(
                 now = services.platform.clock::nowMillis,
-                outgoing = { slots.outgoing.Content(session, navigator, Modifier) },
+                outgoing = { slots.outgoing.Content(session, within, Modifier) },
                 below = {
-                    slots.decisions.Content(session, navigator, Modifier)
-                    slots.composer.Content(session, navigator, Modifier)
+                    slots.decisions.Content(session, within, Modifier)
+                    slots.composer.Content(session, within, Modifier)
                 },
             )
         }
+        val title = entry?.let(::titleOf)
+        val shown = state.ofSession(entry?.row?.hasProcess == true)
         CompositionLocalProvider(LocalProjectFolder provides entry?.row?.cwd) {
-            ChatScreen(entry?.let(::titleOf), state.ofSession(entry?.row?.hasProcess == true), actions, parts, modifier)
+            ChatScreen(title, shown, actions, parts, modifier)
+            Panel(panel, MainAgent(title.orEmpty(), (shown as? ChatState.Content)?.working), actions, parts.now)
         }
     }
+
+    @Composable
+    private fun Panel(model: AgentsModel, main: MainAgent, chat: ChatActions, now: () -> Long) {
+        val place by model.place.collectAsStateWithLifecycle()
+        if (place == AgentPlace.Closed) return
+        val state by model.state.collectAsStateWithLifecycle()
+        val actions = remember(model, chat) {
+            AgentsActions(
+                onClose = model::close,
+                onList = model::openList,
+                onOpen = model::open,
+                onToggle = model::toggle,
+                onShowAllCalls = model::showAllCalls,
+                onRetry = chat.onRetry,
+                onOpenLink = chat.onOpenLink,
+            )
+        }
+        AgentsPanel(place, state, main, actions, now)
+    }
+
+    /** Only its panel reads the conversation of an agent, so it is not shared and is forgotten with the panel. */
+    private fun conversationOf(session: SessionRef, agent: AgentId): AgentConversation {
+        val reader = agentsReader.conversation(agent)
+        var openings = 0L
+        return AgentConversation(
+            live = reader.live(session, start = null) { ++openings },
+            earlier = { reader.earlier(session, it) },
+            beginning = { reader.beginning(session, it) },
+        )
+    }
+}
+
+/** Opens the agents of [session] with [onAgents] and leaves every other place to [navigator]. */
+private class AgentsOverChat(
+    private val navigator: Navigator,
+    private val session: SessionRef,
+    private val onAgents: () -> Unit,
+) : Navigator by navigator {
+    override fun open(destination: Destination) =
+        if (destination == Destination.Agents(session)) onAgents() else navigator.open(destination)
 }
 
 /** The name of the session or of its folder, safe to show; `null` when it has neither. */

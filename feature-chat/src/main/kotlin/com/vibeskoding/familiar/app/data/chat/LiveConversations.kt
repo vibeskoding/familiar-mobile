@@ -57,6 +57,19 @@ private fun Map<SessionRef, Int>.withoutOne(session: SessionRef): Map<SessionRef
     return if (left > 0) this + (session to left) else this - session
 }
 
+/** Follows [session] from [start] on; [opening] gives a number no opening had before. Cold. */
+fun ConversationReader.live(
+    session: SessionRef,
+    start: LiveConversation.Open?,
+    opening: () -> Long,
+): Flow<LiveConversation> =
+    follow(session, start?.mark).scan(start ?: LiveConversation.Loading as LiveConversation) { live, update ->
+        when (update) {
+            is Outcome.Failure -> live.failedBy(update.error)
+            is Outcome.Success -> live.after(update.value, opening)
+        }
+    }
+
 /**
  * The one place that follows conversations (pattern: repository). However many readers a conversation has, it is
  * followed once, and not at all without a reader. Everything stays in memory (SR-44).
@@ -105,15 +118,7 @@ class LiveConversations(
 
     private fun follow(session: SessionRef): Flow<LiveConversation> = flow {
         val start = synchronized(lock) { kept[session] }?.copy(isCurrent = false, problem = null)
-        val updates = reader().follow(session, start?.mark)
-        emitAll(
-            updates.scan(start ?: LiveConversation.Loading as LiveConversation) { live, update ->
-                when (update) {
-                    is Outcome.Failure -> live.failedBy(update.error)
-                    is Outcome.Success -> live.after(update.value, ::nextOpening)
-                }
-            },
-        )
+        emitAll(reader().live(session, start, ::nextOpening))
     }
 
     private fun remember(session: SessionRef, live: LiveConversation) {

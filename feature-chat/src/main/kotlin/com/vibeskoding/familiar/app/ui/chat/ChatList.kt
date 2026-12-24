@@ -12,9 +12,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -29,6 +31,7 @@ import com.vibeskoding.familiar.app.presentation.chat.Older
 import com.vibeskoding.familiar.app.presentation.chat.linkTarget
 import com.vibeskoding.familiar.core.design.CapTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -61,6 +64,7 @@ private fun Rows(list: LazyListState, content: ChatState.Content, actions: ChatA
     val rows = content.rows
     var asked by rememberSaveable { mutableStateOf<String?>(null) }
     asked?.let { target -> LinkDialog(linkTarget(target), actions.onOpenLink, onDone = { asked = null }) }
+    val onRow = remember(actions) { RowActions(actions.onToggle, onLink = { asked = it }, onAgent = actions.onAgent) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = list,
@@ -75,7 +79,7 @@ private fun Rows(list: LazyListState, content: ChatState.Content, actions: ChatA
             contentType = { rows[rows.lastIndex - it]::class },
         ) {
             val row = rows[rows.lastIndex - it]
-            ChatRowView(row, content.contextWindow, actions, onLink = { target -> asked = target })
+            ChatRowView(row, content.contextWindow, onRow)
         }
         item(OLDER_KEY) { OlderRow(content.older, actions.onLoadOlder) }
     }
@@ -113,13 +117,17 @@ private fun OlderRow(older: Older, onLoadOlder: () -> Unit) {
     }
 }
 
+/** What a person can do in a row: open or close a step, follow a link, look at an agent. */
+@Immutable
+internal class RowActions(val onToggle: (String) -> Unit, val onLink: (String) -> Unit, val onAgent: (AgentId) -> Unit)
+
 @Composable
-private fun ChatRowView(row: ChatRow, contextWindow: Long?, actions: ChatActions, onLink: (String) -> Unit) {
+internal fun ChatRowView(row: ChatRow, contextWindow: Long?, actions: RowActions) {
     when (row) {
         is ChatRow.Message -> MessageView(row)
-        is ChatRow.Reply -> ReplyView(row, onLink)
+        is ChatRow.Reply -> ReplyView(row, actions.onLink)
         is ChatRow.Attached -> AttachedView(row)
-        is ChatRow.Step -> StepView(row, actions.onToggle)
+        is ChatRow.Step -> StepView(row, actions)
         is ChatRow.Group -> GroupView(row, actions.onToggle)
         is ChatRow.Compacted -> CompactedView(row, contextWindow, actions.onToggle)
         is ChatRow.ShowAll -> ShowAllView(row, actions.onToggle)

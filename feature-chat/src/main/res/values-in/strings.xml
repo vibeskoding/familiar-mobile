@@ -146,4 +146,22 @@
     <plurals name="chat_agent_tools">
         <item quantity="other">%1$d panggilan alat</item>
     </plurals>
+    <string name="chat_agent_prompt">Prompt</string>
+    <string name="chat_agent_report_pending">Masih bekerja</string>
+    <string name="chat_agent_report_none">Berakhir tanpa laporan</string>
+    <string name="chat_agents_title">Agen</string>
+    <string name="chat_agents_open">Tampilkan agen</string>
+    <string name="chat_agents_none">Belum ada agen</string>
+    <string name="chat_agents_loading">Membaca agen…</string>
+    <string name="chat_agents_main_idle">Tidak bekerja</string>
+    <plurals name="chat_agents_earlier">
+        <item quantity="other">%1$d agen sebelumnya</item>
+    </plurals>
+    <string name="chat_agent_open">Tampilkan agen ini</string>
+    <string name="chat_agent_untitled">Agen tanpa nama</string>
+    <string name="chat_agent_finished">Selesai</string>
+    <string name="chat_agent_stopped">Dihentikan</string>
+    <string name="chat_agent_calls">Panggilan alat (%1$d dari %2$d)</string>
+    <string name="chat_agent_calls_all">Tampilkan semua</string>
+    <string name="chat_agent_report">Laporan</string>
 </resources>

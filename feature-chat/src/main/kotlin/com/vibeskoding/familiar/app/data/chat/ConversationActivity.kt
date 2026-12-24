@@ -4,8 +4,10 @@ import com.vibeskoding.familiar.core.session.ContextUse
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.core.transcript.AgentCount
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
+import com.vibeskoding.familiar.core.transcript.agentCount
 import com.vibeskoding.familiar.core.transcript.turnStateOf
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.transcript.LiveConversation
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.map
 /** Tells the other features what a conversation does, from the session list and the conversations that are followed. */
 class ConversationActivity(
     private val conversations: LiveConversations,
+    private val agents: () -> SessionAgents,
     private val sessions: () -> SessionDirectory,
 ) : SessionActivityFeed {
     override fun turn(session: SessionRef): Flow<TurnState> = flow {
@@ -29,6 +32,10 @@ class ConversationActivity(
 
     override fun context(session: SessionRef): Flow<ContextUse?> =
         conversations.of(session).map { (it as? LiveConversation.Open)?.progress?.context }.distinctUntilChanged()
+
+    override fun agents(session: SessionRef): Flow<AgentCount?> = flow {
+        emitAll(agents().of(session).map { (it as? AgentsNow.Known)?.runs?.let(::agentCount) }.distinctUntilChanged())
+    }
 
     override fun newItems(session: SessionRef): Flow<TranscriptItem> = flow {
         var seen: Seen? = null

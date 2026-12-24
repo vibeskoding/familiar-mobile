@@ -21,6 +21,7 @@ import com.vibeskoding.familiar.app.presentation.chat.ChatProblem
 import com.vibeskoding.familiar.app.presentation.chat.ChatState
 import com.vibeskoding.familiar.core.design.CapTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.ui.system.component.AppBar
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -28,7 +29,7 @@ import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
-/** What a person can do on the chat screen. */
+/** What a person can do on the chat screen; [onAgents] shows the agents of the session and [onAgent] one of them. */
 @Immutable
 class ChatActions(
     val onBack: () -> Unit,
@@ -36,6 +37,8 @@ class ChatActions(
     val onLoadOlder: () -> Unit,
     val onToggle: (String) -> Unit,
     val onOpenLink: (String) -> Unit,
+    val onAgents: () -> Unit = {},
+    val onAgent: (AgentId) -> Unit = {},
 )
 
 /**
@@ -68,7 +71,7 @@ fun ChatScreen(
                 ChatState.Empty -> Empty(parts.outgoing)
 
                 is ChatState.Content -> ChatList(state, actions) {
-                    state.working?.let { WorkingLine(it, parts.now) }
+                    state.working?.let { WorkingLine(it, parts.now, actions.onAgents) }
                     parts.outgoing()
                 }
             }
@@ -94,7 +97,7 @@ private fun Problem(problem: ChatProblem, onRetry: () -> Unit) {
     }
 }
 
-private fun textOf(problem: ChatProblem): Int = when (problem) {
+internal fun textOf(problem: ChatProblem): Int = when (problem) {
     ChatProblem.NotConnected -> R.string.chat_problem_not_connected
     ChatProblem.NotFound -> R.string.chat_problem_not_found
     ChatProblem.TooSlow -> R.string.chat_problem_too_slow

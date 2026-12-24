@@ -45,10 +45,11 @@ internal fun TimelineRow(
     key: String,
     expansion: Expansion,
     onToggle: (String) -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .openable(key, expansion, onToggle)
             .heightIn(ControlTokens.hitTouch.toComposeDp()),
@@ -60,37 +61,50 @@ internal fun TimelineRow(
     }
 }
 
-/** One line of the timeline: a mark, the name, what it did, what came of it, and a way to open it. */
+/** One line of the timeline: a mark, the name, what it did, what came of it, and a way to open it or its agent. */
 @Composable
-internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
-    val muted = FamiliarTheme.palette.surface.foregroundMuted
-    TimelineRow(row.key, row.expansion, onToggle) {
-        val outcome = row.outcome?.let { outcomeName(it) }
-        // A figure at the end of the row does not say how the call ended, so the mark does.
-        val agent = row.agent?.let { tallyText(it) }.orEmpty()
-        val hasFigure = row.stat != null || agent.isNotEmpty() || (row.outcome == StepOutcome.Done && row.lines != null)
-        OutcomeMark(row.outcome, outcome.takeIf { hasFigure })
-        // The computer chooses the name: a long one must not push what the tool did off the row.
-        val name = row.name.ifEmpty { kindName(row.kind) }
-        FamiliarText(name, Modifier.weight(1f, fill = false), TextRole.Meta, muted, maxLines = 1)
-        FamiliarText(row.headline, Modifier.weight(HEADLINE_SHARE), TextRole.Code, maxLines = 1)
-        val stat = row.stat
-        val lines = row.lines
-        when {
-            stat != null -> DiffStatText(stat)
-
-            agent.isNotEmpty() -> FamiliarText(agent, role = TextRole.Meta, colour = muted, maxLines = 1)
-
-            hasFigure && lines != null ->
-                FamiliarText(
-                    text = pluralStringResource(R.plurals.chat_result_lines, lines, lines),
-                    role = TextRole.Meta,
-                    colour = muted,
-                    maxLines = 1,
-                )
-
-            outcome != null -> FamiliarText(outcome, role = TextRole.Meta, colour = muted, maxLines = 1)
+internal fun StepView(row: ChatRow.Step, actions: RowActions) {
+    val agentId = row.agentId
+    if (agentId == null) {
+        TimelineRow(row.key, row.expansion, actions.onToggle) { StepFacts(row) }
+    } else {
+        val label = stringResource(R.string.chat_agent_open)
+        val opens = Modifier.clickable(onClickLabel = label, role = Role.Button) { actions.onAgent(agentId) }
+        TimelineRow(row.key, Expansion.Nothing, actions.onToggle, opens) {
+            StepFacts(row)
+            ExpansionMark(Expansion.Closed)
         }
+    }
+}
+
+@Composable
+private fun RowScope.StepFacts(row: ChatRow.Step) {
+    val muted = FamiliarTheme.palette.surface.foregroundMuted
+    val outcome = row.outcome?.let { outcomeName(it) }
+    // A figure at the end of the row does not say how the call ended, so the mark does.
+    val agent = row.agent?.let { tallyText(it) }.orEmpty()
+    val hasFigure = row.stat != null || agent.isNotEmpty() || (row.outcome == StepOutcome.Done && row.lines != null)
+    OutcomeMark(row.outcome, outcome.takeIf { hasFigure })
+    // The computer chooses the name: a long one must not push what the tool did off the row.
+    val name = row.name.ifEmpty { kindName(row.kind) }
+    FamiliarText(name, Modifier.weight(1f, fill = false), TextRole.Meta, muted, maxLines = 1)
+    FamiliarText(row.headline, Modifier.weight(HEADLINE_SHARE), TextRole.Code, maxLines = 1)
+    val stat = row.stat
+    val lines = row.lines
+    when {
+        stat != null -> DiffStatText(stat)
+
+        agent.isNotEmpty() -> FamiliarText(agent, role = TextRole.Meta, colour = muted, maxLines = 1)
+
+        hasFigure && lines != null ->
+            FamiliarText(
+                text = pluralStringResource(R.plurals.chat_result_lines, lines, lines),
+                role = TextRole.Meta,
+                colour = muted,
+                maxLines = 1,
+            )
+
+        outcome != null -> FamiliarText(outcome, role = TextRole.Meta, colour = muted, maxLines = 1)
     }
 }
 

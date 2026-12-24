@@ -31,7 +31,8 @@ internal fun toolRows(key: String, step: ToolStep, facts: CallFacts, open: Set<S
         expansion = expansion,
         lines = result?.let { lineCount(it.text) }?.takeIf { it > 0 },
         stat = if (isProven(step, outcome, result?.patch.orEmpty())) diffStat(change) else null,
-        agent = result?.agent.takeIf { isAgent },
+        agent = if (isAgent) facts.tallyOf(step) else null,
+        agentId = if (isAgent) facts.agents[step.id]?.facts?.id else null,
     )
     if (expansion != Expansion.Open) return listOf(row)
     val details = DetailRows(open)
