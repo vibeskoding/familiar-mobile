@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -19,8 +20,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.app.approvals.R
+import com.vibeskoding.familiar.app.presentation.approvals.CardProblem
 import com.vibeskoding.familiar.app.presentation.approvals.QuestionChoice
 import com.vibeskoding.familiar.app.presentation.approvals.answersOf
 import com.vibeskoding.familiar.core.approval.AgentQuestion
@@ -34,9 +37,6 @@ import com.vibeskoding.familiar.core.approval.cardLine
 import com.vibeskoding.familiar.core.approval.cardText
 import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.host.approval.AnswerError
-import com.vibeskoding.familiar.host.security.KeyError
-import com.vibeskoding.familiar.host.security.PersonCheckError
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.CheckRow
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -68,22 +68,29 @@ private fun rememberFieldOf(id: String): TextFieldState = key(id) { rememberText
 
 /** Rows of the rule list that show at once; the rest scrolls. */
 private const val RULE_ROWS = 6
+internal const val RULES_TAG: String = "approvals-rules"
 
-/** Every rule of the proposal, below the place where it would be kept. The first button is the way back. */
+/**
+ * Every rule of the proposal, below the place where it would be kept. The first button is the way back; the second one
+ * works only after the last rule was on the screen.
+ */
 @Composable
 internal fun AlwaysPage(proposal: RuleProposal, free: Boolean, actions: CardActions, onCancel: () -> Unit) {
     FamiliarText(stringResource(R.string.approvals_always_title))
     val lines = proposal.places.flatMap { place ->
         listOf(placeText(place.destination) to false) + place.rules.map { ruleText(it) to true }
     }
-    LazyColumn(Modifier.heightIn(max = RowTokens.oneLine.toComposeDp() * RULE_ROWS)) {
+    val list = rememberLazyListState()
+    var read by rememberSaveable(proposal.raw) { mutableStateOf(false) }
+    ReadToEnd(list, proposal) { read = true }
+    LazyColumn(Modifier.heightIn(max = RowTokens.oneLine.toComposeDp() * RULE_ROWS).testTag(RULES_TAG), list) {
         itemsIndexed(lines, key = { index, _ -> index }) { _, (text, isRule) ->
             if (isRule) FamiliarText(text, role = TextRole.Code) else Muted(text)
         }
     }
     ButtonPair(
         first = PairButton(stringResource(R.string.approvals_cancel), enabled = true, onCancel),
-        second = PairButton(stringResource(R.string.approvals_always_confirm), free) {
+        second = PairButton(stringResource(R.string.approvals_always_confirm), free && read) {
             actions.onAnswer(PersonAnswer.AlwaysAllow)
         },
         weight = ButtonWeight.Danger,
@@ -112,20 +119,24 @@ private val choicesSaver = listSaver<SnapshotStateList<QuestionChoice>, List<Str
     restore = { all -> all.map { QuestionChoice(it.drop(1).toSet(), it.first()) }.toMutableStateList() },
 )
 
+/** Whether the card takes an answer at all, and whether everything that would be signed was on the screen. */
+internal class FormState(val free: Boolean, val mayAnswer: Boolean)
+
 /** The questions with their options, and own words for each (US-036). */
 @Composable
-internal fun QuestionForm(id: String, questions: List<AgentQuestion>, free: Boolean, actions: CardActions) {
+internal fun QuestionForm(id: String, questions: List<AgentQuestion>, form: FormState, actions: CardActions) {
     val choices = rememberSaveable(id, saver = choicesSaver) { questions.map { QuestionChoice() }.toMutableStateList() }
     questions.forEachIndexed { index, question ->
         val choice = choices[index]
         Column(verticalArrangement = Arrangement.spacedBy(SpacingTokens.s1.toComposeDp())) {
+            question.header?.let { Muted(cardLine(it)) }
             FamiliarText(cardText(question.text).text)
             question.options.forEach { option ->
                 CheckRow(
                     texts = RowTexts(cardLine(option.label), option.description?.let { cardText(it).text }),
                     checked = option.label in choice.labels,
                     onChange = { choices[index] = choice.toggled(question, option.label) },
-                    enabled = free,
+                    enabled = form.free,
                 )
             }
             OwnAnswer(id + index) { choices[index] = choices[index].copy(own = it) }
@@ -133,8 +144,11 @@ internal fun QuestionForm(id: String, questions: List<AgentQuestion>, free: Bool
     }
     val answers = answersOf(questions, choices)
     ButtonPair(
-        first = PairButton(stringResource(R.string.approvals_skip), free) { actions.onAnswer(PersonAnswer.Deny) },
-        second = PairButton(stringResource(R.string.approvals_send_answer), free && answers != null) {
+        first = PairButton(stringResource(R.string.approvals_skip), form.free) { actions.onAnswer(PersonAnswer.Deny) },
+        second = PairButton(
+            label = stringResource(R.string.approvals_send_answer),
+            enabled = form.free && form.mayAnswer && answers != null,
+        ) {
             answers?.let { actions.onAnswer(PersonAnswer.Answers(it)) }
         },
     )
@@ -174,26 +188,14 @@ internal fun closedText(state: CardState): String? = when (state) {
 }
 
 /** Why an answer was not sent, and what to do now. */
-@Composable
-internal fun textOf(error: AnswerError): String = when (error) {
-    AnswerError.CardsOff -> stringResource(R.string.approvals_error_cards_off)
-
-    AnswerError.DoesNotFit -> stringResource(R.string.approvals_error_misfit)
-
-    AnswerError.NotOpen -> stringResource(R.string.approvals_error_not_open)
-
-    is AnswerError.Host -> stringResource(R.string.approvals_error_host)
-
-    is AnswerError.TooLong -> stringResource(R.string.approvals_error_too_long)
-
-    is AnswerError.Key -> when (val cause = error.cause) {
-        KeyError.Unusable -> stringResource(R.string.approvals_error_key)
-        is KeyError.NotConfirmed -> stringResource(personText(cause.cause))
-    }
-}
-
-internal fun personText(error: PersonCheckError): Int = when (error) {
-    PersonCheckError.Cancelled -> R.string.approvals_error_cancelled
-    PersonCheckError.LockedOut -> R.string.approvals_error_locked_out
-    PersonCheckError.NotSetUp -> R.string.approvals_error_not_set_up
+internal fun textOf(problem: CardProblem): Int = when (problem) {
+    CardProblem.AlreadyAnswered -> R.string.approvals_error_not_open
+    CardProblem.CardsOff -> R.string.approvals_error_cards_off
+    CardProblem.DoesNotFit -> R.string.approvals_error_misfit
+    CardProblem.KeyLost -> R.string.approvals_error_key
+    CardProblem.LockedOut -> R.string.approvals_error_locked_out
+    CardProblem.NoScreenLock -> R.string.approvals_error_not_set_up
+    CardProblem.NotConfirmed -> R.string.approvals_error_cancelled
+    CardProblem.NotSent -> R.string.approvals_error_host
+    CardProblem.TooLong -> R.string.approvals_error_too_long
 }

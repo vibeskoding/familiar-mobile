@@ -14,6 +14,7 @@ import com.vibeskoding.familiar.host.approval.InstallPlan
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.security.ApprovalKeys
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ public class HostHookPackages(
     private val keys: ApprovalKeys,
     private val sha256: Sha256,
     private val source: HookSource,
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : HookPackages {
     private val installer by lazy { HookInstaller(sha256, source.hook()) }
     private val verifier by lazy { HookVerifier(sha256, installer.bundleSha, source.newId) }
@@ -61,7 +63,7 @@ public class HostHookPackages(
             Outcome.Failure(HostError.Failed("no hook files of this phone"))
         } else {
             connections.link(computerId).flatMap { link ->
-                withContext(Dispatchers.Default) { verifier.verify(link, record) }
+                withContext(work) { verifier.verify(link, record) }
             }
         }
         seen.getOrNull()?.let { verified ->
@@ -127,7 +129,7 @@ public class HostHookPackages(
     ): Outcome<T, InstallError> = changing.withLock {
         keys.phoneSigner(source.name).flatMap { own ->
             connections.link(computerId).mapError(InstallError::Host).flatMap { link ->
-                withContext(Dispatchers.Default) { action(link, own) }
+                withContext(work) { action(link, own) }
             }
         }
     }

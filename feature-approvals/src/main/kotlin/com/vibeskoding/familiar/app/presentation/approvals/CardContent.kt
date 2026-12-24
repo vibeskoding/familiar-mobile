@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.presentation.approvals
 
 import com.vibeskoding.familiar.core.approval.AgentQuestion
 import com.vibeskoding.familiar.core.approval.ApprovalRequest
+import com.vibeskoding.familiar.core.approval.InputField
 import com.vibeskoding.familiar.core.approval.RequestContent
 import com.vibeskoding.familiar.core.approval.TextEdit
 import com.vibeskoding.familiar.core.approval.cardLine
@@ -21,29 +22,28 @@ private const val DESCRIPTION = "description"
 private const val TITLE_CHARS = 200
 
 /**
- * The complete input of [request] in pieces, in the order the agent wrote it. Every field is there, also those that a
- * special view shows, so nothing that would run is missing from the card. O(size of the input).
+ * What the reader of the card shows: the special view of an edit or a plan, and then every field that the view of the
+ * request does not show completely (see [RequestContent.completeFields]). Nothing that is signed is left out, so an
+ * unknown field of a new version of the computer's program is on the card, too. O(size of the input).
  */
-fun inputPieces(request: ApprovalRequest): List<InputPiece> = when (val content = request.content) {
-    is RequestContent.Edit -> content.edits.flatMap(::editPieces) + fieldPieces(request, shown = EDIT_FIELDS)
-
-    is RequestContent.Plan -> pieces(PieceKind.Text, content.markdown)
-
-    is RequestContent.NewContent, is RequestContent.Questions, is RequestContent.Tool ->
-        fieldPieces(request, shown = emptySet())
+fun inputPieces(request: ApprovalRequest): List<InputPiece> {
+    val content = request.content
+    val special = when (content) {
+        is RequestContent.Edit -> content.edits.flatMap(::editPieces)
+        is RequestContent.Plan -> pieces(PieceKind.Text, content.markdown)
+        is RequestContent.NewContent, is RequestContent.Questions, is RequestContent.Tool -> emptyList()
+    }
+    return special + request.fields.filterNot { it.name in content.completeFields }.flatMap(::fieldPieces)
 }
-
-private val EDIT_FIELDS = setOf("old_string", "new_string", "edits")
 
 private fun editPieces(edit: TextEdit): List<InputPiece> =
     listOf(InputPiece(PieceKind.BeforeName, "")) + pieces(PieceKind.Removed, edit.before) +
         InputPiece(PieceKind.AfterName, "") + pieces(PieceKind.Added, edit.after)
 
-private fun fieldPieces(request: ApprovalRequest, shown: Set<String>): List<InputPiece> =
-    request.fields.filterNot { it.name in shown }.flatMap { field ->
-        val kind = if (field.name == DESCRIPTION) PieceKind.DescriptionName else PieceKind.FieldName
-        listOf(InputPiece(kind, cardLine(field.name))) + pieces(PieceKind.Text, field.value)
-    }
+private fun fieldPieces(field: InputField): List<InputPiece> {
+    val kind = if (field.name == DESCRIPTION) PieceKind.DescriptionName else PieceKind.FieldName
+    return listOf(InputPiece(kind, cardLine(field.name))) + pieces(PieceKind.Text, field.value)
+}
 
 private fun pieces(kind: PieceKind, text: String): List<InputPiece> =
     textPieces(cardText(text).text).map { InputPiece(kind, it) }

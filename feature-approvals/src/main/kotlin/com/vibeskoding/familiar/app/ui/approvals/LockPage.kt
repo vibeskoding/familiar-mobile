@@ -13,8 +13,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.approvals.R
+import com.vibeskoding.familiar.app.presentation.approvals.CardProblem
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.host.security.PersonCheckError
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -24,7 +24,7 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 /** The page that stands in place of the whole app while it is locked (US-071). [problem] is why it did not open. */
 @Composable
 internal fun LockPage(
-    problem: PersonCheckError?,
+    problem: CardProblem?,
     onUnlock: () -> Unit,
     onTurnOff: () -> Unit,
     modifier: Modifier = Modifier,
@@ -45,7 +45,7 @@ internal fun LockPage(
             )
             FamiliarText(stringResource(bodyOf(problem)))
             FamiliarButton(stringResource(R.string.approvals_lock_unlock), onUnlock, weight = ButtonWeight.Primary)
-            if (problem == PersonCheckError.NotSetUp) {
+            if (problem == CardProblem.NoScreenLock) {
                 // Without a screen lock nobody could ever open the app, so the lock may be turned off here only.
                 FamiliarButton(
                     label = stringResource(R.string.approvals_lock_turn_off),
@@ -57,9 +57,15 @@ internal fun LockPage(
     }
 }
 
-private fun bodyOf(problem: PersonCheckError?): Int = when (problem) {
+private fun bodyOf(problem: CardProblem?): Int = when (problem) {
     null -> R.string.approvals_lock_body
-    PersonCheckError.Cancelled -> R.string.approvals_lock_failed
-    PersonCheckError.LockedOut -> R.string.approvals_lock_locked_out
-    PersonCheckError.NotSetUp -> R.string.approvals_lock_no_screen_lock
+
+    CardProblem.LockedOut -> R.string.approvals_lock_locked_out
+
+    CardProblem.NoScreenLock -> R.string.approvals_lock_no_screen_lock
+
+    // Only the check of the person can fail here; every other problem belongs to a card and never opens the app.
+    CardProblem.NotConfirmed, CardProblem.KeyLost, CardProblem.CardsOff, CardProblem.DoesNotFit,
+    CardProblem.TooLong, CardProblem.NotSent, CardProblem.AlreadyAnswered,
+    -> R.string.approvals_lock_failed
 }

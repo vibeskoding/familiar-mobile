@@ -20,12 +20,11 @@ import kotlin.test.assertTrue
 class LockModelTest {
     private val settings = InMemorySettings()
     private var answer: Outcome<Unit, PersonCheckError> = Outcome.Success(Unit)
-    private var time = 0L
     private val phoneState = InMemoryPhoneState()
     private val lock = started()
 
     /** The model of a new process on the same phone. */
-    private fun started(state: PhoneState = phoneState) = LockModel(settings, state, PersonCheck { answer }) { time }
+    private fun started(state: PhoneState = phoneState) = LockModel(settings, state, PersonCheck { answer }) { 0L }
 
     private suspend fun ui(): LockUi = lock.ui.first()
 
@@ -34,7 +33,7 @@ class LockModelTest {
         assertEquals(LockUi.Locked(null), ui())
         answer = Outcome.Failure(PersonCheckError.Cancelled)
         lock.unlock("why")
-        assertEquals(LockUi.Locked(PersonCheckError.Cancelled), ui())
+        assertEquals(LockUi.Locked(CardProblem.NotConfirmed), ui())
         answer = Outcome.Success(Unit)
         lock.unlock("why")
         assertEquals(LockUi.Open, ui())
@@ -92,11 +91,15 @@ class LockModelTest {
         lock.lockNow()
         lock.turnOff()
         assertEquals(LockUi.Locked(null), ui())
-        listOf(PersonCheckError.Cancelled, PersonCheckError.LockedOut).forEach { error ->
+        val problems = mapOf(
+            PersonCheckError.Cancelled to CardProblem.NotConfirmed,
+            PersonCheckError.LockedOut to CardProblem.LockedOut,
+        )
+        problems.forEach { (error, problem) ->
             answer = Outcome.Failure(error)
             lock.unlock("why")
             lock.turnOff()
-            assertEquals(LockUi.Locked(error), ui())
+            assertEquals(LockUi.Locked(problem), ui())
         }
         answer = Outcome.Failure(PersonCheckError.NotSetUp)
         lock.unlock("why")

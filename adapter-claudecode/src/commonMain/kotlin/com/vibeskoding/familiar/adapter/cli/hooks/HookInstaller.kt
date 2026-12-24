@@ -67,9 +67,10 @@ internal class HookInstaller(private val sha256: Sha256, private val bundle: Byt
         when (val read = link.files.text(place.settings)) {
             is Outcome.Success -> Outcome.Success(SettingsNow(read.value, sha256.hex(read.value)))
 
-            is Outcome.Failure -> when (val error = read.error) {
-                FileError.NotFound -> Outcome.Success(SettingsNow(null, null))
-                else -> Outcome.Failure(error.toInstallError())
+            is Outcome.Failure -> if (read.error == FileError.NotFound) {
+                Outcome.Success(SettingsNow(null, null))
+            } else {
+                Outcome.Failure(read.error.toInstallError())
             }
         }
 
@@ -150,7 +151,7 @@ internal class HookInstaller(private val sha256: Sha256, private val bundle: Byt
             } else {
                 val released = done(link, HookScripts.release(place))
                 val written = released.flatMap {
-                    cleaned?.let { writeSettings(link, place, settings, it).map { } } ?: released
+                    cleaned?.let { rest -> writeSettings(link, place, settings, rest).map { } } ?: released
                 }
                 written.flatMap { done(link, HookScripts.remove(place)) }
             }

@@ -16,6 +16,7 @@ import androidx.lifecycle.withResumed
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.presentation.approvals.CardUi
 import com.vibeskoding.familiar.app.presentation.approvals.DecisionModel
 import com.vibeskoding.familiar.app.presentation.approvals.HistoryModel
 import com.vibeskoding.familiar.app.presentation.approvals.LockModel
@@ -29,7 +30,6 @@ import com.vibeskoding.familiar.app.ui.approvals.SessionCards
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.cardLine
 import com.vibeskoding.familiar.core.session.SessionRef
-import com.vibeskoding.familiar.host.approval.ApprovalCard
 import com.vibeskoding.familiar.host.records.ApprovalLog
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -44,16 +44,17 @@ internal class ApprovalsFeature(private val decisions: () -> DecisionModel, priv
 
     @Composable
     override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
-        when (destination) {
-            is Destination.Decision -> DecisionPane(decisions(), destination.id, navigator, modifier)
-            else -> HistoryPane(remember { HistoryModel(log()) }, navigator, modifier)
+        if (destination is Destination.Decision) {
+            DecisionPane(decisions(), destination.id, navigator, modifier)
+        } else {
+            HistoryPane(remember { HistoryModel(log()) }, navigator, modifier)
         }
     }
 }
 
 /** Sends the answer in the scope of the place that shows the card, so the prompt ends when the card goes away. */
 @Composable
-private fun rememberAnswer(model: DecisionModel): (ApprovalCard, PersonAnswer) -> Unit {
+private fun rememberAnswer(model: DecisionModel): (CardUi, PersonAnswer) -> Unit {
     val scope = rememberCoroutineScope()
     val allow = stringResource(R.string.approvals_allow_once)
     val always = stringResource(R.string.approvals_always_confirm)
@@ -89,7 +90,7 @@ internal fun SessionDecisionsSlot(
 @Composable
 private fun DecisionPane(model: DecisionModel, id: String, navigator: Navigator, modifier: Modifier) {
     val shown by remember(model, id) { model.card(id) }.collectAsStateWithLifecycle(null)
-    val openTerminal = { shown?.let { navigator.open(Destination.Terminal(it.card.request.decision.session)) } ?: Unit }
+    val openTerminal = { shown?.let { navigator.open(Destination.Terminal(it.request.decision.session)) } ?: Unit }
     DecisionScreen(shown, rememberAnswer(model), openTerminal, navigator::back, modifier)
 }
 

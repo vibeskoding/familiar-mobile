@@ -27,6 +27,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.approvals.R
+import com.vibeskoding.familiar.app.presentation.approvals.CardProblem
+import com.vibeskoding.familiar.app.presentation.approvals.CardUi
 import com.vibeskoding.familiar.app.presentation.approvals.inputPieces
 import com.vibeskoding.familiar.app.presentation.approvals.shortTarget
 import com.vibeskoding.familiar.core.approval.ApprovalRequest
@@ -36,8 +38,6 @@ import com.vibeskoding.familiar.core.approval.RequestContent
 import com.vibeskoding.familiar.core.approval.cardLine
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.host.approval.AnswerError
-import com.vibeskoding.familiar.host.approval.ApprovalCard
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.EntryWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
@@ -58,14 +58,13 @@ internal class CardActions(val onAnswer: (PersonAnswer) -> Unit, val onOpenTermi
 internal enum class CardPage { Buttons, Reason, Always }
 
 /**
- * One request, complete and verbatim (US-034). It draws only what it is given: the state comes from the desk, and
- * [problem] is why the last answer was not sent. Every card has the same two buttons side by side (DEC-139); the only
+ * One request, complete and verbatim (US-034). It draws only what it is given: the state comes from the desk,
+ * with why the last answer was not sent. Every card has the same two buttons side by side (DEC-139); the only
  * colour is in the words of a problem. There is no swipe and no shortcut that answers.
  */
 @Composable
 internal fun RequestCard(
-    card: ApprovalCard,
-    problem: AnswerError?,
+    card: CardUi,
     actions: CardActions,
     modifier: Modifier = Modifier,
     now: () -> Long = SystemClock::uptimeMillis,
@@ -88,7 +87,7 @@ internal fun RequestCard(
             verticalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
         ) {
             CardBody(request, card.state, gated)
-            Notice(card.state, problem, press.dropped)
+            Notice(card.state, card.problem, press.dropped)
         }
     }
 }
@@ -103,12 +102,19 @@ private fun ColumnScope.CardBody(request: ApprovalRequest, state: CardState, act
     var read by rememberSaveable(id) { mutableStateOf(false) }
     val free = state == CardState.Pending || state == CardState.Failed
     val content = request.content
-    CardHead(request, menuOf(request, free, onPage = { page = it }))
+    CardHead(request, menuOf(request, free, read, onPage = { page = it }))
     val proposal = request.proposal
     when {
-        content is RequestContent.Questions -> QuestionForm(id, content.questions, free, actions)
+        content is RequestContent.Questions -> {
+            // What the form does not show, such as a part this version does not know, is read like an input.
+            val rest = remember(request) { inputPieces(request) }
+            if (rest.isNotEmpty()) InputReader(rest, onReadToEnd = { read = true })
+            QuestionForm(id, content.questions, FormState(free, mayAnswer = read || rest.isEmpty()), actions)
+        }
 
-        page == CardPage.Always && proposal != null -> AlwaysPage(proposal, free, actions) { page = CardPage.Buttons }
+        // A rule is confirmed only for a request whose whole input was read, like allowing it once.
+        page == CardPage.Always && proposal != null && read ->
+            AlwaysPage(proposal, free, actions) { page = CardPage.Buttons }
 
         else -> {
             InputReader(remember(request) { inputPieces(request) }, onReadToEnd = { read = true })
@@ -124,7 +130,12 @@ private fun ColumnScope.CardBody(request: ApprovalRequest, state: CardState, act
 
 /** What stands under ⋯. "Always allow" is there only when the computer itself proposed rules for this request. */
 @Composable
-private fun menuOf(request: ApprovalRequest, free: Boolean, onPage: (CardPage) -> Unit): List<MenuEntry> {
+private fun menuOf(
+    request: ApprovalRequest,
+    free: Boolean,
+    read: Boolean,
+    onPage: (CardPage) -> Unit,
+): List<MenuEntry> {
     val isPlan = request.content is RequestContent.Plan
     val reason = if (isPlan) R.string.approvals_plan_feedback else R.string.approvals_deny_reason
     val deny = MenuEntry(UiAction.Deny, stringResource(reason), { onPage(CardPage.Reason) }, enabled = free)
@@ -133,7 +144,7 @@ private fun menuOf(request: ApprovalRequest, free: Boolean, onPage: (CardPage) -
         label = stringResource(R.string.approvals_always),
         onClick = { onPage(CardPage.Always) },
         weight = EntryWeight.Danger,
-        enabled = free,
+        enabled = free && read,
     )
     return when {
         request.content is RequestContent.Questions -> emptyList()
@@ -218,11 +229,11 @@ internal fun Muted(text: String, modifier: Modifier = Modifier) {
 
 /** One line that says what happened, also to a screen reader. */
 @Composable
-private fun Notice(state: CardState, problem: AnswerError?, dropped: Boolean) {
+private fun Notice(state: CardState, problem: CardProblem?, dropped: Boolean) {
     val text = when {
         state is CardState.Sending -> stringResource(R.string.approvals_sending)
         dropped -> stringResource(R.string.approvals_too_quick)
-        problem != null -> textOf(problem)
+        problem != null -> stringResource(textOf(problem))
         else -> closedText(state)
     } ?: return
     val palette = FamiliarTheme.palette

@@ -74,12 +74,13 @@ class RequestReaderTest {
     @Test
     fun showsEditsAndNewFiles() {
         val edit = request(requestText("Edit", """{"file_path":"/a.kt","old_string":"x","new_string":"y"}"""))
-        assertEquals(RequestContent.Edit("/a.kt", listOf(TextEdit("x", "y"))), edit.content)
+        val shown = setOf("old_string", "new_string")
+        assertEquals(RequestContent.Edit("/a.kt", listOf(TextEdit("x", "y")), shown), edit.content)
         val edits = """[{"old_string":"1","new_string":""},{"old_string":"2","new_string":"3"}]"""
         val several = request(requestText("MultiEdit", """{"file_path":"/a","edits":$edits}"""))
         assertEquals(2, assertIs<RequestContent.Edit>(several.content).edits.size)
         val file = request(requestText("Write", """{"file_path":"/n","content":""}"""))
-        assertEquals(RequestContent.NewContent("/n", ""), file.content)
+        assertEquals(RequestContent.NewContent("/n"), file.content)
         val odd = request(requestText("Edit", """{"file_path":"/a.kt","old_string":1}"""))
         assertEquals(RequestContent.Tool("/a.kt"), odd.content)
     }
@@ -105,7 +106,7 @@ class RequestReaderTest {
     @Test
     fun aPlanIsReviewedAndNeverHasAProposal() {
         val plan = request(requestText(PLAN_TOOL, """{"plan":"# P"}""", ""","permission_suggestions":$NPM_RULE"""))
-        assertEquals(RequestContent.Plan("# P"), plan.content)
+        assertEquals(RequestContent.Plan("# P", setOf("plan")), plan.content)
         assertEquals(DecisionKind.PlanReview, plan.decision.kind)
         assertNull(plan.proposal)
         assertNull(read(requestText(PLAN_TOOL, "{}")))

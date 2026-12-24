@@ -22,6 +22,7 @@ import com.vibeskoding.familiar.host.approval.DecisionCards
 import com.vibeskoding.familiar.host.approval.HookPackages
 import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -32,10 +33,10 @@ import java.util.UUID
  * Package P3 of docs/build/parallel-plan.md. It must not read a port of [services] while it is built, so every part
  * that needs one is made on first use.
  */
-class ApprovalsWiring(val services: AppServices) {
+class ApprovalsWiring(val services: AppServices, private val io: CoroutineDispatcher = Dispatchers.IO) {
     private val context get() = services.platform.context
     private val prompt by lazy { PersonPrompt(context, context.getString(R.string.approvals_prompt_title)) }
-    private val keys by lazy { KeystoreApprovalKeys(prompt, Dispatchers.IO) }
+    private val keys by lazy { KeystoreApprovalKeys(prompt, io) }
     private val records by lazy { HookRecords(services.platform.phoneState) }
 
     private val hooks by lazy {

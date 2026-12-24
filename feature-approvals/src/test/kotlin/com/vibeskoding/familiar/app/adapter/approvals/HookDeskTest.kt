@@ -17,6 +17,7 @@ import com.vibeskoding.familiar.host.security.AnswerKey
 import com.vibeskoding.familiar.host.security.KeyError
 import com.vibeskoding.familiar.host.security.PersonCheckError
 import com.vibeskoding.familiar.host.time.WallClock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -35,6 +36,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
+private typealias TestBody = suspend CoroutineScope.() -> Unit
+
 /** A request from the real hook to the card and back (TE-53), with the hook started as the settings file says. */
 class HookDeskTest {
     private val computer = ShellComputer(SETTINGS)
@@ -49,13 +52,13 @@ class HookDeskTest {
     @AfterTest
     fun close() = computer.delete()
 
-    /** Installs, watches while [body] runs, and proves that nothing is left running after it. */
-    private fun watched(body: suspend CoroutineScope.() -> Unit) = runBlocking {
+    /** Installs, watches while [test] runs, and proves that nothing is left running after it. */
+    private fun watched(io: CoroutineDispatcher = Dispatchers.IO, test: TestBody) = runBlocking {
         val plan = assertNotNull(phone.packages.plan(ID).getOrNull())
         assertEquals(null, phone.packages.install(plan, emptySet()).errorOrNull())
         phone.connections.current.value = mapOf(ID to ConnectionState.Online(0))
-        val watch = launch(Dispatchers.Default) { desk.run() }
-        withTimeout(LIMIT) { body() }
+        val watch = launch(io) { desk.run() }
+        withTimeout(LIMIT) { test() }
         watch.cancelAndJoin()
         assertEquals(0, computer.running())
     }
@@ -77,8 +80,8 @@ class HookDeskTest {
         .first { all -> all.any { state(it.state) } }
         .first { state(it.state) }
 
-    private suspend fun output(process: Process): String =
-        runInterruptible(Dispatchers.IO) { process.inputStream.readAllBytes().decodeToString() }
+    private suspend fun output(process: Process, work: CoroutineDispatcher = Dispatchers.IO): String =
+        runInterruptible(work) { process.inputStream.readAllBytes().decodeToString() }
 
     @Test
     fun allowsWhatThePersonSaw() = watched {

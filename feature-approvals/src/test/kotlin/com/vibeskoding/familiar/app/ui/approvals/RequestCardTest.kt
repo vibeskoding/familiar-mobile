@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -22,15 +23,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.adapter.cli.hooks.RequestReader
 import com.vibeskoding.familiar.adapter.cli.hooks.RequestTicket
 import com.vibeskoding.familiar.app.adapter.approvals.JvmSha256
+import com.vibeskoding.familiar.app.presentation.approvals.CardProblem
+import com.vibeskoding.familiar.app.presentation.approvals.CardUi
 import com.vibeskoding.familiar.app.presentation.approvals.inputPieces
 import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.core.approval.CardState
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.TapGuard
-import com.vibeskoding.familiar.host.approval.AnswerError
-import com.vibeskoding.familiar.host.approval.ApprovalCard
-import com.vibeskoding.familiar.host.security.KeyError
-import com.vibeskoding.familiar.host.security.PersonCheckError
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Before
 import org.junit.Rule
@@ -67,7 +66,7 @@ open class RequestCardTest {
         compose.setContent {
             FamiliarTheme {
                 val actions = CardActions(onAnswer = { answers += it }, onOpenTerminal = {})
-                RequestCard(ApprovalCard(request, state), problem, actions, now = { compose.mainClock.currentTime })
+                RequestCard(CardUi(request, state, problem), actions, now = { compose.mainClock.currentTime })
             }
         }
         settle()
@@ -80,7 +79,7 @@ open class RequestCardTest {
     }
 
     private var pieces = 0
-    private var problem by mutableStateOf<AnswerError?>(null)
+    private var problem by mutableStateOf<CardProblem?>(null)
 
     private fun tap(text: String) {
         compose.onNodeWithText(text).performClick()
@@ -151,6 +150,36 @@ open class RequestCardTest {
     }
 
     @Test
+    fun alwaysAllowWaitsUntilTheInputWasRead() {
+        val lines = "\\n".repeat(400)
+        card(input = """{"command":"echo safe${lines}rm -rf ~"}""", extra = ""","permission_suggestions":$RULE""")
+        menu("Always allow…")
+        compose.onNodeWithText("Bash(npm test:*)").assertDoesNotExist()
+        compose.onNodeWithText("Always allow").assertDoesNotExist()
+        assertEquals(emptyList(), answers)
+    }
+
+    @Test
+    fun aLongListOfRulesIsConfirmedOnlyAfterItsLastRuleWasOnTheScreen() {
+        val rules = (1..50).joinToString(",") { """{"toolName":"Tool$it"}""" }
+        val proposal = """[{"type":"addRules","rules":[$rules],"behavior":"allow","destination":"session"}]"""
+        card(extra = ""","permission_suggestions":$proposal""")
+        menu("Always allow…")
+        compose.onNodeWithText("Always allow").assertIsNotEnabled()
+        // One line for the place, then the rules.
+        compose.onNodeWithTag(RULES_TAG).performScrollToIndex(50)
+        settle()
+        compose.onNodeWithText("Always allow").assertIsEnabled()
+    }
+
+    @Test
+    fun aQuestionWithAnUnknownPartShowsIt() {
+        val questions = """[{"question":"Which?","options":[{"label":"Red","preview":"SECRET PART"}]}]"""
+        card("AskUserQuestion", """{"questions":$questions}""")
+        compose.onNodeWithText("SECRET PART", substring = true).assertExists()
+    }
+
+    @Test
     fun withoutAProposalThereIsNoAlwaysAllow() {
         card()
         compose.onNodeWithContentDescription("More actions").performClick()
@@ -206,9 +235,9 @@ open class RequestCardTest {
     fun everyProblemSaysWhatToDo() {
         card()
         val texts = mapOf(
-            AnswerError.Key(KeyError.NotConfirmed(PersonCheckError.Cancelled)) to "Not confirmed. Nothing was sent.",
-            AnswerError.NotOpen to "This request is already answered.",
-            AnswerError.TooLong(9) to "Not sent: the answer is too long for the computer. Shorten it.",
+            CardProblem.NotConfirmed to "Not confirmed. Nothing was sent.",
+            CardProblem.AlreadyAnswered to "This request is already answered.",
+            CardProblem.TooLong to "Not sent: the answer is too long for the computer. Shorten it.",
         )
         texts.forEach { (error, text) ->
             problem = error

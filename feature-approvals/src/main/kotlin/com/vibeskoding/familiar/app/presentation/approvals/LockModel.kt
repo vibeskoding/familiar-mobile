@@ -11,7 +11,6 @@ import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
 import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
-import com.vibeskoding.familiar.host.security.PersonCheckError
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +30,7 @@ sealed interface LockUi {
 
     data object Open : LockUi
 
-    data class Locked(val problem: PersonCheckError?) : LockUi
+    data class Locked(val problem: CardProblem?) : LockUi
 }
 
 /**
@@ -48,7 +47,7 @@ class LockModel(
     private val now: () -> Long,
 ) : AppLocker {
     private val machine = StateMachine<LockState, LockEvent>(LockState.Locked(), LockTransition)
-    private val problem = MutableStateFlow<PersonCheckError?>(null)
+    private val problem = MutableStateFlow<CardProblem?>(null)
     private val storing = Mutex()
     private var isRestored = false
 
@@ -58,7 +57,7 @@ class LockModel(
         emitAll(combine(settings.observe(Settings.appLock), machine.state, problem, ::uiOf))
     }.distinctUntilChanged()
 
-    private fun uiOf(wanted: Boolean, state: LockState, problem: PersonCheckError?): LockUi = when (state) {
+    private fun uiOf(wanted: Boolean, state: LockState, problem: CardProblem?): LockUi = when (state) {
         is LockState.Open -> LockUi.Open
         is LockState.Locked -> if (wanted || state.asked) LockUi.Locked(problem) else LockUi.Open
     }
@@ -100,7 +99,7 @@ class LockModel(
     /** Asks the system to confirm the person; [reason] is shown by its prompt. */
     suspend fun unlock(reason: String) {
         when (val answer = person.confirm(reason)) {
-            is Outcome.Failure -> problem.value = answer.error
+            is Outcome.Failure -> problem.value = problemOf(answer.error)
 
             is Outcome.Success -> {
                 problem.value = null
@@ -111,7 +110,7 @@ class LockModel(
 
     /** Turns the lock off, only when the phone itself has no screen lock that could ever open the app. */
     suspend fun turnOff() {
-        if (problem.value == PersonCheckError.NotSetUp) {
+        if (problem.value == CardProblem.NoScreenLock) {
             settings.set(Settings.appLock, false)
             open()
         }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -58,10 +59,7 @@ internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modi
     val label = stringResource(R.string.approvals_input)
     val whole = stringResource(R.string.approvals_read_all)
     var announced by remember { mutableStateOf(false) }
-    LaunchedEffect(pieces) {
-        snapshotFlow { list.showsTheEnd() }.filter { it }.first()
-        onReadToEnd()
-    }
+    ReadToEnd(list, pieces, onReadToEnd)
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
@@ -88,6 +86,16 @@ internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modi
     if (tall || list.canScrollForward) {
         val text = if (tall) R.string.approvals_show_less else R.string.approvals_show_more
         FamiliarButton(stringResource(text), onClick = { tall = !tall })
+    }
+}
+
+/** Calls [onEnd] once when the last item of [list] was on the screen. Before [list] is measured nothing counts. */
+@Composable
+internal fun ReadToEnd(list: LazyListState, content: Any, onEnd: () -> Unit) {
+    val reached by rememberUpdatedState(onEnd)
+    LaunchedEffect(list, content) {
+        snapshotFlow { list.showsTheEnd() }.filter { it }.first()
+        reached()
     }
 }
 

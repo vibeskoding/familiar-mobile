@@ -13,6 +13,7 @@ import com.vibeskoding.familiar.host.files.Saved
 import com.vibeskoding.familiar.host.terminal.TerminalChannel
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.transport.ScriptOutput
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -40,7 +41,7 @@ import kotlin.time.Duration
  * A computer in a scratch folder below `build/`: the scripts of the app run in the real `/bin/sh` with a home of their
  * own and an otherwise empty environment, so no file outside the scratch folder is read or written.
  */
-internal class ShellComputer(settings: String?) : HostLink {
+internal class ShellComputer(settings: String?, private val io: CoroutineDispatcher = Dispatchers.IO) : HostLink {
     val root: Path =
         Files.createTempDirectory(Path.of("build").absolute().createDirectories(), "computer-").toRealPath()
     val userHome: Path = folder("home")
@@ -103,7 +104,7 @@ internal class ShellComputer(settings: String?) : HostLink {
         } finally {
             process.destroyForcibly().waitFor()
         }
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(io)
 
     /** Starts the hook the way the settings file says and gives it [stdin]. */
     fun ask(arguments: List<String>, stdin: String): Process {
