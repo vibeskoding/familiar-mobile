@@ -38,6 +38,13 @@ sealed interface GroupNow {
     data class Waiting(val calls: Int) : GroupNow
 }
 
+/** Whether [this] goes on with what [above] shows, so that no gap may stand between them. */
+internal fun ChatRow.continues(above: ChatRow?): Boolean =
+    (this is ChatRow.Reply && (block as? MarkdownBlock.CodePart)?.isFirst == false) ||
+        (this is ChatRow.Diff && above is ChatRow.Diff) ||
+        (this is ChatRow.Detail && heading == DetailHeading.None && above is ChatRow.Detail) ||
+        (this is ChatRow.Output && heading == DetailHeading.None && above is ChatRow.Output)
+
 /**
  * One row of the conversation list. A long text is several rows, so the list lays out only what is on the screen. The
  * [key] never changes while the conversation grows at either end.
@@ -117,7 +124,7 @@ sealed interface ChatRow {
     /** What a result holds beside its text. */
     data class ResultNote(override val key: String, val pictures: Int, val omittedBytes: Long?) : ChatRow
 
-    /** A piece of what a failed turn said. */
+    /** What a failed turn said, untrusted and as written. */
     data class Failure(override val key: String, val text: String) : ChatRow
 
     /** Stands for [messages] messages a rewind took out of the conversation; open, they follow until its end mark. */

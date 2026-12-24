@@ -33,6 +33,7 @@ public fun plainText(block: MarkdownBlock): String = when (block) {
     is MarkdownBlock.Paragraph -> block.line.text
     is MarkdownBlock.Heading -> block.line.text
     is MarkdownBlock.Code -> visibleText(block.text).text
+    is MarkdownBlock.CodePart -> visibleText(block.text).text
     is MarkdownBlock.Quote -> plainText(block.blocks)
     is MarkdownBlock.Items -> block.items.joinToString("\n") { plainText(it.blocks) }
     is MarkdownBlock.Table -> block.lines().joinToString("\n") { row -> row.joinToString(" ") { it.text } }

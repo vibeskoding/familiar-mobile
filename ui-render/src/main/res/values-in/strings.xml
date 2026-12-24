@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="render_copy_code">Salin kode</string>
+    <string name="render_copied">Tersalin</string>
     <string name="render_copy_table">Salin tabel</string>
     <string name="render_copy_markdown">Salin sebagai Markdown</string>
     <string name="render_copy_tsv">Salin sebagai TSV</string>
@@ -13,9 +14,6 @@
     <string name="render_table_size">%1$s, %2$s</string>
     <string name="render_table_name">Tabel, %1$s</string>
     <plurals name="render_all_rows">
-        <item quantity="other">Tampilkan semua %1$d baris</item>
-    </plurals>
-    <plurals name="render_all_lines">
         <item quantity="other">Tampilkan semua %1$d baris</item>
     </plurals>
     <string name="render_task_done">Selesai</string>

@@ -108,7 +108,9 @@ private fun spanStyle(style: InlineStyle, palette: Palette): SpanStyle = when (s
 
     InlineStyle.Strike -> SpanStyle(textDecoration = TextDecoration.LineThrough)
 
+    // Code is never bold, also not in bold text or a heading: it would look larger than the words around it.
     InlineStyle.Code -> SpanStyle(
+        fontWeight = FontWeight.Normal,
         fontFamily = FontFamily.Monospace,
         fontSize = CODE_SCALE.em,
         background = palette.surface.surfaceVariant.toColor(),
@@ -119,6 +121,7 @@ private fun spanStyle(style: InlineStyle, palette: Palette): SpanStyle = when (s
     // The size is relative to the text around it, so code in code would be smaller still.
     is InlineStyle.Path -> SpanStyle(
         color = palette.code.string.toColor(),
+        fontWeight = FontWeight.Normal,
         fontFamily = FontFamily.Monospace,
         fontSize = if (style.isInCode) TextUnit.Unspecified else CODE_SCALE.em,
     )

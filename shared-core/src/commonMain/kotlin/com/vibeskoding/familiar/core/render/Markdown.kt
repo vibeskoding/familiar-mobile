@@ -44,6 +44,10 @@ public sealed interface MarkdownBlock {
     /** Code exactly as written; [language] is the first word after the fence. */
     public data class Code(val language: String?, val text: String) : MarkdownBlock
 
+    /** The piece [text] of the code [whole], for a list that draws only what is on the screen ([codeParts]). */
+    public data class CodePart(val whole: Code, val text: String, val isFirst: Boolean, val isLast: Boolean) :
+        MarkdownBlock
+
     public data class Quote(val blocks: List<MarkdownBlock>) : MarkdownBlock
 
     public data class Items(val items: List<MarkdownItem>) : MarkdownBlock

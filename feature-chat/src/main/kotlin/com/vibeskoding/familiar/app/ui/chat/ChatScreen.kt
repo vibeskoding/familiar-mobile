@@ -23,8 +23,11 @@ import com.vibeskoding.familiar.core.design.CapTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.ui.system.component.AppBar
-import com.vibeskoding.familiar.ui.system.component.FamiliarButton
+import com.vibeskoding.familiar.ui.system.component.Banner
+import com.vibeskoding.familiar.ui.system.component.BannerSlot
+import com.vibeskoding.familiar.ui.system.component.BannerTone
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.ui.system.component.NoticeAction
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -59,9 +62,9 @@ fun ChatScreen(
 ) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         AppBar(title ?: stringResource(R.string.chat_untitled), onBack = actions.onBack)
-        (state as? ChatState.Content)?.problem?.let {
-            Notice(stringResource(textOf(it)), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        }
+        val problem = (state as? ChatState.Content)?.problem?.let { stringResource(textOf(it)) }
+        val retry = NoticeAction(stringResource(R.string.chat_retry), actions.onRetry)
+        BannerSlot(listOfNotNull(problem?.let { Banner(BannerTone.Warning, it, retry) }))
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
             when (state) {
                 ChatState.Loading -> Notice(stringResource(R.string.chat_loading))
@@ -92,8 +95,12 @@ private fun Empty(outgoing: @Composable () -> Unit) {
 @Composable
 private fun Problem(problem: ChatProblem, onRetry: () -> Unit) {
     Page {
-        FamiliarText(stringResource(textOf(problem)), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        FamiliarButton(stringResource(R.string.chat_retry), onRetry)
+        NoticeLine(
+            text = stringResource(textOf(problem)),
+            tone = NoticeTone.Error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            action = NoticeAction(stringResource(R.string.chat_retry), onRetry),
+        )
     }
 }
 

@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.presentation.chat
 
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownParser
+import com.vibeskoding.familiar.core.render.codeParts
 import com.vibeskoding.familiar.core.render.richPieces
 import com.vibeskoding.familiar.core.render.terminalText
 import com.vibeskoding.familiar.core.render.textPieces
@@ -138,7 +139,7 @@ private class LineRows(
 
             is TranscriptItem.Reply -> rows += markdown.replyRows(key, item.text)
 
-            is TranscriptItem.Failure -> addPieces(key, item.text) { at, text -> ChatRow.Failure(at, text) }
+            is TranscriptItem.Failure -> rows += ChatRow.Failure(key, item.text)
 
             // Its steps are its rows.
             is TranscriptItem.ToolCall -> Unit
@@ -197,8 +198,15 @@ internal fun MarkdownParser.replyRows(key: String, text: String): List<ChatRow.R
     parse(text).ifEmpty { listOf(MarkdownBlock.Source(text)) }.flatMap(::rowsOf)
         .mapIndexed { index, block -> ChatRow.Reply(partKey(key, index), block) }
 
-private fun rowsOf(block: MarkdownBlock): List<MarkdownBlock> =
-    if (block is MarkdownBlock.Paragraph) richPieces(block.line).map(MarkdownBlock::Paragraph) else listOf(block)
+private fun rowsOf(block: MarkdownBlock): List<MarkdownBlock> = when (block) {
+    is MarkdownBlock.Paragraph -> richPieces(block.line).map(MarkdownBlock::Paragraph)
+
+    is MarkdownBlock.Code -> codeParts(block)
+
+    is MarkdownBlock.CodePart, is MarkdownBlock.Heading, is MarkdownBlock.Items, is MarkdownBlock.Quote,
+    is MarkdownBlock.Rule, is MarkdownBlock.Source, is MarkdownBlock.Table,
+    -> listOf(block)
+}
 
 private fun noticeKind(variant: NoticeVariant): StepKind = when (variant) {
     NoticeVariant.Task -> StepKind.Task

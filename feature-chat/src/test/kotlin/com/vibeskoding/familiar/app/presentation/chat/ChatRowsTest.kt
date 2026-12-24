@@ -227,4 +227,17 @@ class ChatRowsTest {
         val all = outputOf(13, setOf("7/tool0", "7/tool0/out/all"))
         assertEquals(13, assertIs<ChatRow.Output>(all.single()).output.text.lines().size)
     }
+
+    @Test
+    fun onlyThePiecesOfOneTextJoin() {
+        val code = MarkdownBlock.Code(null, "a")
+        fun part(isFirst: Boolean) = ChatRow.Reply("1", MarkdownBlock.CodePart(code, "a", isFirst, isLast = false))
+        fun detail(heading: DetailHeading) = ChatRow.Detail("1", heading, "", "a")
+        val step = ChatRow.Point("0", PointKind.Interrupted)
+        assertEquals(listOf(false, true), listOf(part(true), part(false)).map { it.continues(part(true)) })
+        assertEquals(true, detail(DetailHeading.None).continues(detail(DetailHeading.Field)))
+        assertEquals(false, detail(DetailHeading.Field).continues(detail(DetailHeading.None)))
+        assertEquals(false, detail(DetailHeading.None).continues(step))
+        assertEquals(false, step.continues(null))
+    }
 }

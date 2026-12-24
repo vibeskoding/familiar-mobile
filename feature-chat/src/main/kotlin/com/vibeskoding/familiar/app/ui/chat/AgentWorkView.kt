@@ -2,13 +2,13 @@ package com.vibeskoding.familiar.app.ui.chat
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,29 +82,34 @@ private fun Work(work: AgentWork.Content, actions: AgentsActions, modifier: Modi
     LazyColumn(
         modifier.fillMaxWidth(),
         contentPadding = PaddingValues(SpacingTokens.padding.toComposeDp()),
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.gapBlock.toComposeDp()),
     ) {
-        work.problem?.let { item("problem") { Notice(stringResource(textOf(it))) } }
+        work.problem?.let { part("problem") { NoticeLine(stringResource(textOf(it)), NoticeTone.Error) } }
         section("report", R.string.chat_agent_report)
         when (val report = work.report) {
-            AgentReport.Pending -> item("pending") { Notice(stringResource(R.string.chat_agent_report_pending)) }
-            AgentReport.None -> item("none") { Notice(stringResource(R.string.chat_agent_report_none)) }
+            AgentReport.Pending -> part("pending") { Notice(stringResource(R.string.chat_agent_report_pending)) }
+            AgentReport.None -> part("none") { Notice(stringResource(R.string.chat_agent_report_none)) }
             is AgentReport.Written -> rows("report", report.rows, chat)
         }
         if (work.prompt.isNotEmpty()) section("prompt", R.string.chat_agent_prompt)
         rows("prompt", work.prompt, chat)
-        item("calls") { CallsHead(work, actions.onShowAllCalls) }
+        part("calls") { CallsHead(work, actions.onShowAllCalls) }
         rows("call", work.calls, chat)
     }
 }
 
-private fun LazyListScope.section(key: String, @StringRes title: Int) = item("$key title") {
+private fun LazyListScope.section(key: String, @StringRes title: Int) = part("$key title") {
     FamiliarText(stringResource(title), Modifier.semantics { heading() }, TextRole.Row)
 }
 
 /** The same line can be the prompt and a call's, so [part] keeps their keys apart. */
-private fun LazyListScope.rows(part: String, rows: List<ChatRow>, actions: RowActions) =
-    items(rows, key = { "$part ${it.key}" }, contentType = { it::class }) { ChatRowView(it, null, actions) }
+private fun LazyListScope.rows(part: String, rows: List<ChatRow>, actions: RowActions) = items(
+    count = rows.size,
+    key = { "$part ${rows[it].key}" },
+    contentType = { rows[it]::class },
+) { ChatRowBelow(rows.getOrNull(it - 1), rows[it], contextWindow = null, actions) }
+
+private fun LazyListScope.part(key: String, content: @Composable () -> Unit) =
+    item(key) { Box(Modifier.gapAbove()) { content() } }
 
 @Composable
 private fun CallsHead(work: AgentWork.Content, onShowAll: () -> Unit) {

@@ -36,6 +36,7 @@ import com.vibeskoding.familiar.core.transcript.AgentCount
 import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.ui.system.component.ContentSheet
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
+import com.vibeskoding.familiar.ui.system.component.NoticeAction
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 /** What a person can do in the agents panel. */
@@ -140,6 +141,10 @@ internal fun PanelNotice(text: String) = Notice(
 
 @Composable
 internal fun PanelProblem(text: String, onRetry: () -> Unit) {
-    PanelNotice(text)
-    FamiliarButton(stringResource(R.string.chat_retry), onRetry, Modifier.padding(SpacingTokens.padding.toComposeDp()))
+    NoticeLine(
+        text = text,
+        tone = NoticeTone.Error,
+        modifier = Modifier.padding(SpacingTokens.padding.toComposeDp()),
+        action = NoticeAction(stringResource(R.string.chat_retry), onRetry),
+    )
 }

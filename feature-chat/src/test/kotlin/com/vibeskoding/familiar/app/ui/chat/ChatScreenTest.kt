@@ -12,8 +12,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -33,6 +35,7 @@ import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.app.presentation.chat.StepKind
 import com.vibeskoding.familiar.app.presentation.chat.StepOutcome
 import com.vibeskoding.familiar.app.presentation.chat.Working
+import com.vibeskoding.familiar.app.presentation.chat.replyRows
 import com.vibeskoding.familiar.core.render.DiffHunk
 import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
@@ -414,5 +417,46 @@ open class ChatScreenTest {
         show(content(agent))
         compose.onNodeWithText("1 tool call \u00b7 1m 1s \u00b7 2.0k tokens").assertIsDisplayed()
         compose.onNodeWithContentDescription("Done").assertIsDisplayed()
+    }
+
+    @Test
+    fun codeWrapsInOneBoxAndCopyingItIsConfirmed() {
+        compose.mainClock.autoAdvance = false
+        val code = List(20) { "line $it" }.joinToString("\n")
+        show(ChatState.Content(NativeMarkdown.replyRows("1", "```kotlin\n$code\n```"), Older.None))
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("kotlin").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Copy code").performClick()
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithContentDescription("Copied").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithContentDescription("Copy code").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLongErrorIsOneLineThatOpens() {
+        val text = "The request failed. ".repeat(80).trim()
+        show(ChatState.Content(listOf(ChatRow.Failure("1", text)), Older.None))
+        compose.onNodeWithContentDescription("Error").assertIsDisplayed()
+        val line = compose.onNode(hasText(text) and hasStateDescription("Closed"))
+        line.assertIsDisplayed().performClick()
+        compose.onNode(hasText(text) and hasStateDescription("Open")).assertIsDisplayed().performClick()
+        compose.onNode(hasText(text) and hasStateDescription("Closed")).assertIsDisplayed()
+    }
+
+    @Test
+    fun anErrorThatFitsHasNothingToOpen() {
+        show(ChatState.Content(listOf(ChatRow.Failure("1", "No"), ChatRow.Failure("2", "Two\nlines")), Older.None))
+        compose.onNodeWithText("No").assert(hasClickAction().not())
+        compose.onNodeWithText("Two").performClick()
+        compose.onNodeWithText("Two\nlines").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLostConnectionIsABannerWithAWayBack() {
+        show(ChatState.Content(listOf(ChatRow.Failure("1", "No")), Older.None, ChatProblem.NotConnected))
+        compose.onNodeWithText("The computer is not connected.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("retry"), events)
     }
 }

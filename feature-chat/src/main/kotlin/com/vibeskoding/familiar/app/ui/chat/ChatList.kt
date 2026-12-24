@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.app.ui.chat
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,11 +22,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.app.chat.R
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.ChatState
 import com.vibeskoding.familiar.app.presentation.chat.Older
+import com.vibeskoding.familiar.app.presentation.chat.continues
 import com.vibeskoding.familiar.app.presentation.chat.linkTarget
 import com.vibeskoding.familiar.core.design.CapTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
@@ -70,19 +71,35 @@ private fun Rows(list: LazyListState, content: ChatState.Content, actions: ChatA
         state = list,
         contentPadding = PaddingValues(SpacingTokens.padding.toComposeDp()),
         reverseLayout = true,
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.gapBlock.toComposeDp(), Alignment.Top),
     ) {
-        item(END_KEY) { Column(Modifier.fillMaxWidth()) { end() } }
+        item(END_KEY) { Column(Modifier.fillMaxWidth().gapAbove()) { end() } }
         items(
             count = rows.size,
             key = { rows[rows.lastIndex - it].key },
             contentType = { rows[rows.lastIndex - it]::class },
         ) {
             val row = rows[rows.lastIndex - it]
-            ChatRowView(row, content.contextWindow, onRow)
+            ChatRowBelow(rows.getOrNull(rows.lastIndex - it - 1), row, content.contextWindow, onRow)
         }
         item(OLDER_KEY) { OlderRow(content.older, actions.onLoadOlder) }
     }
+}
+
+/** The gap that keeps a row from the one above it. A row that draws nothing takes no room at all. */
+@Composable
+internal fun Modifier.gapAbove(): Modifier {
+    val gap = SpacingTokens.gapBlock.toComposeDp()
+    return layout { measurable, limits ->
+        val placed = measurable.measure(limits)
+        val above = if (placed.height == 0) 0 else gap.roundToPx()
+        layout(placed.width, placed.height + above) { placed.placeRelative(0, above) }
+    }
+}
+
+/** [row] under [above], which it may go on with. */
+@Composable
+internal fun ChatRowBelow(above: ChatRow?, row: ChatRow, contextWindow: Long?, actions: RowActions) {
+    Box(if (row.continues(above)) Modifier else Modifier.gapAbove()) { ChatRowView(row, contextWindow, actions) }
 }
 
 /** A failed read waits for the person; every other page is asked for when the top comes near. */
@@ -122,7 +139,7 @@ private fun OlderRow(older: Older, onLoadOlder: () -> Unit) {
 internal class RowActions(val onToggle: (String) -> Unit, val onLink: (String) -> Unit, val onAgent: (AgentId) -> Unit)
 
 @Composable
-internal fun ChatRowView(row: ChatRow, contextWindow: Long?, actions: RowActions) {
+private fun ChatRowView(row: ChatRow, contextWindow: Long?, actions: RowActions) {
     when (row) {
         is ChatRow.Message -> MessageView(row)
         is ChatRow.Reply -> ReplyView(row, actions.onLink)

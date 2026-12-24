@@ -21,8 +21,6 @@ import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.render.visibleText
-import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.render.MarkdownBlockView
 import com.vibeskoding.familiar.ui.system.render.PlainText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -72,10 +70,8 @@ internal fun picturesText(count: Int): String = pluralStringResource(R.plurals.c
 internal fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
 
 @Composable
-internal fun FailureView(row: ChatRow.Failure) {
-    val text = row.text.ifEmpty { stringResource(R.string.chat_failure_empty) }
-    SelectionContainer { FamiliarText(visibleText(text).text, colour = FamiliarTheme.palette.accent.danger) }
-}
+internal fun FailureView(row: ChatRow.Failure) =
+    NoticeLine(row.text.ifBlank { stringResource(R.string.chat_failure_empty) }, NoticeTone.Error)
 
 @Composable
 internal fun PointView(row: ChatRow.Point) {
@@ -84,7 +80,7 @@ internal fun PointView(row: ChatRow.Point) {
         PointKind.Unsupported -> R.string.chat_point_unsupported
         PointKind.RewoundEnd -> R.string.chat_point_rewound_end
     }
-    Notice(stringResource(text))
+    NoticeLine(stringResource(text), NoticeTone.Info)
 }
 
 @Composable
