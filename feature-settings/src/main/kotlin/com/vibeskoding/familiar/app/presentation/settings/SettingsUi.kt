@@ -17,8 +17,8 @@ sealed interface SettingsRow {
     /** The version and its update; a check needs [isCheckOn]. */
     data class Updates(val updates: UpdatesUi, val isCheckOn: Boolean) : SettingsRow
 
-    /** Clears what the phone keeps of [computer], or of every computer when it is null (US-082). */
-    data class Clear(val computer: Computer?) : SettingsRow
+    /** Clears what the phone keeps of [computer], or of every computer when it is null (US-082); [sizeBytes] is null when unknown. */
+    data class Clear(val computer: Computer?, val sizeBytes: Long?) : SettingsRow
 }
 
 /** One category with at least one row. */

@@ -61,6 +61,7 @@
     <string name="settings_clear_all">Clear cached data of all computers</string>
     <string name="settings_clear_one">Clear cached data of %1$s</string>
     <string name="settings_clear_help">Your computers, keys and settings stay.</string>
+    <string name="settings_clear_size">%1$s on this phone.</string>
     <string name="settings_clear_body">This removes the session lists and previews kept on this phone. They come back from the computer. Your computers, keys and settings stay.</string>
     <string name="settings_clear_confirm">Clear</string>
     <string name="settings_unlock_title">Turn off app lock?</string>
@@ -131,4 +132,7 @@
     <string name="settings_allow_confirm">Open the setting</string>
     <string name="settings_problems">Problem reports</string>
     <string name="settings_problems_help">Record problems on this phone as codes, so you can report them. Nothing leaves the phone unless you send it. Off deletes the record.</string>
+    <string name="settings_update_channel">App updates</string>
+    <string name="settings_update_notify_title">Update ready</string>
+    <string name="settings_update_notify_text">Familiar %1$s waits for your tap to install.</string>
 </resources>
