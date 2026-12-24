@@ -19,6 +19,7 @@ import com.vibeskoding.familiar.app.data.chat.ConversationActivity
 import com.vibeskoding.familiar.app.data.chat.LiveConversations
 import com.vibeskoding.familiar.app.data.chat.SessionAgents
 import com.vibeskoding.familiar.app.data.chat.live
+import com.vibeskoding.familiar.app.data.chat.liveReplies
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.ChatSlots
 import com.vibeskoding.familiar.app.feature.Destination
@@ -142,7 +143,10 @@ class ChatWiring(
         val within = remember(session, navigator, panel) { AgentsOverChat(navigator, session, panel::openList) }
         val counts = remember(session) { services.prompts.outgoing(session).sentCounts() }
         val sent = counts.collectAsStateWithLifecycle(0)
-        val parts = remember(session, within, sent) {
+        val writing = remember(session) {
+            liveReplies(services.platform.settings, services.terminal, session)
+        }.collectAsStateWithLifecycle(emptyList())
+        val parts = remember(session, within, sent, writing) {
             ChatParts(
                 now = services.platform.clock::nowMillis,
                 outgoing = { slots.outgoing.Content(session, within, Modifier) },
@@ -151,6 +155,7 @@ class ChatWiring(
                     slots.composer.Content(session, within, Modifier)
                 },
                 sent = { sent.value },
+                writing = { writing.value },
             )
         }
         val pathLinks = rememberPathLinks(services, session, navigator, entry?.row?.cwd)
