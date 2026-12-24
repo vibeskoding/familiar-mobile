@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,14 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import com.vibeskoding.familiar.app.computers.R
+import com.vibeskoding.familiar.core.computer.SetupPlace
 import com.vibeskoding.familiar.core.computer.SetupStep
+import com.vibeskoding.familiar.core.design.CapTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
+import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -38,34 +37,47 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 import com.vibeskoding.familiar.ui.system.R as SystemR
 
 /**
- * One step of the wizard under the dots that say how far it is (US-010.2). The step brings its own bar; [onBack] is for
- * the gesture, and null in a step that has no way back.
+ * One step of the wizard under the dots that say how far it is and the line of the guide (US-010.2, US-010.4). The
+ * step brings its own bar; [onBack] is for the gesture, and null in a step that has no way back.
  */
 @Composable
-internal fun SetupFrame(step: SetupStep, onBack: (() -> Unit)?, content: @Composable (Modifier) -> Unit) {
+internal fun SetupFrame(
+    step: SetupStep,
+    place: SetupPlace,
+    onBack: (() -> Unit)?,
+    content: @Composable (Modifier) -> Unit,
+) {
     BackHandler(enabled = onBack != null) { onBack?.invoke() }
     val surface = FamiliarTheme.palette.surface.background.toColor()
-    Column(Modifier.fillMaxSize().background(surface).safeDrawingPadding()) {
-        StepDots(step.position, Modifier.align(Alignment.CenterHorizontally))
-        content(Modifier.weight(1f))
+    Box(Modifier.fillMaxSize().background(surface).safeDrawingPadding()) {
+        Column(Modifier.fillMaxSize()) {
+            StepDots(place, Modifier.align(Alignment.CenterHorizontally))
+            GuideLine(step, place.position, Modifier.align(Alignment.CenterHorizontally))
+            content(Modifier.weight(1f))
+        }
+        if (step is SetupStep.Done) Celebration(Modifier.matchParentSize())
     }
 }
 
-/** The dots of the steps, filled up to [position]; a screen reader hears "Step 3 of 5" instead. */
+/** The page of the approval cards inside the wizard, with the way on under it (US-010.1, US-013). */
 @Composable
-private fun StepDots(position: Int, modifier: Modifier) {
-    val spoken = stringResource(R.string.computers_setup_step, position, SetupStep.COUNT)
-    Row(
-        modifier = modifier.padding(top = SpacingTokens.block.toComposeDp()).clearAndSetSemantics {
-            contentDescription = spoken
-            liveRegion = LiveRegionMode.Polite
-        },
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
-    ) {
-        val palette = FamiliarTheme.palette
-        repeat(SetupStep.COUNT) { index ->
-            val colour = if (index < position) palette.accent.accent else palette.surface.foregroundMuted
-            Box(Modifier.size(SpacingTokens.s2.toComposeDp()).background(colour.toColor(), CircleShape))
+internal fun SetupApprovals(
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier,
+    page: @Composable (Modifier) -> Unit,
+) {
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        page(Modifier.weight(1f).fillMaxWidth())
+        val inset = SpacingTokens.edgeWide.toComposeDp()
+        val width = Modifier.widthIn(max = CapTokens.dialog.toComposeDp())
+        Box(width.padding(start = inset, end = inset, bottom = inset)) {
+            PanelActions {
+                FamiliarButton(
+                    stringResource(R.string.computers_check_continue),
+                    onContinue,
+                    weight = ButtonWeight.Primary,
+                )
+            }
         }
     }
 }
@@ -102,7 +114,7 @@ internal fun SetupDone(computer: String, notStored: Boolean, onFinish: () -> Uni
         },
     ) {
         if (notStored) {
-            FamiliarText(stringResource(SystemR.string.problem_storage), colour = FamiliarTheme.palette.accent.danger)
+            ErrorLine(stringResource(SystemR.string.problem_storage))
         }
         CheckedLine(stringResource(R.string.computers_setup_ready_connected, computer))
         CheckedLine(stringResource(R.string.computers_setup_ready_trusted))
@@ -118,7 +130,7 @@ internal fun SetupDone(computer: String, notStored: Boolean, onFinish: () -> Uni
 @Composable
 private fun CheckedLine(text: String) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.inline.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FamiliarIconImage(FamiliarIcon.Check, label = null, colour = FamiliarTheme.palette.accent.success)

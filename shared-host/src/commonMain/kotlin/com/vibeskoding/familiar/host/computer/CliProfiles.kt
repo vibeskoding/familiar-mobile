@@ -17,8 +17,7 @@ private const val VERSION = "version."
 
 /**
  * What the phone remembers about the command of each computer: the path the person typed (US-011.4) and the version the
- * last check-up read (US-012). Any package reads it from the phone's state; a forgotten computer leaves only these two
- * short values, under a number that is never used again.
+ * last check-up read (US-012). Any package reads it from the phone's state.
  */
 public class CliProfiles(private val store: PhoneState) {
     /** The path the person typed for [computerId], or `null` while the command is searched. */
@@ -38,6 +37,10 @@ public class CliProfiles(private val store: PhoneState) {
     /** Keeps what `--version` printed. */
     public suspend fun remember(computerId: Long, versionText: String): Outcome<Unit, RepositoryError> =
         store.write(NAMESPACE, mapOf(VERSION + computerId to versionText))
+
+    /** Removes what is kept of a computer that is gone (US-009.4). */
+    public suspend fun forget(computerId: Long): Outcome<Unit, RepositoryError> =
+        store.write(NAMESPACE, mapOf(PATH + computerId to null, VERSION + computerId to null))
 
     private fun value(key: String): Flow<String?> =
         store.entries(NAMESPACE).map { it.getOrNull()?.get(key) }.distinctUntilChanged()

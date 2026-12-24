@@ -8,10 +8,9 @@ import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.CodeBlock
+import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
-import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
-import com.vibeskoding.familiar.ui.system.theme.TextRole
 
 /** What the person has to do before the app can connect; nothing happens in the background meanwhile. */
 @Composable
@@ -19,7 +18,7 @@ internal fun ConnectionBlockerScreen(ui: BlockerUi, actions: DetailsActions, mod
     when (val blocker = ui.blocker) {
         is ConnectionBlocker.VerifyIdentity -> VerifyIdentity(blocker, ui, actions, modifier)
 
-        is ConnectionBlocker.IdentityChanged -> IdentityChanged(blocker, ui.computer, actions.leave, modifier)
+        is ConnectionBlocker.IdentityChanged -> IdentityChanged(blocker, ui, actions, modifier)
 
         ConnectionBlocker.AllowPhone -> AllowPhone(ui, actions, modifier)
 
@@ -64,62 +63,13 @@ private fun VerifyIdentity(
         },
     ) {
         if (ui.notStored) {
-            FamiliarText(stringResource(R.string.problem_storage), colour = FamiliarTheme.palette.accent.danger)
+            ErrorLine(stringResource(R.string.problem_storage))
         }
         FamiliarText(stringResource(R.string.verify_body, addressOf(ui.computer)))
         CodeBlock(blocker.fingerprint)
         FamiliarText(stringResource(R.string.verify_compare))
         CopyableBlock(blocker.checkCommand, actions.text.copy)
         FamiliarText(stringResource(R.string.verify_warning))
-    }
-}
-
-/** A hard stop (US-006): the only way on is to leave. */
-@Composable
-private fun IdentityChanged(
-    blocker: ConnectionBlocker.IdentityChanged,
-    computer: Computer,
-    onLeave: () -> Unit,
-    modifier: Modifier,
-) {
-    Panel(
-        title = computer.label,
-        modifier = modifier,
-        heading = stringResource(R.string.changed_title),
-        actions = { FamiliarButton(stringResource(R.string.computers), onLeave) },
-    ) {
-        FamiliarText(
-            text = stringResource(R.string.changed_body, addressOf(computer)),
-            colour = FamiliarTheme.palette.accent.danger,
-        )
-        FamiliarText(stringResource(R.string.changed_saved), role = TextRole.Section)
-        CodeBlock(blocker.pinnedFingerprint)
-        FamiliarText(stringResource(R.string.changed_offered), role = TextRole.Section)
-        CodeBlock(blocker.offeredFingerprint)
-        FamiliarText(stringResource(R.string.changed_causes))
-        FamiliarText(stringResource(R.string.changed_what_now))
-    }
-}
-
-/** The computer does not know this phone's key yet (US-003.2). */
-@Composable
-private fun AllowPhone(ui: BlockerUi, actions: DetailsActions, modifier: Modifier) {
-    val username = ui.computer.address.username
-    Panel(
-        title = ui.computer.label,
-        modifier = modifier,
-        onBack = actions.leave,
-        heading = stringResource(R.string.allow_title),
-        actions = {
-            FamiliarButton(stringResource(R.string.allow_done), actions.retry, weight = ButtonWeight.Primary)
-        },
-    ) {
-        if (ui.ranCommand) {
-            FamiliarText(stringResource(R.string.allow_again, username), colour = FamiliarTheme.palette.accent.danger)
-        }
-        FamiliarText(stringResource(R.string.allow_body, username, ui.computer.label))
-        PhoneKeyBlock(ui.phoneKey, actions.text) { it.command }
-        FamiliarText(stringResource(R.string.allow_how), colour = FamiliarTheme.palette.surface.foregroundMuted)
     }
 }
 

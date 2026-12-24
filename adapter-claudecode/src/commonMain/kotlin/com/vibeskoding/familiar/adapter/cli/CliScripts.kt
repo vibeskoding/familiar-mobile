@@ -5,6 +5,7 @@ internal const val EXIT_COMMAND_NOT_FOUND: Int = 127
 
 /**
  * Finds the command and leaves its absolute path in `cli` and the search path it needs in `PATH` (AR-15): first the
+ * path the person chose, when a script before this one put it into `FAMILIAR_CLI` (US-011.4), then the
  * `PATH` of a plain ssh command, then the one of the user's login shell, then the usual install folders. A relative
  * entry of `PATH` is ignored. The login shell only starts `/bin/sh`, so its own syntax does not matter, and the answer
  * is the last line, so whatever its start files print does not either. The folder of the command joins `PATH` because
@@ -12,7 +13,8 @@ internal const val EXIT_COMMAND_NOT_FOUND: Int = 127
  */
 internal val LOCATE_COMMAND: String = """
     usable() { case "$1" in /*) [ -f "$1" ] && [ -x "$1" ] ;; *) return 1 ;; esac; }
-    cli=$(command -v claude 2>/dev/null)
+    cli=${'$'}{FAMILIAR_CLI:-}
+    if ! usable "${'$'}cli"; then cli=$(command -v claude 2>/dev/null); fi
     if ! usable "${'$'}cli"; then
       answer=$("${'$'}{SHELL:-/bin/sh}" -lc '/bin/sh -c "command -v claude; printenv PATH"' 2>/dev/null | tail -n 2)
       login_path=$(printf '%s\n' "${'$'}answer" | tail -n 1)

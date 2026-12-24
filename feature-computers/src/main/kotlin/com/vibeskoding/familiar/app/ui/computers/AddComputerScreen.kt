@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import com.vibeskoding.familiar.core.computer.ComputerForm
 import com.vibeskoding.familiar.core.computer.FieldProblem
 import com.vibeskoding.familiar.core.computer.isTailscaleAddress
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
+import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.FieldTexts
@@ -49,21 +51,21 @@ private class FormFields(
 private fun plainKeyboard(type: KeyboardType, action: ImeAction = ImeAction.Next) =
     KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = type, imeAction = action)
 
+/** What the form starts with. It never changes, which the compiler cannot see for a class of another module. */
+@Immutable
+data class FormStart(val form: ComputerForm = ComputerForm())
+
 /**
- * The Add computer form (US-001), which starts with [initial]. What was typed survives a rotation, a fold and the end
+ * The Add computer form (US-001), which starts with [start]. What was typed survives a rotation, a fold and the end
  * of the process.
  */
 @Composable
-fun AddComputerScreen(
-    actions: AddComputerActions,
-    modifier: Modifier = Modifier,
-    initial: ComputerForm = ComputerForm(),
-) {
+fun AddComputerScreen(actions: AddComputerActions, modifier: Modifier = Modifier, start: FormStart = FormStart()) {
     val fields = FormFields(
-        label = rememberTextFieldState(initial.label),
-        host = rememberTextFieldState(initial.host),
-        port = rememberTextFieldState(initial.port),
-        username = rememberTextFieldState(initial.username),
+        label = rememberTextFieldState(start.form.label),
+        host = rememberTextFieldState(start.form.host),
+        port = rememberTextFieldState(start.form.port),
+        username = rememberTextFieldState(start.form.username),
     )
     var result by remember { mutableStateOf<SaveResult?>(null) }
     val scope = rememberCoroutineScope()
@@ -84,7 +86,7 @@ fun AddComputerScreen(
     ) {
         ComputerFields(fields, result, submit)
         if (result == SaveResult.StorageFailed) {
-            FamiliarText(stringResource(SystemR.string.problem_storage), colour = FamiliarTheme.palette.accent.danger)
+            ErrorLine(stringResource(SystemR.string.problem_storage))
         }
     }
 }

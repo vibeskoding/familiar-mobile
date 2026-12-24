@@ -10,6 +10,7 @@ import com.vibeskoding.familiar.host.transport.ConnectError
 import com.vibeskoding.familiar.host.transport.HostConnector
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.host.transport.HostTimings
+import com.vibeskoding.familiar.host.transport.KeyInstallError
 import com.vibeskoding.familiar.host.transport.PhoneKeyError
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -22,6 +23,9 @@ import net.schmizz.sshj.userauth.keyprovider.KeyPairWrapper
 import java.io.IOException
 import java.security.KeyPair
 import kotlin.time.Duration
+
+/** The name of password sign-in in the SSH protocol. */
+private const val PASSWORD_METHOD = "password"
 
 /** The key pair that signs in. The private key may be a handle to a key that never leaves the secure hardware. */
 internal fun interface DeviceIdentity {
@@ -39,13 +43,36 @@ internal class SshjConnector(
     private val linkOf: (SSHClient, CoroutineDispatcher) -> OwnedLink = ::SshjLink,
 ) : HostConnector,
     LinkConnector {
-    override suspend fun connect(address: SshAddress, pinned: HostKey?): Outcome<OwnedLink, ConnectError> {
+    override suspend fun connect(address: SshAddress, pinned: HostKey?): Outcome<OwnedLink, ConnectError> =
+        dial(address, pinned, failed = { it }) { client -> signInWithKey(client, address.username) }
+
+    /**
+     * Signs in with [password] instead of the key, to put the key there (US-005). The host key must be [pinned]: the
+     * password goes to no computer that has not proved it.
+     */
+    suspend fun connectWithPassword(
+        address: SshAddress,
+        pinned: HostKey,
+        password: CharArray,
+    ): Outcome<OwnedLink, KeyInstallError> = dial(address, pinned, KeyInstallError::NotReached) { client ->
+        signInWithPassword(client, address.username, password)
+    }
+
+    /** Connects, checks the host key and then runs [signIn]; a connection that did not open is closed again. */
+    private suspend fun <E : Any> dial(
+        address: SshAddress,
+        pinned: HostKey?,
+        failed: (ConnectError) -> E,
+        signIn: suspend (SSHClient) -> Outcome<OwnedLink, E>,
+    ): Outcome<OwnedLink, E> {
         val client = withContext(io) { newClient() }
         var kept = false
         try {
             val opened = withTimeoutOrNull(limits.total) {
-                abortable(io, abort = client::closeQuietly) { open(client, address, pinned) }
-            } ?: Outcome.Failure(ConnectError.TimedOut)
+                abortable(io, abort = client::closeQuietly) {
+                    reach(client, address, pinned).mapError(failed).flatMap { signIn(client) }
+                }
+            } ?: Outcome.Failure(failed(ConnectError.TimedOut))
             kept = opened is Outcome.Success
             return opened
         } finally {
@@ -66,14 +93,6 @@ internal class SshjConnector(
         }
     }
 
-    private suspend fun open(
-        client: SSHClient,
-        address: SshAddress,
-        pinned: HostKey?,
-    ): Outcome<OwnedLink, ConnectError> = reach(client, address, pinned)
-        .flatMap { identity.keyPair().mapError { ConnectError.PhoneKeyUnavailable } }
-        .flatMap { signIn(client, address.username, it) }
-
     /** Connects and checks the host key. It fails before any sign-in unless the server proved the [pinned] key. */
     private fun reach(client: SSHClient, address: SshAddress, pinned: HostKey?): Outcome<Unit, ConnectError> {
         val verifier = PinnedHostKeyVerifier(pinned)
@@ -89,11 +108,30 @@ internal class SshjConnector(
         )
     }
 
-    private fun signIn(client: SSHClient, username: String, key: KeyPair): Outcome<OwnedLink, ConnectError> =
-        when (val failure = failureOf { client.authPublickey(username, KeyPairWrapper(key)) }) {
-            null -> Outcome.Success(linkOf(client, io))
-            else -> Outcome.Failure(SshFailures.ofSigningIn(failure))
+    private suspend fun signInWithKey(client: SSHClient, username: String): Outcome<OwnedLink, ConnectError> =
+        identity.keyPair().mapError { ConnectError.PhoneKeyUnavailable }.flatMap { key ->
+            when (val failure = failureOf { client.authPublickey(username, KeyPairWrapper(key)) }) {
+                null -> Outcome.Success(linkOf(client, io))
+                else -> Outcome.Failure(SshFailures.ofSigningIn(failure))
+            }
         }
+
+    private fun signInWithPassword(
+        client: SSHClient,
+        username: String,
+        password: CharArray,
+    ): Outcome<OwnedLink, KeyInstallError> {
+        val failure = failureOf { client.authPassword(username, password) }
+            ?: return Outcome.Success(linkOf(client, io))
+        val cause = SshFailures.ofSigningIn(failure)
+        return Outcome.Failure(
+            when {
+                cause != ConnectError.SignInRefused -> KeyInstallError.NotReached(cause)
+                PASSWORD_METHOD in client.userAuth.allowedMethods -> KeyInstallError.WrongPassword
+                else -> KeyInstallError.PasswordOff
+            },
+        )
+    }
 
     /** The library reports failures as [IOException], and a failing key or cipher as [SSHRuntimeException]. */
     private fun failureOf(step: () -> Unit): Exception? = try {

@@ -36,20 +36,46 @@ public class ConnectionKeeper(
     /** The person ended the background connection; it holds until the app is on screen again. */
     private val ended = MutableStateFlow(false)
 
+    /** [resume] was asked for and not every computer has been called yet. */
+    private val resuming = MutableStateFlow(false)
+
     /** What stays open now; whoever keeps the process alive follows it. */
     public val kept: StateFlow<KeptConnections> = mutableKept
 
     /** Applies the rule until it is cancelled. */
-    public suspend fun run(): Unit = decisions().collect { decision ->
-        mutableKept.value = decision
-        when (decision) {
-            KeptConnections.All -> {
-                ended.value = false
-                pool.wake()
-            }
+    public suspend fun run() {
+        val called = mutableSetOf<Long>()
+        decisions().collect { decision ->
+            mutableKept.value = decision
+            when (decision) {
+                KeptConnections.All -> {
+                    ended.value = false
+                    resuming.value = false
+                    pool.wake()
+                }
 
-            is KeptConnections.Only -> pool.keepOnly(decision.computers.keys)
+                is KeptConnections.Only -> {
+                    pool.keepOnly(decision.computers.keys)
+                    if (resuming.value) call(decision.computers.keys, called)
+                }
+            }
         }
+    }
+
+    /** Dials those of [computers] that a resume has not dialled yet. */
+    private suspend fun call(computers: Set<Long>, called: MutableSet<Long>) {
+        for (computer in computers - called) {
+            called += computer
+            pool.retry(computer)
+        }
+    }
+
+    /**
+     * Brings every saved computer back although no screen is up, after an update of the app replaced the process
+     * (TE-78). The rule then applies as usual: a computer without a working session goes after 10 minutes.
+     */
+    public fun resume() {
+        resuming.value = true
     }
 
     /** Lets every background connection go at once, whatever the setting says. On screen there is none to end. */
@@ -62,8 +88,10 @@ public class ConnectionKeeper(
         var holds = emptyMap<Long, Hold>()
         // Starts without sessions: a list that never arrives must not keep every connection open.
         val active = inputs.sessions.map(::activeByComputer).onStart { emit(emptyMap()) }.distinctUntilChanged()
-        combine(inputs.onScreen, inputs.policy, pool.states(), active, ended, ::BackgroundSituation)
+        val orders = combine(ended, resuming, ::Orders)
+        combine(inputs.onScreen, inputs.policy, pool.states(), active, orders, ::BackgroundSituation)
             .map { situation ->
+                if (situation.isResumed) resuming.value = false
                 holds = holdsAfter(holds, situation, now())
                 situation to holds
             }

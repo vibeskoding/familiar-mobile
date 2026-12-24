@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.update
  * and its box may not look like the box of a message, so [GuardedAction.RunCommand] is missing everywhere.
  * [GuardedAction.Rewind] is missing until the match of its screen withstands forged text (security review 2026-12-25).
  */
-private val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
+internal val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
     "2.1.348" to setOf(GuardedAction.SwitchMode),
     "2.1.357" to emptySet(),
 )

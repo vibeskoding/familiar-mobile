@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.host.computer.KeyReplacements
 import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.FakeConnections
@@ -35,12 +36,13 @@ class SetupModelTest {
     private val problems = MutableStateFlow<Map<Long, ConnectError>>(emptyMap())
     private val form = ComputerForm("Desk", "desk.lan", "2222", "user")
 
-    private fun TestScope.wizard(stored: FakeComputers = FakeComputers()): SetupModel {
-        val computers = ComputersModel(stored) { Outcome.Success(PhonePublicKey("key line")) }
+    private fun TestScope.wizard(stored: FakeComputers = FakeComputers(), hasApprovals: Boolean = false): SetupModel {
+        val computers = ComputersModel(stored, keys = { Outcome.Success(PhonePublicKey("key line")) })
         val model = SetupModel(
             computers,
-            ConnectionsModel(computers, stored, connections, problems),
+            ConnectionsModel(computers, stored, connections, problems, trustRecord()),
             SetupProgress(InMemoryPhoneState()),
+            hasApprovals,
         )
         backgroundScope.launch { model.run() }
         runCurrent()
@@ -69,6 +71,8 @@ class SetupModelTest {
         answer(id, ConnectionState.Offline(OfflineReason.SignInRefused), ConnectError.SignInRefused)
         assertEquals(SetupStep.Key(id), model.step.value)
         answer(id, ConnectionState.Online(0))
+        assertEquals(SetupStep.CheckUp(id), model.step.value)
+        model.checked()
         assertEquals(SetupStep.Done(id), model.step.value)
         assertFalse(model.isDone.first(), "only the person ends the wizard")
         assertTrue(model.finish())
@@ -104,6 +108,23 @@ class SetupModelTest {
         assertEquals(SetupStep.Identity(5), model.step.value)
         assertEquals(form, model.typed)
         answer(5, ConnectionState.Online(0))
+        assertEquals(SetupStep.CheckUp(5), model.step.value)
+    }
+
+    @Test
+    fun withAPageForThemTheApprovalsComeBeforeTheEnd() = runTest {
+        val stored = FakeComputers(Computer(5, "Desk", SshAddress("desk.lan", 2222, "user")))
+        val model = wizard(stored, hasApprovals = true)
+        answer(5, ConnectionState.Online(0))
+        model.checked()
+        assertEquals(SetupStep.Approvals(5), model.step.value)
+        model.back()
+        assertEquals(SetupStep.CheckUp(5), model.step.value)
+        assertEquals(listOf(5L), stored.computers().first().getOrNull()?.map { it.id }, "the computer stays")
+        model.checked()
+        model.approvalsSettled()
         assertEquals(SetupStep.Done(5), model.step.value)
     }
 }
+
+private fun trustRecord() = TrustRecord(KeyReplacements(InMemoryPhoneState())) { 0 }

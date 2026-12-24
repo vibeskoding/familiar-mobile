@@ -5,26 +5,45 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.vibeskoding.familiar.adapter.cli.probe.CliSessionsLook
+import com.vibeskoding.familiar.adapter.cli.probe.ScriptCliProbe
 import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
 import com.vibeskoding.familiar.app.adapter.background.AndroidProcessEnds
 import com.vibeskoding.familiar.app.adapter.background.NoticeButton
+import com.vibeskoding.familiar.app.adapter.clipboard.AndroidClipboard
+import com.vibeskoding.familiar.app.adapter.clipboard.ExpiringCopy
 import com.vibeskoding.familiar.app.adapter.lifecycle.ScreenWatch
 import com.vibeskoding.familiar.app.adapter.network.AndroidNetworkWatch
+import com.vibeskoding.familiar.app.adapter.network.localNetworks
 import com.vibeskoding.familiar.app.adapter.ssh.KeystoreIdentity
 import com.vibeskoding.familiar.app.adapter.ssh.SshCrypto
+import com.vibeskoding.familiar.app.adapter.ssh.SshKeyInstaller
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.presentation.computers.CheckUpModel
+import com.vibeskoding.familiar.app.presentation.computers.ComputerRemovalModel
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
+import com.vibeskoding.familiar.app.presentation.computers.KeyInstallModel
 import com.vibeskoding.familiar.app.presentation.computers.SetupModel
+import com.vibeskoding.familiar.app.presentation.computers.TrustRecord
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.approval.HookPackages
+import com.vibeskoding.familiar.host.computer.CardsLook
+import com.vibeskoding.familiar.host.computer.CheckTools
+import com.vibeskoding.familiar.host.computer.CheckUp
+import com.vibeskoding.familiar.host.computer.CliProfiles
+import com.vibeskoding.familiar.host.computer.KeyReplacements
+import com.vibeskoding.familiar.host.computer.KeySignInProbe
+import com.vibeskoding.familiar.host.computer.PhoneKeyRemoval
 import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.connection.BackgroundHealth
+import com.vibeskoding.familiar.host.connection.ChosenCommandConnections
 import com.vibeskoding.familiar.host.connection.ConnectionKeeper
 import com.vibeskoding.familiar.host.connection.ConnectionPool
 import com.vibeskoding.familiar.host.connection.ConnectionRuntime
@@ -33,15 +52,20 @@ import com.vibeskoding.familiar.host.connection.KeepAliveControl
 import com.vibeskoding.familiar.host.connection.KeeperInputs
 import com.vibeskoding.familiar.host.connection.noticeOf
 import com.vibeskoding.familiar.host.connection.recordProblems
+import com.vibeskoding.familiar.host.session.BackgroundChoice
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 import kotlin.random.Random
+import com.vibeskoding.familiar.ui.system.R as SystemR
 
 /**
  * Computers, connections, notifications and the background service.
@@ -59,12 +83,37 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         BackgroundHealth(platform.phoneState, ends, platform.clock)
     }
 
-    /** The connection manager of the process; it starts at the first use. */
-    val connections: HostConnections get() = pool
+    private val profiles by lazy { CliProfiles(services.platform.phoneState) }
+
+    private val copies by lazy {
+        val platform = services.platform
+        val label = { platform.context.getString(SystemR.string.phone_key) }
+        ExpiringCopy(AndroidClipboard(label) { platform.context }, platform.scope)
+    }
+
+    /**
+     * The connection manager of the process; it starts at the first use. The scripts that look for the command are told
+     * the path the person typed for the computer (US-011.4).
+     */
+    val connections: HostConnections by lazy {
+        ChosenCommandConnections(pool) { profiles.chosenPath(it).first() }
+    }
+
+    private var cards: ApprovalCards? = null
+
+    /**
+     * The composition root hands over the hook files of the approvals, so the check-up can look for them, and the
+     * [page] that sets them up, which the wizard shows as a step of its own. Without them the check-up has no row and
+     * the wizard no step for the cards. It must be called before the first screen is drawn.
+     */
+    fun cardsFrom(packages: () -> HookPackages, page: () -> Feature) {
+        cards = ApprovalCards(packages, page)
+    }
 
     private val screens by lazy(::ports)
     private val setup by lazy {
-        SetupModel(screens.computers, screens.connections, SetupProgress(services.platform.phoneState))
+        val progress = SetupProgress(services.platform.phoneState)
+        SetupModel(screens.computers, screens.connections, progress, hasApprovals = cards != null)
     }
 
     /** The screens of this feature. */
@@ -72,7 +121,10 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
 
     /** Shows "Set up Familiar" until the person has finished it, and then [content], the app itself (US-010). */
     @Composable
-    fun Setup(content: @Composable () -> Unit) = SetupGate(setup, screens, content)
+    fun Setup(content: @Composable () -> Unit) {
+        SettleCopies(copies)
+        SetupGate(setup, screens, cards?.page, content)
+    }
 
     private val places = MutableStateFlow(emptyList<Destination>())
     private val notifications = Notifications(services, ::connections, places)
@@ -98,9 +150,25 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
 
     private fun ports(): ComputersPorts {
         val repository = services.platform.computers
-        val computers = ComputersModel(repository, identity)
-        val connections = ConnectionsModel(computers, repository, pool, pool.problems())
-        return ComputersPorts(computers, connections, health, services.platform.scope)
+        val replacements = KeyReplacements(services.platform.phoneState)
+        val computers = ComputersModel(repository, identity) { id ->
+            replacements.forget(id)
+            profiles.forget(id)
+        }
+        val trustRecord = TrustRecord(replacements, services.platform.clock)
+        val connections = ConnectionsModel(computers, repository, pool, pool.problems(), trustRecord)
+        val look = cards?.let { CardsLook.over(it.packages) }
+        val checkUp = CheckUp(pool, CheckTools(ScriptCliProbe(), CliSessionsLook(), look), profiles)
+        val background = BackgroundChoice(services.platform.phoneState)
+        val installer = SshKeyInstaller(SshjConnector(identity, io))
+        val keyInstall = KeyInstallModel(repository, installer, pool)
+        val checkUpModel = CheckUpModel(checkUp, profiles, background)
+        val probe = KeySignInProbe(repository, SshjConnector(identity, io))
+        val keyRemoval = PhoneKeyRemoval(pool, identity, ::sha256Hex, probe::stillSignsIn)
+        val removal = ComputerRemovalModel(computers, keyRemoval)
+        val models = ComputerModels(computers, connections, checkUpModel, keyInstall, removal)
+        val phone = PhoneSide(copies) { withContext(io) { localNetworks() } }
+        return ComputersPorts(models, health, phone, services.platform.scope)
     }
 
     private fun startPool(): ConnectionPool {
@@ -129,6 +197,10 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val computers = platform.computers.computers().map { it.getOrNull().orEmpty() }
         val notice = combine(keeper.kept, started.states(), computers, ::noticeOf).distinctUntilChanged()
         launch { keeper.run() }
+        launch {
+            UpdatedReceiver.resumeAsked.first { it }
+            keeper.resume()
+        }
         launch { control.run(notice) }
         launch { health.run(control.state) }
         launch {
@@ -160,3 +232,10 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         fun prepareProcess() = SshCrypto.installProvider()
     }
 }
+
+/** As the file tools of the app write a digest: lower-case hex. */
+private fun sha256Hex(bytes: ByteArray): String =
+    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+/** What the approvals hand over to this feature. */
+private class ApprovalCards(val packages: () -> HookPackages, val page: () -> Feature)

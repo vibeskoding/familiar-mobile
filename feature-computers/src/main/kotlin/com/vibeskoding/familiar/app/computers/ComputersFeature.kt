@@ -3,36 +3,53 @@ package com.vibeskoding.familiar.app.computers
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vibeskoding.familiar.app.adapter.clipboard.ExpiringCopy
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.presentation.computers.CheckUpModel
+import com.vibeskoding.familiar.app.presentation.computers.ComputerRemovalModel
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
 import com.vibeskoding.familiar.app.presentation.computers.HealthUi
+import com.vibeskoding.familiar.app.presentation.computers.KeyInstallModel
 import com.vibeskoding.familiar.app.ui.computers.AddComputerActions
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
 import com.vibeskoding.familiar.app.ui.computers.BackgroundStopNotice
 import com.vibeskoding.familiar.app.ui.computers.ComputerDetailsScreen
 import com.vibeskoding.familiar.app.ui.computers.ComputersActions
 import com.vibeskoding.familiar.app.ui.computers.ComputersScreen
-import com.vibeskoding.familiar.app.ui.computers.DetailsActions
 import com.vibeskoding.familiar.host.connection.BackgroundHealth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** What the screens of the feature work with. [scope] lives as long as the process: leaving a screen loses no tap. */
 internal class ComputersPorts(
+    private val models: ComputerModels,
+    val health: BackgroundHealth,
+    val phone: PhoneSide,
+    val scope: CoroutineScope,
+) {
+    val computers: ComputersModel get() = models.computers
+    val connections: ConnectionsModel get() = models.connections
+    val checkUp: CheckUpModel get() = models.checkUp
+    val keyInstall: KeyInstallModel get() = models.keyInstall
+    val removal: ComputerRemovalModel get() = models.removal
+}
+
+/** What the screens take from the phone itself: its clipboard, and the networks it is in now. */
+internal class PhoneSide(val copies: ExpiringCopy, val networks: suspend () -> List<String>)
+
+/** The state holders of the screens. */
+internal class ComputerModels(
     val computers: ComputersModel,
     val connections: ConnectionsModel,
-    val health: BackgroundHealth,
-    val scope: CoroutineScope,
+    val checkUp: CheckUpModel,
+    val keyInstall: KeyInstallModel,
+    val removal: ComputerRemovalModel,
 )
 
 /** The screens of the computers; [ports] are asked for only when the first one is drawn. */
@@ -58,6 +75,7 @@ private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Mod
     val stops by ports.health.stops.collectAsStateWithLifecycle(initialValue = emptyList())
     val unseen by ports.health.unseen.collectAsStateWithLifecycle(initialValue = null)
     val context = LocalContext.current
+    val removal by ports.removal.report.collectAsStateWithLifecycle()
     ui?.let { shown ->
         ComputersScreen(
             ui = shown,
@@ -66,11 +84,14 @@ private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Mod
                 back = navigator::back,
                 add = { navigator.open(Destination.AddComputer) },
                 open = { navigator.open(Destination.ComputerDetails(it.id)) },
-                remove = { ports.scope.launch { ports.computers.remove(it.id) } },
+                remove = { ports.scope.launch { ports.removal.remove(it) } },
+                removeWithKey = { ports.scope.launch { ports.removal.removeWithKey(it) } },
+                putReportAway = ports.removal::putAway,
                 putStopAway = { ports.scope.launch { ports.health.putAway() } },
-                text = textActionsOf(context),
+                text = textActionsOf(context, ports.phone.copies),
             ),
             modifier = modifier,
+            removal = removal,
         )
     }
 }
@@ -100,23 +121,13 @@ private fun AddComputer(ports: ComputersPorts, navigator: Navigator, modifier: M
 
 @Composable
 private fun Details(id: Long, ports: ComputersPorts, navigator: Navigator, modifier: Modifier) {
-    val model = ports.connections
-    val ui by remember(id) { model.details(id) }.collectAsStateWithLifecycle(initialValue = null)
-    var notStored by remember(id) { mutableStateOf(false) }
-    val context = LocalContext.current
-    val answers = rememberCoroutineScope()
-    LaunchedEffect(id) { model.connect(id) }
-    ui?.let { shown ->
-        ComputerDetailsScreen(
-            ui = shown,
-            notStored = notStored,
-            actions = DetailsActions(
-                leave = navigator::back,
-                retry = { ports.scope.launch { model.retry(id) } },
-                trust = { identity -> answers.launch { notStored = !model.trust(id, identity) } },
-                text = textActionsOf(context),
-            ),
-            modifier = modifier,
-        )
-    }
+    LaunchedEffect(id) { ports.connections.connect(id) }
+    val pane = rememberComputerPane(id, ports, navigator::back) ?: return
+    ComputerDetailsScreen(
+        ui = pane.ui,
+        checkUp = { ComputerSetUp(id, ports) { navigator.open(Destination.ComputerCards(id)) } },
+        notStored = pane.notStored,
+        actions = pane.actions.copy(rename = { label -> ports.computers.rename(pane.ui.computer, label) }),
+        modifier = modifier,
+    )
 }

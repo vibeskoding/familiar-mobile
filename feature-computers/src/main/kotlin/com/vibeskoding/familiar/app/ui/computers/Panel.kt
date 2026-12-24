@@ -43,10 +43,11 @@ internal fun Panel(
     Column(modifier.fillMaxSize()) {
         AppBar(title, onBack = onBack, actions = barActions)
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = CapTokens.dialog.toComposeDp()).padding(SpacingTokens.s4.toComposeDp())) {
+            val inset = SpacingTokens.edgeWide.toComposeDp()
+            Column(Modifier.widthIn(max = CapTokens.dialog.toComposeDp()).padding(inset)) {
                 Column(
                     modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+                    verticalArrangement = Arrangement.spacedBy(SpacingTokens.section.toComposeDp()),
                 ) {
                     heading?.let { FamiliarText(it, Modifier.semantics { heading() }, TextRole.Title) }
                     content()
@@ -59,7 +60,7 @@ internal fun Panel(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PanelActions(actions: @Composable () -> Unit) {
+internal fun PanelActions(actions: @Composable () -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(top = SpacingTokens.block.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp(), Alignment.End),

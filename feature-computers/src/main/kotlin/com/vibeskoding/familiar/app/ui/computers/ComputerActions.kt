@@ -17,6 +17,8 @@ data class ComputersActions(
     val add: () -> Unit,
     val open: (Computer) -> Unit,
     val remove: (Computer) -> Unit,
+    val removeWithKey: (Computer) -> Unit,
+    val putReportAway: () -> Unit,
     val putStopAway: () -> Unit,
     val text: TextActions,
 )
@@ -29,11 +31,18 @@ data class AddComputerActions(
     val cancel: () -> Unit,
 )
 
-/** What the person can do about one computer. [trust] gives `false` when the answer could not be stored. */
+/**
+ * What the person can do about one computer. [trust] gives `false` when the answer could not be stored. A place that
+ * offers no [rename] or no [replaceKey] shows no control for it.
+ */
 @Immutable
 data class DetailsActions(
     val leave: () -> Unit,
     val retry: () -> Unit,
     val trust: (ConnectionBlocker.VerifyIdentity) -> Unit,
     val text: TextActions,
+    val rename: (suspend (String) -> SaveResult)? = null,
+    val replaceKey: ((ConnectionBlocker.IdentityChanged) -> Unit)? = null,
+    /** Adds the key line with the password of the person, which the receiver overwrites (US-005). */
+    val installWithPassword: ((password: CharArray, line: String) -> Unit)? = null,
 )

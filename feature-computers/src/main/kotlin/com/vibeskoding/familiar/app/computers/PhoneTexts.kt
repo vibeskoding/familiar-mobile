@@ -1,26 +1,29 @@
 package com.vibeskoding.familiar.app.computers
 
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.PersistableBundle
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalWindowInfo
+import com.vibeskoding.familiar.app.adapter.clipboard.ExpiringCopy
 import com.vibeskoding.familiar.app.ui.computers.TextActions
 import com.vibeskoding.familiar.ui.system.R as SystemR
 
 /**
  * Copies and shares with the phone's own means. Only public text goes here: the key line and commands (DEC-116). A copy
- * is still marked as sensitive, so Android shows no preview of it (US-003.5).
+ * expires ([ExpiringCopy]).
  */
-internal fun textActionsOf(context: Context): TextActions = TextActions(
-    copy = { text ->
-        val clip = ClipData.newPlainText(context.getString(SystemR.string.phone_key), text)
-        clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-    },
+internal fun textActionsOf(context: Context, copies: ExpiringCopy): TextActions = TextActions(
+    copy = copies::copy,
     share = { text ->
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         context.startActivity(Intent.createChooser(send, context.getString(SystemR.string.share_title)))
     },
 )
+
+/** Android shows the clipboard only to the app in front, so an expired copy is cleared when the app is there again. */
+@Composable
+internal fun SettleCopies(copies: ExpiringCopy) {
+    val isInFront = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(copies, isInFront) { if (isInFront) copies.settle() }
+}

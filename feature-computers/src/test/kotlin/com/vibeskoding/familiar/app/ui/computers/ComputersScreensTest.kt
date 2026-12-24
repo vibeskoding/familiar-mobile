@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +27,8 @@ import com.vibeskoding.familiar.app.presentation.computers.ComputersUi
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionBlocker
 import com.vibeskoding.familiar.app.presentation.computers.FailedAttempt
 import com.vibeskoding.familiar.app.presentation.computers.HealthUi
+import com.vibeskoding.familiar.app.presentation.computers.IdentityUi
+import com.vibeskoding.familiar.app.presentation.computers.PasswordInstall
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.app.presentation.computers.SaveResult
 import com.vibeskoding.familiar.core.computer.Computer
@@ -36,6 +39,7 @@ import com.vibeskoding.familiar.core.connection.BackgroundStop
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.core.connection.StopReason
+import com.vibeskoding.familiar.host.computer.KeyReplacement
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -56,6 +60,8 @@ class ComputersScreensTest {
     val compose = createComposeRule()
 
     private val desk = Computer(1, "Desk", SshAddress("desk.lan", 22, "user"))
+    private val oldKey = HostKey("ssh-ed25519", byteArrayOf(1))
+    private val newKey = HostKey("ssh-ed25519", byteArrayOf(2))
     private val key = PhoneKeyState.Ready("key line", "install command")
     private val events = mutableListOf<String>()
     private val text = TextActions(copy = { events += "copy $it" }, share = { events += "share $it" })
@@ -102,6 +108,8 @@ class ComputersScreensTest {
             add = { events += "add" },
             open = { events += "open ${it.label}" },
             remove = { events += "remove ${it.label}" },
+            removeWithKey = { events += "remove with key ${it.label}" },
+            putReportAway = { events += "read" },
             putStopAway = { events += "put away" },
             text = text,
         )
@@ -192,14 +200,50 @@ class ComputersScreensTest {
 
     @Test
     fun aChangedIdentityOffersNoWayToGoOn() {
-        val changed = ConnectionBlocker.IdentityChanged("SHA256:old", "SHA256:new")
+        val changed = ConnectionBlocker.IdentityChanged(oldKey, newKey)
         show(detailsOf(ConnectionState.Offline(OfflineReason.IdentityNotTrusted), blocker = changed)) {
-            seen("SHA256:old")
-            seen("SHA256:new")
+            seen(changed.pinnedFingerprint)
+            seen(changed.offeredFingerprint)
             compose.onAllNodes(hasClickAction()).assertCountEquals(1)
         }
         compose.onNode(hasClickAction()).performClick()
         assertEquals(listOf("leave"), events)
+    }
+
+    @Test
+    fun theSavedKeyIsReplacedOnlyAfterTwoConfirmations() {
+        val changed = ConnectionBlocker.IdentityChanged(oldKey, newKey)
+        val replaceable = details.copy(replaceKey = { events += "replace ${it.offeredFingerprint}" })
+        val stopped = ConnectionState.Offline(OfflineReason.IdentityNotTrusted)
+        val ui = ComputerDetailsUi(desk, stopped, null, changed, key)
+        compose.setContent { FamiliarTheme { ComputerDetailsScreen(ui, notStored = false, replaceable) } }
+        compose.onNodeWithText("How to replace the saved key").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("How to replace the saved key").performClick()
+        compose.onNodeWithText("They match").performClick()
+        assertEquals(emptyList(), events)
+        compose.onNodeWithText("Replace the saved key").performClick()
+        assertEquals(listOf("replace ${changed.offeredFingerprint}"), events)
+    }
+
+    @Test
+    fun aComputerIsRenamedInPlaceAndShowsItsSavedIdentity() {
+        val named = details.copy(
+            rename = { name ->
+                events += "rename $name"
+                SaveResult.LabelTaken
+            },
+        )
+        val identity = IdentityUi("SHA256:saved", listOf(KeyReplacement(0, "SHA256:was", "SHA256:saved")))
+        val ui = ComputerDetailsUi(desk, ConnectionState.Online(0), null, null, key, identity)
+        compose.setContent { FamiliarTheme { ComputerDetailsScreen(ui, notStored = false, named) } }
+        compose.onNodeWithText("Rename").performClick()
+        compose.onNodeWithText("Save the name").performClick()
+        compose.onNodeWithText("Name already used")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("SHA256:saved").performScrollTo().assertIsDisplayed()
+        seen("Old SHA256:was")
+        assertEquals(listOf("rename Desk"), events)
     }
 
     @Test
@@ -275,5 +319,64 @@ class ComputersScreensTest {
         compose.onNodeWithText("Save and connect").performClick()
         compose.waitForIdle()
         assertEquals(listOf("saved Desk"), events)
+    }
+
+    @Test
+    fun theKeyLineCanBeLimitedToTheNetworksOfThePhone() {
+        val refused = ConnectionState.Offline(OfflineReason.SignInRefused)
+        val ready = PhoneKeyState.Ready("restrict,pty t AAAA familiar@p 2026-12-24", "install command")
+        val ui = ComputerDetailsUi(desk, refused, null, ConnectionBlocker.AllowPhone, ready)
+        val there = ui.copy(networks = listOf("192.168.1.0/24"))
+        compose.setContent { FamiliarTheme { ComputerDetailsScreen(there, notStored = false, details) } }
+        absent("from=")
+        compose.onNodeWithText("Limit to my networks").performScrollTo().performClick()
+        seen("Only Tailscale and 192.168.1.0/24 will get in.")
+        seen("""from=\"100.64.0.0/10,192.168.1.0/24\"""")
+        compose.onNodeWithText("Limit to my networks").performScrollTo().performClick()
+        absent("from=")
+    }
+
+    @Test
+    fun thePasswordIsTypedOnceAndLeavesTheFieldEmpty() {
+        val refused = ConnectionState.Offline(OfflineReason.SignInRefused)
+        val password = details.copy(
+            installWithPassword = { typed, line -> events += "${typed.concatToString()} $line" },
+        )
+        var ui by mutableStateOf(ComputerDetailsUi(desk, refused, null, ConnectionBlocker.AllowPhone, key))
+        compose.setContent { FamiliarTheme { ComputerDetailsScreen(ui, false, password) } }
+        compose.onNodeWithContentDescription("Password of user").performScrollTo().performTextInput("secret")
+        compose.onNodeWithText("Sign in and add the key").performScrollTo().performClick()
+        compose.onNodeWithText("Sign in and add the key").performClick()
+        assertEquals(listOf("secret key line"), events, "the field is empty after the first press")
+        ui = ui.copy(password = PasswordInstall.Refused(2))
+        seen("Password not accepted (try 2)")
+        seen("install command")
+        ui = ui.copy(password = PasswordInstall.Off)
+        seen("Password sign-in is turned off on this computer")
+        absent("Sign in and add the key")
+    }
+
+    @Test
+    fun aConnectedComputerOffersToTakeTheKeyWithIt() {
+        val states = mapOf(1L to ConnectionState.Online(0))
+        val screen = list(ComputersState.Loaded(listOf(desk)), states)
+        compose.setContent { FamiliarTheme { screen() } }
+        compose.onNodeWithContentDescription("Remove").performClick()
+        seen("Also remove this phone's key from the computer")
+        compose.onNodeWithText("Remove from this phone").performScrollTo().performClick()
+        compose.onNodeWithText("Also remove this phone's key from the computer").performScrollTo().performClick()
+        compose.onNodeWithText("Remove from this phone").performScrollTo().performClick()
+        assertEquals(listOf("remove with key Desk", "remove Desk"), events)
+    }
+
+    @Test
+    fun aComputerThatIsNotConnectedShowsTheLineThatStays() {
+        val screen = list(ComputersState.Loaded(listOf(desk)))
+        compose.setContent { FamiliarTheme { screen() } }
+        compose.onNodeWithContentDescription("Remove").performClick()
+        seen("stays allowed on the computer")
+        absent("Also remove")
+        compose.onNodeWithText("Remove from this phone").performScrollTo().performClick()
+        assertEquals(listOf("remove Desk"), events)
     }
 }

@@ -16,11 +16,13 @@ import com.vibeskoding.familiar.app.computers.R
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.Banner
 import com.vibeskoding.familiar.ui.system.component.BannerSlot
+import com.vibeskoding.familiar.ui.system.component.BannerTone
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.ContentSheet
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.IconAction
+import com.vibeskoding.familiar.ui.system.component.NoticeAction
 import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
@@ -41,6 +43,13 @@ internal fun NotifyExplanation(onContinue: () -> Unit, onLater: () -> Unit) {
             }
         }
     }
+}
+
+/** The person is told what they miss, with the way to the settings of Android (US-056). One line at 360 dp and less. */
+@Composable
+internal fun NotifyOffLine(onTurnOn: () -> Unit, onHide: () -> Unit) {
+    val turnOn = NoticeAction(stringResource(R.string.computers_notify_settings), onTurnOn)
+    HideableLine(Banner(BannerTone.Warning, stringResource(R.string.computers_notify_off), turnOn), onHide)
 }
 
 /** A quiet line of the session list that the person can hide. */

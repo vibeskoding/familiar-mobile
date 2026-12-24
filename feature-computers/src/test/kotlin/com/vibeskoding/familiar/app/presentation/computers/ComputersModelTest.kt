@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.core.computer.ComputerForm
 import com.vibeskoding.familiar.core.computer.FieldProblem
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.host.computer.AddComputerError
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.repository.RepositoryError
@@ -18,6 +19,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+
+private const val TOO_LONG_NAME = 10_000
 
 class ComputersModelTest {
     private val studio = Computer(1, "Studio", SshAddress("studio", 22, "user"))
@@ -60,5 +63,27 @@ class ComputersModelTest {
         assertTrue(ready.line in ready.command)
         val noKey = model(keys = { Outcome.Failure(PhoneKeyError.KeyStoreFailed("x")) })
         assertEquals(PhoneKeyState.Unavailable, noKey.phoneKey())
+    }
+
+    @Test
+    fun aComputerTakesAnotherNameUnlessItIsTaken() = runTest {
+        val desk = Computer(1, "Desk", SshAddress("desk.lan", 22, "user"))
+        val laptop = desk.copy(id = 2, label = "Laptop")
+        val stored = FakeComputers(desk, laptop)
+        val model = ComputersModel(EditableComputers(stored), key)
+        assertEquals(SaveResult.Saved(desk.copy(label = "Büro 🖥")), model.rename(desk, "  Büro 🖥  "))
+        assertEquals(SaveResult.LabelTaken, model.rename(desk, "laptop"))
+        assertEquals(SaveResult.Saved(desk.copy(label = "desk.lan")), model.rename(desk, "   "), "as when added")
+        assertIs<SaveResult.Invalid>(model.rename(desk, "n".repeat(TOO_LONG_NAME)))
+        assertEquals(listOf("desk.lan", "Laptop"), stored.computers().first().getOrNull()?.map { it.label })
+    }
+
+    @Test
+    fun aRemovedComputerIsForgottenEverywhere() = runTest {
+        val forgotten = mutableListOf<Long>()
+        val stored = FakeComputers(Computer(3, "Desk", SshAddress("desk.lan", 22, "user")))
+        ComputersModel(stored, key) { forgotten += it }.remove(3)
+        assertEquals(listOf(3L), forgotten)
+        assertEquals(emptyList(), stored.computers().first().getOrNull())
     }
 }
