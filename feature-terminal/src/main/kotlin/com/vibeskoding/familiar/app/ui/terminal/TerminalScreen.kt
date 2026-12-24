@@ -71,7 +71,7 @@ private fun StatusLine(phase: TerminalPhase, onAgain: () -> Unit) {
             .fillMaxWidth()
             .background(FamiliarTheme.palette.surface.surfaceVariant.toColor())
             .heightIn(min = ControlTokens.hitTouch.toComposeDp())
-            .padding(horizontal = SpacingTokens.s4.toComposeDp())
+            .padding(SpacingTokens.s4.toComposeDp(), SpacingTokens.rowPad.toComposeDp())
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,

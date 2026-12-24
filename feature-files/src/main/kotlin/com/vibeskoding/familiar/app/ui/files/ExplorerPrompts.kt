@@ -66,7 +66,7 @@ internal fun FactSheet(title: String, facts: List<Pair<String, String>>, onDismi
                 facts.forEach { (name, value) ->
                     val muted = FamiliarTheme.palette.surface.foregroundMuted
                     FamiliarText(name, role = TextRole.Meta, colour = muted)
-                    FamiliarText(value, Modifier.padding(bottom = SpacingTokens.s2.toComposeDp()))
+                    FamiliarText(value, Modifier.padding(bottom = SpacingTokens.block.toComposeDp()))
                 }
             }
         }

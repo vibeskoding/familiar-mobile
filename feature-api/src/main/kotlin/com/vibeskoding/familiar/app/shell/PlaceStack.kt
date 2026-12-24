@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.shell
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.core.layout.OpenPanes
 import com.vibeskoding.familiar.core.layout.SupportKind
+import com.vibeskoding.familiar.core.session.SessionRef
 
 /** One visit of a [place]. The [id] names its state (view models, scroll, text) for as long as it is in the stack. */
 internal data class Entry(val id: Long, val place: Destination)
@@ -68,6 +69,31 @@ internal data class PlaceStack(
         }
     }
 
+    /**
+     * The places of the session [former] become places of [next]. Where [next] already had a chat, the two are one: the
+     * one that is higher, the open one, stays and the other leaves with its tools. A place that moves gets a new id, so
+     * what it holds in memory starts again for the new session. O(depth).
+     */
+    fun sessionBecame(former: SessionRef, next: SessionRef): PlaceStack {
+        if (former == next) return this
+        var id = nextId
+        val moved = entries.map { entry ->
+            val place = entry.place
+            if (place is Destination.InSession && place.session == former) Entry(id++, place.of(next)) else entry
+        }
+        val chat = Destination.Chat(next)
+        val kept = moved.indexOfLast { it.place == chat }
+        var isDropped = false
+        val single = moved.filterIndexed { index, entry ->
+            when {
+                entry.place == chat -> isDropped = index != kept
+                kindOf(entry.place) == null -> isDropped = false
+            }
+            !isDropped
+        }
+        return copy(entries = single, nextId = id)
+    }
+
     fun back(): PlaceStack = if (canGoBack) copy(entries = entries.dropLast(1)) else this
 
     /** The chat that the newest entries belong to: only tools of the same session lie above it. O(depth). */
@@ -75,6 +101,16 @@ internal data class PlaceStack(
         val session = (current.place as? Destination.InSession)?.session ?: return null
         val below = entries.lastOrNull { kindOf(it.place) == null }
         return below?.takeIf { it.place == Destination.Chat(session) }
+    }
+
+    /** This place for another [session]. */
+    private fun Destination.InSession.of(session: SessionRef): Destination = when (this) {
+        is Destination.Chat -> copy(session = session)
+        is Destination.Agents -> copy(session = session)
+        is Destination.Terminal -> copy(session = session)
+        is Destination.Files -> copy(session = session)
+        is Destination.FileView -> copy(session = session)
+        is Destination.Changes -> copy(session = session)
     }
 
     companion object {

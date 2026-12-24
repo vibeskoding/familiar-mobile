@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.ui.computers
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import com.vibeskoding.familiar.app.computers.R
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.Banner
 import com.vibeskoding.familiar.ui.system.component.BannerSlot
+import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.ContentSheet
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -28,11 +30,15 @@ internal fun NotifyExplanation(onContinue: () -> Unit, onLater: () -> Unit) {
     ContentSheet(stringResource(R.string.computers_notify_title), onDismiss = onLater) {
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(SpacingTokens.padding.toComposeDp()),
-            verticalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.section.toComposeDp()),
         ) {
             FamiliarText(stringResource(R.string.computers_notify_explained))
-            FamiliarButton(stringResource(R.string.computers_notify_allow), onContinue)
-            FamiliarButton(stringResource(R.string.computers_notify_later), onLater)
+            val gap = SpacingTokens.dialogButtonGap.toComposeDp()
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap, Alignment.End)) {
+                FamiliarButton(stringResource(R.string.computers_notify_later), onLater)
+                val allow = stringResource(R.string.computers_notify_allow)
+                FamiliarButton(allow, onContinue, weight = ButtonWeight.Primary)
+            }
         }
     }
 }

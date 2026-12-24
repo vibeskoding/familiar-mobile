@@ -134,6 +134,10 @@ class RuleSelfTest {
             DesignRules.menuRowsHaveIcons(seed("menu-row-without-icon")),
             "SeededMenuItem has no non-null 'icon'",
         )
+        assertFound(
+            DesignRules.sizesComeThroughTheTheme(seed("size-outside-theme")),
+            "size read outside the theme",
+        )
         assertFound(DesignRules.brandGuard(seed("terracotta"), emptyList()), "#D97757")
         assertFound(DesignRules.brandGuard(seed("sparkle-glyph"), emptyList()), "spark or star glyph")
     }

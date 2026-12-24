@@ -59,7 +59,7 @@ internal fun EditQueuedMessage(
                 interaction = interaction,
                 modifier = Modifier.focusRequester(focus),
             )
-            val gap = SpacingTokens.s2.toComposeDp()
+            val gap = SpacingTokens.cardButtonGap.toComposeDp()
             FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap, Alignment.End)) {
                 FamiliarButton(stringResource(R.string.composer_cancel), onDismiss)
                 FamiliarButton(

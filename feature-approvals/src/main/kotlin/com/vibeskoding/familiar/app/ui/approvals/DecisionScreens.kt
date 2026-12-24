@@ -61,8 +61,10 @@ internal fun SessionCards(
 /** A request that has no card says so, and where it is answered (US-034.5). */
 @Composable
 private fun TerminalOnly(onOpenTerminal: () -> Unit) {
-    FamiliarText(stringResource(R.string.approvals_terminal_only))
-    FamiliarButton(stringResource(R.string.approvals_open_terminal), onOpenTerminal)
+    Column(Modifier.padding(SpacingTokens.padding.toComposeDp())) {
+        FamiliarText(stringResource(R.string.approvals_terminal_only))
+        FamiliarButton(stringResource(R.string.approvals_open_terminal), onOpenTerminal)
+    }
 }
 
 /** The full card of one request, for a notification and the "Needs you" list. */
@@ -151,7 +153,10 @@ private fun HistoryList(state: HistoryState.Loaded, actions: HistoryActions) {
     LazyColumn(Modifier.fillMaxSize()) {
         items(state.entries, key = LoggedApproval::id) { Entry(it, actions.timeOf, Modifier.padding(padding)) }
         if (state.hasMore) {
-            item { FamiliarButton(stringResource(R.string.approvals_history_more), actions.onMore) }
+            item {
+                val more = stringResource(R.string.approvals_history_more)
+                FamiliarButton(more, actions.onMore, Modifier.padding(horizontal = padding))
+            }
         }
     }
 }

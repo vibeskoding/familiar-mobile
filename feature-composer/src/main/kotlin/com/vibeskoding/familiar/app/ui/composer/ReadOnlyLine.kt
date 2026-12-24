@@ -34,7 +34,10 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 internal fun ReadOnlyLine(hold: SessionHold, modifier: Modifier = Modifier) {
     var helps by rememberSaveable { mutableStateOf(false) }
     FlowRow(
-        modifier = modifier.fillMaxWidth().heightIn(min = ControlTokens.composerFooter.toComposeDp()),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = ControlTokens.composerFooter.toComposeDp())
+            .padding(horizontal = SpacingTokens.padding.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {

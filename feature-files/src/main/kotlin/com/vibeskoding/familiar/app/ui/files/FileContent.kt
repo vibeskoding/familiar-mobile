@@ -109,7 +109,7 @@ private fun SourceView(state: FileState, list: LazyListState, modifier: Modifier
 @Composable
 private fun CodeLine(line: ShownLine, language: String?) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.s2.toComposeDp()),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = SpacingTokens.linePad.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
     ) {
         DisableSelection {

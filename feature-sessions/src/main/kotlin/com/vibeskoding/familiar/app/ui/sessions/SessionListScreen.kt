@@ -98,7 +98,7 @@ private fun NoSession(onStart: () -> Unit) =
 private fun Message(title: Int, body: Int? = null, action: @Composable () -> Unit = {}) {
     Column(
         modifier = Modifier.fillMaxSize().padding(SpacingTokens.s6.toComposeDp()),
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp(), Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.block.toComposeDp(), Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         FamiliarText(stringResource(title), role = TextRole.Title)

@@ -60,6 +60,43 @@ class PlaceStackTest {
     }
 
     @Test
+    fun aSessionThatBecomesAnotherTakesItsPlacesAlong() {
+        val opened = start.open(chat).open(files).open(Destination.FileView(session, "/a"))
+
+        val moved = opened.sessionBecame(session, other)
+
+        val expected = listOf(
+            Destination.Sessions,
+            Destination.Chat(other),
+            Destination.Files(other),
+            Destination.FileView(other, "/a"),
+        )
+        assertEquals(expected, places(moved))
+        assertEquals(OpenPanes.Main(SupportKind.Files), moved.open)
+        assertNotEquals(opened.current.id, moved.current.id)
+        assertEquals(moved.entries, moved.sessionBecame(session, other).entries)
+        assertEquals(opened.entries, opened.sessionBecame(session, session).entries)
+    }
+
+    @Test
+    fun twoPlacesOfOneSessionBecomeOneAndTheOpenOneStays() {
+        val next = Destination.Chat(other)
+        val newOnTop = start.open(chat).open(terminal).open(Destination.Settings).open(next)
+
+        val fromBelow = newOnTop.sessionBecame(session, other)
+
+        assertEquals(listOf(Destination.Sessions, Destination.Settings, next), places(fromBelow))
+        assertEquals(newOnTop.current, fromBelow.current)
+
+        val oldOnTop = start.open(next).open(Destination.Terminal(other)).open(chat).open(terminal)
+
+        val fromAbove = oldOnTop.sessionBecame(session, other)
+
+        assertEquals(listOf(Destination.Sessions, next, Destination.Terminal(other)), places(fromAbove))
+        assertEquals(OpenPanes.Main(SupportKind.Terminal), fromAbove.open)
+    }
+
+    @Test
     fun aChatThatIsOpenBelowComesBackInsteadOfOpeningTwice() {
         val opened = start.open(chat)
         assertEquals(opened.current, opened.open(terminal).open(chat).current)

@@ -64,6 +64,7 @@ class DensityTablesTest {
         SpacingTokens.rowPad to (8 to 12),
         SpacingTokens.buttonPad to (12 to 16),
         SpacingTokens.chipPad to (8 to 12),
+        SpacingTokens.linePad to (8 to 12),
         SpacingTokens.cardButtonGap to (8 to 12),
         SpacingTokens.dialogButtonGap to (12 to 16),
     )

@@ -52,7 +52,7 @@ class ScreenLooksTest {
     @Test
     fun aTextThatIsCutOnlyWithLargeLettersIsFound() {
         val found = problemsOf { FamiliarText("Two words", Modifier.height(24.dp)) }
-        assertContains(found, "LargestText at 320 dp: the text \"Two words\" is cut")
+        assertContains(found, "LargestText at 300 dp: the text \"Two words\" is cut")
         assert("Plain" !in found) { found }
     }
 
@@ -69,7 +69,7 @@ class ScreenLooksTest {
     @Test
     fun aTextThatOnlyEndsInAnEllipsisForLackOfHeightIsFound() {
         val found = problemsOf { BasicText(sentence, Modifier.height(24.dp), overflow = TextOverflow.Ellipsis) }
-        assertContains(found, "Plain at 320 dp: the text \"$sentence\" is cut")
+        assertContains(found, "Plain at 300 dp: the text \"$sentence\" is cut")
     }
 
     @Test

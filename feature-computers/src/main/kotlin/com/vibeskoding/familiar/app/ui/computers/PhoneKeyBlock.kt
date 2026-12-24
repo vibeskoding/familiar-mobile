@@ -33,7 +33,7 @@ internal fun CopyableBlock(
     var copied by remember(text) { mutableStateOf(false) }
     Column(modifier) {
         CodeBlock(text)
-        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp())) {
             FamiliarButton(
                 label = stringResource(if (copied) R.string.copied else R.string.copy),
                 onClick = {

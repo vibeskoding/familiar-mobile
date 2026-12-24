@@ -61,7 +61,8 @@ private fun BannerRow(banner: Banner, maxLines: Int, onTap: () -> Unit, hidden: 
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = OverlayTokens.banner.toComposeDp())
-            .padding(horizontal = SpacingTokens.edge.toComposeDp()),
+            // An opened notice has several lines, which must not touch the edges.
+            .padding(SpacingTokens.edge.toComposeDp(), SpacingTokens.tight.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.inline.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {

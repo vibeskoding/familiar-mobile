@@ -14,7 +14,7 @@ object ActionIcons {
         UiAction.Overwrite -> FamiliarIcon.FindReplace
         UiAction.Archive -> FamiliarIcon.Archive
         UiAction.Unarchive -> FamiliarIcon.Inbox
-        UiAction.EndSession -> FamiliarIcon.Stop
+        UiAction.EndSession, UiAction.Stop -> FamiliarIcon.Stop
         UiAction.Restore -> FamiliarIcon.Undo
         UiAction.Move -> FamiliarIcon.DriveFileMove
         UiAction.Copy -> FamiliarIcon.ContentCopy
@@ -72,5 +72,11 @@ object ActionIcons {
         UiAction.PageDown -> FamiliarIcon.KeyboardDoubleArrowDown
         UiAction.LargerText -> FamiliarIcon.TextIncrease
         UiAction.SmallerText -> FamiliarIcon.TextDecrease
+        UiAction.Kill -> FamiliarIcon.Block
+        UiAction.Restart -> FamiliarIcon.Refresh
+        UiAction.Dismiss -> FamiliarIcon.Close
+        UiAction.Pin -> FamiliarIcon.Keep
+        UiAction.Group -> FamiliarIcon.Folder
+        UiAction.Compact -> FamiliarIcon.UnfoldLess
     }
 }

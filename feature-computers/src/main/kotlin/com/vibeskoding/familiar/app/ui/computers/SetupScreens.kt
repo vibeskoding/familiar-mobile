@@ -56,7 +56,7 @@ internal fun SetupFrame(step: SetupStep, onBack: (() -> Unit)?, content: @Compos
 private fun StepDots(position: Int, modifier: Modifier) {
     val spoken = stringResource(R.string.computers_setup_step, position, SetupStep.COUNT)
     Row(
-        modifier = modifier.padding(top = SpacingTokens.s2.toComposeDp()).clearAndSetSemantics {
+        modifier = modifier.padding(top = SpacingTokens.block.toComposeDp()).clearAndSetSemantics {
             contentDescription = spoken
             liveRegion = LiveRegionMode.Polite
         },

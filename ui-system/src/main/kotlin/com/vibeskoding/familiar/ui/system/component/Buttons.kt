@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.vibeskoding.familiar.core.design.Argb
@@ -105,7 +106,7 @@ fun FamiliarButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon?.let { FamiliarIconImage(it, label = null, colour = content) }
-            FamiliarText(label, role = TextRole.Row, colour = content)
+            FamiliarText(label, role = TextRole.Row, colour = content, align = TextAlign.Center)
         }
     }
 }
