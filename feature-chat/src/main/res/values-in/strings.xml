@@ -17,10 +17,9 @@
         <item quantity="other">Ke pesan terbaru · %1$d baru</item>
     </plurals>
     <string name="chat_new_message">Pesan baru: %1$s</string>
-    <string name="chat_link_title">Buka tautan ini?</string>
-    <string name="chat_link_body">%1$s\n\nTautan ini menuju %2$s</string>
+    <string name="chat_link_title">Buka %1$s?</string>
     <string name="chat_link_open">Buka tautan</string>
-    <string name="chat_link_other_title">Tautan ini bukan halaman web</string>
+    <string name="chat_link_other_title">Tautan ini tidak dapat dibuka di sini</string>
     <string name="chat_link_copy">Salin tautan</string>
     <string name="chat_link_no_browser">Tidak ada aplikasi di ponsel ini yang dapat membuka halaman web.</string>
     <string name="chat_from_you">Pesan Anda</string>

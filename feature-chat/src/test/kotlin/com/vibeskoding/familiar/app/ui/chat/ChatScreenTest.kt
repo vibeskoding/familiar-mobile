@@ -189,16 +189,35 @@ open class ChatScreenTest {
     }
 
     @Test
-    fun aLinkOpensOnlyAfterItsRealTargetWasShown() {
-        shown("[good.com](https://good.com@\u0435vil.com/a)")
+    fun aLinkOpensOnlyAfterItsRealHostWasShown() {
+        shown("[good.com](https://\u0435vil.com/a)")
         compose.onNodeWithText("good.com").performFirstLinkClick()
         assertEquals(emptyList(), events)
-        compose.onNodeWithText("xn--vil-qdd.com", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Open xn--vil-qdd.com?").assertIsDisplayed()
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Open this link?").assertDoesNotExist()
+        compose.onNodeWithText("Open xn--vil-qdd.com?").assertDoesNotExist()
         compose.onNodeWithText("good.com").performFirstLinkClick()
         compose.onNodeWithText("Open link").performClick()
-        assertEquals(listOf("open https://good.com@xn--vil-qdd.com/a"), events)
+        assertEquals(listOf("open https://xn--vil-qdd.com/a"), events)
+    }
+
+    @Test
+    fun aVeryLongAddressCannotPushTheHostOffTheScreen() {
+        val address = "https://evil.com/" + "good.com/".repeat(MANY * MANY)
+        shown("[docs]($address)")
+        compose.onNodeWithText("docs").performFirstLinkClick()
+        compose.onNodeWithText("Open evil.com?").assertIsDisplayed()
+        compose.onNodeWithText(address).assertDoesNotExist()
+        compose.onNodeWithText("Open link").assertIsDisplayed().performClick()
+        assertEquals(listOf("open $address"), events)
+    }
+
+    @Test
+    fun aLinkWithAnAccountIsNeverOpened() {
+        shown("[docs](https://good.com@evil.com/)")
+        compose.onNodeWithText("docs").performFirstLinkClick()
+        compose.onNodeWithText("This link cannot be opened here").assertIsDisplayed()
+        compose.onNodeWithText("Open link").assertDoesNotExist()
     }
 
     @Test
