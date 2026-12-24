@@ -60,7 +60,7 @@ internal fun Panel(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PanelActions(actions: @Composable () -> Unit) {
+internal fun PanelActions(actions: @Composable () -> Unit) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(top = SpacingTokens.block.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp(), Alignment.End),

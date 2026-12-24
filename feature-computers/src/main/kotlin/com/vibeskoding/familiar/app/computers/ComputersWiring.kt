@@ -80,19 +80,21 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         ChosenCommandConnections(pool) { profiles.chosenPath(it).first() }
     }
 
-    private var hookPackages: (() -> HookPackages)? = null
+    private var cards: ApprovalCards? = null
 
     /**
-     * The composition root hands over the hook files of the approvals, so the check-up can look for them. Without it
-     * the check-up has no row for the cards. It must be called before the first screen is drawn.
+     * The composition root hands over the hook files of the approvals, so the check-up can look for them, and the
+     * [page] that sets them up, which the wizard shows as a step of its own. Without them the check-up has no row and
+     * the wizard no step for the cards. It must be called before the first screen is drawn.
      */
-    fun cardsFrom(packages: () -> HookPackages) {
-        hookPackages = packages
+    fun cardsFrom(packages: () -> HookPackages, page: () -> Feature) {
+        cards = ApprovalCards(packages, page)
     }
 
     private val screens by lazy(::ports)
     private val setup by lazy {
-        SetupModel(screens.computers, screens.connections, SetupProgress(services.platform.phoneState))
+        val progress = SetupProgress(services.platform.phoneState)
+        SetupModel(screens.computers, screens.connections, progress, hasApprovals = cards != null)
     }
 
     /** The screens of this feature. */
@@ -100,7 +102,7 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
 
     /** Shows "Set up Familiar" until the person has finished it, and then [content], the app itself (US-010). */
     @Composable
-    fun Setup(content: @Composable () -> Unit) = SetupGate(setup, screens, content)
+    fun Setup(content: @Composable () -> Unit) = SetupGate(setup, screens, cards?.page, content)
 
     private val places = MutableStateFlow(emptyList<Destination>())
     private val notifications = Notifications(services, ::connections, places)
@@ -128,8 +130,8 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val repository = services.platform.computers
         val computers = ComputersModel(repository, identity)
         val connections = ConnectionsModel(computers, repository, pool, pool.problems())
-        val cards = hookPackages?.let { CardsLook.over(it) }
-        val checkUp = CheckUp(pool, CheckTools(ScriptCliProbe(), CliSessionsLook(), cards), profiles)
+        val look = cards?.let { CardsLook.over(it.packages) }
+        val checkUp = CheckUp(pool, CheckTools(ScriptCliProbe(), CliSessionsLook(), look), profiles)
         val background = BackgroundChoice(services.platform.phoneState)
         val models = ComputerModels(computers, connections, CheckUpModel(checkUp, profiles, background))
         return ComputersPorts(models, health, services.platform.scope)
@@ -192,3 +194,6 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         fun prepareProcess() = SshCrypto.installProvider()
     }
 }
+
+/** What the approvals hand over to this feature. */
+private class ApprovalCards(val packages: () -> HookPackages, val page: () -> Feature)

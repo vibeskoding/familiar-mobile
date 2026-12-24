@@ -156,4 +156,11 @@
     <string name="computers_check_fix_cards">Tanpa kartu, permintaan dijawab di komputer atau di Terminal.</string>
     <string name="computers_check_set_up_cards">Pasang persetujuan</string>
     <string name="computers_set_up_background">Siapkan sesi latar belakang</string>
+    <string name="computers_guide_hello">Halo! Saya bantu Anda menjangkau komputer dari sini.</string>
+    <string name="computers_guide_computer">Beri tahu saya di mana komputer Anda.</string>
+    <string name="computers_guide_identity">Periksa baik-baik: apakah ini cocok dengan komputer Anda?</string>
+    <string name="computers_guide_key">Mari beri ponsel ini kuncinya sendiri.</string>
+    <string name="computers_guide_check">Melihat sebentar komputer Anda.</string>
+    <string name="computers_guide_approvals">Bagian ini soal keamanan Anda. Baca, lalu pilih.</string>
+    <string name="computers_guide_done">Semuanya siap.</string>
 </resources>

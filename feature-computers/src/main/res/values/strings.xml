@@ -162,4 +162,11 @@
     <string name="computers_check_fix_cards">Without them, requests are answered at the computer or in the Terminal.</string>
     <string name="computers_check_set_up_cards">Set up approvals</string>
     <string name="computers_set_up_background">Set up background sessions</string>
+    <string name="computers_guide_hello">Hi! I will help you reach your computer from here.</string>
+    <string name="computers_guide_computer">Tell me where your computer lives.</string>
+    <string name="computers_guide_identity">One careful look: does this match your computer?</string>
+    <string name="computers_guide_key">Let us give this phone its own key.</string>
+    <string name="computers_guide_check">Taking a quick look at your computer.</string>
+    <string name="computers_guide_approvals">This part is about your safety. Read it, then choose.</string>
+    <string name="computers_guide_done">Everything is set.</string>
 </resources>

@@ -35,12 +35,16 @@ class SetupModelTest {
     private val problems = MutableStateFlow<Map<Long, ConnectError>>(emptyMap())
     private val form = ComputerForm("Desk", "desk.lan", "2222", "user")
 
-    private fun TestScope.wizard(stored: FakeComputers = FakeComputers()): SetupModel {
+    private fun TestScope.wizard(
+        stored: FakeComputers = FakeComputers(),
+        hasApprovals: Boolean = false,
+    ): SetupModel {
         val computers = ComputersModel(stored) { Outcome.Success(PhonePublicKey("key line")) }
         val model = SetupModel(
             computers,
             ConnectionsModel(computers, stored, connections, problems),
             SetupProgress(InMemoryPhoneState()),
+            hasApprovals,
         )
         backgroundScope.launch { model.run() }
         runCurrent()
@@ -107,5 +111,20 @@ class SetupModelTest {
         assertEquals(form, model.typed)
         answer(5, ConnectionState.Online(0))
         assertEquals(SetupStep.CheckUp(5), model.step.value)
+    }
+
+    @Test
+    fun withAPageForThemTheApprovalsComeBeforeTheEnd() = runTest {
+        val stored = FakeComputers(Computer(5, "Desk", SshAddress("desk.lan", 2222, "user")))
+        val model = wizard(stored, hasApprovals = true)
+        answer(5, ConnectionState.Online(0))
+        model.checked()
+        assertEquals(SetupStep.Approvals(5), model.step.value)
+        model.back()
+        assertEquals(SetupStep.CheckUp(5), model.step.value)
+        assertEquals(listOf(5L), stored.computers().first().getOrNull()?.map { it.id }, "the computer stays")
+        model.checked()
+        model.approvalsSettled()
+        assertEquals(SetupStep.Done(5), model.step.value)
     }
 }

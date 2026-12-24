@@ -10,6 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vibeskoding.familiar.app.feature.Destination
+import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.presentation.computers.SetupModel
 import com.vibeskoding.familiar.app.ui.computers.AddComputerActions
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
@@ -17,45 +20,74 @@ import com.vibeskoding.familiar.app.ui.computers.CheckStepActions
 import com.vibeskoding.familiar.app.ui.computers.ComputerDetailsScreen
 import com.vibeskoding.familiar.app.ui.computers.DetailsActions
 import com.vibeskoding.familiar.app.ui.computers.FormStart
+import com.vibeskoding.familiar.app.ui.computers.SetupApprovals
 import com.vibeskoding.familiar.app.ui.computers.SetupCheck
 import com.vibeskoding.familiar.app.ui.computers.SetupDone
 import com.vibeskoding.familiar.app.ui.computers.SetupFrame
 import com.vibeskoding.familiar.app.ui.computers.SetupHello
 import com.vibeskoding.familiar.core.computer.SetupStep
+import com.vibeskoding.familiar.core.computer.place
 import kotlinx.coroutines.launch
 
 /** Shows the wizard until the person has been through it, and then [content], the whole app (US-010.1). */
 @Composable
-internal fun SetupGate(setup: SetupModel, ports: ComputersPorts, content: @Composable () -> Unit) {
+internal fun SetupGate(
+    setup: SetupModel,
+    ports: ComputersPorts,
+    cardsPage: (() -> Feature)?,
+    content: @Composable () -> Unit,
+) {
     val isDone: Boolean? by setup.isDone.collectAsStateWithLifecycle(initialValue = null)
     when (isDone) {
         null -> Unit
         true -> content()
-        false -> Wizard(setup, ports)
+        false -> Wizard(setup, ports, cardsPage)
     }
 }
 
+/** One frame for every step, so that the frame sees a step being completed and can show it (US-010.4). */
 @Composable
-private fun Wizard(setup: SetupModel, ports: ComputersPorts) {
+private fun Wizard(setup: SetupModel, ports: ComputersPorts, cardsPage: (() -> Feature)?) {
     val step by setup.step.collectAsStateWithLifecycle()
     LaunchedEffect(setup) { setup.run() }
     val back: () -> Unit = { ports.scope.launch { setup.back() } }
-    when (val now = step) {
-        SetupStep.Hello -> SetupFrame(now, onBack = null) { SetupHello(setup::start, it) }
+    val now = step
+    SetupFrame(now, now.place(setup.hasApprovals), back.takeIf { now.hasWayBack }) { modifier ->
+        when (now) {
+            SetupStep.Hello -> SetupHello(setup::start, modifier)
 
-        SetupStep.AddComputer -> SetupFrame(now, back) { modifier ->
-            val actions = AddComputerActions(setup::save, saved = {}, cancel = back)
-            AddComputerScreen(actions, modifier, FormStart(setup.typed))
+            SetupStep.AddComputer -> {
+                val actions = AddComputerActions(setup::save, saved = {}, cancel = back)
+                AddComputerScreen(actions, modifier, FormStart(setup.typed))
+            }
+
+            is SetupStep.Identity -> OnTheWay(now.computerId, ports, back, modifier)
+
+            is SetupStep.Key -> OnTheWay(now.computerId, ports, back, modifier)
+
+            is SetupStep.CheckUp -> Check(now.computerId, setup, ports, modifier)
+
+            is SetupStep.Approvals -> SetupApprovals(setup::approvalsSettled, modifier) { pageModifier ->
+                val page = cardsPage?.let { remember(it) { it() } }
+                page?.Content(Destination.ComputerCards(now.computerId), BackOnly(back), pageModifier)
+            }
+
+            is SetupStep.Done -> Ready(now.computerId, setup, ports, modifier)
         }
-
-        is SetupStep.Identity -> SetupFrame(now, back) { OnTheWay(now.computerId, ports, back, it) }
-
-        is SetupStep.Key -> SetupFrame(now, back) { OnTheWay(now.computerId, ports, back, it) }
-
-        is SetupStep.CheckUp -> SetupFrame(now, onBack = null) { Check(now.computerId, setup, ports, it) }
-
-        is SetupStep.Done -> SetupFrame(now, onBack = null) { Ready(now.computerId, setup, ports, it) }
     }
+}
+
+private val SetupStep.hasWayBack: Boolean
+    get() = when (this) {
+        SetupStep.AddComputer, is SetupStep.Identity, is SetupStep.Key, is SetupStep.Approvals -> true
+        SetupStep.Hello, is SetupStep.CheckUp, is SetupStep.Done -> false
+    }
+
+/** The wizard has no panes: a page inside it can only go back. */
+private class BackOnly(private val onBack: () -> Unit) : Navigator {
+    override fun open(destination: Destination) = Unit
+
+    override fun back() = onBack()
 }
 
 /** The same screen as outside the wizard, so the words of the security questions are the same too (US-010.5). */
