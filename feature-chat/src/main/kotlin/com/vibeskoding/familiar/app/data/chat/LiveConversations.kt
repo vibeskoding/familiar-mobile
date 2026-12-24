@@ -106,6 +106,9 @@ class LiveConversations(
         }
     }.distinctUntilChanged()
 
+    /** The texts of the conversations that are in memory now, so that a report can tell what came from a chat. */
+    fun texts(): Sequence<String> = synchronized(lock) { kept.values.toList() }.asSequence().flatMap { it.texts() }
+
     private fun sharedFlow(session: SessionRef): Flow<LiveConversation> = follow(session)
         .onEach { live -> remember(session, live) }
         .onCompletion { proven.update { all -> all - session } }

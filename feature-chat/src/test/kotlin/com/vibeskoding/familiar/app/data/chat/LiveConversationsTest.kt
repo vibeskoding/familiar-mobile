@@ -302,4 +302,21 @@ class LiveConversationsTest {
         runCurrent()
         assertEquals(listOf(null, ContextUse(7L, 200_000L)), uses)
     }
+
+    @Test
+    fun theTextsOfAnOpenConversationAreThereForAReport() = runTest {
+        computer.connect()
+        val call = """{"type":"tool_use","id":"t","name":"Bash","input":{"command":"ls -la"}}"""
+        val block = """{"type":"tool_result","tool_use_id":"t","content":"total 8"}"""
+        computer.write(
+            prompt("asked"),
+            reply("answered"),
+            """{"type":"assistant","message":{"content":[$call]}}""",
+            """{"type":"user","message":{"content":[$block]}}""",
+        )
+        val conversations = conversations()
+        assertEquals(emptyList(), conversations.texts().toList())
+        collected(conversations.of(computer.session))
+        assertEquals(listOf("asked", "answered", "ls -la", "total 8"), conversations.texts().toList())
+    }
 }

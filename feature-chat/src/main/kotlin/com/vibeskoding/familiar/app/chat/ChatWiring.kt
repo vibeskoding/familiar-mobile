@@ -30,6 +30,7 @@ import com.vibeskoding.familiar.app.presentation.chat.AgentsModel
 import com.vibeskoding.familiar.app.presentation.chat.ChatState
 import com.vibeskoding.familiar.app.presentation.chat.ChatViewModel
 import com.vibeskoding.familiar.app.presentation.chat.ofSession
+import com.vibeskoding.familiar.app.presentation.chat.recordProblems
 import com.vibeskoding.familiar.app.ui.chat.AgentsActions
 import com.vibeskoding.familiar.app.ui.chat.AgentsPanel
 import com.vibeskoding.familiar.app.ui.chat.ChatActions
@@ -37,6 +38,7 @@ import com.vibeskoding.familiar.app.ui.chat.ChatParts
 import com.vibeskoding.familiar.app.ui.chat.ChatScreen
 import com.vibeskoding.familiar.app.ui.chat.MainAgent
 import com.vibeskoding.familiar.core.render.visibleText
+import com.vibeskoding.familiar.core.report.ReportAction
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.transcript.AgentId
@@ -70,6 +72,9 @@ class ChatWiring(
 
     /** What a conversation does now. */
     val activity: SessionActivityFeed by lazy { ConversationActivity(conversations, { agents }) { services.sessions } }
+
+    /** The texts of the open chats, for the redactor of a report (US-212); read when asked and never stored. */
+    fun texts(): Sequence<String> = conversations.texts()
 
     /** The screens of this feature. */
     val feature: Feature = object : Feature {
@@ -111,6 +116,10 @@ class ChatWiring(
             )
         }
         val panel = panelOf(session)
+        LaunchedEffect(holder) {
+            services.problems.action(ReportAction.OpenSession)
+            recordProblems(holder.state, services.problems)
+        }
         val state by holder.state.collectAsStateWithLifecycle()
         val entry by remember(session) { services.sessions.session(session) }.collectAsStateWithLifecycle(null)
         val context = LocalContext.current
