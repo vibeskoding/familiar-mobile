@@ -29,10 +29,11 @@ internal class RewindDrive(private val session: AttachedSession) {
         val prompt = session.prompt()
         if (prompt.isWorking) stop(TypeError.NotAtPrompt)
         if (prompt.draft.isNotEmpty()) stop(TypeError.TypedElsewhere(prompt.draft))
+        // Asked before the dialog is ours: a refusal here must not close a dialog that somebody else opened.
+        confirmIdle()
         // A cancel half way would leave the dialog open on the computer. Every wait is bounded.
         withContext(NonCancellable) {
             try {
-                confirmIdle()
                 open()
                 find(target)
                 restore(target, scope, confirmIdle)

@@ -32,24 +32,30 @@ import kotlinx.coroutines.flow.update
  * The CLI versions whose message box was recorded, with the flows whose screens were recorded too. On any other version
  * no key is pressed at all; a flow that is missing is hidden and refused. No screen of the shell mode was recorded yet,
  * and its box may not look like the box of a message, so [GuardedAction.RunCommand] is missing everywhere.
+ * [GuardedAction.Rewind] is missing until the match of its screen withstands forged text (security review 2026-12-25).
  */
 private val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
-    "2.1.348" to setOf(GuardedAction.SwitchMode, GuardedAction.Rewind),
-    "2.1.357" to setOf(GuardedAction.Rewind),
+    "2.1.348" to setOf(GuardedAction.SwitchMode),
+    "2.1.357" to emptySet(),
 )
 
 /**
  * Types into sessions of the CLI through `attach` (pattern: ports and adapters). It attaches for one action with the
  * size the session has, reads the screen before every key, and detaches in every case.
  */
-public class DrivenTerminal(private val connections: HostConnections, sessions: SessionDirectory) :
-    SessionTerminal {
+public class DrivenTerminal internal constructor(
+    private val connections: HostConnections,
+    sessions: SessionDirectory,
+    private val proven: Map<String, Set<GuardedAction>>,
+) : SessionTerminal {
+    public constructor(connections: HostConnections, sessions: SessionDirectory) : this(connections, sessions, PROVEN)
+
     private val attacher = SessionAttacher(connections, sessions)
     private val seen = MutableStateFlow<Map<SessionRef, SeenMode>>(emptyMap())
 
     override fun offered(session: SessionRef): Flow<Set<GuardedAction>> = flow {
         emit(emptySet())
-        versionOn(session).getOrNull()?.let { emit(PROVEN[it].orEmpty()) }
+        versionOn(session).getOrNull()?.let { emit(proven[it].orEmpty()) }
     }
 
     override suspend fun submit(
@@ -62,7 +68,7 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
         return onRecorded(session) { version ->
             val mayType = when (barOf(text)) {
                 null -> true
-                PromptBar.ShellCommand -> GuardedAction.RunCommand in PROVEN[version].orEmpty()
+                PromptBar.ShellCommand -> GuardedAction.RunCommand in proven[version].orEmpty()
                 PromptBar.SideQuestion -> false
             }
             if (!mayType) return@onRecorded Outcome.Failure(TypeError.UnknownScreen)
@@ -85,7 +91,7 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
 
     override suspend fun perform(session: SessionRef, flow: GuardedFlow): Outcome<Unit, TypeError> =
         onRecorded(session) { version ->
-            if (flow.action in PROVEN[version].orEmpty()) {
+            if (flow.action in proven[version].orEmpty()) {
                 perform(session, flow, version)
             } else {
                 Outcome.Failure(TypeError.UnknownScreen)
@@ -129,7 +135,7 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
         session: SessionRef,
         act: suspend (String) -> Outcome<Unit, TypeError>,
     ): Outcome<Unit, TypeError> = versionOn(session).flatMap { version ->
-        if (version != null && version in PROVEN) act(version) else Outcome.Failure(TypeError.UnknownScreen)
+        if (version != null && version in proven) act(version) else Outcome.Failure(TypeError.UnknownScreen)
     }
 
     /** The version on the computer of [session], or null when the command does not name one. */

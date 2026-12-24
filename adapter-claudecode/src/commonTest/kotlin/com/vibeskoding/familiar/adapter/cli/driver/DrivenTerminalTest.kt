@@ -61,16 +61,21 @@ class DrivenTerminalTest {
     /** Runs each time the computer is asked for its list, before it answers. */
     private var onList: suspend () -> Unit = {}
     private val opened = mutableListOf<Pair<String, TerminalSize>>()
+    /** No version offers a rewind in the app; its drive is still tested, on the versions it was recorded on. */
+    private val withRewind = mapOf(
+        "2.1.348" to setOf(GuardedAction.SwitchMode, GuardedAction.Rewind),
+        "2.1.357" to setOf(GuardedAction.Rewind),
+    )
+
     private val terminal = terminalOf(cli)
 
-    private fun terminalOf(channel: FakeCli) = DrivenTerminal(
-        OneComputer(
-            ScriptedLink(::answer, { if (it == LIST_SESSIONS_SCRIPT) onList() }) { command, view ->
-                opened += command to view
-                channel.also(FakeCli::draw)
-            },
-        ),
-        OneSession { row },
+    private fun terminalOf(channel: FakeCli) = DrivenTerminal(computerOf(channel), OneSession { row }, withRewind)
+
+    private fun computerOf(channel: FakeCli) = OneComputer(
+        ScriptedLink(::answer, { if (it == LIST_SESSIONS_SCRIPT) onList() }) { command, view ->
+            opened += command to view
+            channel.also(FakeCli::draw)
+        },
     )
 
     private fun answer(script: String): String = when (script) {
@@ -531,6 +536,18 @@ class DrivenTerminalTest {
     }
 
     @Test
+    fun theAppOffersARewindOnNoVersion() = runTest {
+        val shipped = DrivenTerminal(computerOf(cli), OneSession { row })
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        listOf("2.1.348" to setOf(GuardedAction.SwitchMode), "2.1.357" to emptySet()).forEach { (number, offered) ->
+            version = "$number (the program)\n"
+            assertEquals(offered, shipped.offered(ref).toList().last(), number)
+            assertEquals(TypeError.UnknownScreen, shipped.perform(ref, flow).errorOrNull(), number)
+        }
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
     fun aRewindPicksThePromptAndTheChoiceByTheirWords() = runTest {
         cli.prompts = listOf("same", "other", "same", "last")
         cli.options = listOf("Never mind", "Restore code", "Restore conversation")
@@ -674,6 +691,31 @@ class DrivenTerminalTest {
         assertIs<TypeError.Host>(terminal.perform(ref, flow).errorOrNull())
         assertTrue(cli.keys.none { it in "1".."9" }, cli.keys.toString())
         assertEquals(null, cli.restored)
+    }
+
+    @Test
+    fun aRewindTheListRefusesPressesNoKeyOnTheDialogOfAnother() = runTest {
+        val idle = row
+        var reads = 0
+        listed = listOf(idle)
+        onList = {
+            if (++reads == 2) {
+                cli.dialog = listOf(
+                    "  Rewind",
+                    "  Restore the code and/or conversation to the point before…",
+                    "  ❯ (current)",
+                    "  ↑/↓ to navigate · enter to continue · esc to cancel",
+                )
+                cli.draw()
+                listed = listOf(idle.copy(state = "working", status = "busy"))
+                // The new frame reaches the phone before the list does.
+                yield()
+            }
+        }
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        assertEquals(TypeError.TurnRuns, terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.isEmpty(), cli.keys.toString())
+        assertDetached()
     }
 
     @Test
