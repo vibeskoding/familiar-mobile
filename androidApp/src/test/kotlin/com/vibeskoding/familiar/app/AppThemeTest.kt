@@ -1,0 +1,19 @@
+package com.vibeskoding.familiar.app
+
+import android.app.UiModeManager
+import com.vibeskoding.familiar.core.settings.ThemeChoice
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class AppThemeTest {
+    @Test
+    fun everyChoiceHasItsModeAndTheDefaultFollowsThePhone() {
+        val modes = ThemeChoice.entries.associateWith(::nightModeOf)
+        val expected = mapOf(
+            ThemeChoice.System to UiModeManager.MODE_NIGHT_AUTO,
+            ThemeChoice.Light to UiModeManager.MODE_NIGHT_NO,
+            ThemeChoice.Dark to UiModeManager.MODE_NIGHT_YES,
+        )
+        assertEquals(expected, modes)
+    }
+}

@@ -1,8 +1,10 @@
 package com.vibeskoding.familiar.host.fake
 
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.host.files.FileError
+import com.vibeskoding.familiar.host.files.OpenedFile
 import com.vibeskoding.familiar.host.files.RemoteEntry
 import com.vibeskoding.familiar.host.files.RemoteFiles
 import com.vibeskoding.familiar.host.files.RemoteKind
@@ -33,10 +35,28 @@ public class FakeRemoteFiles(public val contents: MutableMap<String, ByteArray> 
             bytes.copyOfRange(from, (from.toLong() + length).coerceAtMost(bytes.size.toLong()).toInt())
         }
 
+    override suspend fun <T> withFile(
+        path: String,
+        use: suspend (OpenedFile) -> Outcome<T, FileError>,
+    ): Outcome<T, FileError> = find(path).flatMap { bytes ->
+        use(Opened(path, FakeRemoteFiles(mutableMapOf(path to bytes))))
+    }
+
+    override suspend fun delete(path: String): Outcome<Unit, FileError> =
+        find(path).map { contents.remove(path) }.map { }
+
     override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?): Outcome<Saved, FileError> {
         contents[path] = bytes
         return Outcome.Success(Saved())
     }
 
     override suspend fun createFolder(path: String): Outcome<Unit, FileError> = Outcome.Success(Unit)
+
+    /** Keeps the content of the moment it was opened, as a file that is replaced later does. */
+    private class Opened(override val realPath: String, private val held: FakeRemoteFiles) : OpenedFile {
+        override suspend fun stat(): Outcome<RemoteEntry, FileError> = held.stat(realPath)
+
+        override suspend fun read(offset: Long, length: Int): Outcome<ByteArray, FileError> =
+            held.read(realPath, offset, length)
+    }
 }

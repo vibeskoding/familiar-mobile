@@ -21,8 +21,8 @@ import com.vibeskoding.familiar.ui.system.theme.TextRole
 
 /** Says that notifications may be missing (US-057.5). It stays until the person puts it away. */
 @Composable
-internal fun BackgroundStopNotice(stop: BackgroundStop, putAway: () -> Unit) {
-    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+internal fun BackgroundStopNotice(stop: BackgroundStop, putAway: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         FamiliarText(sentenceOf(stop))
         FamiliarButton(stringResource(R.string.computers_health_put_away), putAway)
     }

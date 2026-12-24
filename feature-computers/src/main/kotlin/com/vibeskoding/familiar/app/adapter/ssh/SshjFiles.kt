@@ -2,16 +2,19 @@ package com.vibeskoding.familiar.app.adapter.ssh
 
 import com.hierynomus.sshj.sftp.RemoteResourceSelector
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.flatMap
+import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.host.connection.ChannelBudget
 import com.vibeskoding.familiar.host.connection.ChannelLease
 import com.vibeskoding.familiar.host.connection.ChannelUse
 import com.vibeskoding.familiar.host.files.FileError
+import com.vibeskoding.familiar.host.files.OpenedFile
 import com.vibeskoding.familiar.host.files.RemoteEntry
 import com.vibeskoding.familiar.host.files.RemoteFiles
-import com.vibeskoding.familiar.host.files.RemoteKind
 import com.vibeskoding.familiar.host.files.Saved
 import com.vibeskoding.familiar.host.transport.HostTimings
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
@@ -25,10 +28,10 @@ import net.schmizz.sshj.connection.channel.direct.Session
 import net.schmizz.sshj.connection.channel.direct.SessionFactory
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
+import net.schmizz.sshj.sftp.RemoteFile
 import net.schmizz.sshj.sftp.SFTPEngine
 import java.io.IOException
 
-private const val MILLIS_PER_SECOND = 1000L
 private const val PAGE_SIZE = 200
 private const val OWNER_ONLY_FOLDER = 448 // rwx------
 
@@ -46,7 +49,7 @@ internal class SshjFiles(
     private var lease: ChannelLease? = null
 
     override suspend fun stat(path: String): Outcome<RemoteEntry, FileError> = ask(path) { sftp ->
-        Outcome.Success(entryOf(path, path.trimEnd('/').substringAfterLast('/'), sftp.stat(path)))
+        Outcome.Success(entryOf(path, nameOf(path), sftp.stat(path)))
     }
 
     /** The server resolves a path whose last part is missing too, so the result has to exist as well. */
@@ -76,6 +79,27 @@ internal class SshjFiles(
 
     override suspend fun read(path: String, offset: Long, length: Int): Outcome<ByteArray, FileError> =
         ask(path) { sftp -> sftp.open(path).use { Outcome.Success(it.readRange(offset, length)) } }
+
+    /** The handle is closed also when the caller is cancelled between the opening and the first read. */
+    override suspend fun <T> withFile(
+        path: String,
+        use: suspend (OpenedFile) -> Outcome<T, FileError>,
+    ): Outcome<T, FileError> {
+        var held: RemoteFile? = null
+        try {
+            val opened = ask(path) { sftp ->
+                sftp.openPlain(path) { held = it }.map { (file, real) -> Opened(file, real) }
+            }
+            return opened.flatMap { use(it) }
+        } finally {
+            held?.let { file -> withContext(NonCancellable + io) { file.closeQuietly() } }
+        }
+    }
+
+    override suspend fun delete(path: String): Outcome<Unit, FileError> = ask(path) { sftp ->
+        sftp.remove(path)
+        Outcome.Success(Unit)
+    }
 
     override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?): Outcome<Saved, FileError> =
         ask(path) { sftp -> AtomicReplace(sftp).replace(path, bytes, expectedSha256) }
@@ -128,23 +152,11 @@ internal class SshjFiles(
         }
     }
 
-    private fun entryOf(path: String, name: String, facts: FileAttributes) = RemoteEntry(
-        path = path,
-        name = name,
-        kind = kindOf(facts.type),
-        size = facts.size,
-        modifiedAtMillis = facts.mtime * MILLIS_PER_SECOND,
-    )
+    private inner class Opened(private val handle: RemoteFile, override val realPath: String) : OpenedFile {
+        override suspend fun stat(): Outcome<RemoteEntry, FileError> =
+            ask(realPath) { Outcome.Success(entryOf(realPath, nameOf(realPath), handle.fetchAttributes())) }
 
-    private fun kindOf(type: FileMode.Type): RemoteKind = when (type) {
-        FileMode.Type.REGULAR -> RemoteKind.File
-
-        FileMode.Type.DIRECTORY -> RemoteKind.Folder
-
-        FileMode.Type.SYMLINK -> RemoteKind.Link
-
-        FileMode.Type.BLOCK_SPECIAL, FileMode.Type.CHAR_SPECIAL, FileMode.Type.FIFO_SPECIAL,
-        FileMode.Type.SOCKET_SPECIAL, FileMode.Type.UNKNOWN,
-        -> RemoteKind.Other
+        override suspend fun read(offset: Long, length: Int): Outcome<ByteArray, FileError> =
+            ask(realPath) { Outcome.Success(handle.readRange(offset, length)) }
     }
 }

@@ -17,6 +17,9 @@ sealed interface Destination {
 
     data object NewSession : Destination
 
+    /** One project: the real path of its [folder] on the computer, its sessions and its files (US-044.4). */
+    data class Project(val computerId: Long, val folder: String) : Destination
+
     /** The conversation of [session]. */
     data class Chat(override val session: SessionRef) : InSession
 
@@ -27,6 +30,12 @@ sealed interface Destination {
 
     /** The command line's own view of every agent on a computer, in the terminal (US-041.8). */
     data class AgentTerminal(val computerId: Long) : Destination
+
+    /**
+     * A terminal in [folder], an absolute path on the computer, for a start that no session can show yet: the command
+     * line first asks whether the folder is trusted (US-043.1).
+     */
+    data class FolderTerminal(val computerId: Long, val folder: String) : Destination
 
     /** Files of the project of [session], opened at [path] or at the project folder. */
     data class Files(override val session: SessionRef, val path: String? = null) : InSession
