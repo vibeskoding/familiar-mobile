@@ -2,7 +2,7 @@
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
 - Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (217 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **703 checks**, **1334 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Size: **705 checks**, **1336 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -4262,6 +4262,14 @@ line two" into field "field:Message"
 3. Assert: as many lines start as an option as there are options
 4. Assert: `pwd` shows the hidden characters of the path
 
+### PC-36 Security: no text of a question in the terminal draws an option that is not there: an input with line feeds, an input padded to the width of the terminal and a long wrapped title give no line that starts like an option (TP); a plain input is one line behind the bar (TN)
+
+- Stories: US-041, US-035 | Screens: SC-16 | Owner: b10-terminal | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: draw permission questions and long titles at two widths, with each padding
+3. Assert: only the two options start like one
+4. Assert: a plain question is drawn as it is
+
 ### PC-13 US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)
 
 - Stories: US-201 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
@@ -6678,6 +6686,15 @@ line two" into field "field:Message"
 5. Expect visible: "has settings, data or text sizes of its own"
 6. Tap "Show preview"
 7. Assert: the error is one line, and the source is shown as it was written
+
+### PC-35 DEC-191: a formula (four "$", also when a removed tag joins them) and a dash that is not a whole number of 1 or more wait for a tap (TP); three "$" and whole dashes draw (TN)
+
+- Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: check formulas and dashes, and draw what needs no tap
+3. Assert: each is what it should be
+4. Do: a whole and a tiny dash in a chat
+5. Assert: the whole one is drawn, the tiny one waits
 
 ### RD-30 B3 file viewer: hostile Markdown is drawn and the file type is read within 500 ms each; links, code spans, emphasis, headings and ragged tables still read as written (TP and TN)
 
@@ -9585,9 +9602,9 @@ and it failed" into field "field:What happened?"
 17. Expect NOT visible: "Code theme"
 
 
-## Latest results (merged 2026-12-24T09:23:50.862Z)
+## Latest results (merged 2026-12-24T10:17:01.873Z)
 
-- Runs: 1334, pass 1334, fail 0. Stories all green: 197 of 197 with a run.
+- Runs: 1336, pass 1336, fail 0. Stories all green: 197 of 197 with a run.
 - Checks with no run in any report: 0 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
@@ -9962,6 +9979,8 @@ and it failed" into field "field:What happened?"
 | PC-32 | pass | phone |  |
 | PC-33 | pass | phone |  |
 | PC-34 | pass | phone |  |
+| PC-35 | pass | phone |  |
+| PC-36 | pass | phone |  |
 | PC-13 | pass | phone, tablet-landscape |  |
 | PC-14 | pass | phone, tablet-landscape |  |
 | PC-15 | pass | phone, tablet-landscape |  |
