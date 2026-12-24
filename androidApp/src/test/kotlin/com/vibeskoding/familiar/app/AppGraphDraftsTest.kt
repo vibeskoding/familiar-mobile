@@ -40,8 +40,10 @@ class AppGraphDraftsTest {
         ),
     )
 
-    private fun computersWithDrafts(): List<String> =
-        storage.walk().filter(File::isFile).mapNotNull { it.parentFile?.name }.sorted().toList()
+    /** Lists, never walks: a folder that the clean-up removes meanwhile is then empty and no error. */
+    private fun computersWithDrafts(): List<String> = File(storage, "drafts").listFiles().orEmpty()
+        .flatMap { folder -> folder.listFiles().orEmpty().filter(File::isFile).map { folder.name } }
+        .sorted()
 
     /** The clean-up works on the disk in its own thread, so its end is awaited, at most for a time. */
     private suspend fun awaitDraftsOf(vararg ids: Long, realTime: CoroutineDispatcher = Dispatchers.Default) {
