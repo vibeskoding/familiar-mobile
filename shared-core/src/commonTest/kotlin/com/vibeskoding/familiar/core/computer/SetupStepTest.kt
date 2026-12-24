@@ -20,12 +20,15 @@ class SetupStepTest {
         assertEquals(SetupStep.Identity(7), walk(*asked))
         val withKey = arrayOf(*asked, reached(SetupContact.NeedsKey))
         assertEquals(SetupStep.Key(7), walk(*withKey))
-        assertEquals(SetupStep.Done(7), walk(*withKey, reached(SetupContact.Connected)))
+        assertEquals(SetupStep.CheckUp(7), walk(*withKey, reached(SetupContact.Connected)))
+        val checked = walk(*withKey, reached(SetupContact.Connected), SetupEvent.Checked)
+        assertEquals(SetupStep.Done(7), checked)
         val steps = listOf(
             SetupStep.Hello,
             SetupStep.AddComputer,
             SetupStep.Identity(7),
             SetupStep.Key(7),
+            SetupStep.CheckUp(7),
             SetupStep.Done(7),
         )
         assertEquals((1..SetupStep.COUNT).toList(), steps.map { it.position })
@@ -33,7 +36,7 @@ class SetupStepTest {
 
     @Test
     fun aComputerThatKnowsThePhoneNeedsNoKeyStep() {
-        assertEquals(SetupStep.Done(7), walk(*saved, reached(SetupContact.Connected)))
+        assertEquals(SetupStep.CheckUp(7), walk(*saved, reached(SetupContact.Connected)))
     }
 
     @Test
@@ -60,6 +63,10 @@ class SetupStepTest {
         assertEquals(SetupStep.Hello, walk(reached(SetupContact.Connected)))
         assertEquals(SetupStep.AddComputer, walk(SetupEvent.Start, reached(SetupContact.Connected)))
         assertEquals(SetupStep.Identity(7), walk(*saved, SetupEvent.Saved(8), SetupEvent.Start))
+        assertEquals(SetupStep.Identity(7), walk(*saved, SetupEvent.Checked))
+        val check = SetupStep.CheckUp(7)
+        listOf(SetupEvent.Start, SetupEvent.Back, SetupEvent.Saved(8), reached(SetupContact.NeedsKey))
+            .forEach { assertEquals(check, check.after(it)) }
         val done = SetupStep.Done(7)
         listOf(SetupEvent.Start, SetupEvent.Back, SetupEvent.Saved(8), reached(SetupContact.NeedsKey))
             .forEach { assertEquals(done, done.after(it)) }

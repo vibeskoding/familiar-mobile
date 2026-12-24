@@ -29,11 +29,12 @@ fun ComputerDetailsScreen(
     notStored: Boolean,
     actions: DetailsActions,
     modifier: Modifier = Modifier,
+    checkUp: @Composable () -> Unit = {},
 ) {
     var ranCommand by rememberSaveable { mutableStateOf(false) }
     val blocker = ui.blocker
     if (blocker == null) {
-        ConnectionStatus(ui, actions, modifier)
+        ConnectionStatus(ui, actions, modifier, checkUp)
     } else {
         ConnectionBlockerScreen(
             ui = BlockerUi(blocker, ui.computer, ui.phoneKey, ranCommand, notStored),
@@ -49,7 +50,12 @@ fun ComputerDetailsScreen(
 }
 
 @Composable
-private fun ConnectionStatus(ui: ComputerDetailsUi, actions: DetailsActions, modifier: Modifier) {
+private fun ConnectionStatus(
+    ui: ComputerDetailsUi,
+    actions: DetailsActions,
+    modifier: Modifier,
+    checkUp: @Composable () -> Unit,
+) {
     val online = ui.state is ConnectionState.Online
     Panel(
         title = ui.computer.label,
@@ -65,6 +71,7 @@ private fun ConnectionStatus(ui: ComputerDetailsUi, actions: DetailsActions, mod
         )
         explanationOf(ui)?.let { FamiliarText(it) }
         if (mayNeedVpn(ui.state)) FamiliarText(stringResource(R.string.computers_vpn_hint))
+        checkUp()
     }
 }
 

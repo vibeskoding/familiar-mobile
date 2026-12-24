@@ -148,10 +148,10 @@ private fun isSession(place: Destination): Boolean = place is Destination.Chat |
 /** The sessions whose conversation, terminal or open card is drawn. O(places * decisions), at most 3 places. */
 internal fun sessionsOn(places: List<Destination>, open: List<PendingDecision>): Set<SessionRef> =
     places.mapNotNullTo(mutableSetOf()) { place ->
-        when (place) {
-            is Destination.Chat -> place.session
-            is Destination.Terminal -> place.session
-            is Destination.Decision -> open.find { it.id == place.id }?.session
+        when {
+            place is Destination.Chat -> place.session
+            place is Destination.Terminal -> place.session
+            place is Destination.Decision -> open.find { it.id == place.id }?.session
             else -> null
         }
     }

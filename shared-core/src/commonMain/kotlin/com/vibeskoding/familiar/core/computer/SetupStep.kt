@@ -27,12 +27,17 @@ public sealed interface SetupStep : FsmState {
         override val position: Int get() = 4
     }
 
+    /** Looks whether the computer has what a session needs (US-011). The person goes on when they have read it. */
+    public data class CheckUp(val computerId: Long) : SetupStep {
+        override val position: Int get() = 5
+    }
+
     public data class Done(val computerId: Long) : SetupStep {
         override val position: Int get() = COUNT
     }
 
     public companion object {
-        public const val COUNT: Int = 5
+        public const val COUNT: Int = 6
     }
 }
 
@@ -49,6 +54,9 @@ public sealed interface SetupEvent {
 
     public data class Reached(val contact: SetupContact) : SetupEvent
 
+    /** The person has read the check-up and goes on, whether every row passed or not. */
+    public data object Checked : SetupEvent
+
     public data object Back : SetupEvent
 }
 
@@ -57,18 +65,20 @@ public fun SetupStep.after(event: SetupEvent): SetupStep = when (this) {
     SetupStep.Hello -> when (event) {
         SetupEvent.Start -> SetupStep.AddComputer
         is SetupEvent.Saved -> SetupStep.Identity(event.computerId)
-        is SetupEvent.Reached, SetupEvent.Back -> this
+        is SetupEvent.Reached, SetupEvent.Checked, SetupEvent.Back -> this
     }
 
     SetupStep.AddComputer -> when (event) {
         is SetupEvent.Saved -> SetupStep.Identity(event.computerId)
         SetupEvent.Back -> SetupStep.Hello
-        SetupEvent.Start, is SetupEvent.Reached -> this
+        SetupEvent.Start, is SetupEvent.Reached, SetupEvent.Checked -> this
     }
 
     is SetupStep.Identity -> onTheWay(computerId, event)
 
     is SetupStep.Key -> onTheWay(computerId, event)
+
+    is SetupStep.CheckUp -> if (event == SetupEvent.Checked) SetupStep.Done(computerId) else this
 
     is SetupStep.Done -> this
 }
@@ -77,10 +87,10 @@ private fun SetupStep.onTheWay(computerId: Long, event: SetupEvent): SetupStep =
     is SetupEvent.Reached -> when (event.contact) {
         SetupContact.AsksIdentity -> SetupStep.Identity(computerId)
         SetupContact.NeedsKey -> SetupStep.Key(computerId)
-        SetupContact.Connected -> SetupStep.Done(computerId)
+        SetupContact.Connected -> SetupStep.CheckUp(computerId)
     }
 
     SetupEvent.Back -> SetupStep.AddComputer
 
-    SetupEvent.Start, is SetupEvent.Saved -> this
+    SetupEvent.Start, is SetupEvent.Saved, SetupEvent.Checked -> this
 }

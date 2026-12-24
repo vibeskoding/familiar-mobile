@@ -13,8 +13,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibeskoding.familiar.app.presentation.computers.SetupModel
 import com.vibeskoding.familiar.app.ui.computers.AddComputerActions
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
+import com.vibeskoding.familiar.app.ui.computers.CheckStepActions
 import com.vibeskoding.familiar.app.ui.computers.ComputerDetailsScreen
 import com.vibeskoding.familiar.app.ui.computers.DetailsActions
+import com.vibeskoding.familiar.app.ui.computers.FormStart
+import com.vibeskoding.familiar.app.ui.computers.SetupCheck
 import com.vibeskoding.familiar.app.ui.computers.SetupDone
 import com.vibeskoding.familiar.app.ui.computers.SetupFrame
 import com.vibeskoding.familiar.app.ui.computers.SetupHello
@@ -41,12 +44,15 @@ private fun Wizard(setup: SetupModel, ports: ComputersPorts) {
         SetupStep.Hello -> SetupFrame(now, onBack = null) { SetupHello(setup::start, it) }
 
         SetupStep.AddComputer -> SetupFrame(now, back) { modifier ->
-            AddComputerScreen(AddComputerActions(setup::save, saved = {}, cancel = back), modifier, setup.typed)
+            val actions = AddComputerActions(setup::save, saved = {}, cancel = back)
+            AddComputerScreen(actions, modifier, FormStart(setup.typed))
         }
 
         is SetupStep.Identity -> SetupFrame(now, back) { OnTheWay(now.computerId, ports, back, it) }
 
         is SetupStep.Key -> SetupFrame(now, back) { OnTheWay(now.computerId, ports, back, it) }
+
+        is SetupStep.CheckUp -> SetupFrame(now, onBack = null) { Check(now.computerId, setup, ports, it) }
 
         is SetupStep.Done -> SetupFrame(now, onBack = null) { Ready(now.computerId, setup, ports, it) }
     }
@@ -69,6 +75,13 @@ private fun OnTheWay(id: Long, ports: ComputersPorts, back: () -> Unit, modifier
         )
         ComputerDetailsScreen(shown, notStored, actions, modifier)
     }
+}
+
+/** The check-up starts by itself here; a failed row does not hold the person back (US-011.8). */
+@Composable
+private fun Check(id: Long, setup: SetupModel, ports: ComputersPorts, modifier: Modifier) {
+    val check = rememberCheckUp(id, ports, startAtOnce = true)
+    SetupCheck(check.ui, check.chosenPath, CheckStepActions(check.usePath, check.again, setup::checked), modifier)
 }
 
 @Composable

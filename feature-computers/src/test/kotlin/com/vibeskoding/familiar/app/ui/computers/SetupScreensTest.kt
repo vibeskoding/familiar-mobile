@@ -41,7 +41,7 @@ class SetupScreensTest {
 
     private fun checkHello() {
         hello()
-        compose.onNodeWithContentDescription("Step 1 of 5").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Step 1 of 6").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
         compose.onAllNodesWithText("About 5 minutes").assertCountEquals(0)
         compose.onNodeWithText("Why?").performClick()
@@ -72,9 +72,10 @@ class SetupScreensTest {
         val back: () -> Unit = { events += "back" }
         val form = AddComputerActions(save = { SaveResult.LabelTaken }, saved = {}, cancel = back)
         show {
-            SetupFrame(SetupStep.AddComputer, back) { AddComputerScreen(form, it, ComputerForm(host = "desk.lan")) }
+            val start = FormStart(ComputerForm(host = "desk.lan"))
+            SetupFrame(SetupStep.AddComputer, back) { AddComputerScreen(form, it, start) }
         }
-        compose.onNodeWithContentDescription("Step 2 of 5").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Step 2 of 6").assertIsDisplayed()
         compose.onNodeWithText("desk.lan").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(listOf("back"), events)

@@ -1,7 +1,6 @@
 package com.vibeskoding.familiar.core.notify
 
 import com.vibeskoding.familiar.core.session.SessionRef
-import com.vibeskoding.familiar.core.session.needsPerson
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 

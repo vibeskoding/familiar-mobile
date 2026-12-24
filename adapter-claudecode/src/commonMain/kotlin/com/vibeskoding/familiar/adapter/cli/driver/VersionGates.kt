@@ -7,4 +7,5 @@ import com.vibeskoding.familiar.host.terminal.GuardedAction
  * table that gates the keys, never from a second one. A flow that is proven nowhere is no matter of the version.
  * O(versions), a handful.
  */
-internal fun actionsOff(version: String): Set<GuardedAction> = PROVEN.values.flatten().toSet() - PROVEN[version].orEmpty()
+internal fun actionsOff(version: String): Set<GuardedAction> =
+    PROVEN.values.flatten().toSet() - PROVEN[version].orEmpty()

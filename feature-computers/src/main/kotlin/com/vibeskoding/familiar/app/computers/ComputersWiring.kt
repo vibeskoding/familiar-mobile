@@ -5,6 +5,8 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.vibeskoding.familiar.adapter.cli.probe.CliSessionsLook
+import com.vibeskoding.familiar.adapter.cli.probe.ScriptCliProbe
 import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
 import com.vibeskoding.familiar.app.adapter.background.AndroidProcessEnds
 import com.vibeskoding.familiar.app.adapter.background.NoticeButton
@@ -17,14 +19,21 @@ import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.presentation.computers.CheckUpModel
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
 import com.vibeskoding.familiar.app.presentation.computers.SetupModel
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.approval.HookPackages
+import com.vibeskoding.familiar.host.computer.CardsLook
+import com.vibeskoding.familiar.host.computer.CheckTools
+import com.vibeskoding.familiar.host.computer.CheckUp
+import com.vibeskoding.familiar.host.computer.CliProfiles
 import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.connection.BackgroundHealth
+import com.vibeskoding.familiar.host.connection.ChosenCommandConnections
 import com.vibeskoding.familiar.host.connection.ConnectionKeeper
 import com.vibeskoding.familiar.host.connection.ConnectionPool
 import com.vibeskoding.familiar.host.connection.ConnectionRuntime
@@ -39,6 +48,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -59,8 +69,25 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         BackgroundHealth(platform.phoneState, ends, platform.clock)
     }
 
-    /** The connection manager of the process; it starts at the first use. */
-    val connections: HostConnections get() = pool
+    private val profiles by lazy { CliProfiles(services.platform.phoneState) }
+
+    /**
+     * The connection manager of the process; it starts at the first use. The scripts that look for the command are told
+     * the path the person typed for the computer (US-011.4).
+     */
+    val connections: HostConnections by lazy {
+        ChosenCommandConnections(pool) { profiles.chosenPath(it).first() }
+    }
+
+    private var hookPackages: (() -> HookPackages)? = null
+
+    /**
+     * The composition root hands over the hook files of the approvals, so the check-up can look for them. Without it
+     * the check-up has no row for the cards. It must be called before the first screen is drawn.
+     */
+    fun cardsFrom(packages: () -> HookPackages) {
+        hookPackages = packages
+    }
 
     private val screens by lazy(::ports)
     private val setup by lazy {
@@ -100,7 +127,10 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val repository = services.platform.computers
         val computers = ComputersModel(repository, identity)
         val connections = ConnectionsModel(computers, repository, pool, pool.problems())
-        return ComputersPorts(computers, connections, health, services.platform.scope)
+        val cards = hookPackages?.let { CardsLook.over(it) }
+        val checkUp = CheckUp(pool, CheckTools(ScriptCliProbe(), CliSessionsLook(), cards), profiles)
+        val models = ComputerModels(computers, connections, CheckUpModel(checkUp, profiles))
+        return ComputersPorts(models, health, services.platform.scope)
     }
 
     private fun startPool(): ConnectionPool {

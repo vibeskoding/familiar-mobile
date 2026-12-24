@@ -69,6 +69,8 @@ class SetupModelTest {
         answer(id, ConnectionState.Offline(OfflineReason.SignInRefused), ConnectError.SignInRefused)
         assertEquals(SetupStep.Key(id), model.step.value)
         answer(id, ConnectionState.Online(0))
+        assertEquals(SetupStep.CheckUp(id), model.step.value)
+        model.checked()
         assertEquals(SetupStep.Done(id), model.step.value)
         assertFalse(model.isDone.first(), "only the person ends the wizard")
         assertTrue(model.finish())
@@ -104,6 +106,6 @@ class SetupModelTest {
         assertEquals(SetupStep.Identity(5), model.step.value)
         assertEquals(form, model.typed)
         answer(5, ConnectionState.Online(0))
-        assertEquals(SetupStep.Done(5), model.step.value)
+        assertEquals(SetupStep.CheckUp(5), model.step.value)
     }
 }

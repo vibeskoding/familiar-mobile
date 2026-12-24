@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.presentation.computers.CheckUpModel
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
 import com.vibeskoding.familiar.app.presentation.computers.HealthUi
@@ -29,10 +30,20 @@ import kotlinx.coroutines.launch
 
 /** What the screens of the feature work with. [scope] lives as long as the process: leaving a screen loses no tap. */
 internal class ComputersPorts(
-    val computers: ComputersModel,
-    val connections: ConnectionsModel,
+    private val models: ComputerModels,
     val health: BackgroundHealth,
     val scope: CoroutineScope,
+) {
+    val computers: ComputersModel get() = models.computers
+    val connections: ConnectionsModel get() = models.connections
+    val checkUp: CheckUpModel get() = models.checkUp
+}
+
+/** The state holders of the screens. */
+internal class ComputerModels(
+    val computers: ComputersModel,
+    val connections: ConnectionsModel,
+    val checkUp: CheckUpModel,
 )
 
 /** The screens of the computers; [ports] are asked for only when the first one is drawn. */
@@ -109,6 +120,7 @@ private fun Details(id: Long, ports: ComputersPorts, navigator: Navigator, modif
     ui?.let { shown ->
         ComputerDetailsScreen(
             ui = shown,
+            checkUp = { RunCheck(id, ports) },
             notStored = notStored,
             actions = DetailsActions(
                 leave = navigator::back,

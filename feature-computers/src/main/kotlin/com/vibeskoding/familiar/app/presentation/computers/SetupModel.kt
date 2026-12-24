@@ -70,6 +70,11 @@ class SetupModel(
         if (computerId != null) computers.remove(computerId)
     }
 
+    /** The person goes on from the check-up. */
+    fun checked() {
+        machine.dispatch(SetupEvent.Checked)
+    }
+
     /** The person has read the last step. `false` when that could not be stored. */
     suspend fun finish(): Boolean = progress.finish() is Outcome.Success
 }
@@ -78,7 +83,7 @@ private val SetupStep.unfinishedComputer: Long?
     get() = when (this) {
         is SetupStep.Identity -> computerId
         is SetupStep.Key -> computerId
-        SetupStep.Hello, SetupStep.AddComputer, is SetupStep.Done -> null
+        SetupStep.Hello, SetupStep.AddComputer, is SetupStep.CheckUp, is SetupStep.Done -> null
     }
 
 /** While it still dials or waits, nothing is known, and the wizard stays where it is. */
