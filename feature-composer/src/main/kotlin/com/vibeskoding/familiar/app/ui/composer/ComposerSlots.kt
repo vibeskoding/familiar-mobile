@@ -50,10 +50,12 @@ internal fun ComposerDock(
     val hold by presenter.hold.collectAsStateWithLifecycle(null)
     val focus = remember { FocusRequester() }
     var mention by remember { mutableStateOf<MentionPlace?>(null) }
-    var isShell by rememberSaveable { mutableStateOf(false) }
+    var isShellOpen by rememberSaveable(presenter) { mutableStateOf(false) }
     val canRun by presenter.canRunCommands.collectAsStateWithLifecycle(initialValue = false)
     val isFreed by presenter.isFreed.collectAsStateWithLifecycle(initialValue = false)
     val computer by presenter.computer.collectAsStateWithLifecycle("")
+    // The shell closes by itself where a command is no longer proven.
+    val isShell = isShellOpen && canRun
     hold?.let {
         ReadOnlyLine(it, modifier)
         return
@@ -62,14 +64,14 @@ internal fun ComposerDock(
     val actions = remember(presenter, state, canRun) {
         ComposerActions(
             // The outbox holds a command while a turn runs, so both ways are one.
-            onSend = { if (isShell) isShell = !presenter.run(state) else presenter.send(state) },
-            onQueue = { if (isShell) isShell = !presenter.run(state) else presenter.queue(state) },
+            onSend = { if (isShellOpen && canRun) isShellOpen = !presenter.run(state) else presenter.send(state) },
+            onQueue = { if (isShellOpen && canRun) isShellOpen = !presenter.run(state) else presenter.queue(state) },
             onStop = presenter::stop,
             onMention = { mention = MentionPlace(it) },
-            onShell = { isShell = true }.takeIf { canRun },
+            onShell = { isShellOpen = true }.takeIf { canRun },
         )
     }
-    val shell = if (isShell) ShellBox(computer) { isShell = false } else null
+    val shell = if (isShell) ShellBox(computer) { isShellOpen = false } else null
     val input = ComposerInput(state, focus, enterSends, mode.known, shell)
     ComposerBox(input, view.outbox, noticesOf(view, note, isFreed), actions, modifier) {
         context?.let { ContextButton(it, compactPlanOf(view.outbox), presenter::compact) }

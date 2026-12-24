@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
@@ -391,6 +393,32 @@ class ComposerDockTest {
         services.feed.turnState.value = TurnState.Idle
         settle()
         assertEquals(listOf("!make"), services.terminal.typed)
+    }
+
+    @Test
+    fun theShellClosesWhereItIsNoLongerProven() {
+        show()
+        type("!")
+        compose.onNodeWithText("on Desk").assertIsDisplayed()
+        typeCommand("make")
+        services.terminal.actions.value = GuardedAction.entries.toSet() - GuardedAction.RunCommand
+        settle()
+        compose.onNodeWithText("on Desk").assertDoesNotExist()
+        tap("Send")
+        assertEquals(listOf("make"), services.terminal.typed)
+    }
+
+    @Test
+    fun theShellOfOneSessionIsNotCarriedToAnother() {
+        var shown by mutableStateOf(presenter)
+        services.connect(true)
+        compose.setContent { FamiliarTheme { ComposerDock(shown, mentions, { field }) } }
+        settle()
+        type("!")
+        compose.onNodeWithText("on Desk").assertIsDisplayed()
+        shown = ComposerPresenter(testSession, desk, services.composerPorts(), scope)
+        settle()
+        compose.onNodeWithText("on Desk").assertDoesNotExist()
     }
 
     @Test
