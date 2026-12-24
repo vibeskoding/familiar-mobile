@@ -25,11 +25,41 @@ class PathSpanTest {
     @Test
     fun whatOnlyLooksLikeAPathIsLeftAlone() {
         val words = listOf(
-            "", "/", "//", "and/or", "application/json", "1/2.5", "10/12", "https://a.com/b.html", "a.com/b.html",
-            "//host/share.txt", "me@host/a.txt", "main.kt", "/clear", "src/*.kt", "a=/b/c.kt", "host:80/a.kt",
+            "", "/", "//", "../", "~/", "~5/10",
+            "and/or", "application/json", "1/2.5", "10/12", "https://a.com/b.html", "a.com/b.html",
+            "https://a.com/../b", "me@host/a.txt", "main.kt", "/clear", "src/*.kt", "a=/b/c.kt", "host:80/a.kt",
             """a\u202E/b.kt""", "~", "..", "./",
         )
         for (word in words) assertEquals(emptyList(), pathsOf(word), word)
+    }
+
+    @Test
+    fun aPathThatGoesUpIsAlwaysFoundAndSoIsTheHomeOfSomebodyElse() {
+        val paths = listOf(
+            "src/../../../etc/passwd",
+            "a.b/../../etc/hosts",
+            "a=b/../../x",
+            "src//../../../etc/passwd",
+            "a/b/../../..",
+            "~root/.ssh/id_rsa",
+            "~other/a",
+            "//etc/passwd",
+        )
+        for (path in paths) {
+            assertEquals(listOf(path), pathsOf(path), path)
+            assertEquals(listOf(path), pathsOf("($path)."), path)
+            assertTrue(isOutside(path, "/home/me/app"), path)
+        }
+        assertEquals(listOf("src/../a"), pathsOf("src/../a."))
+        assertFalse(isOutside("src/../a", "/home/me/app"))
+    }
+
+    @Test
+    fun theHomeOfSomebodyElseIsNeverInside() {
+        for (project in listOf("/", "/root", "/home/other", "/home/me/~root")) {
+            assertTrue(isOutside("~root/a", project), project)
+            assertTrue(isOutside("~other/a", project), project)
+        }
     }
 
     @Test

@@ -22,11 +22,14 @@ internal fun compactionOf(line: JsonObject): CompactionFacts {
     )
 }
 
-/** The summary the record [line] holds after a compaction, else `null`. */
-internal fun summaryOf(line: JsonObject): String? = if (line["isCompactSummary"].isTrue()) {
-    line.messageContent().let { content -> content.string() ?: (content as? JsonArray)?.texts() }?.ifBlank { null }
-} else {
-    null
+/**
+ * The summary the record [line] holds after a compaction, else `null`. Only a record of type `user` is one: that is
+ * the type whose own item is left out for it, so no other record may draw both.
+ */
+internal fun summaryOf(line: JsonObject): String? {
+    val isSummary = line["type"].string() == "user" && line["isCompactSummary"].isTrue()
+    val content = if (isSummary) line.messageContent() else null
+    return (content.string() ?: (content as? JsonArray)?.texts())?.ifBlank { null }
 }
 
 /** What the agent used whose result the record [line] is; `null` when it is no agent's or says nothing of it. */

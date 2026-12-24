@@ -42,6 +42,15 @@ class RecordFactsTest {
     }
 
     @Test
+    fun onlyTheRecordOfAPersonCanBeASummary() {
+        val content = """"isCompactSummary":true,"message":{"content":[{"type":"text","text":"S"}]}"""
+        for (type in listOf(""""assistant"""", """"system","subtype":"compact_boundary"""", """"attachment"""", "7")) {
+            val entries = viewOf("""{"type":$type,$content}""").entries
+            assertEquals(emptyList(), entries.filterIsInstance<ConversationEntry.Summary>(), type)
+        }
+    }
+
+    @Test
     fun aResultSaysWhatItsAgentUsed() {
         fun tallyOf(facts: String): AgentTally? {
             val block = """{"type":"tool_result","tool_use_id":"t","content":"ok"}"""

@@ -112,7 +112,7 @@ private class LineRows(
         when (entry) {
             is ConversationEntry.Large -> rows += ChatRow.Large(key, entry.bytes)
 
-            is ConversationEntry.Summary -> addBody(key, StepKind.Summary, entry.text)
+            is ConversationEntry.Summary -> addBody("$key/summary", StepKind.Summary, entry.text)
 
             is ConversationEntry.Said -> {
                 addItem(key, entry)

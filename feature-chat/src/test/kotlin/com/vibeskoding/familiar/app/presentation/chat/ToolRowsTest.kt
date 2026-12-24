@@ -159,6 +159,26 @@ class ToolRowsTest {
     }
 
     @Test
+    fun noOtherToolCanGoByTheNameOfAnAgent() {
+        val input = listOf(ToolField("command", "reboot"), ToolField("subagent_type", "Read"))
+        for (name in listOf("Bash", "mcp__x__Task", "task")) {
+            assertEquals(name, rowOf(ToolStep("t", name, input), null).name)
+        }
+    }
+
+    @Test
+    fun aSummaryNeverSharesAKeyWithAnotherRowOfItsLine() {
+        val entries = listOf(
+            ConversationEntry.Summary(3L, "S"),
+            ConversationEntry.Said(3L, TranscriptItem.Reply(0, "hi")),
+        )
+        val open = emptyMap<Long, Set<String>>().toggled("3/summary")
+        val rows = ChatRowBuilder(NativeMarkdown).rows(entries, CallFacts(), open)
+        assertEquals(3, rows.size)
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+    }
+
+    @Test
     fun aCompactionOpensOnlyWhenItSaysMore() {
         fun rowOf(facts: CompactionFacts?) = ChatRowBuilder(NativeMarkdown).rows(
             listOf(ConversationEntry.Said(1L, TranscriptItem.Compaction(0), compaction = facts)),
