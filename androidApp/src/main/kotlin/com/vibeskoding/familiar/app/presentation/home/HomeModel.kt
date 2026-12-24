@@ -42,8 +42,8 @@ private const val NONE_SELECTED = 0L
 class HomeModel(
     private val computers: ComputersModel,
     private val saved: SavedStateHandle,
-    private val watcherOf: (Computer) -> SessionWatcher,
-    private val fingerprintOf: (HostKey) -> String,
+    watcherOf: (Computer) -> SessionWatcher,
+    fingerprintOf: (HostKey) -> String,
 ) : ViewModel() {
     private val listed: StateFlow<ComputersState> =
         computers.state.stateIn(viewModelScope, SharingStarted.Eagerly, ComputersState.Loading)

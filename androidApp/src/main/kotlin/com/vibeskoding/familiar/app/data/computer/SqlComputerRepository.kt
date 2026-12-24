@@ -41,7 +41,7 @@ internal class SqlComputerRepository(
     /** Counts the writes, so that every collector of [computers] reads again after one. */
     private val writes = MutableStateFlow(0L)
 
-    override fun computers(): Flow<Outcome<List<Computer>, RepositoryError>> = writes.map { inStore { readAll(it) } }
+    override fun computers(): Flow<Outcome<List<Computer>, RepositoryError>> = writes.map { inStore(::readAll) }
 
     override suspend fun add(computer: NewComputer): Outcome<Computer, AddComputerError> = inStore { database ->
         database.transactionWithResult {
@@ -50,7 +50,7 @@ internal class SqlComputerRepository(
         }
     }.fold(
         onSuccess = { added ->
-            writes.update { it + 1 }
+            written()
             added?.let { Outcome.Success(it) } ?: Outcome.Failure(AddComputerError.LabelTaken)
         },
         onFailure = { Outcome.Failure(AddComputerError.Storage(it)) },
@@ -59,9 +59,10 @@ internal class SqlComputerRepository(
     override suspend fun remove(id: Long): Outcome<Unit, RepositoryError> = inStore { database ->
         database.computerQueries.deleteComputer(id)
         Unit
-    }.also { writes.update { it + 1 } }
+    }.also { written() }
 
-    override suspend fun pinnedKey(id: Long): Outcome<HostKey?, RepositoryError> = inStore { pinnedIn(it, id) }
+    override suspend fun pinnedKey(id: Long): Outcome<HostKey?, RepositoryError> =
+        inStore { database -> pinnedIn(database, id) }
 
     override suspend fun pin(id: Long, key: HostKey): Outcome<Unit, RepositoryError> = inStore { database ->
         database.transactionWithResult {
@@ -72,6 +73,8 @@ internal class SqlComputerRepository(
     }.flatMap { accepted ->
         if (accepted) Outcome.Success(Unit) else Outcome.Failure(RepositoryError.Unavailable("another key is pinned"))
     }
+
+    private fun written() = writes.update { it + 1 }
 
     private fun pinnedIn(database: FamiliarDatabase, id: Long): HostKey? =
         database.computerQueries.pinnedHostKey(id).executeAsOneOrNull()?.let { HostKey(it.key_type, it.public_key) }

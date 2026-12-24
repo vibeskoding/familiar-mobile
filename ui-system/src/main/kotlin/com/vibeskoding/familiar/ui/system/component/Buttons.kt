@@ -39,6 +39,9 @@ private const val DISABLED_ALPHA = 0.5f
 /** The corner shape of every box. */
 internal val boxShape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
 
+/** A box has a hairline edge, and a thick one while it has the focus. */
+internal fun edgeWidth(focused: Boolean): Dp = if (focused) SpacingTokens.s1.toComposeDp() / 2 else Dp.Hairline
+
 /** How much a button stands out. */
 enum class ButtonWeight {
     /** The one main action of a panel. */
@@ -77,7 +80,7 @@ fun FamiliarButton(
             modifier = Modifier
                 .clip(boxShape)
                 .background(fill)
-                .border(if (focused) SpacingTokens.s1.toComposeDp() / 2 else Dp.Hairline, edge, boxShape)
+                .border(edgeWidth(focused), edge, boxShape)
                 .defaultMinSize(minHeight = ControlTokens.buttonVisual.toComposeDp())
                 .padding(SpacingTokens.s3.toComposeDp(), SpacingTokens.s1.toComposeDp()),
             horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),

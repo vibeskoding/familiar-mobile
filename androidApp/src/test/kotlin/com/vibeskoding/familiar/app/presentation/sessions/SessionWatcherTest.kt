@@ -1,15 +1,12 @@
 package com.vibeskoding.familiar.app.presentation.sessions
 
+import com.vibeskoding.familiar.app.presentation.support.FakeComputers
 import com.vibeskoding.familiar.core.computer.Computer
-import com.vibeskoding.familiar.core.computer.NewComputer
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.SessionSection
 import com.vibeskoding.familiar.host.agent.HostError
-import com.vibeskoding.familiar.host.computer.AddComputerError
-import com.vibeskoding.familiar.host.computer.ComputerRepository
-import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.session.SessionListError
 import com.vibeskoding.familiar.host.transport.ConnectError
 import com.vibeskoding.familiar.host.transport.HostKey
@@ -17,8 +14,6 @@ import com.vibeskoding.familiar.host.transport.HostTransport
 import com.vibeskoding.familiar.host.transport.ScriptOutput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -43,22 +38,6 @@ class SessionWatcherTest {
     private val rows: Listing = Outcome.Success(listOf(SessionRow(id = "a", kind = "background", state = "working")))
     private val gone: Listing = Outcome.Failure(SessionListError.Transport(HostError.NotConnected))
 
-    private class Identities(var pinned: HostKey?) : ComputerRepository {
-        override fun computers(): Flow<Outcome<List<Computer>, RepositoryError>> = flowOf(Outcome.Success(emptyList()))
-
-        override suspend fun add(computer: NewComputer): Outcome<Computer, AddComputerError> =
-            Outcome.Failure(AddComputerError.LabelTaken)
-
-        override suspend fun remove(id: Long): Outcome<Unit, RepositoryError> = Outcome.Success(Unit)
-
-        override suspend fun pinnedKey(id: Long): Outcome<HostKey?, RepositoryError> = Outcome.Success(pinned)
-
-        override suspend fun pin(id: Long, key: HostKey): Outcome<Unit, RepositoryError> {
-            pinned = key
-            return Outcome.Success(Unit)
-        }
-    }
-
     private class Link : HostTransport {
         var closed = 0
 
@@ -72,7 +51,7 @@ class SessionWatcherTest {
 
     /** A computer that proves [key]; what it answers can be changed while it is watched. */
     private inner class Fixture(scope: TestScope, pinned: HostKey? = key) {
-        val identities = Identities(pinned)
+        val identities = FakeComputers().apply { pinned?.let { this.pinned[computer.id] = it } }
         val links = mutableListOf<Link>()
         val dialled = mutableListOf<HostKey?>()
         var refusal: ConnectError? = null
@@ -160,7 +139,7 @@ class SessionWatcherTest {
         runCurrent()
         fixture.watcher.trustShownIdentity()
         advanceTimeBy(10.minutes)
-        assertEquals(key, fixture.identities.pinned)
+        assertEquals(key, fixture.identities.pinned[computer.id])
         assertEquals(1, fixture.dialled.size)
         job.cancelAndJoin()
     }

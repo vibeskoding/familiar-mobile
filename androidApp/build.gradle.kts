@@ -71,6 +71,9 @@ dependencies {
     implementation(libs.androidx.window)
 
     debugImplementation(libs.leakcanary.android)
+    // The empty activity that hosts a composable under test.
+    debugImplementation(platform(libs.compose.bom))
+    debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlin.test.junit5)
@@ -83,6 +86,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.leakcanary.android.instrumentation)
 }
 

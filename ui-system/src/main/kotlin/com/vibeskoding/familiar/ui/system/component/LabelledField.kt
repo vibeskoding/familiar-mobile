@@ -24,16 +24,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.Dp
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
-
-/** The texts of a field: its [label], a [hint] shown while it is empty, and the [problem] with what was typed. */
-data class FieldTexts(val label: String, val hint: String = "", val problem: String? = null)
 
 /** A one-line text field with its label above and its problem below. */
 @Composable
@@ -70,7 +66,7 @@ fun LabelledField(
                 Box(
                     modifier = Modifier
                         .background(palette.surface.surface.toColor(), boxShape)
-                        .border(if (focused) SpacingTokens.s1.toComposeDp() / 2 else Dp.Hairline, edge.toColor(), boxShape)
+                        .border(edgeWidth(focused), edge.toColor(), boxShape)
                         .defaultMinSize(minHeight = ControlTokens.hitTouch.toComposeDp())
                         .padding(horizontal = SpacingTokens.s3.toComposeDp()),
                     contentAlignment = Alignment.CenterStart,

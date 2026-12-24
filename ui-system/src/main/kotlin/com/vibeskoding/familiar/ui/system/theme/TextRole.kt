@@ -7,7 +7,7 @@ import com.vibeskoding.familiar.core.design.Sp
 import com.vibeskoding.familiar.core.design.TypeTokens
 
 /** What a text is for; the size, weight and family follow from it. */
-enum class TextRole(private val size: Sp, private val weight: FontWeight, private val family: FontFamily) {
+enum class TextRole(size: Sp, weight: FontWeight, family: FontFamily) {
     /** The one title of a screen or panel. */
     Title(TypeTokens.title, FontWeight.SemiBold, FontFamily.SansSerif),
 

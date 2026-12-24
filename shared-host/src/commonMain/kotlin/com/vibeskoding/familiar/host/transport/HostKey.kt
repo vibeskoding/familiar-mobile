@@ -1,8 +1,8 @@
 package com.vibeskoding.familiar.host.transport
 
 /**
- * The public key a computer proves its identity with: the SSH key [type] (`ssh-ed25519`) and the key in SSH wire format.
- * Two host keys are equal only when every byte is.
+ * The public key a computer proves its identity with: the SSH key [type] (`ssh-ed25519`) and the key in SSH wire
+ * format. Two host keys are equal only when every byte is.
  */
 public class HostKey(public val type: String, blob: ByteArray) {
     private val bytes: ByteArray = blob.copyOf()

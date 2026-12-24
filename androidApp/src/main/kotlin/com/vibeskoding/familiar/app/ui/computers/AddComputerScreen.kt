@@ -86,15 +86,12 @@ fun AddComputerScreen(
 }
 
 @Composable
-private fun ComputerFields(
-    fields: FormFields,
-    result: SaveResult?,
-    onSubmit: () -> Unit,
-) {
+private fun ComputerFields(fields: FormFields, result: SaveResult?, onSubmit: () -> Unit) {
     val problems = (result as? SaveResult.Invalid)?.problems.orEmpty()
-    val labelProblem = when (result) {
-        SaveResult.LabelTaken -> stringResource(R.string.problem_name_taken)
-        else -> textOf(problems[ComputerField.Label])
+    val labelProblem = if (result == SaveResult.LabelTaken) {
+        stringResource(R.string.problem_name_taken)
+    } else {
+        textOf(problems[ComputerField.Label])
     }
     LabelledField(
         state = fields.label,

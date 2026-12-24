@@ -24,8 +24,8 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration
 
 /**
- * Technical safeguard on untrusted host output: a script that never stops printing cannot fill the phone's memory. It is
- * four times what the largest parser accepts.
+ * Technical safeguard on untrusted host output: a script that never stops printing cannot fill the phone's memory. It
+ * is four times what the largest parser accepts.
  */
 private const val MAX_OUTPUT_BYTES = 4 * 1024 * 1024
 
@@ -74,18 +74,30 @@ internal class SshjTransport(private val client: SSHClient, private val io: Coro
             val command = channel.exec(REMOTE_SHELL)
             command.outputStream.write(wrapped.encodeToByteArray())
             command.outputStream.flush()
-            val errors = async { command.errorStream.readCapped() }
-            val output = command.inputStream.readCapped()
-            val errorText = errors.await()
-            if (output == null || errorText == null) {
-                Outcome.Failure(HostError.Rejected("output is longer than $MAX_OUTPUT_BYTES bytes"))
-            } else {
-                command.join(HostTimings.scriptGrace.inWholeSeconds, TimeUnit.SECONDS)
-                resultOf(command.exitStatus, output, errorText)
-            }
+            val errors = async { command.errorStream.readToEnd() }
+            val output = command.inputStream.readToEnd()
+            // A script that still prints would keep the other stream open for ever.
+            if (output == StreamEnd.TooLong) channel.closeQuietly()
+            finish(command, output, errors.await())
         } catch (_: IOException) {
             Outcome.Failure(HostError.NotConnected)
         }
+
+    private fun finish(
+        command: Session.Command,
+        output: StreamEnd,
+        errors: StreamEnd,
+    ): Outcome<ScriptOutput, HostError> = when {
+        output == StreamEnd.TooLong || errors == StreamEnd.TooLong ->
+            Outcome.Failure(HostError.Rejected("output is longer than $MAX_OUTPUT_BYTES bytes"))
+
+        output is StreamEnd.Text && errors is StreamEnd.Text -> {
+            command.join(HostTimings.scriptGrace.inWholeSeconds, TimeUnit.SECONDS)
+            resultOf(command.exitStatus, output.text, errors.text)
+        }
+
+        else -> Outcome.Failure(HostError.NotConnected)
+    }
 
     private fun resultOf(status: Int?, output: String, errors: String): Outcome<ScriptOutput, HostError> =
         when (status) {
@@ -95,17 +107,30 @@ internal class SshjTransport(private val client: SSHClient, private val io: Coro
         }
 }
 
-/** The whole stream as UTF-8, or `null` once it passes [MAX_OUTPUT_BYTES]. O(n) time and space, n at most that limit. */
-private fun InputStream.readCapped(): String? {
+/** How reading a stream ended. A value, because an exception of one reader would end the coroutine of the other. */
+private sealed interface StreamEnd {
+    data class Text(val text: String) : StreamEnd
+
+    /** It passed [MAX_OUTPUT_BYTES] and was not read further. */
+    data object TooLong : StreamEnd
+
+    /** The connection broke. */
+    data object Broken : StreamEnd
+}
+
+/** Reads the stream to its end as UTF-8. O(n) time and space, n up to [MAX_OUTPUT_BYTES]. */
+@Suppress("SwallowedException") // reason: the only cause is a broken link, which [StreamEnd.Broken] says
+private fun InputStream.readToEnd(): StreamEnd = try {
     val collected = ByteArrayOutputStream()
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     var count = read(buffer)
-    while (count >= 0) {
+    while (count >= 0 && collected.size() <= MAX_OUTPUT_BYTES) {
         collected.write(buffer, 0, count)
-        if (collected.size() > MAX_OUTPUT_BYTES) return null
         count = read(buffer)
     }
-    return collected.toByteArray().decodeToString()
+    if (collected.size() > MAX_OUTPUT_BYTES) StreamEnd.TooLong else StreamEnd.Text(collected.toString(Charsets.UTF_8))
+} catch (_: IOException) {
+    StreamEnd.Broken
 }
 
 @Suppress("SwallowedException") // reason: a channel that cannot be closed politely ends with its connection

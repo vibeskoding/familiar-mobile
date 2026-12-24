@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.host.transport.ConnectError
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.host.transport.PhoneKeyError
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.apache.sshd.common.cipher.BuiltinCiphers
@@ -31,8 +32,11 @@ class SshjConnectorTest {
 
     private val phone = ecKey()
 
-    private fun connector(key: KeyPair = phone, limits: ConnectLimits = ConnectLimits()) =
-        SshjConnector({ Outcome.Success(key) }, Dispatchers.IO, limits)
+    private fun connector(
+        key: Outcome<KeyPair, PhoneKeyError> = Outcome.Success(phone),
+        limits: ConnectLimits = ConnectLimits(),
+        io: CoroutineDispatcher = Dispatchers.IO,
+    ) = SshjConnector({ key }, io, limits)
 
     /** The error of a connection attempt; a transport that opened against the expectation is closed. */
     private fun errorOf(address: SshAddress, pinned: HostKey?, connector: SshjConnector = connector()): ConnectError? =
@@ -104,7 +108,8 @@ class SshjConnectorTest {
         val hostKey = ecKey()
         TestComputer(home, listOf(hostKey), phone).use { computer ->
             val pinned = hostKey.asHostKey()
-            assertEquals(ConnectError.SignInRefused, errorOf(computer.address, pinned, connector(ecKey())))
+            val stranger = connector(Outcome.Success(ecKey()))
+            assertEquals(ConnectError.SignInRefused, errorOf(computer.address, pinned, stranger))
             assertEquals(ConnectError.SignInRefused, errorOf(computer.address.copy(username = "other"), pinned))
         }
     }
@@ -113,7 +118,7 @@ class SshjConnectorTest {
     fun aPhoneWithoutAKeySaysSo() {
         val hostKey = ecKey()
         TestComputer(home, listOf(hostKey), phone).use { computer ->
-            val broken = SshjConnector({ Outcome.Failure(PhoneKeyError.KeyStoreFailed("x")) }, Dispatchers.IO)
+            val broken = connector(Outcome.Failure(PhoneKeyError.KeyStoreFailed("x")))
             val error = errorOf(computer.address, hostKey.asHostKey(), broken)
             assertEquals(ConnectError.PhoneKeyUnavailable, error)
             assertEquals(0, computer.signInAttempts.get())

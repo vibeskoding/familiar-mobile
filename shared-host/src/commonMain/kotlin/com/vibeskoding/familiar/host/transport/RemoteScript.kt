@@ -38,10 +38,12 @@ private val GROUP_RUNNER = """
  * channel or the connection drops. The two watchers are groups too and end with the script. [runId] marks every process
  * in its environment as `FAMILIAR_RUN`.
  *
- * `setsid` makes the group on Linux; where it is missing (macOS) the job control of the shell does. The whole wrapper is
- * one brace group, so the shell has read all of it before the first command starts. O(n) in the length of the script.
+ * `setsid` makes the group on Linux; where it is missing (macOS) the job control of the shell does. The whole
+ * wrapper is one brace group, so the shell has read all of it before the first command starts.
+ * O(n) in the length of the script.
  */
 public fun remoteScript(script: String, runId: Long, timeout: Duration): Outcome<String, ShellQuoteError> =
     shellQuote(script).map { quoted ->
-        "{\nFAMILIAR_RUN=$runId\nseconds=${timeout.inWholeSeconds}\nscript=$quoted\n$GROUP_RUNNER\n}\n"
+        val settings = listOf("FAMILIAR_RUN=$runId", "seconds=${timeout.inWholeSeconds}", "script=$quoted")
+        (listOf("{") + settings + GROUP_RUNNER + "}").joinToString("\n", postfix = "\n")
     }

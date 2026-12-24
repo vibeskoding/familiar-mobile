@@ -1,5 +1,7 @@
 package com.vibeskoding.familiar.app
 
+import android.os.Build
+import android.os.Process
 import android.os.StrictMode
 import android.os.strictmode.Violation
 import java.util.concurrent.Executor
@@ -22,6 +24,9 @@ internal object DebugGuards {
     private fun threadPolicy(reaction: GuardReaction): StrictMode.ThreadPolicy {
         // detectAll(): main-thread disk reads and writes, network, slow calls, resource mismatches, unbuffered I/O.
         val builder = StrictMode.ThreadPolicy.Builder().detectAll()
+        // Except explicit garbage collection: the platform's own activity leak check (detectActivityLeaks below) asks for
+        // one when an activity closes, which would end the app. detekt forbids the call in our code.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) builder.permitExplicitGc()
         react(
             reaction,
             log = { builder.penaltyLog() },
@@ -45,7 +50,8 @@ internal object DebugGuards {
             .detectFileUriExposure()
             // Security: a content URI that is shared without a grant.
             .detectContentUriWithoutPermission()
-            // Plan: the only network call besides SSH is the update check, which must be HTTPS.
+            // Plan: the only network call besides SSH is the update check, which must be HTTPS. The platform calls
+            // every connection without TLS cleartext, so [SshTraffic] tells the encrypted SSH connections apart.
             .detectCleartextNetwork()
             // Correctness: a UI service obtained from a non-visual context (API 30).
             .detectIncorrectContextUse()
@@ -56,11 +62,16 @@ internal object DebugGuards {
         react(
             reaction,
             log = { builder.penaltyLog() },
-            crash = { builder.penaltyDeath() },
-            listen = { executor, listener -> builder.penaltyListener(executor) { listener(it) } },
+            crash = { builder.penaltyListener(callingThread) { if (!SshTraffic.isBehind(it)) endProcess() } },
+            listen = { executor, listener ->
+                builder.penaltyListener(executor) { if (!SshTraffic.isBehind(it)) listener(it) }
+            },
         )
         return builder.build()
     }
+
+    /** What the platform's own death penalty does; that penalty cannot be given an exception. */
+    private fun endProcess() = Process.killProcess(Process.myPid())
 
     // CPD-ON
 

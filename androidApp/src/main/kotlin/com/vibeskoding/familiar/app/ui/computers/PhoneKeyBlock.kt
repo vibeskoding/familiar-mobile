@@ -26,7 +26,12 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 /** A text for the computer with Copy, and Share where the user has to carry it there. */
 @Composable
-fun CopyableBlock(text: String, copy: (String) -> Unit, modifier: Modifier = Modifier, share: ((String) -> Unit)? = null) {
+fun CopyableBlock(
+    text: String,
+    copy: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    share: ((String) -> Unit)? = null,
+) {
     var copied by remember(text) { mutableStateOf(false) }
     Column(modifier) {
         CodeBlock(text)

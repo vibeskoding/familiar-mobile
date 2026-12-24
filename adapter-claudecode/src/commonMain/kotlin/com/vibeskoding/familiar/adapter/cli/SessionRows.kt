@@ -6,7 +6,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The whole number of a JSON number, else `null`; a fraction, an exponent or a text in quotes is not one. */
-private fun JsonElement?.wholeNumber(): Long? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toLongOrNull()
+private fun JsonElement?.wholeNumber(): Long? =
+    (this as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toLongOrNull()
 
 /**
  * One entry of the agent list as a row. Every field is optional and a field of another type counts as absent, so an

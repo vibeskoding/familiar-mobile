@@ -35,4 +35,4 @@ private val FIND_COMMAND = """
  * the CLI is opened. The search runs each time: it costs a few milliseconds when `PATH` or the login shell answers, and
  * an update that moves the command is found at the next call.
  */
-internal val LIST_SESSIONS_SCRIPT: String = "$FIND_COMMAND\nexec \"\$cli\" agents --json --all\n"
+internal val LIST_SESSIONS_SCRIPT: String = FIND_COMMAND + "\n" + """exec "${'$'}cli" agents --json --all""" + "\n"

@@ -35,7 +35,7 @@ internal fun KeyPair.asHostKey(): HostKey =
 internal class TestComputer(
     val home: Path,
     hostKeys: List<KeyPair>,
-    private val allowed: KeyPair,
+    allowed: KeyPair,
     configure: (SshServer) -> Unit = {},
 ) : AutoCloseable {
     /** How often a client tried to sign in. */

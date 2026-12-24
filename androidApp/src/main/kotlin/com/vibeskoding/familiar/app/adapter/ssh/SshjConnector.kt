@@ -28,10 +28,7 @@ internal fun interface DeviceIdentity {
 }
 
 /** How long opening a connection may take: the TCP handshake alone, and everything up to the finished sign-in. */
-internal data class ConnectLimits(
-    val tcp: Duration = HostTimings.tcpConnect,
-    val total: Duration = HostTimings.signIn,
-)
+internal data class ConnectLimits(val tcp: Duration = HostTimings.tcpConnect, val total: Duration = HostTimings.signIn)
 
 /** Opens SSH connections with sshj (adapter behind [HostConnector]). No forwarding of any kind is ever requested. */
 internal class SshjConnector(

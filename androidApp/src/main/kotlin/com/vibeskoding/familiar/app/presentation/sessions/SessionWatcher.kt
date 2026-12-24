@@ -36,11 +36,7 @@ data class ListedSessions(
 data class SessionsState(val computer: Computer, val link: LinkState, val listed: ListedSessions)
 
 /** Where the watcher gets its connection, its sessions and the pinned identity from. */
-class SessionPorts(
-    val connector: HostConnector,
-    val sources: SessionSourceFactory,
-    val computers: ComputerRepository,
-)
+class SessionPorts(val connector: HostConnector, val sources: SessionSourceFactory, val computers: ComputerRepository)
 
 /**
  * Keeps the session list of one computer live: connects, reads the list again and again, and reconnects by itself when

@@ -23,12 +23,12 @@ import com.vibeskoding.familiar.app.presentation.sessions.SessionWatcher
 import com.vibeskoding.familiar.app.ui.home.AgentCopy
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.repository.RepositoryError
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlin.random.Random
 
 /** Builds the object graph of the process by hand (constructor injection). Nothing here does work before it is used. */
-internal class AppContainer(context: Context) {
-    private val io = Dispatchers.IO
+internal class AppContainer(context: Context, io: CoroutineDispatcher = Dispatchers.IO) {
     private val clock: () -> Long = System::currentTimeMillis
 
     /** Opened once, on the first use, and kept open as long as the process lives. */

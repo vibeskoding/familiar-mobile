@@ -30,9 +30,7 @@ public class CliSessionSource(private val transport: HostTransport) : SessionSou
     /** O(n) in the length of the output. */
     private fun rowsOf(output: ScriptOutput): Outcome<List<SessionRow>, SessionListError> = when (output.exitCode) {
         0 -> parseAgents(output.stdout).map { it.map(::sessionRowOf) }.mapError { SessionListError.UnexpectedOutput }
-
         EXIT_COMMAND_NOT_FOUND -> Outcome.Failure(SessionListError.CommandNotFound)
-
         else -> Outcome.Failure(SessionListError.CommandFailed(output.exitCode, excerptOf(output)))
     }
 

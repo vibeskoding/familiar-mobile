@@ -9,7 +9,9 @@ class ShellQuoteTest {
     fun textsBecomeOneWord() {
         assertEquals(Outcome.Success("''"), shellQuote(""))
         assertEquals(Outcome.Success("'a b'"), shellQuote("a b"))
-        assertEquals(Outcome.Success("'\$(id) `id` \"x\" ; & \\ \n'"), shellQuote("\$(id) `id` \"x\" ; & \\ \n"))
+        val hostile = """$(id) `id` "x" ; & \ ${'$'}HOME *"""
+        assertEquals(Outcome.Success("'$hostile'"), shellQuote(hostile))
+        assertEquals(Outcome.Success("'a\nb'"), shellQuote("a\nb"))
         assertEquals(Outcome.Success("'-rf'"), shellQuote("-rf"))
     }
 

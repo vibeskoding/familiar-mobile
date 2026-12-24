@@ -40,8 +40,8 @@ class ComputerFormTest {
 
     @Test
     fun whatIsNotAnAddressIsRefused() {
-        val refused = listOf("my computer", "ssh://studio", "studio/home", "user@studio", "studio:22", "-oProxy=x", "[]")
-        for (bad in refused + listOf("stu\u0000dio", "[::1", "a;b")) {
+        val pasted = listOf("my computer", "ssh://studio", "studio/home", "user@studio", "studio:22")
+        for (bad in pasted + listOf("-oProxy=x", "[]", "stu\u0000dio", "[::1", "a;b")) {
             assertEquals(mapOf(ComputerField.Host to FieldProblem.NotAnAddress), problems(valid.copy(host = bad)), bad)
         }
     }

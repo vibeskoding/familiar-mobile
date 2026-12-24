@@ -30,9 +30,13 @@ fun BlockerScreen(
 ) {
     when (val blocker = ui.blocker) {
         null -> Unit
+
         is Blocker.VerifyIdentity -> VerifyIdentity(blocker, ui.computer, actions, onLeave, modifier)
+
         is Blocker.IdentityChanged -> IdentityChanged(blocker, ui.computer, onLeave, modifier)
+
         is Blocker.AllowPhone -> AllowPhone(blocker, ui.computer, phoneKey, actions, modifier)
+
         is Blocker.OutdatedServer -> Stopped(
             title = stringResource(R.string.outdated_title),
             body = stringResource(R.string.outdated_body, blocker.offered),

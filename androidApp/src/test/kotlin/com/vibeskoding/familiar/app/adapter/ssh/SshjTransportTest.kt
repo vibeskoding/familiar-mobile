@@ -8,7 +8,9 @@ import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.session.SessionListError
 import com.vibeskoding.familiar.host.transport.HostTransport
 import com.vibeskoding.familiar.host.transport.ScriptOutput
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -33,11 +35,12 @@ class SshjTransportTest {
     private val phone = ecKey()
     private val hostKey = ecKey()
 
+    private fun connector(io: CoroutineDispatcher = Dispatchers.IO) = SshjConnector({ Outcome.Success(phone) }, io)
+
     private fun <T> connected(work: suspend (TestComputer, HostTransport) -> T): T =
         TestComputer(home, listOf(hostKey), phone).use { computer ->
             runBlocking {
-                val connector = SshjConnector({ Outcome.Success(phone) }, Dispatchers.IO)
-                val opened = connector.connect(computer.address, hostKey.asHostKey())
+                val opened = connector().connect(computer.address, hostKey.asHostKey())
                 val transport = assertIs<Outcome.Success<HostTransport>>(opened).value
                 try {
                     work(computer, transport)
@@ -47,7 +50,8 @@ class SshjTransportTest {
             }
         }
 
-    private fun run(script: String, timeout: Duration = 1.minutes) = connected { _, it -> it.run(script, timeout) }
+    private fun run(script: String, timeout: Duration = 1.minutes) =
+        connected { _, transport -> transport.run(script, timeout) }
 
     @Test
     fun aScriptReturnsItsOutputAndExitCode() {
@@ -75,11 +79,14 @@ class SshjTransportTest {
     fun leavingEndsTheScriptOnTheComputer() = connected { _, transport ->
         coroutineScope {
             val job = launch { transport.run("echo \$\$ > part; mv part pid; sleep 300 & sleep 300", 5.minutes) }
-            withTimeout(20.seconds) { while (!Files.exists(home.resolve("pid"))) delay(20) }
+            awaitFile("pid")
             job.cancelAndJoin()
         }
         assertGone()
     }
+
+    private suspend fun awaitFile(name: String) =
+        withTimeout(20.seconds) { while (!Files.exists(home.resolve(name))) delay(20) }
 
     /** The script wrote its own process id; neither it nor a child of it is left. */
     private fun assertGone() {
@@ -91,7 +98,7 @@ class SshjTransportTest {
 
     @Test
     fun outputWithoutEndIsRefused() {
-        assertIs<HostError.Rejected>(run("yes | head -c 5000000").errorOrNull())
+        assertIs<HostError.Rejected>(run("yes").errorOrNull())
         assertEquals(4_000_000, run("yes | head -c 4000000").getOrNull()?.stdout?.length)
     }
 
@@ -99,6 +106,16 @@ class SshjTransportTest {
     fun aLostConnectionIsReported() = connected { computer, transport ->
         computer.close()
         assertEquals(HostError.NotConnected, transport.run("echo", 1.minutes).errorOrNull())
+    }
+
+    @Test
+    fun aConnectionLostWhileAScriptRunsIsReported() = connected { computer, transport ->
+        coroutineScope {
+            val answer = async { transport.run("echo > started; sleep 300", 5.minutes) }
+            awaitFile("started")
+            computer.close()
+            assertEquals(HostError.NotConnected, answer.await().errorOrNull())
+        }
     }
 
     @Test
@@ -126,7 +143,8 @@ class SshjTransportTest {
     fun theCommandIsFoundThroughANoisyLoginShell() {
         val listed = list {
             it.install("my tools", listing)
-            Files.writeString(home.resolve(".profile"), "echo Welcome; PATH=\"\$HOME/my tools:\$PATH\"; export PATH\n")
+            val profile = """echo Welcome; PATH="${'$'}HOME/my tools:${'$'}PATH"; export PATH"""
+            Files.writeString(home.resolve(".profile"), profile)
         }.getOrNull()
         assertEquals(listOf("a1"), listed?.map { it.id })
     }
@@ -148,7 +166,7 @@ class SshjTransportTest {
     fun aRelativeEntryOfThePathIsNotUsed() {
         val listed = list {
             it.install("bin", listing)
-            Files.writeString(home.resolve(".profile"), "PATH=\"bin:\$PATH\"; export PATH\n")
+            Files.writeString(home.resolve(".profile"), """PATH="bin:${'$'}PATH"; export PATH""")
         }
         assertEquals(SessionListError.CommandNotFound, listed.errorOrNull())
     }
