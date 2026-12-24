@@ -4,6 +4,7 @@ import com.lemonappdev.konsist.api.container.KoScope
 import com.vibeskoding.familiar.architecture.rules.DesignRules
 import com.vibeskoding.familiar.architecture.rules.HygieneRules
 import com.vibeskoding.familiar.architecture.rules.IdentifierRules
+import com.vibeskoding.familiar.architecture.rules.Layer
 import com.vibeskoding.familiar.architecture.rules.LayerRules
 import com.vibeskoding.familiar.architecture.rules.PatternRules
 import com.vibeskoding.familiar.architecture.support.KotlinLexer
@@ -15,6 +16,7 @@ import java.nio.file.Path
 import kotlin.io.path.name
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -52,6 +54,24 @@ class RuleSelfTest {
         LayerRules.check(seed("layer-inversion")),
         "Domain must not import DesignSystem",
     )
+
+    @Test
+    fun aScreenMayImportOnlyTheResourcesOfItsOwnFeature() {
+        val app = "com.vibeskoding.familiar.app"
+        assertTrue(LayerRules.mayImport(Layer.Ui, "feature-chat", "$app.chat.R"))
+        val refused = listOf(
+            Triple(Layer.Ui, "feature-chat", "$app.files.R"),
+            Triple(Layer.Ui, "feature-chat", "$app.chat.ChatWiring"),
+            Triple(Layer.Ui, "feature-chat", "$app.chat.Rows"),
+            Triple(Layer.Ui, "feature-chat", "$app.chat.R.string"),
+            Triple(Layer.Ui, "androidApp", "$app.androidApp.R"),
+            Triple(Layer.Presentation, "feature-chat", "$app.chat.R"),
+            Triple(Layer.Data, "feature-chat", "$app.chat.R"),
+        )
+        refused.forEach { (own, module, target) ->
+            assertFalse(LayerRules.mayImport(own, module, target), "$own of $module imports $target")
+        }
+    }
 
     @Test
     fun platformImportsAreFound() {
