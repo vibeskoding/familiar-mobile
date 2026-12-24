@@ -19,6 +19,9 @@ private val EFFECT_LIMIT = 5.seconds
 private val GIVE_UP_LIMIT = 2.seconds
 private val STOP_LIMIT = 2500.milliseconds
 
+/** Longest wait for a whole frame before a paste that is given up gets its end. */
+private val FRAME_WAIT = 500.milliseconds
+
 /** What the CLI draws in place of a long paste, flattened to one line. */
 private val PASTE_MARK = Regex("""\[Pasted text #\d+(?: \+(\d+) lines)?]""")
 
@@ -127,7 +130,12 @@ internal class MessageDrive(private val session: AttachedSession) {
     private suspend fun takeBack(our: OurPaste): Boolean = withTimeoutOrNull(GIVE_UP_LIMIT) {
         try {
             val isCut = isPasting
-            if (isCut) session.write(PasteText.END)
+            if (isCut) {
+                // The program draws a paste once it has all of it: a text seen before the end is from someone else.
+                val isForeign = !isSeenEmpty()
+                session.write(PasteText.END)
+                if (isForeign) return@withTimeoutOrNull false
+            }
             val seen = pinned
             val isOurs: (String) -> Boolean = when {
                 seen != null -> { draft -> draft == seen }
@@ -144,6 +152,15 @@ internal class MessageDrive(private val session: AttachedSession) {
             false
         }
     } ?: false
+
+    /** True when the box was seen and holds nothing; every doubt counts against it. */
+    private suspend fun isSeenEmpty(): Boolean = withTimeoutOrNull(FRAME_WAIT) {
+        try {
+            session.now(::promptScreenOf)?.draft?.isEmpty()
+        } catch (_: DriveStop) {
+            null
+        }
+    } == true
 
     /**
      * Presses the submit key; false when anything but the [pasted] box is seen, or a turn, and no key left. The key

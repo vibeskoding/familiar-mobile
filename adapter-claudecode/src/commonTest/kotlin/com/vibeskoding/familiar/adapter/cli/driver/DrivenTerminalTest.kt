@@ -631,19 +631,47 @@ class DrivenTerminalTest {
     @Test
     fun aPasteMarkThatCameAfterOurTextIsNotCleared() = runTest {
         val idle = row
-        val theirs = "[Pasted text #2 +40 lines]"
-        listed = listOf(idle)
-        onList = {
-            if (cli.draft == "hello") {
-                cli.sent += cli.draft
+        // With and without a count of lines: only the box seen with our text may be cleared.
+        listOf("[Pasted text #2 +40 lines]", "[Pasted text #2]").forEach { theirs ->
+            val box = FakeCli()
+            listed = listOf(idle)
+            onList = {
+                if (box.draft == "hello") {
+                    box.sent += box.draft
+                    box.draft = theirs
+                    box.draw()
+                    listed = listOf(idle.copy(state = "working", status = "busy"))
+                    // The new frame reaches the phone before the list does.
+                    yield()
+                }
+            }
+            assertLeftAlone(box, theirs, terminalOf(box).submit(ref, "hello"))
+        }
+    }
+
+    @Test
+    fun aCancelledLongPasteLeavesTheMarkOfAnotherInTheBox() = runTest {
+        val theirs = "[Pasted text #1]"
+        var pieces = 0
+        cli.beforeWrite = {
+            if (it.startsWith("x") && ++pieces == 3) {
+                // Theirs is in the box before our paste ends, and nothing of ours arrives beside it.
+                cli.truncatePaste(0)
                 cli.draft = theirs
                 cli.draw()
-                listed = listOf(idle.copy(state = "working", status = "busy"))
-                // The new frame reaches the phone before the list does.
-                yield()
+                awaitCancellation()
+            } else {
+                false
             }
         }
-        assertLeftAlone(cli, theirs, terminal.submit(ref, "hello"))
+        val sending = launch { terminal.submit(ref, "x".repeat(300_000)) }
+        testScheduler.advanceTimeBy(1_000)
+        runCurrent()
+        sending.cancel()
+        sending.join()
+        assertEquals(PasteText.END, cli.keys.last(), "the paste is still ended")
+        assertTrue(ENTER !in cli.keys && CLEAR_LINE !in cli.keys, cli.keys.toString())
+        assertEquals(theirs, cli.draft)
         assertDetached()
     }
 
