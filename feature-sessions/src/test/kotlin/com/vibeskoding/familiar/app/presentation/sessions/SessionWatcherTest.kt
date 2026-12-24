@@ -1,12 +1,12 @@
 package com.vibeskoding.familiar.app.presentation.sessions
 
-import com.vibeskoding.familiar.app.presentation.support.FakeComputers
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.SessionSection
 import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.session.SessionListError
 import com.vibeskoding.familiar.host.transport.ConnectError
 import com.vibeskoding.familiar.host.transport.HostKey
