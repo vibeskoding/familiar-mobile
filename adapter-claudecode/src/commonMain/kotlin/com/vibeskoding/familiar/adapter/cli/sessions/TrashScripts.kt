@@ -15,7 +15,7 @@ private val AT_ROOT = $$"""
     there() { [ -e "$1" ] || [ -h "$1" ]; }
     inside() {
       folder=$1
-      while [ ! -d "$folder" ]; do case $folder in */*) folder=${folder%/*} ;; *) folder=. ;; esac; done
+      while [ ! -d "$folder" ]; do case $folder in */*) folder=${folder%[/]*} ;; *) folder=. ;; esac; done
       case $(cd -P -- "$folder" && pwd -P)/ in "${2:-$real}"/*) return 0 ;; esac
       return 1
     }
@@ -31,7 +31,7 @@ private val MOVE_ALL = $$"""
       moved= failed=
       for rel in $list; do
         target=$to$rel
-        case $target in */*) mkdir -p "${target%/*}" 2>/dev/null ;; esac
+        case $target in */*) mkdir -p "${target%[/]*}" 2>/dev/null ;; esac
         if ! there "$target" && mv "$from$rel" "$target" 2>/dev/null; then moved="$rel $moved"
         else failed=$rel; break; fi
       done
@@ -48,7 +48,7 @@ private val PLAN_PART = $$"""
     if stat -c %s / >/dev/null 2>&1; then how=-c format=%s; else how=-f format=%z; fi
     item() {
       there "$2" || return 0
-      inside "${2%/*}" || { echo $${TrashMark.OUTSIDE}; exit 0; }
+      inside "${2%[/]*}" || { echo $${TrashMark.OUTSIDE}; exit 0; }
       size=$(find "$2" ! -type d -exec stat "$how" "$format" {} + 2>/dev/null |
         awk '{ files++; bytes += $1 } END { printf "%d\t%.0f", files, bytes }')
       printf '$${TrashMark.ITEM}\t%s\t%s\t%s\n' "$1" "$size" "$2"
@@ -86,7 +86,7 @@ internal fun planTrashScript(sessionId: String, jobIds: Collection<String>): Str
 
 /** Makes the new trash folder `dir` for the paths in `list` and starts `seal`, which writes its manifest. */
 private val MOVE_START = $$"""
-    for rel in $list; do inside "${rel%/*}" || { echo $${TrashMark.OUTSIDE}; exit 0; }; done
+    for rel in $list; do inside "${rel%[/]*}" || { echo $${TrashMark.OUTSIDE}; exit 0; }; done
     umask 077
     mkdir -p trash
     inside trash || { echo $${TrashMark.OUTSIDE}; exit 0; }
@@ -150,7 +150,7 @@ private val RESTORE_PART = $$"""
     for file in projects/*/$sid.jsonl; do there "$file" && { echo $${TrashMark.IN_THE_WAY}; exit 0; }; done
     for rel in $list; do
       there "$dir/$rel" || { echo $${TrashMark.MISSING}; exit 0; }
-      inside "$dir/${rel%/*}" "$kept" && inside "${rel%/*}" || { echo $${TrashMark.OUTSIDE}; exit 0; }
+      inside "$dir/${rel%[/]*}" "$kept" && inside "${rel%[/]*}" || { echo $${TrashMark.OUTSIDE}; exit 0; }
       there "$rel" && { echo $${TrashMark.IN_THE_WAY}; exit 0; }
     done
     seal() { mv "$dir/manifest.json" "$dir/restored.json"; }
