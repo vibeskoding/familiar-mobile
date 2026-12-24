@@ -2,23 +2,8 @@ package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.db.Approval_log
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
+import com.vibeskoding.familiar.host.records.ApprovalEntry
 import java.text.BreakIterator
-
-/** What the owner decided and how they proved it; [denyReason] is the owner's own text and only for a denial. */
-internal data class ApprovalOutcome(val decision: ApprovalDecision, val denyReason: String?, val authMethod: AuthMethod)
-
-/**
- * One decision of the owner. [inputHash] is the SHA-256 of the tool input; the input text itself is never stored. A
- * plain class, not a data class, because it holds a byte array that data-class equality would compare by identity.
- */
-internal class ApprovalEntry(
-    val computerId: Long,
-    val sessionId: String,
-    val tool: String,
-    val inputHash: ByteArray,
-    val outcome: ApprovalOutcome,
-    val decidedAtMs: Long,
-)
 
 /** The local approval history (US-040), capped at [MAX_ENTRIES]. */
 internal class ApprovalLogStore(private val database: FamiliarDatabase) {

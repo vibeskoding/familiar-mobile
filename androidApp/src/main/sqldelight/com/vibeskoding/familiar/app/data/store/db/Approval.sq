@@ -1,5 +1,5 @@
-import com.vibeskoding.familiar.app.data.store.ApprovalDecision;
-import com.vibeskoding.familiar.app.data.store.AuthMethod;
+import com.vibeskoding.familiar.host.records.ApprovalDecision;
+import com.vibeskoding.familiar.host.records.AuthMethod;
 
 -- Local approval history (US-040, TE-54). The tool input is never stored, only its SHA-256, so the log cannot leak the
 -- input text (SR-44, SR-42). The deny reason is the owner's own text and is kept only for a denial.

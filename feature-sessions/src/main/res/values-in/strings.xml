@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sessions_title">Sesi</string>
+    <string name="sessions_settings">Pengaturan</string>
+    <string name="sessions_copy_title">Salin judul</string>
+    <string name="sessions_copy_folder">Salin folder</string>
+    <string name="sessions_copy_id">Salin id sesi</string>
+    <string name="sessions_details">Detail</string>
+    <string name="sessions_state">Status</string>
+    <string name="sessions_process">Proses</string>
+    <string name="sessions_not_running">Tidak berjalan</string>
+    <string name="sessions_folder">Folder</string>
+    <string name="sessions_computer">Komputer</string>
+    <string name="sessions_last_active">Terakhir aktif</string>
+    <string name="sessions_session_id">Id sesi</string>
+    <string name="sessions_place_project">di folder proyek</string>
+    <string name="sessions_place_inside">di dalam folder proyek</string>
+    <string name="sessions_place_outside">di luar folder proyek</string>
+    <string name="sessions_forked">bercabang</string>
+    <string name="sessions_section_open">Terbuka</string>
+    <string name="sessions_section_closed">Tertutup</string>
+    <string name="sessions_open_computer">Buka komputer</string>
+    <string name="sessions_not_connected">Tidak terhubung</string>
+    <string name="sessions_unreachable">Komputer tidak menjawab</string>
+    <string name="sessions_sign_in_refused">Komputer menolak kunci ponsel ini</string>
+    <string name="sessions_identity">Identitas komputer belum dikonfirmasi</string>
+    <string name="sessions_incompatible">Server SSH ini tidak dapat dipakai</string>
+    <string name="sessions_no_computer_title">Belum ada komputer</string>
+    <string name="sessions_no_computer_body">Tambahkan komputer tempat sesi Anda berjalan.</string>
+    <plurals name="sessions_older_jobs">
+        <item quantity="other">Juga menyembunyikan %d pekerjaan lama dari percakapan ini</item>
+    </plurals>
+</resources>
