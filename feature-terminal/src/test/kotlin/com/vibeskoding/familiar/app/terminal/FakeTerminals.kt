@@ -87,11 +87,7 @@ internal class FakePhone(var clipboard: String? = null) : PhoneActions {
 
     override fun clipboardText(): String? = clipboard
 
-    override fun copy(text: String) {
-        copied += text
-    }
+    override fun copy(text: String): Boolean = copied.add(text)
 
-    override fun openLink(address: String) {
-        links += address
-    }
+    override fun openLink(address: String): Boolean = links.add(address)
 }

@@ -84,28 +84,35 @@ private fun StatusLine(phase: TerminalPhase, onAgain: () -> Unit) {
 @StringRes
 private fun TerminalPhase.text(): Int? = when (this) {
     TerminalPhase.Live -> null
-
+    TerminalPhase.Starting -> R.string.terminal_starting
     TerminalPhase.Attaching -> R.string.terminal_attaching
-
     TerminalPhase.Reconnecting -> R.string.terminal_reconnecting
-
     TerminalPhase.Offline -> R.string.terminal_offline
-
     TerminalPhase.Ended -> R.string.terminal_ended
+    is TerminalPhase.Refused -> problem.text()
+}
 
-    is TerminalPhase.Refused -> when (problem) {
-        TerminalProblem.HeldElsewhere -> R.string.terminal_held_elsewhere
-        TerminalProblem.NotRunning -> R.string.terminal_not_running
-        TerminalProblem.Failed -> R.string.terminal_failed
-    }
+@StringRes
+private fun TerminalProblem.text(): Int = when (this) {
+    TerminalProblem.HeldElsewhere -> R.string.terminal_held_elsewhere
+    TerminalProblem.NotRunning -> R.string.terminal_not_running
+    TerminalProblem.Failed -> R.string.terminal_failed
+    TerminalProblem.FolderGone -> R.string.terminal_folder_gone
+    TerminalProblem.CopyRemoved -> R.string.terminal_copy_removed
+    TerminalProblem.CopyKept -> R.string.terminal_copy_kept
+    TerminalProblem.NotStarted -> R.string.terminal_not_started
 }
 
 @StringRes
 private fun TerminalPhase.action(): Int? = when (this) {
-    TerminalPhase.Live, TerminalPhase.Attaching, TerminalPhase.Reconnecting -> null
+    TerminalPhase.Live, TerminalPhase.Starting, TerminalPhase.Attaching, TerminalPhase.Reconnecting -> null
+
     TerminalPhase.Offline -> R.string.terminal_connect
+
     TerminalPhase.Ended -> R.string.terminal_attach_again
-    is TerminalPhase.Refused -> R.string.terminal_try_again
+
+    is TerminalPhase.Refused ->
+        if (problem == TerminalProblem.NotRunning) R.string.terminal_start else R.string.terminal_try_again
 }
 
 /** Asks what the computer may do on the phone. The whole text is shown, with its hidden characters made visible. */

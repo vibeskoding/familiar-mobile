@@ -40,7 +40,7 @@ class TerminalActions(
     val onCtrl: () -> Unit,
     val onPaste: () -> Unit,
     val onTextSize: (TerminalTextSize) -> Unit,
-    /** Attach again, or connect, after the terminal stopped. */
+    /** Attach again, connect, or start the session, after the terminal stopped. */
     val onAgain: () -> Unit,
 )
 

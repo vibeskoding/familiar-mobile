@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.terminal.TerminalScreen
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.FakeConnections
+import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
 import com.vibeskoding.familiar.host.terminal.FolderTrust
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalOpener
@@ -52,7 +53,7 @@ class RealShellTest {
     fun aShellIsOpenedUsedAndLeftWithoutAProcess() = runBlocking {
         val shells = Shells(home.root)
         lateinit var display: ScreenDisplay
-        val ports = TerminalPorts(shells, FakeConnections(), FakePhone())
+        val ports = TerminalPorts(shells, FakeConnections(), FakeSessionDirectory(), FakePhone())
         val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
             ScreenDisplay(events, TerminalSize(columns = 60, rows = 12)).also { display = it }
         }
@@ -83,7 +84,7 @@ class RealShellTest {
     @Test
     fun aPasswordTypedIntoTheFieldIsNeverOnTheScreen() = runBlocking {
         lateinit var display: ScreenDisplay
-        val ports = TerminalPorts(Shells(home.root), FakeConnections(), FakePhone())
+        val ports = TerminalPorts(Shells(home.root), FakeConnections(), FakeSessionDirectory(), FakePhone())
         val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
             ScreenDisplay(events).also { display = it }
         }
@@ -103,7 +104,7 @@ class RealShellTest {
     @Test
     fun aFolderRunsNothingBeforeThePersonSaysYes() = runBlocking {
         lateinit var display: ScreenDisplay
-        val ports = TerminalPorts(Shells(home.root), FakeConnections(), FakePhone())
+        val ports = TerminalPorts(Shells(home.root), FakeConnections(), FakeSessionDirectory(), FakePhone())
         val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
             ScreenDisplay(events).also { display = it }
         }
@@ -132,7 +133,8 @@ class RealShellTest {
     fun aShellThatExitsEndsTheTerminal() = runBlocking {
         val shells = Shells(home.root)
         lateinit var display: ScreenDisplay
-        val model = TerminalModel(TerminalPlace.AgentView(1), TerminalPorts(shells, FakeConnections(), FakePhone())) {
+        val ports = TerminalPorts(shells, FakeConnections(), FakeSessionDirectory(), FakePhone())
+        val model = TerminalModel(TerminalPlace.AgentView(1), ports) {
             ScreenDisplay(it).also { made -> display = made }
         }
         val running = launch(threads.background) { model.run() }

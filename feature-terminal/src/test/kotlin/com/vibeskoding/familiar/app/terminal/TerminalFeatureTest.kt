@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.terminal
 
+import android.app.Application
 import android.content.Context
 import android.os.Looper
 import android.view.KeyEvent.ACTION_DOWN
@@ -56,6 +57,7 @@ import com.vibeskoding.familiar.host.data.SettingsStore
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
+import com.vibeskoding.familiar.host.fake.InMemorySettings
 import com.vibeskoding.familiar.host.records.PhoneRecords
 import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
@@ -193,6 +195,17 @@ class TerminalFeatureTest {
         compose.runOnIdle { assertEquals(1, display.focused) }
     }
 
+    @Test
+    fun aLinkNoAppOpensSaysSo() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+        show(Destination.Terminal(session))
+        terminal.prints("x")
+        compose.waitUntil { display.text.value == "x" }
+        compose.runOnIdle { assertNotNull(display.lastEvents).onLink("https://a.example/x") }
+        compose.onNodeWithText("Open").performClick()
+        compose.onNodeWithText("No app on this phone opens links.").assertIsDisplayed()
+    }
+
     private fun askedForTrust() {
         show(Destination.Terminal(session))
         terminal.prints("TRUST? (y/n)")
@@ -300,7 +313,7 @@ class TerminalFeatureTest {
             override val scope = CoroutineScope(SupervisorJob() + TestDispatchers().background)
             override val clock: WallClock get() = unused()
             override val phoneState: PhoneState get() = unused()
-            override val settings: SettingsStore get() = unused()
+            override val settings: SettingsStore = InMemorySettings()
             override val computers: ComputerRepository = FakeComputers(studio)
             override val records: PhoneRecords get() = unused()
         }

@@ -30,6 +30,7 @@
     <string name="terminal_say_right">Right</string>
 
     <string name="terminal_attaching">Attaching to the session…</string>
+    <string name="terminal_starting">Starting the session…</string>
     <string name="terminal_reconnecting">Reconnecting… Output is paused.</string>
     <string name="terminal_offline">The terminal needs a connection.</string>
     <string name="terminal_connect">Connect</string>
@@ -37,6 +38,11 @@
     <string name="terminal_attach_again">Attach again</string>
     <string name="terminal_held_elsewhere">Another window on the computer has this session open. Close it there first.</string>
     <string name="terminal_not_running">This session is not running, so there is nothing to attach to.</string>
+    <string name="terminal_start">Start it</string>
+    <string name="terminal_folder_gone">The folder of this session no longer exists.</string>
+    <string name="terminal_copy_removed">The computer started a copy instead of this session. The copy was empty and is removed. Continue this session on the computer.</string>
+    <string name="terminal_copy_kept">The computer started a copy instead of this session, and the copy is kept. Continue this session on the computer.</string>
+    <string name="terminal_not_started">The computer could not start this session. Try again, or open it on the computer.</string>
     <string name="terminal_failed">The computer did not open a terminal.</string>
     <string name="terminal_try_again">Try again</string>
 

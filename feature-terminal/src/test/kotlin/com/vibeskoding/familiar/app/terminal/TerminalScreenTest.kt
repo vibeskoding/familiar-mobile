@@ -195,6 +195,16 @@ class TerminalScreenTest {
     fun aSessionThatIsNotRunningSaysSo() = assertStatus(
         TerminalPhase.Refused(TerminalProblem.NotRunning),
         "This session is not running, so there is nothing to attach to.",
+        "Start it",
+    )
+
+    @Test
+    fun aStartSaysSo() = assertStatus(TerminalPhase.Starting, "Starting the session\u2026", null)
+
+    @Test
+    fun aStartThatFailedIsTriedAgain() = assertStatus(
+        TerminalPhase.Refused(TerminalProblem.NotStarted),
+        "The computer could not start this session. Try again, or open it on the computer.",
         "Try again",
     )
 

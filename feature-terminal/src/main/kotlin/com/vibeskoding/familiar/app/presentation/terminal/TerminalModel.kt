@@ -2,9 +2,13 @@ package com.vibeskoding.familiar.app.presentation.terminal
 
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.map
+import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.core.terminal.OutputFilter
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostConnections
+import com.vibeskoding.familiar.host.session.SessionDirectory
+import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.DisplayEvents
 import com.vibeskoding.familiar.host.terminal.OpenError
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
@@ -41,8 +45,16 @@ internal val REOPEN_PAUSE = 1.seconds
  */
 private const val SOFT_RESET = "\u001B[?1049l\u001B[!p"
 
-/** The ports of a [TerminalModel]. */
-class TerminalPorts(val opener: TerminalOpener, val connections: HostConnections, val phone: PhoneActions)
+/** The one refusal the person can end here, by starting the session. */
+private val NOT_RUNNING = TerminalPhase.Refused(TerminalProblem.NotRunning)
+
+/** The ports of a [TerminalModel]; [sessions] starts a session that does not run. */
+class TerminalPorts(
+    val opener: TerminalOpener,
+    val connections: HostConnections,
+    val sessions: SessionDirectory,
+    val phone: PhoneActions,
+)
 
 /**
  * One open terminal view (pattern: unidirectional state holder). [run] attaches to [place], pumps bytes both ways and
@@ -103,21 +115,26 @@ class TerminalModel(
 
     /** Shows the terminal until the caller is cancelled; that detaches it. */
     suspend fun run() {
+        var shownPlace = place
+        var phase = attachOnce(shownPlace)
         while (true) {
-            val phase = attachOnce()
             if (phase == TerminalPhase.Reconnecting) {
                 awaitConnection()
             } else {
                 show(phase)
-                again.tryReceive() // a tap from before this phase was meant for something else
-                again.receive()
-                show(TerminalPhase.Attaching)
+                again.nextTap()
+                show(if (phase == NOT_RUNNING) TerminalPhase.Starting else TerminalPhase.Attaching)
+            }
+            val ready = if (phase == NOT_RUNNING) ports.sessions.started(shownPlace) else Outcome.Success(shownPlace)
+            phase = when (ready) {
+                is Outcome.Success -> attachOnce(ready.value.also { shownPlace = it })
+                is Outcome.Failure -> ready.error
             }
         }
     }
 
     /** One terminal from its start to its end; returns how it ended. */
-    private suspend fun attachOnce(): TerminalPhase {
+    private suspend fun attachOnce(place: TerminalPlace): TerminalPhase {
         val room = size.filterNotNull().first()
         return when (val opened = ports.opener.open(place, room)) {
             is Outcome.Failure -> opened.error.asPhase()
@@ -207,6 +224,22 @@ private class Typed(val bytes: ByteArray, val answers: PasswordPrompt? = null) {
 private fun firstStepIn(place: TerminalPlace): TrustStep? =
     if (place is TerminalPlace.Folder) TrustStep.Expected else null
 
+/** Waits for a tap; one from before this call was meant for something else. */
+private suspend fun Channel<Unit>.nextTap() {
+    tryReceive()
+    receive()
+}
+
+/**
+ * Starts the session of [place], which the person asked for. Gives the place to attach to, because the session may go
+ * on under another id, or why there is none.
+ */
+private suspend fun SessionDirectory.started(place: TerminalPlace): Outcome<TerminalPlace, TerminalPhase> =
+    when (place) {
+        is TerminalPlace.Session -> wake(place.session).map(TerminalPlace::Session).mapError(WakeError::asPhase)
+        is TerminalPlace.AgentView, is TerminalPlace.Folder -> Outcome.Success(place)
+    }
+
 /** Opening dials by itself unless an attempt already runs or automatic tries stopped. */
 private fun ConnectionState?.canOpen(): Boolean = when (this) {
     null, ConnectionState.Idle, ConnectionState.Suspended, is ConnectionState.Online -> true
@@ -215,13 +248,20 @@ private fun ConnectionState?.canOpen(): Boolean = when (this) {
 
 private fun OpenError.asPhase(): TerminalPhase = when (this) {
     OpenError.HeldElsewhere -> TerminalPhase.Refused(TerminalProblem.HeldElsewhere)
-
-    OpenError.NotRunning -> TerminalPhase.Refused(TerminalProblem.NotRunning)
-
-    is OpenError.Host ->
-        if (cause == HostError.NotConnected) {
-            TerminalPhase.Reconnecting
-        } else {
-            TerminalPhase.Refused(TerminalProblem.Failed)
-        }
+    OpenError.NotRunning -> NOT_RUNNING
+    is OpenError.Host -> cause.asPhase(TerminalProblem.Failed)
 }
+
+private fun WakeError.asPhase(): TerminalPhase = when (this) {
+    WakeError.FolderGone -> TerminalPhase.Refused(TerminalProblem.FolderGone)
+
+    WakeError.HeldElsewhere -> TerminalPhase.Refused(TerminalProblem.HeldElsewhere)
+
+    is WakeError.Copied ->
+        TerminalPhase.Refused(if (isRemoved) TerminalProblem.CopyRemoved else TerminalProblem.CopyKept)
+
+    is WakeError.Host -> cause.asPhase(TerminalProblem.NotStarted)
+}
+
+private fun HostError.asPhase(problem: TerminalProblem): TerminalPhase =
+    if (this == HostError.NotConnected) TerminalPhase.Reconnecting else TerminalPhase.Refused(problem)

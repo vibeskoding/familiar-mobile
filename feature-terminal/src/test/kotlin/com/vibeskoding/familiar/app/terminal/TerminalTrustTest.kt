@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.app.presentation.terminal.TrustStep
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.terminal.TerminalKey
 import com.vibeskoding.familiar.host.fake.FakeConnections
+import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import kotlinx.coroutines.CompletableDeferred
@@ -32,7 +33,8 @@ class TerminalTrustTest {
     private lateinit var display: ScreenDisplay
 
     private fun TestScope.shown(output: String, place: TerminalPlace = TerminalPlace.AgentView(1)): TerminalModel {
-        val ports = TerminalPorts(FakeOpener(Outcome.Success(terminal)), FakeConnections(), FakePhone())
+        val opener = FakeOpener(Outcome.Success(terminal))
+        val ports = TerminalPorts(opener, FakeConnections(), FakeSessionDirectory(), FakePhone())
         val model = TerminalModel(place, ports) { events ->
             ScreenDisplay(events).also { display = it }
         }

@@ -10,11 +10,16 @@ import com.vibeskoding.familiar.app.presentation.terminal.TerminalProblem
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalQuestion
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
+import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.terminal.TerminalKey
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.fake.FakeConnections
+import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
+import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.OpenError
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
 import com.vibeskoding.familiar.host.terminal.TerminalSize
@@ -35,6 +40,7 @@ import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.milliseconds
 
 private const val COMPUTER = 1L
+private val NOT_RUNNING = Outcome.Failure(OpenError.NotRunning)
 private val LINK_LOST = Outcome.Failure(OpenError.Host(HostError.NotConnected))
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,13 +50,17 @@ class TerminalModelTest {
 
     private lateinit var display: ScreenDisplay
 
-    private fun model(opener: FakeOpener): TerminalModel =
-        TerminalModel(TerminalPlace.AgentView(COMPUTER), TerminalPorts(opener, connections, phone)) { events ->
+    private val agents = TerminalPlace.AgentView(COMPUTER)
+    private val sessions = FakeSessionDirectory()
+    private val session = SessionRef(COMPUTER, assertNotNull(SessionId.parse("s-1").getOrNull()))
+
+    private fun model(opener: FakeOpener, place: TerminalPlace = agents): TerminalModel =
+        TerminalModel(place, TerminalPorts(opener, connections, sessions, phone)) { events ->
             ScreenDisplay(events).also { display = it }
         }
 
-    private fun TestScope.shown(opener: FakeOpener): TerminalModel =
-        model(opener).also { backgroundScope.launch { it.run() } }.also { runCurrent() }
+    private fun TestScope.shown(opener: FakeOpener, place: TerminalPlace = agents): TerminalModel =
+        model(opener, place).also { backgroundScope.launch { it.run() } }.also { runCurrent() }
 
     private fun TestScope.live(terminal: FakeTerminal): TerminalModel {
         val model = shown(FakeOpener(Outcome.Success(terminal)))
@@ -208,6 +218,63 @@ class TerminalModelTest {
             runCurrent()
             assertEquals(2, opener.opened.size)
         }
+    }
+
+    @Test
+    fun aSessionThatDoesNotRunIsStartedOnlyByThePerson() = runTest {
+        val terminal = FakeTerminal()
+        val other = SessionRef(COMPUTER, assertNotNull(SessionId.parse("s-2").getOrNull()))
+        sessions.wakeAnswer = { Outcome.Success(other) }
+        val opener = FakeOpener(NOT_RUNNING, Outcome.Success(terminal))
+        val model = shown(opener, TerminalPlace.Session(session))
+        advanceTimeBy(REOPEN_PAUSE * 5)
+        assertEquals(TerminalPhase.Refused(TerminalProblem.NotRunning), model.ui.value.phase)
+        assertEquals(emptyList(), sessions.woken)
+        model.attachAgain()
+        terminal.prints("x")
+        runCurrent()
+        assertEquals(TerminalPhase.Live, model.ui.value.phase)
+        assertEquals(listOf(session), sessions.woken)
+        val places = opener.opened.map { it.first }
+        assertEquals(listOf<TerminalPlace>(TerminalPlace.Session(session), TerminalPlace.Session(other)), places)
+    }
+
+    @Test
+    fun aStartThatFailsSaysWhyAndIsNotRepeated() = runTest {
+        val reasons = mapOf(
+            WakeError.FolderGone to TerminalProblem.FolderGone,
+            WakeError.HeldElsewhere to TerminalProblem.HeldElsewhere,
+            WakeError.Copied(isRemoved = true) to TerminalProblem.CopyRemoved,
+            WakeError.Copied(isRemoved = false) to TerminalProblem.CopyKept,
+            WakeError.Host(HostError.TimedOut) to TerminalProblem.NotStarted,
+        )
+        reasons.forEach { (error, problem) ->
+            sessions.woken.clear()
+            sessions.wakeAnswer = { Outcome.Failure(error) }
+            val opener = FakeOpener(NOT_RUNNING, NOT_RUNNING)
+            val model = shown(opener, TerminalPlace.Session(session))
+            model.attachAgain()
+            advanceTimeBy(REOPEN_PAUSE * 5)
+            assertEquals(TerminalPhase.Refused(problem), model.ui.value.phase)
+            model.attachAgain()
+            runCurrent()
+            assertEquals(TerminalPhase.Refused(TerminalProblem.NotRunning), model.ui.value.phase, "it only looks again")
+            assertEquals(1, sessions.woken.size)
+        }
+    }
+
+    @Test
+    fun aConnectionThatBreaksDuringAStartStartsNothingByItself() = runTest {
+        sessions.wakeAnswer = { Outcome.Failure(WakeError.Host(HostError.NotConnected)) }
+        val model = shown(FakeOpener(NOT_RUNNING, NOT_RUNNING), TerminalPlace.Session(session))
+        connectionIs(ConnectionState.Connecting)
+        model.attachAgain()
+        runCurrent()
+        assertEquals(TerminalPhase.Reconnecting, model.ui.value.phase)
+        connectionIs(ConnectionState.Online(0))
+        advanceTimeBy(REOPEN_PAUSE * 3)
+        assertEquals(TerminalPhase.Refused(TerminalProblem.NotRunning), model.ui.value.phase)
+        assertEquals(1, sessions.woken.size)
     }
 
     @Test

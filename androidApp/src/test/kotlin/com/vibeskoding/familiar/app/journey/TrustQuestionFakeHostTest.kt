@@ -97,7 +97,8 @@ class TrustQuestionFakeHostTest {
             val session = askingSession()
             refusesEveryKeyOfTheApp(session)
 
-            val ports = TerminalPorts(CliTerminals(app.connections, app.sessions), app.connections, NoPhone)
+            val opener = CliTerminals(app.connections, app.sessions)
+            val ports = TerminalPorts(opener, app.connections, app.sessions, NoPhone)
             val model = TerminalModel(TerminalPlace.Session(session), ports, ::BlindDisplay)
             phone.scope.launch { model.run() }
             model.ui.first { it.trust == TrustStep.Explain }
@@ -149,8 +150,8 @@ class TrustQuestionFakeHostTest {
     private object NoPhone : PhoneActions {
         override fun clipboardText(): String? = null
 
-        override fun copy(text: String) = Unit
+        override fun copy(text: String) = false
 
-        override fun openLink(address: String) = Unit
+        override fun openLink(address: String) = false
     }
 }

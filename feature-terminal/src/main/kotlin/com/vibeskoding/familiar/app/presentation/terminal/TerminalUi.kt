@@ -5,6 +5,9 @@ import androidx.compose.runtime.Immutable
 /** How far the terminal is. */
 @Immutable
 sealed interface TerminalPhase {
+    /** The computer starts the session, because the person asked for it. */
+    data object Starting : TerminalPhase
+
     /** The program was started and has drawn nothing yet. */
     data object Attaching : TerminalPhase
 
@@ -24,7 +27,25 @@ sealed interface TerminalPhase {
     data class Refused(val problem: TerminalProblem) : TerminalPhase
 }
 
-enum class TerminalProblem { HeldElsewhere, NotRunning, Failed }
+enum class TerminalProblem {
+    HeldElsewhere,
+    NotRunning,
+
+    /** The computer did not open a terminal. */
+    Failed,
+
+    /** The session cannot start, because its folder is gone. */
+    FolderGone,
+
+    /** The computer started a copy instead of the session, and the empty copy was removed. */
+    CopyRemoved,
+
+    /** The computer started a copy instead of the session, and the copy is still there. */
+    CopyKept,
+
+    /** The computer did not start the session. */
+    NotStarted,
+}
 
 /** What the program on the computer asked for and only the person may allow (US-041.3). */
 @Immutable

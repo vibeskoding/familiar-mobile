@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.vibeskoding.familiar.app.adapter.terminal.AndroidPhone
 import com.vibeskoding.familiar.app.adapter.terminal.DrawnDisplay
 import com.vibeskoding.familiar.app.adapter.terminal.EmulatorEvents
 import com.vibeskoding.familiar.app.adapter.terminal.EmulatorLook
@@ -22,7 +23,10 @@ import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.feature.OnShortcut
 import com.vibeskoding.familiar.app.feature.keepsKeysForTheProgram
+import com.vibeskoding.familiar.app.presentation.terminal.ChosenTextSize
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalPorts
+import com.vibeskoding.familiar.app.presentation.terminal.TerminalQuestion
+import com.vibeskoding.familiar.app.presentation.terminal.TerminalQuestions
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalTextSize
 import com.vibeskoding.familiar.app.ui.terminal.PasswordActions
 import com.vibeskoding.familiar.app.ui.terminal.TerminalActions
@@ -37,8 +41,8 @@ import com.vibeskoding.familiar.core.terminal.TerminalShortcut
 import com.vibeskoding.familiar.host.terminal.DisplayEvents
 import com.vibeskoding.familiar.host.terminal.TerminalOpener
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
+import com.vibeskoding.familiar.ui.system.component.LocalMessages
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 
 /** The terminal view (SC-16). [newDisplay] makes what draws the characters. */
@@ -47,8 +51,7 @@ internal class TerminalFeature(
     private val opener: () -> TerminalOpener,
     private val newDisplay: (DisplayEvents) -> DrawnDisplay,
 ) : Feature {
-    /** One size for every terminal, for as long as the app runs. */
-    private val textSize = MutableStateFlow(TerminalTextSize.Default)
+    private val textSize by lazy { ChosenTextSize(services.platform.settings, services.platform.scope) }
 
     override fun owns(destination: Destination): Boolean = destination is Destination.Terminal ||
         destination is Destination.AgentTerminal || destination is Destination.FolderTerminal
@@ -113,24 +116,25 @@ internal class TerminalFeature(
         trusted: TrustWays,
         modifier: Modifier,
     ) {
+        val chosenSize by textSize.size.collectAsStateWithLifecycle()
+        val size = chosenSize ?: return
         val view = viewModel(key = place.toString()) {
-            val phone = NoticingPhone(services.platform.context)
-            val ports = TerminalPorts(opener(), services.connections, phone)
+            val phone = AndroidPhone(services.platform.context)
+            val ports = TerminalPorts(opener(), services.connections, services.sessions, phone)
             OpenTerminal(place, ports, services.platform.scope, newDisplay)
         }
-        val size by textSize.collectAsStateWithLifecycle()
         val ui by view.model.ui.collectAsStateWithLifecycle()
         val isCtrlHeld by view.display.isCtrlHeld.collectAsStateWithLifecycle()
         val actions = TerminalActions(
             onKey = view.display::press,
             onCtrl = view.display::toggleCtrl,
             onPaste = view.model::paste,
-            onTextSize = { textSize.value = it },
+            onTextSize = { picked -> textSize.change { picked } },
             onAgain = view.model::attachAgain,
         )
         FocusAfterPassword(ui.openPrompt != null, view.display)
-        OnShortcut(AppShortcut.LargerText) { textSize.value = size.larger() }
-        OnShortcut(AppShortcut.SmallerText) { textSize.value = size.smaller() }
+        OnShortcut(AppShortcut.LargerText) { textSize.change(TerminalTextSize::larger) }
+        OnShortcut(AppShortcut.SmallerText) { textSize.change(TerminalTextSize::smaller) }
         TerminalScreen(
             ui = TerminalScreenUi(
                 title = texts.title,
@@ -150,13 +154,21 @@ internal class TerminalFeature(
             view.display.Content(look, events, terminal.keepsKeysForTheProgram())
         }
         TrustRoute(ui.trust, view.model.trust, texts.folder, trusted)
-        ui.question?.let { question ->
-            TerminalQuestionDialog(
-                question = question,
-                onAllow = { view.model.questions.allow(question) },
-                onDismiss = { view.model.questions.dismiss(question) },
-            )
+        ui.question?.let { Question(it, view.model.questions) }
+    }
+
+    @Composable
+    private fun Question(question: TerminalQuestion, questions: TerminalQuestions) {
+        val messages = LocalMessages.current
+        val problem = when (question) {
+            is TerminalQuestion.CopyText -> stringResource(R.string.terminal_copy_failed)
+            is TerminalQuestion.OpenLink -> stringResource(R.string.terminal_link_failed)
         }
+        TerminalQuestionDialog(
+            question = question,
+            onAllow = { if (!questions.allow(question)) messages.show(problem) },
+            onDismiss = { questions.dismiss(question) },
+        )
     }
 
     private fun perform(shortcut: TerminalShortcut, view: OpenTerminal) = when (shortcut) {
