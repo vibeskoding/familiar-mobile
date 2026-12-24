@@ -28,6 +28,7 @@ import com.vibeskoding.familiar.app.presentation.projects.StartStage
 import com.vibeskoding.familiar.app.ui.projects.FolderActions
 import com.vibeskoding.familiar.app.ui.projects.FolderScreen
 import com.vibeskoding.familiar.app.ui.projects.NewSessionActions
+import com.vibeskoding.familiar.app.ui.projects.NewSessionFields
 import com.vibeskoding.familiar.app.ui.projects.NewSessionScreen
 import com.vibeskoding.familiar.app.ui.projects.ProjectPicker
 import com.vibeskoding.familiar.app.ui.projects.nameOf
@@ -52,6 +53,7 @@ internal fun NewSessionPlace(parts: ProjectParts, navigator: Navigator, modifier
     val model = viewModel(key = "new-session") { parts.newSession() }
     val ui by model.state.collectAsStateWithLifecycle()
     val prompt = rememberTextFieldState()
+    val name = rememberTextFieldState()
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var browsing by rememberSaveable { mutableStateOf(NOT_BROWSING) }
     val choice = rememberProjectChoice(parts, model)
@@ -60,11 +62,11 @@ internal fun NewSessionPlace(parts: ProjectParts, navigator: Navigator, modifier
     if (browsing == NOT_BROWSING) {
         val actions = NewSessionActions(
             onProject = { isChoosing = true },
-            onStart = { model.start(prompt.text.toString()) },
+            onStart = { model.start(prompt.text.toString(), name.text.toString()) },
             onCancel = model::cancel,
             onBack = navigator::back,
         )
-        NewSessionScreen(ui, prompt, CliAdapterCopy.commandName, actions, modifier)
+        NewSessionScreen(ui, NewSessionFields(prompt, name), CliAdapterCopy.commandName, actions, modifier)
     } else {
         val computer = browsing
         FolderPlace(
@@ -137,8 +139,9 @@ private fun rememberProjectChoice(parts: ProjectParts, model: NewSessionModel): 
     }
 }
 
+/** The folder picker of the computer in [start], opened at its folder. */
 @Composable
-private fun FolderPlace(
+internal fun FolderPlace(
     parts: ProjectParts,
     start: ProjectRef,
     label: String,
@@ -173,7 +176,10 @@ private fun KeepPrompt(prompt: TextFieldState, model: NewSessionModel) {
     }
 }
 
-/** Opens the chat of a session as soon as it runs. */
+/**
+ * Opens the chat of a session as soon as it runs. A session that waits for the person at once shows its own screen on
+ * top (US-043.1): the app never answers that question, and going back leads to the chat.
+ */
 @Composable
 private fun OpenStarted(start: StartStage, model: NewSessionModel, navigator: Navigator) {
     val currentNavigator by rememberUpdatedState(navigator)
@@ -181,6 +187,7 @@ private fun OpenStarted(start: StartStage, model: NewSessionModel, navigator: Na
         if (start is StartStage.Started) {
             model.finish()
             currentNavigator.open(Destination.Chat(start.session))
+            if (start.asksFirst) currentNavigator.open(Destination.Terminal(start.session))
         }
     }
 }

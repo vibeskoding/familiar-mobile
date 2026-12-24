@@ -33,6 +33,7 @@ class NewSessionScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val name = TextFieldState()
     private val did = mutableListOf<String>()
     private val project = ProjectRef(1, "/w/app 😀")
     private val labels = mapOf(1L to "desk", 2L to "lab")
@@ -53,7 +54,7 @@ class NewSessionScreenTest {
     )
 
     private fun show(ui: NewSessionUi, prompt: String = "do it") =
-        compose.setContent { NewSessionScreen(ui, TextFieldState(prompt), "agent", actions) }
+        compose.setContent { NewSessionScreen(ui, NewSessionFields(TextFieldState(prompt), name), "agent", actions) }
 
     @Test
     fun aPromptAndAProjectAreEnoughToStart() {
@@ -61,6 +62,8 @@ class NewSessionScreenTest {
         compose.onNodeWithText("Start").assertIsNotEnabled()
         compose.onNodeWithText("What should it work on?").assertExists()
         compose.onNodeWithContentDescription("Prompt").performTextInput("fix it")
+        compose.onNodeWithText("Named after its first answer").performTextInput("-n 😀")
+        assertEquals("-n 😀", name.text.toString())
         compose.onNodeWithText("Start").assertIsEnabled().performClick()
         compose.onNodeWithText("Project: app 😀 · desk").performClick()
         assertEquals(listOf("start", "project"), did)

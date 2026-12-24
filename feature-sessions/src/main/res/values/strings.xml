@@ -35,6 +35,8 @@
     <string name="new_session_title">New session</string>
     <string name="new_session_prompt">Prompt</string>
     <string name="new_session_hint">What should it work on?</string>
+    <string name="new_session_name">Name (optional)</string>
+    <string name="new_session_name_hint">Named after its first answer</string>
     <string name="new_session_start">Start</string>
     <string name="new_session_project">Project: %1$s</string>
     <string name="new_session_choose_project">Choose a project</string>
@@ -44,6 +46,7 @@
     <string name="new_session_not_listed">A session was started, but the computer does not list it yet. Look for it in Sessions before you start again.</string>
     <string name="new_session_connection_failed">The connection failed. A session may have started: look in Sessions before you start again.</string>
     <string name="new_session_refused">The computer did not start it: %1$s\nIf nobody has used this folder there yet, open %2$s in it once and answer its question about trust.</string>
+    <string name="new_session_not_trusted">Nobody has trusted the folder %1$s on this computer yet. Answer its question in the terminal, then start again.</string>
     <string name="projects_switch">Switch project</string>
     <string name="projects_browse">Browse %1$s\u2026</string>
     <string name="projects_folder_gone">Folder no longer exists</string>
@@ -68,5 +71,105 @@
     <plurals name="projects_sessions">
         <item quantity="one">%1$d session</item>
         <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <string name="organise_search">Search sessions</string>
+    <string name="organise_search_hint">Name or project</string>
+    <string name="organise_no_match">No session contains \u201c%1$s\u201d</string>
+    <string name="organise_nothing_shown">No session matches this view</string>
+    <string name="organise_all_computers">All computers</string>
+    <string name="organise_by_status">Group by status</string>
+    <string name="organise_by_project">Group by project</string>
+    <string name="organise_background_only">Background only</string>
+    <string name="organise_sort_action">Sort\u2026</string>
+    <string name="organise_sort">Sort sessions</string>
+    <string name="sort_name_up">Name A \u2192 Z</string>
+    <string name="sort_name_down">Name Z \u2192 A</string>
+    <string name="sort_newest">Last active, newest first</string>
+    <string name="sort_oldest">Last active, oldest first</string>
+    <string name="sort_needs_you_first">Status: needs you first</string>
+    <string name="sort_needs_you_last">Status, reversed</string>
+    <string name="organise_groups_action">Groups\u2026</string>
+    <string name="organise_groups">Groups</string>
+    <string name="organise_no_groups_yet">No groups yet</string>
+    <string name="organise_new_group">New group</string>
+    <string name="organise_rename_group">Rename group</string>
+    <string name="organise_rename_group_action">Rename group\u2026</string>
+    <string name="organise_delete_group">Delete group</string>
+    <string name="organise_pick_group">Move to group</string>
+    <string name="organise_move_to_group">Move to group\u2026</string>
+    <string name="organise_no_group">Ungrouped</string>
+    <string name="organise_leave_group">Remove from group</string>
+    <string name="organise_rename">Rename session\u2026</string>
+    <string name="organise_rename_session">Rename session</string>
+    <string name="organise_name">Name</string>
+    <string name="organise_save">Save</string>
+    <string name="organise_enter_name">Enter a name</string>
+    <string name="organise_move_here">Move to current project</string>
+    <string name="organise_move">Move to folder\u2026</string>
+    <string name="organise_archive">Archive</string>
+    <string name="organise_unarchive">Unarchive</string>
+    <string name="organise_restart">Restart</string>
+    <string name="organise_stop">Stop</string>
+    <string name="organise_kill">Kill\u2026</string>
+    <string name="organise_kill_confirm">Kill</string>
+    <string name="organise_kill_title">Kill \u201c%1$s\u201d?</string>
+    <string name="organise_kill_body">Its process ends now; the conversation is kept.</string>
+    <string name="organise_with_reason">%1$s \u00b7 %2$s</string>
+    <string name="organise_needs_connection">Needs a connection</string>
+    <string name="organise_held_elsewhere">It is open on the computer</string>
+    <string name="organise_when_idle">It is working</string>
+    <string name="organise_changing">Changing\u2026</string>
+    <string name="section_archived">Archived</string>
+    <string name="section_no_folder">No folder</string>
+    <string name="section_new_session">New session here</string>
+    <string name="section_stop_all">Stop all</string>
+    <string name="section_kill_all">Kill all\u2026</string>
+    <string name="section_archive_all">Archive all</string>
+    <string name="section_unarchive_all">Unarchive all</string>
+    <string name="section_expand_all">Expand all</string>
+    <string name="section_collapse_all">Collapse all</string>
+    <string name="section_more">More actions for %1$s</string>
+    <string name="news_undo">Undo</string>
+    <string name="news_renamed">Renamed</string>
+    <string name="news_restarted">Restarted</string>
+    <string name="news_moved">Moved to %1$s</string>
+    <string name="news_asks_first">It moved, and asks something in the terminal first</string>
+    <string name="change_held">Not changed: it is open on the computer. Close it there first.</string>
+    <string name="change_busy">Not changed: it is working. Try again when it is idle.</string>
+    <string name="change_in_progress">Another change of this session is not finished yet</string>
+    <string name="change_not_running">It does not run in the background any more</string>
+    <string name="change_own_worktree">It has its own worktree; remove it from the computer</string>
+    <string name="change_folder_gone">Not changed: the folder does not exist any more</string>
+    <string name="change_not_stopped">It did not stop in time, so nothing else was done</string>
+    <string name="change_not_seen">The computer does not show the change yet. Look again before you repeat it.</string>
+    <string name="change_no_connection">Not changed: the computer does not answer</string>
+    <string name="change_refused">The computer refused: %1$s</string>
+    <plurals name="organise_kill_all_title">
+        <item quantity="one">Kill %1$d session?</item>
+        <item quantity="other">Kill %1$d sessions?</item>
+    </plurals>
+    <plurals name="organise_kill_working">
+        <item quantity="one">%1$d of them is working: %2$s</item>
+        <item quantity="other">%1$d of them are working: %2$s</item>
+    </plurals>
+    <plurals name="news_archived">
+        <item quantity="one">Archived %1$d session</item>
+        <item quantity="other">Archived %1$d sessions</item>
+    </plurals>
+    <plurals name="news_group_deleted">
+        <item quantity="one">Group deleted. Its %1$d session is now ungrouped.</item>
+        <item quantity="other">Group deleted. Its %1$d sessions are now ungrouped.</item>
+    </plurals>
+    <plurals name="news_stopped">
+        <item quantity="one">Stopped %1$d session</item>
+        <item quantity="other">Stopped %1$d sessions</item>
+    </plurals>
+    <plurals name="news_not_stopped">
+        <item quantity="one">%1$d did not stop</item>
+        <item quantity="other">%1$d did not stop</item>
+    </plurals>
+    <plurals name="news_hidden">
+        <item quantity="one">Removed %1$d hidden character</item>
+        <item quantity="other">Removed %1$d hidden characters</item>
     </plurals>
 </resources>

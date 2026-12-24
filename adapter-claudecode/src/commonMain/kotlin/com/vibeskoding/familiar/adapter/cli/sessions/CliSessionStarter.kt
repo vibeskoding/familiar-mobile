@@ -9,6 +9,8 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.result.mapError
+import com.vibeskoding.familiar.core.session.SessionActivity
+import com.vibeskoding.familiar.core.session.activityOf
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.SessionStarter
@@ -17,27 +19,30 @@ import com.vibeskoding.familiar.host.session.StartRequest
 import com.vibeskoding.familiar.host.session.StartedSession
 import com.vibeskoding.familiar.host.transport.ScriptOutput
 
+/** What the command says when it starts nothing because nobody trusted the folder yet. */
+private const val NOT_TRUSTED = "workspace not trusted"
+
 private typealias Start = Outcome<StartedSession, StartError>
 
 /**
- * Starts a session with `claude --bg -- <prompt>`, run by the user's own command in the folder of the request. The
- * session list then tells which conversation the job that the command names has.
+ * Starts a session with `claude --bg [--name=<name>] -- <prompt>`, run by the user's own command in the folder of the
+ * request. The session list then tells which conversation the job that the command names has.
  */
 public object CliSessionStarter : SessionStarter {
     override suspend fun start(link: HostLink, request: StartRequest): Start {
         val prompt = splitPrompt(request.prompt)
-        val script = startScript(request.folder, newSessionArgs(prompt.first))
+        val script = startScript(request.folder, newSessionArgs(prompt.first, request.name))
         return when {
             request.prompt.isBlank() -> Outcome.Failure(StartError.NoPrompt)
 
             script == null ->
-                Outcome.Failure(StartError.Refused("the folder or the prompt holds a character no command can take"))
+                Outcome.Failure(StartError.Refused("the folder, name or prompt holds a character no command can take"))
 
             else -> link.run(script, LAUNCH_TIMEOUT)
                 .mapError { StartError.Host(it) }
                 .flatMap(::jobOf)
                 .flatMap { sessionOf(link, it) }
-                .flatMap { Outcome.Success(StartedSession(it, prompt.rest)) }
+                .flatMap { Outcome.Success(it.copy(rest = prompt.rest)) }
         }
     }
 
@@ -52,7 +57,7 @@ public object CliSessionStarter : SessionStarter {
 
             LaunchMark.NO_FOLDER in lines -> Outcome.Failure(StartError.FolderGone)
 
-            exit?.firstOrNull() != "0" -> Outcome.Failure(StartError.Refused(reasonIn(text)))
+            exit?.firstOrNull() != "0" -> Outcome.Failure(refusalIn(text))
 
             job == null -> Outcome.Failure(StartError.NotFound)
 
@@ -60,9 +65,16 @@ public object CliSessionStarter : SessionStarter {
         }
     }
 
-    private suspend fun sessionOf(link: HostLink, job: String): Outcome<SessionId, StartError> {
+    private fun refusalIn(text: String): StartError =
+        if (text.contains(NOT_TRUSTED, ignoreCase = true)) StartError.NotTrusted else StartError.Refused(reasonIn(text))
+
+    private suspend fun sessionOf(link: HostLink, job: String): Start {
         val row = CliSessionSource(link).list().getOrNull().orEmpty().firstOrNull { it.id == job }
         val id = row?.sessionId?.let { SessionId.parse(it).getOrNull() }
-        return if (id == null) Outcome.Failure(StartError.NotFound) else Outcome.Success(id)
+        return if (row == null || id == null) {
+            Outcome.Failure(StartError.NotFound)
+        } else {
+            Outcome.Success(StartedSession(id, rest = "", asksFirst = activityOf(row) == SessionActivity.NeedsYou))
+        }
     }
 }

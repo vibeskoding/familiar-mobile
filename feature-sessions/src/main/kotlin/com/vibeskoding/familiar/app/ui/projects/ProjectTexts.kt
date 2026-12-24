@@ -38,5 +38,6 @@ internal fun startProblemText(problem: StartProblem, commandName: String): Strin
     StartProblem.FolderGone -> stringResource(R.string.projects_folder_gone)
     StartProblem.NotListed -> stringResource(R.string.new_session_not_listed)
     StartProblem.ConnectionFailed -> stringResource(R.string.new_session_connection_failed)
+    is StartProblem.NotTrusted -> stringResource(R.string.new_session_not_trusted, nameOf(problem.project.folder))
     is StartProblem.Refused -> stringResource(R.string.new_session_refused, problem.message, commandName)
 }

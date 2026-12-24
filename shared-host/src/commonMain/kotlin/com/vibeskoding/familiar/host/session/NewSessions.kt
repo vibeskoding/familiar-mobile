@@ -26,7 +26,8 @@ public sealed interface NewSessionState {
 
     public data class Failed(val request: StartRequest, val error: StartError) : NewSessionState
 
-    public data class Started(val session: SessionRef) : NewSessionState
+    /** [asksFirst] as in [StartedSession]. */
+    public data class Started(val session: SessionRef, val asksFirst: Boolean = false) : NewSessionState
 }
 
 /**
@@ -100,7 +101,7 @@ public class NewSessions(private val ports: NewSessionPorts, private val scope: 
                 val session = SessionRef(request.computerId, started.value.sessionId)
                 if (started.value.rest.isNotEmpty()) ports.prompts().send(session, started.value.rest)
                 ports.onStarted()
-                NewSessionState.Started(session)
+                NewSessionState.Started(session, started.value.asksFirst)
             }
         }
 }

@@ -69,10 +69,10 @@ class NewSessionModelTest {
         model.choose(ProjectRef(1, "/w/b"))
         runCurrent()
         assertEquals(ProjectRef(1, "/w/b"), model.state.value.target)
-        model.start("  \n")
-        model.start("go\n")
+        model.start("  \n", name = "n")
+        model.start("go\n", name = "n")
         runCurrent()
-        assertEquals(listOf(StartRequest(1, "/w/b", "go\n")), asked)
+        assertEquals(listOf(StartRequest(1, "/w/b", "go\n", "n")), asked)
         assertEquals(StartStage.Failed(StartProblem.FolderGone), model.state.value.start)
     }
 
@@ -81,6 +81,7 @@ class NewSessionModelTest {
         val problems = mapOf(
             StartError.NoPrompt to StartProblem.NoPrompt,
             StartError.NotFound to StartProblem.NotListed,
+            StartError.NotTrusted to StartProblem.NotTrusted(ProjectRef(1, "/w")),
             StartError.Refused("no") to StartProblem.Refused("no"),
             StartError.Host(HostError.TimedOut) to StartProblem.ConnectionFailed,
         )

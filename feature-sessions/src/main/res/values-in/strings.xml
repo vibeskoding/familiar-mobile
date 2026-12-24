@@ -34,6 +34,8 @@
     <string name="new_session_title">Sesi baru</string>
     <string name="new_session_prompt">Prompt</string>
     <string name="new_session_hint">Apa yang perlu dikerjakan?</string>
+    <string name="new_session_name">Nama (opsional)</string>
+    <string name="new_session_name_hint">Dinamai dari jawaban pertamanya</string>
     <string name="new_session_start">Mulai</string>
     <string name="new_session_project">Proyek: %1$s</string>
     <string name="new_session_choose_project">Pilih proyek</string>
@@ -43,6 +45,7 @@
     <string name="new_session_not_listed">Sesi sudah dimulai, tetapi belum ada di daftar komputer. Cari di Sesi sebelum memulai lagi.</string>
     <string name="new_session_connection_failed">Koneksi gagal. Sesi mungkin sudah dimulai: lihat di Sesi sebelum memulai lagi.</string>
     <string name="new_session_refused">Komputer tidak memulainya: %1$s\nJika folder ini belum pernah dipakai di sana, buka %2$s di dalamnya sekali dan jawab pertanyaan kepercayaannya.</string>
+    <string name="new_session_not_trusted">Folder %1$s belum dipercaya di komputer ini. Jawab pertanyaannya di terminal, lalu mulai lagi.</string>
     <string name="projects_switch">Ganti proyek</string>
     <string name="projects_browse">Telusuri %1$s\u2026</string>
     <string name="projects_folder_gone">Folder sudah tidak ada</string>
@@ -66,5 +69,98 @@
     <string name="sessions_start_one">Mulai sesi</string>
     <plurals name="projects_sessions">
         <item quantity="other">%1$d sesi</item>
+    </plurals>
+    <string name="organise_search">Cari sesi</string>
+    <string name="organise_search_hint">Nama atau proyek</string>
+    <string name="organise_no_match">Tidak ada sesi yang memuat \u201c%1$s\u201d</string>
+    <string name="organise_nothing_shown">Tidak ada sesi yang cocok dengan tampilan ini</string>
+    <string name="organise_all_computers">Semua komputer</string>
+    <string name="organise_by_status">Kelompokkan menurut status</string>
+    <string name="organise_by_project">Kelompokkan menurut proyek</string>
+    <string name="organise_background_only">Hanya latar belakang</string>
+    <string name="organise_sort_action">Urutkan\u2026</string>
+    <string name="organise_sort">Urutkan sesi</string>
+    <string name="sort_name_up">Nama A \u2192 Z</string>
+    <string name="sort_name_down">Nama Z \u2192 A</string>
+    <string name="sort_newest">Terakhir aktif, terbaru dulu</string>
+    <string name="sort_oldest">Terakhir aktif, terlama dulu</string>
+    <string name="sort_needs_you_first">Status: butuh Anda dulu</string>
+    <string name="sort_needs_you_last">Status, dibalik</string>
+    <string name="organise_groups_action">Grup\u2026</string>
+    <string name="organise_groups">Grup</string>
+    <string name="organise_no_groups_yet">Belum ada grup</string>
+    <string name="organise_new_group">Grup baru</string>
+    <string name="organise_rename_group">Ganti nama grup</string>
+    <string name="organise_rename_group_action">Ganti nama grup\u2026</string>
+    <string name="organise_delete_group">Hapus grup</string>
+    <string name="organise_pick_group">Pindahkan ke grup</string>
+    <string name="organise_move_to_group">Pindahkan ke grup\u2026</string>
+    <string name="organise_no_group">Tanpa grup</string>
+    <string name="organise_leave_group">Keluarkan dari grup</string>
+    <string name="organise_rename">Ganti nama sesi\u2026</string>
+    <string name="organise_rename_session">Ganti nama sesi</string>
+    <string name="organise_name">Nama</string>
+    <string name="organise_save">Simpan</string>
+    <string name="organise_enter_name">Masukkan nama</string>
+    <string name="organise_move_here">Pindahkan ke proyek saat ini</string>
+    <string name="organise_move">Pindahkan ke folder\u2026</string>
+    <string name="organise_archive">Arsipkan</string>
+    <string name="organise_unarchive">Batalkan arsip</string>
+    <string name="organise_restart">Mulai ulang</string>
+    <string name="organise_stop">Hentikan</string>
+    <string name="organise_kill">Matikan\u2026</string>
+    <string name="organise_kill_confirm">Matikan</string>
+    <string name="organise_kill_title">Matikan \u201c%1$s\u201d?</string>
+    <string name="organise_kill_body">Prosesnya berakhir sekarang; percakapannya tetap disimpan.</string>
+    <string name="organise_with_reason">%1$s \u00b7 %2$s</string>
+    <string name="organise_needs_connection">Butuh koneksi</string>
+    <string name="organise_held_elsewhere">Sedang terbuka di komputer</string>
+    <string name="organise_when_idle">Sedang bekerja</string>
+    <string name="organise_changing">Sedang diubah\u2026</string>
+    <string name="section_archived">Diarsipkan</string>
+    <string name="section_no_folder">Tanpa folder</string>
+    <string name="section_new_session">Sesi baru di sini</string>
+    <string name="section_stop_all">Hentikan semua</string>
+    <string name="section_kill_all">Matikan semua\u2026</string>
+    <string name="section_archive_all">Arsipkan semua</string>
+    <string name="section_unarchive_all">Batalkan semua arsip</string>
+    <string name="section_expand_all">Buka semua</string>
+    <string name="section_collapse_all">Tutup semua</string>
+    <string name="section_more">Tindakan lain untuk %1$s</string>
+    <string name="news_undo">Urungkan</string>
+    <string name="news_renamed">Nama diganti</string>
+    <string name="news_restarted">Dimulai ulang</string>
+    <string name="news_moved">Dipindahkan ke %1$s</string>
+    <string name="news_asks_first">Sudah dipindahkan, dan menanyakan sesuatu di terminal dulu</string>
+    <string name="change_held">Tidak diubah: sedang terbuka di komputer. Tutup dulu di sana.</string>
+    <string name="change_busy">Tidak diubah: sedang bekerja. Coba lagi saat menganggur.</string>
+    <string name="change_in_progress">Perubahan lain pada sesi ini belum selesai</string>
+    <string name="change_not_running">Sudah tidak berjalan di latar belakang</string>
+    <string name="change_own_worktree">Punya worktree sendiri; hapus dari komputer</string>
+    <string name="change_folder_gone">Tidak diubah: foldernya sudah tidak ada</string>
+    <string name="change_not_stopped">Tidak berhenti tepat waktu, jadi tidak ada yang lain dilakukan</string>
+    <string name="change_not_seen">Komputer belum menampilkan perubahannya. Periksa lagi sebelum mengulang.</string>
+    <string name="change_no_connection">Tidak diubah: komputer tidak menjawab</string>
+    <string name="change_refused">Komputer menolak: %1$s</string>
+    <plurals name="organise_kill_all_title">
+        <item quantity="other">Matikan %1$d sesi?</item>
+    </plurals>
+    <plurals name="organise_kill_working">
+        <item quantity="other">%1$d di antaranya sedang bekerja: %2$s</item>
+    </plurals>
+    <plurals name="news_archived">
+        <item quantity="other">Mengarsipkan %1$d sesi</item>
+    </plurals>
+    <plurals name="news_group_deleted">
+        <item quantity="other">Grup dihapus. %1$d sesinya kini tanpa grup.</item>
+    </plurals>
+    <plurals name="news_stopped">
+        <item quantity="other">Menghentikan %1$d sesi</item>
+    </plurals>
+    <plurals name="news_not_stopped">
+        <item quantity="other">%1$d tidak berhenti</item>
+    </plurals>
+    <plurals name="news_hidden">
+        <item quantity="other">Menghapus %1$d karakter tersembunyi</item>
     </plurals>
 </resources>

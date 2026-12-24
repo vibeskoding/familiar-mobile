@@ -35,6 +35,8 @@ import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.Chip
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.ui.system.component.FieldTexts
+import com.vibeskoding.familiar.ui.system.component.LabelledField
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
@@ -46,12 +48,13 @@ import com.vibeskoding.familiar.ui.system.R as SystemR
 @Composable
 internal fun NewSessionScreen(
     ui: NewSessionUi,
-    prompt: TextFieldState,
+    fields: NewSessionFields,
     commandName: String,
     actions: NewSessionActions,
     modifier: Modifier = Modifier,
 ) {
     val padding = SpacingTokens.padding.toComposeDp()
+    val prompt = fields.prompt
     Column(modifier.fillMaxSize()) {
         AppBar(stringResource(R.string.new_session_title), onBack = actions.onBack)
         Column(
@@ -59,6 +62,10 @@ internal fun NewSessionScreen(
             verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
         ) {
             Chip(projectLabel(ui), actions.onProject, icon = FamiliarIcon.Folder)
+            LabelledField(
+                fields.name,
+                FieldTexts(stringResource(R.string.new_session_name), stringResource(R.string.new_session_name_hint)),
+            )
             PromptBox(prompt, isReadOnly = ui.isBusy, Modifier.weight(1f))
             Progress(ui.start, commandName)
         }

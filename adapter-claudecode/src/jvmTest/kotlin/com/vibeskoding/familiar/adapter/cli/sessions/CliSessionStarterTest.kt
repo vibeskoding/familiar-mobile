@@ -52,11 +52,11 @@ class CliSessionStarterTest {
 
     private fun argument(number: Int): String? = File(home, "argument$number").takeIf { it.exists() }?.readText()
 
-    private suspend fun start(prompt: String, folder: String = this.folder.path) =
-        CliSessionStarter.start(HomeLink(home), StartRequest(computerId = 1, folder, prompt))
+    private suspend fun start(prompt: String, folder: String = this.folder.path, name: String = "") =
+        CliSessionStarter.start(HomeLink(home), StartRequest(computerId = 1, folder, prompt, name))
 
-    private fun started(rest: String = "") =
-        Outcome.Success(StartedSession(assertNotNull(SessionId.parse(STARTED).getOrNull()), rest))
+    private fun started(rest: String = "", asksFirst: Boolean = false) =
+        Outcome.Success(StartedSession(assertNotNull(SessionId.parse(STARTED).getOrNull()), rest, asksFirst))
 
     @Test
     fun aPromptArrivesUnchangedAsOneArgumentInTheFolder() = runTest {
@@ -83,6 +83,21 @@ class CliSessionStarterTest {
     }
 
     @Test
+    fun aNameIsOneArgumentAndABlankOneIsNotPassed() = runTest {
+        assertEquals(started(), start("p", name = "-x=\u202E 🙂 'q'"))
+        assertEquals(listOf("--bg", "--name=-x= 🙂 'q'", "--", "p"), List(4, ::argument))
+        assertEquals(started(), start("p", name = " \u200B "))
+        assertEquals("--", argument(1))
+    }
+
+    @Test
+    fun aSessionThatWaitsForAPersonAtOnceSaysSo() = runTest {
+        val row = """{"id":"0a1b2c3d","sessionId":"$STARTED","kind":"background","state":"blocked","""
+        write("list", """[$row"waitingFor":"dialog open"}]""")
+        assertEquals(started(asksFirst = true), start("p"))
+    }
+
+    @Test
     fun nothingStartsWithoutAPromptOrAFolder() = runTest {
         assertEquals(Outcome.Failure(StartError.NoPrompt), start(" \n"))
         assertEquals(Outcome.Failure(StartError.FolderGone), start("p", "${folder.path}/gone"))
@@ -97,6 +112,17 @@ class CliSessionStarterTest {
         write("fails", "")
         write("answer", "This folder is\nnot trusted")
         assertEquals(Outcome.Failure(StartError.Refused("This folder is not trusted")), start("p"))
+    }
+
+    @Test
+    fun aFolderThatNobodyTrustedIsToldApartFromOtherRefusals() = runTest {
+        write("fails", "")
+        listOf("Workspace not trusted. Run it in a terminal first.", "error: workspace NOT trusted").forEach {
+            write("answer", it)
+            assertEquals(Outcome.Failure(StartError.NotTrusted), start("p"), it)
+        }
+        write("answer", "Workspace not found")
+        assertEquals(Outcome.Failure(StartError.Refused("Workspace not found")), start("p"))
     }
 
     @Test
