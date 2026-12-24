@@ -18,7 +18,8 @@ class ConversationViewTest {
 
     private fun user(content: String): String = """{"type":"user","message":{"content":$content}}"""
 
-    private fun said(view: ConversationLines): ConversationEntry.Said = assertIs<ConversationEntry.Said>(view.entries.single())
+    private fun said(view: ConversationLines): ConversationEntry.Said =
+        assertIs<ConversationEntry.Said>(view.entries.single())
 
     @Test
     fun aPromptAReplyAndACallAreReadInOrderWithTheirOffsets() {

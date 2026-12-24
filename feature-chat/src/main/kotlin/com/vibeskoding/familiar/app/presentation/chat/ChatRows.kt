@@ -5,7 +5,6 @@ import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.NoticeVariant
 import com.vibeskoding.familiar.core.transcript.ShellStream
-import com.vibeskoding.familiar.core.transcript.ToolField
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.core.transcript.ToolStep
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
@@ -160,13 +159,12 @@ private class LineRows(private val results: Map<String, ToolResult>, private val
             expansion,
         )
         if (expansion == Expansion.Open) {
-            step.input.forEachIndexed { index, field -> addField("$key/in$index", field) }
+            step.input.forEachIndexed { index, field ->
+                addDetail("$key/in$index", DetailHeading.Field, headlineOf(field.name), field.value)
+            }
             result?.let { addResult("$key/out", it) }
         }
     }
-
-    private fun addField(key: String, field: ToolField) =
-        addDetail(key, DetailHeading.Field, headlineOf(field.name), field.value)
 
     private fun addResult(key: String, result: ToolResult) {
         addDetail(key, DetailHeading.Result, "", result.text)

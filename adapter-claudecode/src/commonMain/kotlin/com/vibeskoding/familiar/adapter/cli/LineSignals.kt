@@ -62,12 +62,11 @@ private fun replySignals(at: Long?, record: JsonObject, items: List<TranscriptIt
     return turn + listOfNotNull(message?.let(::contextOf)?.let { ConversationSignal.Filled(at, it) })
 }
 
-private fun systemSignals(at: Long?, record: JsonObject): List<ConversationSignal> =
-    when (record["subtype"].string()) {
-        "compact_boundary" -> listOf(ConversationSignal.Filled(at, use = null))
-        "turn_duration" -> listOf(ConversationSignal.Ended(at))
-        else -> emptyList()
-    }
+private fun systemSignals(at: Long?, record: JsonObject): List<ConversationSignal> = when (record["subtype"].string()) {
+    "compact_boundary" -> listOf(ConversationSignal.Filled(at, use = null))
+    "turn_duration" -> listOf(ConversationSignal.Ended(at))
+    else -> emptyList()
+}
 
 /** What the request of [message] sent and kept: that is what the context holds now. */
 private fun contextOf(message: JsonObject): ContextUse? {

@@ -36,11 +36,11 @@ private data class OlderPages(
 
 /**
  * Holds one conversation while its screen exists (pattern: MVVM, state out and events in). [live] is the followed end
- * of it, which goes on by itself after a [reconnect], and [earlier] reads the pages before; both stay in memory only. Rows are built on [work], never on the main
- * thread, and nothing is followed while no screen shows them.
+ * of it, which goes on by itself after a [reconnect], and [earlier] reads the pages before; both stay in memory only.
+ * Rows are built on [work], never on the main thread, and nothing is followed while no screen shows them.
  */
 class ChatViewModel(
-    private val live: Flow<LiveConversation>,
+    live: Flow<LiveConversation>,
     private val earlier: suspend (PageCursor) -> Outcome<ConversationPage, HostError>,
     private val reconnect: suspend () -> Unit,
     work: CoroutineDispatcher,
@@ -65,7 +65,8 @@ class ChatViewModel(
     /** Reads the page before the first row; does nothing while one is read and at the start of the conversation. */
     fun loadOlder() {
         val start = liveStart.value ?: return
-        val before = pages.value.takeIf { it.opening == start.opening } ?: OlderPages(start.opening, cursor = start.earlier)
+        val before = pages.value.takeIf { it.opening == start.opening }
+            ?: OlderPages(start.opening, cursor = start.earlier)
         val cursor = before.cursor
         if (cursor == null || before.reading == Older.Loading) return
         pages.value = before.copy(reading = Older.Loading)
@@ -86,7 +87,7 @@ class ChatViewModel(
         when (conversation) {
             LiveConversation.Loading -> ChatState.Loading
             is LiveConversation.Failed -> ChatState.Failed(problemOf(conversation.error))
-            is LiveConversation.Open -> contentOf(conversation, pages.takeIf { it.opening == conversation.opening }, open)
+            is LiveConversation.Open -> contentOf(conversation, pages.of(conversation), open)
         }
 
     private fun contentOf(conversation: LiveConversation.Open, pages: OlderPages?, open: OpenSteps): ChatState {
@@ -101,6 +102,8 @@ class ChatViewModel(
         val isEmpty = rows.isEmpty() && older == Older.None && problem == null
         return if (isEmpty) ChatState.Empty else ChatState.Content(rows, older, problem)
     }
+
+    private fun OlderPages.of(live: LiveConversation.Open): OlderPages? = takeIf { it.opening == live.opening }
 
     private fun OlderPages.with(page: ConversationPage) = copy(
         entries = page.lines.entries + entries,

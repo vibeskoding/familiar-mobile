@@ -35,7 +35,8 @@ class LineSignalsTest {
     fun aCallWaitsForItsResult() {
         val call = """{"type":"assistant",$TIME,"message":{"stop_reason":"tool_use","content":[""" +
             """{"type":"tool_use","id":"a","name":"Bash"},{"type":"tool_use","id":"b","name":"Bash"}]}}"""
-        assertEquals(listOf<ConversationSignal>(ConversationSignal.Called(AT, "a"), ConversationSignal.Called(AT, "b")), signals(call))
+        val called = listOf<ConversationSignal>(ConversationSignal.Called(AT, "a"), ConversationSignal.Called(AT, "b"))
+        assertEquals(called, signals(call))
         val result = signals(user("""[{"type":"tool_result","tool_use_id":"a"}]"""))
         assertEquals(listOf<ConversationSignal>(ConversationSignal.Answered(AT, "a")), result)
     }

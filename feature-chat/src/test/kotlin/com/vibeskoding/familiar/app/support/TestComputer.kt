@@ -11,9 +11,11 @@ import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.FakeLink
 import com.vibeskoding.familiar.host.fake.FakeRemoteFiles
+import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.RemoteFiles
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformWhile
@@ -38,12 +40,22 @@ class TestComputer(id: String = "s1") {
     /** The computer's number of the file; a replaced file gets another one. */
     var file: Int = 1
 
+    /** While `false`, every read of a file waits. */
+    val reading: MutableStateFlow<Boolean> = MutableStateFlow(true)
+
     /** Followed scripts that run now. */
     var following: Int = 0
         private set
 
     private val link = object : HostLink by FakeLink() {
-        override val files: RemoteFiles = FakeRemoteFiles(contents)
+        override val files: RemoteFiles = object : RemoteFiles by FakeRemoteFiles(contents) {
+            private val real = FakeRemoteFiles(contents)
+
+            override suspend fun read(path: String, offset: Long, length: Int): Outcome<ByteArray, FileError> {
+                reading.first { it }
+                return real.read(path, offset, length)
+            }
+        }
 
         override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> {
             val connection = seen.value.connection

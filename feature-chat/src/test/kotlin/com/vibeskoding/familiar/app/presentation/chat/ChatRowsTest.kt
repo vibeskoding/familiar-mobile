@@ -8,9 +8,9 @@ import com.vibeskoding.familiar.core.transcript.ToolStep
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertSame
-import kotlin.test.assertNotEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val HOSTILE = "ls \u202e# fr- mr"
@@ -135,13 +135,15 @@ class ChatRowsTest {
     @Test
     fun onlyTheLinesThatChangedAreBuiltAgain() {
         val builder = ChatRowBuilder()
-        val step = ConversationEntry.Said(0L, TranscriptItem.ToolCall(0), steps = listOf(ToolStep("t", "Bash", emptyList())))
+        val call = ToolStep("t", "Bash", emptyList())
+        val step = ConversationEntry.Said(0L, TranscriptItem.ToolCall(0), steps = listOf(call))
         val reply = ConversationEntry.Said(9L, TranscriptItem.Reply(1, "hi"))
         val before = builder.rows(listOf(step, reply), emptyMap(), emptyMap())
         val after = builder.rows(listOf(step, reply), mapOf("t" to ToolResult("ok")), emptyMap())
         assertNotEquals(before.first(), after.first())
         assertSame(before.last(), after.last())
-        val opened = builder.rows(listOf(step, reply), mapOf("t" to ToolResult("ok")), emptyMap<Long, Set<String>>().toggled("0/tool0"))
+        val open = emptyMap<Long, Set<String>>().toggled("0/tool0")
+        val opened = builder.rows(listOf(step, reply), mapOf("t" to ToolResult("ok")), open)
         assertEquals(after.size + 1, opened.size)
         assertSame(after.last(), opened.last())
     }

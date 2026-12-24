@@ -10,12 +10,15 @@ public sealed interface LiveConversation {
     public data object Loading : LiveConversation
 
     /** Nothing was read yet; trying goes on. */
-    public data class Failed(val error: HostError) : LiveConversation
+    public data class Failed(val error: HostError) : LiveConversation {
+        /** The computer was asked and has no line of this conversation: its first one will be new. */
+        public val isUnwritten: Boolean get() = error is HostError.NotFound
+    }
 
     /**
      * The conversation from [earlier] on, oldest first. [opening] changes whenever everything read before is void, and
-     * [newFrom] is the byte from which its lines were never seen before. [isCurrent] while every line the
-     * computer has is here; else [problem] says why new lines cannot be seen, or they are being read.
+     * [newFrom] is the byte from which its lines were never seen before. [isCurrent] while every line the computer has
+     * is here; else [problem] says why new lines cannot be seen, or they are being read.
      */
     public data class Open(
         val opening: Long,
@@ -40,22 +43,22 @@ public fun LiveConversation.failedBy(error: HostError): LiveConversation = when 
  * This state after [update]; [opening] is the number a new opening gets. O(new lines), and one copy of the list of
  * entries (references only).
  */
-public fun LiveConversation.after(update: ConversationUpdate, opening: () -> Long): LiveConversation = when (update) {
-    is ConversationUpdate.Opened -> opened(update, (this as? LiveConversation.Open)?.takeIf { update.continues }, opening())
-
-    is ConversationUpdate.Grown -> when (this) {
-        LiveConversation.Loading, is LiveConversation.Failed -> this
-
-        is LiveConversation.Open -> copy(
-            entries = if (update.lines.entries.isEmpty()) entries else entries + update.lines.entries,
-            results = if (update.lines.results.isEmpty()) results else results + update.lines.results,
-            progress = progress.after(update.lines.signals),
-            mark = update.mark,
-            isCurrent = update.isCurrent,
-            problem = null,
-        )
+public fun LiveConversation.after(update: ConversationUpdate, opening: () -> Long): LiveConversation {
+    val open = this as? LiveConversation.Open
+    return when (update) {
+        is ConversationUpdate.Opened -> opened(update, open?.takeIf { update.continues }, opening())
+        is ConversationUpdate.Grown -> open?.grown(update) ?: this
     }
 }
+
+private fun LiveConversation.Open.grown(update: ConversationUpdate.Grown) = copy(
+    entries = if (update.lines.entries.isEmpty()) entries else entries + update.lines.entries,
+    results = if (update.lines.results.isEmpty()) results else results + update.lines.results,
+    progress = progress.after(update.lines.signals),
+    mark = update.mark,
+    isCurrent = update.isCurrent,
+    problem = null,
+)
 
 private fun opened(update: ConversationUpdate.Opened, before: LiveConversation.Open?, opening: Long) =
     LiveConversation.Open(
