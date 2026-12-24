@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.host.fake
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.connection.FollowUse
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.files.RemoteFiles
@@ -45,7 +46,8 @@ public class FakeLink(
         return answers[script]?.let { Outcome.Success(it) } ?: Outcome.Failure(HostError.Failed("no scripted answer"))
     }
 
-    override fun follow(script: String): Flow<Outcome<String, HostError>> = lines.map { Outcome.Success(it) }.asFlow()
+    override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> =
+        lines.map { Outcome.Success(it) }.asFlow()
 
     override suspend fun openTerminal(command: String, size: TerminalSize): Outcome<TerminalChannel, HostError> =
         Outcome.Failure(HostError.NotConnected)
