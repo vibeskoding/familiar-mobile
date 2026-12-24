@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="composer_message">Message</string>
+    <string name="composer_hint">Message…</string>
+    <string name="composer_hint_queue">Queue a message…</string>
+    <string name="composer_hint_offline">Queue a message · sends when connected</string>
+    <string name="composer_send">Send</string>
+    <string name="composer_queue">Queue message</string>
+    <string name="composer_stop">Stop this turn</string>
+    <string name="composer_queued">Queued</string>
+    <string name="composer_sending">Sending</string>
+    <string name="composer_sending_share">Sending %1$d %%</string>
+    <string name="composer_sent">Sent · not in the chat yet</string>
+    <string name="composer_unconfirmed">Not confirmed. Check the chat before sending it again.</string>
+    <string name="composer_expired">Not sent · it waited for more than 24 hours</string>
+    <string name="composer_not_sent_compaction">Not sent · the conversation could not be compacted</string>
+    <string name="composer_held_for_you">Held until you send it</string>
+    <string name="composer_sends_when_connected">Will send when connected</string>
+    <string name="composer_sends_after_compaction">Sends after the conversation is compacted</string>
+    <string name="composer_answer_first">Answer the card first.</string>
+    <string name="composer_compacts_after_turn">Compacts when this turn ends.</string>
+    <string name="composer_compacts_after_queue">Compacts after the queued messages are sent or removed.</string>
+    <string name="composer_compaction">Compact the conversation</string>
+    <string name="composer_send_now">Send now</string>
+    <string name="composer_retry">Retry</string>
+    <string name="composer_edit">Edit</string>
+    <string name="composer_remove">Remove</string>
+    <string name="composer_cancel_sending">Cancel</string>
+    <string name="composer_cancel">Cancel</string>
+    <string name="composer_save">Save</string>
+    <string name="composer_edit_title">Edit queued message</string>
+    <string name="composer_already_sent">This message was already sent.</string>
+    <string name="composer_show_more">Show more</string>
+    <string name="composer_show_less">Show less</string>
+    <string name="composer_shell_text" translatable="false">$ %1$s</string>
+    <string name="composer_action_name">%1$s: %2$s</string>
+    <string name="composer_outgoing_name">Message %1$d of %2$d on its way:</string>
+    <string name="composer_message_queued">Message queued.</string>
+    <string name="composer_detached">Detached. The session keeps running.</string>
+    <string name="composer_stop_failed">Stop was not confirmed. Try again.</string>
+    <string name="composer_waiting_for_session">Waiting for the session</string>
+    <string name="composer_compaction_failed">Compaction failed, so the conversation is still too long.</string>
+    <string name="composer_compaction_single">Nothing to compact: this conversation is a single exchange. Start a new session or send less.</string>
+    <string name="composer_compaction_no_room">Compaction did not make room: the message is still too long.</string>
+    <string name="composer_compaction_unfinished">Compaction did not finish.</string>
+    <string name="composer_not_stored">The message could not be saved on this phone, so it was not sent. Free up storage and send it again.</string>
+    <string name="composer_not_at_prompt">The session shows a dialog on the computer. The message waits until it is closed.</string>
+    <string name="composer_held_elsewhere">Another program holds this session. The message waits until it is free.</string>
+    <string name="composer_unknown_screen">This version of the program on the computer is not known yet, so nothing was typed. Send it in the terminal.</string>
+    <string name="composer_typed_elsewhere">Someone typed a draft on the computer. The message waits until that box is empty.</string>
+    <string name="composer_nothing_to_type">The message has no text the computer can take.</string>
+    <string name="composer_host_failed">The computer did not take the message. It stays in the queue and is tried again.</string>
+</resources>

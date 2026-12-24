@@ -71,6 +71,8 @@ public data class OutboxState(
             else -> null
         }
 
-    /** True when nothing is left to do for the session while nobody looks at it. */
-    public val atRest: Boolean get() = items.isEmpty() && !compaction.busy && !turnOpen
+    /** True when nothing happens by itself any more, so the session need not be followed while nobody looks at it. */
+    public val atRest: Boolean
+        get() = (next == null || next?.hold == PromptHold.Person) && items.none(OutgoingPrompt::inFlight) &&
+            !compaction.busy && !turnOpen
 }

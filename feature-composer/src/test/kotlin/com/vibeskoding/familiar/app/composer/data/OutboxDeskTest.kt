@@ -40,6 +40,7 @@ class OutboxDeskTest {
         private val scope = CoroutineScope(dispatcher + Job(test.backgroundScope.coroutineContext.job))
         val services = TestServices(scope, { START + test.testScheduler.currentTime }, phone)
         val desk = OutboxDesk(OutboxPorts(services), scope, OutboxStore(phone), Drafts(phone, scope, dispatcher))
+            .also(OutboxDesk::start)
         val typed get() = services.terminal.typed
 
         suspend fun send(text: String) {
@@ -98,7 +99,6 @@ class OutboxDeskTest {
         first.stop()
 
         val second = App(this, first.phone)
-        second.desk.start()
         second.pass(PromptLimits.CONFIRM_MILLIS)
         assertEquals(emptyList(), second.typed)
         assertEquals(NotSentReason.Unconfirmed, second.items().single().notSent)
@@ -114,7 +114,6 @@ class OutboxDeskTest {
         first.stop()
 
         val second = App(this, first.phone)
-        second.desk.start()
         second.pass(PromptLimits.SETTLE_MILLIS)
         assertEquals(listOf("one"), second.typed)
         second.services.feed.prompt("one")
@@ -203,7 +202,6 @@ class OutboxDeskTest {
         first.stop()
 
         val second = App(this, first.phone)
-        second.desk.start()
         runCurrent()
         // The second feed counts from 0 again, so this is the error with the same record.
         second.services.feed.prompt("big")

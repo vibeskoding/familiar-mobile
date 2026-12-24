@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -32,8 +33,12 @@ internal class OutboxDesk(
     private val open = mutableMapOf<SessionRef, SessionOutbox>()
     private var stored: Map<SessionRef, OutboxState>? = null
 
-    /** Takes up the messages that waited when the app stopped. */
+    /** Every event of a person in the order it was made, so two quick messages cannot overtake each other. */
+    private val inbox = Channel<Pair<SessionRef, OutboxEvent>>(Channel.UNLIMITED)
+
+    /** Takes up the messages that waited when the app stopped, and what is told from now on. */
     fun start() {
+        scope.launch { for ((session, event) in inbox) of(session).post(event) }
         scope.launch {
             val waiting = lock.withLock { read().orEmpty().filterValues { it.items.isNotEmpty() }.keys }
             waiting.forEach { of(it) }
@@ -46,13 +51,12 @@ internal class OutboxDesk(
     /** The messages of [session] with everything the screen says about them. */
     fun view(session: SessionRef): Flow<OutboxView> = flow { emitAll(of(session).watched()) }
 
-    override suspend fun send(session: SessionRef, text: String): Unit = send(session, written(text))
+    override suspend fun send(session: SessionRef, text: String): Unit = tell(session, OutboxEvent.Send(written(text)))
 
-    /** Sends [prompt] at once when the session takes text, else holds it. */
-    suspend fun send(session: SessionRef, prompt: OutgoingPrompt): Unit = of(session).post(OutboxEvent.Send(prompt))
-
-    /** Applies the person's [event] to the messages of [session]. */
-    suspend fun tell(session: SessionRef, event: OutboxEvent): Unit = of(session).post(event)
+    /** Applies the person's [event] to the messages of [session], after everything told before. */
+    fun tell(session: SessionRef, event: OutboxEvent) {
+        inbox.trySend(session to event)
+    }
 
     /** Stops typing the message [id] of [session]. */
     suspend fun cancel(session: SessionRef, id: String): Unit = of(session).cancel(id)

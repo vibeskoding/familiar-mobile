@@ -154,9 +154,12 @@ internal class SessionOutbox(
     }
 
     private suspend fun listen(): Unit = coroutineScope {
+        // First and at once: a prompt that was typed before this collection began is not reported as new.
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            ports.activity().newItems(session).collect { events.send(OutboxEvent.Seen(it)) }
+        }
         launch { ports.connected(session.computerId).collect { events.send(OutboxEvent.Connected(it)) } }
         launch { ports.autoCompact.collect { events.send(OutboxEvent.AutoCompact(it)) } }
-        launch { ports.activity().newItems(session).collect { events.send(OutboxEvent.Seen(it)) } }
         launch { ports.activity().turn(session).collect { events.send(OutboxEvent.Turn(it)) } }
     }
 

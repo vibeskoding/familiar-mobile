@@ -253,6 +253,20 @@ class OutboxTest {
     }
 
     @Test
+    fun whatOnlyThePersonCanMoveNeedsNoFollowing() {
+        val rig = OutboxRig()
+        rig.send("a")
+        rig.on(OutboxEvent.Uncertain("a"))
+        assertTrue(rig.state.atRest)
+        rig.send("b")
+        rig.on(OutboxEvent.Impossible("b"))
+        rig.hold("c")
+        assertTrue(rig.state.atRest, "c waits behind b")
+        rig.on(OutboxEvent.Remove("b"))
+        assertEquals(false, rig.state.atRest)
+    }
+
+    @Test
     fun knowsThePromptTheComputerMayHavePutBack() {
         val rig = OutboxRig(TurnState.Working)
         rig.showsPrompt("typed there")
