@@ -9,7 +9,13 @@ import com.vibeskoding.familiar.core.update.UpdateSettings
  * the change that reads it: the architecture test compares the two.
  */
 internal val wiredSettings: Set<Setting<*>> =
-    setOf(Settings.appLock, Settings.autoCompact, Settings.enterSends, Settings.problemReports)
+    setOf(
+        Settings.appLock,
+        Settings.autoCompact,
+        Settings.enterSends,
+        Settings.keepConnected,
+        Settings.problemReports,
+    )
 
 /** What the updater reads; shown only in a build that has one. */
 internal val updateSettings: Set<Setting<*>> =
