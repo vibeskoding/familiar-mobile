@@ -109,20 +109,22 @@ private const val BINARY = "\nBinary files "
 
 private fun diffOf(output: ScriptOutput): Outcome<ChangeDiff, HostError> {
     val fields = output.stdout.split(END, limit = DIFF_FIELDS)
-    if (output.exitCode != 0 || fields.size < DIFF_FIELDS) return Outcome.Failure(NO_DIFF)
-    val (before, after, answer) = fields
-    val ending = answer.substringAfterLast(END, "")
-    val complete = ending == DIFF_DONE
-    if (!complete && ending.startsWith("exit ")) return Outcome.Failure(NO_DIFF)
-    // The last line of a diff that was cut may be half a line.
-    val diff = if (complete) answer.substringBeforeLast(END) else answer.substringBeforeLast('\n') + "\n"
-    return Outcome.Success(
-        when {
+    val answer = fields.getOrNull(2)
+    val ending = answer?.substringAfterLast(END, "").orEmpty()
+    val failed = output.exitCode != 0 || (ending != DIFF_DONE && ending.startsWith("exit "))
+    return if (answer == null || failed) {
+        Outcome.Failure(NO_DIFF)
+    } else {
+        val complete = ending == DIFF_DONE
+        // The last line of a diff that was cut may be half a line.
+        val diff = if (complete) answer.substringBeforeLast(END) else answer.substringBeforeLast('\n') + "\n"
+        val content = when {
             HUNK in diff -> ChangeDiff.Text(diff, complete)
-            BINARY in diff -> ChangeDiff.Binary(before.trim().toLongOrNull(), after.trim().toLongOrNull())
+            BINARY in diff -> ChangeDiff.Binary(fields[0].trim().toLongOrNull(), fields[1].trim().toLongOrNull())
             else -> ChangeDiff.NoLines
-        },
-    )
+        }
+        Outcome.Success(content)
+    }
 }
 
 private val NO_DIFF = HostError.Failed("git did not compare the file")

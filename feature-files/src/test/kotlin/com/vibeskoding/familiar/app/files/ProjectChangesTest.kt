@@ -27,6 +27,7 @@ import kotlin.io.path.deleteExisting
 import kotlin.io.path.moveTo
 import kotlin.io.path.setLastModifiedTime
 import kotlin.io.path.writeBytes
+import kotlin.io.path.writeText
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -197,15 +198,12 @@ class ProjectChangesTest {
         repository.git("config", "diff.x.textconv", "touch '$started'; cat")
         repository.git("config", "diff.x.command", "touch '$started'")
         repository.git("config", "diff.external", "touch '$started'")
-        repository.git("config", "log.showSignature", "true")
-        repository.git("config", "gpg.program", "touch '$started'")
         listOf("a.txt", "b.md", "c.csv").forEach { repository.put(it, "two\n") }
         val changes = changesIn()
         val found = assertIs<GitAnswer.Known>(changes.list().getOrNull()).status.status.changes
         assertEquals(setOf("a.txt", "b.md", "c.csv", "included"), found.map { it.path }.toSet())
         listOf("a.txt", "b.md", "c.csv").forEach { assertTrue("+two" in textOf(it), it) }
         assertEquals(3, changes.counts().getOrNull()?.size)
-        GitReader(host).lastCommit(repository.folder.toString())
         assertTrue(Files.notExists(started))
         host.run("cd '${repository.folder}' && git status", 30.seconds)
         assertTrue(Files.exists(started), "the trap has to work")
@@ -227,6 +225,29 @@ class ProjectChangesTest {
         assertIs<GitAnswer.Known>(changes.list().getOrNull())
         assertTrue(Files.notExists(started))
         repository.git("diff")
+        assertTrue(Files.exists(started), "the trap has to work")
+    }
+
+    private fun program(name: String, script: String): String =
+        home.resolve(name).also { it.writeText("#!/bin/sh\n$script\n") }
+            .also { it.toFile().setExecutable(true) }.toString()
+
+    /** Git asks the program of the configuration only about a commit that has a signature. */
+    @Test
+    fun aSignedCommitStartsNoProgram() = runTest {
+        val started = home.resolve("started")
+        val signature = "'-----BEGIN PGP SIGNATURE-----' '' 'x' '-----END PGP SIGNATURE-----'"
+        val signs = program("signs", "cat >/dev/null; echo '[GNUPG:] SIG_CREATED ' >&2; printf '%s\\n' $signature")
+        repository.git("init", "-q")
+        repository.git("config", "gpg.program", signs)
+        repository.put("a.txt", "one\n")
+        repository.git("add", ".")
+        repository.git("commit", "-q", "-S", "-m", "Signed")
+        repository.git("config", "gpg.program", program("trap", "touch '$started'"))
+        repository.git("config", "log.showSignature", "true")
+        assertEquals("Signed", GitReader(host).lastCommit(repository.folder.toString()).getOrNull()?.subject)
+        assertTrue(Files.notExists(started))
+        host.run("cd '${repository.folder}' && git log -1", 30.seconds)
         assertTrue(Files.exists(started), "the trap has to work")
     }
 

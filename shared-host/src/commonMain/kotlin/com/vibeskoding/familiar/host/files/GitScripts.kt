@@ -14,9 +14,9 @@ internal const val DIFF_DONE = "exit 0"
 
 /**
  * Enters `$1` and finds the repository. Git never waits for a lock the agent holds, never asks for a password, never
- * fetches, and never starts a program that the repository names: it has no hooks, the filters in its own configuration
- * are emptied, and a git too old for that is left alone. The filters of the person's own configuration, such as those
- * of large files, still run.
+ * fetches, and never starts a program that the repository names: it has no hooks, checks no signature, the filters in
+ * its own configuration are emptied, and a git too old for that is left alone. The filters of the person's own
+ * configuration, such as those of large files, still run.
  *
  * The repository is found once and named to every later call: its work tree may hold another repository, whose filters
  * nobody has emptied.
@@ -27,7 +27,7 @@ internal val ENTER_REPOSITORY = """
     export LC_ALL=C GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=none
     git() {
         command git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c diff.autoRefreshIndex=false \
-            -c core.quotePath=false --no-pager "${'$'}@"
+            -c log.showSignature=false -c core.quotePath=false --no-pager "${'$'}@"
     }
     top=$(git rev-parse --show-toplevel 2>/dev/null) || exit $EXIT_NO_REPOSITORY
     folder=$(git rev-parse --absolute-git-dir 2>/dev/null) || exit $EXIT_NO_REPOSITORY
@@ -53,7 +53,7 @@ internal val STATUS_SCRIPT = """
     git status --porcelain=v2 -z --branch --ignored --ignore-submodules=dirty | head -c $MAX_ANSWER_BYTES
 """.trimIndent()
 
-internal const val LAST_COMMIT_SCRIPT = "git log -1 --no-show-signature --format='%ct %s'"
+internal const val LAST_COMMIT_SCRIPT = "git log -1 --format='%ct %s'"
 
 /** What the work tree is compared with: the last commit, or nothing before the first one. */
 private val FIND_BASE = """
