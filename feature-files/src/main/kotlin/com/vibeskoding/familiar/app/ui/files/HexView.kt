@@ -17,6 +17,7 @@ import com.vibeskoding.familiar.app.presentation.files.HEX_PAGE_BYTES
 import com.vibeskoding.familiar.core.design.Dp
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.document.HexRow
+import com.vibeskoding.familiar.core.format.formatBytes
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -34,7 +35,7 @@ private const val NARROW_ROW = 8
 internal fun HexView(state: FileState, onEvent: (FileEvent) -> Unit, modifier: Modifier = Modifier) {
     val size = state.node?.size ?: return
     Column(modifier.fillMaxWidth()) {
-        StatusLine(listOfNotNull(state.detected?.format?.title?.ifEmpty { null }, sizeText(size)).joinToString())
+        StatusLine(listOfNotNull(state.detected?.format?.title?.ifEmpty { null }, formatBytes(size)).joinToString())
         BoxWithConstraints {
             val width = if (maxWidth >= WIDE.toComposeDp()) WIDE_ROW else NARROW_ROW
             // A lazy list counts its rows in an Int: past 16 GiB the last bytes are out of reach.

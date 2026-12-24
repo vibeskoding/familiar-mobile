@@ -42,6 +42,7 @@ import com.vibeskoding.familiar.core.document.TextLines
 import com.vibeskoding.familiar.core.document.joinedText
 import com.vibeskoding.familiar.core.files.FileFormat
 import com.vibeskoding.familiar.core.files.extensionOf
+import com.vibeskoding.familiar.core.format.formatBytes
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.render.CodeInput
@@ -136,14 +137,14 @@ private fun SourceStatus(state: FileState, onEvent: (FileEvent) -> Unit) {
     val text = state.text
     when {
         !text.complete && text.readBytes >= PREVIEW_BYTES -> StatusLine(
-            text = stringResource(R.string.files_part_shown, sizeText(text.readBytes), sizeText(size)),
+            text = stringResource(R.string.files_part_shown, formatBytes(text.readBytes), formatBytes(size)),
         ) {
             FamiliarButton(stringResource(R.string.files_load_more), { onEvent(FileEvent.LoadMore) })
         }
 
         !text.complete -> StatusLine(stringResource(R.string.files_loading))
 
-        size > PREVIEW_BYTES -> StatusLine(stringResource(R.string.files_no_colours, sizeText(PREVIEW_BYTES)))
+        size > PREVIEW_BYTES -> StatusLine(stringResource(R.string.files_no_colours, formatBytes(PREVIEW_BYTES)))
     }
 }
 

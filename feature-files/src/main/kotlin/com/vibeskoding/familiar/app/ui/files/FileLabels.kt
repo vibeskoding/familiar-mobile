@@ -13,19 +13,15 @@ import com.vibeskoding.familiar.core.design.relativeLuminance
 import com.vibeskoding.familiar.core.files.FolderProblem
 import com.vibeskoding.familiar.core.files.GitColours
 import com.vibeskoding.familiar.core.files.GitMark
-import com.vibeskoding.familiar.core.files.SizeUnit
 import com.vibeskoding.familiar.core.files.TreeRow
-import com.vibeskoding.familiar.core.files.shownSize
 import com.vibeskoding.familiar.core.files.visibleText
+import com.vibeskoding.familiar.core.format.LocalTimes
 import com.vibeskoding.familiar.ui.system.icons.FileIconAsset
 import com.vibeskoding.familiar.ui.system.icons.FileIcons
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
-import java.text.DateFormat
-import java.text.NumberFormat
-import java.util.Date
+import java.util.TimeZone
 
-private const val TENTHS = 10.0
 private const val DARK_BELOW = 0.5
 
 /** The git colours for the theme in use. */
@@ -49,23 +45,12 @@ internal fun NodeIcon(row: TreeRow.Node, modifier: Modifier = Modifier) {
     Image(painterResource(asset.resId), contentDescription = null, modifier.size(IconTokens.row.toComposeDp()))
 }
 
-@Composable
-internal fun sizeText(bytes: Long): String {
-    val size = shownSize(bytes)
-    val number = NumberFormat.getInstance().apply { maximumFractionDigits = 1 }.format(size.tenths / TENTHS)
-    val unit = when (size.unit) {
-        SizeUnit.Bytes -> R.string.files_size_bytes
-        SizeUnit.KiB -> R.string.files_size_kib
-        SizeUnit.MiB -> R.string.files_size_mib
-        SizeUnit.GiB -> R.string.files_size_gib
-        SizeUnit.TiB -> R.string.files_size_tib
-    }
-    return stringResource(unit, number)
-}
+private const val MILLIS_PER_MINUTE = 60_000
 
-/** A moment in the time zone and format of the phone. */
-internal fun timeText(atMillis: Long): String =
-    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(atMillis))
+private val phoneTimes = LocalTimes { atMillis -> TimeZone.getDefault().getOffset(atMillis) / MILLIS_PER_MINUTE }
+
+/** A moment in the time zone of the phone. */
+internal fun timeText(atMillis: Long): String = phoneTimes.dateTime(atMillis)
 
 @Composable
 internal fun problemText(problem: FolderProblem): String = stringResource(

@@ -13,6 +13,7 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.files.FileNode
 import com.vibeskoding.familiar.core.files.NodeKind
 import com.vibeskoding.familiar.core.files.visibleText
+import com.vibeskoding.familiar.core.format.formatBytes
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.ConfirmDialog
 import com.vibeskoding.familiar.ui.system.component.ConfirmTexts
@@ -82,7 +83,7 @@ internal fun nodeFacts(node: FileNode): List<Pair<String, String>> {
     }
     return listOf(
         stringResource(R.string.files_fact_kind) to stringResource(kind),
-        stringResource(R.string.files_fact_size) to sizeText(node.size),
+        stringResource(R.string.files_fact_size) to formatBytes(node.size),
         stringResource(R.string.files_fact_modified) to timeText(node.modifiedAtMillis),
         stringResource(R.string.files_fact_path) to visibleText(node.path),
     )

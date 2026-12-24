@@ -21,17 +21,6 @@ class FileTextsTest {
     }
 
     @Test
-    fun sizesUseTheLargestUnit() {
-        assertEquals(ShownSize(0, SizeUnit.Bytes), shownSize(0))
-        assertEquals(ShownSize(10_230, SizeUnit.Bytes), shownSize(1023))
-        assertEquals(ShownSize(10, SizeUnit.KiB), shownSize(1024))
-        assertEquals(ShownSize(15, SizeUnit.KiB), shownSize(1536))
-        assertEquals(ShownSize(10_239, SizeUnit.KiB), shownSize(1024 * 1024 - 1))
-        assertEquals(ShownSize(10, SizeUnit.MiB), shownSize(1024 * 1024))
-        assertEquals(SizeUnit.TiB, shownSize(Long.MAX_VALUE).unit)
-    }
-
-    @Test
     fun aLinkNamesAFileOrNothing() {
         assertEquals("/p/docs/b.md", linkedPath("/p/docs/a.md", "b.md#part"))
         assertEquals("/p/docs/../c.md", linkedPath("/p/docs/a.md", "../c.md"))

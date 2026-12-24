@@ -58,12 +58,6 @@
     <string name="files_fact_modified">Modified</string>
     <string name="files_fact_path">Path</string>
 
-    <string name="files_size_bytes">%1$s bytes</string>
-    <string name="files_size_kib">%1$s KiB</string>
-    <string name="files_size_mib">%1$s MiB</string>
-    <string name="files_size_gib">%1$s GiB</string>
-    <string name="files_size_tib">%1$s TiB</string>
-
     <string name="files_cancel">Cancel</string>
     <string name="files_outside_note">Outside the project, read-only</string>
     <string name="files_old_file">Not connected to the computer. This file may be old.</string>

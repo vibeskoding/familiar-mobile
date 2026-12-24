@@ -57,12 +57,6 @@
     <string name="files_fact_modified">Diubah</string>
     <string name="files_fact_path">Path</string>
 
-    <string name="files_size_bytes">%1$s byte</string>
-    <string name="files_size_kib">%1$s KiB</string>
-    <string name="files_size_mib">%1$s MiB</string>
-    <string name="files_size_gib">%1$s GiB</string>
-    <string name="files_size_tib">%1$s TiB</string>
-
     <string name="files_cancel">Batal</string>
     <string name="files_outside_note">Di luar proyek, hanya bisa dibaca</string>
     <string name="files_old_file">Tidak terhubung ke komputer. File ini mungkin sudah lama.</string>

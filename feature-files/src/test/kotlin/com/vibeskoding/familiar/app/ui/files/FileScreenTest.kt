@@ -88,7 +88,7 @@ class FileScreenTest {
     fun aLongFileSaysWhatIsMissing() {
         val state = text(3, size = 12 * MIB)
         show(state.copy(text = state.text.copy(readBytes = MIB, complete = false)))
-        compose.onNodeWithText("Showing the first 1 MiB of 12 MiB").assertIsDisplayed()
+        compose.onNodeWithText("Showing the first 1.0 MiB of 12 MiB").assertIsDisplayed()
         compose.onNodeWithText("Load more").performClick()
         assertEquals(listOf<FileEvent>(FileEvent.LoadMore), events)
     }
@@ -97,7 +97,7 @@ class FileScreenTest {
     fun aLargeFileHasNoPreview() {
         show(text(3, size = MIB + 1).copy(mode = ViewMode.Preview))
         compose.onNodeWithText("line 1").assertIsDisplayed()
-        compose.onNodeWithText("No colours or preview above 1 MiB").assertIsDisplayed()
+        compose.onNodeWithText("No colours or preview above 1.0 MiB").assertIsDisplayed()
     }
 
     @Test
