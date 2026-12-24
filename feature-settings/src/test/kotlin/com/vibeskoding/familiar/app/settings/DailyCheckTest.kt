@@ -1,4 +1,4 @@
-package com.vibeskoding.familiar.app.adapter.update
+package com.vibeskoding.familiar.app.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
 import androidx.work.NetworkType
 import androidx.work.WorkManager
+import com.vibeskoding.familiar.app.adapter.update.DailyCheck
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -43,12 +44,12 @@ class DailyCheckTest {
 
     @Test
     fun theCheckRunsOnceADayOnAnyNetworkAndIsPlannedOnce() {
-        DailyCheck(context).plan()
+        DailyCheck(context, UpdateCheckWorker::class.java).plan()
         val first = planned().single()
         assertEquals(TimeUnit.DAYS.toMillis(1), first.periodicityInfo?.repeatIntervalMillis)
         assertEquals(TimeUnit.HOURS.toMillis(4), first.periodicityInfo?.flexIntervalMillis)
         assertEquals(NetworkType.CONNECTED, first.constraints.requiredNetworkType)
-        DailyCheck(context).plan()
+        DailyCheck(context, UpdateCheckWorker::class.java).plan()
         assertEquals(first.id, planned().single().id)
     }
 
