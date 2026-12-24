@@ -1,15 +1,9 @@
-package com.vibeskoding.familiar.app.ui.sessions
+package com.vibeskoding.familiar.app.ui.computers
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
-import com.vibeskoding.familiar.app.presentation.sessions.Blocker
-import com.vibeskoding.familiar.app.presentation.sessions.SessionsUi
-import com.vibeskoding.familiar.app.ui.computers.CopyableBlock
-import com.vibeskoding.familiar.app.ui.computers.PhoneKeyBlock
-import com.vibeskoding.familiar.app.ui.home.HomeActions
-import com.vibeskoding.familiar.app.ui.home.Panel
+import com.vibeskoding.familiar.app.presentation.computers.ConnectionBlocker
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
@@ -19,32 +13,24 @@ import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 
-/** What the user has to do before the app can connect; nothing happens in the background meanwhile. */
+/** What the person has to do before the app can connect; nothing happens in the background meanwhile. */
 @Composable
-fun BlockerScreen(
-    ui: SessionsUi,
-    phoneKey: PhoneKeyState,
-    actions: HomeActions,
-    onLeave: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun ConnectionBlockerScreen(ui: BlockerUi, actions: DetailsActions, modifier: Modifier = Modifier) {
     when (val blocker = ui.blocker) {
-        null -> Unit
+        is ConnectionBlocker.VerifyIdentity -> VerifyIdentity(blocker, ui, actions, modifier)
 
-        is Blocker.VerifyIdentity -> VerifyIdentity(blocker, ui.computer, actions, onLeave, modifier)
+        is ConnectionBlocker.IdentityChanged -> IdentityChanged(blocker, ui.computer, actions.leave, modifier)
 
-        is Blocker.IdentityChanged -> IdentityChanged(blocker, ui.computer, onLeave, modifier)
+        ConnectionBlocker.AllowPhone -> AllowPhone(ui, actions, modifier)
 
-        is Blocker.AllowPhone -> AllowPhone(blocker, ui.computer, phoneKey, actions, modifier)
-
-        is Blocker.OutdatedServer -> Stopped(
+        is ConnectionBlocker.OutdatedServer -> Stopped(
             title = stringResource(R.string.outdated_title),
             body = stringResource(R.string.outdated_body, blocker.offered),
             actions = actions,
             modifier = modifier,
         )
 
-        Blocker.NoPhoneKey -> Stopped(
+        ConnectionBlocker.NoPhoneKey -> Stopped(
             title = stringResource(R.string.phone_key),
             body = stringResource(R.string.phone_key_unavailable),
             actions = actions,
@@ -56,28 +42,30 @@ fun BlockerScreen(
 /** First contact (US-004). Neither button has the focus, so Enter cannot trust by accident. */
 @Composable
 private fun VerifyIdentity(
-    blocker: Blocker.VerifyIdentity,
-    computer: Computer,
-    actions: HomeActions,
-    onLeave: () -> Unit,
+    blocker: ConnectionBlocker.VerifyIdentity,
+    ui: BlockerUi,
+    actions: DetailsActions,
     modifier: Modifier,
 ) {
     Panel(
         title = stringResource(R.string.verify_title),
         modifier = modifier,
         actions = {
-            FamiliarButton(stringResource(R.string.cancel), onLeave)
+            FamiliarButton(stringResource(R.string.cancel), actions.leave)
             FamiliarButton(
                 label = stringResource(R.string.trust_and_connect),
-                onClick = actions.trustIdentity,
+                onClick = { actions.trust(blocker) },
                 weight = ButtonWeight.Primary,
             )
         },
     ) {
-        FamiliarText(stringResource(R.string.verify_body, addressOf(computer)))
+        if (ui.notStored) {
+            FamiliarText(stringResource(R.string.problem_storage), colour = FamiliarTheme.palette.accent.danger)
+        }
+        FamiliarText(stringResource(R.string.verify_body, addressOf(ui.computer)))
         CodeBlock(blocker.fingerprint)
         FamiliarText(stringResource(R.string.verify_compare))
-        CopyableBlock(blocker.checkCommand, actions.copy)
+        CopyableBlock(blocker.checkCommand, actions.text.copy)
         FamiliarText(stringResource(R.string.verify_warning))
     }
 }
@@ -85,7 +73,7 @@ private fun VerifyIdentity(
 /** A hard stop (US-006): the only way on is to leave. */
 @Composable
 private fun IdentityChanged(
-    blocker: Blocker.IdentityChanged,
+    blocker: ConnectionBlocker.IdentityChanged,
     computer: Computer,
     onLeave: () -> Unit,
     modifier: Modifier,
@@ -110,39 +98,35 @@ private fun IdentityChanged(
 
 /** The computer does not know this phone's key yet (US-003.2). */
 @Composable
-private fun AllowPhone(
-    blocker: Blocker.AllowPhone,
-    computer: Computer,
-    phoneKey: PhoneKeyState,
-    actions: HomeActions,
-    modifier: Modifier,
-) {
-    val username = computer.address.username
+private fun AllowPhone(ui: BlockerUi, actions: DetailsActions, modifier: Modifier) {
+    val username = ui.computer.address.username
     Panel(
         title = stringResource(R.string.allow_title),
         modifier = modifier,
         actions = {
-            FamiliarButton(stringResource(R.string.allow_done), actions.refresh, weight = ButtonWeight.Primary)
+            FamiliarButton(stringResource(R.string.cancel), actions.leave)
+            FamiliarButton(stringResource(R.string.allow_done), actions.retry, weight = ButtonWeight.Primary)
         },
     ) {
-        if (blocker.refusals > 1) {
+        if (ui.ranCommand) {
             FamiliarText(stringResource(R.string.allow_again, username), colour = FamiliarTheme.palette.accent.danger)
         }
-        FamiliarText(stringResource(R.string.allow_body, username, computer.label))
-        PhoneKeyBlock(phoneKey, actions) { it.command }
+        FamiliarText(stringResource(R.string.allow_body, username, ui.computer.label))
+        PhoneKeyBlock(ui.phoneKey, actions.text) { it.command }
         FamiliarText(stringResource(R.string.allow_how), colour = FamiliarTheme.palette.surface.foregroundMuted)
     }
 }
 
 @Composable
-private fun Stopped(title: String, body: String, actions: HomeActions, modifier: Modifier) {
+private fun Stopped(title: String, body: String, actions: DetailsActions, modifier: Modifier) {
     Panel(
         title = title,
         modifier = modifier,
         actions = {
-            FamiliarButton(stringResource(R.string.retry_now), actions.refresh, weight = ButtonWeight.Primary)
+            FamiliarButton(stringResource(R.string.back), actions.leave)
+            FamiliarButton(stringResource(R.string.retry_now), actions.retry, weight = ButtonWeight.Primary)
         },
     ) { FamiliarText(body) }
 }
 
-private fun addressOf(computer: Computer): String = with(computer.address) { "$host:$port" }
+internal fun addressOf(computer: Computer): String = with(computer.address) { "$host:$port" }

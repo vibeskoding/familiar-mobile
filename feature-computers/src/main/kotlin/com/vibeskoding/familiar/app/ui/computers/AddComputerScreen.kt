@@ -15,8 +15,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.vibeskoding.familiar.app.presentation.computers.SaveResult
-import com.vibeskoding.familiar.app.ui.home.HomeActions
-import com.vibeskoding.familiar.app.ui.home.Panel
+import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.ComputerField
 import com.vibeskoding.familiar.core.computer.ComputerForm
 import com.vibeskoding.familiar.core.computer.FieldProblem
@@ -48,9 +47,17 @@ private class FormFields(
 private fun plainKeyboard(type: KeyboardType, action: ImeAction = ImeAction.Next) =
     KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = type, imeAction = action)
 
-/** The Add computer form (US-001). What was typed survives a rotation, a fold and the end of the process. */
+/**
+ * The Add computer form (US-001); [save] checks it and stores it. What was typed survives a rotation, a fold and the
+ * end of the process.
+ */
 @Composable
-fun AddComputerScreen(actions: HomeActions, onDone: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+fun AddComputerScreen(
+    save: suspend (ComputerForm) -> SaveResult,
+    onSaved: (Computer) -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val fields = FormFields(
         label = rememberTextFieldState(),
         host = rememberTextFieldState(),
@@ -61,9 +68,9 @@ fun AddComputerScreen(actions: HomeActions, onDone: () -> Unit, onCancel: () -> 
     val scope = rememberCoroutineScope()
     val submit: () -> Unit = {
         scope.launch {
-            val answer = actions.save(fields.form())
+            val answer = save(fields.form())
             result = answer
-            if (answer is SaveResult.Saved) onDone()
+            if (answer is SaveResult.Saved) onSaved(answer.computer)
         }
     }
     Panel(
