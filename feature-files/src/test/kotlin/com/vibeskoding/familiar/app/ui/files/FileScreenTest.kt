@@ -9,8 +9,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.files.FileEvent
 import com.vibeskoding.familiar.app.presentation.files.FilePhase
 import com.vibeskoding.familiar.app.presentation.files.FileState
+import com.vibeskoding.familiar.app.presentation.files.PictureView
 import com.vibeskoding.familiar.app.presentation.files.ReadText
 import com.vibeskoding.familiar.app.presentation.files.ViewMode
+import com.vibeskoding.familiar.core.document.Picture
+import com.vibeskoding.familiar.core.document.PictureProblem
+import com.vibeskoding.familiar.core.document.PixelSize
 import com.vibeskoding.familiar.core.document.ShownLine
 import com.vibeskoding.familiar.core.document.TextLines
 import com.vibeskoding.familiar.core.files.Confidence
@@ -20,12 +24,14 @@ import com.vibeskoding.familiar.core.files.FileNode
 import com.vibeskoding.familiar.core.files.FolderProblem
 import com.vibeskoding.familiar.core.files.NodeKind
 import com.vibeskoding.familiar.core.files.TextEncoding
+import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 
 private const val MIB = 1024L * 1024
 
@@ -42,6 +48,7 @@ class FileScreenTest {
         onCopy = { called += "copy $it" },
         onMention = { called += "mention ${it.path}" },
         onLink = { called += "link $it" },
+        drawPicture = { _, label -> FamiliarText("picture $label") },
     )
 
     private fun show(state: FileState) = compose.setContent {
@@ -160,5 +167,28 @@ class FileScreenTest {
         compose.onNodeWithText("View as\u2026").performClick()
         compose.onNodeWithText("Binary (hex)").performClick()
         assertEquals(listOf(FileEvent.Decode(TextEncoding.ShiftJis), FileEvent.ViewAs(FileFormat.Unknown)), events)
+    }
+
+    private fun picture(view: PictureView) = text(0, format = FileFormat.Png).copy(
+        mode = ViewMode.Preview,
+        picture = view,
+    )
+
+    @Test
+    fun aPictureTellsItsSpaceAndIsDrawn() {
+        val drawn = object : Picture {
+            override val size = PixelSize(1, 1)
+        }
+        show(picture(PictureView.Shown(drawn)))
+        compose.onNodeWithText("picture a.md").assertIsDisplayed()
+        assertIs<FileEvent.Fit>(events.single())
+    }
+
+    @Test
+    fun aPictureThatFailedOffersItsBytes() {
+        show(picture(PictureView.Failed(PictureProblem.TookTooLong)))
+        compose.onNodeWithText("Took too long", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Show as hex").performClick()
+        assertEquals(FileEvent.Show(ViewMode.Bytes), events.last())
     }
 }

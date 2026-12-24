@@ -2,8 +2,10 @@ package com.vibeskoding.familiar.app.presentation.files
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vibeskoding.familiar.core.document.PixelSize
 import com.vibeskoding.familiar.core.document.TextCodec
 import com.vibeskoding.familiar.core.files.DetectedFile
+import com.vibeskoding.familiar.core.files.FileFamily
 import com.vibeskoding.familiar.core.files.FileFormat
 import com.vibeskoding.familiar.core.files.FolderProblem
 import com.vibeskoding.familiar.core.files.NodeKind
@@ -11,10 +13,10 @@ import com.vibeskoding.familiar.core.files.TextEncoding
 import com.vibeskoding.familiar.core.files.detectFile
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
-import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.Located
+import com.vibeskoding.familiar.host.files.PictureDecoder
 import com.vibeskoding.familiar.host.files.ProjectFiles
 import com.vibeskoding.familiar.host.files.ReadableEntry
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,12 +28,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-
-/** Bytes of one page of the hex view; a multiple of every row width. */
-internal const val HEX_PAGE_BYTES: Int = 4 * 1024
-
-/** Pages kept for scrolling back; older ones are read again. It bounds the memory of a view over a huge file. */
-private const val MAX_PAGES = 64
 
 /** What the person did on the file screen. */
 sealed interface FileEvent {
@@ -50,6 +46,9 @@ sealed interface FileEvent {
 
     /** The hex view needs the page [number]. */
     data class NeedPage(val number: Long) : FileEvent
+
+    /** The place for a picture is [box] large; it changes with the window. */
+    data class Fit(val box: PixelSize) : FileEvent
 }
 
 /** What the file screen works with, built by the wiring. */
@@ -57,6 +56,7 @@ class FileTools(
     val open: suspend () -> Outcome<OpenProject, FileError>,
     val activity: Flow<Unit>,
     val codec: TextCodec,
+    val pictures: PictureDecoder,
     val compute: CoroutineDispatcher,
     val consents: Consents,
 )
@@ -72,7 +72,10 @@ class FileModel(private val path: String, private val line: Int?, private val to
     private var files: ProjectFiles? = null
     private var entry: ReadableEntry? = null
     private var question: Located.Outside? = null
-    private var reader: TextReader? = null
+    private var content: ContentReader? = null
+
+    /** The place for a picture; null until the screen has measured it. */
+    private var box: PixelSize? = null
     private var loading: Job? = null
 
     init {
@@ -90,19 +93,24 @@ class FileModel(private val path: String, private val line: Int?, private val to
                 run { show(it.agreed()) }
             }
 
-            FileEvent.LoadMore -> run { readOn(current.value.text.readBytes + PREVIEW_BYTES) }
+            FileEvent.LoadMore -> run { content?.readOn(current.value.text.readBytes + PREVIEW_BYTES) }
 
             is FileEvent.Show -> current.update { it.copy(mode = event.mode) }
 
             is FileEvent.ViewAs -> run {
                 val state = current.updateAndGet { it.viewedAs(event.format) }
                 val unread = state.text.readBytes == 0L && !state.text.complete
-                if (unread) state.detected?.encoding?.let { readText(it, PREVIEW_BYTES) }
+                if (unread) state.detected?.encoding?.let { content?.readText(it, PREVIEW_BYTES) }
             }
 
-            is FileEvent.Decode -> run { readText(event.encoding, PREVIEW_BYTES) }
+            is FileEvent.Decode -> run { content?.readText(event.encoding, PREVIEW_BYTES) }
 
-            is FileEvent.NeedPage -> viewModelScope.launch { readPage(event.number) }
+            is FileEvent.NeedPage -> viewModelScope.launch { content?.readPage(event.number) }
+
+            is FileEvent.Fit -> if (event.box != box) {
+                box = event.box
+                run { readPicture() }
+            }
         }
     }
 
@@ -149,14 +157,21 @@ class FileModel(private val path: String, private val line: Int?, private val to
     private suspend fun show(found: ReadableEntry) {
         val same = found.node == entry?.node && current.value.phase == FilePhase.Open
         entry = found
-        if (same) return current.update { it.copy(stale = false) }
-        if (found.node.kind != NodeKind.File) {
-            current.value = FileState(FilePhase.Unreadable, found.node, found.inProject)
-            return
+        when {
+            same -> current.update { it.copy(stale = false) }
+            found.node.kind == NodeKind.File -> files?.let { open(it, found) }
+            else -> current.value = FileState(FilePhase.Unreadable, found.node, found.inProject)
         }
-        when (val head = files?.head(found) ?: Outcome.Failure(FileError.NotFound)) {
+    }
+
+    private suspend fun open(source: ProjectFiles, found: ReadableEntry) {
+        when (val head = source.head(found)) {
             is Outcome.Failure -> fail(head.error)
-            is Outcome.Success -> showContent(found, detectFile(found.node.name, head.value))
+
+            is Outcome.Success -> {
+                content = ContentReader(source, found, tools, current, ::fail)
+                showContent(found, detectFile(found.node.name, head.value))
+            }
         }
     }
 
@@ -178,40 +193,13 @@ class FileModel(private val path: String, private val line: Int?, private val to
         }
         format.encoding?.let { encoding ->
             val chosen = if (first) encoding else before.text.encoding
-            readText(chosen, maxOf(before.text.readBytes, PREVIEW_BYTES))
+            content?.readText(chosen, maxOf(before.text.readBytes, PREVIEW_BYTES))
         }
+        readPicture()
     }
 
-    /** Reads the text from its start. While a text is in view the new one replaces it only when it is as long. */
-    private suspend fun readText(encoding: TextEncoding, until: Long) {
-        val source = files ?: return
-        val file = entry ?: return
-        reader = TextReader(source, file, tools.codec, encoding, tools.compute)
-        readOn(until)
-    }
-
-    private suspend fun readOn(until: Long) {
-        val shown = current.value.text.readBytes
-        reader?.readTo(until)?.collect { part ->
-            when (part) {
-                is Outcome.Failure -> fail(part.error)
-
-                is Outcome.Success -> if (part.value.readBytes >= shown || part.value.complete) {
-                    current.update { it.copy(text = part.value) }
-                }
-            }
-        }
-        val text = current.value.text
-        val reached = line == null || text.complete || (text.lines.lastOrNull()?.number ?: 0) > line
-        if (!reached && text.readBytes >= until) readOn(until + PREVIEW_BYTES)
-    }
-
-    private suspend fun readPage(number: Long) {
-        val file = entry.takeIf { number !in current.value.pages } ?: return
-        val bytes = files?.read(file, number * HEX_PAGE_BYTES, HEX_PAGE_BYTES)?.getOrNull() ?: return
-        current.update { state ->
-            val kept = if (state.pages.size < MAX_PAGES) state.pages else state.pages - state.pages.keys.first()
-            state.copy(pages = kept + (number to bytes))
-        }
+    private suspend fun readPicture() {
+        val isPicture = current.value.detected?.format?.family == FileFamily.Image
+        if (isPicture) box?.let { content?.readPicture(it) }
     }
 }

@@ -3,12 +3,18 @@ package com.vibeskoding.familiar.app.presentation.files
 import com.vibeskoding.familiar.adapter.cli.files.CliPlaces
 import com.vibeskoding.familiar.app.adapter.files.JvmTextCodec
 import com.vibeskoding.familiar.app.files.LocalHost
+import com.vibeskoding.familiar.core.document.Picture
+import com.vibeskoding.familiar.core.document.PictureProblem
+import com.vibeskoding.familiar.core.document.PixelSize
 import com.vibeskoding.familiar.core.document.joinedText
 import com.vibeskoding.familiar.core.files.FileFormat
 import com.vibeskoding.familiar.core.files.FolderProblem
 import com.vibeskoding.familiar.core.files.TextEncoding
+import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.host.files.GitReader
+import com.vibeskoding.familiar.host.files.PictureDecoder
+import com.vibeskoding.familiar.host.files.PictureError
 import com.vibeskoding.familiar.host.files.ProjectFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,9 +39,13 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 private const val MIB = 1024 * 1024
+private val PNG_START = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
+
+private class TestPicture(override val size: PixelSize) : Picture
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FileModelTest {
@@ -45,6 +55,13 @@ class FileModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val activity = MutableSharedFlow<Unit>()
     private val consents = Consents()
+    private val boxes = mutableListOf<PixelSize>()
+    private var decoded: Outcome<Picture, PictureError> = Outcome.Success(TestPicture(PixelSize(1, 1)))
+    private val pictures = PictureDecoder { source, box ->
+        source.bytes.collect { }
+        boxes += box
+        decoded
+    }
     private lateinit var project: Path
     private lateinit var host: LocalHost
 
@@ -65,6 +82,7 @@ class FileModelTest {
             },
             activity = activity,
             codec = JvmTextCodec(),
+            pictures = pictures,
             compute = dispatcher,
             consents = consents,
         )
@@ -191,5 +209,42 @@ class FileModelTest {
     fun anEmptyFileIsNoError() = runTest(dispatcher) {
         project.resolve("a.txt").writeText("")
         assertEquals(FileFormat.Empty, open("a.txt").state.value.detected?.format)
+    }
+
+    private fun aPicture() = project.resolve("a.png").writeBytes(PNG_START)
+
+    @Test
+    fun aPictureIsDecodedForTheSpaceThereIs() = runTest(dispatcher) {
+        aPicture()
+        val model = open("a.png")
+        assertEquals(ViewMode.Preview, model.state.value.mode)
+        assertEquals(PictureView.Loading, model.state.value.picture)
+        val portrait = PixelSize(360, 700)
+        send(model, FileEvent.Fit(portrait))
+        send(model, FileEvent.Fit(portrait))
+        assertEquals(listOf(portrait), boxes)
+        assertIs<PictureView.Shown>(model.state.value.picture)
+        send(model, FileEvent.Fit(PixelSize(700, 360)))
+        assertEquals(2, boxes.size)
+    }
+
+    @Test
+    fun aPictureThatCannotBeDecodedKeepsItsBytes() = runTest(dispatcher) {
+        aPicture()
+        decoded = Outcome.Failure(PictureError.Undecoded(PictureProblem.Broken))
+        val model = open("a.png")
+        send(model, FileEvent.Fit(PixelSize(1, 1)))
+        assertEquals(PictureView.Failed(PictureProblem.Broken), model.state.value.picture)
+        assertEquals(FilePhase.Open, model.state.value.phase)
+        send(model, FileEvent.Show(ViewMode.Bytes))
+        send(model, FileEvent.NeedPage(0))
+        assertEquals(PNG_START.toList(), model.state.value.pages.getValue(0).toList())
+    }
+
+    @Test
+    fun aTextIsNeverHandedToTheDecoder() = runTest(dispatcher) {
+        project.resolve("a.png").writeText("no picture")
+        send(open("a.png"), FileEvent.Fit(PixelSize(1, 1)))
+        assertTrue(boxes.isEmpty())
     }
 }

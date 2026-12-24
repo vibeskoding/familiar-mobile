@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.presentation.files
 
+import androidx.compose.runtime.Immutable
 import com.vibeskoding.familiar.core.files.ExplorerTree
 import com.vibeskoding.familiar.core.files.FileNode
 import com.vibeskoding.familiar.core.files.FolderProblem
@@ -34,6 +35,7 @@ sealed interface ExplorerPrompt {
 }
 
 /** Everything the Explorer shows. [tree] is null until the project is open, and then [problem] may say why not. */
+@Immutable
 data class ExplorerState(
     val tree: ExplorerTree? = null,
     val rows: List<TreeRow> = emptyList(),

@@ -40,8 +40,10 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.document.ShownLine
 import com.vibeskoding.familiar.core.document.TextLines
 import com.vibeskoding.familiar.core.document.joinedText
+import com.vibeskoding.familiar.core.files.FileFamily
 import com.vibeskoding.familiar.core.files.FileFormat
 import com.vibeskoding.familiar.core.files.extensionOf
+import com.vibeskoding.familiar.core.files.visibleText
 import com.vibeskoding.familiar.core.format.formatBytes
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -71,6 +73,11 @@ internal fun ColumnScope.FileContent(state: FileState, onEvent: (FileEvent) -> U
         format == FileFormat.Empty -> Centred { FamiliarText(stringResource(R.string.files_empty_file)) }
 
         state.mode == ViewMode.Bytes -> HexView(state, onEvent, fill)
+
+        state.mode == ViewMode.Preview && format?.family == FileFamily.Image -> {
+            val name = visibleText(state.node?.name.orEmpty())
+            PictureContent(state.picture, onEvent, { actions.drawPicture(it.picture, name) }, fill)
+        }
 
         state.mode == ViewMode.Preview && state.canPreview -> {
             val text = remember(state.text) { state.text.lines.joinedText() }

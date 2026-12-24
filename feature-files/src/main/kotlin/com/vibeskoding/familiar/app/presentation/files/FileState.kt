@@ -1,5 +1,8 @@
 package com.vibeskoding.familiar.app.presentation.files
 
+import androidx.compose.runtime.Immutable
+import com.vibeskoding.familiar.core.document.Picture
+import com.vibeskoding.familiar.core.document.PictureProblem
 import com.vibeskoding.familiar.core.document.TextLines
 import com.vibeskoding.familiar.core.files.Confidence
 import com.vibeskoding.familiar.core.files.DetectedFile
@@ -28,7 +31,8 @@ internal val FileFormat.modes: List<ViewMode>
         FileFamily.Diagram,
         -> listOf(ViewMode.Source)
 
-        FileFamily.Image,
+        FileFamily.Image -> listOf(ViewMode.Preview, ViewMode.Bytes)
+
         FileFamily.Pdf,
         FileFamily.Archive,
         FileFamily.Audio,
@@ -55,6 +59,15 @@ data class ReadText(
     val complete: Boolean = false,
 )
 
+/** Where the screen stands with a picture. */
+sealed interface PictureView {
+    data object Loading : PictureView
+
+    data class Shown(val picture: Picture) : PictureView
+
+    data class Failed(val problem: PictureProblem) : PictureView
+}
+
 /** Where the screen stands with its file. */
 sealed interface FilePhase {
     data object Loading : FilePhase
@@ -74,6 +87,7 @@ sealed interface FilePhase {
 }
 
 /** Everything the file screen shows. [pages] are the bytes that the hex view has, by the number of their page. */
+@Immutable
 data class FileState(
     val phase: FilePhase = FilePhase.Loading,
     val node: FileNode? = null,
@@ -82,6 +96,7 @@ data class FileState(
     val mode: ViewMode = ViewMode.Source,
     val text: ReadText = ReadText(),
     val pages: Map<Long, ByteArray> = emptyMap(),
+    val picture: PictureView = PictureView.Loading,
     /** The line a link asked for; the source scrolls to it once. */
     val line: Int? = null,
     /** The connection is gone; what is shown may be old. */

@@ -78,6 +78,11 @@
     <string name="files_part_shown">Showing the first %1$s of %2$s</string>
     <string name="files_load_more">Load more</string>
     <string name="files_no_colours">No colours or preview above %1$s</string>
+    <string name="files_show_bytes">Show as hex</string>
+    <string name="files_picture_too_large">Too large to show. Pictures up to 50 megapixels and 100 MiB can be shown.</string>
+    <string name="files_picture_broken">Cannot decode this picture. The file is damaged or cut short.</string>
+    <string name="files_picture_unsupported">Not supported on this device</string>
+    <string name="files_picture_slow">Took too long. Decoding was stopped after 5 seconds.</string>
     <string name="files_link_title">Link</string>
     <string name="files_link_copy">Copy link</string>
 </resources>

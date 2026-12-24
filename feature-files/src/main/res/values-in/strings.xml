@@ -77,6 +77,11 @@
     <string name="files_part_shown">Menampilkan %1$s pertama dari %2$s</string>
     <string name="files_load_more">Muat lagi</string>
     <string name="files_no_colours">Tanpa warna atau pratinjau di atas %1$s</string>
+    <string name="files_show_bytes">Tampilkan sebagai hex</string>
+    <string name="files_picture_too_large">Terlalu besar untuk ditampilkan. Gambar hingga 50 megapiksel dan 100 MiB bisa ditampilkan.</string>
+    <string name="files_picture_broken">Gambar ini tidak bisa dibaca. File rusak atau terpotong.</string>
+    <string name="files_picture_unsupported">Tidak didukung di perangkat ini</string>
+    <string name="files_picture_slow">Terlalu lama. Pembacaan gambar dihentikan setelah 5 detik.</string>
     <string name="files_link_title">Tautan</string>
     <string name="files_link_copy">Salin tautan</string>
 </resources>

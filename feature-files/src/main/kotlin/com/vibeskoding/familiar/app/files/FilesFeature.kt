@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibeskoding.familiar.adapter.cli.files.CliPlaces
+import com.vibeskoding.familiar.app.adapter.files.IsolatedPictureDecoder
 import com.vibeskoding.familiar.app.adapter.files.JvmTextCodec
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Destination
@@ -47,6 +48,7 @@ internal class FilesFeature(
     private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : Feature {
     private val pending = PendingFeature(setOf(Destination.Changes::class))
+    private val pictures by lazy { IsolatedPictureDecoder(services.platform.context, compute) }
     private val projects by lazy { ProjectAccess(services.connections, services.sessions, CliPlaces()) }
 
     /** What the person agreed to open, by session, until the app ends. */
@@ -102,6 +104,7 @@ internal class FilesFeature(
                 open = { projects.open(session) },
                 activity = services.activity.newItems(session).map { },
                 codec = JvmTextCodec(),
+                pictures = pictures,
                 compute = compute,
                 consents = consentsOf(session),
             )
@@ -119,6 +122,7 @@ internal class FilesFeature(
                 val path = linkedPath(target.path, link)
                 if (path == null) address = link else navigator.open(Destination.FileView(session, path))
             },
+            drawPicture = { picture, label -> DrawPicture(picture, label) },
         )
         FileScreen(target.path.substringAfterLast('/'), state, model::onEvent, actions, modifier)
         address?.let { LinkSheet(it, copy) { address = null } }
