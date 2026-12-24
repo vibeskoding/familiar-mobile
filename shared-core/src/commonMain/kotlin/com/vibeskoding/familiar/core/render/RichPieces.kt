@@ -44,9 +44,3 @@ public fun plainText(block: MarkdownBlock): String = when (block) {
 private fun plainText(blocks: List<MarkdownBlock>): String = blocks.joinToString("\n", transform = ::plainText)
 
 private fun MarkdownBlock.Table.lines(): List<List<RichLine>> = listOf(header) + rows
-
-private val CELL_BREAKS = Regex("""[\t\r\n]+""")
-
-/** [table] as tab-separated values with every row; a tab or a line break inside a cell becomes a space. */
-public fun tabSeparated(table: MarkdownBlock.Table): String = table.lines()
-    .joinToString("\n") { row -> row.joinToString("\t") { it.text.replace(CELL_BREAKS, " ") } }
