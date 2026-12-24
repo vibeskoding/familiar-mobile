@@ -41,7 +41,13 @@ internal class FakeHost private constructor(private val name: String) : AutoClos
         val scenario = """{"schema":1,"name":"answer","description":"","permissionMode":"default",""" +
             """"steps":[{"op":"say","text":"$text"}]}"""
         docker(
-            "exec", "--interactive", name, "sh", "-c", "cat > $STUB/scenarios/answer.json", input = scenario,
+            "exec",
+            "--interactive",
+            name,
+            "sh",
+            "-c",
+            "cat > $STUB/scenarios/answer.json",
+            input = scenario,
         )
         sh("echo answer > ~/.fake-claude/scenario")
     }
