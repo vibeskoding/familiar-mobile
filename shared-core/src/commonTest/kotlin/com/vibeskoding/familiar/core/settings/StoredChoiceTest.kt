@@ -12,6 +12,7 @@ class StoredChoiceTest {
         Kind(ThemeChoice.entries, Settings.theme, ThemeChoice::of),
         Kind(DensityChoice.entries, Settings.density, DensityChoice::of),
         Kind(LockGrace.entries, Settings.lockGrace, LockGrace::of),
+        Kind(LineHeightChoice.entries, Settings.chatLineHeight, LineHeightChoice::of),
     )
 
     @Test

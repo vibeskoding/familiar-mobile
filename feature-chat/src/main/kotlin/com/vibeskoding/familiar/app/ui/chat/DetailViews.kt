@@ -64,6 +64,7 @@ internal fun DiffView(row: ChatRow.Diff) {
 private fun longLinesOf(isWrapped: Boolean): LongLines = if (isWrapped) LongLines.Wrap else LongLines.Scroll
 
 /** What a step holds stands under its name, not under its mark. */
+@Composable
 private fun detailIndent(): Dp = SpacingTokens.s6.toComposeDp()
 
 @Composable
