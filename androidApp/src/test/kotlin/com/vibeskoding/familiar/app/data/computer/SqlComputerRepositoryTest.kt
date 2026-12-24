@@ -106,6 +106,47 @@ class SqlComputerRepositoryTest {
     }
 
     @Test
+    fun aComputerChangesItsNameAndAddressAndKeepsItsKey() = runTest {
+        val repository = repository()
+        val other = repository.added("Laptop")
+        val saved = repository.added("Studio")
+        val key = hostKey("ssh-ed25519", 1)
+        repository.pin(saved.id, key)
+        val changed = Computer(saved.id, "\u00c4rger", SshAddress("10.0.0.7", 22, "me"))
+        assertEquals(Outcome.Success(Unit), repository.update(changed))
+        assertEquals(listOf(other, changed), repository.listed())
+        assertEquals(key, repository.pinnedKey(saved.id).getOrNull())
+        val sameNameInAnotherCase = changed.copy(label = "\u00e4RGER")
+        assertEquals(Outcome.Success(Unit), repository.update(sameNameInAnotherCase))
+        assertEquals("\u00e4RGER", repository.listed().last().label)
+    }
+
+    @Test
+    fun aChangeIsRefusedForANameInUseAndForARemovedComputer() = runTest {
+        val repository = repository()
+        val first = repository.added("\u00c4rger")
+        val second = repository.added("Studio")
+        assertEquals(AddComputerError.LabelTaken, repository.update(second.copy(label = "\u00e4rger")).errorOrNull())
+        repository.remove(second.id)
+        assertIs<AddComputerError.Storage>(repository.update(second).errorOrNull())
+        assertEquals(listOf(first), repository.listed())
+    }
+
+    @Test
+    fun aPinnedKeyIsReplacedOnlyWhenItIsStillTheOneThePersonSaw() = runTest {
+        val repository = repository()
+        val (one, two) = listOf("One", "Two").map { repository.added(it).id }
+        val (old, new, third) = listOf<Byte>(1, 2, 3).map { hostKey("ssh-ed25519", it) }
+        assertIs<Outcome.Failure<*>>(repository.replacePin(one, old, new), "nothing is pinned")
+        assertEquals(null, repository.pinnedKey(one).getOrNull())
+        listOf(one, two).forEach { repository.pin(it, old) }
+        assertEquals(Outcome.Success(Unit), repository.replacePin(one, old, new))
+        assertEquals(listOf(new, old), listOf(one, two).map { repository.pinnedKey(it).getOrNull() })
+        assertIs<Outcome.Failure<*>>(repository.replacePin(one, old, third), "a stale screen")
+        assertEquals(new, repository.pinnedKey(one).getOrNull())
+    }
+
+    @Test
     fun aRemovedComputerLosesItsPinnedKey() = runTest {
         val repository = repository()
         val id = repository.added("a").id
