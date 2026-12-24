@@ -1,12 +1,20 @@
 package com.vibeskoding.familiar.app.feature
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.vibeskoding.familiar.core.session.SessionRef
 
 /** A feature module as the shell sees it: the destinations it owns and how to draw them. */
 interface Feature {
     fun owns(destination: Destination): Boolean
+
+    /**
+     * Whether [destination] is drawn with a `DockedColumn`. On a phone that stands half folded on a table such a place
+     * gets both halves; every other place stays above the fold (US-130.2).
+     */
+    fun hasDock(destination: Destination): Boolean = false
 
     /** Draws [destination], one that this feature [owns]. It fills the pane the shell gives it. */
     @Composable
@@ -23,6 +31,13 @@ fun interface SessionSlot {
 fun interface AppSlot {
     @Composable
     fun Content(navigator: Navigator, modifier: Modifier)
+}
+
+/** Every one of [slots] that has something to say, one under the other, the first on top. */
+fun stacked(vararg slots: AppSlot): AppSlot = AppSlot { navigator, modifier ->
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        slots.forEach { it.Content(navigator, Modifier) }
+    }
 }
 
 /** Draws a block of a reply from its source text. */

@@ -3,8 +3,10 @@ package com.vibeskoding.familiar.app.adapter.ssh
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.files.FileError
+import com.vibeskoding.familiar.host.files.OpenedFile
 import com.vibeskoding.familiar.host.files.RemoteFiles
 import com.vibeskoding.familiar.host.files.RemoteKind
 import com.vibeskoding.familiar.host.files.Saved
@@ -166,5 +168,60 @@ class SshjFilesTest {
     fun aClosedLinkIsNotAMissingFile() = onLink(home) { _, link ->
         link.close()
         assertEquals(FileError.Host(HostError.NotConnected), link.files.stat("$home").errorOrNull())
+    }
+
+    @Test
+    fun anOpenFileStaysTheSameFileWhereverItsPathLeadsLater() = files { remote ->
+        val project = home.toRealPath()
+        val file = put("a.txt", "of the project")
+        val secret = put("secret", "of the computer")
+        val read = remote.withFile("$home/a.txt") { opened ->
+            assertEquals("$project/a.txt", opened.realPath)
+            Files.delete(file)
+            Files.createSymbolicLink(file, secret)
+            assertEquals(14L, opened.stat().getOrNull()?.size)
+            val first = assertNotNull(opened.read(0, 7).getOrNull())
+            opened.read(7, 100).map { (first + it).decodeToString() }
+        }
+        assertEquals(Outcome.Success("of the project"), read)
+    }
+
+    @Test
+    fun aFileOpenedThroughALinkIsNamedByWhatItIs() = files { remote ->
+        val secret = put("secret", "x").toRealPath()
+        Files.createSymbolicLink(home.resolve("innocent.txt"), secret)
+        val named = remote.withFile("$home/innocent.txt") { Outcome.Success(it.realPath) }
+        assertEquals(Outcome.Success("$secret"), named)
+    }
+
+    @Test
+    fun onlyAPlainFileIsOpened() = files { remote ->
+        Files.createDirectory(home.resolve("folder"))
+        val nothing: suspend (OpenedFile) -> Outcome<Unit, FileError> = { error("must not be opened") }
+        assertEquals(FileError.NotAllowed, remote.withFile("$home/folder", nothing).errorOrNull())
+        assertEquals(FileError.NotFound, remote.withFile("$home/none", nothing).errorOrNull())
+    }
+
+    @Test
+    fun aFailureWhileAFileIsOpenIsPassedOnAndManyOpensLeaveNoHandle() = files { remote ->
+        put("a.txt", "x")
+        // OpenSSH gives out at most 1,024 files or handles at a time, so a leak ends in a refusal.
+        repeat(1_100) {
+            val refused = remote.withFile("$home/a.txt") { Outcome.Failure(FileError.Changed) }
+            assertEquals(Outcome.Failure(FileError.Changed), refused)
+        }
+    }
+
+    @Test
+    fun deletingTakesTheLinkAndNeverWhatItLeadsToOrAFolder() = files { remote ->
+        val kept = put("kept", "x")
+        put("backup", "old")
+        Files.createSymbolicLink(home.resolve("link"), kept)
+        Files.createDirectory(home.resolve("folder"))
+        assertEquals(DONE, remote.delete("$home/backup"))
+        assertEquals(DONE, remote.delete("$home/link"))
+        assertNotNull(remote.delete("$home/folder").errorOrNull())
+        assertEquals(FileError.NotFound, remote.delete("$home/none").errorOrNull())
+        assertOnly("kept", "folder")
     }
 }

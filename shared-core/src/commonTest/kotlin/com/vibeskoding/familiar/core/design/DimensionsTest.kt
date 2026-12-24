@@ -11,11 +11,17 @@ class DimensionsTest {
         "$name in dp",
     )
 
+    /** The table holds the values of the compact density. */
+    private fun assertDp(expected: Int, actual: DensityDp, name: String) = assertDp(expected, actual.compact, name)
+
     @Test
     fun shapeBoxesAreEightAndListRowsAreSquare() {
         assertDp(8, ShapeTokens.box, "box")
         assertDp(6, ShapeTokens.switchThumb, "switch thumb")
         assertDp(0, ShapeTokens.listRow, "list row")
+        assertDp(1, ShapeTokens.line, "line")
+        assertDp(4, ShapeTokens.dash, "dash")
+        assertDp(2, ShapeTokens.focusEdge, "focus edge")
         assertDp(8, ShapeTokens.circleMaxSize, "circle max size")
     }
 
@@ -50,7 +56,7 @@ class DimensionsTest {
         assertDp(48, ControlTokens.hitTouch, "touch hit")
         assertDp(40, ControlTokens.hitFinePointer, "fine pointer hit")
         assertDp(28, ControlTokens.chip, "chip")
-        assertDp(36, ControlTokens.textInput, "text input")
+        assertDp(48, ControlTokens.textField, "text field")
         assertDp(48, ControlTokens.composerMinHeight, "composer")
         assertDp(36, ControlTokens.composerFooter, "composer footer")
     }
@@ -74,6 +80,7 @@ class DimensionsTest {
         assertDp(320, PaneTokens.sidebar, "sidebar")
         assertDp(64, PaneTokens.rail, "rail")
         assertDp(360, PaneTokens.drawerMax, "drawer")
+        assertDp(24, PaneTokens.drawerEdge, "drawer edge")
         assertDp(560, PaneTokens.supportMinTerminal, "terminal pane")
         assertDp(320, PaneTokens.supportMinFiles, "files pane")
         assertDp(400, PaneTokens.chatMinBesidePane, "chat beside pane")
@@ -91,7 +98,7 @@ class DimensionsTest {
             SpacingTokens.s7,
             SpacingTokens.s8,
         )
-        assertEquals(listOf(4, 8, 12, 16, 20, 24, 32, 48), grid.map { it.value.toInt() })
+        assertEquals(listOf(4, 8, 12, 16, 20, 24, 32, 48), grid.map { it.compact.value.toInt() })
         assertDp(12, SpacingTokens.padding, "padding")
         assertDp(8, SpacingTokens.gapBlock, "block gap")
         assertDp(12, SpacingTokens.gapSection, "section gap")
@@ -99,20 +106,8 @@ class DimensionsTest {
     }
 
     @Test
-    fun textSizesMatchThePrototype() {
-        val sizes = listOf(
-            TypeTokens.extraSmall, TypeTokens.small, TypeTokens.medium, TypeTokens.large, TypeTokens.extraLarge,
-            TypeTokens.doubleExtraLarge, TypeTokens.title, TypeTokens.section, TypeTokens.row, TypeTokens.meta,
-            TypeTokens.chat,
-        )
-        assertEquals(listOf(11f, 12.5f, 14f, 16f, 20f, 24f, 20f, 11f, 14.5f, 12.5f, 15f), sizes.map { it.value })
-        assertEquals(1.35f, TypeTokens.LEADING)
-        assertEquals(1.5f, TypeTokens.ASSISTANT_LEADING)
-        assertEquals(1.5f, TypeTokens.LARGE_TEXT_SCALE_CAP)
-    }
-
-    @Test
     fun motionDurationsAreZeroUnderReducedMotion() {
+        assertEquals(500L, PointerTokens.tooltipDelay.value)
         assertEquals(100L, MotionTokens.fast.value)
         assertEquals(200L, MotionTokens.medium.value)
         assertEquals(320L, MotionTokens.slow.value)

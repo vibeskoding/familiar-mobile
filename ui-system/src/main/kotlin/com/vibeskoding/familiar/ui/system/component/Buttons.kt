@@ -1,8 +1,10 @@
 package com.vibeskoding.familiar.ui.system.component
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +49,7 @@ internal const val DISABLED_ALPHA = 0.5f
 internal val boxShape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
 
 /** A box has a hairline edge, and a thick one while it has the focus. */
-internal fun edgeWidth(focused: Boolean): Dp = if (focused) SpacingTokens.s1.toComposeDp() / 2 else Dp.Hairline
+internal fun edgeWidth(focused: Boolean): Dp = if (focused) ShapeTokens.focusEdge.toComposeDp() else Dp.Hairline
 
 /** How much a button stands out. */
 enum class ButtonWeight {
@@ -95,10 +97,11 @@ fun FamiliarButton(
             modifier = Modifier
                 .clip(boxShape)
                 .background(fill)
+                .indication(interaction, LocalIndication.current)
                 .border(edgeWidth(focused), edge, boxShape)
                 .defaultMinSize(minHeight = ControlTokens.buttonVisual.toComposeDp())
-                .padding(SpacingTokens.s3.toComposeDp(), SpacingTokens.s1.toComposeDp()),
-            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+                .padding(SpacingTokens.buttonPad.toComposeDp(), SpacingTokens.tight.toComposeDp()),
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.inline.toComposeDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon?.let { FamiliarIconImage(it, label = null, colour = content) }
@@ -160,8 +163,15 @@ private fun IconFace(
             .act(interaction),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(ControlTokens.iconButtonVisual.toComposeDp()).background(face.fill, boxShape))
+        Box(
+            Modifier
+                .size(ControlTokens.iconButtonVisual.toComposeDp())
+                .clip(boxShape)
+                .background(face.fill)
+                .indication(interaction, LocalIndication.current),
+        )
         FamiliarIconImage(icon, label, colour = face.icon, size = IconTokens.bar)
+        Tooltip(label, interaction)
     }
 }
 

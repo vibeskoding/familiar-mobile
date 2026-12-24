@@ -48,7 +48,7 @@ fun LabelledField(
         focused -> palette.accent.focus
         else -> palette.surface.border
     }
-    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.s1.toComposeDp())) {
+    Column(modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.tight.toComposeDp())) {
         FamiliarText(texts.label, role = TextRole.Meta, colour = palette.surface.foregroundMuted)
         BasicTextField(
             state = state,
@@ -67,8 +67,8 @@ fun LabelledField(
                     modifier = Modifier
                         .background(palette.surface.surface.toColor(), boxShape)
                         .border(edgeWidth(focused), edge.toColor(), boxShape)
-                        .defaultMinSize(minHeight = ControlTokens.hitTouch.toComposeDp())
-                        .padding(horizontal = SpacingTokens.s3.toComposeDp()),
+                        .defaultMinSize(minHeight = ControlTokens.textField.toComposeDp())
+                        .padding(horizontal = SpacingTokens.edge.toComposeDp()),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     if (state.text.isEmpty()) {
@@ -78,6 +78,6 @@ fun LabelledField(
                 }
             },
         )
-        texts.problem?.let { FamiliarText(it, role = TextRole.Meta, colour = palette.accent.danger) }
+        texts.problem?.let { ErrorLine(it) }
     }
 }

@@ -61,7 +61,7 @@ fun ContentSheet(title: String, onDismiss: () -> Unit, content: @Composable Colu
     OverlayPanel(title, onDismiss) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = BarTokens.sheetHead.toComposeDp())
-                .padding(start = SpacingTokens.padding.toComposeDp()),
+                .padding(start = SpacingTokens.edge.toComposeDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FamiliarText(title, Modifier.weight(1f).semantics { heading() }, TextRole.Row, maxLines = 2)
@@ -81,7 +81,8 @@ internal fun OverlayPanel(title: String, onDismiss: () -> Unit, content: @Compos
     val corner = ShapeTokens.box.toComposeDp()
     val shape = if (isCompact) RoundedCornerShape(topStart = corner, topEnd = corner) else boxShape
     val cap = if (isCompact) CapTokens.bottomSheet else CapTokens.dialog
-    val height = minOf(window.height * OverlayTokens.SHEET_HEIGHT_SHARE, area.down.size - SpacingTokens.s4)
+    val margin = SpacingTokens.edgeWide.at(FamiliarTheme.density)
+    val height = minOf(window.height * OverlayTokens.SHEET_HEIGHT_SHARE, area.down.size - margin)
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize()) {
             Scrim(onDismiss)

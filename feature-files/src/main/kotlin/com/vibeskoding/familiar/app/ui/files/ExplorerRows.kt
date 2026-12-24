@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import com.vibeskoding.familiar.app.files.R
 import com.vibeskoding.familiar.core.design.Argb
+import com.vibeskoding.familiar.core.design.DensityDp
 import com.vibeskoding.familiar.core.design.Dp
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.RowTokens
@@ -62,7 +63,7 @@ import com.vibeskoding.familiar.ui.system.theme.toTextUnit
 private val INDENT: Dp = Dp.of(12)
 private val CHANGE_DOT: Dp = Dp.of(6)
 
-private fun indentOf(level: Int): Dp = Dp(SpacingTokens.s2.value + INDENT.value * level)
+private fun indentOf(level: Int): DensityDp = SpacingTokens.s2 + INDENT * level.toFloat()
 
 /** The colour of a name: its own git state, else the most urgent one inside a folder. */
 @Composable
@@ -152,7 +153,7 @@ private fun NodeMark(row: TreeRow.Node) {
 /** What a folder shows instead of entries, or after the first page of them. */
 @Composable
 internal fun NoteRow(row: TreeRow.Note, onShowMore: () -> Unit, modifier: Modifier = Modifier) {
-    val place = modifier.padding(start = Dp(indentOf(row.level).value + IconTokens.row.value).toComposeDp())
+    val place = modifier.padding(start = (indentOf(row.level) + IconTokens.row).toComposeDp())
     when (val note = row.note) {
         FolderNote.Loading -> NoteText(stringResource(R.string.files_loading), place)
         FolderNote.Empty -> NoteText(stringResource(R.string.files_empty_folder), place)

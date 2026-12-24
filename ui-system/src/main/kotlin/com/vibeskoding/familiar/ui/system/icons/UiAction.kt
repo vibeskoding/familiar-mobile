@@ -57,6 +57,7 @@ enum class UiAction {
     ThemeLight,
     ThemeDark,
     ThemeSystem,
+    Density,
     Notifications,
     Keyboard,
     Shortcuts,

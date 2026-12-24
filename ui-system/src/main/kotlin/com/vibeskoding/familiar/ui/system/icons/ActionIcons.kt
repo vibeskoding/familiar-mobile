@@ -55,6 +55,7 @@ object ActionIcons {
         UiAction.Theme, UiAction.ThemeDark -> FamiliarIcon.Contrast
         UiAction.ThemeLight -> FamiliarIcon.Lightbulb
         UiAction.ThemeSystem -> FamiliarIcon.Mobile
+        UiAction.Density -> FamiliarIcon.DensityMedium
         UiAction.Notifications -> FamiliarIcon.Notifications
         UiAction.Keyboard -> FamiliarIcon.Keyboard
         UiAction.Shortcuts -> FamiliarIcon.KeyboardTab

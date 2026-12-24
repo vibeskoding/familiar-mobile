@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 class FamiliarApplication :
     Application(),
     AppServicesOwner {
-    private val platform by lazy { AndroidPlatform(this) }
+    internal val platform by lazy { AndroidPlatform(this) }
     internal val graph: AppGraph by lazy { AppGraph(platform) }
 
     override val services: AppServices get() = graph
@@ -23,6 +23,8 @@ class FamiliarApplication :
         installGuards()
         ComputersWiring.prepareProcess()
         graph.startQueue()
+        platform.scope.launch { followThemeChoice(this@FamiliarApplication, platform.settings) }
+        platform.scope.launch { graph.startDrafts() }
         platform.scope.launch { platform.records.purgeExpired() }
     }
 

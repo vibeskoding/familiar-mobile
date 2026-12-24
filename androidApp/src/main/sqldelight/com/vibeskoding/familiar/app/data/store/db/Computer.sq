@@ -61,6 +61,11 @@ pinHostKey:
 INSERT INTO host_key (computer_id, key_type, public_key, pinned_at_ms)
 VALUES (:computerId, :keyType, :publicKey, :pinnedAtMs);
 
+-- Only after the person confirmed the new key twice (US-006.5).
+replaceHostKey:
+UPDATE host_key SET key_type = :keyType, public_key = :publicKey, pinned_at_ms = :pinnedAtMs
+WHERE computer_id = :computerId;
+
 -- bounded: primary key lookup
 pinnedHostKey:
 SELECT computer_id, key_type, public_key, pinned_at_ms FROM host_key WHERE computer_id = :computerId;

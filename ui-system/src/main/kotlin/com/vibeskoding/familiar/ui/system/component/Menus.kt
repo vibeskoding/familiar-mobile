@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.ui.system.component
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,7 +71,7 @@ fun FamiliarMenu(entries: List<MenuEntry>, onDismiss: () -> Unit) {
                 .width(IntrinsicSize.Max)
                 .heightIn(max = currentWindowShape().overlayArea.down.size.toComposeDp())
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = SpacingTokens.s1.toComposeDp()),
+                .padding(vertical = SpacingTokens.tight.toComposeDp()),
         ) {
             entries.forEachIndexed { index, entry ->
                 val place = if (index == 0) Modifier.focusRequester(first) else Modifier
@@ -100,7 +101,7 @@ fun MoreActions(entries: List<MenuEntry>, modifier: Modifier = Modifier) {
 
 /** The place of a menu, in the half of a folded window that its anchor is in. */
 @Composable
-private fun besideAnchor(): BesideAnchor {
+internal fun besideAnchor(): BesideAnchor {
     val fold = LocalFold.current ?: return BesideAnchor(hinge = null)
     return with(LocalDensity.current) {
         val start = fold.hinge.start.toComposeDp().roundToPx()
@@ -126,12 +127,12 @@ private fun MenuRow(entry: MenuEntry, onDismiss: () -> Unit, modifier: Modifier)
         modifier = modifier
             .fillMaxWidth()
             .border(edgeWidth(focused), if (focused) palette.accent.focus.toColor() else Color.Transparent)
-            .clickable(interaction, indication = null, enabled = entry.enabled, role = role, onClick = run)
+            .clickable(interaction, LocalIndication.current, enabled = entry.enabled, role = role, onClick = run)
             .semantics { if (entry.choice != EntryChoice.None) selected = entry.choice == EntryChoice.On }
             .alpha(if (entry.enabled) 1f else DISABLED_ALPHA)
             .defaultMinSize(minHeight = RowTokens.menuTouch.toComposeDp())
-            .padding(horizontal = SpacingTokens.padding.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+            .padding(horizontal = SpacingTokens.edge.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.rowIcon.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FamiliarIconImage(ActionIcons.of(entry.action), label = null, colour = colour)

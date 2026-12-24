@@ -9,19 +9,14 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
-import com.vibeskoding.familiar.core.design.TypeTokens
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
-import com.vibeskoding.familiar.ui.system.theme.toTextUnit
 
 @Composable
-internal fun bodyStyle(): TextStyle {
-    val size = TypeTokens.chat.toTextUnit()
-    val colour = FamiliarTheme.palette.surface.foreground.toColor()
-    return TextStyle(colour, size, lineHeight = size * TypeTokens.ASSISTANT_LEADING)
-}
+internal fun bodyStyle(): TextStyle =
+    TextRole.Chat.style.copy(color = FamiliarTheme.palette.surface.foreground.toColor())
 
 /**
  * Code beside prose: its small letters are 0.85 to 0.90 as high as those of the prose, and its lines at most 0.80 as
@@ -31,15 +26,10 @@ internal const val CODE_SCALE: Float = 0.87f
 
 /** Code always reads from left to right: a name in another script must not move the words around it. */
 @Composable
-internal fun codeStyle(): TextStyle {
-    val size = TypeTokens.chat.toTextUnit() * CODE_SCALE
-    return TextRole.Code.style.copy(
-        color = FamiliarTheme.palette.surface.foreground.toColor(),
-        fontSize = size,
-        lineHeight = size * TypeTokens.LEADING,
-        textDirection = TextDirection.Ltr,
-    )
-}
+internal fun codeStyle(): TextStyle = TextRole.ChatCode.style.copy(
+    color = FamiliarTheme.palette.surface.foreground.toColor(),
+    textDirection = TextDirection.Ltr,
+)
 
 /** [raw] with every hidden character as an escape in its own colour, so it is not taken for text of the source. */
 @Composable
