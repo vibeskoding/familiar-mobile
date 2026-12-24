@@ -13,12 +13,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -28,7 +31,6 @@ import com.vibeskoding.familiar.app.approvals.R
 import com.vibeskoding.familiar.app.presentation.approvals.InputPiece
 import com.vibeskoding.familiar.app.presentation.approvals.PieceKind
 import com.vibeskoding.familiar.core.design.Argb
-import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
@@ -46,10 +48,15 @@ private const val MANY_ROWS = 12
 
 /**
  * The complete input in a box that scrolls. [onReadToEnd] is called once, when its last piece was on the screen or was
- * read out: only then may the card allow anything (US-034.2). Until the list has been measured nothing counts as read.
+ * read out: only then may the card allow anything (US-034.2). Until the list has been measured nothing counts as read,
+ * and other [pieces] start at their first line again.
  */
 @Composable
-internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modifier: Modifier = Modifier) =
+    key(pieces) { Reader(pieces, onReadToEnd, modifier) }
+
+@Composable
+private fun Reader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modifier: Modifier) {
     val list = rememberLazyListState()
     var tall by rememberSaveable { mutableStateOf(false) }
     val rows = if (tall) MANY_ROWS else FEW_ROWS
@@ -58,14 +65,12 @@ internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modi
     val label = stringResource(R.string.approvals_input)
     val whole = stringResource(R.string.approvals_read_all)
     var announced by remember { mutableStateOf(false) }
-    LaunchedEffect(pieces) {
-        snapshotFlow { list.showsTheEnd() }.filter { it }.first()
-        onReadToEnd()
-    }
+    ReadToEnd(list, pieces, onReadToEnd)
+    HiddenCount(pieces)
     LazyColumn(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(max = RowTokens.oneLine.toComposeDp() * rows)
+            .heightIn(max = readingBoxHeight(rows))
             .background(code.background.toColor(), shape)
             .border(SpacingTokens.s1.toComposeDp() / BORDER_SHARE, code.border.toColor(), shape)
             .semantics {
@@ -91,6 +96,16 @@ internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modi
     }
 }
 
+/** Calls [onEnd] once when the last item of [list] was on the screen. Before [list] is measured nothing counts. */
+@Composable
+internal fun ReadToEnd(list: LazyListState, content: Any, onEnd: () -> Unit) {
+    val reached by rememberUpdatedState(onEnd)
+    LaunchedEffect(list, content) {
+        snapshotFlow { list.showsTheEnd() }.filter { it }.first()
+        reached()
+    }
+}
+
 /** True when the last item is measured and lies inside the box down to its end. */
 private fun LazyListState.showsTheEnd(): Boolean {
     val last = layoutInfo.visibleItemsInfo.lastOrNull()
@@ -103,13 +118,35 @@ private fun Piece(piece: InputPiece) {
     val palette = FamiliarTheme.palette
     when (piece.kind) {
         PieceKind.FieldName -> Name(stringResource(R.string.approvals_field, piece.text))
+
         PieceKind.DescriptionName -> Name(stringResource(R.string.approvals_field_description, piece.text))
+
         PieceKind.BeforeName -> Name(stringResource(R.string.approvals_edit_before))
+
         PieceKind.AfterName -> Name(stringResource(R.string.approvals_edit_after))
+
         PieceKind.Text -> Code(piece.text, palette.code.background)
+
         PieceKind.Removed -> Code(piece.text, palette.code.diffRemove)
+
         PieceKind.Added -> Code(piece.text, palette.code.diffAdd)
+
+        PieceKind.PlanHeadingLarge,
+        PieceKind.PlanHeadingMedium,
+        PieceKind.PlanHeadingSmall,
+        PieceKind.PlanProse,
+        PieceKind.PlanTable,
+        -> PlanLines(piece.text, piece.kind)
+
+        PieceKind.PlanCode -> PlanCode(piece.text, piece.copy)
     }
+}
+
+/** How many characters of the input are shown as codes, so that nobody takes them for text of the source. */
+@Composable
+private fun HiddenCount(pieces: List<InputPiece>) {
+    val hidden = remember(pieces) { pieces.sumOf { it.hidden } }
+    if (hidden > 0) Muted(pluralStringResource(R.plurals.approvals_hidden, hidden, hidden))
 }
 
 @Composable

@@ -48,7 +48,24 @@
     <string name="approvals_state_answered">Answered by you</string>
     <string name="approvals_state_computer">Answered on the computer</string>
     <string name="approvals_state_elsewhere">Answered on another device</string>
-    <string name="approvals_state_expired">Expired. Answer in Terminal.</string>
+    <string name="approvals_state_expired">Closed before an answer was confirmed. If the session still asks, answer it in the Terminal.</string>
+    <plurals name="approvals_expired_no_answer">
+        <item quantity="one">No answer within %1$d minute. If the session still asks, answer it in the Terminal.</item>
+        <item quantity="other">No answer within %1$d minutes. If the session still asks, answer it in the Terminal.</item>
+    </plurals>
+    <string name="approvals_expired_turn">The turn stopped before an answer.</string>
+    <string name="approvals_expired_refused">The request changed or closed, so your answer was not sent.</string>
+    <string name="approvals_outcome_expired">Expired</string>
+    <string name="approvals_outcome_line">%1$s · %2$s</string>
+
+    <!-- The Approvals popup of a session -->
+    <string name="approvals_popup_title">Approvals</string>
+    <string name="approvals_popup_button_count">Approvals · %1$d</string>
+    <string name="approvals_popup_waiting">A request waits for your answer.</string>
+    <string name="approvals_popup_bypass">Bypass mode: rarely asks</string>
+    <string name="approvals_popup_bypass_detail">The agent rarely asks in this mode, but a request can still appear here.</string>
+    <string name="approvals_popup_details">Show details</string>
+    <string name="approvals_popup_question">Question</string>
     <string name="approvals_gone_title">This request no longer exists</string>
     <string name="approvals_gone_body">It may have been answered on your computer.</string>
     <string name="approvals_open_terminal">Open Terminal</string>
@@ -56,14 +73,14 @@
 
     <!-- Problems -->
     <string name="approvals_error_cancelled">Not confirmed. Nothing was sent.</string>
-    <string name="approvals_error_not_set_up">Set up a fingerprint, a face or a screen lock on this phone first. Nothing was sent.</string>
-    <string name="approvals_error_locked_out">Too many attempts. Unlock the phone with its screen lock, then try again. Nothing was sent.</string>
-    <string name="approvals_error_key">The approval key of this phone is no longer valid. Set up the cards of this computer again. Deny still works.</string>
-    <string name="approvals_error_cards_off">Familiar files on this computer changed. Nothing was sent. Answer in Terminal and set up the cards again.</string>
-    <string name="approvals_error_host">Not sent: the computer did not answer. Try again.</string>
-    <string name="approvals_error_too_long">Not sent: the answer is too long for the computer. Shorten it.</string>
+    <string name="approvals_error_not_set_up">Not sent: this phone has no screen lock.</string>
+    <string name="approvals_error_locked_out">Too many attempts. Unlock the phone again.</string>
+    <string name="approvals_error_key">The approval key is no longer valid.</string>
+    <string name="approvals_error_cards_off">Not sent: Familiar files changed there.</string>
+    <string name="approvals_error_host">Not sent: the computer did not answer.</string>
+    <string name="approvals_error_too_long">Not sent: make the answer shorter.</string>
     <string name="approvals_error_not_open">This request is already answered.</string>
-    <string name="approvals_error_misfit">Not sent: the answer does not fit this request.</string>
+    <string name="approvals_error_misfit">Not sent: it does not fit this request.</string>
 
     <!-- System prompt -->
     <string name="approvals_prompt_title">Confirm that it is you</string>
@@ -95,4 +112,105 @@
     <string name="approvals_auth_none">no check</string>
     <string name="approvals_history_line">%1$s · %2$s · %3$s</string>
     <string name="approvals_history_hash">Input %1$s · %2$s</string>
+
+    <!-- Setting up the cards of a computer -->
+    <string name="approvals_setup_title">Approval cards</string>
+    <string name="approvals_setup_notice">Approval cards are not set up.</string>
+    <string name="approvals_setup_open">Open</string>
+    <string name="approvals_setup_reading">Reading this computer…</string>
+    <string name="approvals_setup_installing">Installing…</string>
+    <string name="approvals_setup_removing">Removing…</string>
+    <string name="approvals_setup_not_checked">Not checked yet</string>
+    <string name="approvals_setup_not_checked_body">Familiar could not read this computer yet.</string>
+    <string name="approvals_setup_not_installed">Not set up</string>
+    <string name="approvals_setup_declined">Cards off: answer in Terminal</string>
+    <string name="approvals_setup_not_installed_body">With approval cards you answer the requests and questions of this computer on this phone. First you see exactly what changes on the computer.</string>
+    <string name="approvals_setup_on">Cards are on</string>
+    <string name="approvals_setup_on_body">Requests and questions of this computer appear on this phone while it is connected.</string>
+    <string name="approvals_setup_outdated">Update available</string>
+    <string name="approvals_setup_outdated_body">The cards still work. This version of the app has newer files for the computer.</string>
+    <string name="approvals_setup_app_too_old">Update the app</string>
+    <string name="approvals_setup_app_too_old_body">The files on this computer are from a newer version of Familiar. Cards are off on this phone until you update the app.</string>
+    <string name="approvals_setup_changed">Familiar files on this computer changed</string>
+    <string name="approvals_setup_changed_body">They are not the files that this phone installed. No card appears and no answer is sent until you install them again.</string>
+    <string name="approvals_setup_new_phone">New phone paired</string>
+    <string name="approvals_setup_new_phone_body">Another phone may now answer the requests of this computer. Compare the fingerprint with the one on that phone. Cards are off here until you decide.</string>
+    <string name="approvals_setup_unknown_phone">Unknown entry</string>
+    <string name="approvals_setup_mine">It is mine</string>
+    <string name="approvals_setup_not_mine">Install again without it</string>
+    <string name="approvals_setup_start">Set up cards</string>
+    <string name="approvals_setup_update">See the update</string>
+    <string name="approvals_setup_reinstall">Install again</string>
+    <string name="approvals_setup_remove">Remove cards</string>
+    <string name="approvals_setup_install">Install</string>
+    <string name="approvals_setup_not_now">Not now</string>
+    <string name="approvals_setup_restart_sessions">Sessions that already run may need a restart before they show cards.</string>
+    <string name="approvals_consent_title">Set up approval cards</string>
+    <string name="approvals_consent_cards">Shows the approval requests and questions of this computer as cards on this phone. You confirm every approval with your fingerprint, face or screen lock.</string>
+    <string name="approvals_consent_scope">It applies to every session of your user on this computer, also in a terminal and in Visual Studio Code.</string>
+    <string name="approvals_consent_rules">The rules listed under permissions.deny keep the agent from changing these files. No other rule is added, except one that you pick yourself with “Always allow”.</string>
+    <string name="approvals_consent_settings_title">Changes in the settings file</string>
+    <string name="approvals_consent_settings">Only the lines of Familiar are listed. Everything else in the file stays as it is, and this phone does not store it.</string>
+    <string name="approvals_consent_added">+ %1$s</string>
+    <string name="approvals_consent_removed">− %1$s</string>
+    <string name="approvals_consent_same">= %1$s</string>
+    <string name="approvals_consent_backup">If the settings file exists, the computer first saves a copy of it in %1$s.</string>
+    <string name="approvals_consent_files_title">New files on the computer</string>
+    <string name="approvals_consent_phones_title">Other phones that may answer</string>
+    <string name="approvals_consent_phones">Check only the phones that are yours. Every other entry is removed.</string>
+    <string name="approvals_consent_remove_title">Removing it later</string>
+    <string name="approvals_consent_remove">Open this page again and choose “Remove cards”. The lines and files listed here are removed; the saved copies of the settings file stay on the computer.</string>
+    <string name="approvals_file_hook">The program that asks this phone:</string>
+    <string name="approvals_file_current">The link to the version in use:</string>
+    <string name="approvals_file_phones">The public keys of the phones that may answer:</string>
+    <string name="approvals_file_computer">A random id for this computer, and the version:</string>
+    <string name="approvals_file_requests">Requests, only while they wait:</string>
+    <string name="approvals_file_events">A log of events without their content, kept for 30 days:</string>
+    <string name="approvals_removal_title">Remove approval cards?</string>
+    <string name="approvals_removal_body">The computer goes back to asking on its own screen. The lines and files of Familiar are removed, and every other change of the settings file stays. A request that waits now is left to the computer.</string>
+    <string name="approvals_removal_backup_title">Or put the old settings file back</string>
+    <string name="approvals_removal_settings">%1$s was last changed %2$s.</string>
+    <string name="approvals_removal_copy">The copy %1$s was saved %2$s, before the cards were set up.</string>
+    <string name="approvals_removal_backup_body">Changes that were made in the settings file after that are lost. The computer copies the file itself; this phone never reads the copy.</string>
+    <string name="approvals_removal_restore">Remove cards and put the copy back</string>
+    <string name="approvals_setup_error_settings">The settings file of this computer is not valid JSON or has an unexpected structure. Nothing was changed. Correct it on the computer, then try again; until then, answer in Terminal.</string>
+    <string name="approvals_setup_error_disabled">Hooks are turned off on this computer, so cards cannot work. Nothing was changed. Answer in Terminal.</string>
+    <string name="approvals_setup_error_settings_changed">The settings file changed between reading and writing, so it was left as it is.</string>
+    <string name="approvals_setup_error_two_folders">This connection and a terminal use two different settings folders: %1$s and %2$s. Nothing was changed. Set CLAUDE_CONFIG_DIR to the same folder for both, then try again.</string>
+    <string name="approvals_setup_error_tool">The computer lacks %1$s, or its version is too old. Nothing was changed.</string>
+    <string name="approvals_setup_error_folder">This folder is a link, belongs to somebody else or cannot be made private: %1$s. The settings file was not changed.</string>
+    <string name="approvals_setup_error_key">This phone could not create its approval keys. Set up a fingerprint, a face or a screen lock first. Nothing was changed.</string>
+    <string name="approvals_setup_error_host">The computer did not answer, or a step did not work there. Check the connection and try again.</string>
+    <plurals name="approvals_consent_wait">
+        <item quantity="one">Without this phone, your computer asks as usual. With it, a request waits at most %1$d minute for you, and the computer still shows its own question.</item>
+        <item quantity="other">Without this phone, your computer asks as usual. With it, a request waits at most %1$d minutes for you, and the computer still shows its own question.</item>
+    </plurals>
+    <string name="approvals_setup_installed">Installed. Restart running sessions.</string>
+    <string name="approvals_setup_notice_changed">Cards off: Familiar files changed.</string>
+    <string name="approvals_setup_notice_phone">Cards off: a new phone was paired.</string>
+    <string name="approvals_setup_notice_outdated">The cards have an update.</string>
+    <string name="approvals_setup_notice_app">Cards off: update the app.</string>
+    <string name="approvals_setup_short_settings">The settings file cannot be read.</string>
+    <string name="approvals_setup_short_disabled">Hooks are off on this computer.</string>
+    <string name="approvals_setup_short_settings_changed">Settings changed on the computer, try again</string>
+    <string name="approvals_setup_short_two_folders">Two settings folders are in use.</string>
+    <string name="approvals_setup_short_tool">A tool is missing on the computer.</string>
+    <string name="approvals_setup_short_folder">A folder is not private.</string>
+    <string name="approvals_setup_short_key">This phone has no approval key.</string>
+    <string name="approvals_setup_short_host">The computer did not answer.</string>
+    <string name="approvals_error_mark">Error</string>
+    <string name="approvals_plan_copy">Copy plan</string>
+    <string name="approvals_plan_copy_block">Copy block</string>
+    <string name="approvals_link_copy">Copy link %1$s</string>
+    <plurals name="approvals_hidden">
+        <item quantity="one">%1$d hidden or lookalike character is shown as a \\u code.</item>
+        <item quantity="other">%1$d hidden or lookalike characters are shown as \\u codes.</item>
+    </plurals>
+    <string name="approvals_setup_new_key">Make a new approval key</string>
+    <string name="approvals_setup_new_key_body">This phone replaces its approval key. You confirm it with your fingerprint, face or screen lock, then agree to set up this computer again. Cards of every other computer stay off until you set it up again there, too.</string>
+    <string name="approvals_setup_again">Set up again</string>
+    <string name="approvals_setup_continue">Continue</string>
+    <string name="approvals_setup_cli_old">Update the command on this computer</string>
+    <string name="approvals_setup_cli_old_body">It is older than this app supports, so approval cards are off for this computer. Answer in Terminal, update the command there, then run the check of the computer again.</string>
+    <string name="approvals_setup_notice_cli">Cards off: update the command on the computer.</string>
 </resources>

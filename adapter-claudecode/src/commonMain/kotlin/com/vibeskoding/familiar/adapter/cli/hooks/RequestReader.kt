@@ -96,20 +96,23 @@ private class Asked(private val tool: String, private val input: String, private
     /** The view of a known tool, or the plain one. Null only when a question or a plan cannot be shown. */
     private fun content(): RequestContent? = when (tool) {
         QUESTION_TOOL -> QuestionReader.read(fields)
-        PLAN_TOOL -> text("plan")?.let(RequestContent::Plan)
-        "Edit" -> edit(listOf(fields))
-        "MultiEdit" -> edit((fields["edits"] as? JsonArray).orEmpty())
+        PLAN_TOOL -> text("plan")?.let { RequestContent.Plan(it, setOf("plan")) }
+        "Edit" -> edit(listOf(fields), EDIT_FIELDS)
+        "MultiEdit" -> (fields["edits"] as? JsonArray).orEmpty().let { edit(it, if (areOnlyTexts(it)) LIST else NONE) }
         "Write" -> written()
         else -> plain()
     }
 
     private fun plain() = RequestContent.Tool(TARGET_FIELDS.firstNotNullOfOrNull(::text))
 
-    private fun edit(items: List<JsonElement>): RequestContent {
+    /** True when the edits have no part beside the two texts that the card shows. */
+    private fun areOnlyTexts(items: List<JsonElement>) = items.all { (it as? JsonObject)?.keys == EDIT_FIELDS }
+
+    private fun edit(items: List<JsonElement>, complete: Set<String>): RequestContent {
         val edits = items.mapNotNull(::editOf)
         val path = text("file_path")
         val sound = edits.isNotEmpty() && edits.size == items.size
-        return if (path == null || !sound) plain() else RequestContent.Edit(path, edits)
+        return if (path == null || !sound) plain() else RequestContent.Edit(path, edits, complete)
     }
 
     private fun editOf(item: JsonElement): TextEdit? {
@@ -118,13 +121,13 @@ private class Asked(private val tool: String, private val input: String, private
         return if (before == null || after == null) null else TextEdit(before, after)
     }
 
-    private fun written(): RequestContent {
-        val path = text("file_path")
-        val content = text("content")
-        return if (path == null || content == null) plain() else RequestContent.NewContent(path, content)
-    }
+    private fun written(): RequestContent = text("file_path")?.let(RequestContent::NewContent) ?: plain()
 
     private companion object {
+        val EDIT_FIELDS = setOf("old_string", "new_string")
+        val LIST = setOf("edits")
+        val NONE = emptySet<String>()
+
         /** The field that names what a tool works on, best first. */
         val TARGET_FIELDS = listOf(
             "command", "file_path", "notebook_path", "path", "url", "pattern", "query", "skill", "prompt",

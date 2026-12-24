@@ -19,11 +19,13 @@ import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.records.ApprovalLog
 import com.vibeskoding.familiar.host.security.ApprovalKeys
 import com.vibeskoding.familiar.host.time.WallClock
+import com.vibeskoding.familiar.host.transcript.ConversationReader
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -37,6 +39,7 @@ public class DeskTools(
     public val sha256: Sha256,
     public val clock: WallClock,
     public val log: ApprovalLog,
+    public val conversations: ConversationReader,
 )
 
 /**
@@ -49,7 +52,7 @@ public class HookDesk(
     private val packages: HostHookPackages,
     private val tools: DeskTools,
 ) : DecisionCards {
-    private val cards = CardList()
+    private val cards = CardList(tools.clock)
     private val facts = SessionFacts()
     private val sender = AnswerSender(connections, packages, tools)
 
@@ -74,7 +77,13 @@ public class HookDesk(
         }
     }
 
-    private suspend fun watch(computerId: Long): Unit = coroutineScope {
+    /** No lease is held while the command of the computer is too old: its hook then never waits for this phone. */
+    private suspend fun watch(computerId: Long): Unit =
+        packages.supported(computerId).distinctUntilChanged().collectLatest { isSupported ->
+            if (isSupported) watchSupported(computerId) else packages.verify(computerId)
+        }
+
+    private suspend fun watchSupported(computerId: Long): Unit = coroutineScope {
         launch {
             while (true) {
                 packages.verify(computerId)

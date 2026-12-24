@@ -12,14 +12,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.presentation.approvals.CardProblem
+import com.vibeskoding.familiar.app.presentation.approvals.HistoryProof
+import com.vibeskoding.familiar.app.presentation.approvals.HistoryRow
 import com.vibeskoding.familiar.app.presentation.approvals.HistoryState
 import com.vibeskoding.familiar.app.presentation.approvals.SessionDecisions
-import com.vibeskoding.familiar.host.records.ApprovalDecision
-import com.vibeskoding.familiar.host.records.ApprovalEntry
-import com.vibeskoding.familiar.host.records.ApprovalOutcome
-import com.vibeskoding.familiar.host.records.AuthMethod
-import com.vibeskoding.familiar.host.records.LoggedApproval
-import com.vibeskoding.familiar.host.security.PersonCheckError
+import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Before
 import org.junit.Rule
@@ -52,10 +50,8 @@ open class ApprovalScreensTest {
             .grantPermissions(Manifest.permission.HIDE_OVERLAY_WINDOWS)
     }
 
-    private fun entry(id: Long, decision: ApprovalDecision, reason: String? = null): LoggedApproval {
-        val outcome = ApprovalOutcome(decision, reason, AuthMethod.Biometric)
-        return LoggedApproval(id, ApprovalEntry(1, "s", "Bash", ByteArray(HASH_BYTES), outcome, id))
-    }
+    private fun entry(id: Long, decision: CardDecision, reason: String? = null) =
+        HistoryRow(id, decision, "Bash", inputHash = "ab".repeat(32), HistoryProof.Biometric, reason, id)
 
     @Test
     fun theHistoryShowsEachOfItsStates() {
@@ -67,7 +63,7 @@ open class ApprovalScreensTest {
         history = HistoryState.Loaded(emptyList(), hasMore = false)
         compose.onNodeWithText("No answers yet").assertIsDisplayed()
         history = HistoryState.Loaded(
-            listOf(entry(2, ApprovalDecision.Denied, "ls \u202Ex"), entry(1, ApprovalDecision.Allowed)),
+            listOf(entry(2, CardDecision.Denied, "ls \u202Ex"), entry(1, CardDecision.Allowed)),
             hasMore = true,
         )
         compose.onNodeWithText("Denied · Bash · 2026-12-24 23:59 +07:00").assertIsDisplayed()
@@ -79,7 +75,7 @@ open class ApprovalScreensTest {
 
     @Test
     fun theHistoryIsDeletedOnlyAfterAConfirmation() {
-        history = HistoryState.Loaded(listOf(entry(1, ApprovalDecision.Allowed)), hasMore = false)
+        history = HistoryState.Loaded(listOf(entry(1, CardDecision.Allowed)), hasMore = false)
         compose.setContent { FamiliarTheme { HistoryScreen(history, actions) } }
         compose.onNodeWithContentDescription("More actions").performClick()
         compose.onNodeWithText("Delete history").performClick()
@@ -91,15 +87,15 @@ open class ApprovalScreensTest {
 
     @Test
     fun theLockPageSaysWhyItStaysClosed() {
-        var problem by mutableStateOf<PersonCheckError?>(null)
+        var problem by mutableStateOf<CardProblem?>(null)
         compose.setContent { FamiliarTheme { LockPage(problem, { done += "unlock" }, { done += "off" }) } }
         compose.onNodeWithText("Familiar is locked").assertIsDisplayed()
         compose.onNodeWithText("Unlock").performClick()
-        listOf(null, PersonCheckError.Cancelled, PersonCheckError.LockedOut).forEach {
+        listOf(null, CardProblem.NotConfirmed, CardProblem.LockedOut).forEach {
             problem = it
             compose.onNodeWithText("Turn the app lock off").assertDoesNotExist()
         }
-        problem = PersonCheckError.NotSetUp
+        problem = CardProblem.NoScreenLock
         compose.onNodeWithText("Turn the app lock off").performClick()
         assertEquals(listOf("unlock", "off"), done)
     }
@@ -107,7 +103,7 @@ open class ApprovalScreensTest {
     @Test
     fun aRequestWithoutACardPointsToTheTerminal() {
         var shown by mutableStateOf(SessionDecisions())
-        compose.setContent { FamiliarTheme { SessionCards(shown, { _, _ -> }, { done += "terminal" }) } }
+        compose.setContent { FamiliarTheme { SessionCards(shown, { _, _ -> }, CardWays({ done += "terminal" }, {})) } }
         compose.onNodeWithText("Open Terminal").assertDoesNotExist()
         shown = SessionDecisions(terminalOnly = true)
         compose.onNodeWithText("Open Terminal").performClick()
@@ -116,15 +112,11 @@ open class ApprovalScreensTest {
 
     @Test
     fun aRequestThatIsGoneSaysSo() {
-        compose.setContent { FamiliarTheme { DecisionScreen(null, { _, _ -> }, {}, { done += "back" }) } }
+        compose.setContent { FamiliarTheme { DecisionScreen(null, { _, _ -> }, CardWays({}, {}), { done += "back" }) } }
         compose.onNodeWithText("This request no longer exists").assertIsDisplayed()
         compose.onNodeWithText("It may have been answered on your computer.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(listOf("back"), done)
-    }
-
-    private companion object {
-        const val HASH_BYTES = 32
     }
 }
 

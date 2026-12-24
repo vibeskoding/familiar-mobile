@@ -34,14 +34,37 @@ public sealed interface CardState : FsmState {
     public data object AnsweredElsewhere : CardState
 
     /** The computer stopped waiting for the phone: the request is answered in the terminal. */
-    public data object Expired : CardState
+    public data class Expired(val why: ExpiryReason) : CardState
+}
+
+/** How long a request waits for an answer from a phone before the computer's own dialog is all there is. */
+public const val ANSWER_WAIT_MINUTES: Int = 10
+
+/** Why a card closed without an answer, as far as the app saw it (DEC-227). */
+public enum class ExpiryReason {
+    /** Nobody answered in time. */
+    NoAnswer,
+
+    /** The turn or the session stopped. */
+    TurnEnded,
+
+    /** The computer did not take the answer: the request had changed or closed. */
+    Refused,
+
+    /** Nothing says why. */
+    Unknown,
 }
 
 /** True while the card can still end in an answer from here. */
 public val CardState.isOpen: Boolean
     get() = when (this) {
         CardState.Pending, is CardState.Sending, CardState.Failed -> true
-        is CardState.AnsweredHere, CardState.AnsweredOnComputer, CardState.AnsweredElsewhere, CardState.Expired -> false
+
+        is CardState.AnsweredHere,
+        CardState.AnsweredOnComputer,
+        CardState.AnsweredElsewhere,
+        is CardState.Expired,
+        -> false
     }
 
 /** What happens to a card. */
@@ -61,7 +84,16 @@ public enum class CardEvent {
     /** An answer was there already when this phone wrote its own. */
     TooLate,
 
-    /** The hook ended without an answer. */
+    /** The hook waited its whole time. */
+    NoAnswer,
+
+    /** The turn or the session stopped while the hook waited. */
+    TurnEnded,
+
+    /** The hook did not take the answer. */
+    Refused,
+
+    /** The hook ended without an answer, and nothing says why. */
     Ended,
 }
 
@@ -80,7 +112,10 @@ public val CardTransition: Transition<CardState, CardEvent> = Transition { state
             CardEvent.Accepted -> acceptedFrom(state)
             CardEvent.SeenOnComputer -> CardState.AnsweredOnComputer
             CardEvent.TooLate -> CardState.AnsweredElsewhere
-            CardEvent.Ended -> CardState.Expired
+            CardEvent.NoAnswer -> CardState.Expired(ExpiryReason.NoAnswer)
+            CardEvent.TurnEnded -> CardState.Expired(ExpiryReason.TurnEnded)
+            CardEvent.Refused -> CardState.Expired(ExpiryReason.Refused)
+            CardEvent.Ended -> CardState.Expired(ExpiryReason.Unknown)
         }
     }
 }

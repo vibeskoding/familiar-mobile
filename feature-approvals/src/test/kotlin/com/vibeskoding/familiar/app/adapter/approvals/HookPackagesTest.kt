@@ -3,17 +3,22 @@ package com.vibeskoding.familiar.app.adapter.approvals
 import com.vibeskoding.familiar.adapter.cli.hooks.HookRecords
 import com.vibeskoding.familiar.adapter.cli.hooks.HookSource
 import com.vibeskoding.familiar.adapter.cli.hooks.HostHookPackages
+import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.approval.CardsState
 import com.vibeskoding.familiar.host.approval.InstallError
 import com.vibeskoding.familiar.host.approval.InstallPlan
+import com.vibeskoding.familiar.host.approval.PlannedUse
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.security.AnswerKey
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.UUID
@@ -29,6 +34,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Consent, install, drift and removal (TE-27, TE-28, TE-161) with the real scripts in a scratch home. */
@@ -75,6 +81,65 @@ class HookPackagesTest {
         assertEquals(SETTINGS.replace("\"theme\": 1", "\"theme\": 2"), computer.settingsFile.readText())
         assertFalse(computer.config.resolve("familiar/hooks").exists())
         assertEquals(CardsState.Off(declined = false), phone.packages.state(ID).first())
+    }
+
+    @Test
+    fun thePlanNamesEverythingAnInstallAddsAndNothingElse() = runBlocking {
+        val before = computer.contents().keys
+        val plan = phone.installed()
+        val added = (computer.contents().keys - before).map { "${computer.root.resolve(it)}" }
+        val named = plan.files.map { it.path } + plan.backupFolder
+        // The bundle is there twice: in its folder and through the link to the current one, which is not followed.
+        assertEquals(emptyList(), added.filterNot { file -> named.any { file == it || file.startsWith("$it/") } })
+        assertEquals(PlannedUse.entries, plan.files.map { it.use })
+        assertTrue(plan.files.all { Path.of(it.path).exists(LinkOption.NOFOLLOW_LINKS) })
+        assertEquals(emptyList(), plan.replaced)
+        assertEquals(plan.entries.toSet(), assertNotNull(phone.packages.plan(ID).getOrNull()).replaced.toSet())
+    }
+
+    @Test
+    fun theCopyIsOfferedOnlyWhenItDiffersFromWhatARemovalLeaves() = runBlocking {
+        phone.installed()
+        assertEquals(Outcome.Success(null), phone.packages.backup(ID))
+        computer.settingsFile.writeText(computer.settingsFile.readText().replace("\"theme\": 1", "\"theme\": 2"))
+        // A later install copies a file that has our entries already: that copy is never the one to put back.
+        phone.installed()
+        val later = computer.config.resolve("familiar/backup/settings.20991231T235959Z.json")
+        later.writeText(computer.settingsFile.readText())
+        val offer = assertNotNull(phone.packages.backup(ID).getOrNull())
+        assertEquals("${computer.settingsFile}", offer.settingsPath)
+        assertFalse("CANARY" in "$offer")
+        assertEquals(null, phone.packages.uninstall(ID, offer).errorOrNull())
+        assertEquals(SETTINGS, computer.settingsFile.readText())
+        assertFalse(computer.config.resolve("familiar/hooks").exists())
+        assertFalse(computer.config.resolve("familiar/backup/next").exists())
+        assertEquals(CardsState.Off(declined = false), phone.packages.state(ID).first())
+    }
+
+    @Test
+    fun aCopyDoesNotReplaceSettingsThatNobodySaw() = runBlocking {
+        phone.installed()
+        val edited = computer.settingsFile.readText().replace("\"theme\": 1", "\"theme\": 2")
+        computer.settingsFile.writeText(edited)
+        val offer = assertNotNull(phone.packages.backup(ID).getOrNull())
+        val again = edited.replace("\"theme\": 2", "\"theme\": 3")
+        computer.settingsFile.writeText(again)
+        assertEquals(InstallError.SettingsChanged, phone.packages.uninstall(ID, offer).errorOrNull())
+        val crafted = listOf(offer.copy(name = "../../x"), offer.copy(name = "settings.\$(id).json"))
+        crafted.forEach { assertIs<InstallError.Host>(phone.packages.uninstall(ID, it).errorOrNull()) }
+        assertEquals(again, computer.settingsFile.readText())
+        phone.look()
+        assertEquals(CardsState.Watching, phone.packages.state(ID).first())
+    }
+
+    @Test
+    fun aComputerThatCannotBeReachedIsNotTakenForOneWithoutCards() = runBlocking {
+        assertEquals(Outcome.Success(Unit), phone.packages.check(ID))
+        assertEquals(CardsState.Off(declined = false), phone.packages.state(ID).first())
+        phone.installed()
+        phone.connections.links.clear()
+        assertEquals(Outcome.Failure(HostError.NotConnected), phone.packages.check(ID))
+        assertEquals(InstallError.Host(HostError.NotConnected), phone.packages.plan(ID).errorOrNull())
     }
 
     @Test
@@ -141,7 +206,7 @@ class HookPackagesTest {
                 Files.createSymbolicLink(familiar.resolve("hooks/current"), computer.folder("elsewhere"))
             },
             "settings entry" to {
-                computer.settingsFile.writeText(computer.settingsFile.readText().replace("\"45\"", "\"46\""))
+                computer.settingsFile.writeText(computer.settingsFile.readText().replace("\"600\"", "\"601\""))
             },
             "deny rule" to {
                 computer.settingsFile.writeText(computer.settingsFile.readText().replace("Edit(~", "Edit(~~"))
@@ -208,6 +273,21 @@ class HookPackagesTest {
         assertEquals("* ssh-ed25519 AAAA planted", shown.fingerprint)
         phone.installed()
         assertEquals(before, signers.readText())
+        assertEquals(CardsState.Watching, phone.packages.state(ID).first())
+    }
+
+    @Test
+    fun aCommandBelowTheFloorTurnsTheCardsOffUntilItIsUpdated() = runBlocking {
+        phone.isCliSupported.value = false
+        assertNull(phone.packages.check(ID).errorOrNull())
+        assertEquals(CardsState.CliTooOld(installed = false), phone.packages.state(ID).first())
+        phone.isCliSupported.value = true
+        phone.installed()
+        phone.isCliSupported.value = false
+        phone.look()
+        assertEquals(CardsState.CliTooOld(installed = true), phone.packages.state(ID).first())
+        phone.isCliSupported.value = true
+        phone.look()
         assertEquals(CardsState.Watching, phone.packages.state(ID).first())
     }
 
@@ -342,9 +422,11 @@ internal val SETTINGS = """
 internal class Phone(
     computer: ShellComputer,
     name: String = "Phone",
-    private val state: InMemoryPhoneState = InMemoryPhoneState(),
+    val state: InMemoryPhoneState = InMemoryPhoneState(),
     val keys: SoftwareKeys = SoftwareKeys(),
 ) {
+    /** What the last check-up said about the version of the command there. */
+    val isCliSupported = MutableStateFlow(true)
     val connections = FakeConnections(mutableMapOf(ID to computer))
     val records = HookRecords(state)
     val packages = HostHookPackages(
@@ -357,6 +439,7 @@ internal class Phone(
             name = name,
             newId = { "${UUID.randomUUID()}" },
         ),
+        supported = { isCliSupported },
     )
 
     /** One look at the computer, as the desk does every 15 s. */

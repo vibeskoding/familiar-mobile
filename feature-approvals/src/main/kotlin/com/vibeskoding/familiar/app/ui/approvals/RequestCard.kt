@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,19 +13,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.approvals.R
+import com.vibeskoding.familiar.app.presentation.approvals.CardProblem
+import com.vibeskoding.familiar.app.presentation.approvals.CardUi
 import com.vibeskoding.familiar.app.presentation.approvals.inputPieces
 import com.vibeskoding.familiar.app.presentation.approvals.shortTarget
 import com.vibeskoding.familiar.core.approval.ApprovalRequest
@@ -34,11 +35,9 @@ import com.vibeskoding.familiar.core.approval.CardState
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.RequestContent
 import com.vibeskoding.familiar.core.approval.cardLine
+import com.vibeskoding.familiar.core.approval.isOpen
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.host.approval.AnswerError
-import com.vibeskoding.familiar.host.approval.ApprovalCard
-import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.EntryWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -52,29 +51,43 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 /** What a card can ask for. The answer goes to the desk; nothing here decides anything. */
 @Stable
-internal class CardActions(val onAnswer: (PersonAnswer) -> Unit, val onOpenTerminal: () -> Unit)
+internal class CardActions(
+    val onAnswer: (PersonAnswer) -> Unit,
+    val onOpenTerminal: () -> Unit,
+    /** The page of the cards of the computer that asks: where a problem of its files or keys is repaired. */
+    val onOpenCards: () -> Unit,
+)
 
 /** The parts of a card that replace its buttons while the person writes or confirms something more. */
 internal enum class CardPage { Buttons, Reason, Always }
 
 /**
- * One request, complete and verbatim (US-034). It draws only what it is given: the state comes from the desk, and
- * [problem] is why the last answer was not sent. Every card has the same two buttons side by side (DEC-139); the only
+ * One request, complete and verbatim (US-034). It draws only what it is given: the state comes from the desk,
+ * with why the last answer was not sent. Every card has the same two buttons side by side (DEC-139); the only
  * colour is in the words of a problem. There is no swipe and no shortcut that answers.
+ *
+ * Every request has a composition of its own: when the next one takes the place of an answered one, nothing that the
+ * person did to the last card, such as scrolling to its end, counts for the new one.
  */
 @Composable
 internal fun RequestCard(
-    card: ApprovalCard,
-    problem: AnswerError?,
+    card: CardUi,
     actions: CardActions,
     modifier: Modifier = Modifier,
     now: () -> Long = SystemClock::uptimeMillis,
-) {
+) = key(card.request.decision.id) { OneCard(card, actions, modifier, now) }
+
+@Composable
+private fun OneCard(card: CardUi, actions: CardActions, modifier: Modifier, now: () -> Long) {
     val request = card.request
-    val press = remember(request.decision.id) { PressGate(now) }
+    val press = remember { PressGate(now) }
     LaunchedEffect(card.state) { press.moved() }
     val gated = remember(actions, press) {
-        CardActions(onAnswer = { answer -> press.pass { actions.onAnswer(answer) } }, actions.onOpenTerminal)
+        CardActions(
+            onAnswer = { answer -> press.pass { actions.onAnswer(answer) } },
+            actions.onOpenTerminal,
+            actions.onOpenCards,
+        )
     }
     val edge = FamiliarTheme.palette.surface.border.toColor()
     val shape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
@@ -87,11 +100,21 @@ internal fun RequestCard(
                 .padding(SpacingTokens.padding.toComposeDp()),
             verticalArrangement = Arrangement.spacedBy(SpacingTokens.block.toComposeDp()),
         ) {
-            CardBody(request, card.state, gated)
-            Notice(card.state, problem, press.dropped)
+            if (card.state.isOpen) {
+                CardBody(request, card.state, gated)
+                Notice(card.state, card.problem, press.dropped)
+                if (card.problem?.isRepairedOnTheCardsPage == true) {
+                    FamiliarButton(stringResource(R.string.approvals_setup_again), actions.onOpenCards)
+                }
+            } else {
+                ClosedBody(card)
+            }
         }
     }
 }
+
+private val CardProblem.isRepairedOnTheCardsPage: Boolean
+    get() = this == CardProblem.KeyLost || this == CardProblem.CardsOff
 
 /** A quarter of the smallest space: the hairline of a card. */
 internal const val BORDER_SHARE: Int = 4
@@ -103,12 +126,19 @@ private fun ColumnScope.CardBody(request: ApprovalRequest, state: CardState, act
     var read by rememberSaveable(id) { mutableStateOf(false) }
     val free = state == CardState.Pending || state == CardState.Failed
     val content = request.content
-    CardHead(request, menuOf(request, free, onPage = { page = it }))
+    CardHead(request, menuOf(request, free, read, onPage = { page = it }))
     val proposal = request.proposal
     when {
-        content is RequestContent.Questions -> QuestionForm(id, content.questions, free, actions)
+        content is RequestContent.Questions -> {
+            // What the form does not show, such as a part this version does not know, is read like an input.
+            val rest = remember(request) { inputPieces(request) }
+            if (rest.isNotEmpty()) InputReader(rest, onReadToEnd = { read = true })
+            QuestionForm(id, content.questions, FormState(free, mayAnswer = read || rest.isEmpty()), actions)
+        }
 
-        page == CardPage.Always && proposal != null -> AlwaysPage(proposal, free, actions) { page = CardPage.Buttons }
+        // A rule is confirmed only for a request whose whole input was read, like allowing it once.
+        page == CardPage.Always && proposal != null && read ->
+            AlwaysPage(proposal, free, actions) { page = CardPage.Buttons }
 
         else -> {
             InputReader(remember(request) { inputPieces(request) }, onReadToEnd = { read = true })
@@ -124,8 +154,14 @@ private fun ColumnScope.CardBody(request: ApprovalRequest, state: CardState, act
 
 /** What stands under ⋯. "Always allow" is there only when the computer itself proposed rules for this request. */
 @Composable
-private fun menuOf(request: ApprovalRequest, free: Boolean, onPage: (CardPage) -> Unit): List<MenuEntry> {
-    val isPlan = request.content is RequestContent.Plan
+private fun menuOf(
+    request: ApprovalRequest,
+    free: Boolean,
+    read: Boolean,
+    onPage: (CardPage) -> Unit,
+): List<MenuEntry> {
+    val content = request.content
+    val isPlan = content is RequestContent.Plan
     val reason = if (isPlan) R.string.approvals_plan_feedback else R.string.approvals_deny_reason
     val deny = MenuEntry(UiAction.Deny, stringResource(reason), { onPage(CardPage.Reason) }, enabled = free)
     val always = MenuEntry(
@@ -133,13 +169,22 @@ private fun menuOf(request: ApprovalRequest, free: Boolean, onPage: (CardPage) -
         label = stringResource(R.string.approvals_always),
         onClick = { onPage(CardPage.Always) },
         weight = EntryWeight.Danger,
-        enabled = free,
+        enabled = free && read,
     )
     return when {
-        request.content is RequestContent.Questions -> emptyList()
+        content is RequestContent.Plan -> listOf(deny, copyOf(content))
+        content is RequestContent.Questions -> emptyList()
         request.proposal == null -> listOf(deny)
         else -> listOf(deny, always)
     }
+}
+
+/** Copies the plan as it is written: its own characters, never the marks that show them (DEC-227). */
+@Composable
+internal fun copyOf(plan: RequestContent.Plan): MenuEntry {
+    val copy = rememberSensitiveCopy()
+    val name = stringResource(R.string.approvals_plan_copy)
+    return MenuEntry(UiAction.Copy, name, { copy(plan.markdown) })
 }
 
 @Composable
@@ -147,8 +192,7 @@ private fun CardHead(request: ApprovalRequest, menu: List<MenuEntry>) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             FamiliarText(titleOf(request), Modifier.semantics { heading() }, TextRole.Row, maxLines = 2)
-            request.origin.agent?.let { Muted(stringResource(R.string.approvals_from_agent, cardLine(it))) }
-            request.origin.folder?.let { Muted(stringResource(R.string.approvals_folder, cardLine(it))) }
+            OriginLines(request)
         }
         MoreActions(menu)
     }
@@ -183,49 +227,19 @@ private fun AnswerButtons(isPlan: Boolean, free: Boolean, mayAllow: Boolean, act
     )
 }
 
-/** One of the two buttons of a card. */
-internal class PairButton(val label: String, val enabled: Boolean, val onClick: () -> Unit)
-
-/** The one pair of buttons that ends every card: the same size, the same type, no icon (US-035.9). */
-@Composable
-internal fun ButtonPair(first: PairButton, second: PairButton, weight: ButtonWeight = ButtonWeight.Primary) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp())) {
-        Half(first, ButtonWeight.Quiet)
-        Half(second, weight)
-    }
-}
-
-/** The focus leaves the pair with the press, so a key that is still down cannot press the next card. */
-@Composable
-private fun RowScope.Half(button: PairButton, weight: ButtonWeight) {
-    val focus = LocalFocusManager.current
-    FamiliarButton(
-        label = button.label,
-        onClick = {
-            button.onClick()
-            focus.clearFocus()
-        },
-        modifier = Modifier.weight(1f),
-        weight = weight,
-        enabled = button.enabled,
-    )
-}
-
 @Composable
 internal fun Muted(text: String, modifier: Modifier = Modifier) {
     FamiliarText(text, modifier, TextRole.Meta, FamiliarTheme.palette.surface.foregroundMuted)
 }
 
-/** One line that says what happened, also to a screen reader. */
+/** One line that says what happens to an open card, also to a screen reader. */
 @Composable
-private fun Notice(state: CardState, problem: AnswerError?, dropped: Boolean) {
+private fun Notice(state: CardState, problem: CardProblem?, dropped: Boolean) {
     val text = when {
         state is CardState.Sending -> stringResource(R.string.approvals_sending)
         dropped -> stringResource(R.string.approvals_too_quick)
-        problem != null -> textOf(problem)
-        else -> closedText(state)
-    } ?: return
-    val palette = FamiliarTheme.palette
-    val colour = if (problem != null && !dropped) palette.accent.danger else palette.surface.foregroundMuted
-    FamiliarText(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, TextRole.Meta, colour)
+        problem != null -> return ErrorLine(stringResource(textOf(problem)))
+        else -> return
+    }
+    Muted(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
 }

@@ -28,10 +28,16 @@ class CardStateTest {
             CardState.AnsweredHere(CardDecision.Denied),
             CardState.AnsweredOnComputer,
             CardState.AnsweredElsewhere,
-            CardState.Expired,
+            CardState.Expired(ExpiryReason.NoAnswer),
         )
         closed.forEach { state -> CardEvent.entries.forEach { assertEquals(state, after(state, it)) } }
-        assertEquals(CardState.Expired, after(CardState.Pending, CardEvent.Ended))
+        val reasons = mapOf(
+            CardEvent.NoAnswer to ExpiryReason.NoAnswer,
+            CardEvent.TurnEnded to ExpiryReason.TurnEnded,
+            CardEvent.Refused to ExpiryReason.Refused,
+            CardEvent.Ended to ExpiryReason.Unknown,
+        )
+        reasons.forEach { (event, why) -> assertEquals(CardState.Expired(why), after(CardState.Pending, event)) }
         assertEquals(CardState.AnsweredOnComputer, after(CardState.Failed, CardEvent.SeenOnComputer))
     }
 

@@ -18,17 +18,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.app.approvals.R
 import com.vibeskoding.familiar.app.presentation.approvals.CardUi
+import com.vibeskoding.familiar.app.presentation.approvals.HistoryProof
+import com.vibeskoding.familiar.app.presentation.approvals.HistoryRow
 import com.vibeskoding.familiar.app.presentation.approvals.HistoryState
 import com.vibeskoding.familiar.app.presentation.approvals.SessionDecisions
+import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.core.approval.PersonAnswer
 import com.vibeskoding.familiar.core.approval.cardLine
 import com.vibeskoding.familiar.core.approval.cardText
+import com.vibeskoding.familiar.core.approval.isOpen
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.signing.hexOf
-import com.vibeskoding.familiar.host.approval.ApprovalCard
-import com.vibeskoding.familiar.host.records.ApprovalDecision
-import com.vibeskoding.familiar.host.records.AuthMethod
-import com.vibeskoding.familiar.host.records.LoggedApproval
 import com.vibeskoding.familiar.ui.system.component.AppBar
 import com.vibeskoding.familiar.ui.system.component.ConfirmDialog
 import com.vibeskoding.familiar.ui.system.component.ConfirmTexts
@@ -40,21 +39,24 @@ import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
+/** Where a card leads besides its answer. */
+internal class CardWays(val onOpenTerminal: () -> Unit, val onOpenCards: () -> Unit)
+
 /** The open cards of a session above its message box. With nothing to answer it takes no room at all. */
 @Composable
 internal fun SessionCards(
     decisions: SessionDecisions,
-    onAnswer: (ApprovalCard, PersonAnswer) -> Unit,
-    onOpenTerminal: () -> Unit,
+    onAnswer: (CardUi, PersonAnswer) -> Unit,
+    ways: CardWays,
     modifier: Modifier = Modifier,
 ) {
     if (decisions.cards.isEmpty() && !decisions.terminalOnly) return
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.gapBlock.toComposeDp())) {
         // One card at a time: the next one shows when this one is answered, so no press can reach the wrong one.
         decisions.cards.firstOrNull()?.let { shown ->
-            RequestCard(shown.card, shown.problem, CardActions({ onAnswer(shown.card, it) }, onOpenTerminal))
+            RequestCard(shown, CardActions({ onAnswer(shown, it) }, ways.onOpenTerminal, ways.onOpenCards))
         }
-        if (decisions.terminalOnly) TerminalOnly(onOpenTerminal)
+        if (decisions.terminalOnly) TerminalOnly(ways.onOpenTerminal)
     }
 }
 
@@ -71,22 +73,29 @@ private fun TerminalOnly(onOpenTerminal: () -> Unit) {
 @Composable
 internal fun DecisionScreen(
     shown: CardUi?,
-    onAnswer: (ApprovalCard, PersonAnswer) -> Unit,
-    onOpenTerminal: () -> Unit,
+    onAnswer: (CardUi, PersonAnswer) -> Unit,
+    ways: CardWays,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
-        val gone = stringResource(R.string.approvals_gone_title)
-        AppBar(title = shown?.let { titleOf(it.card.request) } ?: gone, onBack = onBack)
+        AppBar(title = screenTitle(shown), onBack = onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(SpacingTokens.padding.toComposeDp())) {
             if (shown == null) {
                 FamiliarText(stringResource(R.string.approvals_gone_body))
             } else {
-                RequestCard(shown.card, shown.problem, CardActions({ onAnswer(shown.card, it) }, onOpenTerminal))
+                RequestCard(shown, CardActions({ onAnswer(shown, it) }, ways.onOpenTerminal, ways.onOpenCards))
             }
         }
     }
+}
+
+/** A request that is over is named by its outcome, never by the words that asked (US-038.8). */
+@Composable
+private fun screenTitle(shown: CardUi?): String = when {
+    shown == null -> stringResource(R.string.approvals_gone_title)
+    shown.state.isOpen -> titleOf(shown.request)
+    else -> outcomeLine(shown)
 }
 
 /** What the history screen can ask for. */
@@ -151,7 +160,7 @@ private fun HistoryList(state: HistoryState.Loaded, actions: HistoryActions) {
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
-        items(state.entries, key = LoggedApproval::id) { Entry(it, actions.timeOf, Modifier.padding(padding)) }
+        items(state.entries, key = HistoryRow::id) { Entry(it, actions.timeOf, Modifier.padding(padding)) }
         if (state.hasMore) {
             item {
                 val more = stringResource(R.string.approvals_history_more)
@@ -165,30 +174,28 @@ private fun HistoryList(state: HistoryState.Loaded, actions: HistoryActions) {
 private const val HASH_CHARS = 12
 
 @Composable
-private fun Entry(logged: LoggedApproval, timeOf: (Long) -> String, modifier: Modifier) {
-    val entry = logged.entry
-    val outcome = entry.outcome
-    val word = stringResource(wordOf(outcome.decision))
-    val proof = stringResource(wordOf(outcome.authMethod))
-    val hash = hexOf(entry.inputHash).take(HASH_CHARS)
+private fun Entry(row: HistoryRow, timeOf: (Long) -> String, modifier: Modifier) {
+    val word = stringResource(wordOf(row.decision))
+    val proof = stringResource(wordOf(row.proof))
+    val time = timeOf(row.decidedAtMillis)
     Column(modifier.fillMaxWidth()) {
         FamiliarText(
-            stringResource(R.string.approvals_history_line, word, cardLine(entry.tool), timeOf(entry.decidedAtMs)),
+            text = stringResource(R.string.approvals_history_line, word, cardLine(row.tool), time),
             role = TextRole.Row,
         )
-        Muted(stringResource(R.string.approvals_history_hash, hash, proof))
-        outcome.denyReason?.let { FamiliarText(cardText(it).text) }
+        Muted(stringResource(R.string.approvals_history_hash, row.inputHash.take(HASH_CHARS), proof))
+        row.reason?.let { FamiliarText(cardText(it).text) }
     }
 }
 
-private fun wordOf(decision: ApprovalDecision): Int = when (decision) {
-    ApprovalDecision.Allowed -> R.string.approvals_history_allowed
-    ApprovalDecision.Denied -> R.string.approvals_history_denied
-    ApprovalDecision.Answered -> R.string.approvals_history_answered
+private fun wordOf(decision: CardDecision): Int = when (decision) {
+    CardDecision.Allowed -> R.string.approvals_history_allowed
+    CardDecision.Denied -> R.string.approvals_history_denied
+    CardDecision.Answered -> R.string.approvals_history_answered
 }
 
-private fun wordOf(method: AuthMethod): Int = when (method) {
-    AuthMethod.Biometric -> R.string.approvals_auth_biometric
-    AuthMethod.DeviceCredential -> R.string.approvals_auth_screen_lock
-    AuthMethod.None -> R.string.approvals_auth_none
+private fun wordOf(proof: HistoryProof): Int = when (proof) {
+    HistoryProof.Biometric -> R.string.approvals_auth_biometric
+    HistoryProof.ScreenLock -> R.string.approvals_auth_screen_lock
+    HistoryProof.None -> R.string.approvals_auth_none
 }

@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.adapter.cli.hooks.HookDesk
 import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.core.approval.CardState
 import com.vibeskoding.familiar.core.approval.PersonAnswer
+import com.vibeskoding.familiar.core.approval.isOpen
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
@@ -17,6 +18,7 @@ import com.vibeskoding.familiar.host.security.AnswerKey
 import com.vibeskoding.familiar.host.security.KeyError
 import com.vibeskoding.familiar.host.security.PersonCheckError
 import com.vibeskoding.familiar.host.time.WallClock
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -35,30 +37,34 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
+private typealias TestBody = suspend CoroutineScope.() -> Unit
+
 /** A request from the real hook to the card and back (TE-53), with the hook started as the settings file says. */
 class HookDeskTest {
     private val computer = ShellComputer(SETTINGS)
     private val phone = Phone(computer)
     private val log = InMemoryApprovalLog()
-    private val desk = HookDesk(
-        phone.connections,
-        phone.packages,
-        DeskTools(phone.records, phone.keys, JvmSha256, WallClock(System::currentTimeMillis), log),
-    )
+    private val conversation = WrittenConversation()
+    private val clock = WallClock(System::currentTimeMillis)
+    private val tools = DeskTools(phone.records, phone.keys, JvmSha256, clock, log, conversation)
+    private val desk = HookDesk(phone.connections, phone.packages, tools)
 
     @AfterTest
     fun close() = computer.delete()
 
-    /** Installs, watches while [body] runs, and proves that nothing is left running after it. */
-    private fun watched(body: suspend CoroutineScope.() -> Unit) = runBlocking {
+    /** Installs, watches while [test] runs, and proves that nothing is left running after it. */
+    private fun watched(test: TestBody) = runBlocking {
         val plan = assertNotNull(phone.packages.plan(ID).getOrNull())
         assertEquals(null, phone.packages.install(plan, emptySet()).errorOrNull())
         phone.connections.current.value = mapOf(ID to ConnectionState.Online(0))
-        val watch = launch(Dispatchers.Default) { desk.run() }
-        withTimeout(LIMIT) { body() }
+        val watch = watch(desk)
+        withTimeout(LIMIT) { test() }
         watch.cancelAndJoin()
         assertEquals(0, computer.running())
     }
+
+    private fun CoroutineScope.watch(watching: HookDesk, io: CoroutineDispatcher = Dispatchers.IO) =
+        launch(io) { watching.run() }
 
     /** The command of our entry for [event], as the computer's program starts it. */
     private fun command(event: String): List<String> {
@@ -77,8 +83,8 @@ class HookDeskTest {
         .first { all -> all.any { state(it.state) } }
         .first { state(it.state) }
 
-    private suspend fun output(process: Process): String =
-        runInterruptible(Dispatchers.IO) { process.inputStream.readAllBytes().decodeToString() }
+    private suspend fun output(process: Process, work: CoroutineDispatcher = Dispatchers.IO): String =
+        runInterruptible(work) { process.inputStream.readAllBytes().decodeToString() }
 
     @Test
     fun allowsWhatThePersonSaw() = watched {
@@ -121,10 +127,22 @@ class HookDeskTest {
         assertEquals("", output(hook))
     }
 
+    /** Without a lease the hook asks nobody: the computer's own dialog is all there is. */
+    @Test
+    fun aComputerWithACommandBelowTheFloorGetsNoCard() {
+        phone.isCliSupported.value = false
+        watched {
+            assertEquals("", output(ask(requestText())))
+            assertEquals(emptyList(), desk.cards().first())
+        }
+    }
+
     @Test
     fun theComputerAnswersFirst() = watched {
         val hook = ask(requestText())
         card { it == CardState.Pending }
+        conversation.calls("asks", "npm test")
+        conversation.ends("asks")
         val went = computer.ask(command("PostToolUse"), requestText())
         assertEquals("", output(went))
         assertEquals(CardState.AnsweredOnComputer, card { it == CardState.AnsweredOnComputer }.state)
@@ -143,6 +161,116 @@ class HookDeskTest {
         assertTrue("\"allow\"" in output(first))
     }
 
+    private val events get() = computer.root.resolve("home/.local/state/familiar/events.jsonl")
+
+    /** Lines of a second session that works on, more than a new connection repeats. */
+    private fun otherWork(): String = (1..400).joinToString("") {
+        """{"v":1,"t":$it,"id":"-","what":"state","event":"PostToolUse","session":"$OTHER",""" +
+            """"tool":"Bash","mode":"default","agent":"","input":"${"%064x".format(it)}"}""" + "\n"
+    }
+
+    private fun connectAgain(whileAway: () -> Unit) {
+        phone.connections.current.value = emptyMap()
+        whileAway()
+        phone.connections.current.value = mapOf(ID to ConnectionState.Online(1))
+    }
+
+    @Test
+    fun aRequestIsFoundAgainAfterMuchOtherWork() {
+        val other = Phone(computer, state = phone.state, keys = phone.keys)
+        val later = HookDesk(phone.connections, other.packages, tools)
+        watched {
+            val hook = ask(requestText())
+            card { it == CardState.Pending }
+            events.appendText(otherWork())
+            // Another start of the app knows nothing but what the computer says.
+            val watch = watch(later)
+            val found = later.pending().first { it.isNotEmpty() }.single().id
+            assertEquals(null, later.answer(found, PersonAnswer.Deny, "").errorOrNull())
+            assertTrue(""""behavior":"deny"""" in output(hook))
+            watch.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun aRequestThatTheComputerAnsweredWhileAwayDoesNotOpenAgain() = watched {
+        val hook = ask(requestText())
+        val id = card { it == CardState.Pending }.request.decision.id
+        connectAgain {
+            conversation.calls("asks", "npm test")
+            conversation.ends("asks")
+            computer.ask(command("PostToolUse"), requestText()).waitFor()
+            events.appendText(otherWork())
+        }
+        assertEquals(CardState.AnsweredOnComputer, card { it == CardState.AnsweredOnComputer }.state)
+        assertEquals(id, card { true }.request.decision.id)
+        assertEquals("", output(hook))
+    }
+
+    @Test
+    fun ofTwoEqualRequestsOnlyTheOneOnTheCardIsAnswered() = watched {
+        val hooks = List(2) { ask(requestText()) }
+        val ids = desk.pending().first { it.size == 2 }.map { it.id }
+        assertEquals(null, desk.answer(ids.last(), PersonAnswer.AllowOnce, "why").errorOrNull())
+        val open = desk.pending().first { it.size == 1 }.single()
+        assertEquals(ids.first(), open.id)
+        // One of the two hooks got the answer; the other one still waits for its own.
+        assertEquals(null, desk.answer(open.id, PersonAnswer.Deny, "").errorOrNull())
+        val outputs = hooks.map { output(it) }
+        assertEquals(1, outputs.count { """"behavior":"allow"""" in it })
+        assertEquals(1, outputs.count { """"behavior":"deny"""" in it })
+    }
+
+    /** A main agent and a sub-agent may run the same command, and a call may run without asking (DEC-228). */
+    @Test
+    fun theEndOfAnEqualCallClosesNoCardWhileAnotherOneIsOpen() = watched {
+        val hook = ask(requestText())
+        card { it == CardState.Pending }
+        listOf("allowed before", "asks").forEach { conversation.calls(it, "npm test") }
+        conversation.ends("allowed before")
+        computer.ask(command("PostToolUse"), requestText()).waitFor()
+        stays()
+        assertTrue(hook.isAlive)
+        conversation.ends("asks")
+        assertEquals(CardState.AnsweredOnComputer, card { !it.isOpen }.state)
+        assertEquals("", output(hook))
+    }
+
+    @Test
+    fun theEndOfACallOfASubAgentClosesNoCardOfTheMainAgent() = watched {
+        val hook = ask(requestText())
+        card { it == CardState.Pending }
+        conversation.calls("older", "npm test")
+        conversation.ends("older")
+        val ofSubAgent = requestText().replaceFirst("{", """{"agent_id":"agent-7",""")
+        computer.ask(command("PostToolUse"), ofSubAgent).waitFor()
+        stays()
+        assertEquals(null, desk.answer(desk.pending().first().single().id, PersonAnswer.Deny, "").errorOrNull())
+        assertTrue("\"deny\"" in output(hook))
+    }
+
+    @Test
+    fun withoutProofInTheTranscriptACardStaysOpen() = watched {
+        val hook = ask(requestText())
+        card { it == CardState.Pending }
+        conversation.calls("asks", "npm test")
+        conversation.ends("asks")
+        conversation.hidesALine()
+        computer.ask(command("PostToolUse"), requestText()).waitFor()
+        stays()
+        // The end of the turn closes it: after that nothing of the turn can still ask.
+        computer.ask(command("Stop"), requestText()).waitFor()
+        card { !it.isOpen }
+        assertEquals("", output(hook))
+    }
+
+    /** The event was read, and the card is still open: the mode, which every event brings, is the sign of it. */
+    private suspend fun stays() {
+        computer.ask(command("Notification"), requestText().replace("\"default\"", "\"plan\"")).waitFor()
+        desk.modes().first { it.containsValue("plan") }
+        assertEquals(1, desk.pending().first().size)
+    }
+
     @Test
     fun aRequestThatIsTooLargeIsLeftToTheTerminal() = watched {
         val hook = ask(requestText("x".repeat(262_144)))
@@ -154,6 +282,7 @@ class HookDeskTest {
     private companion object {
         val LIMIT = 40.seconds
         const val SESSION = "7b0c1a52-9f3e-4d21-8a77-0123456789ab"
+        const val OTHER = "11111111-2222-4333-8444-555555555555"
         const val RULE = """[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"}],""" +
             """"behavior":"allow","destination":"localSettings"}]"""
     }

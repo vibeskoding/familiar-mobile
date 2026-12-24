@@ -84,6 +84,10 @@ internal data class SignerFile(val lines: List<String>) {
         }
     }
 
+    /** The lines without those whose key, as written in a signers line, is one of [publicKeys]. */
+    fun without(publicKeys: Set<String>): SignerFile =
+        SignerFile(lines.filterNot { SignerLine.parse(it)?.public?.keyFileFields() in publicKeys })
+
     /**
      * Only the lines that may stay: approve keys that the person confirmed by one of [fingerprints], and deny keys.
      * A line in another form never stays, whatever was confirmed.

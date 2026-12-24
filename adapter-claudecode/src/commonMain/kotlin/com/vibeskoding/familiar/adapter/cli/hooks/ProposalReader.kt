@@ -28,7 +28,8 @@ internal object ProposalReader {
         val offered = places.filterNotNull()
         val rules = offered.flatMap { it.rules }
         val complete = offered.size == entries.size && rules.size <= MAX_RULES
-        return RuleProposal(joined(offered), raw).takeIf { complete && rules.any { it !is ProposedRule.Folder } }
+        val allows = rules.any { it !is ProposedRule.Folder }
+        return if (complete && allows) RuleProposal(joined(offered), raw) else null
     }
 
     /**

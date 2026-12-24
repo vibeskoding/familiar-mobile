@@ -22,6 +22,12 @@ public sealed interface CardsState {
     /** This app has newer files; the installed ones still work. */
     public data object Outdated : CardsState
 
+    /**
+     * The command on the computer is older than the app supports: no card and no answer (US-012.2). [installed] says
+     * that files of this phone are there and can be removed.
+     */
+    public data class CliTooOld(val installed: Boolean) : CardsState
+
     /** The computer has files of a newer app version. */
     public data object AppTooOld : CardsState
 
@@ -57,18 +63,57 @@ public sealed interface InstallError {
     public data class Host(val cause: HostError) : InstallError
 }
 
+/** What a file or folder of an install is for. */
+public enum class PlannedUse {
+    /** The program that asks this phone. */
+    Hook,
+
+    /** The link to the version in use. */
+    CurrentVersion,
+
+    /** The public keys of the phones that may answer. */
+    Phones,
+
+    /** The random id of the computer and the version. */
+    ComputerId,
+
+    /** Requests while they wait. */
+    Requests,
+
+    /** What happened, without any input of a tool. */
+    Events,
+}
+
+/** One file or folder that an install adds. */
+public data class PlannedFile(val path: String, val use: PlannedUse)
+
 /**
- * Exactly what an install will do, for the consent (US-013.1). [entries] are the lines added to [settingsPath]; no
- * other content of that file is in here. [files] are the files that are added, [backupFolder] is where the settings
- * file is copied first. [otherPhones] may answer already; only those the person confirms stay.
+ * Exactly what an install will do, for the consent (US-013.1). [entries] are the lines of ours in [settingsPath] after
+ * it and [replaced] those that are there now; no other content of that file is in here. [files] are added,
+ * [backupFolder] is where the settings file is copied first. [otherPhones] may answer already; only those the person
+ * confirms stay. A request waits [waitSeconds] for the phone.
  */
 public data class InstallPlan(
     val computerId: Long,
     val settingsPath: String,
     val entries: List<String>,
-    val files: List<String>,
+    val replaced: List<String>,
+    val files: List<PlannedFile>,
     val backupFolder: String,
     val otherPhones: List<PairedPhone>,
+    val waitSeconds: Int,
+)
+
+/**
+ * The computer's own copy [name] of its settings file from before the install, offered only when it differs from what a
+ * removal leaves (US-014.3). The phone never reads the copy; [settingsSha256] is the settings file it would replace.
+ */
+public data class SettingsBackup(
+    val name: String,
+    val savedAtMillis: Long,
+    val settingsPath: String,
+    val settingsChangedAtMillis: Long,
+    val settingsSha256: String,
 )
 
 /** The hook files on the computers: consent first, then install, check and removal. */
@@ -76,8 +121,8 @@ public interface HookPackages {
     /** The state of the cards of [computerId]; emits now and after every change. It never polls by itself. */
     public fun state(computerId: Long): Flow<CardsState>
 
-    /** Looks at the computer now, for example when its screen opens. */
-    public suspend fun check(computerId: Long)
+    /** Looks at the computer now, for example when its screen opens. It fails when the computer cannot be read. */
+    public suspend fun check(computerId: Long): Outcome<Unit, HostError>
 
     /** Reads the computer and says what an install would change. It writes nothing. */
     public suspend fun plan(computerId: Long): Outcome<InstallPlan, InstallError>
@@ -85,12 +130,25 @@ public interface HookPackages {
     /** Installs or renews the files after the person agreed to [plan] and [confirmed] other phones by fingerprint. */
     public suspend fun install(plan: InstallPlan, confirmed: Set<String>): Outcome<Unit, InstallError>
 
+    /**
+     * Replaces the approval key of this phone and says what the install of [computerId] then changes (US-035.8). The
+     * computer must be reachable, or the key stays. The old key signs nothing any more, so the cards of every computer
+     * are off until it is installed again.
+     */
+    public suspend fun renewApproveKey(computerId: Long): Outcome<InstallPlan, InstallError>
+
     /** The person said no: nothing changes on the computer. */
     public suspend fun decline(computerId: Long)
 
     /** Accepts the phones of [CardsState.NewPhones] by fingerprint; cards work again when all are accepted. */
     public suspend fun confirmPhones(computerId: Long, fingerprints: Set<String>): Outcome<Unit, InstallError>
 
-    /** Removes our entries and files; every other byte of the settings file stays. A waiting request ends at once. */
-    public suspend fun uninstall(computerId: Long): Outcome<Unit, InstallError>
+    /** The copy that [uninstall] can put back, or null when a removal leaves exactly that file anyway. */
+    public suspend fun backup(computerId: Long): Outcome<SettingsBackup?, InstallError>
+
+    /**
+     * Removes our entries and files; every other byte of the settings file stays. With [restore] the computer puts that
+     * copy back instead, unless the settings file changed since the person saw it. A waiting request ends at once.
+     */
+    public suspend fun uninstall(computerId: Long, restore: SettingsBackup? = null): Outcome<Unit, InstallError>
 }
