@@ -13,8 +13,15 @@ sealed interface ConnectionBlocker {
     data class VerifyIdentity(val offered: HostKey, val fingerprint: String, val checkCommand: String) :
         ConnectionBlocker
 
-    /** Another key than the pinned one: a hard stop. */
-    data class IdentityChanged(val pinnedFingerprint: String, val offeredFingerprint: String) : ConnectionBlocker
+    /**
+     * Another key than the [pinned] one: a hard stop. Only the person replaces the saved key, after comparing
+     * [offeredFingerprint] with what [checkCommand] prints on the computer (US-006.5).
+     */
+    data class IdentityChanged(val pinned: HostKey, val offered: HostKey) : ConnectionBlocker {
+        val pinnedFingerprint: String get() = fingerprintOf(pinned)
+        val offeredFingerprint: String get() = fingerprintOf(offered)
+        val checkCommand: String get() = checkCommandFor(offered)
+    }
 
     /** The computer does not know this phone's key. */
     data object AllowPhone : ConnectionBlocker
@@ -33,8 +40,7 @@ internal fun blockerOf(error: ConnectError?): ConnectionBlocker? = when (error) 
         checkCommand = checkCommandFor(error.offered),
     )
 
-    is ConnectError.IdentityChanged ->
-        ConnectionBlocker.IdentityChanged(fingerprintOf(error.pinned), fingerprintOf(error.offered))
+    is ConnectError.IdentityChanged -> ConnectionBlocker.IdentityChanged(error.pinned, error.offered)
 
     ConnectError.SignInRefused -> ConnectionBlocker.AllowPhone
 

@@ -6,9 +6,12 @@ import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.computer.ComputerRepository
+import com.vibeskoding.familiar.host.computer.KeyReplacement
+import com.vibeskoding.familiar.host.computer.KeyReplacements
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.FakeConnections
+import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.transport.ConnectError
 import com.vibeskoding.familiar.host.transport.HostKey
@@ -26,6 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val DESK = 1L
+private const val NOW = 42L
 
 class ConnectionsModelTest {
     private val desk = Computer(DESK, "Desk", SshAddress("desk", 22, "user"))
@@ -34,6 +38,7 @@ class ConnectionsModelTest {
     private val problems = MutableStateFlow<Map<Long, ConnectError>>(emptyMap())
     private val stored = FakeComputers(desk)
     private val retried = mutableListOf<Long>()
+    private val replacements = KeyReplacements(InMemoryPhoneState())
     private val connections = object : HostConnections by fake {
         override suspend fun retry(computerId: Long) {
             retried += computerId
@@ -41,8 +46,8 @@ class ConnectionsModelTest {
     }
 
     private fun model(repository: ComputerRepository = stored): ConnectionsModel {
-        val computers = ComputersModel(repository) { Outcome.Success(PhonePublicKey("key line")) }
-        return ConnectionsModel(computers, repository, connections, problems)
+        val computers = ComputersModel(repository, { Outcome.Success(PhonePublicKey("key line")) })
+        return ConnectionsModel(computers, repository, connections, problems, TrustRecord(replacements) { NOW })
     }
 
     private suspend fun shown(state: ConnectionState, problem: ConnectError?): ComputerDetailsUi {
@@ -114,6 +119,32 @@ class ConnectionsModelTest {
         val asked = ConnectionBlocker.VerifyIdentity(offered, "f", "c")
         assertFalse(model(broken).trust(DESK, asked))
         assertTrue(retried.isEmpty())
+    }
+
+    @Test
+    fun replacingTheSavedKeyPinsTheOfferedOneAndWritesItDown() = runTest {
+        val saved = HostKey("ssh-ed25519", byteArrayOf(9))
+        stored.pinned[DESK] = saved
+        val model = model(EditableComputers(stored))
+        val changed = ConnectionBlocker.IdentityChanged(saved, offered)
+        assertTrue(model.replaceKey(DESK, changed))
+        assertEquals(offered, stored.pinned[DESK])
+        assertEquals(listOf(DESK), retried)
+        val written = KeyReplacement(NOW, changed.pinnedFingerprint, changed.offeredFingerprint)
+        assertEquals(listOf(written), replacements.of(DESK).first())
+        val identity = assertNotNull(model.details(DESK).first()).identity
+        assertEquals(IdentityUi(changed.offeredFingerprint, listOf(written)), identity)
+    }
+
+    @Test
+    fun aStaleScreenReplacesNothing() = runTest {
+        val saved = HostKey("ssh-ed25519", byteArrayOf(9))
+        stored.pinned[DESK] = HostKey("ssh-ed25519", byteArrayOf(8))
+        val changed = ConnectionBlocker.IdentityChanged(saved, offered)
+        assertFalse(model(EditableComputers(stored)).replaceKey(DESK, changed))
+        assertEquals(HostKey("ssh-ed25519", byteArrayOf(8)), stored.pinned[DESK])
+        assertTrue(retried.isEmpty())
+        assertTrue(replacements.of(DESK).first().isEmpty())
     }
 
     @Test

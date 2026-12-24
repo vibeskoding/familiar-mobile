@@ -23,6 +23,7 @@ import com.vibeskoding.familiar.app.presentation.computers.CheckUpModel
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
 import com.vibeskoding.familiar.app.presentation.computers.SetupModel
+import com.vibeskoding.familiar.app.presentation.computers.TrustRecord
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.Settings
@@ -31,6 +32,7 @@ import com.vibeskoding.familiar.host.computer.CardsLook
 import com.vibeskoding.familiar.host.computer.CheckTools
 import com.vibeskoding.familiar.host.computer.CheckUp
 import com.vibeskoding.familiar.host.computer.CliProfiles
+import com.vibeskoding.familiar.host.computer.KeyReplacements
 import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.connection.BackgroundHealth
 import com.vibeskoding.familiar.host.connection.ChosenCommandConnections
@@ -128,8 +130,13 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
 
     private fun ports(): ComputersPorts {
         val repository = services.platform.computers
-        val computers = ComputersModel(repository, identity)
-        val connections = ConnectionsModel(computers, repository, pool, pool.problems())
+        val replacements = KeyReplacements(services.platform.phoneState)
+        val computers = ComputersModel(repository, identity) { id ->
+            replacements.forget(id)
+            profiles.forget(id)
+        }
+        val trustRecord = TrustRecord(replacements, services.platform.clock)
+        val connections = ConnectionsModel(computers, repository, pool, pool.problems(), trustRecord)
         val look = cards?.let { CardsLook.over(it.packages) }
         val checkUp = CheckUp(pool, CheckTools(ScriptCliProbe(), CliSessionsLook(), look), profiles)
         val background = BackgroundChoice(services.platform.phoneState)

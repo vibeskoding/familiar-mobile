@@ -49,7 +49,12 @@ sealed interface PhoneKeyState {
 }
 
 /** Adds, lists and removes computers, and gives this phone's public key. */
-class ComputersModel(private val repository: ComputerRepository, private val keys: PhoneKeys) {
+class ComputersModel(
+    private val repository: ComputerRepository,
+    private val keys: PhoneKeys,
+    /** Removes what other parts keep on the phone about a computer that is gone. */
+    private val forgotten: suspend (Long) -> Unit = {},
+) {
     /** The computers now and after every change. */
     val state: Flow<ComputersState> = repository.computers().map { read ->
         read.fold(onSuccess = { ComputersState.Loaded(it) }, onFailure = { ComputersState.Unavailable(it) })
@@ -61,17 +66,31 @@ class ComputersModel(private val repository: ComputerRepository, private val key
 
         is Outcome.Success -> repository.add(checked.value).fold(
             onSuccess = { SaveResult.Saved(it) },
-            onFailure = { error ->
-                when (error) {
-                    AddComputerError.LabelTaken -> SaveResult.LabelTaken
-                    is AddComputerError.Storage -> SaveResult.StorageFailed
-                }
-            },
+            onFailure = ::resultOf,
         )
     }
 
-    /** Forgets the computer on this phone. */
-    suspend fun remove(computerId: Long): Outcome<Unit, RepositoryError> = repository.remove(computerId)
+    /** Gives [computer] another name; every screen follows the store, so it shows at once (US-009.1). */
+    suspend fun rename(computer: Computer, label: String): SaveResult {
+        val typed = with(computer.address) { ComputerForm(label, host, port.toString(), username) }
+        return when (val checked = validateComputer(typed)) {
+            is Outcome.Failure -> SaveResult.Invalid(checked.error.byField)
+
+            is Outcome.Success -> {
+                val renamed = computer.copy(label = checked.value.label)
+                repository.update(renamed).fold(onSuccess = { SaveResult.Saved(renamed) }, onFailure = ::resultOf)
+            }
+        }
+    }
+
+    private fun resultOf(error: AddComputerError): SaveResult = when (error) {
+        AddComputerError.LabelTaken -> SaveResult.LabelTaken
+        is AddComputerError.Storage -> SaveResult.StorageFailed
+    }
+
+    /** Forgets the computer on this phone, with all that is kept about it. */
+    suspend fun remove(computerId: Long): Outcome<Unit, RepositoryError> =
+        repository.remove(computerId).also { if (it is Outcome.Success) forgotten(computerId) }
 
     /** The public key, made on the first call. */
     suspend fun phoneKey(): PhoneKeyState = keys.publicKey().fold(

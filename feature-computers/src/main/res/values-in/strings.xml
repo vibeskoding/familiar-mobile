@@ -163,4 +163,15 @@
     <string name="computers_guide_check">Melihat sebentar komputer Anda.</string>
     <string name="computers_guide_approvals">Bagian ini soal keamanan Anda. Baca, lalu pilih.</string>
     <string name="computers_guide_done">Semuanya siap.</string>
+    <string name="computers_rename">Ganti nama</string>
+    <string name="computers_rename_save">Simpan nama</string>
+    <string name="computers_identity">Identitas tersimpan</string>
+    <string name="computers_identity_replaced">Diganti %1$s. Lama %2$s, baru %3$s</string>
+    <string name="computers_replace_how">Cara mengganti kunci tersimpan</string>
+    <string name="computers_replace_title">Ganti kunci tersimpan?</string>
+    <string name="computers_replace_when">Lakukan ini hanya jika Anda tahu mengapa kuncinya berubah, misalnya setelah komputer diinstal ulang. Di komputer itu sendiri, jalankan perintah ini dan bandingkan hasilnya dengan sidik jari baru.</string>
+    <string name="computers_replace_match">Cocok</string>
+    <string name="computers_replace_confirm_title">Percayai kunci baru?</string>
+    <string name="computers_replace_effect">Aplikasi melupakan kunci lama %1$s dan hanya memercayai yang baru.</string>
+    <string name="computers_replace_confirm">Ganti kunci tersimpan</string>
 </resources>

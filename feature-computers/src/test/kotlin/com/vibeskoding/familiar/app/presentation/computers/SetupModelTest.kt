@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.host.computer.KeyReplacements
 import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.FakeConnections
@@ -39,10 +40,10 @@ class SetupModelTest {
         stored: FakeComputers = FakeComputers(),
         hasApprovals: Boolean = false,
     ): SetupModel {
-        val computers = ComputersModel(stored) { Outcome.Success(PhonePublicKey("key line")) }
+        val computers = ComputersModel(stored, { Outcome.Success(PhonePublicKey("key line")) })
         val model = SetupModel(
             computers,
-            ConnectionsModel(computers, stored, connections, problems),
+            ConnectionsModel(computers, stored, connections, problems, trustRecord()),
             SetupProgress(InMemoryPhoneState()),
             hasApprovals,
         )
@@ -128,3 +129,5 @@ class SetupModelTest {
         assertEquals(SetupStep.Done(5), model.step.value)
     }
 }
+
+private fun trustRecord() = TrustRecord(KeyReplacements(InMemoryPhoneState())) { 0 }

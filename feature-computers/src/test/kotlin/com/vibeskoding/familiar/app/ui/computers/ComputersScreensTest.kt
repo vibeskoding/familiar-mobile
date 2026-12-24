@@ -26,6 +26,7 @@ import com.vibeskoding.familiar.app.presentation.computers.ComputersUi
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionBlocker
 import com.vibeskoding.familiar.app.presentation.computers.FailedAttempt
 import com.vibeskoding.familiar.app.presentation.computers.HealthUi
+import com.vibeskoding.familiar.app.presentation.computers.IdentityUi
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.app.presentation.computers.SaveResult
 import com.vibeskoding.familiar.core.computer.Computer
@@ -36,6 +37,7 @@ import com.vibeskoding.familiar.core.connection.BackgroundStop
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.core.connection.StopReason
+import com.vibeskoding.familiar.host.computer.KeyReplacement
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -56,6 +58,8 @@ class ComputersScreensTest {
     val compose = createComposeRule()
 
     private val desk = Computer(1, "Desk", SshAddress("desk.lan", 22, "user"))
+    private val oldKey = HostKey("ssh-ed25519", byteArrayOf(1))
+    private val newKey = HostKey("ssh-ed25519", byteArrayOf(2))
     private val key = PhoneKeyState.Ready("key line", "install command")
     private val events = mutableListOf<String>()
     private val text = TextActions(copy = { events += "copy $it" }, share = { events += "share $it" })
@@ -192,14 +196,45 @@ class ComputersScreensTest {
 
     @Test
     fun aChangedIdentityOffersNoWayToGoOn() {
-        val changed = ConnectionBlocker.IdentityChanged("SHA256:old", "SHA256:new")
+        val changed = ConnectionBlocker.IdentityChanged(oldKey, newKey)
         show(detailsOf(ConnectionState.Offline(OfflineReason.IdentityNotTrusted), blocker = changed)) {
-            seen("SHA256:old")
-            seen("SHA256:new")
+            seen(changed.pinnedFingerprint)
+            seen(changed.offeredFingerprint)
             compose.onAllNodes(hasClickAction()).assertCountEquals(1)
         }
         compose.onNode(hasClickAction()).performClick()
         assertEquals(listOf("leave"), events)
+    }
+
+    @Test
+    fun theSavedKeyIsReplacedOnlyAfterTwoConfirmations() {
+        val changed = ConnectionBlocker.IdentityChanged(oldKey, newKey)
+        val replaceable = details.copy(replaceKey = { events += "replace ${it.offeredFingerprint}" })
+        val stopped = ConnectionState.Offline(OfflineReason.IdentityNotTrusted)
+        val ui = ComputerDetailsUi(desk, stopped, null, changed, key)
+        compose.setContent { FamiliarTheme { ComputerDetailsScreen(ui, notStored = false, replaceable) } }
+        compose.onNodeWithText("How to replace the saved key").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("How to replace the saved key").performClick()
+        compose.onNodeWithText("They match").performClick()
+        assertEquals(emptyList(), events)
+        compose.onNodeWithText("Replace the saved key").performClick()
+        assertEquals(listOf("replace ${changed.offeredFingerprint}"), events)
+    }
+
+    @Test
+    fun aComputerIsRenamedInPlaceAndShowsItsSavedIdentity() {
+        val named = details.copy(rename = { name -> events += "rename $name"; SaveResult.LabelTaken })
+        val identity = IdentityUi("SHA256:saved", listOf(KeyReplacement(0, "SHA256:was", "SHA256:saved")))
+        val ui = ComputerDetailsUi(desk, ConnectionState.Online(0), null, null, key, identity)
+        compose.setContent { FamiliarTheme { ComputerDetailsScreen(ui, notStored = false, named) } }
+        compose.onNodeWithText("Rename").performClick()
+        compose.onNodeWithText("Save the name").performClick()
+        compose.onNodeWithText("Name already used")
+            .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("SHA256:saved").performScrollTo().assertIsDisplayed()
+        seen("Old SHA256:was")
+        assertEquals(listOf("rename Desk"), events)
     }
 
     @Test

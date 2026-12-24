@@ -127,6 +127,8 @@ private fun Details(id: Long, ports: ComputersPorts, navigator: Navigator, modif
                 retry = { ports.scope.launch { model.retry(id) } },
                 trust = { identity -> answers.launch { notStored = !model.trust(id, identity) } },
                 text = textActionsOf(context),
+                rename = { label -> ports.computers.rename(shown.computer, label) },
+                replaceKey = { changed -> answers.launch { notStored = !model.replaceKey(id, changed) } },
             ),
             modifier = modifier,
         )

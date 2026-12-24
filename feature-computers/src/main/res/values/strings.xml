@@ -169,4 +169,15 @@
     <string name="computers_guide_check">Taking a quick look at your computer.</string>
     <string name="computers_guide_approvals">This part is about your safety. Read it, then choose.</string>
     <string name="computers_guide_done">Everything is set.</string>
+    <string name="computers_rename">Rename</string>
+    <string name="computers_rename_save">Save the name</string>
+    <string name="computers_identity">Saved identity</string>
+    <string name="computers_identity_replaced">Replaced %1$s. Old %2$s, new %3$s</string>
+    <string name="computers_replace_how">How to replace the saved key</string>
+    <string name="computers_replace_title">Replace the saved key?</string>
+    <string name="computers_replace_when">Only do this when you know why the key changed, for example after the computer was installed again. On the computer itself, run this command and compare what it prints with the new fingerprint.</string>
+    <string name="computers_replace_match">They match</string>
+    <string name="computers_replace_confirm_title">Trust the new key?</string>
+    <string name="computers_replace_effect">The app forgets the old key of %1$s and trusts only the new one.</string>
+    <string name="computers_replace_confirm">Replace the saved key</string>
 </resources>

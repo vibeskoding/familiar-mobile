@@ -64,6 +64,7 @@ private fun ConnectionStatus(
         actions = { if (online) Done(actions) else StillTrying(ui.state, actions) },
     ) {
         FamiliarText(addressOf(ui.computer), colour = FamiliarTheme.palette.surface.foregroundMuted)
+        actions.rename?.let { RenameComputer(ui.computer.label, it) }
         FamiliarText(
             text = wordOf(ui.state),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -72,6 +73,7 @@ private fun ConnectionStatus(
         explanationOf(ui)?.let { FamiliarText(it) }
         if (mayNeedVpn(ui.state)) FamiliarText(stringResource(R.string.computers_vpn_hint))
         checkUp()
+        SavedIdentity(ui.identity)
     }
 }
 

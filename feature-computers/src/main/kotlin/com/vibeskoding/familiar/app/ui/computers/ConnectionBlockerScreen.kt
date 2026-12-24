@@ -20,7 +20,7 @@ internal fun ConnectionBlockerScreen(ui: BlockerUi, actions: DetailsActions, mod
     when (val blocker = ui.blocker) {
         is ConnectionBlocker.VerifyIdentity -> VerifyIdentity(blocker, ui, actions, modifier)
 
-        is ConnectionBlocker.IdentityChanged -> IdentityChanged(blocker, ui.computer, actions.leave, modifier)
+        is ConnectionBlocker.IdentityChanged -> IdentityChanged(blocker, ui, actions, modifier)
 
         ConnectionBlocker.AllowPhone -> AllowPhone(ui, actions, modifier)
 
@@ -72,33 +72,6 @@ private fun VerifyIdentity(
         FamiliarText(stringResource(R.string.verify_compare))
         CopyableBlock(blocker.checkCommand, actions.text.copy)
         FamiliarText(stringResource(R.string.verify_warning))
-    }
-}
-
-/** A hard stop (US-006): the only way on is to leave. */
-@Composable
-private fun IdentityChanged(
-    blocker: ConnectionBlocker.IdentityChanged,
-    computer: Computer,
-    onLeave: () -> Unit,
-    modifier: Modifier,
-) {
-    Panel(
-        title = computer.label,
-        modifier = modifier,
-        heading = stringResource(R.string.changed_title),
-        actions = { FamiliarButton(stringResource(R.string.computers), onLeave) },
-    ) {
-        FamiliarText(
-            text = stringResource(R.string.changed_body, addressOf(computer)),
-            colour = FamiliarTheme.palette.accent.danger,
-        )
-        FamiliarText(stringResource(R.string.changed_saved), role = TextRole.Section)
-        CodeBlock(blocker.pinnedFingerprint)
-        FamiliarText(stringResource(R.string.changed_offered), role = TextRole.Section)
-        CodeBlock(blocker.offeredFingerprint)
-        FamiliarText(stringResource(R.string.changed_causes))
-        FamiliarText(stringResource(R.string.changed_what_now))
     }
 }
 

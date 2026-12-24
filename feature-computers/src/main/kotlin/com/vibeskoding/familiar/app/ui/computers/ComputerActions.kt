@@ -29,11 +29,16 @@ data class AddComputerActions(
     val cancel: () -> Unit,
 )
 
-/** What the person can do about one computer. [trust] gives `false` when the answer could not be stored. */
+/**
+ * What the person can do about one computer. [trust] gives `false` when the answer could not be stored. A place that
+ * offers no [rename] or no [replaceKey] shows no control for it.
+ */
 @Immutable
 data class DetailsActions(
     val leave: () -> Unit,
     val retry: () -> Unit,
     val trust: (ConnectionBlocker.VerifyIdentity) -> Unit,
     val text: TextActions,
+    val rename: (suspend (String) -> SaveResult)? = null,
+    val replaceKey: ((ConnectionBlocker.IdentityChanged) -> Unit)? = null,
 )

@@ -104,6 +104,7 @@ private fun OnTheWay(id: Long, ports: ComputersPorts, back: () -> Unit, modifier
             retry = { ports.scope.launch { model.retry(id) } },
             trust = { identity -> answers.launch { notStored = !model.trust(id, identity) } },
             text = text,
+            replaceKey = { changed -> answers.launch { notStored = !model.replaceKey(id, changed) } },
         )
         ComputerDetailsScreen(shown, notStored, actions, modifier)
     }
