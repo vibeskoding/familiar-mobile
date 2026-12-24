@@ -3,6 +3,13 @@ package com.vibeskoding.familiar.app.data.store
 import com.vibeskoding.familiar.app.data.store.harness.AuditingSqlDriver
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
+import com.vibeskoding.familiar.app.feature.records.ApprovalDecision
+import com.vibeskoding.familiar.app.feature.records.ApprovalEntry
+import com.vibeskoding.familiar.app.feature.records.ApprovalOutcome
+import com.vibeskoding.familiar.app.feature.records.AuthMethod
+import com.vibeskoding.familiar.app.feature.records.CachedSession
+import com.vibeskoding.familiar.app.feature.records.HostEvent
+import com.vibeskoding.familiar.app.feature.records.SessionCursor
 import com.vibeskoding.familiar.core.session.SessionState
 import java.sql.SQLException
 import kotlin.test.AfterTest
@@ -216,10 +223,11 @@ class StoreOperationsTest {
     fun aBatchCountsNewEventsIgnoresDuplicatesAndMovesTheOffset() {
         val events = HostEventStore(database)
         audit.reset()
-        assertEquals(2, events.accept(computerId, listOf(event("a"), event("b")), newOffset = 100, receivedAtMs = 5))
+        val first = listOf(event("a"), event("b"))
+        assertEquals(first, events.accept(computerId, first, newOffset = 100, receivedAtMs = 5))
         assertAtomic()
         assertEquals(
-            1,
+            listOf(event("c")),
             events.accept(computerId, listOf(event("b"), event("c"), event("c")), newOffset = 250, receivedAtMs = 6),
         )
         assertEquals(3L, count("host_event"))
@@ -230,15 +238,16 @@ class StoreOperationsTest {
     @Test
     fun anEmptyBatchStillMovesTheOffset() {
         val events = HostEventStore(database)
-        assertEquals(0, events.accept(computerId, emptyList(), newOffset = 7, receivedAtMs = 1))
+        assertEquals(emptyList(), events.accept(computerId, emptyList(), newOffset = 7, receivedAtMs = 1))
         assertEquals(7L, events.offset(computerId))
     }
 
     @Test
     fun theSameEventIdOnTwoComputersIsTwoEvents() {
         val events = HostEventStore(database)
-        assertEquals(1, events.accept(computerId, listOf(event("a")), newOffset = 1, receivedAtMs = 1))
-        assertEquals(1, events.accept(otherComputerId, listOf(event("a")), newOffset = 1, receivedAtMs = 1))
+        val same = listOf(event("a"))
+        assertEquals(same, events.accept(computerId, same, newOffset = 1, receivedAtMs = 1))
+        assertEquals(same, events.accept(otherComputerId, same, newOffset = 1, receivedAtMs = 1))
     }
 
     @Test

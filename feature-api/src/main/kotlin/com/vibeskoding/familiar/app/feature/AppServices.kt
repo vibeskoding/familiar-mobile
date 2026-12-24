@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.feature
 
 import android.content.Context
+import com.vibeskoding.familiar.app.feature.records.PhoneRecords
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import com.vibeskoding.familiar.host.computer.ComputerRepository
@@ -21,6 +22,7 @@ interface Platform {
     val clock: WallClock
     val phoneState: PhoneState
     val settings: SettingsStore
+    val records: PhoneRecords
     val computers: ComputerRepository
 }
 
