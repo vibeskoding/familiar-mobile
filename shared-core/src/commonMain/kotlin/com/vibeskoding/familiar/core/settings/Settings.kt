@@ -36,6 +36,9 @@ public object Settings {
     /** The room between and inside rows; read it with [DensityChoice.of]. */
     public val density: TextSetting = TextSetting("appearance.density", default = DensityChoice.Normal.key)
 
+    /** The line height of the chat; read it with [ChatLineHeight.of]. Empty follows the density. */
+    public val chatLineHeight: TextSetting = TextSetting("appearance.chat_line_height", default = "")
+
     /** Code theme id (TE-181); empty means the default pair of the app theme. */
     public val codeTheme: TextSetting = TextSetting("appearance.code_theme", default = "")
 }
