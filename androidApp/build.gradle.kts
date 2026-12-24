@@ -37,6 +37,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    packaging {
+        // Build metadata of the Bouncy Castle and SLF4J jars: duplicate paths that nothing reads on Android.
+        resources.excludes += listOf("META-INF/versions/**", "META-INF/DEPENDENCIES")
+    }
+
     buildTypes {
         release {
             // Code and resource shrinking, obfuscation and optimisation (R8, AGP 9.3+ DSL). The release artifact is
@@ -53,6 +58,21 @@ dependencies {
     implementation(projects.sharedHost)
     implementation(projects.adapterClaudecode)
     implementation(projects.uiSystem)
+    implementation(projects.featureApi)
+    implementation(projects.featureComputers)
+    implementation(projects.featureApprovals)
+    implementation(projects.featureSessions)
+    implementation(projects.featureChat)
+    implementation(projects.featureComposer)
+    implementation(projects.featureTerminal)
+    implementation(projects.featureFiles)
+    implementation(projects.featureSettings)
+    // Stand-ins for ports that no package has built yet; removed at the end (docs/build/parallel-plan.md, section 6).
+    implementation(projects.sharedFakes)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.window)
     implementation(libs.androidx.activity.compose)
     // Installs the baseline profile (src/main/baseline-prof.txt) at first run on devices that need it.
     implementation(libs.androidx.profileinstaller)
@@ -63,6 +83,7 @@ dependencies {
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlin.test.junit5)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.sqldelight.sqlite.driver)
     testRuntimeOnly(platform(libs.junit.bom))
     testRuntimeOnly(libs.junit.platform.launcher)

@@ -1,0 +1,52 @@
+package com.vibeskoding.familiar.app.feature
+
+import com.vibeskoding.familiar.core.session.SessionRef
+
+/** Every place the app can show. One feature owns each; the shell decides in which pane it is drawn. */
+sealed interface Destination {
+    /** The one session list, home on a phone and the sidebar on a wide window. */
+    data object Sessions : Destination
+
+    /** Search over the text of every conversation (US-117). */
+    data object Search : Destination
+
+    data object NewSession : Destination
+
+    /** The conversation of [session]. */
+    data class Chat(val session: SessionRef) : Destination
+
+    /** The agents of [session]. */
+    data class Agents(val session: SessionRef) : Destination
+
+    data class Terminal(val session: SessionRef) : Destination
+
+    /** Files of the project of [session], opened at [path] or at the project folder. */
+    data class Files(val session: SessionRef, val path: String? = null) : Destination
+
+    /** One file, at [line] when the link named one. */
+    data class FileView(val session: SessionRef, val path: String, val line: Int? = null) : Destination
+
+    data class Changes(val session: SessionRef) : Destination
+
+    /** The full card of one request. */
+    data class Decision(val id: String) : Destination
+
+    data object ApprovalHistory : Destination
+
+    data object Computers : Destination
+
+    data object AddComputer : Destination
+
+    data class ComputerDetails(val computerId: Long) : Destination
+
+    data object Settings : Destination
+
+    data object About : Destination
+}
+
+/** Moves between places. The shell implements it; a screen gets plain callbacks from its feature's wiring. */
+interface Navigator {
+    fun open(destination: Destination)
+
+    fun back()
+}

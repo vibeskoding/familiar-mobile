@@ -33,7 +33,9 @@ nice -n 10 ./gradlew --max-workers=4 build   # compile, unit tests, every gate b
 | `tools/gates/verify-seeds.sh` | every gate rejects its seeded violation from `gate-seeds/` |
 
 Modules: `shared-core`, `shared-host` and `adapter-claudecode` (Kotlin Multiplatform, no Android or JVM API in
-`commonMain`), `ui-system` (Compose design system), `androidApp`, and `architecture-test`. Decisions: `docs/decisions/`.
+`commonMain`), `shared-fakes` (stand-ins for the ports), `ui-system` and `ui-render` (Compose design system and text rendering),
+`feature-api` and one `feature-*` module per area, `androidApp` (the shell and the wiring), and `architecture-test`.
+Who builds what: `docs/build/parallel-plan.md`. Decisions: `docs/decisions/`.
 
 ## The Familiar family
 

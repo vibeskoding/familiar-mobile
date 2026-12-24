@@ -23,6 +23,7 @@ Every record carries an absolute date and who decided. Records written by the bu
 | [dep-kotlin-test](dep-kotlin-test.md) | Test framework for shared and Android code |
 | [dep-kotlinx-serialization-json](dep-kotlinx-serialization-json.md) | JSON tree reader for host output (`parseAgents`) |
 | [dep-sqldelight](dep-sqldelight.md) | Local store library: SQLDelight vs Room KMP |
+| [dep-m0-m3-batch](dep-m0-m3-batch.md) | Terminal, Markdown, code colours, lifecycle, WorkManager and JVM screen tests for the parallel build |
 
 ## Test infrastructure (E-02)
 

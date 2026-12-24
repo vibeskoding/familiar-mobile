@@ -103,12 +103,16 @@ until each rule below holds and its gate passes. These rules add to the working 
 ## Product and security rules (from the plan; must hold everywhere)
 - Never read, store, print or relay Claude credentials or tokens; never offer a Claude login. The user's own
   unmodified `claude` binary does the work. Every prompt and every approval comes from a person.
+  Owner exception (2026-12-24): the app may send `/compact` by itself while the auto-compact setting is on (default on).
 - Clean room: never open the code of Anthropic's VS Code extension, CLI or SDK; use public docs only. Our own UX, names,
   copy and icons.
 - Trademarks: no "Claude", "Claude Code" or "Anthropic" in product names, ids, prefixes or icons; plain-text "works with
   Claude Code" only; no spark or asterisk shapes; no terracotta `#D97757` or cream palette.
 - Approvals: full verbatim tool input with control and bidi characters made visible; biometric for every approval;
   signed answers; the hook never blocks the computer user and never adds permission rules.
+  Owner exception (2026-12-24): a rule the person picks through "Always allow" is the one permission rule the app may add.
+  Only the CLI's own suggestions are offered, the card shows the exact rule and where it is saved, none is preselected,
+  and the biometric is still required.
 
 ## Commits and releases
 - Commits are authored `ifundeasy <ifundeasy@gmail.com>`, small and descriptive (imperative subject, body explaining

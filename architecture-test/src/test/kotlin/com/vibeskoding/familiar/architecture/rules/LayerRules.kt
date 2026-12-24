@@ -33,12 +33,26 @@ internal object LayerRules {
         Layer.Root to Layer.entries.toSet(),
     )
 
+    /** A feature module holds its own screens, state holders, data and adapters, and the wiring of them. */
+    private val featureLayers = setOf(Layer.Ui, Layer.Presentation, Layer.Data, Layer.AppAdapter, Layer.Root)
+
     /** The layers a module may contain; `shared-*` and the design system can never hold app layers. */
     private val moduleLayers: Map<String, Set<Layer>> = mapOf(
         "shared-core" to setOf(Layer.Domain),
         "shared-host" to setOf(Layer.Ports),
         "adapter-claudecode" to setOf(Layer.AdapterLibrary),
+        "shared-fakes" to setOf(Layer.Ports),
         "ui-system" to setOf(Layer.DesignSystem),
+        "ui-render" to setOf(Layer.DesignSystem),
+        "feature-api" to setOf(Layer.Root),
+        "feature-computers" to featureLayers,
+        "feature-approvals" to featureLayers,
+        "feature-sessions" to featureLayers,
+        "feature-chat" to featureLayers,
+        "feature-composer" to featureLayers,
+        "feature-terminal" to featureLayers,
+        "feature-files" to featureLayers,
+        "feature-settings" to featureLayers,
         "androidApp" to setOf(Layer.Ui, Layer.Presentation, Layer.Data, Layer.AppAdapter, Layer.Root),
     )
 
@@ -82,7 +96,7 @@ internal object LayerRules {
     }
 
     private val platformPrefixes = listOf("java.", "javax.", "android.", "androidx.", "dalvik.", "sun.")
-    private val sharedModules = setOf("shared-core", "shared-host", "adapter-claudecode")
+    private val sharedModules = setOf("shared-core", "shared-host", "shared-fakes", "adapter-claudecode")
 
     /** The shared modules are Kotlin Multiplatform code: no JVM or Android import (the compiler enforces it too). */
     fun platformImports(scope: KoScope): List<Violation> = scope.files

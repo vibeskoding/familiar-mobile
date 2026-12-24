@@ -13,6 +13,7 @@ local.properties
 
 # Build output
 build/
+!docs/build/
 .gradle/
 *.apk
 *.aab
