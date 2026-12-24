@@ -99,7 +99,8 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
                 is GuardedFlow.SwitchMode ->
                     ModeDrive(attached.screen, modeCycleOf(version)).switch(flow, attached::requireStillIdle)
 
-                is GuardedFlow.Rewind -> RewindDrive(attached.screen).rewind(flow.prompt, flow.scope)
+                is GuardedFlow.Rewind ->
+                    RewindDrive(attached.screen).rewind(flow.prompt, flow.scope, attached::requireStillIdle)
 
                 // Their screens were never recorded, so no version proves them and the check above refuses them.
                 is GuardedFlow.Fork, is GuardedFlow.StopAgent, is GuardedFlow.StopTask, is GuardedFlow.TakeBack,

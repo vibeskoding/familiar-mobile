@@ -639,6 +639,25 @@ class DrivenTerminalTest {
     }
 
     @Test
+    fun aRewindAsksTheListAgainBeforeEveryCommittingKey() = runTest {
+        val idle = row
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        val moved = listOf(idle.copy(sessionId = "s2"))
+        var reads = 0
+        listed = listOf(idle)
+        onList = { if (++reads == 2) listed = moved }
+        assertIs<TypeError.Host>(terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.isEmpty(), cli.keys.toString())
+
+        listed = listOf(idle)
+        onList = {}
+        cli.afterWrite = { key -> if (key == ENTER) listed = moved }
+        assertIs<TypeError.Host>(terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.none { it in "1".."9" }, cli.keys.toString())
+        assertEquals(null, cli.restored)
+    }
+
+    @Test
     fun aRewindNeverStopsATurnOrADraft() = runTest {
         val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
         cli.isWorking = true
