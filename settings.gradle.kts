@@ -24,6 +24,17 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // The 220 MB Android runtime of Robolectric (tests only) and nothing else: Maven Central answers 429 for it.
+        // Its checksum in gradle/verification-metadata.xml is the one Maven Central publishes, never one computed from
+        // this download. See docs/decisions/dec-0004-robolectric-runtime-source.md.
+        exclusiveContent {
+            forRepository {
+                maven("https://maven-central.storage-download.googleapis.com/maven2") {
+                    name = "mavenCentralMirrorForRobolectricRuntime"
+                }
+            }
+            filter { includeModule("org.robolectric", "android-all-instrumented") }
+        }
     }
 }
 
