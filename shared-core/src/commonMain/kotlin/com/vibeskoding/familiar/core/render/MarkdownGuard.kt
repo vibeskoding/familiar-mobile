@@ -50,7 +50,9 @@ private class Place(val source: String, val start: Int)
 
 private fun placeOf(block: MarkdownBlock): Place = when (block) {
     is MarkdownBlock.Table -> Place(block.source, block.sourceStart)
+
     is MarkdownBlock.Code -> Place(block.source, if (block.source.isEmpty()) -1 else block.sourceStart)
+
     is MarkdownBlock.Paragraph,
     is MarkdownBlock.Heading,
     is MarkdownBlock.CodePart,

@@ -10,7 +10,12 @@ private fun records(vararg records: String) = records.joinToString("") { "$it\u0
 class GitCountsTest {
     @Test
     fun everyFileHasItsSize() {
-        val output = records("3\t1\tsrc/a b.kt", "-\t-\tlogo.png", "0${TAB}0${TAB}你\n好.txt", "2${TAB}0${TAB}with${TAB}tab")
+        val output = records(
+            "3\t1\tsrc/a b.kt",
+            "-\t-\tlogo.png",
+            "0${TAB}0${TAB}你\n好.txt",
+            "2${TAB}0${TAB}with${TAB}tab",
+        )
         assertEquals(
             mapOf(
                 "src/a b.kt" to ChangeSize.Lines(3, 1),

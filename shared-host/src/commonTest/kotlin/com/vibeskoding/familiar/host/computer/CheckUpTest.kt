@@ -169,4 +169,3 @@ private class PackagesThatAnswer(private val answer: Outcome<Unit, HostError>) :
 
     private fun unused(): Nothing = error("the check-up only looks")
 }
-
