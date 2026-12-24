@@ -29,7 +29,7 @@ import java.time.ZoneId
  * the private half that leaves this class is only a handle. It needs no unlock, so a reconnect works while the phone is
  * locked. The type is ECDSA P-256, the documented alternative to Ed25519 for the Keystore (architecture section 8).
  */
-internal class KeystoreIdentity(private val io: CoroutineDispatcher, private val device: String) :
+internal class KeystoreIdentity(private val io: CoroutineDispatcher, private val device: () -> String) :
     DeviceIdentity,
     PhoneKeys {
     private val creation = Mutex()
@@ -45,7 +45,7 @@ internal class KeystoreIdentity(private val io: CoroutineDispatcher, private val
     private fun lineOf(public: java.security.PublicKey, created: LocalDate): String = authorizedKeysLine(
         keyType = KeyType.fromKey(public).toString(),
         blob = Buffer.PlainBuffer().putPublicKey(public).compactData,
-        device = device,
+        device = device(),
         created = created,
     )
 
