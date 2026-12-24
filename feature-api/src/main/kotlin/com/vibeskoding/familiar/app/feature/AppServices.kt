@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.feature
 
 import android.content.Context
+import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import com.vibeskoding.familiar.host.computer.ComputerRepository
@@ -13,6 +14,7 @@ import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.time.WallClock
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import com.vibeskoding.familiar.host.update.AppUpdates
 import kotlinx.coroutines.CoroutineScope
 
 /** What the process gives every feature before any feature exists. [scope] lives as long as the process. */
@@ -39,4 +41,8 @@ interface AppServices {
     val prompts: PromptDesk
     val approvals: ApprovalDesk
     val personCheck: PersonCheck
+    val problems: ProblemRecorder
+
+    /** The one update engine of the process; null in a build without signing keys. */
+    val updates: AppUpdates?
 }

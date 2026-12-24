@@ -43,10 +43,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /** A key that no view used, also while nothing has the focus: a shortcut, or Esc for the support pane. */
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
-        shell.shortcuts.handle(ComposeKeyEvent(event)) ||
-            (keyCode == KeyEvent.KEYCODE_ESCAPE && shell.closeTool()) ||
-            super.onKeyDown(keyCode, event)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = shell.shortcuts.handle(ComposeKeyEvent(event)) ||
+        (keyCode == KeyEvent.KEYCODE_ESCAPE && shell.closeTool()) ||
+        super.onKeyDown(keyCode, event)
 
     @Composable
     private fun currentFold(): Fold? {

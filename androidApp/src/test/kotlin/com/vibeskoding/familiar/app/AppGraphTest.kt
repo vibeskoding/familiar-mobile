@@ -65,7 +65,9 @@ class AppGraphTest {
     @Test
     fun readingEveryPortEndsWithoutACycle() {
         val graph = AppGraph(platform)
-        val ports = with(graph) { listOf(connections, sessions, activity, terminal, prompts, approvals, personCheck) }
+        val ports = with(graph) {
+            listOf(connections, sessions, activity, terminal, prompts, approvals, personCheck, problems)
+        }
         assertEquals(ports.size, ports.toSet().size)
     }
 }

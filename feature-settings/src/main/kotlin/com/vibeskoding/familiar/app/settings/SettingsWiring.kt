@@ -13,6 +13,7 @@ import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.UpdateSettings
 import com.vibeskoding.familiar.host.data.StoredProblems
+import com.vibeskoding.familiar.host.update.AppUpdates
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -34,6 +35,9 @@ class SettingsWiring(val services: AppServices) {
             platform.scope.launch { PastExits(platform.context, platform.phoneState).recordNew(record) }
         }
     }
+
+    /** The update engine that the daily job shares with the screens; none until the updater is one per process. */
+    val updates: AppUpdates? = null
 
     private fun ports(): SettingsPorts {
         val platform = services.platform

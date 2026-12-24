@@ -20,6 +20,7 @@ import com.vibeskoding.familiar.app.files.FilesWiring
 import com.vibeskoding.familiar.app.sessions.SessionsWiring
 import com.vibeskoding.familiar.app.settings.SettingsWiring
 import com.vibeskoding.familiar.app.terminal.TerminalWiring
+import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import com.vibeskoding.familiar.host.computer.ComputerRepository
@@ -31,6 +32,7 @@ import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.time.WallClock
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import com.vibeskoding.familiar.host.update.AppUpdates
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +77,8 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     override val prompts: PromptDesk get() = composer.prompts
     override val approvals: ApprovalDesk get() = approvalCards.desk
     override val personCheck: PersonCheck get() = approvalCards.personCheck
+    override val problems: ProblemRecorder get() = settingsScreens.problems
+    override val updates: AppUpdates? get() = settingsScreens.updates
 
     /** Builds what works without a screen: the queue sends the messages that were held before a restart. */
     fun startQueue(): PromptDesk = prompts

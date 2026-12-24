@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app
 
 import android.app.Application
+import android.os.Process
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppServicesOwner
 import kotlinx.coroutines.launch
@@ -16,6 +17,8 @@ class FamiliarApplication :
 
     override fun onCreate() {
         super.onCreate()
+        // The picture service draws in an isolated process, which may not open the store or any other file.
+        if (Process.isIsolated()) return
         installGuards()
         graph.startQueue()
         platform.scope.launch { platform.records.purgeExpired() }
