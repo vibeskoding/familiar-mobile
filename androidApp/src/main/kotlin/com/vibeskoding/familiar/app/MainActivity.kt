@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
                 FamiliarTheme {
                     graph.Locked {
                         LocalDataGate(app.platform.localData, ::startAgain) {
-                            Shell(shell, graph.features, graph.notices)
+                            Shell(shell, graph.features, graph.notices, graph::placesOnScreen)
                         }
                     }
                 }

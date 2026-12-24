@@ -52,15 +52,22 @@ private data class PlacedEntry(val entry: Entry, val at: Span, val navigator: Na
 
 /**
  * The app in the current [window]: its panes, its keyboard shortcuts and the messages above them. [notices] is drawn
- * over the panes at the top, for what concerns the whole app, such as an update.
+ * over the panes at the top, for what concerns the whole app, such as an update. [onPlaces] gets the places the panes
+ * draw whenever they change, and an empty list while the app is not on the screen.
  */
 @Composable
-fun Shell(model: ShellModel, features: List<Feature>, notices: AppSlot, window: WindowShape = currentWindowShape()) {
+fun Shell(
+    model: ShellModel,
+    features: List<Feature>,
+    notices: AppSlot,
+    onPlaces: (List<Destination>) -> Unit,
+    window: WindowShape = currentWindowShape(),
+) {
     val shortcuts = model.shortcuts
     var isHelpShown by rememberSaveable { mutableStateOf(false) }
     ShortcutScope(shortcuts) {
         ShellShortcuts(model) { isHelpShown = true }
-        Panes(model, features, window)
+        Panes(model, features, onPlaces, window)
         val navigator = remember(model) { ShellMoves(model, showDrawer = {}).fromSupport }
         notices.Content(navigator, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
         MessageHost(LocalMessages.current, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
@@ -88,7 +95,12 @@ private fun ShellShortcuts(model: ShellModel, showHelp: () -> Unit) {
  * by [shellPanes] for the current window. A pane keeps its state when it moves, because it is the same composition.
  */
 @Composable
-private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShape) {
+private fun Panes(
+    model: ShellModel,
+    features: List<Feature>,
+    onPlaces: (List<Destination>) -> Unit,
+    window: WindowShape,
+) {
     val stack = model.stack
     val panes = shellPanes(window, stack.open, model.sidebar, listMinimum())
     var drawer by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +109,8 @@ private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShap
     moves.listIsBeside = !drawerFits
     val states = rememberSaveableStateHolder()
     ForgetClosedPlaces(stack) { states.removeState(it) }
+    val shown = placed(panes, stack, moves)
+    ReportPlaces(shown.map { it.entry.place }, onPlaces)
     BackHandler(enabled = stack.canGoBack || drawer) { if (drawer && drawerFits) drawer = false else moves.back() }
 
     Box(
@@ -104,7 +118,7 @@ private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShap
             .openDrawerFromEdge(enabled = drawerFits && !drawer) { drawer = true }
             .onKeyEvent { it.key == Key.Escape && it.type == KeyEventType.KeyDown && model.closeTool() },
     ) {
-        placed(panes, stack, moves).forEach { (entry, at, navigator) ->
+        shown.forEach { (entry, at, navigator) ->
             key(entry.id) {
                 Pane(at, heightOf(entry.place, features, panes, window), window) {
                     EntryScope(entry, model, states) { Draw(features, entry.place, navigator) }

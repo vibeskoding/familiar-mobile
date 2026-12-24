@@ -79,7 +79,9 @@ class SendAMessageFakeHostTest {
         }
         val graph = AppGraph(phone)
         val shell = ShellModel(SavedStateHandle())
-        compose.setContent { FamiliarTheme { Shell(shell, graph.features, graph.notices) } }
+        compose.setContent {
+            FamiliarTheme { Shell(shell, graph.features, graph.notices, graph::placesOnScreen) }
+        }
     }
 
     private fun waitFor(text: String) = try {

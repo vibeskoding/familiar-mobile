@@ -99,6 +99,9 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     @Composable
     fun Locked(content: @Composable () -> Unit) = approvalCards.Locked(content)
 
+    /** Which places the panes draw now: a session the person looks at needs no notification (US-054.6). */
+    fun placesOnScreen(places: List<Destination>) = computers.placesOnScreen(places)
+
     /** What concerns the whole app, drawn above every pane. */
     val notices: AppSlot by lazy { stacked(computers.notices, settingsScreens.notices) }
 

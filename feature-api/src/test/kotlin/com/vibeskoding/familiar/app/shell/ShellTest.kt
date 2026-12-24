@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +31,11 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
@@ -50,6 +55,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 /** The shell with one stand-in feature: each place shows its name, a counter that must survive, and its links. */
@@ -67,6 +73,11 @@ class ShellTest {
     private var fold: Fold? by mutableStateOf(null)
 
     private var isChatDocked = false
+    private var isOpen by mutableStateOf(true)
+    private val screen = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this)
+    }
+    private val reports = mutableListOf<List<Destination>>()
 
     private val everything = object : Feature {
         override fun owns(destination: Destination) = true
@@ -89,8 +100,12 @@ class ShellTest {
 
     private fun show(at: Int) {
         width = at
+        compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.RESUMED }
         compose.setContent {
-            FamiliarTheme { Shell(model, listOf(everything), notices, WindowShape(Dp.of(width), Dp.of(700), fold)) }
+            val window = WindowShape(Dp.of(width), Dp.of(700), fold)
+            CompositionLocalProvider(LocalLifecycleOwner provides screen) {
+                FamiliarTheme { if (isOpen) Shell(model, listOf(everything), notices, reports::add, window) }
+            }
         }
     }
 
@@ -115,7 +130,7 @@ class ShellTest {
         var isFirstShown by mutableStateOf(true)
         val first = AppSlot { _, modifier -> if (isFirstShown) BasicText("Connection ended", modifier.height(40.dp)) }
         val both = stacked(first, AppSlot { _, modifier -> BasicText("Update ready", modifier) })
-        compose.setContent { FamiliarTheme { Shell(model, listOf(everything), both) } }
+        compose.setContent { FamiliarTheme { Shell(model, listOf(everything), both, onPlaces = {}) } }
         compose.onNodeWithText("Connection ended").assertTopPositionInRootIsEqualTo(0.dp)
         compose.onNodeWithText("Update ready").assertTopPositionInRootIsEqualTo(40.dp)
         isFirstShown = false
@@ -183,6 +198,39 @@ class ShellTest {
         width = 840
         compose.onNodeWithTag("Sessions").assertIsDisplayed()
         compose.onNodeWithTag("Chat").assertIsDisplayed()
+    }
+
+    @Test
+    fun theShellReportsThePlacesItsPanesDraw() {
+        show(at = 1280)
+        tap("Sessions to chat")
+        tap("Chat to files")
+        assertReported(
+            listOf(Destination.Sessions),
+            listOf(Destination.Sessions, chat),
+            listOf(Destination.Sessions, chat, files),
+        )
+        width = 360
+        assertReported(listOf(files))
+    }
+
+    @Test
+    fun theShellReportsNothingWhileItIsNotOnTheScreen() {
+        show(at = 360)
+        tap("Sessions to chat")
+        assertReported(listOf(Destination.Sessions), listOf(chat))
+        compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.CREATED }
+        assertReported(emptyList())
+        compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.RESUMED }
+        assertReported(listOf(chat))
+        isOpen = false
+        assertReported(emptyList())
+    }
+
+    /** What was reported since the last look. */
+    private fun assertReported(vararg places: List<Destination>) {
+        compose.runOnIdle { assertEquals(places.toList(), reports.toList()) }
+        reports.clear()
     }
 
     @Test
