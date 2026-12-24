@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.core.computer
 
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -99,7 +100,7 @@ class CheckUpTest {
 
     @Test
     fun sessionsThatAreOffFailWithTheirReason() {
-        val off = SessionsFinding.Off(BackgroundReason.Setting)
+        val off = SessionsFinding.Off(BackgroundOff.Setting)
         assertEquals(
             CheckState.Failed(CheckProblem.Sessions(off)),
             states(ALL_WELL.copy(sessions = off))[CheckStep.Sessions],

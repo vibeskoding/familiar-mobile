@@ -81,7 +81,7 @@ private fun ComputerRow(computer: Computer, state: ConnectionState, onOpen: () -
                 .weight(1f)
                 .clickable(role = Role.Button, onClick = onOpen)
                 .heightIn(min = RowTokens.sessionTwoLineCompact.toComposeDp()),
-            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.rowIcon.toComposeDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FamiliarIconImage(ActionIcons.of(UiAction.Computers), label = null, size = IconTokens.bar)
@@ -101,9 +101,10 @@ private fun ComputerRow(computer: Computer, state: ConnectionState, onOpen: () -
 
 @Composable
 private fun RemoveQuestion(computer: Computer, onKeep: () -> Unit, onRemove: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(start = SpacingTokens.s7.toComposeDp())) {
+    val indent = IconTokens.bar.toComposeDp() + SpacingTokens.rowIcon.toComposeDp()
+    Column(Modifier.fillMaxWidth().padding(start = indent)) {
         FamiliarText(stringResource(R.string.remove_explained, computer.label))
-        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp())) {
             FamiliarButton(stringResource(R.string.cancel), onKeep)
             FamiliarButton(stringResource(R.string.remove_confirm), onRemove, icon = ActionIcons.of(UiAction.Delete))
         }

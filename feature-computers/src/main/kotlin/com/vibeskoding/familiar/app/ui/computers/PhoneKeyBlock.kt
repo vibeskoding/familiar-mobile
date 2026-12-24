@@ -14,12 +14,12 @@ import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.CodeBlock
+import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.icons.ActionIcons
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.icons.UiAction
-import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 /** A text for the computer with Copy, and Share where the user has to carry it there. */
@@ -33,7 +33,7 @@ internal fun CopyableBlock(
     var copied by remember(text) { mutableStateOf(false) }
     Column(modifier) {
         CodeBlock(text)
-        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.cardButtonGap.toComposeDp())) {
             FamiliarButton(
                 label = stringResource(if (copied) R.string.copied else R.string.copy),
                 onClick = {
@@ -56,7 +56,7 @@ internal fun PhoneKeyBlock(key: PhoneKeyState, actions: TextActions, text: (Phon
         PhoneKeyState.Creating -> FamiliarText(stringResource(R.string.phone_key_creating))
 
         PhoneKeyState.Unavailable ->
-            FamiliarText(stringResource(R.string.phone_key_unavailable), colour = FamiliarTheme.palette.accent.danger)
+            ErrorLine(stringResource(R.string.phone_key_unavailable))
 
         is PhoneKeyState.Ready -> CopyableBlock(text(key), actions.copy, share = actions.share)
     }

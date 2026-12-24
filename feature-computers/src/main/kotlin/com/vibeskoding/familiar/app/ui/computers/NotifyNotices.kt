@@ -28,7 +28,7 @@ internal fun NotifyExplanation(onContinue: () -> Unit, onLater: () -> Unit) {
     ContentSheet(stringResource(R.string.computers_notify_title), onDismiss = onLater) {
         Column(
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(SpacingTokens.padding.toComposeDp()),
-            verticalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+            verticalArrangement = Arrangement.spacedBy(SpacingTokens.block.toComposeDp()),
         ) {
             FamiliarText(stringResource(R.string.computers_notify_explained))
             FamiliarButton(stringResource(R.string.computers_notify_allow), onContinue)

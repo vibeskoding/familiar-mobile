@@ -1,5 +1,7 @@
 package com.vibeskoding.familiar.core.computer
 
+import com.vibeskoding.familiar.core.session.BackgroundOff
+
 /** How far the connection to the computer got. */
 public enum class Reach { Online, NoNetwork, Unreachable, IdentityNotTrusted, SignInRefused, Incompatible }
 
@@ -38,14 +40,11 @@ public data class CliFindings(
     val permission: PermissionFinding,
 )
 
-/** Why the computer refuses background sessions (US-228.1). */
-public enum class BackgroundReason { Setting, Environment, TooOld, NotEnabled }
-
 /** What the command for the list of sessions did. */
 public sealed interface SessionsFinding {
     public data object Works : SessionsFinding
 
-    public data class Off(val reason: BackgroundReason) : SessionsFinding
+    public data class Off(val reason: BackgroundOff) : SessionsFinding
 
     /** It failed; [message] is the start of what it wrote, with invisible characters removed (US-011.5). */
     public data class Fails(val message: String) : SessionsFinding

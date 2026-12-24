@@ -3,7 +3,6 @@ package com.vibeskoding.familiar.app.ui.computers
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.app.computers.R
-import com.vibeskoding.familiar.core.computer.BackgroundReason
 import com.vibeskoding.familiar.core.computer.CardsFinding
 import com.vibeskoding.familiar.core.computer.CheckNote
 import com.vibeskoding.familiar.core.computer.CheckProblem
@@ -14,6 +13,7 @@ import com.vibeskoding.familiar.core.computer.Reach
 import com.vibeskoding.familiar.core.computer.SHIPPED_RANGE
 import com.vibeskoding.familiar.core.computer.SessionsFinding
 import com.vibeskoding.familiar.core.computer.VersionVerdict
+import com.vibeskoding.familiar.core.session.BackgroundOff
 
 @Composable
 internal fun titleOf(step: CheckStep): String = stringResource(
@@ -113,16 +113,16 @@ private fun sessionsOf(finding: SessionsFinding): String = when (finding) {
 }
 
 @Composable
-private fun offOf(reason: BackgroundReason): String = when (reason) {
-    BackgroundReason.Setting -> stringResource(R.string.computers_check_off_setting)
+private fun offOf(reason: BackgroundOff): String = when (reason) {
+    BackgroundOff.Setting -> stringResource(R.string.computers_check_off_setting)
 
-    BackgroundReason.Environment -> stringResource(R.string.computers_check_off_environment)
+    BackgroundOff.Environment -> stringResource(R.string.computers_check_off_environment)
 
-    BackgroundReason.TooOld ->
+    BackgroundOff.TooOld ->
 
         stringResource(R.string.computers_check_off_too_old, SHIPPED_RANGE.floor.toString())
 
-    BackgroundReason.NotEnabled -> stringResource(R.string.computers_check_off_not_enabled)
+    BackgroundOff.NotEnabled -> stringResource(R.string.computers_check_off_not_enabled)
 }
 
 @Composable

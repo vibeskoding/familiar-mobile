@@ -11,10 +11,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibeskoding.familiar.app.presentation.computers.CheckUpUi
 import com.vibeskoding.familiar.app.ui.computers.CheckActions
 import com.vibeskoding.familiar.app.ui.computers.CheckUpList
+import com.vibeskoding.familiar.ui.system.component.ActionRow
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
+import com.vibeskoding.familiar.ui.system.component.RowTexts
+import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import kotlinx.coroutines.launch
 
 /** One check-up that is on screen: its rows, the path in use, and the way to look again. */
@@ -49,17 +53,30 @@ internal fun rememberCheckUp(id: Long, ports: ComputersPorts, startAtOnce: Boole
     )
 }
 
-/** "Run check" on the page of a computer, and its rows below it (US-011.7). */
+/**
+ * What the page of a computer offers below its connection: the approval cards, "Run check" with its rows (US-011.7),
+ * and the way back to the explanation of background sessions that are off (US-228.3). [openCards] leads to the page of
+ * the approvals.
+ */
 @Composable
-internal fun RunCheck(id: Long, ports: ComputersPorts) {
+internal fun ComputerSetUp(id: Long, ports: ComputersPorts, openCards: () -> Unit) {
     val check = rememberCheckUp(id, ports, startAtOnce = false)
+    val keptOff by remember(id) { ports.checkUp.keptOff(id) }.collectAsStateWithLifecycle(initialValue = false)
+    val scope = rememberCoroutineScope()
     val ui = check.ui
     Column {
+        ActionRow(RowTexts(stringResource(R.string.computers_check_cards), icon = FamiliarIcon.Key), openCards)
+        if (keptOff) {
+            FamiliarButton(
+                stringResource(R.string.computers_set_up_background),
+                { scope.launch { ports.checkUp.setUpBackground(id) } },
+            )
+        }
         if (ui == null) {
             FamiliarButton(stringResource(R.string.computers_check_run), check.again)
         } else {
             if (ui.isFinished) FamiliarButton(stringResource(R.string.computers_check_again), check.again)
-            CheckUpList(ui.rows, check.chosenPath, CheckActions(check.usePath))
+            CheckUpList(ui.rows, check.chosenPath, CheckActions(check.usePath, openCards))
         }
     }
 }

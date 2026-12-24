@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.host.computer
 
-import com.vibeskoding.familiar.core.computer.BackgroundReason
 import com.vibeskoding.familiar.core.computer.CardsFinding
 import com.vibeskoding.familiar.core.computer.CliFindings
 import com.vibeskoding.familiar.core.computer.CliVersion
@@ -13,6 +12,7 @@ import com.vibeskoding.familiar.core.computer.VersionedFeature
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.approval.CardsState
 import com.vibeskoding.familiar.host.fake.FakeConnections
@@ -110,10 +110,10 @@ class CheckUpTest {
     @Test
     fun aBuildWithoutCardsLooksForNone() = runTest {
         cards = null
-        listed = SessionsFinding.Off(BackgroundReason.Setting)
+        listed = SessionsFinding.Off(BackgroundOff.Setting)
         val last = check().run(COMPUTER).toList().last()
         assertEquals(false, last.withCards)
-        assertEquals(SessionsFinding.Off(BackgroundReason.Setting), last.sessions)
+        assertEquals(SessionsFinding.Off(BackgroundOff.Setting), last.sessions)
         assertNull(last.cards)
     }
 

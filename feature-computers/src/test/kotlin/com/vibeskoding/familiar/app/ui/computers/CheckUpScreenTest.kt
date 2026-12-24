@@ -17,7 +17,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.computers.CheckUpUi
-import com.vibeskoding.familiar.core.computer.BackgroundReason
 import com.vibeskoding.familiar.core.computer.CardsFinding
 import com.vibeskoding.familiar.core.computer.CheckFindings
 import com.vibeskoding.familiar.core.computer.CliFindings
@@ -28,6 +27,7 @@ import com.vibeskoding.familiar.core.computer.SessionsFinding
 import com.vibeskoding.familiar.core.computer.VersionedFeature
 import com.vibeskoding.familiar.core.computer.checkRows
 import com.vibeskoding.familiar.core.computer.isFinished
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
 import org.junit.Test
@@ -136,7 +136,7 @@ class CheckUpScreenTest {
 
     @Test
     fun sessionsThatAreOffSayWhy() {
-        step(ALL_WELL.copy(sessions = SessionsFinding.Off(BackgroundReason.Setting)))
+        step(ALL_WELL.copy(sessions = SessionsFinding.Off(BackgroundOff.Setting)))
         shows("disableAgentView")
         compose.onNodeWithContentDescription("Failed").assertExists()
     }

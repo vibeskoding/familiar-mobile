@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.adapter.cli.probe
 
 import com.vibeskoding.familiar.adapter.cli.sessions.HomeLink
 import com.vibeskoding.familiar.core.computer.SessionsFinding
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -34,6 +35,12 @@ class CliSessionsLookTest {
     @Test
     fun aCommandThatFailsSaysWhatItWrote() = runTest {
         assertEquals(SessionsFinding.Fails("not signed in"), lookWith("printf 'not signed in' >&2; exit 1"))
+    }
+
+    @Test
+    fun aRefusalOfBackgroundSessionsSaysWhy() = runTest {
+        val refusal = """echo "error: unknown option '--json'" >&2; exit 1"""
+        assertEquals(SessionsFinding.Off(BackgroundOff.TooOld), lookWith(refusal))
     }
 
     @Test

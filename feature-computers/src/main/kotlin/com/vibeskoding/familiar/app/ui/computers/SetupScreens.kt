@@ -27,6 +27,7 @@ import com.vibeskoding.familiar.app.computers.R
 import com.vibeskoding.familiar.core.computer.SetupStep
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
+import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -56,11 +57,11 @@ internal fun SetupFrame(step: SetupStep, onBack: (() -> Unit)?, content: @Compos
 private fun StepDots(position: Int, modifier: Modifier) {
     val spoken = stringResource(R.string.computers_setup_step, position, SetupStep.COUNT)
     Row(
-        modifier = modifier.padding(top = SpacingTokens.s2.toComposeDp()).clearAndSetSemantics {
+        modifier = modifier.padding(top = SpacingTokens.block.toComposeDp()).clearAndSetSemantics {
             contentDescription = spoken
             liveRegion = LiveRegionMode.Polite
         },
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.inline.toComposeDp()),
     ) {
         val palette = FamiliarTheme.palette
         repeat(SetupStep.COUNT) { index ->
@@ -102,7 +103,7 @@ internal fun SetupDone(computer: String, notStored: Boolean, onFinish: () -> Uni
         },
     ) {
         if (notStored) {
-            FamiliarText(stringResource(SystemR.string.problem_storage), colour = FamiliarTheme.palette.accent.danger)
+            ErrorLine(stringResource(SystemR.string.problem_storage))
         }
         CheckedLine(stringResource(R.string.computers_setup_ready_connected, computer))
         CheckedLine(stringResource(R.string.computers_setup_ready_trusted))
@@ -118,7 +119,7 @@ internal fun SetupDone(computer: String, notStored: Boolean, onFinish: () -> Uni
 @Composable
 private fun CheckedLine(text: String) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.inline.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FamiliarIconImage(FamiliarIcon.Check, label = null, colour = FamiliarTheme.palette.accent.success)

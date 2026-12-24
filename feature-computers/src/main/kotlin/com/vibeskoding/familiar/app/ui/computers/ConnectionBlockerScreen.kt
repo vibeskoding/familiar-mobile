@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.CodeBlock
+import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -64,7 +65,7 @@ private fun VerifyIdentity(
         },
     ) {
         if (ui.notStored) {
-            FamiliarText(stringResource(R.string.problem_storage), colour = FamiliarTheme.palette.accent.danger)
+            ErrorLine(stringResource(R.string.problem_storage))
         }
         FamiliarText(stringResource(R.string.verify_body, addressOf(ui.computer)))
         CodeBlock(blocker.fingerprint)
@@ -115,7 +116,7 @@ private fun AllowPhone(ui: BlockerUi, actions: DetailsActions, modifier: Modifie
         },
     ) {
         if (ui.ranCommand) {
-            FamiliarText(stringResource(R.string.allow_again, username), colour = FamiliarTheme.palette.accent.danger)
+            ErrorLine(stringResource(R.string.allow_again, username))
         }
         FamiliarText(stringResource(R.string.allow_body, username, ui.computer.label))
         PhoneKeyBlock(ui.phoneKey, actions.text) { it.command }

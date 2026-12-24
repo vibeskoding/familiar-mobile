@@ -22,6 +22,7 @@ import com.vibeskoding.familiar.core.computer.ComputerForm
 import com.vibeskoding.familiar.core.computer.FieldProblem
 import com.vibeskoding.familiar.core.computer.isTailscaleAddress
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
+import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.FieldTexts
@@ -85,7 +86,7 @@ fun AddComputerScreen(actions: AddComputerActions, modifier: Modifier = Modifier
     ) {
         ComputerFields(fields, result, submit)
         if (result == SaveResult.StorageFailed) {
-            FamiliarText(stringResource(SystemR.string.problem_storage), colour = FamiliarTheme.palette.accent.danger)
+            ErrorLine(stringResource(SystemR.string.problem_storage))
         }
     }
 }

@@ -63,7 +63,7 @@ private fun Row(row: CheckRow, chosenPath: String, actions: CheckActions, modifi
         trailing = { StateMark(row.state) },
     )
     if (isOpen && detail.isNotEmpty()) {
-        Column(Modifier.padding(horizontal = SpacingTokens.s4.toComposeDp())) {
+        Column(Modifier.padding(horizontal = SpacingTokens.edge.toComposeDp())) {
             detail.forEach { FamiliarText(it, role = TextRole.Meta) }
             RowFix(row.state, chosenPath, actions)
         }

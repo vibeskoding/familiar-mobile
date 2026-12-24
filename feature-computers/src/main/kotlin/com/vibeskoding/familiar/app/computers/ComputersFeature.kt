@@ -120,7 +120,7 @@ private fun Details(id: Long, ports: ComputersPorts, navigator: Navigator, modif
     ui?.let { shown ->
         ComputerDetailsScreen(
             ui = shown,
-            checkUp = { RunCheck(id, ports) },
+            checkUp = { ComputerSetUp(id, ports) { navigator.open(Destination.ComputerCards(id)) } },
             notStored = notStored,
             actions = DetailsActions(
                 leave = navigator::back,

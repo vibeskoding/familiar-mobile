@@ -42,6 +42,7 @@ import com.vibeskoding.familiar.host.connection.KeepAliveControl
 import com.vibeskoding.familiar.host.connection.KeeperInputs
 import com.vibeskoding.familiar.host.connection.noticeOf
 import com.vibeskoding.familiar.host.connection.recordProblems
+import com.vibeskoding.familiar.host.session.BackgroundChoice
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -129,7 +130,8 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val connections = ConnectionsModel(computers, repository, pool, pool.problems())
         val cards = hookPackages?.let { CardsLook.over(it) }
         val checkUp = CheckUp(pool, CheckTools(ScriptCliProbe(), CliSessionsLook(), cards), profiles)
-        val models = ComputerModels(computers, connections, CheckUpModel(checkUp, profiles))
+        val background = BackgroundChoice(services.platform.phoneState)
+        val models = ComputerModels(computers, connections, CheckUpModel(checkUp, profiles, background))
         return ComputersPorts(models, health, services.platform.scope)
     }
 

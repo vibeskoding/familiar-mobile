@@ -161,4 +161,5 @@
     <string name="computers_check_cards_unread">Could not be read</string>
     <string name="computers_check_fix_cards">Without them, requests are answered at the computer or in the Terminal.</string>
     <string name="computers_check_set_up_cards">Set up approvals</string>
+    <string name="computers_set_up_background">Set up background sessions</string>
 </resources>
