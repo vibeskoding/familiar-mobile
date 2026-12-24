@@ -14,7 +14,9 @@ class WidthClassTest {
             600f to WidthClass.Medium,
             839.9f to WidthClass.Medium,
             840f to WidthClass.Expanded,
-            2560f to WidthClass.Expanded,
+            1199.9f to WidthClass.Expanded,
+            1200f to WidthClass.Large,
+            2560f to WidthClass.Large,
         )
         assertEquals(expected, expected.mapValues { (width, _) -> WidthClass.of(Dp(width)) })
     }
