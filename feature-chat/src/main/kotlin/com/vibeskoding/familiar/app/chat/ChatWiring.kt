@@ -84,6 +84,9 @@ class ChatWiring(
         override fun owns(destination: Destination): Boolean =
             destination is Destination.Chat || destination is Destination.Agents
 
+        // Both places draw the chat, which reaches the bottom of its pane.
+        override fun hasDock(destination: Destination): Boolean = owns(destination)
+
         @Composable
         override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
             if (destination is Destination.Chat) Chat(destination.session, navigator, modifier)

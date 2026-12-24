@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -33,10 +34,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.test.rightClick
 import com.vibeskoding.familiar.app.presentation.chat.ChatProblem
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.ChatState
@@ -577,6 +580,18 @@ open class ChatScreenTest {
         compose.onNodeWithText("https://example.com/notes").assertIsDisplayed()
         compose.onNodeWithText("Copy link").performClick()
         compose.onNodeWithText("Copy link").assertDoesNotExist()
+        assertEquals(emptyList(), events)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun aRightClickOnALinkOffersTheSameMenu() {
+        val line = RichLine("the notes", listOf(InlineSpan(0, 9, InlineStyle.Link("https://example.com/notes"))))
+        show(content(ChatRow.Reply("1", MarkdownBlock.Paragraph(line))))
+
+        compose.onNodeWithText("the notes").performMouseInput { rightClick(centerLeft + Offset(8f, 0f)) }
+
+        compose.onNodeWithText("Copy link").assertIsDisplayed()
         assertEquals(emptyList(), events)
     }
 

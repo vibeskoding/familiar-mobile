@@ -62,7 +62,9 @@ internal fun RichLineText(
     LaunchedEffect(named, isAsking, project) { if (named.isNotEmpty()) paths?.onCheck?.invoke(named) }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var asked by remember(noted) { mutableStateOf<LineLink?>(null) }
-    val text = remember(noted, palette, paths) { annotated(noted, palette, paths, { open(it) }, { asked = it }) }
+    val scale = codeScale()
+    val looks = remember(palette, scale) { Looks(palette, scale) }
+    val text = remember(noted, looks, paths) { annotated(noted, looks, paths, { open(it) }, { asked = it }) }
     // Only a line with something to copy needs a way to the clipboard.
     val copier = if (links.isEmpty()) null else rememberCopier()
     val copy: (String) -> Unit = { copier?.copy?.invoke(Copied(it)) }
@@ -126,11 +128,12 @@ private fun List<Int>.countBelow(limit: Int): Int = binarySearch(limit).let { if
  */
 private fun annotated(
     line: RichLine,
-    palette: Palette,
+    looks: Looks,
     paths: PathLinks?,
     onLink: (String) -> Unit,
     onPath: (LineLink) -> Unit,
 ): AnnotatedString {
+    val palette = looks.palette
     val linkStyles = TextLinkStyles(
         style = SpanStyle(palette.accent.accent.toColor(), textDecoration = TextDecoration.Underline),
         focusedStyle = SpanStyle(background = palette.surface.surfaceVariant.toColor()),
@@ -151,12 +154,12 @@ private fun annotated(
                 style is InlineStyle.Path && paths != null && !isThere -> Unit
 
                 style is InlineStyle.Path && link != null -> {
-                    addStyle(spanStyle(style, palette), span.start, span.end)
+                    addStyle(spanStyle(style, looks), span.start, span.end)
                     val tap = open ?: { onPath(link) }
                     addLink(LinkAnnotation.Clickable(link.target) { tap() }, span.start, span.end)
                 }
 
-                else -> addStyle(spanStyle(style, palette), span.start, span.end)
+                else -> addStyle(spanStyle(style, looks), span.start, span.end)
             }
         }
     }
@@ -169,7 +172,10 @@ private fun tapOf(link: LineLink, there: PathLinks?, onLink: (String) -> Unit): 
     else -> null
 }
 
-private fun spanStyle(style: InlineStyle, palette: Palette): SpanStyle = when (style) {
+/** What the styles of a line follow from. */
+private data class Looks(val palette: Palette, val codeScale: Float)
+
+private fun spanStyle(style: InlineStyle, looks: Looks): SpanStyle = when (style) {
     InlineStyle.Bold -> SpanStyle(fontWeight = FontWeight.SemiBold)
 
     InlineStyle.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
@@ -180,18 +186,18 @@ private fun spanStyle(style: InlineStyle, palette: Palette): SpanStyle = when (s
     InlineStyle.Code -> SpanStyle(
         fontWeight = FontWeight.Normal,
         fontFamily = FontFamily.Monospace,
-        fontSize = CODE_SCALE.em,
-        background = palette.surface.surfaceVariant.toColor(),
+        fontSize = looks.codeScale.em,
+        background = looks.palette.surface.surfaceVariant.toColor(),
     )
 
-    InlineStyle.Hidden -> SpanStyle(palette.state.waitingText.toColor(), fontFamily = FontFamily.Monospace)
+    InlineStyle.Hidden -> SpanStyle(looks.palette.state.waitingText.toColor(), fontFamily = FontFamily.Monospace)
 
     // The size is relative to the text around it, so code in code would be smaller still.
     is InlineStyle.Path -> SpanStyle(
-        color = palette.code.string.toColor(),
+        color = looks.palette.code.string.toColor(),
         fontWeight = FontWeight.Normal,
         fontFamily = FontFamily.Monospace,
-        fontSize = if (style.isInCode) TextUnit.Unspecified else CODE_SCALE.em,
+        fontSize = if (style.isInCode) TextUnit.Unspecified else looks.codeScale.em,
     )
 
     is InlineStyle.Link -> SpanStyle()

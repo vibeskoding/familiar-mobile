@@ -40,7 +40,7 @@ internal fun hairline(): Dp = ShapeTokens.line.toComposeDp()
 /** [blocks], one below the other. */
 @Composable
 internal fun MarkdownBlocks(blocks: List<MarkdownBlock>, onLink: (String) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier, Arrangement.spacedBy(SpacingTokens.gapBlock.toComposeDp())) {
+    Column(modifier, Arrangement.spacedBy(chatGap())) {
         blocks.forEach { MarkdownBlockView(it, onLink) }
     }
 }

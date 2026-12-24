@@ -15,7 +15,9 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -55,7 +57,7 @@ internal fun RichLine.links(): List<LineLink> = spans.mapNotNull { span ->
 }.sortedBy { it.start }
 
 /**
- * A long press on one of [links] calls [onMenu] with it, and Shift+F10 or the menu key with the first; Ctrl+C copies it
+ * A long press or a right click on one of [links] calls [onMenu] with it, and Shift+F10 or the menu key with the first; Ctrl+C copies it
  * (US-199.4). A screen reader gets an action for each. [layout] is what the text was last laid out as.
  */
 @Composable
@@ -68,6 +70,17 @@ internal fun Modifier.linkMenu(
     if (links.isEmpty()) return this
     val label = stringResource(R.string.render_link_options)
     return pointerInput(links) {
+        // A right click opens the same menu at once; the press is used up, so the link is not followed (US-132.2).
+        awaitEachGesture {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                layout()?.linkAt(links, event.changes.first().position)?.let { link ->
+                    event.changes.forEach { it.consume() }
+                    onMenu(link)
+                }
+            }
+        }
+    }.pointerInput(links) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val link = layout()?.linkAt(links, down.position)

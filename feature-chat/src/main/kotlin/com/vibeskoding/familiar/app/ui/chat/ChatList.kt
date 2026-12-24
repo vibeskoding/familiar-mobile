@@ -42,6 +42,7 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.currentWindowShape
+import com.vibeskoding.familiar.ui.system.render.chatGap
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -127,7 +128,7 @@ private fun Rows(scroll: TurnScroll, content: ChatState.Content, actions: ChatAc
 /** The gap that keeps a row from the one above it. A row that draws nothing takes no room at all. */
 @Composable
 internal fun Modifier.gapAbove(): Modifier {
-    val gap = SpacingTokens.gapBlock.toComposeDp()
+    val gap = chatGap()
     return layout { measurable, limits ->
         val placed = measurable.measure(limits)
         val above = if (placed.height == 0) 0 else gap.roundToPx()

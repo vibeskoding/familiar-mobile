@@ -29,6 +29,7 @@ import com.vibeskoding.familiar.ui.system.component.AppBar
 import com.vibeskoding.familiar.ui.system.component.Banner
 import com.vibeskoding.familiar.ui.system.component.BannerSlot
 import com.vibeskoding.familiar.ui.system.component.BannerTone
+import com.vibeskoding.familiar.ui.system.component.DockedColumn
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.NoticeAction
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -80,22 +81,29 @@ fun ChatScreen(
         val problem = (state as? ChatState.Content)?.problem?.let { stringResource(textOf(it)) }
         val retry = NoticeAction(stringResource(R.string.chat_retry), actions.onRetry)
         BannerSlot(listOfNotNull(problem?.let { Banner(BannerTone.Warning, it, retry) }))
-        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
-            when (state) {
-                ChatState.Loading -> Notice(stringResource(R.string.chat_loading))
+        // Half folded on a table, the messages end at the fold and the parts below stand under it (US-130.2).
+        val dock: @Composable () -> Unit = {
+            Box(Modifier.fillMaxWidth(), Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = CapTokens.content.toComposeDp())) { parts.below() }
+            }
+        }
+        DockedColumn(Modifier.weight(1f), dock) {
+            Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+                when (state) {
+                    ChatState.Loading -> Notice(stringResource(R.string.chat_loading))
 
-                is ChatState.Failed -> Problem(state.problem, actions.onRetry)
+                    is ChatState.Failed -> Problem(state.problem, actions.onRetry)
 
-                ChatState.Empty -> Empty(parts.outgoing)
+                    ChatState.Empty -> Empty(parts.outgoing)
 
-                is ChatState.Content -> ChatList(state, actions, scroll) {
-                    WritingReply(parts.writing())
-                    state.working?.let { WorkingLine(it, parts.now, actions.onAgents) }
-                    parts.outgoing()
+                    is ChatState.Content -> ChatList(state, actions, scroll) {
+                        WritingReply(parts.writing())
+                        state.working?.let { WorkingLine(it, parts.now, actions.onAgents) }
+                        parts.outgoing()
+                    }
                 }
             }
         }
-        Column(Modifier.widthIn(max = CapTokens.content.toComposeDp())) { parts.below() }
     }
 }
 
