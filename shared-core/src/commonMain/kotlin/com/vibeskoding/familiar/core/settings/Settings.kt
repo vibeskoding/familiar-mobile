@@ -33,6 +33,9 @@ public object Settings {
     /** The theme; read it with [ThemeChoice.of]. */
     public val theme: TextSetting = TextSetting("appearance.theme", default = ThemeChoice.System.key)
 
+    /** The room between and inside rows; read it with [DensityChoice.of]. */
+    public val density: TextSetting = TextSetting("appearance.density", default = DensityChoice.Normal.key)
+
     /** Code theme id (TE-181); empty means the default pair of the app theme. */
     public val codeTheme: TextSetting = TextSetting("appearance.code_theme", default = "")
 }
