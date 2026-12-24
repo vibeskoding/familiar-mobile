@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.testing
 
+import android.graphics.Paint
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -55,6 +56,9 @@ private const val SCREEN = "screen-under-test"
 private const val SCREEN_HEIGHT = 700
 private const val MIN_TOUCH = 48f
 
+/** Any size that no letter of this font fills with one pixel. */
+private const val REAL_TEXT = 100f
+
 /** Bounds are rounded to whole pixels. */
 private const val ROUNDING = 1f
 
@@ -62,8 +66,12 @@ private const val ROUNDING = 1f
  * Draws [content] in every [ScreenLook] at every one of [widths] and fails with the list of what does not hold: text
  * that is cut or leaves the window, a control without a name, and a control too small for a finger. Text that ends in
  * an ellipsis on purpose, and what lies outside a scrolling list, is no problem. It calls `setContent` itself.
+ *
+ * The test class needs `@GraphicsMode(GraphicsMode.Mode.NATIVE)`: without it a letter is one pixel wide. A text without
+ * a size of its own does not grow with the setting of the phone; `FamiliarText` always has one.
  */
 fun ComposeContentTestRule.assertEveryLookHolds(widths: List<Int> = everyWidth, content: @Composable () -> Unit) {
+    check(Paint().apply { textSize = REAL_TEXT }.measureText("M") > 1f) { "The test class needs native graphics." }
     var look by mutableStateOf(ScreenLook.Plain)
     var width by mutableStateOf(widths.first())
     setContent {

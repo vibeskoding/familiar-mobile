@@ -21,6 +21,7 @@ import com.vibeskoding.familiar.ui.system.component.AppBar
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.CheckRow
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
+import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.IconAction
 import com.vibeskoding.familiar.ui.system.component.MenuEntry
 import com.vibeskoding.familiar.ui.system.component.RowTexts
@@ -31,11 +32,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertContains
 import kotlin.test.assertFailsWith
 
 /** The harness for every screen finds what it promises, and the controls and pages of this module hold. */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w1280dp-h800dp-mdpi")
 class ScreenLooksTest {
     @get:Rule
@@ -48,7 +51,7 @@ class ScreenLooksTest {
 
     @Test
     fun aTextThatIsCutOnlyWithLargeLettersIsFound() {
-        val found = problemsOf { BasicText("Two words", Modifier.height(24.dp)) }
+        val found = problemsOf { FamiliarText("Two words", Modifier.height(24.dp)) }
         assertContains(found, "LargestText at 320 dp: the text \"Two words\" is cut")
         assert("Plain" !in found) { found }
     }
