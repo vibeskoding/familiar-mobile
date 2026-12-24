@@ -15,10 +15,16 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.approval.CardsState
+import com.vibeskoding.familiar.host.approval.HookPackages
+import com.vibeskoding.familiar.host.approval.InstallError
+import com.vibeskoding.familiar.host.approval.InstallPlan
+import com.vibeskoding.familiar.host.approval.SettingsBackup
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.FakeLink
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -127,5 +133,40 @@ class CheckUpTest {
         assertEquals(CardsFinding.NeedsAttention, cardsFindingOf(CardsState.AppTooOld))
         assertEquals(CardsFinding.NeedsAttention, cardsFindingOf(CardsState.NewPhones(emptyList())))
         assertEquals(CardsFinding.NotChecked, cardsFindingOf(CardsState.NotChecked))
+        assertEquals(CardsFinding.NeedsAttention, cardsFindingOf(CardsState.CliTooOld(installed = true)))
+        assertEquals(CardsFinding.Off, cardsFindingOf(CardsState.CliTooOld(installed = false)))
+    }
+
+    @Test
+    fun aLookThatFailsSaysThatNothingWasReadAndKeepsNoOlderAnswer() = runTest {
+        val watching = PackagesThatAnswer(Outcome.Success(Unit))
+        assertEquals(CardsFinding.Watching, CardsLook.over { watching }.look(1))
+        val unreachable = PackagesThatAnswer(Outcome.Failure(HostError.NotConnected))
+        assertEquals(CardsFinding.NotChecked, CardsLook.over { unreachable }.look(1))
     }
 }
+
+/** Hook files that are watching as far as they were read; [answer] is what the next look comes to. */
+private class PackagesThatAnswer(private val answer: Outcome<Unit, HostError>) : HookPackages {
+    override fun state(computerId: Long): Flow<CardsState> = flowOf(CardsState.Watching)
+
+    override suspend fun check(computerId: Long): Outcome<Unit, HostError> = answer
+
+    override suspend fun plan(computerId: Long): Outcome<InstallPlan, InstallError> = unused()
+
+    override suspend fun install(plan: InstallPlan, confirmed: Set<String>): Outcome<Unit, InstallError> = unused()
+
+    override suspend fun renewApproveKey(computerId: Long): Outcome<InstallPlan, InstallError> = unused()
+
+    override suspend fun decline(computerId: Long): Unit = unused()
+
+    override suspend fun confirmPhones(computerId: Long, fingerprints: Set<String>): Outcome<Unit, InstallError> =
+        unused()
+
+    override suspend fun backup(computerId: Long): Outcome<SettingsBackup?, InstallError> = unused()
+
+    override suspend fun uninstall(computerId: Long, restore: SettingsBackup?): Outcome<Unit, InstallError> = unused()
+
+    private fun unused(): Nothing = error("the check-up only looks")
+}
+
