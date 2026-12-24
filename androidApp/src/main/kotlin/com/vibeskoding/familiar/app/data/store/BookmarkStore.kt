@@ -17,7 +17,7 @@ internal class BookmarkStore(private val database: FamiliarDatabase) {
 
     /** Every bookmarked key of one session as of one moment, read in pages; O(n) in its bookmarks. */
     fun keysOf(computerId: Long, sessionId: String): Set<String> = database.transactionWithResult {
-        allPages({ it }) { queries.bookmarkedKeysAfter(computerId, sessionId, it, PAGE_SIZE) }.toSet()
+        allPages("", { it }) { queries.bookmarkedKeysAfter(computerId, sessionId, it, PAGE_SIZE) }.toSet()
     }
 
     /** At most [limit] bookmarks, newest first, older than [beforeId] (the first page when null). */

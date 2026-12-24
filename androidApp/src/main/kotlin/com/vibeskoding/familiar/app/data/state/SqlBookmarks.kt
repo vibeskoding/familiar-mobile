@@ -20,7 +20,7 @@ internal class SqlBookmarks(private val store: LocalStore, private val clock: Wa
     private val writes = MutableStateFlow(0L)
 
     override fun keysOf(session: SessionRef): Flow<Outcome<Set<String>, RepositoryError>> = writes.map {
-        store.use { BookmarkStore(it).keysOf(session.computerId, session.sessionId.value) }
+        store.use { database -> BookmarkStore(database).keysOf(session.computerId, session.sessionId.value) }
     }
 
     override suspend fun add(session: SessionRef, messageKey: String): Outcome<Unit, RepositoryError> =

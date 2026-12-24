@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cards -->
+    <string name="approvals_title_run">Run: %1$s</string>
+    <string name="approvals_title_tool">%1$s: %2$s</string>
+    <string name="approvals_title_edit">Edit: %1$s</string>
+    <string name="approvals_title_write">Write: %1$s</string>
+    <string name="approvals_title_plan">Plan ready for review</string>
+    <string name="approvals_folder">In %1$s</string>
+    <string name="approvals_from_agent">From sub-agent %1$s</string>
+    <string name="approvals_field">%1$s:</string>
+    <string name="approvals_field_description">%1$s (written by the agent):</string>
+    <string name="approvals_edit_before">Before:</string>
+    <string name="approvals_edit_after">After:</string>
+    <string name="approvals_input">Input, verbatim</string>
+    <string name="approvals_show_more">Show more</string>
+    <string name="approvals_show_less">Show less</string>
+    <string name="approvals_read_all">Read the full input</string>
+    <string name="approvals_read_first">Scroll to the end of the input to allow it.</string>
+    <string name="approvals_deny">Deny</string>
+    <string name="approvals_allow_once">Allow once</string>
+    <string name="approvals_deny_reason">Deny and say what to do instead…</string>
+    <string name="approvals_reason_label">Tell it why (optional)</string>
+    <string name="approvals_always">Always allow…</string>
+    <string name="approvals_always_title">Allow every request that matches these rules, without asking again?</string>
+    <string name="approvals_always_confirm">Always allow</string>
+    <string name="approvals_place_session">Allow for the rest of this session, without asking again:</string>
+    <string name="approvals_place_local">Always allow in this project, only for you (.claude/settings.local.json):</string>
+    <string name="approvals_place_project">Always allow in this project, for everyone who uses it (.claude/settings.json):</string>
+    <string name="approvals_place_user">Always allow in all your projects (~/.claude/settings.json):</string>
+    <string name="approvals_rule_folder">access to the folder %1$s</string>
+    <string name="approvals_rule_every">every use of %1$s</string>
+    <string name="approvals_cancel">Cancel</string>
+    <string name="approvals_skip">Skip</string>
+    <string name="approvals_send_answer">Send answer</string>
+    <string name="approvals_other">Something else…</string>
+    <string name="approvals_other_label">Your own answer</string>
+    <string name="approvals_keep_planning">Keep planning</string>
+    <string name="approvals_approve_plan">Approve plan</string>
+    <string name="approvals_plan_feedback">Keep planning and say what to change…</string>
+    <string name="approvals_feedback_label">What should change? (optional)</string>
+    <string name="approvals_sending">Sending your answer…</string>
+    <string name="approvals_too_quick">Tap ignored: too quick. Check the card.</string>
+
+    <!-- What became of a card -->
+    <string name="approvals_state_allowed">Allowed by you</string>
+    <string name="approvals_state_denied">Denied by you</string>
+    <string name="approvals_state_answered">Answered by you</string>
+    <string name="approvals_state_computer">Answered on the computer</string>
+    <string name="approvals_state_elsewhere">Answered on another device</string>
+    <string name="approvals_state_expired">Expired. Answer in Terminal.</string>
+    <string name="approvals_gone_title">This request no longer exists</string>
+    <string name="approvals_gone_body">It may have been answered on your computer.</string>
+    <string name="approvals_open_terminal">Open Terminal</string>
+    <string name="approvals_terminal_only">This request cannot be shown here in full. Answer it in Terminal.</string>
+
+    <!-- Problems -->
+    <string name="approvals_error_cancelled">Not confirmed. Nothing was sent.</string>
+    <string name="approvals_error_not_set_up">Set up a fingerprint, a face or a screen lock on this phone first. Nothing was sent.</string>
+    <string name="approvals_error_locked_out">Too many attempts. Unlock the phone with its screen lock, then try again. Nothing was sent.</string>
+    <string name="approvals_error_key">The approval key of this phone is no longer valid. Set up the cards of this computer again. Deny still works.</string>
+    <string name="approvals_error_cards_off">Familiar files on this computer changed. Nothing was sent. Answer in Terminal and set up the cards again.</string>
+    <string name="approvals_error_host">Not sent: the computer did not answer. Try again.</string>
+    <string name="approvals_error_too_long">Not sent: the answer is too long for the computer. Shorten it.</string>
+    <string name="approvals_error_not_open">This request is already answered.</string>
+    <string name="approvals_error_misfit">Not sent: the answer does not fit this request.</string>
+
+    <!-- System prompt -->
+    <string name="approvals_prompt_title">Confirm that it is you</string>
+    <string name="approvals_prompt_unlock">Unlock Familiar</string>
+
+    <!-- App lock -->
+    <string name="approvals_lock_title">Familiar is locked</string>
+    <string name="approvals_lock_body">Unlock to continue where you left off.</string>
+    <string name="approvals_lock_unlock">Unlock</string>
+    <string name="approvals_lock_failed">Could not unlock. Try again.</string>
+    <string name="approvals_lock_locked_out">Too many attempts. Unlock the phone with its screen lock, then try again.</string>
+    <string name="approvals_lock_no_screen_lock">This phone has no screen lock, so Familiar cannot lock itself. Set one up in the settings of the phone, or turn the app lock off: anyone with this phone can then use your computers.</string>
+    <string name="approvals_lock_turn_off">Turn the app lock off</string>
+
+    <!-- History -->
+    <string name="approvals_history_title">Approval history</string>
+    <string name="approvals_history_empty">No answers yet</string>
+    <string name="approvals_history_empty_body">Every answer you give from this phone is listed here.</string>
+    <string name="approvals_history_delete">Delete history</string>
+    <string name="approvals_history_delete_body">All entries are removed from this phone. Nothing changes on your computers.</string>
+    <string name="approvals_history_failed">The history could not be read.</string>
+    <string name="approvals_history_retry">Try again</string>
+    <string name="approvals_history_more">Show older</string>
+    <string name="approvals_history_allowed">Allowed</string>
+    <string name="approvals_history_denied">Denied</string>
+    <string name="approvals_history_answered">Answered</string>
+    <string name="approvals_auth_biometric">biometric</string>
+    <string name="approvals_auth_screen_lock">screen lock</string>
+    <string name="approvals_auth_none">no check</string>
+    <string name="approvals_history_line">%1$s · %2$s · %3$s</string>
+    <string name="approvals_history_hash">Input %1$s · %2$s</string>
+</resources>

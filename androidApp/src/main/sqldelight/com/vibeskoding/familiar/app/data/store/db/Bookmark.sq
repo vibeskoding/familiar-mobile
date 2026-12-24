@@ -39,3 +39,8 @@ DELETE FROM bookmark WHERE computer_id = :computerId;
 -- bounded: whole-table purge for Clear cache on all computers
 deleteAllBookmarks:
 DELETE FROM bookmark;
+
+-- bounded: an aggregate is one row; it reads only the rows of one computer, by the primary key
+bookmarkBytesOf:
+SELECT total(length(CAST(session_id AS BLOB)) + length(CAST(message_key AS BLOB))) FROM bookmark
+WHERE computer_id = :computerId;

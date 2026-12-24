@@ -17,6 +17,8 @@ import com.vibeskoding.familiar.host.records.ApprovalEntry
 import com.vibeskoding.familiar.host.records.ApprovalOutcome
 import com.vibeskoding.familiar.host.records.AuthMethod
 import com.vibeskoding.familiar.host.security.PersonProof
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** Checks the computer's files, has the answer signed and writes it (architecture section 5.4). */
 internal class AnswerSender(
@@ -44,7 +46,10 @@ internal class AnswerSender(
     ): Outcome<Unit, AnswerError> {
         val target = AnswerTarget(seen.record.manifest.hostId, seen.hostNow + VALID_S)
         return sealer.seal(request, answer, target, reason).mapError(::answerError).flatMap { sealed ->
-            write(request, seen.record.place, sealed).map { log(request, answer, sealed) }
+            // The person was confirmed: the answer goes out also when the screen goes away in this moment.
+            withContext(NonCancellable) {
+                write(request, seen.record.place, sealed).map { log(request, answer, sealed) }
+            }
         }
     }
 

@@ -19,6 +19,21 @@ fun interface SessionSlot {
     fun Content(session: SessionRef, navigator: Navigator, modifier: Modifier)
 }
 
+/** A part of the whole window that a feature draws above the panes; it draws nothing while it has nothing to say. */
+fun interface AppSlot {
+    @Composable
+    fun Content(navigator: Navigator, modifier: Modifier)
+}
+
+/** Draws a block of a reply from its source text. */
+fun interface BlockSlot {
+    @Composable
+    fun Content(source: String, modifier: Modifier)
+}
+
+/** The blocks of a reply that the files feature draws and the chat shows (US-154). */
+data class DrawnBlocks(val diagram: BlockSlot, val formula: BlockSlot)
+
 /** The parts the chat screen shows but does not own. */
 data class ChatSlots(
     /** Message box, queue, chips and pickers. */

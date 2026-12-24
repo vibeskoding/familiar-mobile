@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.adapter.ssh
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.host.files.Saved
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import net.schmizz.sshj.SSHClient
@@ -31,15 +32,19 @@ class AtomicReplaceTest {
 
     private fun names(): Set<String> = Files.list(home).use { all -> all.map { "${it.fileName}" }.toList() }.toSet()
 
-    private fun withSftp(sftpOptions: String = "", work: (SFTPEngine) -> Unit) {
+    private fun withSftp(
+        sftpOptions: String = "",
+        io: CoroutineDispatcher = Dispatchers.IO,
+        work: (SFTPEngine) -> Unit,
+    ) {
         val phone = ecKey()
         val hostKey = ecKey()
         TestComputer(home, listOf(hostKey), phone, sftpOptions = sftpOptions).use { computer ->
             var client: SSHClient? = null
             val connector = SshjConnector(
                 identity = { Outcome.Success(phone) },
-                io = Dispatchers.IO,
-                linkOf = { opened, io -> SshjLink(opened, io).also { client = opened } },
+                io = io,
+                linkOf = { opened, dispatcher -> SshjLink(opened, dispatcher).also { client = opened } },
             )
             runBlocking {
                 val link = assertNotNull(connector.connect(computer.address, hostKey.asHostKey()).getOrNull())

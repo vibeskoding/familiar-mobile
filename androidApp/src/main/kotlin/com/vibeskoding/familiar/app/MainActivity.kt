@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,12 +18,12 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.window.layout.WindowInfoTracker
-import androidx.window.layout.WindowLayoutInfo
 import com.vibeskoding.familiar.app.shell.Shell
 import com.vibeskoding.familiar.app.shell.ShellModel
 import com.vibeskoding.familiar.core.layout.Fold
 import com.vibeskoding.familiar.ui.system.component.LocalFold
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /** The single activity. It handles every change of size, fold and keyboard itself, so nothing is built again. */
 class MainActivity : ComponentActivity() {
@@ -33,19 +34,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val features = (application as FamiliarApplication).graph.features
+        val graph = (application as FamiliarApplication).graph
         setContent {
             CompositionLocalProvider(LocalFold provides currentFold()) {
-                FamiliarTheme { Shell(shell, features) }
+                FamiliarTheme {
+                    graph.Locked { Shell(shell, graph.features, graph.notices) }
+                }
             }
         }
     }
 
+    /** A key that no view used, also while nothing has the focus: a shortcut, or Esc for the support pane. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = shell.shortcuts.handle(ComposeKeyEvent(event)) ||
+        (keyCode == KeyEvent.KEYCODE_ESCAPE && shell.closeTool()) ||
+        super.onKeyDown(keyCode, event)
+
     @Composable
     private fun currentFold(): Fold? {
         val layouts = remember { WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this) }
-        val layout by layouts.collectAsStateWithLifecycle(WindowLayoutInfo(emptyList()))
+        val layout by layouts.collectAsStateWithLifecycle(initialValue = null)
         val width = LocalWindowInfo.current.containerSize.width
-        return separatingFold(layout, WindowMeasure(LocalDensity.current, LocalLayoutDirection.current, width))
+        val window = WindowMeasure(LocalDensity.current, LocalLayoutDirection.current, width)
+        return layout?.let { separatingFold(it, window) }
     }
 }

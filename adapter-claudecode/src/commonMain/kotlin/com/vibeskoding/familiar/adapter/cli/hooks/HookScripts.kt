@@ -18,21 +18,42 @@ internal object HookScripts {
         }
         own() { [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ]; }
         private() { own "$1" && chmod 700 "$1"; }
-        clean() { printf '%s' "$1" | tr -c '[:print:]' '?'; }
+        clean() { printf '%s' "$1" | tr '\000-\037\177' '[?*]'; }
+        exact() { [ "$(printf '%s' "$1" | tr -d '\000-\037\177')" = "$1" ] && printf '%s' "$1"; }
+        real() {
+          case $1 in /*) ;; *) return 1 ;; esac
+          found=$(cd -P "$1" 2> /dev/null && pwd -P && echo .)
+          if [ -n "$found" ]; then found=${found%??}; else found=$1; fi
+          exact "$found"
+        }
     """.trimIndent() + "\n"
 
     /**
      * The CLI's configuration folder as this connection sees it and as a terminal does: a variable that only a login
-     * profile sets is missing in a connection's own environment. It changes nothing.
+     * profile sets is missing in a connection's own environment. Each is printed as it is named and without links; one
+     * that is not known, or that cannot be printed exactly, is printed empty and never altered or guessed. The default
+     * counts for the terminal only when its shell answered between the two marks. It changes nothing.
      */
     val FOLDERS: String = START + $$"""
-        folder=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
-        config=$(cd -P "$folder" 2> /dev/null && pwd -P)
-        login=$("${SHELL:-/bin/sh}" -lc 'echo familiar-login; printenv CLAUDE_CONFIG_DIR' < /dev/null 2> /dev/null)
-        login=$(printf '%s\n' "$login" | sed -n '/^familiar-login$/,$p' | sed -n 2p)
-        login=${login:-$HOME/.claude}
-        login=$(cd -P "$login" 2> /dev/null && pwd -P || printf '%s' "$login")
-        printf 'config %s\nlogin %s\n' "$(clean "$config")" "$(clean "$login")"
+        nl='
+        '
+        named=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+        answer=$("${SHELL:-/bin/sh}" -lc 'echo; echo familiar-login; printenv CLAUDE_CONFIG_DIR; echo familiar-end' \
+          < /dev/null 2> /dev/null)
+        answer=$(printf '%s\n' "$answer" | sed -n '/^familiar-login$/,/^familiar-end$/p')
+        login_named=
+        case $answer in
+          "familiar-login${nl}familiar-end") login_named=$HOME/.claude ;;
+          "familiar-login$nl"*"${nl}familiar-end")
+            login_named=${answer#*"$nl"}
+            login_named=${login_named%"$nl"*}
+            case $login_named in *"$nl"*) login_named= ;; esac
+            ;;
+        esac
+        config=$(real "$named")
+        login=$(real "$login_named")
+        printf 'config %s\nlogin %s\nconfig-named %s\nlogin-named %s\n' \
+          "$config" "$login" "$(exact "$named")" "$(exact "$login_named")"
     """.trimIndent() + "\n"
 
     /** Facts about the computer before an install. It changes nothing. */
@@ -41,7 +62,7 @@ internal object HookScripts {
         run=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
         if own "$run"; then spool=$run/familiar; else spool=$state/run; fi
         printf 'home %s\nstate %s\nspool %s\n' \
-          "$(clean "$(cd -P "$HOME" && pwd -P)")" "$(clean "$state")" "$(clean "$spool")"
+          "$(real "$HOME")" "$(exact "$state")" "$(exact "$spool")"
         for tool in awk od find ssh-keygen; do command -v "$tool" > /dev/null || echo "lacks $tool"; done
         command -v sha256sum > /dev/null || command -v shasum > /dev/null || echo 'lacks sha256sum'
         [ -x /usr/bin/env ] || echo 'lacks env'

@@ -11,7 +11,8 @@ import com.vibeskoding.familiar.core.fsm.Transition
 public sealed interface LockState : FsmState {
     public val hiddenAtMillis: Long?
 
-    public data class Locked(override val hiddenAtMillis: Long? = null) : LockState
+    /** [asked] when the person locked the app by hand: then it stays locked also when the app lock is off. */
+    public data class Locked(override val hiddenAtMillis: Long? = null, val asked: Boolean = false) : LockState
 
     public data class Open(override val hiddenAtMillis: Long? = null) : LockState
 }
@@ -20,6 +21,9 @@ public sealed interface LockState : FsmState {
 public sealed interface LockEvent {
     /** The system confirmed the person. */
     public data object Confirmed : LockEvent
+
+    /** The person asked to lock now, for example from a notification. */
+    public data object LockNow : LockEvent
 
     public data class Hidden(val atMillis: Long) : LockEvent
 
@@ -37,18 +41,21 @@ public val LockTransition: Transition<LockState, LockEvent> = Transition { state
     when (event) {
         LockEvent.Confirmed -> LockState.Open(state.hiddenAtMillis)
 
+        LockEvent.LockNow -> LockState.Locked(state.hiddenAtMillis, asked = true)
+
         is LockEvent.Hidden -> {
             val since = state.hiddenAtMillis ?: event.atMillis
             when (state) {
-                is LockState.Locked -> LockState.Locked(since)
+                is LockState.Locked -> state.copy(hiddenAtMillis = since)
                 is LockState.Open -> LockState.Open(since)
             }
         }
 
-        is LockEvent.Shown -> if (state is LockState.Open && isWithinGrace(state.hiddenAtMillis, event.atMillis)) {
-            LockState.Open()
-        } else {
-            LockState.Locked()
+        is LockEvent.Shown -> when (state) {
+            is LockState.Locked -> state.copy(hiddenAtMillis = null)
+
+            is LockState.Open ->
+                if (isWithinGrace(state.hiddenAtMillis, event.atMillis)) LockState.Open() else LockState.Locked()
         }
     }
 }
