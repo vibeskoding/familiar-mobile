@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
  */
 internal class SessionOutbox(
     private val session: SessionRef,
-    private val ports: OutboxPorts,
+    private val ports: ComposerPorts,
     private val scope: CoroutineScope,
     initial: OutboxState,
     private val keep: OutboxKeeper,
@@ -92,10 +92,20 @@ internal class SessionOutbox(
             shown.update { it.copy(outbox = step.state, problem = it.problem.takeUnless { event.settlesProblem() }) }
             val saved = keep.save(stored, step.state)
             if (saved) stored = step.state
-            step.type?.let { if (saved) toType.send(it to before.unanswered) else notStored(it) }
+            step.type?.let {
+                if (saved) {
+                    toType.send(it to before.unanswered)
+                } else {
+                    fail(SendProblem.NotStored, OutboxEvent.Impossible(it.id))
+                }
+            }
             timer?.cancel()
             timer = step.tickAtMillis?.let(::tickAt)
-            if (step.startsSession) if (saved) scope.launch { startSession() } else notStarted(SendProblem.NotStored)
+            when {
+                !step.startsSession -> Unit
+                saved -> scope.launch { startSession() }
+                else -> fail(SendProblem.NotStored, OutboxEvent.NotWoken)
+            }
         }
     }
 
@@ -104,30 +114,21 @@ internal class SessionOutbox(
         events.send(OutboxEvent.Tick)
     }
 
-    /** Starts a process for the session and says how it ended. The launch goes on when nobody waits for it any more. */
+    /** Starts a process for the session. The launch goes on when nobody waits for it any more. */
     private suspend fun startSession() {
         shown.update { it.copy(problem = null) }
-        when (val woken = ports.sessions().wake(session)) {
-            is Outcome.Failure -> notStarted(SendProblem.NotStarted(woken.error))
+        val error = when (val woken = ports.sessions().wake(session)) {
+            is Outcome.Failure -> woken.error
 
             // Another session is a copy, and a message never goes to a conversation the person did not choose.
-            is Outcome.Success ->
-                if (woken.value == session) {
-                    post(OutboxEvent.Woken)
-                } else {
-                    notStarted(SendProblem.NotStarted(WakeError.Copied(isRemoved = false)))
-                }
+            is Outcome.Success -> WakeError.Copied(isRemoved = false).takeIf { woken.value != session }
         }
+        if (error == null) post(OutboxEvent.Woken) else fail(SendProblem.NotStarted(error), OutboxEvent.NotWoken)
     }
 
-    private fun notStarted(problem: SendProblem) {
+    private fun fail(problem: SendProblem, event: OutboxEvent) {
         shown.update { it.copy(problem = problem) }
-        post(OutboxEvent.NotWoken)
-    }
-
-    private fun notStored(prompt: OutgoingPrompt) {
-        shown.update { it.copy(problem = SendProblem.NotStored) }
-        post(OutboxEvent.Impossible(prompt.id))
+        post(event)
     }
 
     private suspend fun type(prompt: OutgoingPrompt, unanswered: String?) = coroutineScope {

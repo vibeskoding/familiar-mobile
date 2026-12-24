@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.app.composer
 
 import android.content.Context
-import com.vibeskoding.familiar.app.data.composer.OutboxPorts
+import com.vibeskoding.familiar.app.data.composer.ComposerPorts
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.core.connection.ConnectionState
@@ -30,6 +30,7 @@ import com.vibeskoding.familiar.host.fake.InMemorySettings
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.session.WakeError
+import com.vibeskoding.familiar.host.terminal.GuardedFlow
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.terminal.TypeError
 import com.vibeskoding.familiar.host.time.WallClock
@@ -73,6 +74,8 @@ internal class TestFeed : SessionActivityFeed {
 internal class TestTerminal(private val fake: FakeSessionTerminal = FakeSessionTerminal()) : SessionTerminal by fake {
     val typed = mutableListOf<String>()
     val performed get() = fake.performed
+    var mode by fake::mode
+    var answer by fake::answer
     val interrupted get() = fake.interrupted
     val actions get() = fake.actions
     var onSubmit: suspend (String, (Float) -> Unit) -> Outcome<Unit, TypeError> = { _, _ -> Outcome.Success(Unit) }
@@ -88,6 +91,14 @@ internal class TestTerminal(private val fake: FakeSessionTerminal = FakeSessionT
     }
 
     override suspend fun mode(session: SessionRef): Outcome<SessionMode, TypeError> = fake.mode(session)
+
+    /** What each switch answers in turn; then [answer]. */
+    val switchAnswers = ArrayDeque<Outcome<Unit, TypeError>>()
+
+    override suspend fun perform(session: SessionRef, flow: GuardedFlow): Outcome<Unit, TypeError> {
+        val usual = fake.perform(session, flow)
+        return switchAnswers.removeFirstOrNull() ?: usual
+    }
 }
 
 /** A session list whose [launch], when there is one, must end before a session is awake. */
@@ -135,8 +146,12 @@ internal class TestServices(
 }
 
 /** The session of the tests; without a [pid] no process runs it. */
-internal fun entryOf(pid: Long?) = SessionEntry(testSession, "Desk", SessionRow(cwd = "/home/me/app", kind = SessionRow.KIND_BACKGROUND, pid = pid))
+internal fun entryOf(pid: Long?) = SessionEntry(
+    ref = testSession,
+    computerLabel = "Desk",
+    row = SessionRow(cwd = "/home/me/app", kind = SessionRow.KIND_BACKGROUND, pid = pid),
+)
 
 /** The ports of the outbox, taken from the features a test plays. */
-internal fun TestServices.outboxPorts() =
-    OutboxPorts(platform.clock, platform.settings, { connections }, { terminal }, { activity }, { sessions })
+internal fun TestServices.composerPorts() =
+    ComposerPorts(platform.clock, platform.settings, { connections }, { terminal }, { activity }, { sessions })

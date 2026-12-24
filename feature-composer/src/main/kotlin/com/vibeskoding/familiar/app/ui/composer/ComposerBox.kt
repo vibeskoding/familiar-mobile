@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,9 +33,11 @@ import com.vibeskoding.familiar.app.presentation.composer.ComposerControl
 import com.vibeskoding.familiar.app.presentation.composer.composerControls
 import com.vibeskoding.familiar.core.compose.OutboxState
 import com.vibeskoding.familiar.core.compose.QueueBlock
+import com.vibeskoding.familiar.core.design.Argb
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.ui.system.component.FamiliarMenu
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -47,7 +49,10 @@ import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
-/** The message box: the text on top, one line of [notices] when there is something to say, and the buttons below. */
+/**
+ * The message box: the text on top, one line of [notices] when there is something to say, and the buttons below, the
+ * [tools] of the session between the menu and Send.
+ */
 @Composable
 internal fun ComposerBox(
     input: ComposerInput,
@@ -55,6 +60,7 @@ internal fun ComposerBox(
     notices: List<String>,
     actions: ComposerActions,
     modifier: Modifier = Modifier,
+    tools: @Composable RowScope.() -> Unit,
 ) {
     val palette = FamiliarTheme.palette
     val interaction = remember { MutableInteractionSource() }
@@ -71,7 +77,7 @@ internal fun ComposerBox(
         }
     }
     val shape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
-    val edge = if (focused) palette.accent.accent else palette.surface.border
+    val edge = edgeOf(input.mode, focused)
     val width = if (focused) SpacingTokens.s1.toComposeDp() / 2 else Dp.Hairline
     Column(
         modifier = modifier
@@ -98,9 +104,20 @@ internal fun ComposerBox(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AddMenu(actions)
-            Spacer(Modifier.weight(1f))
+            tools()
             SendButtons(controls, hasText, actions)
         }
+    }
+}
+
+/** Danger in Bypass, accent in Auto, and else the mode says nothing (US-172). */
+@Composable
+private fun edgeOf(mode: SessionMode?, focused: Boolean): Argb {
+    val palette = FamiliarTheme.palette
+    return when {
+        mode == SessionMode.Bypass -> palette.accent.danger
+        mode == SessionMode.Auto || focused -> palette.accent.accent
+        else -> palette.surface.border
     }
 }
 

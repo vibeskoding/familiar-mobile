@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.vibeskoding.familiar.app.data.composer.Drafts
 import com.vibeskoding.familiar.app.data.composer.OutboxDesk
-import com.vibeskoding.familiar.app.data.composer.OutboxPorts
+import com.vibeskoding.familiar.app.data.composer.ComposerPorts
 import com.vibeskoding.familiar.app.data.composer.OutboxStore
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.SessionSlot
@@ -28,16 +28,19 @@ class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Disp
         Drafts(services.platform.phoneState, services.platform.scope, Dispatchers.Main)
     }
 
-    private val desk by lazy {
-        val platform = services.platform
-        val ports = OutboxPorts(
-            clock = platform.clock,
-            settings = platform.settings,
+    private val ports by lazy {
+        ComposerPorts(
+            clock = services.platform.clock,
+            settings = services.platform.settings,
             connections = { services.connections },
             terminal = { services.terminal },
             activity = { services.activity },
             sessions = { services.sessions },
         )
+    }
+
+    private val desk by lazy {
+        val platform = services.platform
         OutboxDesk(ports, platform.scope, OutboxStore(platform.phoneState), drafts).also(OutboxDesk::start)
     }
 
@@ -58,13 +61,6 @@ class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Disp
 
     @Composable
     private fun presenterOf(session: SessionRef): ComposerPresenter = remember(session) {
-        ComposerPresenter(
-            session = session,
-            desk = desk,
-            terminal = { services.terminal },
-            sessions = { services.sessions },
-            scope = services.platform.scope,
-            settings = services.platform.settings,
-        )
+        ComposerPresenter(session, desk, ports, services.platform.scope)
     }
 }

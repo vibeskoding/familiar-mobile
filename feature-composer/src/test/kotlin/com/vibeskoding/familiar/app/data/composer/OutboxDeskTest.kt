@@ -2,7 +2,7 @@ package com.vibeskoding.familiar.app.data.composer
 
 import com.vibeskoding.familiar.app.composer.TestServices
 import com.vibeskoding.familiar.app.composer.entryOf
-import com.vibeskoding.familiar.app.composer.outboxPorts
+import com.vibeskoding.familiar.app.composer.composerPorts
 import com.vibeskoding.familiar.app.composer.testSession
 import com.vibeskoding.familiar.core.compose.NotSentReason
 import com.vibeskoding.familiar.core.compose.OutboxEvent
@@ -47,7 +47,7 @@ class OutboxDeskTest {
         private val scope = CoroutineScope(dispatcher + Job(test.backgroundScope.coroutineContext.job))
         val services = TestServices(scope, { START + test.testScheduler.currentTime }, phone)
         val drafts = Drafts(phone, scope, dispatcher)
-        val desk = OutboxDesk(services.outboxPorts(), scope, OutboxStore(phone), drafts)
+        val desk = OutboxDesk(services.composerPorts(), scope, OutboxStore(phone), drafts)
             .also(OutboxDesk::start)
         val typed get() = services.terminal.typed
 

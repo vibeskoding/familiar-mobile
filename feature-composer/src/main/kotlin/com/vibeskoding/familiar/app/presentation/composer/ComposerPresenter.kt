@@ -2,19 +2,18 @@ package com.vibeskoding.familiar.app.presentation.composer
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import com.vibeskoding.familiar.app.data.composer.ComposerPorts
 import com.vibeskoding.familiar.core.compose.OutboxEvent
 import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.compose.isDetachCommand
 import com.vibeskoding.familiar.core.compose.promptText
 import com.vibeskoding.familiar.core.compose.readsAsShellCommand
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.ContextUse
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.PromptOutbox
-import com.vibeskoding.familiar.host.data.SettingsStore
-import com.vibeskoding.familiar.host.session.SessionDirectory
-import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,20 +35,22 @@ internal enum class ComposerNote { Detached, Queued, StopFailed, ShellMark }
 internal class ComposerPresenter(
     private val session: SessionRef,
     private val desk: PromptOutbox,
-    private val terminal: () -> SessionTerminal,
-    private val sessions: () -> SessionDirectory,
+    private val ports: ComposerPorts,
     private val scope: CoroutineScope,
-    settings: SettingsStore,
 ) {
     private val said = MutableStateFlow<ComposerNote?>(null)
 
+    val mode = ModePresenter(session, ports, scope)
     val state: Flow<ComposerState> = desk.view(session).map(OutboxView::toState)
     val note: StateFlow<ComposerNote?> = said.asStateFlow()
 
     /** Set while something else holds the session, so that it can only be read here. */
     val hold: Flow<SessionHold?> =
-        flow { emitAll(sessions().session(session).map { it?.let(::holdOf) }) }.distinctUntilChanged()
-    val enterSends: Flow<Boolean> = settings.observe(Settings.enterSends)
+        flow { emitAll(ports.sessions().session(session).map { it?.let(::holdOf) }) }.distinctUntilChanged()
+    val enterSends: Flow<Boolean> = ports.settings.observe(Settings.enterSends)
+
+    /** How full the context of the session is; null while its numbers are not known. */
+    val context: Flow<ContextUse?> = flow { emitAll(ports.activity().context(session)) }
 
     /** Sends the text of [field]. The box is empty when this returns, so a second press sends nothing. */
     fun send(field: TextFieldState) {
@@ -73,9 +74,12 @@ internal class ComposerPresenter(
     fun stop() {
         said.value = null
         scope.launch {
-            if (terminal().interrupt(session) is Outcome.Failure) said.value = ComposerNote.StopFailed
+            if (ports.terminal().interrupt(session) is Outcome.Failure) said.value = ComposerNote.StopFailed
         }
     }
+
+    /** Asks the session to compact its conversation; it waits like a message when it cannot run now. */
+    fun compact(): Unit = tell(OutboxEvent.Send(desk.written(OutgoingPrompt.COMPACT_COMMAND)))
 
     fun act(action: PromptAction, prompt: OutgoingPrompt) {
         when (action) {

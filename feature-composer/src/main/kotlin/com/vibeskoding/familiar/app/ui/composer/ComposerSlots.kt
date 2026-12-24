@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.ui.composer
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -24,9 +25,11 @@ import com.vibeskoding.familiar.app.presentation.composer.ComposerState
 import com.vibeskoding.familiar.app.presentation.composer.MentionPlace
 import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.app.presentation.composer.MentionState
+import com.vibeskoding.familiar.app.presentation.composer.ModeState
 import com.vibeskoding.familiar.app.presentation.composer.PromptAction
 import com.vibeskoding.familiar.app.presentation.composer.insertMention
 import com.vibeskoding.familiar.core.compose.QueueBlock
+import com.vibeskoding.familiar.core.compose.compactPlanOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -42,6 +45,8 @@ internal fun ComposerDock(
     val view by presenter.state.collectAsStateWithLifecycle(ComposerState())
     val note by presenter.note.collectAsStateWithLifecycle()
     val enterSends by presenter.enterSends.collectAsStateWithLifecycle(initialValue = true)
+    val context by presenter.context.collectAsStateWithLifecycle(null)
+    val mode by presenter.mode.state.collectAsStateWithLifecycle(ModeState())
     val hold by presenter.hold.collectAsStateWithLifecycle(null)
     val focus = remember { FocusRequester() }
     var mention by remember { mutableStateOf<MentionPlace?>(null) }
@@ -58,7 +63,13 @@ internal fun ComposerDock(
             onMention = { mention = MentionPlace(it) },
         )
     }
-    ComposerBox(ComposerInput(state, focus, enterSends), view.outbox, noticesOf(view, note), actions, modifier)
+    val input = ComposerInput(state, focus, enterSends, mode.known)
+    ComposerBox(input, view.outbox, noticesOf(view, note), actions, modifier) {
+        context?.let { ContextButton(it, compactPlanOf(view.outbox), presenter::compact) }
+        Spacer(Modifier.weight(1f))
+        ModeControl(presenter.mode, mode.known)
+    }
+    ModeSheet(presenter.mode, mode)
     mention?.let { place ->
         MentionSheet(mentions, state, place) {
             mention = null

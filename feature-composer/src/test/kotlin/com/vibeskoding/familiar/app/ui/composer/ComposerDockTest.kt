@@ -18,8 +18,8 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.composer.TestServices
+import com.vibeskoding.familiar.app.composer.composerPorts
 import com.vibeskoding.familiar.app.composer.entryOf
-import com.vibeskoding.familiar.app.composer.outboxPorts
 import com.vibeskoding.familiar.app.composer.testSession
 import com.vibeskoding.familiar.app.data.composer.Drafts
 import com.vibeskoding.familiar.app.data.composer.OutboxDesk
@@ -28,6 +28,7 @@ import com.vibeskoding.familiar.app.presentation.composer.ComposerPresenter
 import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.core.compose.PromptLimits
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.ContextUse
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.composer.MentionSource
@@ -56,10 +57,10 @@ class ComposerDockTest {
     private val scope = CoroutineScope(dispatcher)
     private val services = TestServices(scope, { dispatcher.scheduler.currentTime })
     private val phone = services.platform.phoneState
-    private val desk = OutboxDesk(services.outboxPorts(), scope, OutboxStore(phone), Drafts(phone, scope, dispatcher))
+    private val desk = OutboxDesk(services.composerPorts(), scope, OutboxStore(phone), Drafts(phone, scope, dispatcher))
         .also(OutboxDesk::start)
     private val presenter =
-        ComposerPresenter(testSession, desk, { services.terminal }, { services.sessions }, scope, services.platform.settings)
+        ComposerPresenter(testSession, desk, services.composerPorts(), scope)
     private val mentions =
         MentionPresenter(testSession, { MentionSource(services.connections) }, { services.sessions }, dispatcher)
     private val field = TextFieldState()
@@ -225,6 +226,54 @@ class ComposerDockTest {
         services.sessions.current.value = listOf(entry.copy(row = entry.row.copy(kind = "interactive")))
         show()
         compose.onNodeWithText("Open in another program on Desk. You can read it here.").assertIsDisplayed()
+    }
+
+    @Test
+    fun theContextShareShowsItsNumbersAndCompactsOnce() {
+        services.feed.use.value = ContextUse(usedTokens = 164_000, limitTokens = 200_000, compactAtTokens = 167_000)
+        show(TurnState.Working)
+        compose.onNodeWithContentDescription("82% of context used. The context is filling up").performClick()
+        compose.onNodeWithText("164,000 of 200,000 tokens").assertIsDisplayed()
+        compose.onNodeWithText("The computer compacts by itself at 167,000 tokens.").assertIsDisplayed()
+        compose.onNodeWithText("Compact now").performClick()
+        settle()
+        assertEquals(emptyList(), services.terminal.typed)
+        compose.onNodeWithContentDescription("82% of context used. The context is filling up").performClick()
+        compose.onNodeWithText("Compact now").assertIsNotEnabled()
+        services.feed.turnState.value = TurnState.Idle
+        settle()
+        assertEquals(listOf("/compact"), services.terminal.typed)
+    }
+
+    @Test
+    fun withoutNumbersThereIsNoContextShare() {
+        show()
+        compose.onNodeWithContentDescription("of context used", substring = true).assertDoesNotExist()
+        services.feed.use.value = ContextUse(usedTokens = 0, limitTokens = 200_000)
+        settle()
+        compose.onNodeWithContentDescription("0% of context used").assertIsDisplayed()
+    }
+
+    @Test
+    fun theModeIsReadOnDemandAndBypassAsksFirst() {
+        show()
+        compose.onNodeWithContentDescription("Mode unknown").performClick()
+        settle()
+        compose.onNodeWithText("Asks before edits and commands").assertIsDisplayed()
+        compose.onNodeWithText("Bypass").performClick()
+        settle()
+        compose.onNodeWithText("Runs every tool without asking. No approval cards appear.").assertIsDisplayed()
+        compose.onNodeWithText("Switch").performClick()
+        settle()
+        compose.onNodeWithContentDescription("Mode: Bypass").assertIsDisplayed()
+        assertEquals(1, services.terminal.performed.size)
+    }
+
+    @Test
+    fun withoutAProvenSwitchThereIsNoModeButton() {
+        services.terminal.actions.value = emptySet()
+        show()
+        compose.onNodeWithContentDescription("Mode unknown").assertDoesNotExist()
     }
 
     @Test

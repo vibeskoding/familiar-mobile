@@ -13,10 +13,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** What the outbox needs from other features. A port is read on use, because the features are built lazily. */
-internal class OutboxPorts(
+/** What this feature needs from the others. A port is read on use, because the features are built lazily. */
+internal class ComposerPorts(
     val clock: WallClock,
-    settings: SettingsStore,
+    val settings: SettingsStore,
     private val connections: () -> HostConnections,
     val terminal: () -> SessionTerminal,
     val activity: () -> SessionActivityFeed,

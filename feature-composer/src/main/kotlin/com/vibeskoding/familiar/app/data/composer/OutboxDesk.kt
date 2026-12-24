@@ -26,7 +26,7 @@ import java.util.UUID
  * shown. A session that was used stays in memory: its state is small and it listens to nothing while it is at rest.
  */
 internal class OutboxDesk(
-    private val ports: OutboxPorts,
+    private val ports: ComposerPorts,
     private val scope: CoroutineScope,
     private val store: OutboxStore,
     private val drafts: Drafts,
