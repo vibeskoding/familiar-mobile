@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_title">Files</string>
+    <string name="files_refresh">Refresh</string>
+    <string name="files_retry">Try again</string>
+    <string name="files_open">Open</string>
+    <string name="files_loading">Loading\u2026</string>
+    <string name="files_empty_folder">Empty folder</string>
+    <string name="files_show_more">Show more (%1$d)</string>
+    <string name="files_copy_path">Copy path</string>
+    <string name="files_mention">Mention in chat</string>
+    <string name="files_details">Details</string>
+    <string name="files_row_menu">Open the menu</string>
+    <string name="files_expanded">expanded</string>
+    <string name="files_collapsed">collapsed</string>
+
+    <string name="files_kind_file">file</string>
+    <string name="files_kind_folder">folder</string>
+    <string name="files_kind_link">link</string>
+    <string name="files_kind_special">pipe, socket or device</string>
+    <string name="files_kind_protected">protected file</string>
+
+    <string name="files_problem_not_allowed">No permission to read this on the computer.</string>
+    <string name="files_problem_not_found">This no longer exists on the computer.</string>
+    <string name="files_problem_not_connected">Not connected to the computer.</string>
+    <string name="files_problem_failed">The computer did not answer. Try again.</string>
+    <string name="files_old_content">%1$s This list may be old.</string>
+
+    <string name="files_protected_title">Protected file</string>
+    <string name="files_protected">Protected file. Familiar does not open secrets or sign-in files.</string>
+    <string name="files_outside_title">Open a file outside the project?</string>
+    <string name="files_outside_body">This link leads outside the project: %1$s</string>
+
+    <string name="files_git_conflict">in conflict</string>
+    <string name="files_git_deleted">deleted</string>
+    <string name="files_git_modified">modified</string>
+    <string name="files_git_added">added</string>
+    <string name="files_git_renamed">renamed</string>
+    <string name="files_git_untracked">untracked</string>
+    <string name="files_git_ignored">ignored by git</string>
+    <string name="files_git_inside">contains changes</string>
+
+    <string name="files_branch">Branch</string>
+    <string name="files_branch_open">Show the branch details</string>
+    <string name="files_branch_detached">No branch</string>
+    <string name="files_branch_upstream">Upstream</string>
+    <string name="files_branch_none">None</string>
+    <string name="files_branch_commit">Last commit</string>
+    <string name="files_branch_time">Committed</string>
+    <string name="files_many_changes">Many changes</string>
+    <plurals name="files_changes">
+        <item quantity="one">%1$d change</item>
+        <item quantity="other">%1$d changes</item>
+    </plurals>
+
+    <string name="files_fact_kind">Type</string>
+    <string name="files_fact_size">Size</string>
+    <string name="files_fact_modified">Modified</string>
+    <string name="files_fact_path">Path</string>
+
+    <string name="files_cancel">Cancel</string>
+    <string name="files_outside_note">Outside the project, read-only</string>
+    <string name="files_old_file">Not connected to the computer. This file may be old.</string>
+    <string name="files_unreadable">A pipe, socket or device. Familiar shows its details and does not read it.</string>
+    <string name="files_empty_file">Empty file</string>
+    <string name="files_mode_preview">Preview</string>
+    <string name="files_mode_source">Source</string>
+    <string name="files_mode_bytes">Hex</string>
+    <string name="files_view_as">View as\u2026</string>
+    <string name="files_encoding">Encoding</string>
+    <string name="files_encoding_with_mark">%1$s with byte order mark</string>
+    <string name="files_format_text">Text</string>
+    <string name="files_format_binary">Binary (hex)</string>
+    <string name="files_fact_detected">Detected</string>
+    <string name="files_by_signature">%1$s, by its first bytes</string>
+    <string name="files_by_content">%1$s, by its content</string>
+    <string name="files_by_name">%1$s, by its name</string>
+    <string name="files_part_shown">Showing the first %1$s of %2$s</string>
+    <string name="files_load_more">Load more</string>
+    <string name="files_no_colours">No colours or preview above %1$s</string>
+    <string name="files_show_bytes">Show as hex</string>
+    <string name="files_picture_too_large">Too large to show. Pictures up to 50 megapixels and 100 MiB can be shown.</string>
+    <string name="files_picture_broken">Cannot decode this picture. The file is damaged or cut short.</string>
+    <string name="files_picture_unsupported">Not supported on this device</string>
+    <string name="files_picture_slow">Took too long. Decoding was stopped after 5 seconds.</string>
+    <string name="files_link_title">Link</string>
+    <string name="files_link_copy">Copy link</string>
+</resources>

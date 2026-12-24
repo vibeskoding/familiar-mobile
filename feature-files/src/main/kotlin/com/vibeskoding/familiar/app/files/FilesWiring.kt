@@ -1,9 +1,7 @@
 package com.vibeskoding.familiar.app.files
 
 import com.vibeskoding.familiar.app.feature.AppServices
-import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
-import com.vibeskoding.familiar.app.feature.PendingFeature
 
 /**
  * Files, viewers, editors and changes.
@@ -12,11 +10,5 @@ import com.vibeskoding.familiar.app.feature.PendingFeature
  */
 class FilesWiring(val services: AppServices) {
     /** The screens of this feature. */
-    val feature: Feature = PendingFeature(
-        setOf(
-            Destination.Files::class,
-            Destination.FileView::class,
-            Destination.Changes::class,
-        ),
-    )
+    val feature: Feature = FilesFeature(services)
 }

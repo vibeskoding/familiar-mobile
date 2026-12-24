@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.files
 
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.connection.FollowUse
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.RemoteEntry
@@ -33,8 +34,11 @@ class LocalFiles : RemoteFiles {
     /** Every path whose content was read, in order. */
     val reads = mutableListOf<String>()
 
+    /** False when the connection is gone: every call fails. */
+    var online = true
+
     private fun <T> attempt(action: () -> T): Outcome<T, FileError> = try {
-        Outcome.Success(action())
+        if (online) Outcome.Success(action()) else Outcome.Failure(FileError.Host(HostError.NotConnected))
     } catch (_: NoSuchFileException) {
         Outcome.Failure(FileError.NotFound)
     } catch (_: FileNotFoundException) {
@@ -96,8 +100,10 @@ class LocalFiles : RemoteFiles {
 /** A connection to this machine. Scripts run with [environment] only, so nothing of the developer's setup leaks in. */
 class LocalHost(private val environment: Map<String, String>) : HostLink {
     override val files = LocalFiles()
+    var online by files::online
 
     override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> {
+        if (!online) return Outcome.Failure(HostError.NotConnected)
         val output = Files.createTempFile("script", ".out")
         val builder = ProcessBuilder("/bin/sh", "-c", script).redirectOutput(output.toFile())
         builder.environment().apply {
@@ -118,7 +124,7 @@ class LocalHost(private val environment: Map<String, String>) : HostLink {
         }
     }
 
-    override fun follow(script: String): Flow<Outcome<String, HostError>> = emptyFlow()
+    override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> = emptyFlow()
 
     override suspend fun openTerminal(command: String, size: TerminalSize): Outcome<TerminalChannel, HostError> =
         Outcome.Failure(HostError.NotConnected)
