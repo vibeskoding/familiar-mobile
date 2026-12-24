@@ -91,6 +91,29 @@ class OutboxDeskTest {
     }
 
     @Test
+    fun aMessageRefusedBeforeItsFirstKeyIsNotTakenForWhatSomebodyElseTyped() = runTest {
+        val app = App(this)
+        app.services.terminal.onSubmit = { _, _ -> Outcome.Failure(TypeError.NotAtPrompt) }
+        app.sendSettled("hello")
+        app.services.feed.prompt("hello")
+        runCurrent()
+        assertEquals(listOf("hello"), app.items().map { it.text })
+    }
+
+    @Test
+    fun aWithdrawnMessageTheTranscriptShowsIsNotSentAgain() = runTest {
+        val app = App(this)
+        app.services.terminal.onSubmit = { _, progress ->
+            progress(1f)
+            Outcome.Failure(TypeError.NotAtPrompt)
+        }
+        app.sendSettled("hello")
+        app.services.feed.prompt("hello")
+        runCurrent()
+        assertTrue(app.items().isEmpty())
+    }
+
+    @Test
     fun storesThatItIsBeingSentBeforeTheFirstKey() = runTest {
         val app = App(this)
         val atFirstKey = mutableListOf<PromptDelivery?>()

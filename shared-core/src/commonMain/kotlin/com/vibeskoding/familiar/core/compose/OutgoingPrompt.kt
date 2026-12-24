@@ -70,6 +70,9 @@ public data class OutgoingPrompt(
     val createdAtMillis: Long = 0,
     /** When typing it started, or null while it was never typed. */
     val typedAtMillis: Long? = null,
+
+    /** [typedAtMillis] as it was before the try that runs, for a try that ends before its first key. Not stored. */
+    val earlierTypedAtMillis: Long? = null,
 ) {
     /** Exactly what is typed into the session. */
     public val typedText: String

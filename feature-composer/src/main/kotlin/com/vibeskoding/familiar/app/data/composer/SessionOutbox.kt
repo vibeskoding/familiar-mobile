@@ -140,8 +140,11 @@ internal class SessionOutbox(
     }
 
     private suspend fun type(prompt: OutgoingPrompt, unanswered: String?) = coroutineScope {
+        // The driver tells its progress from the first key on, so none of it means that nothing was typed.
+        var wasTyped = false
         val typing = async(start = CoroutineStart.LAZY) {
             ports.terminal().submit(session, prompt.typedText, unanswered) { share ->
+                wasTyped = true
                 shown.update { it.copy(typing = Typing(prompt.id, share)) }
             }
         }
@@ -152,7 +155,7 @@ internal class SessionOutbox(
         val outcome = if (typing.isCancelled) null else typing.await()
         if (outcome is Outcome.Failure) show(SendProblem.Refused(outcome.error))
         shown.update { it.copy(typing = null) }
-        events.send(eventOf(prompt.id, outcome))
+        events.send(eventOf(prompt.id, outcome, wasTyped))
     }
 
     private suspend fun listen(): Unit = coroutineScope {
@@ -177,20 +180,20 @@ internal class SessionOutbox(
 private fun OutboxEvent.settlesProblem(): Boolean = this is OutboxEvent.Typed || this is OutboxEvent.Remove
 
 /** What the answer of the driver means for the message [id]; without one the typing was cancelled. */
-private fun eventOf(id: String, outcome: Outcome<Unit, TypeError>?): OutboxEvent = when (outcome) {
+private fun eventOf(id: String, outcome: Outcome<Unit, TypeError>?, wasTyped: Boolean): OutboxEvent = when (outcome) {
     null -> OutboxEvent.Uncertain(id)
     is Outcome.Success -> OutboxEvent.Typed(id)
-    is Outcome.Failure -> afterError(id, outcome.error)
+    is Outcome.Failure -> afterError(id, outcome.error, wasTyped)
 }
 
 /** What an error of the driver means for the message: only [TypeError.Uncertain] leaves room for a double. */
-private fun afterError(id: String, error: TypeError): OutboxEvent = when (error) {
+private fun afterError(id: String, error: TypeError, wasTyped: Boolean): OutboxEvent = when (error) {
     TypeError.Uncertain -> OutboxEvent.Uncertain(id)
 
     TypeError.NotAtPrompt, TypeError.TurnRuns, TypeError.HeldElsewhere, is TypeError.TypedElsewhere,
     is TypeError.Host,
     ->
-        OutboxEvent.Refused(id)
+        OutboxEvent.Refused(id, wasTyped)
 
     TypeError.UnknownScreen, TypeError.NotOffered, TypeError.NothingToType, is TypeError.PassesLooserMode ->
         OutboxEvent.Impossible(id)

@@ -72,7 +72,7 @@ public object Outbox {
 
         is OutboxEvent.Typed -> typed(state, event.id, now)
 
-        is OutboxEvent.Refused -> refused(state, event.id, now)
+        is OutboxEvent.Refused -> refused(if (event.wasTyped) state else untyped(state, event.id), event.id, now)
 
         is OutboxEvent.Impossible -> state.change(event.id) { it.held(now).copy(hold = PromptHold.Person) }
 

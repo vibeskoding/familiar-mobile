@@ -20,6 +20,7 @@ internal fun OutgoingPrompt.sending(now: Long): OutgoingPrompt = if (bar != null
         hold = if (hold == PromptHold.Start) hold else PromptHold.Turn,
         notSent = null,
         typedAtMillis = now,
+        earlierTypedAtMillis = typedAtMillis,
     )
 }
 

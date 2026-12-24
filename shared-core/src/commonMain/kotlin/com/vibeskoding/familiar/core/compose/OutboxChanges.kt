@@ -50,6 +50,13 @@ internal fun typed(state: OutboxState, id: String, now: Long): OutboxState {
     }
 }
 
+/**
+ * Takes back that the try for [id] typed it, for a try that ended before its first key: else the same words typed by
+ * somebody else would count as this message. A try that did type before stays counted. O(n).
+ */
+internal fun untyped(state: OutboxState, id: String): OutboxState =
+    state.change(id) { if (it.inFlight) it.copy(typedAtMillis = it.earlierTypedAtMillis) else it }
+
 internal fun refused(state: OutboxState, id: String, now: Long): OutboxState {
     val pause = (PromptLimits.RETRY_FIRST_MILLIS shl state.refusals.coerceAtMost(MAX_DOUBLINGS))
         .coerceAtMost(PromptLimits.RETRY_MAX_MILLIS)

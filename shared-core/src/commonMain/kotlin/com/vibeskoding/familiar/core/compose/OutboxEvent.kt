@@ -24,7 +24,7 @@ public sealed interface OutboxEvent {
     public data class Typed(val id: String) : OutboxEvent
 
     /** Nothing was typed; it is tried again later. */
-    public data class Refused(val id: String) : OutboxEvent
+    public data class Refused(val id: String, val wasTyped: Boolean = true) : OutboxEvent
 
     /** Nothing was typed and trying again cannot help; the message waits for the person. */
     public data class Impossible(val id: String) : OutboxEvent

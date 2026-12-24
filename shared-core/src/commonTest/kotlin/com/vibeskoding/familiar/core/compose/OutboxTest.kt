@@ -189,6 +189,26 @@ class OutboxTest {
     }
 
     @Test
+    fun aTryThatEndsBeforeItsFirstKeyLeavesNoTraceOfTyping() {
+        val rig = OutboxRig()
+        rig.send("a")
+        rig.on(OutboxEvent.Refused("a", wasTyped = false))
+        rig.showsPrompt("text a")
+        assertEquals("text a", rig.state.items.single().text, "somebody else wrote it")
+    }
+
+    @Test
+    fun aLaterTryThatTypesNothingKeepsThatAnEarlierOneDid() {
+        val rig = OutboxRig()
+        rig.send("a")
+        rig.on(OutboxEvent.Refused("a"))
+        rig.pass(PromptLimits.RETRY_FIRST_MILLIS)
+        rig.on(OutboxEvent.Refused("a", wasTyped = false))
+        rig.showsPrompt("text a")
+        assertTrue(rig.state.items.isEmpty())
+    }
+
+    @Test
     fun anEditedMessageIsNotTheOneThatWasTyped() {
         val rig = OutboxRig()
         rig.send("a", "old")
