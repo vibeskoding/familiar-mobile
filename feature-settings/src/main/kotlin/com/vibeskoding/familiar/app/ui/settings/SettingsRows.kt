@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.app.presentation.settings.SettingsRow
 import com.vibeskoding.familiar.app.settings.R
 import com.vibeskoding.familiar.app.ui.update.UpdateRows
+import com.vibeskoding.familiar.core.format.formatBytes
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.ActionRow
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
@@ -53,14 +54,15 @@ internal fun SettingsRowView(row: SettingsRow, actions: SettingsActions, ask: (Q
 @Composable
 private fun clearTexts(row: SettingsRow.Clear): RowTexts {
     val computer = row.computer
+    val size = row.sizeBytes?.let { stringResource(R.string.settings_clear_size, formatBytes(it)) }
     return if (computer == null) {
         RowTexts(
             title = stringResource(R.string.settings_clear_all),
-            help = stringResource(R.string.settings_clear_help),
+            help = listOfNotNull(size, stringResource(R.string.settings_clear_help)).joinToString(" "),
             icon = ActionIcons.of(UiAction.Delete),
         )
     } else {
-        RowTexts(stringResource(R.string.settings_clear_one, computer.label), icon = ActionIcons.of(UiAction.Computers))
+        RowTexts(stringResource(R.string.settings_clear_one, computer.label), size, ActionIcons.of(UiAction.Computers))
     }
 }
 

@@ -15,13 +15,17 @@ import com.vibeskoding.familiar.host.data.SettingsStore
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.InMemorySettings
 import com.vibeskoding.familiar.host.repository.RepositoryError
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class SettingsModelTest {
     private val failed = Outcome.Failure(RepositoryError.Unavailable("test"))
     private val desk = Computer(1, "Desk", SshAddress("desk.lan", 22, "user"))
@@ -29,14 +33,26 @@ class SettingsModelTest {
     private val store = InMemorySettings()
     private val cleared = mutableListOf<Long?>()
     private var clearResult: Outcome<Unit, RepositoryError> = Outcome.Success(Unit)
+
+    /** 7 bytes for the computer and 3 that belong to a computer that is gone. */
+    private val cache = object : CachedData {
+        override suspend fun sizeBytes(computerId: Long?): Outcome<Long, RepositoryError> = when {
+            null in cleared -> Outcome.Success(0)
+            computerId == null -> Outcome.Success(if (1L in cleared) 3 else 10)
+            computerId in cleared -> failed
+            else -> Outcome.Success(7)
+        }
+
+        override suspend fun clear(computerId: Long?): Outcome<Unit, RepositoryError> {
+            cleared += computerId
+            return clearResult
+        }
+    }
     private val every: Set<Setting<*>> =
         (SwitchItem.entries.map { it.setting } + ChoiceItem.entries.map { it.setting }).toSet()
 
     private fun model(wired: Set<Setting<*>> = every, store: SettingsStore = this.store) =
-        SettingsModel(store, FakeComputers(desk), flowOf(updates), {
-            cleared += it
-            clearResult
-        }, wired)
+        SettingsModel(store, FakeComputers(desk), flowOf(updates), cache, wired)
 
     private suspend fun SettingsModel.rows(section: SettingsSection) =
         ui.first().sections.firstOrNull { it.section == section }?.rows.orEmpty()
@@ -120,12 +136,26 @@ class SettingsModelTest {
     fun theCacheIsClearedForOneComputerOrForAll() = runTest {
         val model = model()
         assertEquals(
-            listOf(SettingsRow.Clear(null), SettingsRow.Clear(desk)),
+            listOf(SettingsRow.Clear(null, 10), SettingsRow.Clear(desk, 7)),
             model.rows(SettingsSection.Storage),
         )
-        model.clear(null)
         model.clear(desk)
-        assertEquals(listOf(null, 1L), cleared)
+        model.clear(null)
+        assertEquals(listOf(1L, null), cleared)
+    }
+
+    @Test
+    fun aClearShowsTheNewSizesOnAScreenThatIsOpen() = runTest {
+        val model = model()
+        val shown = mutableListOf<List<SettingsRow>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            model.ui.collect { ui -> shown += ui.sections.first { it.section == SettingsSection.Storage }.rows }
+        }
+        model.clear(desk)
+        // A size that cannot be read is left out, never shown as 0.
+        assertEquals(listOf(SettingsRow.Clear(null, 3), SettingsRow.Clear(desk, null)), shown.last())
+        model.clear(null)
+        assertEquals(listOf(SettingsRow.Clear(null, 0), SettingsRow.Clear(desk, 0)), shown.last())
     }
 
     @Test

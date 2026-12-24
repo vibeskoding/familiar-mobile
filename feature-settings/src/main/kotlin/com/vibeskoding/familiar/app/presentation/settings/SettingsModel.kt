@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /**
  * The settings (US-078, US-082). Only the preferences in [wired] show: a switch that nothing reads would promise
@@ -25,16 +26,19 @@ class SettingsModel(
     private val store: SettingsStore,
     computers: ComputerRepository,
     updates: Flow<UpdatesUi>,
-    private val clearCache: suspend (computerId: Long?) -> Outcome<Unit, RepositoryError>,
+    private val cache: CachedData,
     wired: Set<Setting<*>>,
 ) {
     private val failure = MutableStateFlow<SettingsFailure?>(null)
+
+    /** Counts the clears, so that the sizes are read again after each. */
+    private val clears = MutableStateFlow(0)
     private val preferences: List<PreferenceItem> =
         listOf(SwitchItem.entries, ChoiceItem.entries).flatten().filter { it.setting in wired }
 
     val ui: Flow<SettingsUi> =
-        combine(values(), computers.computers(), updates, failure) { rows, known, update, failed ->
-            SettingsUi(sectionsOf(rows, known.getOrNull().orEmpty(), update), failed)
+        combine(values(), clearRows(computers), updates, failure) { rows, clear, update, failed ->
+            SettingsUi(sectionsOf(rows, clear, update), failed)
         }
 
     suspend fun switch(item: SwitchItem, on: Boolean) = report(store.set(item.setting, on), SettingsFailure.NotSaved)
@@ -43,7 +47,17 @@ class SettingsModel(
         report(store.set(item.setting, choice.key), SettingsFailure.NotSaved)
 
     /** Clears the cache of [computer], or of every computer when it is null; computers, keys and settings stay. */
-    suspend fun clear(computer: Computer?) = report(clearCache(computer?.id), SettingsFailure.NotCleared)
+    suspend fun clear(computer: Computer?) {
+        report(cache.clear(computer?.id), SettingsFailure.NotCleared)
+        clears.update { it + 1 }
+    }
+
+    /** All computers first, then each one, with what a clear would free. */
+    private fun clearRows(computers: ComputerRepository): Flow<List<SettingsRow.Clear>> =
+        combine(computers.computers(), clears) { known, _ ->
+            (listOf(null) + known.getOrNull().orEmpty())
+                .map { SettingsRow.Clear(it, cache.sizeBytes(it?.id).getOrNull()) }
+        }
 
     private fun report(result: Outcome<Unit, RepositoryError>, whenFailed: SettingsFailure) {
         failure.value = when (result) {
@@ -64,7 +78,7 @@ class SettingsModel(
 
     private fun sectionsOf(
         values: List<Pair<PreferenceItem, SettingsRow>>,
-        computers: List<Computer>,
+        clear: List<SettingsRow.Clear>,
         updates: UpdatesUi,
     ): List<SectionUi> {
         val off = values.map { it.second }.filterIsInstance<SettingsRow.Switch>().filterNot { it.on }.map { it.item }
@@ -72,7 +86,7 @@ class SettingsModel(
         return SettingsSection.entries.map { section ->
             val rows = shown.filter { (item, _) -> item.section == section }.map { it.second }
             val own = when (section) {
-                SettingsSection.Storage -> (listOf(null) + computers).map(SettingsRow::Clear)
+                SettingsSection.Storage -> clear
 
                 SettingsSection.Updates -> listOf(SettingsRow.Updates(updates, SwitchItem.CheckForUpdates !in off))
 
