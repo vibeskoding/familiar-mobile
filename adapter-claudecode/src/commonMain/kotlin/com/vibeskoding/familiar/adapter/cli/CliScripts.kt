@@ -10,7 +10,7 @@ internal const val EXIT_COMMAND_NOT_FOUND: Int = 127
  * is the last line, so whatever its start files print does not either. The folder of the command joins `PATH` because
  * an npm install finds `node` beside it.
  */
-private val FIND_COMMAND = """
+internal val FIND_COMMAND = """
     usable() { case "$1" in /*) [ -f "$1" ] && [ -x "$1" ] ;; *) return 1 ;; esac; }
     cli=$(command -v claude 2>/dev/null)
     if ! usable "${'$'}cli"; then
