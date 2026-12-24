@@ -18,7 +18,13 @@ private const val TOOL_RESULT = "tool_result"
 internal fun toolSteps(line: JsonObject): List<ToolStep> = (line.messageContent() as? JsonArray).orEmpty()
     .filterIsInstance<JsonObject>()
     .filter { it["type"].string() in TOOL_BLOCKS }
-    .map { ToolStep(it["id"].string().orEmpty(), it["name"].string().orEmpty(), inputOf(it["input"])) }
+    .map(::toolStep)
+
+private fun toolStep(block: JsonObject): ToolStep {
+    val name = block["name"].string().orEmpty()
+    val edits = editsOf(name, block["input"] as? JsonObject)
+    return ToolStep(block["id"].string().orEmpty(), name, inputOf(block["input"]), edits.edits, edits.fields)
+}
 
 private fun inputOf(input: JsonElement?): List<ToolField> = when (input) {
     null, JsonNull -> emptyList()
@@ -28,12 +34,20 @@ private fun inputOf(input: JsonElement?): List<ToolField> = when (input) {
 
 private fun JsonElement.asWritten(): String = string() ?: toString()
 
-/** The tool results of the user record [line] by the id of their call; a result without an id belongs to no call. */
-internal fun toolResults(line: JsonObject): Map<String, ToolResult> = (line.messageContent() as? JsonArray).orEmpty()
-    .filterIsInstance<JsonObject>()
-    .filter { it.isBlock(TOOL_RESULT) }
-    .mapNotNull { block -> block["tool_use_id"].string()?.let { it to resultOf(block) } }
-    .toMap()
+/**
+ * The tool results of the user record [line] by the id of their call; a result without an id belongs to no call. What
+ * the record says about a changed file or an agent is the only result's: among several it would be a guess.
+ */
+internal fun toolResults(line: JsonObject): Map<String, ToolResult> {
+    val blocks = (line.messageContent() as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        .filter { it.isBlock(TOOL_RESULT) }
+    val results = blocks.mapNotNull { block -> block["tool_use_id"].string()?.let { it to resultOf(block) } }.toMap()
+    return if (blocks.size == 1) {
+        results.mapValues { (_, result) -> result.copy(patch = patchOf(line), agent = agentTallyOf(line)) }
+    } else {
+        results
+    }
+}
 
 /** The text of a result. A block that is neither text nor picture is kept as its JSON: nothing is dropped unseen. */
 private fun resultOf(block: JsonObject): ToolResult {

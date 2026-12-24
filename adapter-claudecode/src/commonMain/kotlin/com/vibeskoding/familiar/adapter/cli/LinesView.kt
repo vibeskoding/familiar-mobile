@@ -54,7 +54,11 @@ private fun entriesOf(
     val steps = if (record["type"].string() == "assistant") toolSteps(record) else emptyList()
     // A blank text before a call draws nothing by the rule; the call must still be seen.
     val drawn = items.ifEmpty { if (steps.isEmpty()) emptyList() else listOf(TranscriptItem.ToolCall(index)) }
-    return drawn.map { ConversationEntry.Said(offset, it, bodyOf(it, record), steps) }
+    val summary = summaryOf(record)?.let { ConversationEntry.Summary(offset, it) }
+    return listOfNotNull(summary) + drawn.map { item ->
+        val compaction = if (item is TranscriptItem.Compaction) compactionOf(record) else null
+        ConversationEntry.Said(offset, item, bodyOf(item, record), steps, compaction)
+    }
 }
 
 private fun bodyOf(item: TranscriptItem, record: JsonObject): String? = when (item) {
@@ -69,7 +73,7 @@ private fun bodyOf(item: TranscriptItem, record: JsonObject): String? = when (it
     -> null
 }
 
-private fun JsonArray.texts(): String = mapNotNull { it.blockText() }.joinToString("\n\n")
+internal fun JsonArray.texts(): String = mapNotNull { it.blockText() }.joinToString("\n\n")
 
 private fun thinkingOf(record: JsonObject): String? = (record.messageContent() as? JsonArray).orEmpty()
     .mapNotNull { (it as? JsonObject)?.get("thinking").string() }

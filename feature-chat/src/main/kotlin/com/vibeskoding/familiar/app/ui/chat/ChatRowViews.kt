@@ -18,14 +18,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.chat.R
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
-import com.vibeskoding.familiar.app.presentation.chat.DetailHeading
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
-import com.vibeskoding.familiar.ui.system.render.CodeInput
-import com.vibeskoding.familiar.ui.system.render.CodeText
 import com.vibeskoding.familiar.ui.system.render.MarkdownBlockView
 import com.vibeskoding.familiar.ui.system.render.PlainText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -69,36 +66,10 @@ internal fun AttachedView(row: ChatRow.Attached) {
 }
 
 @Composable
-private fun picturesText(count: Int): String = pluralStringResource(R.plurals.chat_pictures, count, count)
-
-/** Exactly what the step holds: code font, hidden characters shown, never Markdown. */
-@Composable
-internal fun DetailView(row: ChatRow.Detail) {
-    Column(Modifier.fillMaxWidth().padding(start = SpacingTokens.s6.toComposeDp())) {
-        when (row.heading) {
-            DetailHeading.None -> Unit
-            DetailHeading.Field -> Notice(row.name)
-            DetailHeading.Result -> Notice(stringResource(R.string.chat_detail_result))
-        }
-        SelectionContainer(
-            Modifier
-                .fillMaxWidth()
-                .background(FamiliarTheme.palette.code.background.toColor())
-                .padding(SpacingTokens.s2.toComposeDp()),
-        ) { CodeText(CodeInput(row.text)) }
-    }
-}
+internal fun picturesText(count: Int): String = pluralStringResource(R.plurals.chat_pictures, count, count)
 
 @Composable
-internal fun ResultNoteView(row: ChatRow.ResultNote) {
-    Column(Modifier.padding(start = SpacingTokens.s6.toComposeDp())) {
-        if (row.pictures > 0) Notice(picturesText(row.pictures))
-        row.omittedBytes?.let { Notice(stringResource(R.string.chat_result_too_large, sizeText(it))) }
-    }
-}
-
-@Composable
-private fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
+internal fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
 
 @Composable
 internal fun FailureView(row: ChatRow.Failure) {
@@ -109,7 +80,6 @@ internal fun FailureView(row: ChatRow.Failure) {
 @Composable
 internal fun PointView(row: ChatRow.Point) {
     val text = when (row.kind) {
-        PointKind.Compacted -> R.string.chat_point_compacted
         PointKind.Interrupted -> R.string.chat_point_interrupted
         PointKind.Unsupported -> R.string.chat_point_unsupported
         PointKind.RewoundEnd -> R.string.chat_point_rewound_end

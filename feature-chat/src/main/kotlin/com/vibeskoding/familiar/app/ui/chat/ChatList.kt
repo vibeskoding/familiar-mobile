@@ -37,32 +37,27 @@ import kotlinx.coroutines.flow.filter
 /** Older messages are read when this few rows are left above the screen. */
 private const val ROWS_AHEAD = 10
 
-private const val OUTGOING_KEY = "outgoing"
+private const val END_KEY = "end"
 private const val OLDER_KEY = "older"
 
 /**
- * The messages, newest at the bottom. The list is laid out from its end: it opens at the newest message, and older
- * rows that arrive above do not move what the person reads.
+ * The messages, newest at the bottom, and the [end] under them. The list is laid out from its end: it opens at the
+ * newest message, and older rows that arrive above do not move what the person reads.
  */
 @Composable
-internal fun ChatList(content: ChatState.Content, actions: ChatActions, outgoing: @Composable () -> Unit) {
+internal fun ChatList(content: ChatState.Content, actions: ChatActions, end: @Composable () -> Unit) {
     val list = rememberLazyListState()
     val rows = content.rows
     LoadOlderNearTheTop(list, content.older, actions.onLoadOlder)
     Box(Modifier.widthIn(max = CapTokens.content.toComposeDp()), Alignment.BottomCenter) {
-        Rows(list, content, actions, outgoing)
+        Rows(list, content, actions, end)
         AnnounceNewMessages(rows, Modifier.align(Alignment.BottomEnd))
         JumpToLatest(list, rows, Modifier.padding(SpacingTokens.gapBlock.toComposeDp()))
     }
 }
 
 @Composable
-private fun Rows(
-    list: LazyListState,
-    content: ChatState.Content,
-    actions: ChatActions,
-    outgoing: @Composable () -> Unit,
-) {
+private fun Rows(list: LazyListState, content: ChatState.Content, actions: ChatActions, end: @Composable () -> Unit) {
     val rows = content.rows
     var asked by rememberSaveable { mutableStateOf<String?>(null) }
     asked?.let { target -> LinkDialog(linkTarget(target), actions.onOpenLink, onDone = { asked = null }) }
@@ -73,12 +68,15 @@ private fun Rows(
         reverseLayout = true,
         verticalArrangement = Arrangement.spacedBy(SpacingTokens.gapBlock.toComposeDp(), Alignment.Top),
     ) {
-        item(OUTGOING_KEY) { Box(Modifier.fillMaxWidth()) { outgoing() } }
+        item(END_KEY) { Column(Modifier.fillMaxWidth()) { end() } }
         items(
             count = rows.size,
             key = { rows[rows.lastIndex - it].key },
             contentType = { rows[rows.lastIndex - it]::class },
-        ) { ChatRowView(rows[rows.lastIndex - it], actions, onLink = { target -> asked = target }) }
+        ) {
+            val row = rows[rows.lastIndex - it]
+            ChatRowView(row, content.contextWindow, actions, onLink = { target -> asked = target })
+        }
         item(OLDER_KEY) { OlderRow(content.older, actions.onLoadOlder) }
     }
 }
@@ -116,15 +114,19 @@ private fun OlderRow(older: Older, onLoadOlder: () -> Unit) {
 }
 
 @Composable
-private fun ChatRowView(row: ChatRow, actions: ChatActions, onLink: (String) -> Unit) {
+private fun ChatRowView(row: ChatRow, contextWindow: Long?, actions: ChatActions, onLink: (String) -> Unit) {
     when (row) {
         is ChatRow.Message -> MessageView(row)
         is ChatRow.Reply -> ReplyView(row, onLink)
         is ChatRow.Attached -> AttachedView(row)
         is ChatRow.Step -> StepView(row, actions.onToggle)
         is ChatRow.Group -> GroupView(row, actions.onToggle)
+        is ChatRow.Compacted -> CompactedView(row, contextWindow, actions.onToggle)
         is ChatRow.ShowAll -> ShowAllView(row, actions.onToggle)
         is ChatRow.Detail -> DetailView(row)
+        is ChatRow.Output -> OutputView(row)
+        is ChatRow.DiffHead -> DiffHeadView(row, actions.onToggle)
+        is ChatRow.Diff -> DiffView(row)
         is ChatRow.ResultNote -> ResultNoteView(row)
         is ChatRow.Failure -> FailureView(row)
         is ChatRow.Rewound -> RewoundView(row, actions.onToggle)
