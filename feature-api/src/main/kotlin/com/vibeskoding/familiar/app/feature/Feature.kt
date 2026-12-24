@@ -1,6 +1,8 @@
 package com.vibeskoding.familiar.app.feature
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.vibeskoding.familiar.core.session.SessionRef
 
@@ -29,6 +31,13 @@ fun interface SessionSlot {
 fun interface AppSlot {
     @Composable
     fun Content(navigator: Navigator, modifier: Modifier)
+}
+
+/** Every one of [slots] that has something to say, one under the other, the first on top. */
+fun stacked(vararg slots: AppSlot): AppSlot = AppSlot { navigator, modifier ->
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        slots.forEach { it.Content(navigator, Modifier) }
+    }
 }
 
 /** Draws a block of a reply from its source text. */

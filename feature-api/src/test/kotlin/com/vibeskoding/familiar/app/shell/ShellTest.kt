@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.shell
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.KeyInjectionScope
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -34,6 +36,7 @@ import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.feature.stacked
 import com.vibeskoding.familiar.core.design.Dp
 import com.vibeskoding.familiar.core.layout.Fold
 import com.vibeskoding.familiar.core.layout.FoldAxis
@@ -105,6 +108,18 @@ class ShellTest {
         isNoticeShown = true
         tap("Update ready")
         compose.onNodeWithTag("Settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun twoNoticesStandOneUnderTheOther() {
+        var isFirstShown by mutableStateOf(true)
+        val first = AppSlot { _, modifier -> if (isFirstShown) BasicText("Connection ended", modifier.height(40.dp)) }
+        val both = stacked(first, AppSlot { _, modifier -> BasicText("Update ready", modifier) })
+        compose.setContent { FamiliarTheme { Shell(model, listOf(everything), both) } }
+        compose.onNodeWithText("Connection ended").assertTopPositionInRootIsEqualTo(0.dp)
+        compose.onNodeWithText("Update ready").assertTopPositionInRootIsEqualTo(40.dp)
+        isFirstShown = false
+        compose.onNodeWithText("Update ready").assertTopPositionInRootIsEqualTo(0.dp)
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
