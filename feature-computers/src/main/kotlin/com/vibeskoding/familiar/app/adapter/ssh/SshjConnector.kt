@@ -32,8 +32,15 @@ internal fun interface DeviceIdentity {
     suspend fun keyPair(): Outcome<KeyPair, PhoneKeyError>
 }
 
-/** How long opening a connection may take: the TCP handshake alone, and everything up to the finished sign-in. */
-internal data class ConnectLimits(val tcp: Duration = HostTimings.tcpConnect, val total: Duration = HostTimings.signIn)
+/**
+ * How long opening a connection may take: the TCP handshake alone, each answer of the server, and everything up to the
+ * finished sign-in.
+ */
+internal data class ConnectLimits(
+    val tcp: Duration = HostTimings.tcpConnect,
+    val total: Duration = HostTimings.signIn,
+    val answer: Duration = HostTimings.answer,
+)
 
 /** Opens SSH connections with sshj (adapter behind [HostConnector]). No forwarding of any kind is ever requested. */
 internal class SshjConnector(
@@ -84,8 +91,8 @@ internal class SshjConnector(
         SshCrypto.installProvider()
         return SSHClient(SshCrypto.config()).apply {
             connectTimeout = limits.tcp.inWholeMilliseconds.toInt()
-            transport.timeoutMs = HostTimings.answer.inWholeMilliseconds.toInt()
-            connection.timeoutMs = HostTimings.answer.inWholeMilliseconds.toInt()
+            transport.timeoutMs = limits.answer.inWholeMilliseconds.toInt()
+            connection.timeoutMs = limits.answer.inWholeMilliseconds.toInt()
             (connection.keepAlive as? KeepAliveRunner)?.apply {
                 keepAliveInterval = HostTimings.keepAlive.inWholeSeconds.toInt()
                 maxAliveCount = HostTimings.MAX_MISSED_KEEP_ALIVES

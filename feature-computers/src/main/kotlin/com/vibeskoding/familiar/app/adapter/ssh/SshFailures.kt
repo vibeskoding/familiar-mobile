@@ -22,8 +22,12 @@ internal object SshFailures {
     fun ofConnecting(failure: Throwable): ConnectError =
         chain(failure).firstNotNullOfOrNull(::connectErrorOf) ?: ConnectError.Interrupted
 
-    /** Why the sign-in failed: a broken link and a broken phone key are not a refusal by the computer. */
+    /**
+     * Why the sign-in failed: a late answer, a broken link and a broken phone key are not a refusal by the computer.
+     * sshj reports a late answer as a failed authentication whose cause is the timeout.
+     */
     fun ofSigningIn(failure: Throwable): ConnectError = when {
+        chain(failure).any { it is TimeoutException || it is InterruptedException } -> ConnectError.TimedOut
         chain(failure).any { it is TransportException || it is SocketException } -> ConnectError.Interrupted
         chain(failure).any { it is GeneralSecurityException } -> ConnectError.PhoneKeyUnavailable
         else -> ConnectError.SignInRefused

@@ -11,6 +11,7 @@ import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.InvalidKeyException
+import java.util.concurrent.TimeoutException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -35,6 +36,11 @@ class SshFailuresTest {
     fun onlyAnAnswerOfTheComputerIsARefusal() {
         val refused = UserAuthException("Exhausted available authentication methods")
         assertEquals(ConnectError.SignInRefused, SshFailures.ofSigningIn(refused))
+        // As sshj 0.50.0 reports an answer that did not come in time: nothing was refused.
+        val late = UserAuthException("x", UserAuthException("x", TimeoutException("Timeout expired")))
+        assertEquals(ConnectError.TimedOut, SshFailures.ofSigningIn(late))
+        val stopped = UserAuthException("x", TransportException("x", InterruptedException()))
+        assertEquals(ConnectError.TimedOut, SshFailures.ofSigningIn(stopped))
         val lost = UserAuthException("x", TransportException("Broken transport"))
         assertEquals(ConnectError.Interrupted, SshFailures.ofSigningIn(lost))
         val badKey = SSHRuntimeException(InvalidKeyException("Keystore operation failed"))
