@@ -90,7 +90,8 @@ until each rule below holds and its gate passes. These rules add to the working 
   transcripts, files and listings instead of loading them whole; caches have size caps.
 - Release builds use code shrinking and baseline profiles; Compose state is stable and lazy lists have keys.
 - No new runtime dependency without a recorded comparison of at least two candidates (fit, maintenance, licence,
-  size and RAM impact). Shipped licences: MIT, BSD, Apache-2.0 (others only after an owner decision).
+  size and RAM impact). Shipped licences: MIT, BSD, Apache-2.0, and ISC (owner decision, 2026-12-24); others only after
+  an owner decision.
 
 ### 8. Every screen size (owner rule, 2026-12-21)
 - Phones, foldables and tablets are all first-class. Every screen is specified, built and tested at the compact,

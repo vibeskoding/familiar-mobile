@@ -7,5 +7,8 @@ kotlin {
         commonMain.dependencies {
             api(projects.sharedCore)
         }
+        commonTest.dependencies {
+            implementation(projects.sharedFakes)
+        }
     }
 }

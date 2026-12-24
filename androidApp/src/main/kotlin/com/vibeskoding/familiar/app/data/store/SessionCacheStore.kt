@@ -2,19 +2,8 @@ package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import com.vibeskoding.familiar.app.data.store.db.Session_cache
-import com.vibeskoding.familiar.core.session.SessionState
-
-/** One row of the cached Sessions list: list metadata only, never message text (SR-44). */
-internal data class CachedSession(
-    val sessionId: String,
-    val title: String,
-    val state: SessionState,
-    val folder: String,
-    val lastActivityAtMs: Long,
-)
-
-/** Where the next page of the cached list starts: strictly after the session [sessionId] active at [activityAtMs]. */
-internal data class SessionCursor(val activityAtMs: Long, val sessionId: String)
+import com.vibeskoding.familiar.host.records.CachedSession
+import com.vibeskoding.familiar.host.records.SessionCursor
 
 /** The cache-first Sessions list (US-018): one page at a time, newest first. */
 internal class SessionCacheStore(private val database: FamiliarDatabase) {

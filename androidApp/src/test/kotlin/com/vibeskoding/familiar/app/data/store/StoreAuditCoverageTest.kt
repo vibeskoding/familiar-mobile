@@ -5,6 +5,14 @@ import com.vibeskoding.familiar.app.data.store.harness.StoreDiscovery
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
 import com.vibeskoding.familiar.core.session.SessionState
+import com.vibeskoding.familiar.host.records.ApprovalDecision
+import com.vibeskoding.familiar.host.records.ApprovalEntry
+import com.vibeskoding.familiar.host.records.ApprovalOutcome
+import com.vibeskoding.familiar.host.records.AuthMethod
+import com.vibeskoding.familiar.host.records.CachedSession
+import com.vibeskoding.familiar.host.records.HostEvent
+import com.vibeskoding.familiar.host.records.NotificationKind
+import com.vibeskoding.familiar.host.records.PostedNotification
 import java.io.File
 import java.util.jar.JarFile
 import kotlin.test.AfterTest
@@ -38,6 +46,8 @@ class StoreAuditCoverageTest {
     )
     private val event = HostEvent("e", "s", "approval", 1)
 
+    private val posted = PostedNotification(NotificationKind.Failed, 1)
+
     /** One call of each store operation, with arguments that make it write as much as it can. */
     private val operations: Map<String, () -> Unit> = mapOf(
         "SessionCacheStore.replace" to { SessionCacheStore(database).replace(computerId, listOf(session, session), 1) },
@@ -49,6 +59,12 @@ class StoreAuditCoverageTest {
         "HostEventStore.offset" to { HostEventStore(database).offset(computerId) },
         "CacheEraser.clearComputer" to { CacheEraser(database).clearComputer(computerId) },
         "CacheEraser.clearAll" to { CacheEraser(database).clearAll() },
+        "BookmarkStore.add" to { BookmarkStore(database).add(computerId, "s", "m", 1) },
+        "BookmarkStore.remove" to { BookmarkStore(database).remove(computerId, "s", "m") },
+        "BookmarkStore.keysOf" to { BookmarkStore(database).keysOf(computerId, "s") },
+        "BookmarkStore.page" to { BookmarkStore(database).page(null, 10) },
+        "NotificationStore.record" to { NotificationStore(database).record(computerId, "s", posted) },
+        "NotificationStore.last" to { NotificationStore(database).last(computerId, "s") },
         "PhoneStateStore.entries" to { PhoneStateStore(database).entries("chat") },
         "PhoneStateStore.write" to { PhoneStateStore(database).write("chat", mapOf("a" to "1", "b" to null)) },
         "StoreRetention.purgeExpiredBatch" to { StoreRetention(database).purgeExpiredBatch(Long.MAX_VALUE / 2, 10) },

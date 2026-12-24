@@ -27,6 +27,7 @@ class ThemesTest {
                 assertContrast(theme, "warning text", a.warning, background, TEXT_MINIMUM)
                 assertContrast(theme, "success text", a.success, background, TEXT_MINIMUM)
                 assertContrast(theme, "waiting text", palette.state.waitingText, background, TEXT_MINIMUM)
+                assertContrast(theme, "working text", palette.state.workingText, background, TEXT_MINIMUM)
             }
             assertContrast(theme, "onAccent on accent", a.onAccent, a.accent, TEXT_MINIMUM)
         }
@@ -53,10 +54,9 @@ class ThemesTest {
             val background = palette.surface.background
             val state = palette.state
             val indicators = mapOf(
-                "focus" to palette.accent.focus, "panel" to state.panel, "waiting" to state.waiting,
+                "focus" to palette.accent.focus, "idle" to state.idle, "waiting" to state.waiting,
                 "working" to state.working,
-                "done" to state.done, "stopped" to state.stopped, "saved" to state.saved,
-                "interrupted" to state.interrupted,
+                "done" to state.done, "stopped" to state.stopped, "archived" to state.archived,
                 "brand" to state.brand, "accent" to palette.accent.accent,
             )
             for ((name, colour) in indicators) assertContrast(theme, name, colour, background, NON_TEXT_MINIMUM)
@@ -74,12 +74,26 @@ class ThemesTest {
                 "working" to state.working,
                 "done" to state.done,
                 "stopped" to state.stopped,
-                "saved" to state.saved,
-                "interrupted" to state.interrupted,
+                "idle" to state.idle,
+                "archived" to state.archived,
             )
             for ((name, colour) in indicators) {
                 assertContrast(theme, "$name on surface", colour, surface, NON_TEXT_MINIMUM)
             }
+        }
+    }
+
+    @Test
+    fun theStatusColoursAreThoseOfTheSharedStatusMatrix() {
+        val expected = mapOf(
+            Themes.light to listOf("#6a45d9", "#b85a00", "#8a6d00", "#1e7a32", "#c62828", "#6b6b6b"),
+            Themes.dark to listOf("#8b6cf0", "#f27b21", "#ebc000", "#40a34d", "#e24c4b", "#8e8e8e"),
+        )
+        expected.forEach { (palette, colours) ->
+            val shown = with(palette.state) { listOf(idle, working, waiting, done, stopped, archived) }
+            assertEquals(colours, shown.map { it.toHex() })
+            assertEquals(setOf(palette.state.idle), with(palette.state) { setOf(panel, saved, interrupted) })
+            assertEquals(palette.state.archived, palette.state.rewound)
         }
     }
 
@@ -120,7 +134,6 @@ class ThemesTest {
         assertEquals("#1f1f1f", Themes.dark.surface.background.toHex())
         assertEquals("#005fb8", Themes.light.accent.accent.toHex())
         assertEquals("#4daafc", Themes.dark.accent.accent.toHex())
-        assertEquals("#d35f00", Themes.light.state.waiting.toHex())
         assertEquals("#ff9a1f", Themes.dark.state.brand.toHex())
         assertEquals("#e86a00", Themes.light.state.brand.toHex())
         assertEquals("#00000066", Themes.light.surface.scrim.toHex())

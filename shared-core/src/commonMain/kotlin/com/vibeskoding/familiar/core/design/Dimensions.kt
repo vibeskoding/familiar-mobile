@@ -71,8 +71,12 @@ public object CapTokens {
 
 /** Window widths where the layout changes (architecture section 3.3). */
 public object WindowTokens {
+    public val compactMin: Dp = Dp.of(0)
+    public val mediumMin: Dp = Dp.of(600)
+
     /** From this width the session list is a permanent sidebar beside the main pane. */
     public val expandedMin: Dp = Dp.of(840)
+    public val largeMin: Dp = Dp.of(1200)
 }
 
 /** Pane sizes (DEC-69, DEC-71, DEC-102). */
