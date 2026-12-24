@@ -45,6 +45,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Builds the accented, longer `en-XA` and the mirrored `ar-XB`, to find cut or fixed texts (US-105.3).
+            isPseudoLocalesEnabled = true
+        }
         release {
             // Code and resource shrinking, obfuscation and optimisation (R8, AGP 9.3+ DSL). The release artifact is
             // unsigned: CI builds it and the owner signs offline (DEC-21).
