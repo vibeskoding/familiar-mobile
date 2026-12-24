@@ -7,20 +7,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -30,9 +38,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vibeskoding.familiar.core.design.BarTokens
 import com.vibeskoding.familiar.core.design.CapTokens
+import com.vibeskoding.familiar.core.design.Dp
 import com.vibeskoding.familiar.core.design.OverlayTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.layout.Area
 import com.vibeskoding.familiar.core.layout.WidthClass
 import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.icons.UiAction
@@ -61,31 +71,54 @@ fun ContentSheet(title: String, onDismiss: () -> Unit, content: @Composable Colu
     }
 }
 
-/** The window, scrim and box that sheets and dialogs share. */
+/** The window, scrim and box that sheets and dialogs share. In a folded window the box stays in one half. */
 @Composable
 internal fun OverlayPanel(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val palette = FamiliarTheme.palette
-    val compact = currentWidthClass() == WidthClass.Compact
+    val window = currentWindowShape()
+    val area = window.overlayArea
+    val isCompact = WidthClass.of(area.across.size) == WidthClass.Compact
     val corner = ShapeTokens.box.toComposeDp()
-    val shape = if (compact) RoundedCornerShape(topStart = corner, topEnd = corner) else boxShape
-    val cap = if (compact) CapTokens.bottomSheet else CapTokens.dialog
-    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val shape = if (isCompact) RoundedCornerShape(topStart = corner, topEnd = corner) else boxShape
+    val cap = if (isCompact) CapTokens.bottomSheet else CapTokens.dialog
+    val height = minOf(window.height * OverlayTokens.SHEET_HEIGHT_SHARE, area.down.size - SpacingTokens.s4)
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize(), if (compact) Alignment.BottomCenter else Alignment.Center) {
+        Box(Modifier.fillMaxSize()) {
             Scrim(onDismiss)
-            Column(
-                modifier = Modifier
-                    .safeDrawingPadding()
-                    .imePadding()
-                    .widthIn(max = cap.toComposeDp())
-                    .heightIn(max = windowHeight * OverlayTokens.SHEET_HEIGHT_SHARE)
-                    .fillMaxWidth()
-                    .background(palette.surface.background.toColor(), shape)
-                    .semantics { paneTitle = title },
-                content = content,
-            )
+            Box(Modifier.at(area), if (isCompact) Alignment.BottomCenter else Alignment.Center) {
+                Column(
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(sidesOf(area)))
+                        .widthIn(max = cap.toComposeDp())
+                        .heightIn(max = height.toComposeDp())
+                        .fillMaxWidth()
+                        .background(palette.surface.background.toColor(), shape)
+                        .semantics { paneTitle = title }
+                        .onEscape(onDismiss),
+                    content = content,
+                )
+            }
         }
     }
+}
+
+/** Esc closes the panel wherever the focus is in it; a key that is held down does so once. */
+private fun Modifier.onEscape(action: () -> Unit): Modifier = onKeyEvent { event ->
+    val isEscape = event.key == Key.Escape
+    if (isEscape && event.type == KeyEventType.KeyUp) action()
+    isEscape
+}
+
+private fun Modifier.at(area: Area): Modifier = this
+    .offset(area.across.start.toComposeDp(), area.down.start.toComposeDp())
+    .size(area.across.size.toComposeDp(), area.down.size.toComposeDp())
+
+/** The half after a hinge touches the edges of the window everywhere but at the hinge. */
+private fun sidesOf(area: Area): WindowInsetsSides {
+    var sides = WindowInsetsSides.Bottom + WindowInsetsSides.End
+    if (area.down.start <= Dp.of(0)) sides += WindowInsetsSides.Top
+    if (area.across.start <= Dp.of(0)) sides += WindowInsetsSides.Start
+    return sides
 }
 
 /** The dimmed screen behind a panel. A screen reader closes the panel with its own Close button, so it skips this. */

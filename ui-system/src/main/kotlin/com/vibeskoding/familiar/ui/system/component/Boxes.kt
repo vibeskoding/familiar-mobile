@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import com.vibeskoding.familiar.core.design.Argb
-import com.vibeskoding.familiar.core.design.BarTokens
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -49,11 +48,11 @@ fun CodeBlock(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** The one bar above a pane: 48 dp, or taller when the user chose large text. */
+/** The one bar above a pane: 48 dp, 40 dp in a low window, or taller when the user chose large text. */
 @Composable
 fun PaneBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = BarTokens.appBar.toComposeDp()),
+        modifier = modifier.fillMaxWidth().heightIn(min = currentWindowShape().appBar.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s1.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
