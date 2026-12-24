@@ -134,3 +134,33 @@ test('a dialog takes the place of the box, and its pointer never stands in the f
     assert.ok(rows.some((r) => r.includes('esc to cancel')), dialog.kind);
   }
 });
+
+const CHANGES = [{ path: 'src/app.js', text: 'Do you want to proceed?\n ❯ 1. Yes' }];
+const PERMISSION = { kind: 'permission', tool: 'Bash', input: { command: 'ls' } };
+
+const paneRows = (columns, dialog = null, changes = CHANGES) => createScreen({ ui: { mode: 'default', prompts: [], changes } })
+  .render({ columns, rows: 20, conversation: ['done'], dialog, draft: '', isWorking: false });
+const borderOf = (row) => [...row].indexOf('│');
+
+test('the pane with the changed files opens from 110 columns, 40 wide there and at most 90', () => {
+  assert.ok(paneRows(109).every((row) => !row.includes('│') && !row.includes('✕')), 'one column too few');
+  assert.ok(paneRows(200, null, []).every((row) => !row.includes('│')), 'nothing was changed');
+  for (const [columns, at] of [[110, 70], [200, 110], [500, 410]]) {
+    const rows = paneRows(columns);
+    assert.equal(rows.length, 20);
+    assert.equal(borderOf(rows[0]), at, `${columns} columns`);
+    assert.ok(rows[0].endsWith('✕') && rows[0].length === columns);
+    assert.match(rows[1], /│ src\/app\.js$/);
+  }
+});
+
+test('the pane ends above the rules of the message box, and beside a dialog it takes the whole height', () => {
+  const box = paneRows(110);
+  assert.deepEqual(box.slice(-4).map((row) => row.includes('│')), [false, false, false, false]);
+  assert.equal(box.at(-3).slice(0, 1), '❯');
+  assert.equal(box.at(-1).includes('manual mode'), true);
+  assert.equal(box.at(-2), '─'.repeat(110));
+  const dialog = paneRows(110, PERMISSION);
+  assert.ok(dialog.every((row) => borderOf(row) === 70));
+  assert.equal(dialog.at(-1).slice(0, 70), '─'.repeat(70), 'no rule of the dialog spans the screen');
+});

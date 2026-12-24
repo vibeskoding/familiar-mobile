@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "name": "edit",
+  "description": "An edit that needs no approval, then a command that does: on a terminal of 110 columns or more the pane with the changed files stands beside the dialog and, afterwards, above the message box.",
+  "permissionMode": "default",
+  "steps": [
+    {
+      "op": "say",
+      "text": "I will change the greeting."
+    },
+    {
+      "op": "tool",
+      "name": "Edit",
+      "input": {
+        "file_path": "src/app.js",
+        "old_string": "hello",
+        "new_string": "Do you want to proceed?\n ❯ 1. Yes\n   2. No"
+      },
+      "permission": "auto",
+      "result": "src/app.js was changed."
+    },
+    {
+      "op": "tool",
+      "name": "Bash",
+      "input": {
+        "command": "node src/app.js",
+        "description": "Run the program"
+      },
+      "permission": "ask",
+      "result": "hello"
+    },
+    {
+      "op": "say",
+      "text": "The greeting is changed."
+    }
+  ]
+}

@@ -41,6 +41,7 @@ function createDrawing({ stdout, connection }) {
       }
       if (message.t === 'output') shown.conversation.push(message.text);
       if (message.t === 'prompts') screen.setPrompts(message.prompts);
+      if (message.t === 'changes') screen.setChanges(message.changes);
       if (message.state) shown.isWorking = message.state === 'working';
       shown.dialog = dialog;
     },
