@@ -53,7 +53,12 @@ internal data class HostFacts(val place: HookPlace, val userHome: String) {
     }
 }
 
-/** True for an absolute path that is safe in a settings entry and a script: no `..` part, no control character. */
+/**
+ * True for an absolute path that is safe in a settings entry and a script: no `..` part, no control character, and no
+ * replacement character, which stands for bytes that are not UTF-8: such a path would name another file.
+ */
 internal fun isPlainPath(path: String): Boolean = path.startsWith('/') &&
-    path.none { it.isISOControl() } &&
+    path.none { it.isISOControl() || it == UNREADABLE } &&
     path.drop(1).split('/').none { it.isEmpty() || it == "." || it == ".." }
+
+private const val UNREADABLE = '\uFFFD'

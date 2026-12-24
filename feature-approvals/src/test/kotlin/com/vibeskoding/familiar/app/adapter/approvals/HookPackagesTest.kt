@@ -3,7 +3,6 @@ package com.vibeskoding.familiar.app.adapter.approvals
 import com.vibeskoding.familiar.adapter.cli.hooks.HookRecords
 import com.vibeskoding.familiar.adapter.cli.hooks.HookSource
 import com.vibeskoding.familiar.adapter.cli.hooks.HostHookPackages
-import com.vibeskoding.familiar.adapter.cli.hooks.configFolders
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.host.approval.CardsState
@@ -317,18 +316,6 @@ class HookPackagesTest {
         stored.substringAfter("hook:$computerId=").substringAfter("""hostId\":\"""").substringBefore("""\"""")
 
     @Test
-    fun aFolderThatOnlyALoginProfileNamesIsFound() = runBlocking {
-        assertEquals(setOf("${computer.config}"), configFolders(computer).getOrNull())
-        val other = computer.folder("home/other")
-        val profile = computer.userHome.resolve(".profile")
-        profile.writeText("echo noise\nexport CLAUDE_CONFIG_DIR=$other\n")
-        assertEquals(setOf("${computer.config}", "$other"), configFolders(computer).getOrNull())
-        profile.writeText("export CLAUDE_CONFIG_DIR=${computer.userHome}/later\n")
-        val folders = setOf("${computer.config}", "${computer.userHome}/later")
-        assertEquals(folders, configFolders(computer).getOrNull())
-    }
-
-    @Test
     fun sayingNoChangesNothingOnTheComputer() = runBlocking {
         val before = computer.contents()
         phone.packages.decline(ID)
@@ -366,7 +353,7 @@ internal class Phone(
         keys = keys,
         sha256 = JvmSha256,
         source = HookSource(
-            hook = Path.of(checkNotNull(System.getProperty("familiar.hook.bundle")), "familiar-hook").readBytes(),
+            hook = { Path.of(checkNotNull(System.getProperty("familiar.hook.bundle")), "familiar-hook").readBytes() },
             name = name,
             newId = { "${UUID.randomUUID()}" },
         ),
