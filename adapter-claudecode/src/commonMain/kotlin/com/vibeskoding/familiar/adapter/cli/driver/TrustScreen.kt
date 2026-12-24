@@ -21,7 +21,7 @@ internal fun folderTrustOf(screen: TerminalScreen): FolderTrust = when {
 }
 
 private fun TerminalScreen.asksForTrust(): Boolean {
-    val lines = rows.map { it.text }
+    val lines = withoutSidePane().rows.map { it.text }
     val first = lines.indexOfLast { YES.containsMatchIn(it) }
     val answers = listOfNotNull(YES.find(lines.getOrElse(first) { "" }), NO.find(lines.getOrElse(first + 1) { "" }))
     val isPointed = answers.count { it.groups[1] != null } == 1
