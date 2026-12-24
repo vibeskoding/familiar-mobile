@@ -67,13 +67,15 @@ internal class AndroidPlatform(
  * only its own wiring class, so this file changes when a port or a feature is added.
  */
 internal class AppGraph(override val platform: Platform) : AppServices {
-    private val computers by lazy { ComputersWiring(this) }
+    private val computers by lazy {
+        ComputersWiring(this).apply { cardsFrom({ approvalCards.packages }, { approvalCards.feature }) }
+    }
     private val approvalCards by lazy { ApprovalsWiring(this) }
     private val sessionList by lazy { SessionsWiring(this) }
     private val chat by lazy {
         ChatWiring(this, ChatSlots(composer.composer, approvalCards.decisions, composer.outgoing))
     }
-    private val composer by lazy { ComposerWiring(this) }
+    private val composer by lazy { ComposerWiring(this, approvals = approvalCards.outcomes) }
     private val terminalView by lazy { TerminalWiring(this) }
     private val files by lazy { FilesWiring(this) }
     private val settingsScreens by lazy { SettingsWiring(this, chatTexts = null) }
@@ -126,7 +128,6 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     /** Places whose feature does not draw them yet. */
     private companion object {
         val pending = setOf(
-            Destination.ComputerCards::class,
             Destination.Project::class,
             Destination.Agents::class,
         )
