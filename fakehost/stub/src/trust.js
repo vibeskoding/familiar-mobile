@@ -4,8 +4,13 @@
 // `trusted-folders` file in its state folder, or the one folder a job was started in under a scenario that marks it with
 // `"trustsCwd": true` (the grant is recorded in the job and never follows `/cd`). Hooks from the config folder (the user's own
 // settings) are not subject to this.
+//
+// With the trust gate on, as in the real CLI (SPK-12 F10), no session starts in a folder that is not trusted: `--bg` is
+// refused, and `claude` without a verb asks first (trust-dialog.js). The gate is off unless a test turns it on, so that
+// the scenarios that need no trust stay as they are.
 const fs = require('fs');
 const path = require('path');
+const { appendPrivate } = require('./files');
 const { chooseScenarioName, loadScenario } = require('./scenario');
 
 const MAX_TRUST_FILE_BYTES = 64 * 1024;
@@ -63,4 +68,13 @@ function isFolderTrusted(config, record) {
   return typeof granted === 'string' && granted === real(record.cwd);
 }
 
-module.exports = { isTrustedFolder, trustedFolders, scenarioTrustedCwd, isFolderTrusted };
+const isGateOn = (config) => config.trustGate || fs.existsSync(config.trustGateFile);
+
+/** Adds the folder to the trusted ones, as the person's "Yes" in the dialog does. */
+function trustFolder(config, folder) {
+  const resolved = real(folder);
+  // A line break or NUL would name another folder than the one asked about.
+  if (resolved && !/[\n\r\0]/.test(resolved)) appendPrivate(config.trustFile, `\n${resolved}\n`);
+}
+
+module.exports = { isTrustedFolder, trustedFolders, scenarioTrustedCwd, isFolderTrusted, isGateOn, trustFolder };

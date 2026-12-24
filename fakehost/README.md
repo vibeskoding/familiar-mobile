@@ -63,6 +63,7 @@ line by line. Not modelled: stopping a turn with Esc, and what a `Restore code` 
 | `FAKE_CLAUDE_SCENARIO_DIR` | Absolute folder of extra scenario files | the shipped ones |
 | `FAKE_CLAUDE_TIME_SCALE` | Multiplier of every scripted delay (0 = none) | 1 |
 | `FAKE_CLAUDE_SEED` | Makes ids and timestamps repeat exactly | random |
+| `FAKE_CLAUDE_TRUST_GATE` | `1`: a session starts in a trusted folder only, as with the real CLI: `--bg` is refused ("Workspace not trusted") and `claude` without a verb on a terminal asks first. A file `trust-gate` in the state folder does the same | off |
 | `FAKE_CLAUDE_VERSION` | Printed by `--version` | 2.1.348 |
 | `FAKE_CLAUDE_DIALOG_TIMEOUT_S`, `FAKE_CLAUDE_MAX_LIFETIME_S` | An unanswered dialog is denied; a worker ends itself | 300, 900 |
 
