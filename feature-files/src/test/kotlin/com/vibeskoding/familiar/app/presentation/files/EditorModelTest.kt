@@ -339,4 +339,56 @@ class EditorModelTest {
         send(model, EditorEvent.SaveLinked)
         assertEquals("mine", outside.readText())
     }
+
+    @Test
+    fun theYesForALinkedFileCountsForNoOtherOne() = runTest(dispatcher) {
+        val first = home.resolve("first.txt").apply { writeText("one") }
+        val second = home.resolve("second.txt").apply { writeText("other") }
+        listOf(first, second).forEach { consents.agree(it.toString()) }
+        file.createSymbolicLinkPointingTo(first)
+        val model = open()
+        type(model, "mine")
+        send(model, EditorEvent.Save)
+        send(model, EditorEvent.SaveLinked)
+        assertEquals("mine", first.readText())
+
+        type(model, "again")
+        first.writeText("theirs")
+        file.deleteExisting()
+        file.createSymbolicLinkPointingTo(second)
+        send(model, EditorEvent.Save)
+        assertIs<EditorQuestion.Conflict>(model.state.value.question)
+        send(model, EditorEvent.Overwrite)
+        assertEquals(EditorQuestion.SaveLinked(second.toString(), outside = true), model.state.value.question)
+        assertEquals("other", second.readText())
+        assertEquals("theirs", first.readText())
+    }
+
+    @Test
+    fun aFileThatMovedOutOfTheProjectAsksBeforeItIsOverwritten() = runTest(dispatcher) {
+        file.writeText("one")
+        val outside = home.resolve("outside.txt").apply { writeText("theirs") }
+        consents.agree(outside.toString())
+        val model = open()
+        type(model, "mine")
+        file.deleteExisting()
+        file.createSymbolicLinkPointingTo(outside)
+        send(model, EditorEvent.Save)
+        send(model, EditorEvent.Overwrite)
+        assertEquals(EditorQuestion.SaveLinked(outside.toString(), outside = true), model.state.value.question)
+        assertEquals("theirs", outside.readText())
+    }
+
+    @Test
+    fun theSameTextInAnotherFileIsNoSuccessfulSave() = runTest(dispatcher) {
+        file.writeText("one")
+        val outside = home.resolve("outside.txt").apply { writeText("mine") }
+        consents.agree(outside.toString())
+        val model = open()
+        type(model, "mine")
+        file.deleteExisting()
+        file.createSymbolicLinkPointingTo(outside)
+        send(model, EditorEvent.Save)
+        assertIs<EditorQuestion.Conflict>(model.state.value.question)
+    }
 }

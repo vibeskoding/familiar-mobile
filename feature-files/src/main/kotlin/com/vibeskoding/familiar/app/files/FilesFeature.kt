@@ -50,8 +50,10 @@ import com.vibeskoding.familiar.core.files.FileNode
 import com.vibeskoding.familiar.core.files.TextEncoding
 import com.vibeskoding.familiar.core.files.linkedPath
 import com.vibeskoding.familiar.core.files.visibleText
+import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.files.DraftKey
+import com.vibeskoding.familiar.host.files.DraftStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -71,7 +73,21 @@ internal class FilesFeature(
 ) : Feature {
     private val pending = PendingFeature(setOf(Destination.Changes::class))
     private val pictures by lazy { IsolatedPictureDecoder(services.platform.context, compute) }
+
+    /** The first use starts the clean-up. */
+    val drafts: DraftStore by lazy {
+        FileDrafts(services.platform.context.filesDir.resolve(DRAFTS_FOLDER), io).also(::keepWithComputers)
+    }
     private val projects by lazy { ProjectAccess(services.connections, services.sessions, CliPlaces()) }
+
+    /** Drafts follow the computers of the phone: what belongs to a removed one is deleted, now and later. */
+    private fun keepWithComputers(store: DraftStore) {
+        services.platform.scope.launch {
+            services.platform.computers.computers().collect { known ->
+                known.getOrNull()?.let { all -> store.keepOnly(all.map { it.id }.toSet()) }
+            }
+        }
+    }
 
     /** What the person agreed to open, by session, until the app ends. */
     private val consents = mutableMapOf<SessionRef, Consents>()
@@ -150,7 +166,7 @@ internal class FilesFeature(
             val tools = EditorTools(
                 open = { projects.open(session) },
                 text = TextTools(JvmTextCodec(), ::sha256Of),
-                drafts = FileDrafts(platform.context.filesDir.resolve(DRAFTS_FOLDER), io),
+                drafts = drafts,
                 clock = platform.clock,
                 consents = consentsOf(session),
                 agentWorks = { projects.isAgentWorking(session) },
