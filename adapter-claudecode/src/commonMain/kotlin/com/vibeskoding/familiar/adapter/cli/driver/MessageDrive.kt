@@ -19,6 +19,23 @@ private val EFFECT_LIMIT = 5.seconds
 private val GIVE_UP_LIMIT = 2.seconds
 private val STOP_LIMIT = 2500.milliseconds
 
+/** What the CLI draws in place of a long paste, flattened to one line. */
+private val PASTE_MARK = Regex("""\[Pasted text #\d+(?: \+\d+ lines)?]""")
+
+/**
+ * What the box may hold that is only the phone's. Another person can be attached to the same session and type at any
+ * moment, and the session list cannot show it, so only the screen decides what is sent or cleared.
+ */
+private class OurPaste(paste: PasteText) {
+    private val text = withoutBlanks(paste.pieces().toList().let { it.subList(1, it.lastIndex) }.joinToString(""))
+
+    /** The box holds the whole message, or the mark of a long paste, and nothing else. */
+    fun isAll(draft: String): Boolean = withoutBlanks(draft) == text || PASTE_MARK.matches(draft)
+
+    /** As [isAll], or the start of the message, which is what a paste that was given up half way leaves. */
+    fun isPart(draft: String): Boolean = isAll(draft) || text.startsWith(withoutBlanks(draft))
+}
+
 /** Types messages into the message box of [session] and stops turns. */
 internal class MessageDrive(private val session: AttachedSession) {
     private var isPasting = false
@@ -42,19 +59,21 @@ internal class MessageDrive(private val session: AttachedSession) {
         val box = session.now(::promptScreenOf)
         if (box?.isWorking == true) stop(TypeError.TurnRuns)
         if (box?.draft?.isEmpty() != true) stop(TypeError.NotAtPrompt)
-        try {
-            write(paste, onProgress)
-            confirmIdle()
-            currentCoroutineContext().ensureActive()
+        val our = OurPaste(paste)
+        val pasted = try {
+            write(paste, our, onProgress).also {
+                confirmIdle()
+                currentCoroutineContext().ensureActive()
+            }
         } catch (refused: DriveStop) {
-            withdraw(refused.error, refused)
+            withdraw(our, refused.error, refused)
         } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) { takeBack() }
+            withContext(NonCancellable) { takeBack(our) }
             throw cancelled
         }
         // The key and what it did cannot be taken apart by a cancel: the message is sent from here on.
         withContext(NonCancellable) {
-            if (!enter()) withdraw(whyNotReady())
+            if (!enter(pasted)) withdraw(our, whyNotReady())
             confirmTaken()
         }
     }
@@ -67,7 +86,8 @@ internal class MessageDrive(private val session: AttachedSession) {
             ?: stop(TypeError.NotAtPrompt)
     }
 
-    private suspend fun write(paste: PasteText, onProgress: (Float) -> Unit) {
+    /** Pastes the text and returns the box as it is drawn once it holds that and nothing else. */
+    private suspend fun write(paste: PasteText, our: OurPaste, onProgress: (Float) -> Unit): String {
         var written = 0
         val pieces = paste.pieces().toList()
         isPasting = true
@@ -78,22 +98,27 @@ internal class MessageDrive(private val session: AttachedSession) {
             onProgress(written.toFloat() / paste.length)
         }
         isPasting = false
-        session.await(EFFECT_LIMIT) { screen -> true.takeIf { holdsText(screen) } }
+        return session.await(EFFECT_LIMIT) { screen -> promptScreenOf(screen)?.draft?.takeIf(our::isAll) }
             ?: stop(TypeError.Uncertain)
     }
 
     /** Ends the drive with [error] when the text is out of the box again, else with [TypeError.Uncertain]. */
-    private suspend fun withdraw(error: TypeError, cause: Throwable? = null): Nothing =
-        stop(if (takeBack()) error else TypeError.Uncertain, cause)
+    private suspend fun withdraw(our: OurPaste, error: TypeError, cause: Throwable? = null): Nothing =
+        stop(if (takeBack(our)) error else TypeError.Uncertain, cause)
 
     /**
-     * Takes the text out of the box, which was empty before; true when it was seen there and is seen gone. Only for a
-     * text whose submit key was never written: behind that key an empty box would prove nothing.
+     * Takes the text out of the box, which was empty before; true when it was seen there and is seen gone. A box that
+     * holds anything else as well is left as it is. Only for a text whose submit key was never written: behind that key
+     * an empty box would prove nothing.
      */
-    private suspend fun takeBack(): Boolean = withTimeoutOrNull(GIVE_UP_LIMIT) {
+    private suspend fun takeBack(our: OurPaste): Boolean = withTimeoutOrNull(GIVE_UP_LIMIT) {
         try {
-            if (isPasting) session.write(PasteText.END)
-            val draft = session.await(GIVE_UP_LIMIT) { promptScreenOf(it)?.draft?.ifEmpty { null } }
+            val isCut = isPasting
+            if (isCut) session.write(PasteText.END)
+            val isOurs: (String) -> Boolean = if (isCut) our::isPart else our::isAll
+            val draft = session.await(GIVE_UP_LIMIT) { screen ->
+                promptScreenOf(screen)?.draft?.takeIf { it.isNotEmpty() && isOurs(it) }
+            }
             draft != null && session.pressIf(DriverKey.ClearLine) { promptScreenOf(it)?.draft == draft } &&
                 session.await(GIVE_UP_LIMIT) { screen -> true.takeIf { isEmptyBox(screen) } } != null
         } catch (_: DriveStop) {
@@ -102,9 +127,14 @@ internal class MessageDrive(private val session: AttachedSession) {
         }
     } ?: false
 
-    /** Presses the submit key; false when a dialog, a turn or an empty box is seen in its place, and no key left. */
-    private suspend fun enter(): Boolean = orUncertain {
-        session.pressIf(DriverKey.Submit) { holdsText(it) && promptScreenOf(it)?.isWorking == false }
+    /**
+     * Presses the submit key; false when anything but the [pasted] box is seen, or a turn, and no key left. The key
+     * would send all of the box, so text that somebody typed beside ours stops it.
+     */
+    private suspend fun enter(pasted: String): Boolean = orUncertain {
+        session.pressIf(DriverKey.Submit) { screen ->
+            promptScreenOf(screen)?.let { it.draft == pasted && !it.isWorking } == true
+        }
     }
 
     private suspend fun whyNotReady(): TypeError =
@@ -142,4 +172,3 @@ internal class MessageDrive(private val session: AttachedSession) {
 
 private fun isEmptyBox(screen: TerminalScreen) = promptScreenOf(screen)?.draft?.isEmpty() == true
 
-private fun holdsText(screen: TerminalScreen) = promptScreenOf(screen)?.draft?.isNotEmpty() == true

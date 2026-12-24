@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -35,6 +36,7 @@ private val SENT = Outcome.Success(Unit)
 private const val JOB = "99ee0aa8"
 private const val PID = 4242L
 private const val ENTER = "\r"
+private const val CLEAR_LINE = "\u0015"
 private const val NEXT_MODE = "\u001B[Z"
 private const val FRAME_MILLIS = 500L
 
@@ -55,12 +57,15 @@ class DrivenTerminalTest {
 
     /** What the computer lists now; the app's own list stays at [row]. */
     private var listed: List<SessionRow>? = null
+
+    /** Runs each time the computer is asked for its list, before it answers. */
+    private var onList: suspend () -> Unit = {}
     private val opened = mutableListOf<Pair<String, TerminalSize>>()
     private val terminal = terminalOf(cli)
 
     private fun terminalOf(channel: FakeCli) = DrivenTerminal(
         OneComputer(
-            ScriptedLink(::answer) { command, view ->
+            ScriptedLink(::answer, { if (it == LIST_SESSIONS_SCRIPT) onList() }) { command, view ->
                 opened += command to view
                 channel.also(FakeCli::draw)
             },
@@ -548,6 +553,89 @@ class DrivenTerminalTest {
             assertEquals(Outcome.Success(SessionMode.AskFirst), terminal.mode(ref))
         }
         assertEquals(null, cli.restored)
+    }
+
+    /** The person at the computer is attached as well; only the screen can tell, the list shows one row for the job. */
+    private fun FakeCli.onceThePasteIsIn(change: FakeCli.() -> Unit) {
+        var isDone = false
+        afterWrite = { key ->
+            if (key == PasteText.END && !isDone) {
+                isDone = true
+                change()
+                draw()
+            }
+        }
+    }
+
+    private fun assertLeftAlone(box: FakeCli, draft: String, outcome: Outcome<Unit, TypeError>) {
+        assertEquals(TypeError.Uncertain, outcome.errorOrNull())
+        assertTrue(ENTER !in box.keys && CLEAR_LINE !in box.keys, box.keys.toString())
+        assertEquals(draft, box.draft)
+    }
+
+    @Test
+    fun textTypedBesideOursIsNeitherSentNorCleared() = runTest {
+        val idle = row
+        listOf(idle.copy(state = "working", status = "busy"), idle).forEach { now ->
+            val box = FakeCli()
+            listed = listOf(idle)
+            box.onceThePasteIsIn {
+                draft += " and mine"
+                listed = listOf(now)
+            }
+            assertLeftAlone(box, "hello and mine", terminalOf(box).submit(ref, "hello"))
+        }
+    }
+
+    @Test
+    fun textTypedWhileTheListIsReadAgainIsNeitherSentNorCleared() = runTest {
+        onList = {
+            if (cli.draft == "hello") {
+                cli.draft += " and mine"
+                cli.draw()
+                // The new frame reaches the phone before the list does.
+                yield()
+            }
+        }
+        assertLeftAlone(cli, "hello and mine", terminal.submit(ref, "hello"))
+        assertDetached()
+    }
+
+    @Test
+    fun aThoughtBegunAfterOurTextWentOutIsKept() = runTest {
+        cli.onceThePasteIsIn {
+            sent += draft
+            draft = "next thought"
+        }
+        assertLeftAlone(cli, "next thought", terminal.submit(ref, "hello"))
+        assertDetached()
+    }
+
+    @Test
+    fun aCancelledPasteWithOtherTextInTheBoxClearsNothing() = runTest {
+        val sending = launch(start = CoroutineStart.LAZY) { terminal.submit(ref, "hello") }
+        cli.onceThePasteIsIn {
+            draft = "mine " + draft
+            sending.cancel()
+        }
+        sending.join()
+        assertTrue(ENTER !in cli.keys && CLEAR_LINE !in cli.keys, cli.keys.toString())
+        assertEquals("mine hello", cli.draft)
+        assertDetached()
+    }
+
+    @Test
+    fun aCancelInTheMiddleOfAShortPasteClearsTheStartOfOurText() = runTest {
+        val sending = launch(start = CoroutineStart.LAZY) { terminal.submit(ref, "hello") }
+        cli.afterWrite = { key ->
+            if (key == "hello") {
+                // Only the start of the paste arrived before it was given up.
+                cli.truncatePaste(3)
+                sending.cancel()
+            }
+        }
+        sending.join()
+        assertNotSentAndTakenBack()
     }
 
     @Test

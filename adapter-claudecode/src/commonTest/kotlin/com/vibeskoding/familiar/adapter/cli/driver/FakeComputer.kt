@@ -45,12 +45,17 @@ internal class OneComputer(var link: HostLink?) : HostConnections {
 /** A link whose scripts print what [answer] gives, null for a broken link, and whose terminals come from [open]. */
 internal class ScriptedLink(
     private val answer: (String) -> String?,
+    /** Runs while a script is on its way; a test lets other things happen here. */
+    private val meanwhile: suspend (String) -> Unit = {},
     private val open: (String, TerminalSize) -> TerminalChannel,
 ) : HostLink {
     override val files: RemoteFiles get() = error("not used")
 
-    override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> =
-        answer(script)?.let { Outcome.Success(ScriptOutput(0, it, "")) } ?: Outcome.Failure(HostError.NotConnected)
+    override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> {
+        meanwhile(script)
+        return answer(script)?.let { Outcome.Success(ScriptOutput(0, it, "")) }
+            ?: Outcome.Failure(HostError.NotConnected)
+    }
 
     override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> = emptyFlow()
 
