@@ -56,15 +56,19 @@ class SessionListSources(
     val lists: Flow<Map<Long, ComputerSessions>>,
     val connections: Flow<Map<Long, ConnectionState>>,
     val labels: Flow<Map<Long, String>>,
+    /** The current project folder of each computer; it gives the icons their shape and filters nothing (US-046.1). */
+    val projects: Flow<Map<Long, String>>,
 )
 
 /** The state of the session list, new after every change and every minute. It works only while it is collected. */
 class SessionListModel(private val sources: SessionListSources, private val clock: WallClock) {
     val state: Flow<SessionListUi> =
-        combine(sources.entries, sources.lists, notices(), ages()) { entries, lists, notices, now ->
+        combine(sections(), sources.lists, notices(), ages()) { sections, lists, notices, now ->
             val isKnown = lists.isEmpty() || lists.values.any { it.rows != null }
-            SessionListUi(if (isKnown) overviewOf(entries) else null, notices, lists.size, now)
+            SessionListUi(sections.takeIf { isKnown }, notices, lists.size, now)
         }.distinctUntilChanged()
+
+    private fun sections(): Flow<List<OverviewSection>> = combine(sources.entries, sources.projects, ::overviewOf)
 
     private fun notices(): Flow<List<ComputerNotice>> =
         combine(sources.lists, sources.connections, sources.labels) { lists, connections, labels ->

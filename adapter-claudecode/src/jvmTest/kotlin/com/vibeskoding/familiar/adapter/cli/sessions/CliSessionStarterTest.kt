@@ -32,7 +32,7 @@ private val WRITING_COMMAND = $$"""
 /** Runs the real script with a stub command in an empty home folder. */
 class CliSessionStarterTest {
     private val home: File = Files.createTempDirectory("start").toFile()
-    private val folder = File(home, "it's \"a\" ${'$'}(touch canary) folder").apply { mkdirs() }
+    private val folder = File(home, $$"""it's "a" $(touch canary) folder""").apply { mkdirs() }
 
     init {
         write("list", """[{"id":"0a1b2c3d","sessionId":"$STARTED","kind":"background","state":"working"}]""")
@@ -60,7 +60,11 @@ class CliSessionStarterTest {
 
     @Test
     fun aPromptArrivesUnchangedAsOneArgumentInTheFolder() = runTest {
-        val prompt = "-n '${'$'}(touch canary)' `touch canary`\n\"é\" 🙂 \\n\n\n"
+        val prompt = $$"""-n '$(touch canary)' `touch canary`
+            "é" 🙂 \n
+
+
+        """
         assertEquals(started(), start(prompt))
         assertEquals(listOf("--bg", "--", prompt, null), List(4, ::argument))
         assertEquals(folder.path, File(home, "folder").readText())
@@ -70,10 +74,12 @@ class CliSessionStarterTest {
 
     @Test
     fun aPromptThatIsTooLongForOneArgumentIsCutAndTheRestIsKept() = runTest {
-        val prompt = "é🙂'".repeat(PROMPT_BYTES / 5)
-        val outcome = assertIs<Outcome.Success<StartedSession>>(start(prompt))
-        assertEquals(prompt, argument(2).orEmpty() + outcome.value.rest)
-        assertFalse(outcome.value.rest.isEmpty())
+        listOf("é🙂'", "'", "a", "€").forEach { text ->
+            val prompt = text.repeat(PROMPT_BYTES)
+            val outcome = assertIs<Outcome.Success<StartedSession>>(start(prompt), text)
+            assertEquals(prompt, argument(2).orEmpty() + outcome.value.rest)
+            assertEquals(text == "a", outcome.value.rest.isEmpty())
+        }
     }
 
     @Test

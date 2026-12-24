@@ -225,6 +225,32 @@ class FeedScriptTest {
         }
     }
 
+    /** The person closes the tab on the computer; the phone must not wait for the next round to know (US-049.3). */
+    @Test
+    fun aSessionThatAnEditorLetGoIsFreeAtOnce() {
+        conversation("held", user("in the editor"))
+        val window = ProcessBuilder("/bin/sh", "-c", "sleep 300 & echo $!; wait", "sh", "--type=extensionHost").start()
+        val session = window.inputStream.bufferedReader().readLine().toLong()
+        answer("""[{"sessionId":"held","kind":"interactive","pid":$session}]""")
+        val began = System.nanoTime()
+        try {
+            val script = feedScript(sinceSeconds = 0, pauseSeconds = LONG_PAUSE_SECONDS)
+            val process = start(script, "${command.parent}:/usr/bin:/bin", "/bin/sh")
+            val readings = readings(rounds = 2, process = process) { round ->
+                if (round == 1) {
+                    answer("[]")
+                    ProcessHandle.of(session).ifPresent { it.destroyForcibly() }
+                }
+            }.filter { it.isComplete }
+            assertEquals(listOf(true, false), readings.map { it.rows.single().inOtherWindow })
+        } finally {
+            ProcessHandle.of(session).ifPresent { it.destroyForcibly() }
+            window.destroyForcibly()
+        }
+        val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - began)
+        assertTrue(seconds < LONG_PAUSE_SECONDS / 2, "it took $seconds s")
+    }
+
     /** Polls because the process belongs to the script, not to this test; it gives up after [END_SECONDS]. */
     private fun waitFor(condition: () -> Boolean): Boolean {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(END_SECONDS)
@@ -234,6 +260,7 @@ class FeedScriptTest {
 
     private companion object {
         const val END_SECONDS = 5L
+        const val LONG_PAUSE_SECONDS = 30
         const val POLL_MILLIS = 20L
     }
 }
