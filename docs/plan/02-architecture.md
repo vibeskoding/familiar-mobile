@@ -145,7 +145,7 @@ DUP-CONTROL, MENU-ICON and HINGE.
 |---|---|---|---|
 | List sessions | `claude agents --json --all` | exec, inside the feed loop (§6.2) | Array with `sessionId`, `state`, `cwd` |
 | New session | `claude --bg [--name=<n>] -- <prompt>` in `<cwd>` | PTY when the folder may be untrusted (AR-49), else exec | Attach id parsed by `claude attach ([0-9a-f]{6,64})` |
-| Continue saved | `claude --resume <sessionId> --bg [--name=<n>] [-- <prompt>]` | exec | as above |
+| Continue saved | `claude --resume <sessionId> --bg [--name=<n>] [-- <prompt>]`; **no flag** when the CLI keeps a job record of the session, listed or on disk (DEC-196) | exec | as above; a returned id of another session is a copy |
 | Rename | `claude --resume <sessionId> --bg -- "/rename <name>"` | exec | M2 (E-23) |
 | Move to folder | `claude --resume <sessionId> --bg -- "/cd <folder>"` | exec | M2 (E-23) |
 | Open session | `claude attach <id>` | PTY | only to act (§6.4) |

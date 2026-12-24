@@ -3,16 +3,17 @@ package com.vibeskoding.familiar.adapter.cli
 import com.vibeskoding.familiar.core.text.isBlankJs
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-private val THINKING_BLOCKS = setOf("thinking", "redacted_thinking")
-private val TOOL_BLOCKS = setOf("tool_use", "server_tool_use", "mcp_tool_use")
+internal val THINKING_BLOCKS = setOf("thinking", "redacted_thinking")
+internal val TOOL_BLOCKS = setOf("tool_use", "server_tool_use", "mcp_tool_use")
 
 /** What an assistant record draws: a failure, the kind of its first block, or nothing. */
 internal fun assistantItem(record: Int, line: JsonObject): TranscriptItem? {
     val content = line.messageContent()
     return when {
-        line["isApiErrorMessage"].isTrue() -> TranscriptItem.Failure(record)
+        line["isApiErrorMessage"].isTrue() -> TranscriptItem.Failure(record, failureText(content))
         content == null -> TranscriptItem.Unsupported(record)
         content is JsonArray -> blockItem(record, content)
         else -> replyOf(record, content.string().orEmpty())
@@ -38,6 +39,10 @@ private fun textItem(record: Int, blocks: JsonArray): TranscriptItem? =
 /** A text reply, or `null` when its text is blank: like a blank prompt, it draws nothing. */
 private fun replyOf(record: Int, text: String): TranscriptItem? =
     if (text.isBlankJs()) null else TranscriptItem.Reply(record, text)
+
+/** What a failed turn says: a string content, or its text blocks; empty when it has neither. */
+private fun failureText(content: JsonElement?): String =
+    content.string() ?: (content as? JsonArray)?.let(::replyText).orEmpty()
 
 private fun replyText(blocks: JsonArray): String = blocks
     .filter { it.isBlock("text") }

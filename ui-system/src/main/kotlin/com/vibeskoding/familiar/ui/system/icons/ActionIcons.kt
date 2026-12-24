@@ -66,5 +66,10 @@ object ActionIcons {
         UiAction.AutoMode -> FamiliarIcon.RocketLaunch
         UiAction.BypassPermissions -> FamiliarIcon.LockOpen
         UiAction.Diagnostics -> FamiliarIcon.EcgHeart
+        UiAction.Paste -> FamiliarIcon.ContentPaste
+        UiAction.PageUp -> FamiliarIcon.KeyboardDoubleArrowUp
+        UiAction.PageDown -> FamiliarIcon.KeyboardDoubleArrowDown
+        UiAction.LargerText -> FamiliarIcon.TextIncrease
+        UiAction.SmallerText -> FamiliarIcon.TextDecrease
     }
 }

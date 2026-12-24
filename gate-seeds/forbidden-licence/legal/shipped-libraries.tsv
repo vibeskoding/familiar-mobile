@@ -1,0 +1,2 @@
+# Seeded violation: a licence that is not on the list (tools/gates/seeds.tsv).
+org.slf4j:slf4j-api:0.0.0	BSL-1.0

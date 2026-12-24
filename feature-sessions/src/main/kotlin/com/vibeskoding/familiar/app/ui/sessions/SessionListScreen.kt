@@ -30,6 +30,8 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.session.OverviewSection
 import com.vibeskoding.familiar.core.session.SessionSection
 import com.vibeskoding.familiar.ui.system.component.AppBar
+import com.vibeskoding.familiar.ui.system.component.ButtonWeight
+import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.MenuEntry
@@ -54,7 +56,7 @@ internal fun SessionListScreen(
         if (ui.notices.isNotEmpty()) ComputerNotices(ui.notices, commandName, actions)
         val sections = ui.sections
         when {
-            ui.computerCount == 0 -> Message(R.string.sessions_no_computer_title, R.string.sessions_no_computer_body)
+            ui.computerCount == 0 -> NoComputer(actions.onAddComputer)
             sections == null -> if (ui.notices.isEmpty()) Message(SystemR.string.loading_sessions)
             sections.isEmpty() -> Message(SystemR.string.no_sessions_title, SystemR.string.no_sessions_body)
             else -> Sections(sections, RowContext(ui.nowMillis, showsComputer = ui.computerCount > 1), actions)
@@ -69,17 +71,25 @@ private fun moreActions(actions: SessionListActions): List<MenuEntry> = listOf(
     MenuEntry(UiAction.Settings, stringResource(R.string.sessions_settings), actions.onSettings),
 )
 
+/** The first screen of a new phone: the one thing to do next is one tap away. */
 @Composable
-private fun Message(title: Int, body: Int? = null) {
+private fun NoComputer(onAdd: () -> Unit) =
+    Message(R.string.sessions_no_computer_title, R.string.sessions_no_computer_body) {
+        FamiliarButton(stringResource(SystemR.string.add_computer), onAdd, weight = ButtonWeight.Primary)
+    }
+
+@Composable
+private fun Message(title: Int, body: Int? = null, action: @Composable () -> Unit = {}) {
     Column(
         modifier = Modifier.fillMaxSize().padding(SpacingTokens.s6.toComposeDp()),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp(), Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         FamiliarText(stringResource(title), role = TextRole.Title)
         body?.let {
             FamiliarText(stringResource(it), colour = FamiliarTheme.palette.surface.foregroundMuted)
         }
+        action()
     }
 }
 

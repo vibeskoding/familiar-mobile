@@ -40,6 +40,7 @@ class AppGraphTest {
         Destination.Chat(session),
         Destination.Agents(session),
         Destination.Terminal(session),
+        Destination.AgentTerminal(1L),
         Destination.Files(session),
         Destination.FileView(session, "/p/a.txt"),
         Destination.Changes(session),
@@ -66,15 +67,5 @@ class AppGraphTest {
         val graph = AppGraph(platform)
         val ports = with(graph) { listOf(connections, sessions, activity, terminal, prompts, approvals, personCheck) }
         assertEquals(ports.size, ports.toSet().size)
-    }
-
-    @Test
-    fun homeIsNeverRemovedFromTheBackStack() {
-        val stack = BackStack(Destination.Sessions)
-        stack.open(Destination.Settings)
-        stack.open(Destination.Settings)
-        stack.back()
-        stack.back()
-        assertEquals<Destination>(Destination.Sessions, stack.current)
     }
 }

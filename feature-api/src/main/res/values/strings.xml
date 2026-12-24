@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="api_not_built_yet">Not built yet</string>
+    <string name="api_nothing_open">Choose a session from the list.</string>
 </resources>

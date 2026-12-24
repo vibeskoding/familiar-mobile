@@ -1,0 +1,114 @@
+package com.vibeskoding.familiar.app.ui.chat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.vibeskoding.familiar.app.chat.R
+import com.vibeskoding.familiar.app.presentation.chat.ChatProblem
+import com.vibeskoding.familiar.app.presentation.chat.ChatState
+import com.vibeskoding.familiar.core.design.CapTokens
+import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.component.AppBar
+import com.vibeskoding.familiar.ui.system.component.FamiliarButton
+import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import com.vibeskoding.familiar.ui.system.theme.TextRole
+import com.vibeskoding.familiar.ui.system.theme.toComposeDp
+
+/** What a person can do on the chat screen. */
+@Immutable
+class ChatActions(
+    val onBack: () -> Unit,
+    val onRetry: () -> Unit,
+    val onLoadOlder: () -> Unit,
+    val onToggle: (String) -> Unit,
+    val onOpenLink: (String) -> Unit,
+)
+
+/** The parts of the screen that other features draw: [outgoing] ends the list, [below] stands under it. */
+@Immutable
+class ChatParts(val outgoing: @Composable () -> Unit = {}, val below: @Composable () -> Unit = {})
+
+/** One conversation: its [title], the messages and, under them, the parts of the other features. */
+@Composable
+fun ChatScreen(
+    title: String?,
+    state: ChatState,
+    actions: ChatActions,
+    modifier: Modifier = Modifier,
+    parts: ChatParts = ChatParts(),
+) {
+    Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        AppBar(title ?: stringResource(R.string.chat_untitled), onBack = actions.onBack)
+        (state as? ChatState.Content)?.problem?.let {
+            Notice(stringResource(textOf(it)), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
+            when (state) {
+                ChatState.Loading -> Notice(stringResource(R.string.chat_loading))
+                is ChatState.Failed -> Problem(state.problem, actions.onRetry)
+                ChatState.Empty -> Empty(parts.outgoing)
+                is ChatState.Content -> ChatList(state, actions, parts.outgoing)
+            }
+        }
+        Column(Modifier.widthIn(max = CapTokens.content.toComposeDp())) { parts.below() }
+    }
+}
+
+@Composable
+private fun Empty(outgoing: @Composable () -> Unit) {
+    Page {
+        FamiliarText(stringResource(R.string.chat_empty_title), Modifier.semantics { heading() }, TextRole.Title)
+        Notice(stringResource(R.string.chat_empty_body))
+        outgoing()
+    }
+}
+
+@Composable
+private fun Problem(problem: ChatProblem, onRetry: () -> Unit) {
+    Page {
+        FamiliarText(stringResource(textOf(problem)), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        FamiliarButton(stringResource(R.string.chat_retry), onRetry)
+    }
+}
+
+private fun textOf(problem: ChatProblem): Int = when (problem) {
+    ChatProblem.NotConnected -> R.string.chat_problem_not_connected
+    ChatProblem.NotFound -> R.string.chat_problem_not_found
+    ChatProblem.TooSlow -> R.string.chat_problem_too_slow
+    ChatProblem.Other -> R.string.chat_problem_other
+}
+
+@Composable
+private fun Page(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .widthIn(max = CapTokens.content.toComposeDp())
+            .fillMaxWidth()
+            .padding(SpacingTokens.s4.toComposeDp()),
+        verticalArrangement = Arrangement.spacedBy(SpacingTokens.gapSection.toComposeDp()),
+    ) { content() }
+}
+
+@Composable
+internal fun Notice(text: String, modifier: Modifier = Modifier) {
+    FamiliarText(
+        text = text,
+        modifier = modifier.padding(SpacingTokens.s1.toComposeDp()),
+        role = TextRole.Meta,
+        colour = FamiliarTheme.palette.surface.foregroundMuted,
+    )
+}

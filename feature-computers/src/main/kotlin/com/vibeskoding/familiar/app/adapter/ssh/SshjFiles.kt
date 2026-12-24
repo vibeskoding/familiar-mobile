@@ -9,6 +9,7 @@ import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.RemoteEntry
 import com.vibeskoding.familiar.host.files.RemoteFiles
 import com.vibeskoding.familiar.host.files.RemoteKind
+import com.vibeskoding.familiar.host.files.Saved
 import com.vibeskoding.familiar.host.transport.HostTimings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
@@ -48,6 +49,12 @@ internal class SshjFiles(
         Outcome.Success(entryOf(path, path.trimEnd('/').substringAfterLast('/'), sftp.stat(path)))
     }
 
+    /** The server resolves a path whose last part is missing too, so the result has to exist as well. */
+    override suspend fun resolve(path: String): Outcome<String, FileError> = ask(path) { sftp ->
+        val real = sftp.canonicalize(path)
+        if (sftp.statOrNull(real) == null) Outcome.Failure(FileError.NotFound) else Outcome.Success(real)
+    }
+
     /** O(n) time for n entries and O(page) space: the computer sends the next page only when this one was taken. */
     override fun list(path: String): Flow<Outcome<List<RemoteEntry>, FileError>> = channelFlow {
         val finished = ask(path) { sftp ->
@@ -70,7 +77,7 @@ internal class SshjFiles(
     override suspend fun read(path: String, offset: Long, length: Int): Outcome<ByteArray, FileError> =
         ask(path) { sftp -> sftp.open(path).use { Outcome.Success(it.readRange(offset, length)) } }
 
-    override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?): Outcome<Unit, FileError> =
+    override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?): Outcome<Saved, FileError> =
         ask(path) { sftp -> AtomicReplace(sftp).replace(path, bytes, expectedSha256) }
 
     override suspend fun createFolder(path: String): Outcome<Unit, FileError> = ask(path) { sftp ->

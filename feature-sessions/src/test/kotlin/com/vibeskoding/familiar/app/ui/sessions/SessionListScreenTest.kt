@@ -40,6 +40,7 @@ class SessionListScreenTest {
         onCopy = { did += "$it" },
         onRefresh = { did += "refresh" },
         onComputers = { did += "computers" },
+        onAddComputer = { did += "add computer" },
         onComputer = { did += "computer $it" },
         onSettings = { did += "settings" },
     )
@@ -147,6 +148,8 @@ class SessionListScreenTest {
     fun noComputerAsksForOne() {
         show(SessionListUi(emptyList(), emptyList(), computerCount = 0, nowMillis = 0))
         compose.onNodeWithText("No computer yet").assertIsDisplayed()
+        compose.onNodeWithText("Add computer").performClick()
+        assertEquals(listOf("add computer"), did)
     }
 
     @Test

@@ -24,17 +24,24 @@ public data class AccentColours(
 
 /** Session state colours. [brand] is the moon-amber of the mark and is not a state indicator. */
 public data class StateColours(
-    val panel: Argb,
+    val idle: Argb,
+    val working: Argb,
+    val workingText: Argb,
     val waiting: Argb,
     val waitingText: Argb,
-    val working: Argb,
     val done: Argb,
     val stopped: Argb,
-    val saved: Argb,
-    val interrupted: Argb,
-    val rewound: Argb,
+    val archived: Argb,
     val brand: Argb,
-)
+) {
+    /** Open in an editor panel with nothing pending. */
+    val panel: Argb get() = idle
+    val saved: Argb get() = idle
+    val interrupted: Argb get() = idle
+
+    /** Superseded by a newer conversation. */
+    val rewound: Argb get() = archived
+}
 
 /** Syntax and diff colours: VS Code Light+ in the light theme and Dark+ in the dark theme. */
 public data class CodeColours(
@@ -68,4 +75,11 @@ public data class Palette(
     val accent: AccentColours,
     val state: StateColours,
     val code: CodeColours,
+    val terminal: TerminalColours,
 )
+
+/**
+ * The colours of a terminal. [ansi] holds the 16 colours a program picks by number: black, red, green, yellow, blue,
+ * magenta, cyan and white, then the bright eight in the same order.
+ */
+public data class TerminalColours(val background: Argb, val foreground: Argb, val cursor: Argb, val ansi: List<Argb>)

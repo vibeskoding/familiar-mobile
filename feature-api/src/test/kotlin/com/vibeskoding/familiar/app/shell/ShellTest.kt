@@ -1,0 +1,154 @@
+package com.vibeskoding.familiar.app.shell
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.feature.Destination
+import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.core.design.Dp
+import com.vibeskoding.familiar.core.layout.Fold
+import com.vibeskoding.familiar.core.layout.FoldAxis
+import com.vibeskoding.familiar.core.layout.Span
+import com.vibeskoding.familiar.core.layout.WindowShape
+import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import kotlin.test.assertNotNull
+
+/** The shell with one stand-in feature: each place shows its name, a counter that must survive, and its links. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36], qualifiers = "w1280dp-h800dp-mdpi")
+class ShellTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val session = SessionRef(1L, assertNotNull(SessionId.parse("s-1").getOrNull()))
+    private val chat = Destination.Chat(session)
+    private val files = Destination.Files(session)
+    private val model = ShellModel(SavedStateHandle())
+    private var width by mutableIntStateOf(1280)
+    private var fold: Fold? by mutableStateOf(null)
+
+    private val everything = object : Feature {
+        override fun owns(destination: Destination) = true
+
+        @Composable
+        override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
+            val name = destination::class.simpleName.orEmpty()
+            var count by rememberSaveable { mutableIntStateOf(0) }
+            Column(modifier.testTag(name)) {
+                BasicText("$name count $count", Modifier.clickable { count++ })
+                BasicText("$name to list", Modifier.clickable { navigator.open(Destination.Sessions) })
+                BasicText("$name to files", Modifier.clickable { navigator.open(files) })
+                BasicText("$name to chat", Modifier.clickable { navigator.open(chat) })
+            }
+        }
+    }
+
+    private fun show(at: Int) {
+        width = at
+        compose.setContent {
+            FamiliarTheme { Shell(model, listOf(everything), WindowShape(Dp.of(width), Dp.of(700), fold)) }
+        }
+    }
+
+    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+
+    @Test
+    fun aNarrowWindowShowsTheChatInPlaceOfTheListAndTheListAsADrawer() {
+        show(at = 360)
+        tap("Sessions to chat")
+        compose.onNodeWithTag("Sessions").assertDoesNotExist()
+        tap("Chat to list")
+        compose.onNodeWithTag("Sessions").assertIsDisplayed().assertWidthIsEqualTo(306.dp)
+        tap("Sessions to chat")
+        compose.onNodeWithTag("Sessions").assertDoesNotExist()
+        compose.onNodeWithTag("Chat").assertIsDisplayed()
+    }
+
+    @Test
+    fun aWideWindowShowsTheListTheChatAndTheFilesSideBySide() {
+        show(at = 1280)
+        compose.onNodeWithText("Choose a session from the list.").assertIsDisplayed()
+        tap("Sessions to chat")
+        tap("Chat to files")
+        compose.onNodeWithTag("Sessions").assertWidthIsEqualTo(320.dp)
+        compose.onNodeWithTag("Chat").assertLeftPositionInRootIsEqualTo(320.dp).assertWidthIsEqualTo(480.dp)
+        compose.onNodeWithTag("Files").assertLeftPositionInRootIsEqualTo(800.dp).assertWidthIsEqualTo(480.dp)
+        tap("Chat to files")
+        compose.onNodeWithTag("Files").assertDoesNotExist()
+        tap("Chat to list")
+        compose.onNodeWithTag("Sessions").assertWidthIsEqualTo(64.dp)
+    }
+
+    @Test
+    fun whatAPaneHoldsSurvivesAResizeAndATripToAnotherPlace() {
+        show(at = 1280)
+        tap("Sessions to chat")
+        tap("Chat count 0")
+        width = 360
+        compose.onNodeWithText("Chat count 1").assertIsDisplayed()
+        tap("Chat to files")
+        compose.onNodeWithTag("Chat").assertDoesNotExist()
+        width = 1280
+        compose.onNodeWithText("Chat count 1").assertIsDisplayed()
+        compose.onNodeWithTag("Files").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPlaceThatWasLeftStartsAgain() {
+        show(at = 1280)
+        tap("Sessions to chat")
+        tap("Chat count 0")
+        compose.runOnIdle { model.move { it.back() } }
+        tap("Sessions to chat")
+        compose.onNodeWithText("Chat count 0").assertIsDisplayed()
+    }
+
+    @Test
+    fun theSecondPaneAppearsAt840() {
+        show(at = 839)
+        tap("Sessions to chat")
+        compose.onNodeWithTag("Sessions").assertDoesNotExist()
+        width = 840
+        compose.onNodeWithTag("Sessions").assertIsDisplayed()
+        compose.onNodeWithTag("Chat").assertIsDisplayed()
+    }
+
+    @Test
+    fun nothingIsDrawnAcrossAFold() {
+        show(at = 1200)
+        tap("Sessions to chat")
+        fold = Fold(FoldAxis.Vertical, Span(Dp.of(590), Dp.of(610)))
+        compose.onNodeWithTag("Sessions").assertWidthIsEqualTo(590.dp)
+        compose.onNodeWithTag("Chat").assertLeftPositionInRootIsEqualTo(610.dp).assertWidthIsEqualTo(590.dp)
+        fold = Fold(FoldAxis.Horizontal, Span(Dp.of(340), Dp.of(360)))
+        compose.onNodeWithTag("Chat").assertHeightIsEqualTo(340.dp)
+        compose.onNodeWithTag("Sessions").assertHeightIsEqualTo(340.dp)
+    }
+}

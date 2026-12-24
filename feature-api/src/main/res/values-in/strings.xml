@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="api_not_built_yet">Belum dibuat</string>
+    <string name="api_nothing_open">Pilih sesi dari daftar.</string>
+</resources>
