@@ -4,13 +4,13 @@ import android.content.Context
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.app.feature.records.PhoneRecords
-import com.vibeskoding.familiar.app.presentation.support.FakeComputers
 import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
+import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.fake.InMemorySettings
 import com.vibeskoding.familiar.host.time.WallClock
