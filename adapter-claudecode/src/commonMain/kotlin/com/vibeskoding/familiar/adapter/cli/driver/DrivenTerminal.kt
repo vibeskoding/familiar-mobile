@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
@@ -48,6 +47,8 @@ public class DrivenTerminal(
     locks: SessionLocks = SessionLocks(),
 ) : SessionTerminal {
     private val attacher = SessionAttacher(connections, sessions, locks)
+    private val replies =
+        ReplyWatch(connections, sessions, locks) { versionOn(it).getOrNull() in PROVEN.keys }
     private val seen = MutableStateFlow<Map<SessionRef, SeenMode>>(emptyMap())
 
     override fun offered(session: SessionRef): Flow<Set<GuardedAction>> = flow {
@@ -124,8 +125,8 @@ public class DrivenTerminal(
             }
         }
 
-    /** Not read from the screen yet: the reply shows when the transcript has it. */
-    override fun liveReply(session: SessionRef): Flow<List<String>> = flowOf(emptyList())
+    /** Read where the message box of the version was recorded; on another one there are never lines. */
+    override fun liveReply(session: SessionRef): Flow<List<String>> = replies.lines(session)
 
     /** Runs [act] with the CLI version when its message box was recorded; else nothing is attached or pressed. */
     private suspend fun onRecorded(

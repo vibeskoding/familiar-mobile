@@ -25,14 +25,24 @@ private val SPANNING = setOf("─", "▔")
  * neither can the conversation, whose message box and dialogs are drawn up to the border. When no column is one, the
  * screen stays whole, and a box or a dialog beside the pane is then not recognised. O(borders of the header x rows).
  */
-internal fun TerminalScreen.withoutSidePane(): TerminalScreen {
-    if (!rows.first().text.endsWith(PANE_CLOSE)) return this
+internal fun TerminalScreen.withoutSidePane(): TerminalScreen =
+    sidePane()?.let { leftOf(it.border, it.rowCount) } ?: this
+
+/** True when the pane's close button shows, whether or not its border was found. */
+internal fun TerminalScreen.hasSidePaneButton(): Boolean = rows.first().text.endsWith(PANE_CLOSE)
+
+/** Where the pane stands: the column of its [border], beside the first [rowCount] rows. */
+internal data class SidePane(val border: Int, val rowCount: Int)
+
+/** The pane on this screen, or null when there is none or no column is its border. */
+internal fun TerminalScreen.sidePane(): SidePane? {
+    if (!hasSidePaneButton()) return null
     val beside = rows.indices.firstOrNull(::isSpanned) ?: rows.size
     val header = 0 until minOf(HEADER_ROWS, beside)
     val border = (MIN_SIDE..columns - MIN_SIDE)
         .filter { column -> header.any { isBorder(it, column) } }
         .firstOrNull { column -> (0 until beside).all { isBorder(it, column) } }
-    return if (border == null) this else leftOf(border, beside)
+    return border?.let { SidePane(it, beside) }
 }
 
 private fun TerminalScreen.isBorder(row: Int, column: Int) = rows[row].glyph(column) == PANE_BORDER
