@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="system_back">Kembali</string>
+    <string name="system_cancel">Batal</string>
+    <string name="system_close">Tutup</string>
+    <string name="system_more_actions">Tindakan lainnya</string>
+</resources>

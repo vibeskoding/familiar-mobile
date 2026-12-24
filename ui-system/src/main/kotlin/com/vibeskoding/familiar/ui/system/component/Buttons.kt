@@ -20,12 +20,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.icons.ActionIcons
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.icons.UiAction
@@ -34,7 +39,7 @@ import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
-private const val DISABLED_ALPHA = 0.5f
+internal const val DISABLED_ALPHA = 0.5f
 
 /** The corner shape of every box. */
 internal val boxShape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
@@ -47,6 +52,9 @@ enum class ButtonWeight {
     /** The one main action of a panel. */
     Primary,
     Quiet,
+
+    /** The action that deletes or ends something, in a question that asks first. */
+    Danger,
 }
 
 /** A text button: 32 dp to see, 48 dp to touch. */
@@ -63,10 +71,15 @@ fun FamiliarButton(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val fill = if (weight == ButtonWeight.Primary) palette.accent.accent.toColor() else Color.Transparent
-    val content = if (weight == ButtonWeight.Primary) palette.accent.onAccent else palette.surface.foreground
+    val content = when (weight) {
+        ButtonWeight.Primary -> palette.accent.onAccent
+        ButtonWeight.Quiet -> palette.surface.foreground
+        ButtonWeight.Danger -> palette.accent.danger
+    }
     val edge = when {
         focused -> palette.accent.focus.toColor()
         weight == ButtonWeight.Primary -> fill
+        weight == ButtonWeight.Danger -> content.toColor()
         else -> palette.surface.border.toColor()
     }
     Box(
@@ -114,4 +127,16 @@ fun IconAction(icon: FamiliarIcon, label: String, onClick: () -> Unit, modifier:
     ) {
         FamiliarIconImage(icon, label, size = IconTokens.bar)
     }
+}
+
+/** Goes back; the arrow points to where reading starts, so it turns around in a right-to-left language. */
+@Composable
+fun BackAction(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val towardsStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
+    IconAction(
+        icon = FamiliarIcon.ArrowForward,
+        label = stringResource(R.string.system_back),
+        onClick = onBack,
+        modifier = modifier.graphicsLayer { scaleX = towardsStart },
+    )
 }
