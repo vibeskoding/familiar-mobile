@@ -33,8 +33,9 @@ internal class RewindDrive(private val session: AttachedSession) {
         confirmIdle()
         // A cancel half way would leave the dialog open on the computer. Every wait is bounded.
         withContext(NonCancellable) {
+            // Nothing is closed before our own dialog was seen: one that stands there already is somebody else's.
+            open()
             try {
-                open()
                 find(target)
                 restore(target, scope, confirmIdle)
             } catch (refused: DriveStop) {
