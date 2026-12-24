@@ -74,10 +74,12 @@ class CliSessionStarterTest {
 
     @Test
     fun aPromptThatIsTooLongForOneArgumentIsCutAndTheRestIsKept() = runTest {
-        val prompt = "é🙂'".repeat(PROMPT_BYTES / 5)
-        val outcome = assertIs<Outcome.Success<StartedSession>>(start(prompt))
-        assertEquals(prompt, argument(2).orEmpty() + outcome.value.rest)
-        assertFalse(outcome.value.rest.isEmpty())
+        listOf("é🙂'", "'", "a", "€").forEach { text ->
+            val prompt = text.repeat(PROMPT_BYTES)
+            val outcome = assertIs<Outcome.Success<StartedSession>>(start(prompt), text)
+            assertEquals(prompt, argument(2).orEmpty() + outcome.value.rest)
+            assertEquals(text == "a", outcome.value.rest.isEmpty())
+        }
     }
 
     @Test
