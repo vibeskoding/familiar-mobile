@@ -15,6 +15,7 @@ import com.vibeskoding.familiar.app.presentation.settings.SectionUi
 import com.vibeskoding.familiar.app.presentation.settings.SettingsRow
 import com.vibeskoding.familiar.app.presentation.settings.SettingsSection
 import com.vibeskoding.familiar.app.presentation.settings.SettingsUi
+import com.vibeskoding.familiar.app.presentation.settings.SliderItem
 import com.vibeskoding.familiar.app.presentation.settings.SwitchItem
 import com.vibeskoding.familiar.app.presentation.update.InstallHold
 import com.vibeskoding.familiar.app.presentation.update.LiveUpdates
@@ -61,6 +62,7 @@ class SettingsLooksTest {
         moves = SettingsMoves({}, {}, {}, {}),
         switch = { _, _ -> },
         choose = { _, _ -> },
+        slide = { _, _ -> },
         clear = {},
         updates = updateActions,
     )
@@ -80,6 +82,7 @@ class SettingsLooksTest {
         SwitchItem.entries.map { SettingsRow.Switch(it, on = true) } +
             ChoiceItem.entries.map { SettingsRow.Choice(it, it.choices.first().key) } +
             PlaceItem.entries.map { SettingsRow.Place(it) } +
+            SliderItem.entries.map { SettingsRow.Slider(it, "1.8") } +
             SettingsRow.Clear(null, 0) +
             SettingsRow.Clear(desk, 1_536) +
             updateStates.map { SettingsRow.Updates(UpdatesUi(version, it), isCheckOn = true) } +

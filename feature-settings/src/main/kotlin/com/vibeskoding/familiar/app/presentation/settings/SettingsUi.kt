@@ -12,6 +12,9 @@ sealed interface SettingsRow {
     /** [chosen] is the key of one of the item's choices. */
     data class Choice(val item: ChoiceItem, val chosen: String) : SettingsRow
 
+    /** [stored] is what the setting holds; the empty text follows what [item] follows. */
+    data class Slider(val item: SliderItem, val stored: String) : SettingsRow
+
     data class Place(val item: PlaceItem) : SettingsRow
 
     /** The version and its update; a check needs [isCheckOn]. */

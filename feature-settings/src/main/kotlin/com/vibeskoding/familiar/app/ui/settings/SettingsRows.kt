@@ -43,6 +43,8 @@ internal fun SettingsRowView(row: SettingsRow, actions: SettingsActions, ask: (Q
 
         is SettingsRow.Choice -> ChoiceRow(row, actions)
 
+        is SettingsRow.Slider -> ChatLineRow(row, actions)
+
         is SettingsRow.Place -> ActionRow(textsOf(row.item).toRow(), onClick = { actions.moves.open(row.item) })
 
         is SettingsRow.Updates -> UpdateRows(row.updates, row.isCheckOn, actions.updates)

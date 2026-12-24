@@ -144,6 +144,7 @@ private fun Rows(section: SectionUi, actions: SettingsActions, ask: (Question) -
 private fun keyOf(row: SettingsRow): String = when (row) {
     is SettingsRow.Switch -> "switch ${row.item.name}"
     is SettingsRow.Choice -> "choice ${row.item.name}"
+    is SettingsRow.Slider -> "slider ${row.item.name}"
     is SettingsRow.Place -> "place ${row.item.name}"
     is SettingsRow.Updates -> "updates"
     is SettingsRow.Clear -> "clear ${row.computer?.id}"

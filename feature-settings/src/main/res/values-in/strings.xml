@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_title">Pengaturan</string>
     <string name="settings_appearance">Tampilan</string>
-    <string name="settings_appearance_about">Tema dan kerapatan</string>
+    <string name="settings_appearance_about">Tema, kerapatan, jarak baris</string>
     <string name="settings_chat">Sesi</string>
     <string name="settings_chat_about">Yang dilakukan Familiar sendiri dalam percakapan</string>
     <string name="settings_background">Koneksi latar belakang</string>
@@ -263,13 +263,12 @@
     <string name="settings_export">Ekspor diagnostik</string>
     <string name="settings_export_help">Menyimpan file tanpa nama, teks, atau alamat.</string>
     <string name="settings_export_failed">File tidak dapat disimpan.</string>
-    <string name="settings_chat_line">Tinggi baris obrolan</string>
     <string name="settings_chat_line_help">Jarak antarbaris dalam percakapan. Ukuran teks tetap.</string>
-    <string name="settings_chat_line_12">1,2</string>
-    <string name="settings_chat_line_13">1,3</string>
-    <string name="settings_chat_line_14">1,4</string>
-    <string name="settings_chat_line_15">1,5</string>
-    <string name="settings_chat_line_16">1,6</string>
-    <string name="settings_chat_line_17">1,7</string>
-    <string name="settings_chat_line_18">1,8</string>
+    <string name="settings_chat_line">Jarak baris chat</string>
+    <string name="settings_chat_line_follows">Mengikuti kerapatan</string>
+    <string name="settings_chat_line_reset">Atur ulang</string>
+    <string name="settings_chat_line_sample">Balasan di chat punya dua baris,\nberjarak seperti ini.</string>
+    <string name="settings_chat_line_value">%1$.1f</string>
+    <string name="settings_live_reply">Tampilkan balasan saat ditulis</string>
+    <string name="settings_live_reply_help">Balasan muncul baris demi baris. Jika mati, muncul setelah lengkap.</string>
 </resources>

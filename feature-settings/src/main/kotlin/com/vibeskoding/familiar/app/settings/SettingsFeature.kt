@@ -85,6 +85,7 @@ private fun Settings(ports: SettingsPorts, navigator: Navigator, modifier: Modif
                 moves = movesOf(ports, navigator),
                 switch = { item, on -> ports.scope.launch { model.switch(item, on) } },
                 choose = { item, choice -> ports.scope.launch { model.choose(item, choice) } },
+                slide = { item, value -> ports.scope.launch { model.slide(item, value) } },
                 clear = { computer -> ports.scope.launch { model.clear(computer) } },
                 updates = updateActions,
             ),

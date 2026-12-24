@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_appearance_about">Theme and density</string>
+    <string name="settings_appearance_about">Theme, density, line height</string>
     <string name="settings_chat">Sessions</string>
     <string name="settings_chat_about">What Familiar does by itself in a conversation</string>
     <string name="settings_background">Background connection</string>
@@ -282,13 +282,12 @@
     <string name="settings_export">Export diagnostics</string>
     <string name="settings_export_help">Saves a file without names, texts or addresses.</string>
     <string name="settings_export_failed">The file could not be saved.</string>
-    <string name="settings_chat_line">Chat line height</string>
     <string name="settings_chat_line_help">The room between the lines of a conversation. The text size stays.</string>
-    <string name="settings_chat_line_12">1.2</string>
-    <string name="settings_chat_line_13">1.3</string>
-    <string name="settings_chat_line_14">1.4</string>
-    <string name="settings_chat_line_15">1.5</string>
-    <string name="settings_chat_line_16">1.6</string>
-    <string name="settings_chat_line_17">1.7</string>
-    <string name="settings_chat_line_18">1.8</string>
+    <string name="settings_chat_line">Chat line height</string>
+    <string name="settings_chat_line_follows">Follows density</string>
+    <string name="settings_chat_line_reset">Reset</string>
+    <string name="settings_chat_line_sample">A reply in the chat has two lines,\nthis far apart.</string>
+    <string name="settings_chat_line_value">%1$.1f</string>
+    <string name="settings_live_reply">Show replies as they are written</string>
+    <string name="settings_live_reply_help">A reply appears line by line. Off shows it when it is complete.</string>
 </resources>

@@ -18,6 +18,7 @@ internal val wiredSettings: Set<Setting<*>> =
         Settings.keepConnected,
         Settings.lockScreenDetails,
         Settings.problemReports,
+        Settings.showLiveReply,
         Settings.theme,
     )
 
