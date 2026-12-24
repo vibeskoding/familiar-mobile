@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +24,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.vibeskoding.familiar.app.feature.AppShortcut
@@ -52,8 +55,8 @@ private data class PlacedEntry(val entry: Entry, val at: Span, val navigator: Na
 
 /**
  * The app in the current [window]: its panes, its keyboard shortcuts and the messages above them. [notices] is drawn
- * over the panes at the top, for what concerns the whole app, such as an update. [onPlaces] gets the places the panes
- * draw whenever they change, and an empty list while the app is not on the screen.
+ * at the top, for what concerns the whole app, such as an update, and the panes start under it. [onPlaces] gets the
+ * places the panes draw whenever they change, and an empty list while the app is not on the screen.
  */
 @Composable
 fun Shell(
@@ -67,9 +70,13 @@ fun Shell(
     var isHelpShown by rememberSaveable { mutableStateOf(false) }
     ShortcutScope(shortcuts) {
         ShellShortcuts(model) { isHelpShown = true }
-        Panes(model, features, onPlaces, window)
+        var noticeHeight by remember { mutableIntStateOf(0) }
+        val room = with(LocalDensity.current) { noticeHeight.toDp() }
+        CompositionLocalProvider(LocalNoticeRoom provides room) { Panes(model, features, onPlaces, window) }
         val navigator = remember(model) { ShellMoves(model, showDrawer = {}).fromSupport }
-        notices.Content(navigator, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
+        val above = Modifier.align(Alignment.TopCenter).safeDrawingPadding().onSizeChanged { noticeHeight = it.height }
+        // The box stays when there is no message, so its height goes back to nothing.
+        Box(above) { notices.Content(navigator, Modifier) }
         MessageHost(LocalMessages.current, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
         if (isHelpShown) ShortcutSheet(shortcuts.bound, onDismiss = { isHelpShown = false })
     }

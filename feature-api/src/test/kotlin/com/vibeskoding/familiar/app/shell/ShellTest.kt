@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -123,6 +124,17 @@ class ShellTest {
         isNoticeShown = true
         tap("Update ready")
         compose.onNodeWithTag("Settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun aNoticeTakesItsOwnRoomSoThatNoPaneLiesUnderIt() {
+        show(at = 360)
+        compose.onNodeWithTag("Sessions").assertTopPositionInRootIsEqualTo(0.dp)
+        isNoticeShown = true
+        val notice = compose.onNodeWithText("Update ready").getUnclippedBoundsInRoot()
+        compose.onNodeWithTag("Sessions").assertTopPositionInRootIsEqualTo(notice.bottom)
+        isNoticeShown = false
+        compose.onNodeWithTag("Sessions").assertTopPositionInRootIsEqualTo(0.dp)
     }
 
     @Test
