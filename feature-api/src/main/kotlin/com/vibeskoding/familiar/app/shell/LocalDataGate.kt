@@ -36,15 +36,6 @@ import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 import kotlinx.coroutines.launch
 
-/** The app's own data on this phone, as far as the gate needs to know it. */
-interface LocalData {
-    /** Whether a newer version of the app wrote the data; this version leaves such data untouched. */
-    suspend fun isFromNewerVersion(): Boolean
-
-    /** Deletes everything and makes an empty store; false when that failed and the data is as it was. */
-    suspend fun deleteAll(): Boolean
-}
-
 /**
  * Shows [content], unless a newer version of the app wrote the [data]: then nothing could be read or kept, so the
  * person chooses between installing that version again and starting empty. [startAgain] begins the app anew, because

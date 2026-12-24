@@ -19,17 +19,18 @@ object PlaceLink {
     fun intent(context: Context, places: List<Destination>): Intent {
         require(places.isNotEmpty() && places.all(::mayOpen)) { "a link cannot open $places" }
         val texts = places.map(PlaceCodec::encode)
+        val toTheOpenApp = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
         return Intent(ACTION)
             .setComponent(context.packageManager.getLaunchIntentForPackage(context.packageName)?.component)
             .setPackage(context.packageName)
             .setIdentifier(texts.toString())
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .also { texts.forEachIndexed { index, place -> it.putExtra(PLACE + index, place.toTypedArray()) } }
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or toTheOpenApp)
+            .apply { texts.forEachIndexed { index, place -> putExtra(PLACE + index, place.toTypedArray()) } }
     }
 
     /**
-     * The places [intent] asks for; none when it is no link, when one place cannot be read or opened, or when the person
-     * comes back through the list of recent apps, which delivers the old intent again.
+     * The places [intent] asks for; none when it is no link, when one place cannot be read or opened, or when the
+     * person comes back through the list of recent apps, which delivers the old intent again.
      */
     fun placesOf(intent: Intent): List<Destination> {
         val isAgain = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0

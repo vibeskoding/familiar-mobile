@@ -67,9 +67,10 @@ class PlaceLinkTest {
 
     @Test
     fun aBrokenLinkOpensNothing() {
-        val broken = listOf(emptyArray<String?>(), arrayOf(null), arrayOf("later"), arrayOf("chat", "x", "s"))
+        val broken = listOf(emptyList<String?>(), listOf(null), listOf("later"), listOf("chat", "x", "s"))
         broken.forEach { texts ->
-            assertEquals(emptyList(), PlaceLink.placesOf(PlaceLink.intent(context, card).putExtra(firstPlace, texts)))
+            val link = PlaceLink.intent(context, card).putExtra(firstPlace, texts.toTypedArray())
+            assertEquals(emptyList(), PlaceLink.placesOf(link), "$texts")
         }
         val wrongType = PlaceLink.intent(context, card).putExtra(firstPlace, 3)
         assertEquals(emptyList(), PlaceLink.placesOf(wrongType))
