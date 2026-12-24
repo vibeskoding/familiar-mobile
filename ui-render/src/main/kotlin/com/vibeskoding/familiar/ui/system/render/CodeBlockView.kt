@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.ui.system.render
 
-import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -14,14 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.core.design.ControlTokens
@@ -31,27 +27,15 @@ import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.IconAction
+import com.vibeskoding.familiar.ui.system.component.rememberCopy
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
-import kotlinx.coroutines.launch
 
 /** A block is laid out as one text, so a longer one starts with this many lines and shows the rest when asked. */
 private const val FIRST_LINES = 200
-
-/** Puts a text on the clipboard. The system itself says that something was copied. */
-@Composable
-internal fun rememberCopy(): (String) -> Unit {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    return remember(clipboard, scope) {
-        { text ->
-            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, text))) }
-        }
-    }
-}
 
 /** A block of [code] that scrolls sideways, with its language and a way to copy it on its top corners. */
 @Composable
