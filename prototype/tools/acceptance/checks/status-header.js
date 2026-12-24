@@ -363,22 +363,21 @@ module.exports = [
     }]]),
 
   // ---------------------------------------------------------------- the context pie
-  C('CR-1', 'chat', 'DEC-167: the pie at 0, 1, 79, 80, 94, 95 and 100 %: shown at every level, wedge 4 to 96 % between empty and full, purple below 80, orange from 80, red from 95, 2 px ring, wedge at 40 %, 3:1 against the composer; light and dark (TP, TN)', ['US-197'], ['SC-15'], THEMES, [
+  C('CR-1', 'chat', 'DEC-167, DEC-190: the pie at 0, 1, 79, 80, 94, 95 and 100 %: shown at every level, wedge 4 to 96 % between empty and full, purple at every level with the fullness in its name from 80 and from 95, 2 px ring, wedge at 40 %, 3:1 against the composer; light and dark (TP, TN)', ['US-197'], ['SC-15'], THEMES, [
     chat('Update README badges'), PROBE,
     ['assert', 'the boundary table', (Fam) => {
       const S = window.__st; const bad = [];
-      const table = [[0, 0, 'ok'], [1, 4, 'ok'], [79, 79, 'ok'], [80, 80, 'warn'], [94, 94, 'warn'], [95, 95, 'danger'], [100, 100, 'danger']];
-      const tone = { ok: '--fam-status-idle', warn: '--fam-status-running', danger: '--fam-status-killed' };
-      table.forEach(([pct, drawn, want]) => {
+      const filling = '. The context is filling up'; const full = '. The context is almost full';
+      const table = [[0, 0, ''], [1, 4, ''], [79, 79, ''], [80, 80, filling], [94, 94, filling], [95, 95, full], [100, 100, full]];
+      table.forEach(([pct, drawn, words]) => {
         Fam.lib.chat.context.set('s05', pct * 10000);
         const btn = document.querySelector('[data-screen="SC-15"] .chat02-btn--ring');
         const svg = btn.querySelector('.chat13-ring'); const track = svg.querySelector('.chat13-ring__track'); const wedge = svg.querySelector('.chat13-ring__fill');
         const stroke = S.rgba(getComputedStyle(track).stroke);
         const say = (m) => bad.push(pct + ' ' + m);
-        if (btn.getAttribute('aria-label') !== 'Context ' + pct + ' % used') say('name ' + btn.getAttribute('aria-label'));
+        if (btn.getAttribute('aria-label') !== 'Context ' + pct + ' % used' + words) say('name ' + btn.getAttribute('aria-label'));
         if (svg.getBoundingClientRect().width < 15 && btn.getBoundingClientRect().width > 0) say('not shown');
-        if (svg.dataset.tone !== want) say('tone ' + svg.dataset.tone);
-        if (!S.same(stroke, S.token(tone[want])) || !S.same(S.rgba(getComputedStyle(wedge).stroke), stroke)) say('colour ' + getComputedStyle(track).stroke);
+        if (!S.same(stroke, S.token('--fam-status-idle')) || !S.same(S.rgba(getComputedStyle(wedge).stroke), stroke)) say('colour ' + getComputedStyle(track).stroke);
         if (getComputedStyle(track).strokeWidth !== '2px' || getComputedStyle(wedge).strokeOpacity !== '0.4') say('ring width or wedge opacity');
         if (Number(wedge.getAttribute('stroke-dashoffset')) !== 100 - drawn) say('offset ' + wedge.getAttribute('stroke-dashoffset'));
         if ((getComputedStyle(wedge).visibility === 'hidden') !== (pct === 0)) say('wedge visibility');

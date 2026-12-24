@@ -2,7 +2,7 @@
   'use strict';
   // SC-88 Context window usage (owner b07b-composer, addendum T2): a small anchored popover opened from the ring in the
   // composer footer, the composer's ⋮ menu and the Command menu. Params: sessionId, anchor.
-  // It shows the share, the tokens, one 4 px bar, the session's context window and one action, "Compact now". While a turn
+  // It shows the share, the tokens, one 4 px bar in the pie's colour, from 80 % a line that says how full it is, the session's context window and one action, "Compact now". While a turn
   // runs or a card waits it says what the compaction waits for and queues (familiar-vscode F-086); it is off, with the reason,
   // when the session is read-only or not connected, or when a compaction already waits. Redraws with the store.
   const h = Fam.h;
@@ -29,20 +29,23 @@
 
     const headline = h('p', { class: 'sc88-headline', role: 'status' });
     const detail = h('p', { class: 'sc88-detail' });
+    const level = h('p', { class: 'sc88-level', role: 'status' });
     const bar = Fam.ui.progress({ label: BAR_LABEL });
     bar.classList.add('sc88-bar');
     const note = h('p', { class: 'sc88-note' });
     const reason = h('p', { class: 'sc88-reason', id: Fam.id('sc88-reason') });
     const action = Fam.ui.button({ label: 'Compact now', icon: 'fold', variant: 'tonal', onClick: compactNow });
     action.classList.add('sc88-action');
-    ctx.body.append(h('div', { class: 'sc88' }, headline, detail, bar, note, action, reason));
+    ctx.body.append(h('div', { class: 'sc88' }, headline, detail, bar, level, note, action, reason));
 
     function draw() {
       const info = usage.get(sessionId);
-      bar.dataset.tone = usage.toneOf(info.share);
       bar.set(info.share);
       headline.textContent = usage.percent(info.share) + ' % of context used';
       detail.textContent = usage.format(info.used) + ' of ' + usage.format(info.limit) + ' tokens';
+      const filled = usage.noteOf(info.share);
+      level.textContent = filled ? filled + '.' : '';
+      level.hidden = !filled;
       note.textContent = 'Context window: ' + usage.format(info.limit) + ' tokens';
       const state = compactState(sessionId);
       action.disabled = state.off;

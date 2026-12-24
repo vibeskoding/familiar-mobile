@@ -1,11 +1,15 @@
 /*
  * files-18: Mermaid diagrams in fenced ```mermaid blocks of chat messages and of the Markdown viewer (owner item 2026-12-22; SPEC "Mermaid blocks").
  *   Fam.lib.files.mermaid.block(source, {title?}) -> Node       the shared Preview | Source box (system-10) for this format
- *   Fam.lib.files.mermaid.check(source) -> Promise<{error} | {gate, type} | {type}>   parse error, or more than 200 nodes, or slow before
+ *   Fam.lib.files.mermaid.check(source) -> Promise<{error} | {gate, type} | {type}>   parse error, or a tap first: more than 200 nodes or 500 links, or slow before
  *   Fam.lib.files.mermaid.attachPanZoom(box, content, size, {onTap?}) -> {zoomBy, reset, scale}   pinch, wheel (Ctrl or Cmd) and drag inside `box` only
  *   Fam.lib.files.mermaid.render(source) -> Promise<{svg, width, height, ms}>    the SVG is cleaned (system-10) before it is handed out
- *   Fam.lib.files.mermaid.analyse(source) -> Promise<{ok, error?, nodes, type}>   parse only, never draws
- *   Fam.lib.files.mermaid.limits  {maxNodes: 200, maxRenderMs: 500}      Fam.lib.files.mermaid.markSlow(source)  a source known to render slowly
+ *   Fam.lib.files.mermaid.analyse(source) -> Promise<{ok, error?, nodes, edges, type}>   parse only, never draws
+ *   Fam.lib.files.mermaid.limits  {maxNodes: 200, maxEdges: 500, maxRenderMs: 500}      Fam.lib.files.mermaid.markSlow(source)  a source known to render slowly
+ * No diagram is refused for its size (DEC-191): Mermaid's own limits of 50,000 characters and 500 edges are lifted. The tap first is a technical
+ * safeguard: drawing cannot be interrupted and grows faster than the diagram (measured 2026-12-24 on the reference desktop: 200 nodes 0.8 to 1.1 s,
+ * 400 nodes 1.9 to 4.4 s, 500 links 1.3 s, 3,000 links 88 s; with the CPU slowed 4 times 200 nodes 2.5 to 4.8 s, 400 nodes 9.1 to 11.2 s), so a
+ * reply does not start such a drawing by itself. One label of some 30,000 characters is past what Mermaid itself can lay out (its own error shows).
  * The renderer is Mermaid 12.4.1 (MIT, vendor/mermaid, NOTICE.md 6), loaded once from the app folder, with securityLevel "strict" and SVG labels.
  * Complexity: parse and render are Mermaid's; the gate costs O(source length); pan and zoom are O(1) transforms on one element.
  */
@@ -16,9 +20,10 @@
   Fam.lib.files = Fam.lib.files || {};
 
   const VENDOR_SRC = 'vendor/mermaid/mermaid.min.js';
-  const LIMITS = Object.freeze({ maxNodes: 200, maxRenderMs: 500 });
+  const LIMITS = Object.freeze({ maxNodes: 200, maxEdges: 500, maxRenderMs: 500 });
   // Settings a diagram's own `%%{init}%%` line cannot change: Mermaid's defaults, plus the ones that would draw HTML or load CSS.
   const SECURE_KEYS = ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'htmlLabels', 'themeCSS', 'fontFamily', 'altFontFamily'];
+  const NO_LIMIT = Number.MAX_SAFE_INTEGER;
   const ZOOM_MAX = 8;
   const ZOOM_STEP = 1.25;
   const WHEEL_ZOOM = 0.0015;
@@ -33,6 +38,12 @@
 
   // ---- renderer ---------------------------------------------------------------------------------------------------------
   const load = () => Fam.lib.system.reply.loadScript(VENDOR_SRC).then(() => window.mermaid);
+
+  // Set before a diagram is parsed too: the limits Mermaid starts with are checked there.
+  const configure = (mermaid) => mermaid.initialize({
+    startOnLoad: false, securityLevel: 'strict', secure: SECURE_KEYS, theme: modeNow() === 'dark' ? 'dark' : 'default', htmlLabels: false, flowchart: { htmlLabels: false },
+    fontFamily: 'inherit', maxTextSize: NO_LIMIT, maxEdges: NO_LIMIT,
+  });
 
   const modeNow = () => (Fam.layout.get().theme === 'dark' ? 'dark' : 'light');
   const oneLine = (error) => Fam.text.truncate(String((error && error.message) || error || 'The diagram has an error.').split('\n').map((l) => l.trim()).find(Boolean) || 'The diagram has an error.', ERROR_MAX_CHARS);
@@ -59,26 +70,29 @@
     return ids.size;
   }
 
-  async function nodeCount(mermaid, source) {
+  const sizeOf = (list) => (list.size !== undefined ? list.size : Object.keys(list).length);
+
+  /** {nodes, edges} of a parsed flow chart; for the other kinds an estimate of the nodes, and no edges. */
+  async function countParts(mermaid, source) {
     try {
       const api = mermaid.mermaidAPI;
       if (api && api.getDiagramFromText) {
-        const diagram = await api.getDiagramFromText(source);
-        const vertices = diagram && diagram.db && diagram.db.getVertices ? diagram.db.getVertices() : null;
-        if (vertices) return vertices.size !== undefined ? vertices.size : Object.keys(vertices).length;
+        const { db } = (await api.getDiagramFromText(source)) || {};
+        if (db && db.getVertices) return { nodes: sizeOf(db.getVertices()), edges: db.getEdges ? sizeOf(db.getEdges()) : 0 };
       }
     } catch (e) { /* fall back to the estimate */ }
-    return estimateNodes(source);
+    return { nodes: estimateNodes(source), edges: 0 };
   }
 
   function analyse(source) {
     return serial(async () => {
       const mermaid = await load();
+      configure(mermaid);
       try {
         const parsed = await mermaid.parse(source);
-        return { ok: true, type: parsed && parsed.diagramType, nodes: await nodeCount(mermaid, source) };
+        return Object.assign({ ok: true, type: parsed && parsed.diagramType }, await countParts(mermaid, source));
       } catch (error) {
-        return { ok: false, error: oneLine(error), nodes: 0 };
+        return { ok: false, error: oneLine(error), nodes: 0, edges: 0 };
       }
     });
   }
@@ -86,7 +100,7 @@
   function render(source) {
     return serial(async () => {
       const mermaid = await load();
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', secure: SECURE_KEYS, theme: modeNow() === 'dark' ? 'dark' : 'default', htmlLabels: false, flowchart: { htmlLabels: false }, fontFamily: 'inherit' });
+      configure(mermaid);
       const started = performance.now();
       const out = await mermaid.render('fam-mmd-' + (seq += 1), source);
       const ms = performance.now() - started;
@@ -207,7 +221,9 @@
   async function check(source) {
     const info = await analyse(source);
     if (!info.ok) return { error: info.error };
-    if (info.nodes > LIMITS.maxNodes) return { gate: 'Large diagram (' + info.nodes + ' nodes).', type: info.type };
+    if (info.nodes > LIMITS.maxNodes || info.edges > LIMITS.maxEdges) {
+      return { gate: 'Large diagram (' + Fam.format.count(info.nodes, 'node') + (info.edges > LIMITS.maxEdges ? ', ' + Fam.format.count(info.edges, 'link') : '') + ').', type: info.type };
+    }
     if (slow.has(source)) return { gate: 'This diagram took long to draw before.', type: info.type };
     return { type: info.type };
   }

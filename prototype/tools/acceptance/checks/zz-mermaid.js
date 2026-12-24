@@ -39,7 +39,7 @@ module.exports = [
       const js = document.querySelector('#mmd-host > .fam-tx-code:not(.fam-tx-code-bare)');
       return ((labels === 'End,Start' || labels === 'Start,End') && !!js && !js.closest('.fam-pv--mermaid')) || labels + ' js:' + !!js;
     }]]),
-  C('F-062-M3', A, 'Mermaid gate: more than 200 nodes, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 200 nodes is not gated', ['US-062'], ['SC-31'], 'P', [
+  C('F-062-M3', A, 'Mermaid asks before a long drawing: more than 200 nodes, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 200 nodes is not gated', ['US-062'], ['SC-31'], 'P', [
     ['do', 'mount a 250-node, a 200-node and a known-slow block', (Fam) => {
       const chain = (n) => 'graph LR\n' + Array.from({ length: n - 1 }, (_, i) => '  N' + i + ' --> N' + (i + 1)).join('\n');
       const host = document.createElement('div'); host.id = 'mmd-gate'; host.style.cssText = 'position:fixed;top:60px;left:0;width:340px;z-index:5;background:var(--fam-surface)';

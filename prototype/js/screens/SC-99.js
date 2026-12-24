@@ -4,11 +4,12 @@
  * dialog only (never in the transcript), it works while a turn runs and does not interrupt it, it uses no tools, and the dialog can be
  * dismissed at any time (Esc, scrim, Back); an answer in progress keeps running and is there when the dialog is opened again.
  *
- * Params: sessionId, quote? ("Ask about this": the input starts with the selected text, the user adds the question), question? (ask at once; "/btw <question>" in the composer or the Command menu), from? ('SC-22' adds a back button).
+ * Params: sessionId, quote? ("Ask about this": the input starts with the selected text, the user adds the question), question? (ask at once; "/btw <question>" in the composer or the Command menu; kept in the box when nothing can be asked now), draft? (text for the box), from? ('SC-22' adds a back button).
  * Entry points: composer + menu > Side question, typing "/btw <question>" in the composer, Command menu > Session > Side question.
  * Layout: title row (icon, "Side question", muted "/btw", Clear) > ONE scroller (earlier questions dimmed, the current question and its
  * state) > a pinned question row (input + Ask). States: empty (hint + three example questions), asking (working dots), answer (Markdown,
- * Copy as raw Markdown), error (cause + Retry), offline or read-only (reason, input disabled; earlier answers stay readable).
+ * Copy as raw Markdown), error (cause + Retry), offline or read-only (reason, input disabled; earlier answers stay readable), a folder not trusted yet (the same, with
+ * "Open Terminal", where the computer asks for it).
  * Keyboard: Enter asks, Esc closes; earlier rows are buttons. Complexity: O(exchanges) per redraw; none are dropped (DEC-150), the older ones sit behind "Show N older".
  */
 (function (Fam) {
@@ -129,9 +130,25 @@
     }
 
     function empty(gate) {
-      if (!gate.ok) return h('div', { class: 'fam-picker__status', role: 'status' }, Fam.icon('info', { size: 16 }), h('span', null, gate.reason));
+      if (!gate.ok) {
+        const status = h('div', { class: 'fam-picker__status', role: 'status' }, Fam.icon('info', { size: 16 }), h('span', null, gate.reason));
+        return gate.kind === 'untrusted' ? h('div', { class: 'sc99__gate' }, status, Fam.ui.button({ label: 'Open Terminal', variant: 'tonal', onClick: askTrust })) : status;
+      }
       return h('div', { class: 'sc99__empty' }, h('p', { class: 'sc99__intro' }, COPY.intro),
         h('div', { class: 'sc99__suggest', role: 'group', aria: { label: 'Examples' } }, SUGGESTIONS.map((text) => h('button', { type: 'button', class: 'sc99__sugg', on: { click: () => submit(text) } }, Fam.icon('comment', { size: 16 }), h('span', null, text)))));
+    }
+
+    // The computer asks its own trust question in the terminal (SC-13); the app never answers it.
+    // This dialog closes first, so it does not stand over the terminal; once the folder is trusted it is back with the question in the box.
+    async function askTrust() {
+      const { computerId, cwd } = sessionOf(sessionId);
+      const draft = input.value;
+      ctx.close();
+      const result = await Fam.ui.open('SC-13', { computerId, sessionId, path: cwd }).closed;
+      if (!result || !result.trusted) return;
+      Fam.lib.sessions.trustFolder(computerId, cwd);
+      Fam.router.closeSupport();
+      Fam.ui.open('SC-99', { sessionId, draft });
     }
 
     function draw() {
@@ -157,6 +174,7 @@
     ctx.listen(input, 'input', syncControls);
     ctx.subscribe('ui.btw.' + sessionId, draw);
     ctx.subscribe('computers', draw);
+    ctx.subscribe('trust.folders', draw);
     ctx.subscribe('ui.forceState', draw);
     draw();
     const quoted = (ctx.params.quote || '').replace(/\s+/g, ' ').trim();
@@ -167,7 +185,8 @@
       syncControls();
     }
     const initial = (ctx.params.question || '').trim();
-    if (initial) submit(initial);
+    if (initial && sq().availability(sessionId).ok) submit(initial);
+    else if (initial || ctx.params.draft) { input.value = initial || ctx.params.draft; syncControls(); }
   }
 
   Fam.registerScreen('SC-99', {

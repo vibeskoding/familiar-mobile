@@ -1,7 +1,7 @@
 /*
  * SC-85 Agents (owner b09-chat-screen, addendum Y): a centred popup modal like the pickers (520 dp wide, phone width minus 32,
  * at most 80 % high, one scroller). The content is the shared Agents panel of chat-10. Params: sessionId, agentId? (opens that
- * agent's drill-down), section? ('workflows' scrolls to the Workflows section).
+ * agent's drill-down), section? ('workflows' or 'tasks' scrolls to that section).
  */
 (function (Fam) {
   'use strict';

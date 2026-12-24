@@ -56,15 +56,12 @@
 .chat05-tag > .fam-icon { flex: none; width: 0.75rem; height: 0.75rem; color: var(--chat05-tag); }
 .chat05-tag__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat05-tag--dir { --chat05-tag: var(--fam-tag-dir); flex: 0 1 auto; min-width: 2.5rem; color: var(--fam-fg); }
-/* Tags carry a faint tint and edge of their glyph colour; the words keep the muted text colour, so their contrast does not depend on it. */
-.chat05-tag--tree, .chat05-tag--branch, .chat05-tag--pr {
-  padding: 0 0.25rem; border: 1px solid color-mix(in srgb, var(--chat05-tag) 30%, transparent); border-radius: var(--fam-radius-sm);
-  background: color-mix(in srgb, var(--chat05-tag) 10%, transparent);
-}
+/* Tags are facts, not buttons (D-32): a glyph in its own colour and muted words, with no edge or fill (as familiar-vscode, DEC-190). */
+.chat05-head { column-gap: var(--fam-space-2); }
 .chat05-tag--tree { --chat05-tag: var(--fam-tag-worktree); }
 .chat05-tag--branch { --chat05-tag: var(--fam-tag-branch); flex: 0 1 auto; min-width: 1.375rem; max-width: 40%; }
 .chat05-tag--pr[data-state="open"] { --chat05-tag: var(--fam-tag-pr-open); }
-.chat05-tag--pr[data-state="draft"] { --chat05-tag: var(--fam-tag-pr-draft); border-style: dashed; }
+.chat05-tag--pr[data-state="draft"] { --chat05-tag: var(--fam-tag-pr-draft); }
 .chat05-tag--pr[data-state="review"] { --chat05-tag: var(--fam-tag-pr-review); }
 .chat05-tag--pr[data-state="approved"] { --chat05-tag: var(--fam-tag-pr-approved); }
 .chat05-tag--pr[data-state="changes"] { --chat05-tag: var(--fam-tag-pr-changes); }
@@ -74,11 +71,13 @@
 .chat05-head[data-nopr] .chat05-tag--pr,
 .chat05-head[data-nowt] .chat05-tag--tree,
 .chat05-head[data-glyph] .chat05-tag--branch .chat05-tag__text { display: none; }
-/* Q-1: the text pill of the session's own edit lines (48 dp hit by the extension where it is a button). */
+/* Q-1: the session's own edit lines as two coloured figures, no edge (48 dp hit by the extension where it is a button). */
 .chat05-pill {
-  position: relative; display: inline-flex; align-items: center; height: 1rem; padding: 0 0.25rem; border: 1px solid var(--fam-border);
-  border-radius: var(--fam-radius-sm); background: transparent; color: var(--fam-fg); font: inherit; font-variant-numeric: tabular-nums; white-space: nowrap;
+  position: relative; display: inline-flex; align-items: center; height: 1rem; padding: 0; border: 0; border-radius: var(--fam-radius-sm);
+  background: transparent; color: var(--fam-fg); font: inherit; font-variant-numeric: tabular-nums; white-space: pre;
 }
+.chat05-pill__added { color: var(--fam-success); }
+.chat05-pill__removed { color: var(--fam-danger); }
 button.chat05-pill { cursor: pointer; }
 button.chat05-pill::after { content: ""; position: absolute; inset: -1rem -0.25rem; }
 .chat05-folders { margin: 0; padding: 0; list-style: none; }

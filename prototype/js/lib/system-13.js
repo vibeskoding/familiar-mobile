@@ -56,7 +56,7 @@
   const TEXT_CHARS_PER_WEIGHT = 16;     // a long text holds paths and addresses, each a button
   const WEIGHT = Object.freeze({ br: 1, mark: 1, code: 4, link: 8, image: 2, block: 1, item: 2, fence: 60, preview: 600, table: 60, cell: 2 });
   const FENCE_CHARS_PER_WEIGHT = 8;
-  const FENCE_DRAWN_CHARS = 4000;       // a folded block draws its first lines only
+  const FENCE_DRAWN_CHARS = 4000;       // one piece of a block (system-09): the others are plain text until they come near the view
   const TEXT_PIECE_CHARS = UNIT_WEIGHT * TEXT_CHARS_PER_WEIGHT;
 
   const sum = (list, weightOf) => list.reduce((n, item) => n + weightOf(item), 0);

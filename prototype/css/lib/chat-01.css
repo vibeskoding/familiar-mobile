@@ -47,7 +47,7 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 .fam-tx-quote { margin: var(--fam-space-2) 0; padding-inline-start: var(--fam-space-3); border-inline-start: 3px solid var(--fam-border); color: var(--fam-fg-muted); }
 .fam-tx-p.fam-tx-cont, .fam-tx-mdlist.fam-tx-cont, .fam-tx-quote.fam-tx-cont, .fam-alert.fam-tx-cont { margin-top: calc(-1 * var(--fam-space-2)); }
 .fam-tx-hr { border: 0; border-top: 1px solid var(--fam-border); margin: var(--fam-space-3) 0; }
-.fam-tx-ic { font-family: var(--fam-font-mono); line-height: calc(0.78 * 1lh); padding: 0 var(--fam-space-1); border-radius: var(--fam-radius-sm); }
+.fam-tx-ic { font-family: var(--fam-font-mono); line-height: calc(0.78 * 1lh); padding: 0 0.15em; border-radius: var(--fam-radius-sm); }
 .fam-tx-imgtext, .fam-tx-unsafe { color: var(--fam-fg-muted); }
 .fam-tx-unsafe { text-decoration: line-through; }
 
@@ -161,7 +161,9 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 .fam-tx-dot { flex: none; box-sizing: border-box; width: 0.5rem; height: 0.5rem; margin-inline: 0.25rem; border-radius: 50%; background: var(--fam-success); position: relative; z-index: 1; }
 .fam-tx-dot[data-status="running"] { background: var(--fam-bg); border: 2px solid var(--fam-status-running); }
 .fam-tx-dot[data-status="failed"] { background: var(--fam-danger); }
+.fam-tx-dot[data-status="waiting"], .fam-tx-dot-ring[data-status="waiting"] { background: var(--fam-status-input); border-color: var(--fam-status-input); }
 .fam-tx-dot-ring { background: var(--fam-bg); border: 1.5px solid var(--fam-fg-muted); }
+.fam-tx-dot-ring[data-status="waiting"] { background: var(--fam-bg); }
 .fam-tx-dot-ring[data-status="failed"] { border-color: var(--fam-danger); }
 .fam-tx-dot.fam-tx-dot-spin { width: 1rem; height: 1rem; margin-inline: 0; display: inline-grid; place-items: center; background: var(--fam-bg); border: 0; color: var(--fam-status-running); }
 .fam-tx-dot.fam-tx-dot-spin[data-status="failed"] { color: var(--fam-danger); }
@@ -246,22 +248,23 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 
 
 .fam-tx-working { min-width: 0; }
-.fam-tx-wtext { display: flex; gap: var(--fam-space-1); min-width: 0; white-space: nowrap; color: var(--fam-fg); }
+/* The same rule for the working line: what is being done gives way whole, never cut beside another cut word. */
+.fam-tx-wtext { display: flex; flex-wrap: wrap; column-gap: var(--fam-space-1); height: 1lh; min-width: 0; overflow: clip; white-space: nowrap; color: var(--fam-fg); }
 .fam-tx-wverb, .fam-tx-wtime, .fam-tx-wtok { flex: none; }
 .fam-tx-wtime, .fam-tx-wphase, .fam-tx-wtok { color: var(--fam-fg-muted); }
-.fam-tx-wphase { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fam-tx-wphase { flex: none; }
 .fam-app[data-size="compact"] .fam-tx-wtok { display: none; }
 
 /* ---- Addendum Z: workflow run row (three brand dots while running; the chevron opens the run) ---- */
 .fam-tx-wfhead .fam-tx-chev { margin-inline-start: auto; color: var(--fam-fg-muted); }
 .fam-tx-workflow[data-status="stopped"] .fam-tx-gmain, .fam-tx-workflow[data-status="failed"] .fam-tx-gmain { color: var(--fam-fg-muted); }
 
-/* Group and workflow headers stay on one line: the title cuts with an ellipsis, the stat and meta keep their size. */
-.fam-tx-gtitle { display: flex; flex: 1 1 auto; align-items: baseline; gap: var(--fam-space-1); min-width: 0; white-space: nowrap; }
-.fam-tx-gmain { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fam-tx-gmain { flex: 0 1 auto; }
+/* Group and workflow headers stay on one line with one ellipsis at most: a part that does not fit wraps out of the one-line box (the
+   accessible name and the tooltip keep it), and only the title is ever cut. */
+.fam-tx-gtitle { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: baseline; column-gap: var(--fam-space-1); height: 1lh; min-width: 0; overflow: clip; overflow-clip-margin: 2px; white-space: nowrap; }
+.fam-tx-gmain { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .fam-tx-gstat { flex: none; }
-.fam-tx-gmeta { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fam-fg-muted); }
+.fam-tx-gmeta { flex: none; color: var(--fam-fg-muted); }
 .fam-tx-wfdots { width: 1rem; justify-content: center; gap: 1px; margin-inline: 0; }
 
 /* The <code> inside a block would fall back to the UA monospace family and size: keep the block's own. */

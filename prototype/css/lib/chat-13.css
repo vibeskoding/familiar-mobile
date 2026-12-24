@@ -1,6 +1,4 @@
-/* chat-13: the context pie (composer footer, SC-88; DEC-167). Purple at every level, orange from 80 %, red from 95 %; the wedge is the same colour at 40 %. */
-.chat13-ring { --chat13-tone: var(--fam-ctx-pie); display: block; }
-.chat13-ring[data-tone="warn"] { --chat13-tone: var(--fam-ctx-warn); }
-.chat13-ring[data-tone="danger"] { --chat13-tone: var(--fam-ctx-danger); }
-.chat13-ring__track { stroke: var(--chat13-tone); }
-.chat13-ring__fill { stroke: var(--chat13-tone); stroke-opacity: 0.4; }
+/* chat-13: the context pie (composer footer, SC-88; DEC-167, DEC-190). Purple at every level: how full it is, is said in words. The wedge is the same colour at 40 %. */
+.chat13-ring { display: block; }
+.chat13-ring__track { stroke: var(--fam-ctx-pie); }
+.chat13-ring__fill { stroke: var(--fam-ctx-pie); stroke-opacity: 0.4; }

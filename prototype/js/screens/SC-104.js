@@ -50,7 +50,7 @@
     const search = Fam.ui.textField({ label: SEARCH_LABEL, type: 'search', value: '', onInput: () => { limit = PAGE_ROWS; draw(); } });
     search.input.autocomplete = 'off';
     // On a touch phone the keyboard would cover the list; it opens when the box is tapped.
-    if (!Fam.shell.keyboardActive()) search.input.dataset.noAutofocus = '';
+    if (!Fam.shell.keyboardActive() && !Fam.device.pointerFine()) search.input.dataset.noAutofocus = '';
     const status = h('p', { class: 'sc104-status', role: 'status' });
     const list = h('ul', { class: 'sc104-list', aria: { label: recall ? 'Your messages' : 'Messages' } });
     const more = Fam.ui.button({ label: 'Show more', variant: 'text', onClick: () => { limit += PAGE_ROWS; const last = list.children.length; draw(); list.children[last].querySelector('button').focus(); } });
@@ -105,6 +105,8 @@
     });
     ['sessions', 'computers', 'transcripts.' + sessionId, 'ui.forceState'].forEach((path) => ctx.subscribe(path, draw));
     draw();
+    // On touch the sheet takes the focus: a focused first row would read as a chosen message.
+    Fam.lib.chat.agentConfig.skipInitialFocusOnTouch(list);
   }
 
   Fam.registerScreen('SC-104', {

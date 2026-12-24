@@ -84,6 +84,8 @@
  *   Fam.lib.chat.renderCode(text, {lang, bare?, maxLines?, env?, key?}) -> Node   // a reply's code block (system-09), or `bare` for tool rows
  *   Fam.lib.chat.tableView(block, env, key) -> Node     // the chat table for CSV and TSV rows: cells are plain text
  *   Fam.lib.chat.highlight(text, lang) -> [[{cls, text}]]   // pure: tokens per line; cls in kw|str|num|com|fn|var|op|''
+ *   Fam.lib.chat.highlighter(text, lang) -> {text, start, take(state, to) -> {lines, next}}   // the same a piece at a time: `lines` are the
+ *                                              tokens per line from `state` up to the offset `to` of its own `text`; `next` goes on from there
  *   Fam.lib.chat.renderDiff(unifiedText, {path, split, wrap = true, allowSplit, onOpenFile}) -> Node
  *   Fam.lib.chat.parseDiff(unifiedText) -> {hunks:[{header, oldStart, newStart, lines:[{kind, text, oldNo, newNo}]}], added, removed}
  *   Fam.lib.chat.makeUnifiedDiff(oldText, newText) -> string   // line diff with common prefix/suffix trimmed
@@ -117,7 +119,6 @@
   const SUMMARY_PAGE_LINES = 500;       // a compaction summary likewise
   const MENTION_CHIPS = 200;            // a message naming more files keeps the later ones as text
   const QUOTE_BLOCKS = 500;             // a message with more quote blocks keeps the later ones as text, ">" marks and all
-  const HIGHLIGHT_MAX_CHARS = 100000;   // above this code is shown unhighlighted
   const COMMAND_PREVIEW_CHARS = 80;
   const ANNOUNCE_PREVIEW_CHARS = 120;
   const ANNOUNCE_BATCH_MAX = 3;         // more new messages than this are announced as a count
@@ -564,20 +565,31 @@
     return null;
   }
 
-  function tokenize(text, spec) {
+  /**
+   * The tokens of `text` from `state` up to the offset `to`. A token that runs past `to` is cut there and its class and end go into the next
+   * state, so a piece costs its own length however long a comment or string around it is. O(to - state.pos).
+   */
+  function tokenize(text, spec, state, to) {
     const tokens = [];
-    let plain = '';
-    const push = (cls, value) => {
+    const push = (cls, from, end) => {
       const last = tokens[tokens.length - 1];
-      if (last && last.cls === cls) last.text += value; else tokens.push({ cls, text: value });
+      if (last && last.cls === cls) last.text += text.slice(from, end); else if (end > from) tokens.push({ cls, text: text.slice(from, end) });
     };
-    let i = 0;
-    while (i < text.length) {
-      const tok = nextToken(text, i, spec);
-      if (tok) { if (plain) { push('', plain); plain = ''; } push(tok.cls, text.slice(i, tok.end)); i = tok.end; } else { plain += text[i]; i += 1; }
+    let { pos, cls, end } = state;
+    if (end > pos) { push(cls, pos, Math.min(end, to)); pos = Math.min(end, to); }
+    let plainFrom = pos;
+    while (pos < to) {
+      const tok = spec ? nextToken(text, pos, spec) : { cls: '', end: to };
+      if (tok) {
+        push('', plainFrom, pos);
+        push(tok.cls, pos, Math.min(tok.end, to));
+        ({ cls, end } = tok);
+        pos = Math.min(tok.end, to);
+        plainFrom = pos;
+      } else pos += 1;
     }
-    if (plain) push('', plain);
-    return tokens;
+    push('', plainFrom, pos);
+    return { tokens, next: { pos, cls, end: Math.max(end, pos) } };
   }
 
   function splitTokensIntoLines(tokens) {
@@ -592,13 +604,24 @@
     return lines;
   }
 
-  // Pure: text, language -> array of lines, each an array of {cls, text}. Unknown language: plain tokens.
-  // Single pass, O(length); texts above HIGHLIGHT_MAX_CHARS are not highlighted.
-  function highlight(text, lang) {
+  // Pure, no size limit: whoever draws a long text takes it a piece at a time (system-09). Unknown language: plain tokens.
+  function highlighter(text, lang) {
     const source = str(text).replace(/\r\n?/g, '\n').replace(/\t/g, TAB_SPACES);
     const spec = LANGS[langOf(lang)];
-    if (!spec || source.length > HIGHLIGHT_MAX_CHARS) return source.split('\n').map((line) => (line ? [{ cls: '', text: line }] : []));
-    return splitTokensIntoLines(tokenize(source, spec));
+    return {
+      text: source,
+      start: { pos: 0, cls: '', end: 0 },
+      take(state, to) {
+        const { tokens, next } = tokenize(source, spec, state, to);
+        return { lines: splitTokensIntoLines(tokens), next };
+      },
+    };
+  }
+
+  // Pure: text, language -> array of lines, each an array of {cls, text}. Single pass, O(length).
+  function highlight(text, lang) {
+    const reader = highlighter(text, lang);
+    return reader.take(reader.start, reader.text.length).lines;
   }
 
   chat.safeUrl = safeUrl;
@@ -607,6 +630,7 @@
   chat.headingText = headingText;
   chat.isTableRule = isTableRule;
   chat.highlight = highlight;
+  chat.highlighter = highlighter;
   chat.trimUrlEnd = trimUrlEnd;
 
   // ===== Diff (pure) =============================================================================================
@@ -715,6 +739,28 @@
 
   const isCall = (entry) => entry.type === 'tool' || entry.type === 'subagent';
 
+  /** A reply or a message with nothing to show draws nothing (transcriptView, conformance/FORMAT.md); one being written shows its caret. */
+  const saysNothing = (entry) => !str(entry.text).trim() && !entry.streaming && !entry.error
+    && (entry.type === 'assistant' || (entry.type === 'user' && !(entry.attachments || []).length && !(entry.images || []).length));
+
+  const waitsForPerson = (sessionId) => {
+    const session = ((Fam.store && Fam.store.get('sessions')) || []).find((s) => s.id === sessionId);
+    return Boolean(session) && Fam.model.stateOf(session) === 'waiting';
+  };
+
+  /**
+   * The calls that wait for the person, by id: those of the last turn without a result while the session waits (familiar-vscode F-128). A call
+   * sent to the background goes on by itself, and a sub-agent runs its own calls. O(entries of the last turn).
+   */
+  function heldCalls(entries) {
+    const held = new Set();
+    for (let i = entries.length - 1; i >= 0 && entries[i].type !== 'user'; i -= 1) {
+      const e = entries[i];
+      if (e.type === 'tool' && isRunning(e) && !e.background) held.add(e.id);
+    }
+    return held;
+  }
+
   // Pure: entries -> display items. Every run of consecutive tool calls and agents becomes one {kind:'steps'} item
   // keyed `grp:<firstId>` (S1/S5); a lone call is a group of one.
   function groupSteps(rawEntries) {
@@ -821,6 +867,12 @@
     if (same.length > 1) object = same.length + ' ' + p.many;
     else object = p.named && path ? Fam.path.basename(str(path)) : p.one;
     return (p.verb + ' ' + object).trim() + '\u2026';
+  }
+
+  // A group with `waiting` calls that wait for the person: what is done so far and how many wait, else the waiting ones alone.
+  function heldHeader(done, waiting) {
+    if (!done.length) return { title: 'Waiting to run ' + Fam.format.count(waiting, 'call'), meta: '', stat: { added: 0, removed: 0 } };
+    return { title: groupSummary(done), meta: '\u00b7 ' + waiting + ' waiting', stat: groupStat(done) };
   }
 
   // Pure: the group header parts {title, meta, stat}. While anything runs: the present phrase of the running call(s) +
@@ -1051,6 +1103,7 @@
       state: o.state || memoryState(),
       splitDiff: Boolean(o.splitDiff),
       focus: false,
+      held: new Set(), // the ids of the calls that wait for the person (createTranscript)
     };
   }
 
@@ -1089,7 +1142,7 @@
 
   // An expandable row. `parts`: {cls, lead: Node[] (inside the toggle), after: Node[] (siblings of the toggle),
   // label (accessible name), build: (close) => Node|null (called once, on first open; `close` collapses the row),
-  // bare (timeline style, no `.fam-tx-row`), toggleCls, forceOpen (open and persisted while true)}.
+  // bare (timeline style, no `.fam-tx-row`), toggleCls, forceOpen (open and persisted while true), startOpen (open in this drawing only)}.
   // State lives in env.state under key.
   function collapsible(env, key, parts) {
     const bodyId = Fam.id('fam-tx-body');
@@ -1113,7 +1166,7 @@
       env.state.setOpen(key, open);
     });
     if (parts.forceOpen && !env.state.isOpen(key)) env.state.setOpen(key, true);
-    setOpen(env.state.isOpen(key));
+    setOpen(env.state.isOpen(key) || Boolean(parts.startOpen));
     return h('div', { class: rowClass(parts.cls, parts.bare), dataset: parts.dataset }, h('div', { class: 'fam-tx-head' }, toggle, parts.after), body);
   }
 
@@ -1169,34 +1222,17 @@
   }
 
   // ===== Code ====================================================================================================
-  const tokenNode = (tok) => (tok.cls ? h('span', { class: 'fam-tx-tok-' + tok.cls }, tok.text) : tok.text);
-
-  function codeLines(lines, limit) {
-    const frag = document.createDocumentFragment();
-    lines.slice(0, limit).forEach((tokens, i) => {
-      if (i > 0) frag.append('\n');
-      const nodes = tokens.length > Fam.lib.system.renderCost.LINE_MAX_TOKENS ? tokens.map((tok) => tok.text).join('') : tokens.map(tokenNode);
-      frag.append(h('span', { class: 'fam-tx-line' }, nodes));
-    });
-    return frag;
-  }
-
-  // A code block. A reply's block is system-09's (header, wrap, fold, links); `bare` is the block inside a tool row or a preview.
+  // A code block. A reply's block is system-09's (header, wrap, links, every line); `bare` is the block inside a tool row or a preview.
   // Hidden/bidi characters are made visible. opts: {lang, bare, maxLines, env, key}. `key` (with env.state) persists "Show all".
   function renderCode(text, opts) {
     const o = opts || {};
     const env = o.env || makeEnv();
     if (!o.bare) return Fam.lib.system.codeBlock.render(str(text), { info: o.info || o.lang, env, key: o.key });
-    const visible = Fam.text.safe(text);
-    const lines = highlight(visible, o.lang);
+    const lines = splitLines(text);
     const lang = str(o.lang);
-    const pre = h('pre', { class: 'fam-tx-pre', tabindex: '0', role: 'group', aria: { label: 'Code' + (lang ? ', ' + lang : '') } });
-    const code = h('code', { class: lang ? 'language-' + lang.replace(/[^\w+#.-]/g, '') : null });
-    pre.append(code);
-    const body = truncated(env, o.key || Fam.id('fam-tx-code'), lines.length, o.maxLines || CODE_MAX_LINES, (limit) => {
-      Fam.clear(code).append(codeLines(lines, limit));
-      return pre;
-    });
+    // Only the shown lines are read; the whole of a long text is coloured as it comes into view (system-09).
+    const body = truncated(env, o.key || Fam.id('fam-tx-code'), lines.length, o.maxLines || CODE_MAX_LINES,
+      (limit) => Fam.lib.system.codeBlock.pre(lines.slice(0, limit).join('\n'), { lang, label: 'Code' + (lang ? ', ' + lang : '') }));
     return h('figure', { class: 'fam-tx-code fam-tx-code-bare' }, body);
   }
 
@@ -1634,8 +1670,11 @@
     return '';
   };
 
+  const ANSWER_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
   const isDiffTool = (entry) => kindOf(entry) === 'Edit' || kindOf(entry) === 'Write';
   const STATUS_LABEL = { running: 'running', failed: 'failed', ok: 'done' };
+  // What a held call waits for: its question or its plan, else a permission.
+  const heldText = (entry) => (ANSWER_TOOLS.has(entry.tool) ? 'Waiting for your answer' : 'Waiting for permission');
 
   // 'running' | 'failed' | 'ok' (a missing status counts as ok).
   const statusOf = (entry) => (isRunning(entry) ? 'running' : (isFailed(entry) ? 'failed' : 'ok'));
@@ -1702,15 +1741,16 @@
   // One call: dot, muted tool name, one-line description, result size or duration, chevron. Tap expands the input.
   function renderTool(entry, env) {
     const p = toolParts(entry);
-    const status = statusOf(entry);
-    const result = resultText(entry);
+    const held = env.held.has(entry.id);
+    const status = held ? 'waiting' : statusOf(entry);
+    const result = held ? heldText(entry) : resultText(entry);
     const fileIcon = p.path ? Fam.icons.file(Fam.path.basename(p.path), { size: CHIP_ICON_SIZE }) : null;
     const lead = [dotNode(status, false), textSpan('fam-tx-tname', p.verb), fileIcon, textSpan('fam-tx-tdesc', p.target), resultSpan(result)];
     const cls = ['fam-tx-trow', 'fam-tx-tool', 'fam-tx-tool-' + str(kindOf(entry)).toLowerCase().replace(/[^a-z]/g, '')];
     const dataset = { status };
     const body = toolBody(entry, env);
     if (!body) return staticRow(cls, lead, null, dataset, true);
-    const label = [p.verb, p.target, STATUS_LABEL[status]].concat(result ? [result] : []).join(', ');
+    const label = [p.verb, p.target, STATUS_LABEL[status], result].filter(Boolean).join(', ');
     return collapsible(env, entryKey(entry), { cls, lead, after: null, dataset, label, bare: true, toggleCls: 'fam-tx-tbtn', build: () => body });
   }
 
@@ -1741,19 +1781,22 @@
   // A run of calls and agents as a timeline group: header "Read a file, ran 9 commands +12" (present tense while
   // something runs), a thin rule through the dots, and a "Collapse" row. It stays open while a call runs.
   function renderSteps(entries, env, key) {
-    const running = entries.some(isRunning);
+    const others = entries.filter((e) => !env.held.has(e.id));
+    const waiting = entries.length - others.length;
+    const running = others.some(isRunning);
     const failed = entries.some(isFailed);
-    const header = groupHeader(entries);
+    const status = running ? 'running' : (waiting ? 'waiting' : (failed ? 'failed' : 'ok'));
+    const header = running || !waiting ? groupHeader(others) : heldHeader(others, waiting);
     const label = header.title + (header.meta ? ', ' + header.meta : '');
     return collapsible(env, viewKey(env, key), {
-      cls: 'fam-tx-grp', bare: true, toggleCls: 'fam-tx-grphead', forceOpen: running && !env.focus, title: label,
-      dataset: { status: running ? 'running' : (failed ? 'failed' : 'ok') },
-      lead: [h('span', { class: 'fam-tx-dot fam-tx-dot-ring', dataset: { status: failed ? 'failed' : 'idle' }, 'aria-hidden': 'true' }),
+      cls: 'fam-tx-grp', bare: true, toggleCls: 'fam-tx-grphead', forceOpen: running && !env.focus, startOpen: waiting > 0 && !env.focus, title: label,
+      dataset: { status },
+      lead: [h('span', { class: 'fam-tx-dot fam-tx-dot-ring', dataset: { status: waiting ? 'waiting' : (failed ? 'failed' : 'idle') }, 'aria-hidden': 'true' }),
         h('span', { class: 'fam-tx-gtitle' }, h('span', { class: 'fam-tx-gmain' }, header.title), statNode(header.stat), header.meta ? h('span', { class: 'fam-tx-gmeta' }, header.meta) : null)],
       label: label + (failed ? ', some failed' : ''),
       build: (close) => h('div', { class: 'fam-tx-tl' },
         h('ul', { class: 'fam-tx-tlist' }, entries.map((e) => h('li', { dataset: { key: entryKey(e) } }, e.type === 'subagent' ? renderSubagent(e, env) : renderTool(e, env)))),
-        h('button', { type: 'button', class: 'fam-tx-collapse', on: { click: close } }, 'Collapse', Fam.icon('chevron-up'))),
+        waiting ? null : h('button', { type: 'button', class: 'fam-tx-collapse', on: { click: close } }, 'Collapse', Fam.icon('chevron-up'))),
     });
   }
 
@@ -2031,6 +2074,8 @@
     el.append(earlier);
 
     let entries = [];
+    let drawn = []; // the entries that have something to show
+    let waits = waitsForPerson(o.sessionId);
     let items = [];
     let firstKey = null;
     let rendered = new Map();
@@ -2074,7 +2119,7 @@
 
     function announceNew() {
       const fresh = [];
-      entries.forEach((e) => {
+      drawn.forEach((e) => {
         if (!isAnswer(e) || e.streaming || announced.has(e.id)) return;
         announced.add(e.id);
         fresh.push(e);
@@ -2119,7 +2164,7 @@
         if (last && !busy && !(live && isLastTurn)) targets.set(last.id, texts.join('\n\n'));
         texts = []; last = null; busy = false;
       };
-      entries.forEach((e) => {
+      drawn.forEach((e) => {
         if (TURN_BREAKS.has(e.type)) { close(false); return; }
         if (e.streaming || isRunning(e)) busy = true;
         if (e.type === 'assistant' && !e.error) { last = e; texts.push(str(e.text)); }
@@ -2144,7 +2189,9 @@
     function digestStale() { let any = false; rendered.forEach((rec) => { if (rec.digest) { rec.ref = null; any = true; } }); return any; }
 
     function render() {
-      items = groupSteps(entries);
+      drawn = entries.filter((e) => !saysNothing(e));
+      env.held = waits ? heldCalls(drawn) : new Set();
+      items = groupSteps(drawn);
       const start = startIndex();
       firstKey = items.length ? items[start].key : null;
       reconcile(items.slice(start));
@@ -2224,12 +2271,20 @@
       destroy() {
         offs.forEach((off) => off());
         offs.length = 0;
-        entries = []; items = []; rendered = new Map(); announced.clear(); firstKey = null;
+        entries = []; drawn = []; items = []; rendered = new Map(); announced.clear(); firstKey = null;
         Fam.clear(el);
       },
     };
     earlierButton.addEventListener('click', () => view.loadEarlier());
     if (Fam.store && Fam.store.subscribe) {
+      // A question came up or was answered: the calls without a result read "Waiting for permission" or run again.
+      offs.push(Fam.store.subscribe('sessions', () => {
+        const next = waitsForPerson(o.sessionId);
+        if (next === waits) return;
+        waits = next;
+        rendered.forEach((rec) => { if ([].concat(rec.ref).some((e) => e && e.type === 'tool' && isRunning(e))) rec.ref = null; });
+        render();
+      }));
       offs.push(Fam.store.subscribe('ui.focusView', (value) => view.setFocusView(Boolean(value))));
       offs.push(Fam.store.subscribe('workflows.' + o.sessionId, () => { rendered.forEach((rec) => { if (rec.ref && rec.ref.type === 'workflow') rec.ref = null; }); render(); }));
       // A reply's digest card shows the state of its items, which later messages change (an answer, a newer reply, Seen): redraw the cards then.

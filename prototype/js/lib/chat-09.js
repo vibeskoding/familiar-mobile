@@ -528,8 +528,8 @@
   function holdOf(sessionId) {
     const session = sessionOf(sessionId);
     if (!session) return null;
-    if (session.starting) return { kind: 'starting', reason: 'Starting the session...' };
-    if (session.startFailed) return { kind: 'starting', reason: 'Could not start the session.' };
+    // The chat's own line above says that the session is starting or could not start (chat-08); this says what it means for the message.
+    if (session.starting || session.startFailed) return { kind: 'starting', reason: 'Sends when the session starts.' };
     if (Fam.model.stateOf(session) === 'waiting') return { kind: 'card', reason: 'Answer the card first.' };
     return pendingCompactions.has(sessionId) ? { kind: 'compacting', reason: 'Compacting the conversation.' } : null;
   }

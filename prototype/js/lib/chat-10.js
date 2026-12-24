@@ -8,7 +8,7 @@
  * shows its Output (live tail on the simulated clock) and "Stop". Data comes from Fam.lib.chat.agents (chat-17).
  *
  *   activity.mount(ctx, container, {sessionId, agentId?, section?, embedded?}) -> {destroy()}
- *       agentId opens that agent's drill-down; section 'workflows' scrolls to the Workflows section. `embedded` drops the
+ *       agentId opens that agent's drill-down; section 'workflows' or 'tasks' scrolls to that section. `embedded` drops the
  *       panel's own scroller (SC-15 tabletop dock, where the dock half scrolls).
  *   activity.counts(sessionId) -> {total, running}      same as Fam.lib.chat.agents.counts
  * Drill-down state lives in the store (ui.SC-85.view.<sessionId>), so a repaint or a resize keeps the place.
@@ -132,7 +132,7 @@
     }
     nodes.push(mainRow(sessionId), h('ul', { class: 'chat10-tree' }, tree));
     const tasks = api.tasks(sessionId);
-    if (tasks.length) nodes.push(section('terminal', 'Background tasks', h('ul', { class: 'chat10-list' }, tasks.map((t) => taskRow(sessionId, t, open)))));
+    if (tasks.length) nodes.push(h('div', { class: 'chat10-anchor', dataset: { section: 'tasks' } }, section('terminal', 'Background tasks', h('ul', { class: 'chat10-list' }, tasks.map((t) => taskRow(sessionId, t, open))))));
     if (!all.length && !tasks.length && !runs.length) nodes.push(h('p', { class: 'chat10-empty' }, 'No agents in this session yet.'));
     return nodes;
   }
@@ -252,7 +252,7 @@
       if (!runningTask && tail) { tail.cancel(); tail = null; }
       const again = focused && root.querySelector('[data-agent="' + CSS.escape(focused) + '"], [data-task="' + CSS.escape(focused) + '"]');
       if (again) again.focus({ preventScroll: true });
-      if (opts.section === 'workflows') { const anchor = scroll.querySelector('[data-section="workflows"]'); if (anchor) anchor.scrollIntoView({ block: 'start' }); }
+      if (opts.section) { const anchor = scroll.querySelector('[data-section="' + opts.section + '"]'); if (anchor) anchor.scrollIntoView({ block: 'start' }); }
     }
 
     ['transcripts.' + sessionId, 'agents.' + sessionId, 'workflows.' + sessionId, 'ui.SC-85', 'sessions', 'computers'].forEach((path) => offs.push(ctx.subscribe(path, paint)));

@@ -260,6 +260,15 @@
     Fam.lib.system.problemReport.record('card.failed', { state: 'waiting' });
   }
 
+  /** The call the card asks for, when the transcript holds it as a row of its own ({type: 'tool', cardId}): run, or refused with the reason. */
+  function settleCall(card, answer) {
+    const path = 'transcripts.' + card.sessionId;
+    const call = (Fam.store.get(path) || []).find((e) => e.type === 'tool' && e.cardId === card.id && e.status === 'running');
+    if (!call) return;
+    const refused = HISTORY_DECISION[answer.decision] === 'denied';
+    Fam.store.patchById(path, call.id, refused ? { status: 'failed', output: answer.reason || 'Denied' } : { status: 'ok' });
+  }
+
   function settle(cardId) {
     const card = find(cardId);
     if (!card || statusOf(card) !== STATUS.SENDING) return;
@@ -277,6 +286,7 @@
     const answer = Object.assign({}, card.outgoing, { at: Fam.clock.now() });
     Fam.store.batch(() => {
       patchCard(card, { status: STATUS.ANSWERED, answer, outgoing: null });
+      settleCall(card, answer);
       recordHistory(card, answer);
       releaseSession(find(cardId), { state: 'working' });
     });

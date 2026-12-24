@@ -29,6 +29,8 @@
   const IS27_SESSION = 's05';
   const IS27_TEXT = 'Add the badge table for every package in the repository.';
   const IS28_PROJECT = 'p-atlas-web';
+  const IS29_SESSION = 's02';
+  const IS29_CARD = 'k-perm-1';
   const IS17_SESSION = 's10';
   const IS17_ENTRY = 'is17-user';
   const IS17_TEXT = 'Continue with the empty state copy.';
@@ -273,7 +275,8 @@
     parts.list.append(view.el);
     // Feature 3 (owner feedback 2026-12-22): the prompt of the turn in view stays pinned at the top of this scroller (chat-19).
     sticky = chat().stickyTurn.mount(ctx, {
-      sessionId, scroller, list: view.el, inset: insets.top, observe: parts.top,
+      sessionId, scroller, list: view.el, inset: insets.topEdge, jumpInset: insets.top, observe: parts.top,
+      onPinned: (pinned) => { scroller.closest('.fam-screen').dataset.pinned = String(pinned); },
       behavior: () => (Fam.layout.get().reducedMotion ? 'auto' : 'smooth'),
     });
     ctx.body.prepend(sticky.el);
@@ -546,6 +549,23 @@
     run(api) {
       api.store.set('ui.startWillFail', true);
       Fam.router.go(Fam.router.link('SC-14', { projectId: IS28_PROJECT }));
+    },
+  });
+
+  // ---- IS-29: a tool call waits for permission (familiar-vscode F-128) ---------------------------------------------------
+
+  Fam.scripts.register('IS-29', {
+    title: 'A tool call waits for permission',
+    description: 'Add rate limiter (s02): the call of the open card is a row of its own, "Waiting for permission"; it runs once the card is allowed.',
+    run(api) {
+      const path = 'transcripts.' + IS29_SESSION;
+      const card = (api.store.get('cards') || []).find((c) => c.id === IS29_CARD);
+      const call = { id: 'is29-call', type: 'tool', ts: Fam.clock.now(), tool: card.tool, input: { command: card.input, description: card.description }, status: 'running', cardId: card.id };
+      api.store.update(path, (list) => {
+        const rest = (list || []).filter((e) => e.id !== call.id);
+        const at = rest.findIndex((e) => e.type === 'card' && e.cardId === card.id);
+        return rest.slice(0, at).concat([call], rest.slice(at));
+      });
     },
   });
 

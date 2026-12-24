@@ -1,13 +1,13 @@
 /*
  * chat-14 (owner b21-agentcfg): Fam.lib.chat.agentConfig, the fake claude configuration of a computer behind the Command menu
- * sheets SC-89 MCP servers, SC-90 Plugins, SC-91 Hooks, SC-92 Instructions and memory, SC-93 Output style, SC-94 Permission
+ * sheets (and SC-107, the view of a slash command) SC-89 MCP servers, SC-90 Plugins, SC-91 Hooks, SC-92 Instructions and memory, SC-93 Output style, SC-94 Permission
  * rules, SC-95 Sandbox, SC-96 Usage and SC-97 Status. In the real app this is read from, and written to, the `claude`
  * configuration of the computer; here it is seeded per computer and kept in the store at `ui.agentConfig.<computerId>`
  * (output style per project, the claude local setting, at `ui.outputStyle.<projectId>`). The seed is created lazily, so a store reset restores it.
  * Instruction and memory files come from the fake file system (files-12), their content from the `files.<projectId>` seed
  * extended below. Complexity: every read or write is O(n) for the n entries of one list (n <= 30); no unbounded input.
  * Exposes: cliVersion(sessionId) (the session's computer's own claude version), CLAUDE_CLI_VERSION (fallback), FAMILIAR_VERSION, contextOf, read, canWrite, summary, actions (setMcpEnabled, reconnectMcp,
- * setPluginEnabled, setOutputStyle, setSandbox, refreshUsage), instructionFiles, memoryFiles, openFile,
+ * setPluginEnabled, setOutputStyle, setSandbox, setAutoCompactWindow, refreshUsage), instructionFiles, memoryFiles, openFile,
  * openSettingsFile, and registerSheet / view (the shared sheet scaffold and row builders).
  */
 (function (Fam) {
@@ -88,6 +88,13 @@
       sandbox: { enabled: true, writePaths: ['{project}', '/tmp', '~/.cache'], network: ['registry.npmjs.org', 'github.com', '*.atlas.internal'] },
       additionalDirectories: ['~/work/design-tokens', '~/work/shared-config'],
       usage: { tokensToday: 1284000 },
+      autoCompactWindow: null,
+      // What /config shows: the settings files the CLI reads, in its order. A null value is one the computer says is set and does not send.
+      settingsFiles: [
+        { scope: 'user', keys: [{ key: 'model', value: 'sonnet' }, { key: 'effortLevel', value: 'medium' }, { key: 'autoMemoryEnabled', value: 'true' }, { key: 'env', value: null }, { key: 'apiKeyHelper', value: null }, { key: 'permissions', value: null }] },
+        { scope: 'project', keys: [{ key: 'permissions', value: null }, { key: 'hooks', value: null }, { key: 'includeCoAuthoredBy', value: 'false' }] },
+        { scope: 'local', keys: [{ key: 'outputStyle', value: 'default' }] },
+      ],
     }),
     'c-build': () => ({
       mcp: [mcp('m-fs', 'filesystem', 'stdio', 'connected', FS_TOOLS, { command: 'npx @modelcontextprotocol/server-filesystem /srv' }),
@@ -99,6 +106,8 @@
       sandbox: { enabled: false, writePaths: ['{project}', '/tmp'], network: ['pypi.org', 'files.pythonhosted.org'] },
       additionalDirectories: ['/srv/fixtures'],
       usage: { tokensToday: 412000 },
+      autoCompactWindow: 400000,
+      settingsFiles: [{ scope: 'user', keys: [{ key: 'model', value: 'opus' }] }, { scope: 'project' }],
     }),
     'c-travel': () => ({
       mcp: [mcp('m-fs', 'filesystem', 'stdio', 'connected', FS_TOOLS, { command: 'npx @modelcontextprotocol/server-filesystem ~/sketches' })],
@@ -108,6 +117,8 @@
       sandbox: { enabled: true, writePaths: ['{project}', '/tmp'], network: ['registry.npmjs.org'] },
       additionalDirectories: [],
       usage: { tokensToday: 96000 },
+      autoCompactWindow: null,
+      settingsFiles: [],
     }),
   };
   const FALLBACK_SEED = 'c-studio';
@@ -189,6 +200,7 @@
       });
     },
     setPluginEnabled(computerId, id, enabled) { mutate(computerId, (c) => Object.assign({}, c, { plugins: mapById(c.plugins, id, (p) => Object.assign({}, p, { enabled })) })); },
+    setAutoCompactWindow(computerId, tokens) { mutate(computerId, (c) => Object.assign({}, c, { autoCompactWindow: tokens })); },
     setSandbox(computerId, enabled) { mutate(computerId, (c) => Object.assign({}, c, { sandbox: Object.assign({}, c.sandbox, { enabled }) })); },
     refreshUsage(computerId) { mutate(computerId, (c) => Object.assign({}, c, { usage: Object.assign({}, c.usage, { refreshedAt: Fam.clock.now() }) })); },
     setOutputStyle(sessionId, styleId) {
@@ -325,9 +337,9 @@
     if (key) { const target = body.querySelector('[data-key="' + key + '"]'); if (target) target.focus({ preventScroll: true }); }
   }
 
-  // Opened over the Command menu (SC-22 passes its anchor, or from: 'SC-22'): the title row gets a back button; closing with
-  // {back: true} lets the menu show itself again.
-  const openedFromMenu = (ctx) => ctx.params.from === 'SC-22' || 'anchor' in ctx.params;
+  // Opened over the Command menu (from: 'SC-22'): the title row gets a back button; closing with {back: true} lets the menu show itself
+  // again. A sheet that a typed slash command opened has no menu under it.
+  const openedFromMenu = (ctx) => ctx.params.from === 'SC-22';
   const backButton = (ctx) => (openedFromMenu(ctx) ? Fam.ui.iconButton({ icon: 'chevron-left', label: 'Back to commands', size: 16, onClick: () => ctx.close({ back: true }) }) : null);
 
   // On touch the first control must not take the initial focus (its ring would show on open); the sheet itself does.
@@ -354,7 +366,7 @@
   }
 
   /*
-   * registerSheet(id, {title, icon, paths?(env), actions?(env), build(env) -> Node}): registers a Customize / Account / Support screen as the
+   * registerSheet(id, {title (text, or title(params) with `name` as the catalogue's), icon, paths?(info), actions?(env), build(env) -> Node}): registers a Customize / Account / Support screen as the
    * Addendum V picker modal (centred popup at every window size, the same as SC-22), title row with its icon and a back button over the menu.
    * env = {ctx, sessionId, ...contextOf(), cfg, write, expanded, redraw} where write = the computer accepts changes, expanded = a Set the
    * sheet keeps for open rows, redraw() = redraw now (after a change that is not in the store). The sheet redraws when the
@@ -362,11 +374,12 @@
    */
   function registerSheet(id, def) {
     Fam.registerScreen(id, {
-      title: def.title, module: 'chat', kind: 'sheet', headless: true, picker: true, size: 'pmd',
+      title: def.name || def.title, module: 'chat', kind: 'sheet', headless: true, picker: true, size: 'pmd',
       presentation: { compact: 'dialog', medium: 'dialog', expanded: 'dialog', large: 'dialog' },
       render(ctx, el) {
         el.removeAttribute('aria-labelledby');
-        el.setAttribute('aria-label', def.title);
+        const title = typeof def.title === 'function' ? def.title(ctx.params) : def.title;
+        el.setAttribute('aria-label', title);
         const sessionId = ctx.params.sessionId;
         const info = contextOf(sessionId);
         const expanded = new Set();
@@ -382,7 +395,7 @@
         let wide = Fam.layout.isAtLeast(WORDS_FROM);
         ctx.onLayout(() => { const now = Fam.layout.isAtLeast(WORDS_FROM); if (now !== wide) { wide = now; draw(); } });
         (def.paths ? def.paths(info) : []).forEach((p) => ctx.subscribe(p, draw));
-        ctx.body.append(h('div', { class: 'fam-picker' }, titleRow(ctx, def.icon, def.title, def.actions ? def.actions(envOf()) : []), list));
+        ctx.body.append(h('div', { class: 'fam-picker' }, titleRow(ctx, def.icon, title, def.actions ? def.actions(envOf()) : []), list));
         draw();
         skipInitialFocusOnTouch(ctx.body);
       },

@@ -3,6 +3,8 @@
  * button, by typing "/" at the start of the box and by Ctrl/Cmd+K. Sections: Context, Session, Model, Customize, Settings, Account,
  * Support. The filter also searches the session's slash commands, shown as a "Commands" section while filtering.
  *
+ * Params: sessionId, anchor, view ('rewind': the message list first), query (a filter typed already): a slash command opens it so (files-17).
+ *
  * Contract with the composer (chat-02 openPicker): ctx.close({command, opensTerminal, opensModel}) for a slash command (the composer
  * puts it in the box); ctx.close({shell: true}) for "Shell command" (the composer enters Shell state); every other row does its work here and closes with {handled: true} (or keeps the menu open: switches, slider).
  * A row that opens another screen (params.from = 'SC-22') hides this menu while that screen is open, then closes with {handled: true};
@@ -23,17 +25,9 @@
   const FILTER_PLACEHOLDER = 'Search commands\u2026';
   const FALLBACK_FAMILIAR_VERSION = '0.1.0';
   const FALLBACK_CLI_VERSION = '2.5.3';
-  const REWIND_LIMIT = 20;
+  const REWIND_PAGE = 50;
   const REWIND_LINE_CHARS = 80;
-  const COMMANDS = [
-    { name: '/compact', source: 'builtin', text: 'Summarise earlier messages to free up space' },
-    { name: '/model', source: 'builtin', text: 'Choose the model for this session', opensModel: true },
-    { name: '/cost', source: 'builtin', text: 'Show usage for this session' },
-    { name: '/review', source: 'builtin', text: 'Review the changes in the working folder' },
-    { name: '/cd', source: 'builtin', text: 'Change the working folder', interactive: true },
-    { name: '/lint-fix', source: 'project', text: 'Run the linter and fix what it can' },
-    { name: '/release-notes', source: 'skill', text: 'Draft release notes from recent commits' },
-  ];
+  const KIND_WORD = { here: 'Opens here', terminal: TERMINAL_LABEL };
 
   const lib = () => Fam.lib.chat;
   const agentConfig = () => lib().agentConfig || {};
@@ -50,14 +44,19 @@
   const prefsOf = (id) => Fam.store.get(prefsPath(id)) || {};
   const isBusy = (id) => Boolean(lib().turns && lib().turns.isBusy && lib().turns.isBusy(id));
 
+  // A command with a view here opens it; one that belongs to the terminal says why first (SC-107); the others go into the box (files-17).
   function commandItems(env) {
-    return [{ section: 'Commands', icon: COMMAND_ICON }].concat(COMMANDS.map((c) => ({
-      label: c.name,
-      icon: c.interactive ? TERMINAL_ICON : (c.opensModel ? MODEL_ICON : COMMAND_ICON),
-      hint: c.text,
-      value: c.interactive ? TERMINAL_LABEL : SOURCES[c.source],
-      onClick: () => env.ctx.close({ command: c.name, opensTerminal: Boolean(c.interactive), opensModel: Boolean(c.opensModel) }),
-    })));
+    const commands = lib().commands;
+    return [{ section: 'Commands', icon: COMMAND_ICON }].concat(commands.list().map((c) => {
+      const kind = c.opensModel ? '' : commands.kindOf(c.name);
+      return {
+        label: c.name,
+        icon: c.interactive || kind === 'terminal' ? TERMINAL_ICON : (c.opensModel ? MODEL_ICON : COMMAND_ICON),
+        hint: c.text,
+        value: c.interactive ? TERMINAL_LABEL : KIND_WORD[kind] || SOURCES[c.source],
+        onClick: () => (kind ? env.openCommand(c.name) : env.ctx.close({ command: c.name, opensTerminal: Boolean(c.interactive), opensModel: Boolean(c.opensModel) })),
+      };
+    }));
   }
 
   // "/btw <question>" typed in the filter: one row on top that asks a side question (SC-99) instead of filtering (owner feedback 2026-12-22).
@@ -78,16 +77,20 @@
   /** The Commands section for a query: nothing without a query; the matches only (core filtering runs on the result). */
   const withCommands = (env, base, query) => (query.trim() ? sideQuestionRow(env, query).concat(base, commandItems(env)) : base);
 
-  function rewindItems(env, back) {
-    const entries = (Fam.store.get('transcripts.' + env.sessionId) || []).filter((e) => e.type === 'user' && !e.rewound && !Fam.lib.system.shellMode.isRecord(e));
-    const rows = entries.slice(-REWIND_LIMIT).reverse().map((e) => ({
+  // Every message of the conversation, newest first, a page at a time; a search looks through all of them. O(entries).
+  function rewindItems(env, state, more) {
+    const entries = (Fam.store.get('transcripts.' + env.sessionId) || []).filter((e) => e.type === 'user' && !e.rewound && !Fam.lib.system.shellMode.isRecord(e)).reverse();
+    const shown = state.query ? entries : entries.slice(0, state.limit);
+    const rest = entries.length - shown.length;
+    const rows = shown.map((e) => ({
       label: Fam.text.truncate(lib().bookmarks.firstLine(e.text) || 'Message', REWIND_LINE_CHARS),
       icon: 'history',
       value: Fam.format.time(e.ts),
       onClick: () => env.rewind(e),
     }));
     const empty = rows.length ? [] : [{ label: 'No message to go back to yet', icon: 'info', disabled: true }];
-    return [{ label: 'Back to commands', icon: 'arrow-left', onClick: back }, { section: 'Go back to a message', icon: 'history' }].concat(rows, empty);
+    return [{ label: 'Back to commands', icon: 'arrow-left', onClick: () => env.showMenu() }, { section: 'Go back to a message', icon: 'history' }].concat(rows, empty,
+      rest > 0 ? [{ label: 'Show ' + Math.min(rest, REWIND_PAGE) + ' more', icon: 'chevron-down', value: rest + ' older', onClick: more }] : []);
   }
 
   // ---- the env: every action a row can do, kept apart from the item table ---------------------------------------------------
@@ -126,10 +129,17 @@
     env.settings = () => env.go(() => Fam.router.go(Fam.routes.link('SC-39', {})));
     env.docs = () => { env.done(); toast('Opens familiar docs in the browser'); };
 
+    // The question (what goes, what is restored) and the refusals are the dialog's, the same as under a message.
     env.rewind = (entry) => {
-      const result = lib().history.rewind(sessionId, entry.id);
       env.done();
-      if (result.ok && result.text) Fam.bus.emit('chat:composer:insert', { sessionId, text: result.text });
+      lib().messageMenu.rewind({ sessionId, entry, prefill: (text) => Fam.bus.emit('chat:composer:insert', { sessionId, text }) });
+    };
+
+    env.openCommand = (name) => {
+      const { screen, params } = lib().commands.target(name, sessionId) || {};
+      if (screen === 'SC-22') env.showParams(params);
+      else if (screen) env.openOver(screen, params);
+      else env.go(() => lib().commands.open(name, sessionId));
     };
 
     env.compact = () => {
@@ -265,7 +275,7 @@
       { section: 'Customize', icon: 'tools' },
       row('MCP servers', 'server', open('SC-89'), summary.mcp),
       row('Plugins', 'plug', open('SC-90'), summary.plugins),
-      row('Slash commands', COMMAND_ICON, () => env.showCommands(), COMMANDS.length + ' commands'),
+      row('Slash commands', COMMAND_ICON, () => env.showCommands(), lib().commands.list().length + ' commands'),
       row('Hooks', 'link', open('SC-91'), /^\d+$/.test(summary.hooks || '') ? summary.hooks + ' configured' : summary.hooks),
       row('Instructions', 'book', open('SC-92', { group: 'instructions' }), 'CLAUDE.md files'),
       row('Memory', 'database', open('SC-92', { group: 'memory' })),
@@ -321,21 +331,32 @@
       el.setAttribute('aria-label', 'Command menu');
       const env = createEnv(ctx);
       let base = buildItems(env);
-      const state = { view: 'menu' };
+      const state = { view: 'menu', limit: REWIND_PAGE, query: '' };
       const footer = h('span', { class: 'sc22-version' }, versionLine(env.sessionId));
       const picker = Fam.ui.pickerBody({ items: base, filter: true, placeholder: FILTER_PLACEHOLDER, footer });
       ctx.body.append(picker.el);
       const field = picker.el.querySelector('.fam-picker__filter');
 
       function show() {
-        picker.setItems(state.view === 'rewind' ? rewindItems(env, () => env.showMenu()) : withCommands(env, base, field.value));
+        state.query = field.value.trim();
+        picker.setItems(state.view === 'rewind' ? rewindItems(env, state, showOlder) : withCommands(env, base, field.value));
+      }
+      function showOlder() {
+        const first = state.limit;
+        state.limit += REWIND_PAGE;
+        show();
+        const rows = picker.el.querySelectorAll('.fam-picker__list button');
+        if (rows[first + 1]) rows[first + 1].focus(); // the first message that was added ("Back to commands" is row 0)
       }
       env.showMenu = () => { state.view = 'menu'; field.value = ''; base = buildItems(env); show(); };
-      env.showRewind = () => { state.view = 'rewind'; field.value = ''; show(); };
-      env.showCommands = () => { state.view = 'menu'; field.value = '/'; show(); field.focus(); };
+      env.showRewind = () => { state.view = 'rewind'; state.limit = REWIND_PAGE; field.value = ''; show(); };
+      env.showFiltered = (query) => { state.view = 'menu'; field.value = query; show(); field.focus(); };
+      env.showCommands = () => env.showFiltered('/');
+      env.showParams = (params) => (params.view === 'rewind' ? env.showRewind() : env.showFiltered(params.query));
       env.refocus = () => { if (Fam.device.pointerFine() || Fam.shell.keyboardActive()) field.focus({ preventScroll: true }); };
       ctx.listen(field, 'input', show);
-      show();
+      if (ctx.params.view || ctx.params.query) env.showParams(ctx.params);
+      else show();
     },
   });
 }(window.Fam = window.Fam || {}));

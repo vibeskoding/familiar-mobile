@@ -11,3 +11,14 @@
   border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
 .chat11-quote[hidden] { display: none; }
+
+/* The rewind question. The message is cut to four lines for the eye only; it goes back to the box whole. */
+.chat11-rewind { display: flex; flex-direction: column; gap: var(--fam-space-2); }
+.chat11-rewind__note, .chat11-rewind__legend { margin: 0; font-size: var(--fam-text-md); line-height: var(--fam-leading); }
+.chat11-rewind__legend { font-weight: 600; }
+.chat11-rewind__quote {
+  margin: 0; padding-inline-start: var(--fam-space-3); border-inline-start: 3px solid var(--fam-border); color: var(--fam-fg-muted); font-size: var(--fam-text-md);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; white-space: pre-line;
+}
+.chat11-rewind .fam-checkrow:has(input:disabled) { opacity: 0.5; }
+.chat11-rewind__buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-space-2); }

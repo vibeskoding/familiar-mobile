@@ -56,9 +56,9 @@ module.exports = [
     ['assert', 'the turn stopped at 840 dp and wider, and kept working below', (Fam, a, X) => { const s = X.sess('Fix flaky login test'); return (X.when('wide') ? s.state !== 'working' : s.state === 'working') || 'state=' + s.state; }]]),
 
   // ---------------------------------------------------------------- H-06 queued message actions
-  C('PA-07', A, 'H-06, US-184: a queued message shows "Send now", "Edit" and "Remove", all at least 48 dp tall; Remove drops it (TP)', ['US-184'], ['SC-15'], 'N', [
+  C('PA-07', A, 'H-06, US-184: a queued message shows "Send now", "Edit" and "Remove", each with a touch area at least 48 dp tall (40 dp with a pointer); Remove drops it (TP)', ['US-184'], ['SC-15'], 'N', [
     chat('Fix flaky login test'), ['type', 'field:Message', 'Also check the lint config'], ['tap', 'Queue message'], ['see', 'Queued'],
-    ['assert', 'three actions, each at least 48 dp tall', () => { const b = Array.from(document.querySelectorAll('.chat02-queue__item .chat02-queue__act')); const k = Fam.device.scale(); return (b.map((x) => x.innerText).join() === 'Send now,Edit,Remove' && b.every((x) => x.getBoundingClientRect().height / k >= 47.5)) || b.map((x) => x.innerText + ' ' + x.getBoundingClientRect().height / k).join(); }],
+    ['assert', 'three actions, each with its whole touch area', () => { const b = Array.from(document.querySelectorAll('.chat02-queue__item .chat02-queue__act')); const k = Fam.device.scale(); const least = Fam.device.pointerFine() ? 39.5 : 47.5; const hit = (x) => { const a = getComputedStyle(x, '::after'); return x.getBoundingClientRect().height / k - parseFloat(a.top) - parseFloat(a.bottom); }; return (b.map((x) => x.innerText).join() === 'Send now,Edit,Remove' && b.every((x) => hit(x) >= least)) || b.map((x) => x.innerText + ' ' + hit(x)).join(); }],
     ['tap', 'Remove queued message'],
     ['assert', 'nothing is queued and the box is empty', (Fam, a, X) => (document.querySelectorAll('.chat02-queue__item').length === 0 && X.find('field:Message').value === '') || 'still queued']]),
   C('PA-08', A, 'H-06, US-184: Edit leaves a draft in the box alone; a queued shell command is edited in place and stays a command (TN: nothing typed is lost)', ['US-184'], ['SC-15'], 'N', [

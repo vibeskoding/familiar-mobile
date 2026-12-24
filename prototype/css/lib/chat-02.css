@@ -197,8 +197,10 @@
 .chat02-queue__more { min-height: var(--fam-touch); padding: 0; font: inherit; color: var(--fam-accent); background: transparent; border: 0; cursor: pointer; }
 .chat02-queue__more[hidden] { display: none; }
 .chat02-queue__tag { font-size: var(--fam-text-xs); color: var(--fam-fg-muted); }
-.chat02-queue__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-space-1); }
-.chat02-queue__act { min-height: var(--fam-touch); min-width: var(--fam-touch); }
+/* One line under the bubble: the state, then its actions at the button height (48 dp hit by extension); it wraps when the state is long. */
+.chat02-queue__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; column-gap: var(--fam-space-1); max-width: 100%; }
+.chat02-queue__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--fam-space-2); }
+.chat02-queue__act { padding-inline: var(--fam-space-2); font-size: var(--fam-text-sm); }
 .chat02-queue__why { font-size: var(--fam-text-xs); color: var(--fam-fg-muted); overflow-wrap: anywhere; }
 
 .chat02-edit { display: flex; flex-direction: column; gap: var(--fam-space-2); }

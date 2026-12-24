@@ -1,0 +1,291 @@
+'use strict';
+// Parity batch C (2026-12-24): what the visual walk found (DEC-190), code and diagrams without a limit (DEC-191), slash commands answered on the
+// phone (US-226, DEC-192), what a rewind restores (US-160), calls that wait for permission, side questions in a folder not trusted yet, and blank
+// replies (DEC-193). Positive and negative runs. Step functions are serialised into the page: no closure over this file.
+const { C, V } = require('../c.js');
+const A = 'chat';
+const chat = (t) => ['go', '#/session/{' + t + '}/chat'];
+const BUSY = 'Fix flaky login test'; // s01, working
+const IDLE = 'Update README badges'; // s05, done and idle
+const LONG = 'Try new router (fork)'; // s13
+const WAITS = 'Add rate limiter'; // s02, a permission card is open
+const THEMES = ['phone', 'phone:dark', 'fold-book'];
+const YOU = (text) => ({ type: 'user', text, send: 'sent' });
+const AI = (text) => ({ type: 'assistant', text });
+const PUT = (sid, entries) => ['do', 'put ' + entries.length + ' entries in the transcript of ' + sid, (Fam, a) => { Fam.store.set('transcripts.' + a.sid, a.entries.map((e, i) => Object.assign({ id: 'pc' + i, ts: Fam.clock.now() - (a.entries.length - i) * 60000 }, e))); }, { sid, entries }];
+const SEND = (text) => [['type', 'field:Message', text], ['tap', '=Send']];
+const NOT_SENT = ['assert', 'nothing was sent or held, and the box is empty', (Fam, a, X) => {
+  const texts = (Fam.store.get('transcripts.s05') || []).filter((e) => e.type === 'user').map((e) => e.text);
+  return (!texts.some((t) => /^\//.test(t)) && !(Fam.store.get('ui.queue.s05') || []).length && (!X.find('field:Message') || !!X.modalRoot() || X.find('field:Message').value === '')) || texts.slice(-1)[0];
+}];
+const MODAL = (title, want) => ['assert', title, (Fam, a, X) => { const m = X.modalRoot(); return (!!m && new RegExp(a, 'i').test(m.innerText)) || (m ? m.innerText.slice(0, 200) : 'no dialog'); }, want];
+const SCREEN = (id) => ['assert', 'the dialog is ' + id + ', with no "Back to commands"', (Fam, a) => {
+  const s = document.querySelector('[data-screen="' + a + '"]');
+  return (!!s && s.getBoundingClientRect().height > 40 && !s.querySelector('[aria-label="Back to commands"]')) || (s ? 'hidden, or with a back button' : 'not open');
+}, id];
+
+// The radio of a choice, by its place: conversation, both, code.
+const CHOOSE = (value) => ['do', 'choose ' + value, (Fam, a, X) => { X.modalRoot().querySelectorAll('input[type=radio]')[['conversation', 'both', 'code'].indexOf(a)].click(); }, value];
+
+module.exports = [
+  // ---------------------------------------------------------------- what the walk found (DEC-190)
+  C('PC-01', A, 'DEC-190: no transcript text shows through the floating header or the dock: both bars are fully opaque up to their fade (TP), and the fade still ends transparent (TN)', ['US-176'], ['SC-15'], THEMES, [
+    chat(LONG),
+    ['assert', 'the solid part of both bars has alpha 1 and the free edge alpha 0', () => {
+      const scr = document.querySelector('[data-screen="SC-15"]');
+      const alphas = (sel) => {
+        const image = getComputedStyle(scr.querySelector(sel)).backgroundImage;
+        return (image.match(/(?:rgba?|color)\([^()]*\)/g) || []).map((c) => { const m = /(?:\/|,)\s*([\d.]+)\)$/.exec(c); return /^rgba|\//.test(c) && m ? Number(m[1]) : 1; });
+      };
+      scr.dataset.pinned = 'false';
+      const top = alphas(':scope > .sc15-top'); const dock = alphas(':scope > .fam-dock');
+      const good = (list) => list.length >= 2 && Math.max(...list) === 1 && Math.min(...list) === 0 && list.every((a) => a === 0 || a === 1);
+      return (good(top) && good(dock)) || JSON.stringify([top, dock]);
+    }]]),
+  C('PC-02', A, 'DEC-190: the pinned prompt sits against the solid edge of the header, so no strip of transcript shows between them, and no third line shows under its two (TP); at the top nothing is pinned and the fade is back (TN)', ['US-140', 'US-176'], ['SC-15'], THEMES, [
+    chat(LONG),
+    ['do', 'scroll into the middle of a turn', () => { const s = document.querySelector('[data-screen="SC-15"] > .fam-body'); s.scrollTop = s.scrollHeight * 0.45; }], ['adv', 100],
+    ['assert', 'the prompt starts where the solid header ends, and every point between them is the header or the prompt', () => {
+      const scr = document.querySelector('[data-screen="SC-15"]'); const top = scr.querySelector(':scope > .sc15-top'); const bar = scr.querySelector('.chat19:not([hidden]) .chat19__bar');
+      if (!bar || scr.dataset.pinned !== 'true') return 'not pinned';
+      const k = Fam.device.scale(); const solid = top.getBoundingClientRect().bottom - parseFloat(getComputedStyle(top).paddingBottom) * k; const r = bar.getBoundingClientRect();
+      const bad = [-3, -1, 1, 3, 8].filter((d) => { const hit = document.elementFromPoint(r.left + r.width / 2, solid + d * k); return !(hit && (top.contains(hit) || bar.contains(hit))); });
+      return (Math.abs(r.top - solid) <= 1 && bad.length === 0) || JSON.stringify({ gap: r.top - solid, bad });
+    }],
+    ['assert', 'the words are cut to whole lines', () => {
+      const w = document.querySelector('.chat19__words'); const lines = w.getBoundingClientRect().height / Fam.device.scale() / parseFloat(getComputedStyle(w).lineHeight);
+      return (Math.abs(lines - Math.round(lines)) < 0.06 && getComputedStyle(w).paddingBottom === '0px') || 'lines ' + lines;
+    }],
+    ['do', 'scroll to the start', () => { document.querySelector('[data-screen="SC-15"] > .fam-body').scrollTop = 0; }], ['adv', 100],
+    ['assert', 'nothing pinned, the header fades again', () => { const scr = document.querySelector('[data-screen="SC-15"]'); return (scr.dataset.pinned === 'false' && /gradient/.test(getComputedStyle(scr.querySelector(':scope > .sc15-top')).backgroundImage)) || scr.dataset.pinned; }]]),
+  C('PC-03', A, 'DEC-190: a held message is its bubble and one line of 32 dp under it (state, Send now, Edit, Remove), each with a 48 dp touch area; a held /compact is "Compacts when this turn ends." with Remove on the same line', ['US-184', 'US-194'], ['SC-15'], ['phone'], [
+    chat(BUSY), ['do', 'one held message', (Fam) => { Fam.store.set('ui.queue.s01', [{ id: 'q1', text: 'also run the tests' }]); }], ['adv', 200],
+    ['assert', 'its footer is one line', () => {
+      const k = Fam.device.scale();
+      const bad = Array.from(document.querySelectorAll('.chat02-queue__item')).map((li) => (li.getBoundingClientRect().height - li.querySelector('.chat02-queue__bubble').getBoundingClientRect().height) / k).filter((h) => h > 34);
+      return bad.length === 0 || 'footer ' + bad.join(', ');
+    }],
+    ['assert', 'the state and the buttons stand on one line', () => Array.from(document.querySelectorAll('.chat02-queue__item')).every((li) => { const t = li.querySelector('.chat02-queue__tag').getBoundingClientRect(); return Array.from(li.querySelectorAll('button.chat02-queue__act')).every((b) => { const r = b.getBoundingClientRect(); return t.top >= r.top - 1 && t.bottom <= r.bottom + 1; }); }) || 'wrapped'],
+    ['assert', 'a touch 20 dp above or below the middle of Edit still presses it', () => { const b = document.querySelector('.chat02-queue__act[data-act="Edit"]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); const k = Fam.device.scale(); return [-20, 20].every((d) => { const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + d * k); return Boolean(hit) && b.contains(hit); }) || 'missed'; }],
+    ['do', 'a held compaction instead', (Fam) => { Fam.store.set('ui.queue.s01', [{ id: 'q2', text: '/compact', compact: true }]); }], ['adv', 200],
+    ['assert', 'it says when it runs, with Remove on the same line', () => { const li = document.querySelector('.chat02-queue__item'); const t = li.querySelector('.chat02-queue__tag'); const a = t.getBoundingClientRect(); const b = li.querySelector('button.chat02-queue__act').getBoundingClientRect(); return (t.textContent === 'Compacts when this turn ends.' && a.top >= b.top - 1 && a.bottom <= b.bottom + 1 && li.querySelectorAll('.chat02-queue__act').length === 1) || t.textContent; }]]),
+  C('PC-04', A, 'DEC-190: a session that does not start says so once, with Retry; the message under it says when it goes (TP)', ['US-220', 'US-194'], ['SC-15'], 'N', [
+    chat(IDLE), ['do', 'the session could not start and one message is held', (Fam) => { Fam.store.patchById('sessions', 's05', { startFailed: true }); Fam.store.set('ui.queue.s05', [{ id: 'q1', text: 'and the docs' }]); }], ['adv', 300],
+    ['assert', 'the sentence is on the screen once', () => { const n = document.querySelector('[data-screen="SC-15"]').innerText.split('Could not start the session.').length - 1; return n === 1 || n + ' times'; }],
+    ['see', 'Sends when the session starts.'], V('Retry')]),
+  C('PC-05', A, 'DEC-190: the branch, worktree and pull request of the header are plain facts (no edge, no fill, not a button); the changed lines are two coloured figures without an edge that still open Changes (TP, TN)', ['US-196'], ['SC-15', 'SC-62'], 'N', [
+    chat(WAITS), ['do', 'a pull request and a worktree too', (Fam) => { Fam.store.patchById('projects', 'p-atlas-api', { pr: { number: 7, state: 'OPEN', draft: true } }); }], ['adv', 100],
+    ['assert', 'no tag has a border or a background, none is a button', () => {
+      const bad = Array.from(document.querySelectorAll('[data-screen="SC-15"] .chat05-tag:not(.chat05-tag--diff)')).filter((t) => { const s = getComputedStyle(t); return parseFloat(s.borderTopWidth) > 0 || s.backgroundColor !== 'rgba(0, 0, 0, 0)' || t.querySelector('button'); });
+      return bad.length === 0 || bad.map((t) => t.className).join();
+    }],
+    ['assert', 'the figures: a button with no edge, one colour each', () => { const p = document.querySelector('[data-screen="SC-15"] button.chat05-pill'); if (!p) return 'no button'; const c = Array.from(p.querySelectorAll('[class*=chat05-pill__]')).map((e) => getComputedStyle(e).color); return (parseFloat(getComputedStyle(p).borderTopWidth) === 0 && c.length === 2 && c[0] !== c[1]) || JSON.stringify(c); }],
+    ['do', 'tap the figures', () => { document.querySelector('[data-screen="SC-15"] button.chat05-pill').click(); }],
+    ['assert', 'Changes opened', () => !!document.querySelector('[data-screen="SC-62"]') || location.hash]]),
+  C('PC-06', A, 'DEC-190: a group, workflow or working line shows at most one ellipsis: what does not fit whole leaves the line, and its accessible name keeps it', ['US-022', 'US-023'], ['SC-15'], ['phone', 'fold-book', 'tablet-landscape'], [
+    chat(BUSY), ['adv', 200],
+    ['assert', 'no line cuts two of its parts, and none of them is half visible', () => {
+      const lines = Array.from(document.querySelectorAll('.fam-tx-gtitle, .chat08-activity')).filter((e) => e.getBoundingClientRect().width > 0);
+      const cut = (e) => getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth;
+      const half = (line, e) => { const b = (line.querySelector('.fam-tx-wtext') || line).getBoundingClientRect(); const r = e.getBoundingClientRect(); const inside = r.top < b.bottom - 2 && r.bottom > b.top + 2; return inside && r.right > b.right + 1 && !cut(e); };
+      const bad = lines.filter((l) => { const parts = Array.from(l.querySelectorAll('span')).filter((e) => !e.children.length); return parts.filter(cut).length > 1 || parts.some((e) => e.closest('.fam-tx-gtitle, .fam-tx-wtext') && half(l, e)); });
+      return (lines.length >= 3 && bad.length === 0) || lines.length + ' lines; ' + bad.map((l) => l.innerText).join(' | ');
+    }],
+    ['assert', 'the workflow row keeps its facts in its name', () => { const b = document.querySelector('.fam-tx-wfhead'); return /Verify \(2 of 2\)/.test(b.getAttribute('aria-label')) || b.getAttribute('aria-label'); }]]),
+  C('PC-07', A, 'DEC-190: Chat history opens on touch with no row marked (TP); with a keyboard, Down marks the first row (TN)', ['US-214'], ['SC-104'], ['phone'], [
+    chat(IDLE), ['do', 'open Chat history', (Fam) => Fam.ui.open('SC-104', { sessionId: 's05' })], ['adv', 200],
+    ['assert', 'no row has the focus', () => !document.activeElement.classList.contains('sc104-row') || 'a row is focused'],
+    ['press', 'Escape'], ['toggle', 'Hardware keyboard attached', true], ['do', 'open it again', (Fam) => Fam.ui.open('SC-104', { sessionId: 's05' })], ['press', 'ArrowDown'],
+    ['assert', 'the first row has the focus', () => document.activeElement === document.querySelector('.sc104-row') || document.activeElement.className]]),
+
+  // ---------------------------------------------------------------- context share in words (US-197)
+  C('PC-08', A, 'US-197: the context popover says how full it is in words from 80 % and from 95 %, in the one colour of the pie; 79 % says nothing (TP, TN)', ['US-197', 'US-145'], ['SC-88', 'SC-15'], ['phone', 'phone:dark'], [
+    chat(IDLE), ['do', 'open the popover', (Fam) => Fam.ui.open('SC-88', { sessionId: 's05' })],
+    ['assert', 'the words and the bar at 79, 80, 94, 95 and 100 %', (Fam) => {
+      const want = [[79, ''], [80, 'The context is filling up.'], [94, 'The context is filling up.'], [95, 'The context is almost full.'], [100, 'The context is almost full.']];
+      const colours = new Set(); const bad = [];
+      want.forEach(([pct, text]) => {
+        Fam.lib.chat.context.set('s05', pct * 10000);
+        const line = document.querySelector('.sc88-level'); colours.add(getComputedStyle(document.querySelector('.sc88-bar .fam-progress__bar')).backgroundColor);
+        if (line.textContent !== text || line.hidden !== !text) bad.push(pct + ' ' + line.textContent);
+      });
+      return (bad.length === 0 && colours.size === 1) || bad.join('; ') + ' colours ' + colours.size;
+    }],
+    ['assert', 'the title is not cut by the edge of the popover', () => { const t = document.querySelector('.sc88-headline').getBoundingClientRect(); const s = document.querySelector('[data-screen="SC-88"]').getBoundingClientRect(); return t.top - s.top >= 8 * Fam.device.scale() || t.top - s.top; }]]),
+
+  // ---------------------------------------------------------------- code and diagrams without a limit (DEC-191)
+  C('PC-09', A, 'DEC-191: a block of 5,000 lines (over 200,000 characters) is whole in the page from the start with no "Show more", is drawn within 250 ms, and is coloured wherever the reader scrolls, right after an open comment too', ['US-198', 'US-200'], ['SC-15'], ['phone'], [
+    chat(BUSY),
+    ['do', 'draw it and take the time', (Fam) => {
+      const line = (i) => (i === 3000 ? '/* a comment that opens' : (i > 3000 && i < 3400 ? 'inside it ' + i : (i === 3400 ? 'and ends */' : 'export const v' + i + ' = compute("key-' + i + '", ' + i + ');')));
+      window.__lines = Array.from({ length: 5000 }, (_, i) => line(i));
+      const t0 = performance.now(); Fam.store.set('transcripts.s01', [{ id: 'pc-code', type: 'assistant', ts: 1, text: '```js\n' + window.__lines.join('\n') + '\n```' }]); document.body.offsetHeight; window.__ms = performance.now() - t0;
+    }],
+    ['assert', 'every line, no button to see more, in time', () => { const c = document.querySelector('.fam-cb code'); return (c.textContent === window.__lines.join('\n') && window.__lines.join('\n').length > 200000 && !/Show (more|all)/.test(document.querySelector('.fam-cb').innerText) && window.__ms < 250) || Math.round(window.__ms) + ' ms, ' + c.textContent.length; }],
+    ['do', 'scroll near its end', () => { const s = document.querySelector('[data-screen="SC-15"] > .fam-body'); s.scrollTop = s.scrollHeight * 0.8; }],
+    ['assert', 'what is on screen is coloured, and the text is still the source', () => {
+      const s = document.querySelector('[data-screen="SC-15"] > .fam-body').getBoundingClientRect();
+      const seen = Array.from(document.querySelectorAll('.fam-cb__piece')).filter((p) => { const r = p.getBoundingClientRect(); return r.bottom > s.top && r.top < s.bottom; });
+      return (seen.length > 0 && seen.every((p) => p.querySelector('.fam-tx-tok-ctl')) && document.querySelector('.fam-cb code').textContent === window.__lines.join('\n')) || seen.length + ' pieces';
+    }, null, { timeout: 6000 }],
+    ['do', 'scroll into the comment', () => { const p = Array.from(document.querySelectorAll('.fam-cb__piece')).find((e) => /inside it 3200/.test(e.textContent)); p.scrollIntoView({ block: 'center' }); }],
+    ['assert', 'its lines read as a comment though it opened pieces above', () => { const p = Array.from(document.querySelectorAll('.fam-cb__piece')).find((e) => /inside it 3200/.test(e.textContent)); const l = p.querySelector('.fam-tx-line'); return (!!l && l.children.length === 1 && l.firstChild.className === 'fam-tx-tok-com') || (l ? l.innerHTML.slice(0, 120) : 'plain'); }, null, { timeout: 6000 }]]),
+  C('PC-10', A, 'DEC-191: code read in pieces has the colours of code read at once, wherever it is cut, in every language; a text of 1,000,000 characters has no limit and takes linear time', ['US-198', 'US-200'], ['SC-15'], 'P', [
+    chat(BUSY),
+    ['assert', 'pieces and whole agree at every cut', (Fam) => {
+      const { highlight, highlighter } = Fam.lib.chat;
+      const src = ['/* a', 'b*/ const x = `t', '${1}`; // c', '"s\\"" + 12.5e3', "'open", '<b class="x">', '', 'x.y(z) # tail', '\u{1F600} \u05D0'].join('\n');
+      const flat = (lines) => lines.map((l) => l.flatMap((t) => Array.from(t.text, (ch) => t.cls + ch)).join('|')).join('\n');
+      for (const lang of ['js', 'py', 'html', 'sh', 'css', 'json', 'sql', 'none']) {
+        const whole = flat(highlight(src, lang)); const r = highlighter(src, lang);
+        for (let cut = 1; cut < r.text.length; cut += 1) {
+          const a = r.take(r.start, cut); const b = r.take(a.next, r.text.length);
+          const joined = a.lines.slice(0, -1).concat([a.lines[a.lines.length - 1].concat(b.lines[0])], b.lines.slice(1));
+          if (flat(joined).replace(/\|/g, '') !== whole.replace(/\|/g, '')) return lang + ' at ' + cut;
+        }
+      }
+      return true;
+    }],
+    ['assert', 'a million characters are coloured, in time that grows with the length', (Fam) => {
+      const line = 'const a = "b"; // c\n'; const make = (n) => line.repeat(n / line.length);
+      const time = (text) => { const t0 = performance.now(); const out = Fam.lib.chat.highlight(text, 'js'); return { ms: performance.now() - t0, last: out[out.length - 2] }; };
+      time(make(100000)); const big = time(make(1000000));
+      return (big.last.some((t) => t.cls === 'com') && big.ms < 1500) || Math.round(big.ms) + ' ms';
+    }]]),
+  C('PC-11', A, 'US-199: inside a code block an existing path and a web address are links with the same menu as in prose (TP); a missing path is not (TN)', ['US-199', 'US-198'], ['SC-15'], 'P', [
+    chat(BUSY), PUT('s01', [AI('```sh\ncurl https://example.test/a?b=1 -o src/app.ts # not src/nope.ts\n```')]),
+    ['assert', 'one web link, one path link, the text unchanged', () => {
+      const code = document.querySelector('.fam-cb code'); const web = Array.from(code.querySelectorAll('.fam-tx-link')).map((e) => e.textContent); const path = Array.from(code.querySelectorAll('.fam-tx-plink')).map((e) => e.textContent);
+      return (web.join() === 'https://example.test/a?b=1' && path.join() === 'src/app.ts' && code.textContent === 'curl https://example.test/a?b=1 -o src/app.ts # not src/nope.ts') || JSON.stringify([web, path, code.textContent]);
+    }],
+    ['do', 'tap the address', () => { document.querySelector('.fam-cb code .fam-tx-link').click(); }], ['see', 'Open in browser?'], ['see', 'example.test']]),
+  C('PC-12', 'files', 'DEC-191: a diagram is never refused for its size: 600 links ask for a tap and then draw, 60,000 characters draw (past Mermaid\'s own limits of 500 and 50,000) (TP); 500 links draw without a tap, and a broken one still says why (TN)', ['US-154'], ['SC-15'], ['phone'], [
+    chat(BUSY),
+    ['do', 'mount two large diagrams and a broken one', (Fam) => {
+      const links = (n) => 'graph LR\n' + Array.from({ length: n }, (_, i) => '  A' + (i % 60) + ' --> B' + (i % 37)).join('\n');
+      const long = 'graph LR\n' + Array.from({ length: 20 }, (_, i) => '  L' + i + '["' + 'word '.repeat(600) + '"]').join('\n');
+      const host = document.createElement('div'); host.id = 'mmd-large'; host.style.cssText = 'position:fixed;top:60px;left:0;width:340px;z-index:5;background:var(--fam-surface)';
+      host.append(Fam.lib.files.mermaid.block(links(600)), Fam.lib.files.mermaid.block(long), Fam.lib.files.mermaid.block('graph LR\n A -->'), Fam.lib.files.mermaid.block(links(500)));
+      document.querySelector('.fam-app').append(host);
+    }],
+    ['assert', '600 links ask first, the long text and 500 links are drawn, the broken one is an error', () => { const s = Array.from(document.querySelectorAll('#mmd-large .fam-pv--mermaid')).map((m) => m.dataset.state); return s.join() === 'gated,preview,error,preview' || s.join(); }, null, { timeout: 25000 }],
+    ['do', 'press Show preview where it is asked', () => { document.querySelectorAll('#mmd-large .fam-pv__gate button').forEach((b) => b.click()); }],
+    ['assert', 'both are drawn', () => { const s = Array.from(document.querySelectorAll('#mmd-large .fam-pv--mermaid')).slice(0, 2); return s.every((m) => m.dataset.state === 'preview' && m.querySelector('.fam-pv__box svg')) || s.map((m) => m.dataset.state + ' ' + m.querySelector('.fam-pv__error').textContent).join(' | '); }, null, { timeout: 25000 }]]),
+
+  // ---------------------------------------------------------------- tables (US-201)
+  C('PC-13', A, 'US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)', ['US-201'], ['SC-15'], 'N', [
+    chat(BUSY), PUT('s01', [AI(['| Id | State | Started | Name | Amount | Path | Note |', '|---|---|---|---|---|---|---|', '| Q-1 | done | 2026-12-24 | alpha | 1,200.50 USD | src/app.ts | A sentence that says something |', '| Q-2 | open | 2026-12-23 | beta | -90.00 USD | src/b.ts | |', '', '| N | State |', '|:--|--:|', '| 12 | done |'].join('\n'))]),
+    ['assert', 'the columns of the first table', () => {
+      const t = document.querySelectorAll('.fam-tx-table')[0]; const al = (cells) => Array.from(cells).map((c) => getComputedStyle(c).textAlign).join();
+      const head = al(t.querySelectorAll('th')); const row = al(t.querySelectorAll('tbody tr:first-child td'));
+      return (head === Array(7).fill('center').join() && row === 'center,center,center,start,end,start,start') || head + ' / ' + row;
+    }],
+    ['assert', 'a date and an amount stay on one line', () => { const c = document.querySelectorAll('.fam-tx-table')[0].querySelectorAll('tbody tr:first-child td'); const lines = (e) => e.querySelector('.fam-tx-cell').getBoundingClientRect().height / Fam.device.scale() / parseFloat(getComputedStyle(e).lineHeight); return (lines(c[2]) < 1.5 && lines(c[4]) < 1.5) || [lines(c[2]), lines(c[4])].join(); }],
+    ['assert', 'the second table keeps what was written', () => { const t = document.querySelectorAll('.fam-tx-table')[1]; const al = Array.from(t.querySelectorAll('th, td')).map((c) => getComputedStyle(c).textAlign).join(); return al === 'start,end,start,end' || al; }],
+    ['assert', 'the rule itself: edge cases', (Fam) => {
+      const at = (head, values) => Fam.lib.chat.tables.alignment({ align: [], head: [head], rows: values.map((v) => [v]) }, 0).align;
+      const got = [at('A', []), at('A', ['', '-']), at('A', ['1', 'x y z w']), at('Port', ['80', '443']), at('Name', ['a1', 'b2']), at('A', ['12:30', '08:15']), at('Type', ['bg', 'interactive']), at('A', ['\u65e5\u672c', '\u4e2d\u6587']), at('A', ['(1,234)', '\u221212 %'])];
+      return JSON.stringify(got) === JSON.stringify([null, null, null, 'center', null, 'center', 'center', null, 'right']) || JSON.stringify(got);
+    }]]),
+
+  // ---------------------------------------------------------------- slash commands (US-226)
+  C('PC-14', A, 'US-226: a bare command with a view on the phone opens it and is not sent: /permissions, /mcp, /hooks, /memory, /status, /usage, /export, /resume, /model, /context, /rewind; /diff opens Changes (TP)', ['US-226'], ['SC-15', 'SC-89', 'SC-91', 'SC-94'], 'N', [
+    chat(IDLE),
+    ...[['/permissions', 'SC-94'], ['/mcp', 'SC-89'], ['/hooks', 'SC-91'], ['/memory', 'SC-92'], ['/status', 'SC-97'], ['/usage', 'SC-96'], ['/export', 'SC-87'], ['/resume', 'SC-104'], ['/model', 'SC-23'], ['/context', 'SC-88'], ['/rewind', 'SC-22']]
+      .flatMap(([text, id]) => [...SEND(text), SCREEN(id), NOT_SENT, ['press', 'Escape'], ['adv', 200]]),
+    ...SEND('/diff'), ['assert', 'Changes opened', () => !!document.querySelector('[data-screen="SC-62"]') || location.hash], NOT_SENT]),
+  C('PC-15', A, 'US-226: /config shows each settings file read only: names and plain values, "Set, not shown" for one that can hold a secret, and never its text (TP, TN); a file that cannot be read says so; no files says so', ['US-226'], ['SC-107'], 'N', [
+    chat(IDLE), ...SEND('/config'), SCREEN('SC-107'), MODAL('titled /config, read only', '/config[\\s\\S]*Read only'), ['see', 'User settings'], ['see', 'Project settings'], ['see', 'effortLevel'],
+    ['assert', 'env and apiKeyHelper are named and not shown', () => { const rows = Array.from(document.querySelectorAll('[data-screen="SC-107"] .chat14-row')).map((r) => r.innerText.replace(/\s+/g, ' ')); return (rows.includes('env Set, not shown') && rows.includes('apiKeyHelper Set, not shown') && rows.includes('model sonnet')) || rows.join(' | '); }],
+    ['press', 'Escape'], ['do', 'one file cannot be read', (Fam) => { Fam.store.update('ui.agentConfig.c-studio', (c) => Object.assign({}, c, { settingsFiles: [{ scope: 'project' }] })); }],
+    ...SEND('/settings'), MODAL('it says the file cannot be read', 'This file cannot be read'), ['press', 'Escape'],
+    ['do', 'there are no files', (Fam) => { Fam.store.update('ui.agentConfig.c-studio', (c) => Object.assign({}, c, { settingsFiles: [] })); }], ...SEND('/config'), MODAL('it says there are none', 'No settings files yet')]),
+  C('PC-16', A, 'US-226: /autocompact shows the window and saves a tapped size through "Saving..." to "Saved" (TP); a failed write says "Could not save." and keeps the old one, and offline the sizes are off with the reason (TN)', ['US-226'], ['SC-107'], 'N', [
+    chat(IDLE), ...SEND('/autocompact'), SCREEN('SC-107'), ['see', '310k of 1M tokens'],
+    ['assert', 'Auto is the current one', () => document.querySelector('.sc107-size[aria-pressed="true"]').textContent === 'Auto' || 'other'],
+    ['tap', '=200k'], ['see', 'Saving...'], ['adv', 700], ['see', 'Saved'],
+    ['assert', '200k is marked, alone, and stored', (Fam) => { const on = Array.from(document.querySelectorAll('.sc107-size[aria-pressed="true"]')).map((b) => b.textContent).join(); return (on === '200k' && Fam.store.get('ui.agentConfig.c-studio').autoCompactWindow === 200000) || on; }],
+    ['do', 'the next write fails', (Fam) => { Fam.store.set('ui.forceState', 'error'); }], ['tap', '=1M'], ['adv', 700], ['see', 'Could not save.'],
+    ['assert', 'still 200k', () => document.querySelector('.sc107-size[aria-pressed="true"]').textContent === '200k' || 'changed'],
+    ['do', 'the computer is not connected', (Fam) => { Fam.store.set('ui.forceState', 'auto'); Fam.store.patchById('computers', 'c-studio', { status: 'unreachable' }); }], ['adv', 100], ['see', 'Needs a connection to Studio desktop.'],
+    ['assert', 'every size is off', () => Array.from(document.querySelectorAll('.sc107-size')).every((b) => b.disabled) || 'on'], NOT_SENT]),
+  C('PC-17', A, 'US-226: a command that only the terminal has says why, then opens it on "Open Terminal" (TP); /copy says where the copy buttons are; nothing offers a sign-in', ['US-226', 'US-041'], ['SC-107', 'SC-16'], 'N', [
+    chat(IDLE), ...SEND('/copy'), MODAL('the copy buttons', 'copy button under a reply'), ['press', 'Escape'],
+    ...SEND('/login'), MODAL('why', 'happen in the CLI itself'), ['notsee', 'Sign in'], ['notsee', 'Log in'], ['press', 'Escape'],
+    ...SEND('/theme'), MODAL('why', 'how the terminal looks'), NOT_SENT, ['tap', '=Open Terminal'], ['adv', 300],
+    ['assert', 'the terminal is open and the dialog is gone', (Fam, a, X) => (/\/terminal/.test(location.hash) && !document.querySelector('[data-screen="SC-107"]')) || location.hash]]),
+  C('PC-18', A, 'US-226: what is sent as before: an argument, a command the table does not know, a skill or project command, text around it, a file attached (TN); a new chat that has not started says so', ['US-226', 'US-027'], ['SC-15', 'SC-107'], 'N', [
+    chat(IDLE),
+    ['assert', 'the table', (Fam) => {
+      const { bare, kindOf } = Fam.lib.chat.commands; const yes = ['/config', ' /mcp \n', '/add-dir', '/undo', '/theme']; const no = ['/config x', '/autocompact 200k', '/nope', 'config', '/', '//mcp', '/MCP', '/mcp /hooks', 'see /mcp', '', '/release-notes', '/lint-fix', '/compact', '/clear', '/constructor', '/__proto__'];
+      const bad = yes.filter((t) => !bare(t)).concat(no.filter((t) => bare(t)));
+      return (bad.length === 0 && kindOf('/release-notes') === '' && kindOf('/theme') === 'terminal' && kindOf('hooks') === 'here') || bad.join(' | ');
+    }],
+    ...SEND('/autocompact 200k'), ['adv', 900], ['assert', 'it was sent as typed', (Fam) => Fam.store.get('transcripts.s05').some((e) => e.type === 'user' && e.text === '/autocompact 200k') || 'not sent'],
+    ['do', 'the turn ends; a file is attached', (Fam) => { Fam.lib.chat.turns.interrupt('s05'); Fam.store.set('ui.context.s05', [{ id: 'f1', path: 'src/app.ts' }]); }], ['adv', 300], ...SEND('/config'), ['adv', 900],
+    ['assert', 'with the file it is a message', (Fam) => Fam.store.get('transcripts.s05').some((e) => e.type === 'user' && /^\/config\n@src\/app\.ts/.test(e.text)) || 'not sent'],
+    ['do', 'the turn ends; the session starts again', (Fam) => { Fam.lib.chat.turns.interrupt('s05'); Fam.store.patchById('sessions', 's05', { starting: true }); }], ['adv', 300],
+    ['do', 'open /export while it starts', (Fam) => { Fam.lib.chat.commands.open('export', 's05', (screen, params) => Fam.ui.open(screen, params)); }], MODAL('it says the chat has not started', 'has not started yet')]),
+  C('PC-19', A, 'US-226: the "/" list marks what opens here and what belongs to the terminal; a tap on one opens it over the menu, and Back returns to the menu', ['US-226', 'US-032'], ['SC-22', 'SC-107'], 'N', [
+    chat(IDLE), ['tap', 'Commands'], ['type', 'field:Search commands', '/'],
+    ['assert', 'the marks', (Fam, a, X) => { const row = (n) => Array.from(X.modalRoot().querySelectorAll('button')).find((b) => X.norm(b.innerText).startsWith(n + ' ')); const of = (n) => X.norm(row(n).innerText); return (/Opens here$/.test(of('/config')) && /Terminal$/.test(of('/theme')) && /Terminal$/.test(of('/cd')) && /Skill$/.test(of('/release-notes')) && /Built-in$/.test(of('/compact'))) || [of('/config'), of('/theme'), of('/cd')].join(' | '); }],
+    ['type', 'field:Search commands', '/config'], ['tap', '/^\\/config/'], MODAL('the view opened', 'Read only'), ['tap', 'Back to commands'], V('field:Search commands'), NOT_SENT]),
+
+  // ---------------------------------------------------------------- rewind (US-160, US-139)
+  C('PC-20', A, 'US-139, DEC-191: the Rewind list holds every message: 120 come 50 at a time, a search looks through all of them, and picking the oldest asks about it', ['US-139', 'US-160'], ['SC-22'], 'N', [
+    chat(IDLE), PUT('s05', Array.from({ length: 120 }, (_, i) => YOU('prompt number ' + (i + 1)))), ...SEND('/rewind'),
+    ['assert', '50 messages, newest first, and the button for more', (Fam, a, X) => { const rows = Array.from(X.modalRoot().querySelectorAll('button')).map((b) => X.norm(b.innerText)).filter((t) => /^prompt number/.test(t)); return (rows.length === 50 && rows[0].startsWith('prompt number 120') && X.sees('Show 50 more') && X.sees('70 older')) || rows.length; }],
+    ['tap', 'Show 50 more'],
+    ['assert', '100, and the first new one has the focus', (Fam, a, X) => { const rows = Array.from(X.modalRoot().querySelectorAll('button')).filter((b) => /^prompt number/.test(X.norm(b.innerText))); return (rows.length === 100 && document.activeElement === rows[50]) || rows.length + ' ' + X.norm(document.activeElement.innerText); }],
+    ['tap', 'Show 20 more'], ['notsee', '/Show \\d+ more/'],
+    ['tap', 'Back to commands'], ['type', 'field:Search commands', 'rewind'], ['tap', '/^Rewind/'], ['see', 'Show 50 more'], ['type', 'field:Search commands', 'number 100'], ['tap', 'prompt number 100'],
+    MODAL('the question names it and what goes with it', 'prompt number 100[\\s\\S]*20 later messages of yours')]),
+  C('PC-21', A, 'US-160: the rewind question asks what to restore, "Conversation only" first; with no file changed the two code choices are off with the reason (TN)', ['US-160', 'US-139'], ['SC-15'], 'N', [
+    chat(IDLE), PUT('s05', [YOU('first'), AI('one'), YOU('second'), AI('two')]), ['do', 'ask about the first message', (Fam) => { Fam.lib.chat.messageMenu.rewind({ sessionId: 's05', entry: Fam.store.get('transcripts.s05')[0], prefill: (t) => { window.__pre = t; } }); }],
+    ['focus', 'Cancel'], ['see', 'What to restore'], ['see', 'No file was changed from this message on.'], ['see', 'one later message of yours among them'],
+    ['assert', 'one choice is on, and chosen', (Fam, a, X) => { const r = Array.from(X.modalRoot().querySelectorAll('input[type=radio]')); return (r.map((x) => [x.checked, x.disabled].join('')).join() === 'truefalse,falsetrue,falsetrue') || r.length; }],
+    ['tap', '=Rewind'], ['see', 'Rewinding...'], ['adv', 700], ['notsee', 'What to restore'],
+    ['assert', 'both turns are rewound and the message is back', (Fam) => { const l = Fam.store.get('transcripts.s05'); return (l.slice(0, 4).every((e) => e.rewound) && window.__pre === 'first') || JSON.stringify(l.slice(0, 4)); }]]),
+  C('PC-22', A, 'US-160: with a changed file "Code and conversation" restores both, "Code only" leaves the conversation and the box alone; the note says what is not undone (TP)', ['US-160'], ['SC-15'], 'P', [
+    chat(IDLE),
+    ['do', 'a turn that edited a file', (Fam) => { Fam.store.set('transcripts.s05', [{ id: 'u1', type: 'user', ts: 1, text: 'change it' }, { id: 't1', type: 'tool', ts: 2, tool: 'Edit', input: { path: 'src/app.ts', oldText: 'a', newText: 'b' }, status: 'ok' }]); window.__ask = () => { window.__pre = null; Fam.lib.chat.messageMenu.rewind({ sessionId: 's05', entry: Fam.store.get('transcripts.s05')[0], prefill: (t) => { window.__pre = t; } }); }; window.__ask(); }],
+    ['see', 'Changes made by shell commands are not undone'], CHOOSE('code'), ['tap', '=Rewind'], ['adv', 700], ['see', 'The files are as they were before "change it". The conversation is unchanged.'],
+    ['assert', 'nothing rewound, nothing in the box', (Fam) => (!Fam.store.get('transcripts.s05').some((e) => e.rewound) && window.__pre === null) || 'changed'],
+    ['do', 'ask again', () => window.__ask()], CHOOSE('both'), ['tap', '=Rewind'], ['adv', 700], ['see', 'The files are as they were before it.'],
+    ['assert', 'rewound, and the message is back', (Fam) => (Fam.store.get('transcripts.s05')[0].rewound === true && window.__pre === 'change it') || 'not rewound']]),
+  C('PC-23', A, 'US-160: no rewind while a turn runs, a card waits, the computer is away or the start fails: the reason and "Open Terminal", nothing changed (TN); the message menu says "Stop the turn first"', ['US-160'], ['SC-15'], 'N', [
+    chat(BUSY), ['tap', 'Message actions'],
+    ['assert', 'Rewind and Edit are off with the reason, Fork and Copy on', (Fam, a, X) => { const m = X.modalRoot() || document.querySelector('[role=menu]'); const b = (n) => Array.from(m.querySelectorAll('[role=menuitem],button')).find((e) => X.norm(e.innerText).startsWith(n)); const off = (n) => b(n).disabled || b(n).getAttribute('aria-disabled') === 'true'; return (off('Rewind') && off('Edit') && !off('Fork') && !off('Copy') && /Stop the turn first/.test(m.innerText + m.innerHTML)) || m.innerText; }], ['press', 'Escape'],
+    ['do', 'ask from /rewind instead', (Fam) => { window.__n = JSON.stringify(Fam.store.get('transcripts.s01').map((e) => e.rewound)); window.__ask = (sid) => Fam.lib.chat.messageMenu.rewind({ sessionId: sid, entry: Fam.store.get('transcripts.' + sid).find((e) => e.type === 'user'), prefill() {} }); window.__ask('s01'); }],
+    MODAL('busy', 'Stop the turn first\\. A rewind needs an idle session'), ['notsee', 'What to restore'], ['tap', '=Close'],
+    ['do', 'a card waits', () => window.__ask('s02')], MODAL('waiting', 'waits for your answer'), ['tap', '=Close'],
+    ['do', 'the computer is away', (Fam) => { Fam.store.set('ui.forceState', 'offline'); window.__ask('s05'); }], MODAL('offline', 'Needs a connection to Studio desktop'), ['tap', '=Close'],
+    ['do', 'the start fails', (Fam) => { Fam.store.set('ui.forceState', 'error'); window.__ask('s05'); }], ['tap', '=Rewind'], ['adv', 700], MODAL('failed', 'could not be started\\. Nothing was changed'), V('Open Terminal'), ['tap', '=Close'],
+    ['assert', 'no transcript changed', (Fam) => (JSON.stringify(Fam.store.get('transcripts.s01').map((e) => e.rewound)) === window.__n && !Fam.store.get('transcripts.s05').some((e) => e.rewound)) || 'changed']]),
+
+  // ---------------------------------------------------------------- waiting calls, trust, blank replies (DEC-193)
+  C('PC-24', A, 'DEC-193: the call of an open card is a row "Waiting for permission" with the needs-you mark, open and not running; allowed, it reads as done (TP); a running call of a working session never says so (TN)', ['US-022', 'US-206'], ['SC-15'], 'N', [
+    chat(BUSY), ['notsee', 'Waiting for permission'], chat(WAITS), ['script', 'IS-29'], ['see', 'Waiting to run 1 call'], ['see', 'Waiting for permission'],
+    ['assert', 'the row, its name and its mark', (Fam) => {
+      const row = document.querySelector('.fam-tx-tool[data-status="waiting"]'); if (!row) return 'no row';
+      const dot = getComputedStyle(row.querySelector('.fam-tx-dot')).backgroundColor; const probe = document.createElement('i'); probe.style.color = 'var(--fam-status-input)'; row.append(probe); const want = getComputedStyle(probe).color; probe.remove();
+      return (dot === want && /Waiting for permission$/.test(row.querySelector('button').getAttribute('aria-label')) && !document.querySelector('[data-screen="SC-15"] .fam-tx-tool[data-status="running"]')) || [dot, want, row.querySelector('button').getAttribute('aria-label')].join(' ');
+    }],
+    ['do', 'the card is allowed', (Fam) => { Fam.biometric.mode = 'success'; Fam.lib.chat.cards.allow('k-perm-1'); }], ['adv', 3000], ['notsee', 'Waiting for permission'],
+    ['assert', 'the call is done', (Fam) => Fam.store.get('transcripts.s02').find((e) => e.id === 'is29-call').status === 'ok' || 'not ok']]),
+  C('PC-25', A, 'DEC-193: two calls, one done and one waiting: the header sums up the done one and says "1 waiting"; a question reads "Waiting for your answer"; Focus view keeps the group closed (TP, TN)', ['US-022', 'US-217'], ['SC-15'], 'P', [
+    chat(WAITS), ['do', 'a read and an open question', (Fam) => { Fam.store.set('transcripts.s02', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 'a', type: 'tool', ts: 2, tool: 'Read', input: { path: 'src/app.ts' }, output: '3 lines', status: 'ok' }, { id: 'b', type: 'tool', ts: 3, tool: 'AskUserQuestion', input: { question: 'Which?' }, status: 'running' }]); }],
+    ['see', 'Read a file'], ['see', '1 waiting'], ['see', 'Waiting for your answer'], ['do', 'Focus view on', (Fam) => Fam.store.set('ui.focusView', true)], ['notsee', 'Waiting for your answer'], ['see', '1 waiting']]),
+  C('PC-26', A, 'DEC-193: a side question in a folder that is not trusted yet asks nothing: the reason, the question kept in the box, "Open Terminal" to the computer\'s own question; once trusted it can be asked (TP); another folder is not affected (TN)', ['US-151'], ['SC-99', 'SC-13'], 'N', [
+    chat('Refactor parser'), ['type', 'field:Message', '/btw which file?'], ['tap', '=Send'], ['see', 'Side questions need a trusted folder.'], ['adv', 2000],
+    ['assert', 'nothing was asked, the question is in the box, Ask is off', (Fam) => { const i = document.querySelector('.sc99__input'); return ((Fam.store.get('ui.btw.s07') || []).length === 0 && i.value === 'which file?' && i.disabled && document.querySelector('[data-screen="SC-99"] [aria-label="Ask"]').disabled) || 'asked'; }],
+    ['assert', 'a direct ask is refused too', (Fam) => { const r = Fam.lib.chat.sideQuestion.ask('s07', 'x'); return (r.ok === false && r.reason === 'untrusted' && !(Fam.store.get('ui.btw.s07') || []).length) || JSON.stringify(r); }],
+    ['tap', 'Open Terminal'], ['see', 'Trust this folder'], ['tap', 'Open Terminal'], ['do', 'the computer reports the answer', (Fam) => { Fam.bus.emit('chat:terminal:dialog-answered', { kind: 'trust', accepted: true }); }], ['adv', 300],
+    ['assert', 'the dialog is back with the question', () => { const i = document.querySelector('.sc99__input'); return (!!i && i.value === 'which file?' && !i.disabled) || 'no dialog'; }], ['tap', '=Ask'], ['adv', 2000], ['see', 'Not saved in it.'],
+    ['press', 'Escape'], ['assert', 'a folder that needs no question is open to ask', (Fam) => Fam.lib.chat.sideQuestion.availability('s05').ok || 'refused']]),
+  C('PC-27', A, 'DEC-193: a reply or a message with nothing to show draws nothing (the corpus case a-blank-reply-text-draws-nothing) (TP); a reply being written, a message with a picture and a reply after a blank one are drawn (TN)', ['US-188'], ['SC-15'], 'P', [
+    chat(IDLE), PUT('s05', [YOU('go'), AI(''), AI(' \n\t'), YOU('  '), AI('Done.'), AI('')]),
+    ['assert', 'two items, and the response row is on the last one that is drawn', () => { const items = Array.from(document.querySelectorAll('[data-screen="SC-15"] .fam-tx-item')); return (items.length === 2 && !!items[1].querySelector('.fam-tx-resp')) || items.map((i) => i.dataset.type).join(); }],
+    ['do', 'a reply being written, and a message that is only a picture', (Fam) => { Fam.store.append('transcripts.s05', { id: 'w', type: 'assistant', ts: 1, text: '', streaming: true }); Fam.store.append('transcripts.s05', { id: 'p', type: 'user', ts: 1, text: '', attachments: [{ name: 'a.png' }] }); }],
+    ['assert', 'both are drawn', () => document.querySelectorAll('[data-screen="SC-15"] .fam-tx-item').length === 4 || document.querySelectorAll('[data-screen="SC-15"] .fam-tx-item').length]]),
+];

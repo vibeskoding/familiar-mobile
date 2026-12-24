@@ -135,10 +135,12 @@
   function diffTag(sessionId, opens) {
     const diff = editCounts(sessionId);
     if (!diff) return null;
+    const [added, removed] = diff.text.split(' ');
+    const figures = () => h('span', null, h('span', { class: 'chat05-pill__added' }, added), removed ? [' ', h('span', { class: 'chat05-pill__removed' }, removed)] : null);
     const title = Fam.format.count(diff.counts.files.length, 'file') + ' edited: ' + diff.counts.added + ' added, ' + diff.counts.removed + ' removed';
     const body = opens
-      ? h('button', { type: 'button', class: 'chat05-pill', dataset: { view: 'diff' }, aria: { label: diff.label }, on: { click: () => Fam.router.setSupport('SC-62', { sessionId }) } }, diff.text)
-      : [h('span', { class: 'chat05-pill', 'aria-hidden': 'true' }, diff.text), h('span', { class: 'fam-sr-only' }, title)];
+      ? h('button', { type: 'button', class: 'chat05-pill', dataset: { view: 'diff' }, aria: { label: diff.label }, on: { click: () => Fam.router.setSupport('SC-62', { sessionId }) } }, figures())
+      : [h('span', { class: 'chat05-pill', 'aria-hidden': 'true' }, figures()), h('span', { class: 'fam-sr-only' }, title)];
     return h('li', { class: 'chat05-tag chat05-tag--diff', title }, body);
   }
 

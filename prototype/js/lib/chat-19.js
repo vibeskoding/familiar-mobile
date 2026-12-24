@@ -4,9 +4,10 @@
  * position: sticky strip of zero layout height inside the ONE chat scroller (SPEC 0.6: sticky; it stacks under the floating header, SPEC 0 "Sticky versus floating"), so scrolling and
  * scroll anchoring are unchanged.
  *
- *   stickyTurn.mount(ctx, {sessionId, scroller, list, inset, behavior}) -> {refresh(), current(), expanded(), expand(bool), destroy()}
- *     scroller  the chat scroller (ctx.body); list the transcript <ol> (view.el); inset() the height of the sticky chrome above
- *     the strip inside the scroller (the floating header stack: DEC-151), 0 when none; behavior() 'smooth' | 'auto' for the jump.
+ *   stickyTurn.mount(ctx, {sessionId, scroller, list, inset, jumpInset, onPinned, behavior}) -> {refresh(), current(), expanded(), expand(bool), destroy()}
+ *     scroller  the chat scroller (ctx.body); list the transcript <ol> (view.el); inset() the height of the opaque chrome above
+ *     the strip inside the scroller (the floating header stack without its fade: DEC-151, DEC-190), 0 when none; jumpInset() where a jump
+ *     puts the message (the header with its fade); onPinned(bool) whenever the strip shows or goes; behavior() 'smooth' | 'auto' for the jump.
  *   stickyTurn.pick(count, topAt, line) -> index   pure: the last prompt whose top (topAt(i), ascending) is above `line`, -1 when none.
  *
  * Rule: the strip shows the LAST user message whose top has scrolled above the top edge (nothing while no prompt has), pushed up and out
@@ -45,11 +46,12 @@
   const entryOf = (sessionId, key) => (Fam.store.get('transcripts.' + sessionId) || []).find((e) => e.id === key) || null;
 
   function build() {
-    const text = h('button', { type: 'button', class: 'chat19__text' });
+    const words = h('span', { class: 'chat19__words' });
+    const text = h('button', { type: 'button', class: 'chat19__text' }, words);
     const chevron = h('button', { type: 'button', class: 'chat19__chev', aria: { expanded: 'false', label: EXPAND_LABEL }, title: EXPAND_LABEL }, Fam.icon('chevron-down', { size: 16 }));
     const bar = h('div', { class: 'chat19__bar' }, text, chevron);
     const root = h('div', { class: 'chat19', role: 'region', aria: { label: REGION_LABEL }, hidden: true }, bar);
-    return { root, bar, text, chevron };
+    return { root, bar, text, words, chevron };
   }
 
   function mount(ctx, o) {
@@ -58,11 +60,19 @@
     let shownText = null;
     let open = false;
 
-    // The inset is in CSS px; rectangles are scaled with the device frame.
+    // The insets are in CSS px; rectangles are scaled with the device frame.
     const inset = () => (o.inset ? o.inset() : 0);
+    const deviceScale = () => (Fam.device && Fam.device.scale ? Fam.device.scale() : 1);
+    let pinned = null;
+    function reportPinned() {
+      const now = !parts.root.hidden && parts.root.dataset.pushed !== 'true';
+      if (now === pinned) return;
+      pinned = now;
+      if (o.onPinned) o.onPinned(now);
+    }
     // position: sticky measures from the content box of the scroller, so the scroller's own padding is taken off.
     const stickyTop = () => inset() - (parseFloat(getComputedStyle(o.scroller).paddingTop) || 0);
-    const insetScaled = () => inset() * (Fam.device && Fam.device.scale ? Fam.device.scale() : 1);
+    const insetScaled = () => inset() * deviceScale();
     const users = () => Array.from(o.list.querySelectorAll(USER_ITEMS)).filter((li) => li.dataset.rewound !== 'true');
 
     function setExpanded(value) {
@@ -90,7 +100,7 @@
       parts.root.hidden = false;
       if (text !== shownText) {
         shownText = text;
-        parts.text.textContent = text;
+        parts.words.textContent = text;
         parts.text.setAttribute('aria-label', JUMP_PREFIX + Fam.text.truncate(text.replace(/\s+/g, ' '), 80));
       }
     }
@@ -102,18 +112,19 @@
       const line = o.scroller.getBoundingClientRect().top + insetScaled();
       const found = list.length ? pick(list.length, (i) => list[i].getBoundingClientRect().top, line) : -1;
       show(found < 0 ? null : list[found].dataset.key);
-      if (found < 0) { offsetCodeHeaders(0); return; }
+      if (found < 0) { offsetCodeHeaders(0); reportPinned(); return; }
       const next = list[found + 1];
       const height = parts.bar.offsetHeight;
       const push = next ? Math.min(0, next.getBoundingClientRect().top - (line + height)) : 0;
       parts.bar.style.transform = push ? 'translateY(' + push + 'px)' : '';
       parts.root.dataset.pushed = String(push <= -height + EDGE_EPSILON_PX);
       offsetCodeHeaders(Math.max(0, height + push));
+      reportPinned();
     }
 
-    // A code block's header stays in view under the strip, not behind it (system-09).
+    // A code block's header stays in view against the strip, or against the bar's solid edge while none shows (system-09).
     function offsetCodeHeaders(covered) {
-      o.scroller.style.setProperty('--fam-cb-top', covered > 0 ? 'calc(var(--chat19-offset, 0px) + ' + covered + 'px)' : '0px');
+      o.scroller.style.setProperty('--fam-cb-top', 'calc(var(--chat19-offset, 0px) + ' + covered + 'px)');
       o.scroller.style.setProperty('--chat19-offset', stickyTop() + 'px');
     }
 
@@ -121,7 +132,7 @@
       if (key === null) return;
       const li = o.list.querySelector(':scope > .fam-tx-item[data-key="' + CSS.escape(key) + '"]');
       if (!li) return;
-      const line = o.scroller.getBoundingClientRect().top + insetScaled();
+      const line = o.scroller.getBoundingClientRect().top + (o.jumpInset ? o.jumpInset() : inset()) * deviceScale();
       setExpanded(false);
       o.scroller.scrollBy({ top: li.getBoundingClientRect().top - line, behavior: o.behavior ? o.behavior() : 'auto' });
       const entries = (Fam.store.get('transcripts.' + o.sessionId) || []).filter((e) => e.type === 'user' && !isShellRecord(e));

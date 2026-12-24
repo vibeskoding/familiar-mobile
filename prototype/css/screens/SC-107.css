@@ -1,0 +1,12 @@
+/* SC-107 Command view. Every selector starts with [data-screen="SC-107"]. Tokens only. */
+[data-screen="SC-107"] .sc107 { display: flex; flex-direction: column; align-items: stretch; gap: var(--fam-space-2); padding-block: var(--fam-space-2); }
+[data-screen="SC-107"] .sc107-note, [data-screen="SC-107"] .sc107-status { margin: 0; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
+[data-screen="SC-107"] .sc107-status:empty { display: none; }
+[data-screen="SC-107"] .sc107-status[data-state="failed"] { color: var(--fam-danger); }
+/* A button with no fill starts at the text column: its padding hangs out. */
+[data-screen="SC-107"] .sc107-action { align-self: flex-start; margin-inline-start: calc(-1 * var(--fam-pad)); }
+[data-screen="SC-107"] .sc107-sizes { display: flex; flex-wrap: wrap; gap: var(--fam-space-2); }
+[data-screen="SC-107"] .sc107-size { min-width: var(--fam-touch); min-height: var(--fam-touch); padding: 0 var(--fam-space-3); border: 1px solid var(--fam-border); border-radius: var(--fam-radius-sm); background: transparent; color: var(--fam-fg); font: inherit; font-size: var(--fam-text-md); cursor: pointer; }
+[data-screen="SC-107"] .sc107-size[aria-pressed="true"] { border-color: var(--fam-accent); background: var(--fam-tint-accent); font-weight: 600; }
+[data-screen="SC-107"] .sc107-size:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 1px; }
+[data-screen="SC-107"] .sc107-size:disabled { opacity: 0.5; cursor: default; }

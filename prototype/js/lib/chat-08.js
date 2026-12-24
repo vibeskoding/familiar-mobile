@@ -16,7 +16,7 @@
  *                                                         "Needs you: <summary>" + Review, shown while a pending card
  *                                                         is off screen in `scroller`. Uses Fam.lib.chat.cards
  *                                                         (pending, summary, focusCard, openDetail).
- *   overlays.floatInsets(ctx, {scroller, top, dock, pinned, toTail, onChange}) -> {top(), bottom(), refresh()}
+ *   overlays.floatInsets(ctx, {scroller, top, dock, pinned, toTail, onChange}) -> {top(), topEdge() (without the fade), bottom(), refresh()}
  *                                                         Floating bars (owner requirement 2026-12-22, DEC-151): sets the scroller's
  *                                                         padding and scroll-padding to the part of `top` and `dock` that lies over it,
  *                                                         in the frame of any resize (ResizeObserver), and re-sticks the tail while `pinned()`.
@@ -196,7 +196,7 @@
 
   function floatInsets(ctx, o) {
     const { scroller, top, dock } = o;
-    const state = { top: 0, bottom: 0 };
+    const state = { top: 0, bottom: 0, fade: 0 };
     const cssPx = (value) => Math.max(0, Math.ceil(value / deviceScale() - FLOAT_EPSILON_PX));
 
     function measure() {
@@ -204,7 +204,7 @@
       if (!view.height) return null; // a hidden screen keeps its last values; it measures again when shown
       const bar = top.getBoundingClientRect();
       const tray = dock.getBoundingClientRect();
-      return { top: bar.height ? cssPx(bar.bottom - view.top) : 0, bottom: tray.height ? cssPx(view.bottom - tray.top) : 0 };
+      return { top: bar.height ? cssPx(bar.bottom - view.top) : 0, bottom: tray.height ? cssPx(view.bottom - tray.top) : 0, fade: bar.height ? parseFloat(getComputedStyle(top).paddingBottom) || 0 : 0 };
     }
 
     // `settle` is a silent measurement (a screen that was just shown: the caller then places the view itself), so it never moves the scroll.
@@ -229,6 +229,7 @@
     return {
       refresh: () => apply(true),
       top: () => state.top,
+      topEdge: () => Math.max(0, state.top - state.fade),
       bottom: () => state.bottom,
     };
   }

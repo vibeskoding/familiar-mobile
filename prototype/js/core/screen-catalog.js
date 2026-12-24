@@ -109,13 +109,14 @@
     ['SC-104', 'Chat history', 'sheet', 'chat', null],
     ['SC-105', 'Prompt cache lifetime', 'sheet', 'chat', null],
     ['SC-106', 'Manage directory', 'sheet', 'sessions', null],
+    ['SC-107', 'Command', 'sheet', 'chat', null],
   ];
   Fam.catalog = Object.freeze(ROWS.map((r) => Object.freeze({
     id: r[0], title: r[1], kind: r[2], module: r[3], route: r[4],
   })));
   Fam.catalogById = Object.freeze(Object.fromEntries(Fam.catalog.map((c) => [c.id, c])));
   Fam.SCREEN_ID_FIRST = 1;
-  Fam.SCREEN_ID_LAST = 106;
+  Fam.SCREEN_ID_LAST = 107;
   Fam.LIB_MODULES = Object.freeze(['sessions', 'chat', 'files', 'system']);
   Fam.LIB_SLOTS = 20;
   Fam.screenIds = function screenIds() {
