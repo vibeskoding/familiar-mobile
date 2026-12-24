@@ -22,11 +22,11 @@ private val GROUP_RUNNER = """
     }
     in_group "${'$'}script" 3<&-
     job=$!
-    end_job="kill -TERM -${'$'}job"
-    in_group "cat <&3 >/dev/null; ${'$'}end_job" >/dev/null 2>&1
-    input=$!
-    in_group "sleep ${'$'}seconds; ${'$'}end_job" >/dev/null 2>&1 3<&-
+    in_group "sleep ${'$'}seconds; kill -TERM -${'$'}job" >/dev/null 2>&1 3<&-
     clock=$!
+    in_group "cat <&3 >/dev/null; kill -TERM -${'$'}job -${'$'}clock" >/dev/null 2>&1
+    input=$!
+    trap '' PIPE
     wait "${'$'}job"; code=$?
     kill -TERM "-${'$'}job" "-${'$'}input" "-${'$'}clock" 2>/dev/null
     exit "${'$'}code"
@@ -37,6 +37,11 @@ private val GROUP_RUNNER = """
  * of its own, which is ended after [timeout] or as soon as standard input closes, that is when the phone closes the
  * channel or the connection drops. The two watchers are groups too and end with the script. [runId] marks every process
  * in its environment as `FAMILIAR_RUN`.
+ *
+ * The clock names a group by number, so it must never outlive the script: a day later the number may belong to
+ * another program. Two things see to that. The shell ignores `PIPE` while it waits, or its own "Terminated" on a
+ * connection that is gone would end it before it cleans up. And the watcher of the input ends the clock together with
+ * the script, so nothing stays even when that shell is killed, because sshd then closes the input.
  *
  * `setsid` makes the group on Linux; where it is missing (macOS) the job control of the shell does. The whole
  * wrapper is one brace group, so the shell has read all of it before the first command starts.
