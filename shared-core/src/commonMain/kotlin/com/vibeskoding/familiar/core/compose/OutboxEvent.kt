@@ -14,7 +14,7 @@ public sealed interface OutboxEvent {
     /** The person sends a waiting message now, or an unsent one again. */
     public data class SendNow(val id: String) : OutboxEvent
 
-    /** The person changed the text of a waiting message. A text that would run as a command changes nothing. */
+    /** The person changed the text of a waiting message. A text with a [PromptBar] changes nothing. */
     public data class Edit(val id: String, val text: String) : OutboxEvent
 
     /** The person took a message out that is not on its way. */

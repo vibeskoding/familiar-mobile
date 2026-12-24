@@ -23,6 +23,24 @@ private val shellMarks = setOf('!', '\uFF01')
  */
 public fun readsAsShellCommand(text: String): Boolean = text.firstOrNull { !it.isInvisible() } in shellMarks
 
+private val sideQuestion = Regex("""/btw(?![\w-])""", RegexOption.IGNORE_CASE)
+
+/**
+ * True for a side question (US-151). Typed into the session it would be a message of the conversation with every tool
+ * allowed, so it is never sent there. As with the mark of a command, invisible characters hide nothing. O(length).
+ */
+public fun isSideQuestion(text: String): Boolean = sideQuestion.matchesAt(text.dropWhile { it.isInvisible() }, 0)
+
+/** Why a text is never typed into a session as a message. */
+public enum class PromptBar { ShellCommand, SideQuestion }
+
+/** What keeps [text] from being sent as a message, or null. O(length). */
+public fun barOf(text: String): PromptBar? = when {
+    readsAsShellCommand(text) -> PromptBar.ShellCommand
+    isSideQuestion(text) -> PromptBar.SideQuestion
+    else -> null
+}
+
 private fun Char.isInvisible(): Boolean =
     isWhitespace() || category == CharCategory.FORMAT || category == CharCategory.CONTROL
 

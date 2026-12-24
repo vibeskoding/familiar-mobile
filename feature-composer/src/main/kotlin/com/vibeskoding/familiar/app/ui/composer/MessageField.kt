@@ -101,7 +101,9 @@ private fun keyboardFor(kind: BoxKind): KeyboardOptions = when (kind) {
 @Composable
 private fun fieldMaxHeight(): Dp {
     val window = LocalWindowInfo.current.containerSize.height
-    return with(LocalDensity.current) { (window * FIELD_SHARE).toDp() }
+    // Room for the buttons and for one line above and one below the field, which a low window has to keep free.
+    val rest = ControlTokens.composerFooter.toComposeDp() * 2
+    return with(LocalDensity.current) { minOf((window * FIELD_SHARE).toDp(), (window * DOCK_SHARE).toDp() - rest) }
         .coerceAtLeast(ControlTokens.composerMinHeight.toComposeDp())
 }
 
@@ -135,3 +137,6 @@ private fun PrivateTextInput(content: @Composable () -> Unit) {
 
 /** The box grows to this share of the window (DEC-91). */
 private const val FIELD_SHARE = 0.4f
+
+/** The most of the window that everything below the conversation may take (DEC-158). */
+private const val DOCK_SHARE = 0.6f

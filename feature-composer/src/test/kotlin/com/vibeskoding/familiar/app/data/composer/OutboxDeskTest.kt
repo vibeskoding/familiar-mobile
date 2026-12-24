@@ -10,10 +10,15 @@ import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.compose.PromptDelivery
 import com.vibeskoding.familiar.core.compose.PromptLimits
 import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.report.ProblemCode
+import com.vibeskoding.familiar.core.report.ProblemReason
+import com.vibeskoding.familiar.core.report.ProblemState
+import com.vibeskoding.familiar.core.report.ReportAction
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.composer.SendProblem
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
@@ -167,6 +172,37 @@ class OutboxDeskTest {
             assertEquals(if (error in again) 2 else 1, app.typed.size, "$error")
             app.stop()
         }
+    }
+
+    @Test
+    fun whatGoesWrongIsRecordedInCodesAndWaitingIsNot() = runTest {
+        val expected = mapOf<TypeError, Triple<ProblemCode, ProblemState?, ProblemReason?>?>(
+            TypeError.TurnRuns to null,
+            TypeError.NotAtPrompt to null,
+            TypeError.HeldElsewhere to null,
+            TypeError.TypedElsewhere("their draft") to Triple(ProblemCode.SendFailed, null, ProblemReason.Refused),
+            TypeError.UnknownScreen to Triple(ProblemCode.SendFailed, null, ProblemReason.Refused),
+            TypeError.Uncertain to Triple(ProblemCode.SendUnconfirmed, null, ProblemReason.Timeout),
+            TypeError.Host(HostError.NotConnected) to Triple(ProblemCode.SendFailed, null, ProblemReason.Offline),
+            TypeError.Host(HostError.Failed("a path")) to Triple(ProblemCode.SendFailed, null, null),
+        )
+        for ((error, problem) in expected) {
+            val app = App(this)
+            app.services.terminal.onSubmit = { _, _ -> Outcome.Failure(error) }
+            app.sendSettled("hello")
+            assertEquals(listOfNotNull(problem), app.services.problems.problems, "$error")
+            assertEquals(listOf(ReportAction.Send), app.services.problems.actions)
+            app.stop()
+        }
+    }
+
+    @Test
+    fun aMessageThatNeverShowsIsRecordedOnce() = runTest {
+        val app = App(this)
+        app.sendSettled("hello")
+        app.pass(2 * PromptLimits.CONFIRM_MILLIS)
+        val unconfirmed = Triple(ProblemCode.SendUnconfirmed, null, ProblemReason.Timeout)
+        assertEquals(listOf(unconfirmed), app.services.problems.problems.toList())
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.host.composer
 
 import com.vibeskoding.familiar.core.connection.ConnectionState
+import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.host.connection.HostConnections
@@ -21,6 +22,7 @@ public class ComposerPorts(
     public val terminal: () -> SessionTerminal,
     public val activity: () -> SessionActivityFeed,
     public val sessions: () -> SessionDirectory,
+    public val problems: () -> ProblemRecorder,
 ) {
     public val autoCompact: Flow<Boolean> = settings.observe(Settings.autoCompact)
 

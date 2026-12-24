@@ -135,7 +135,8 @@ public interface SessionTerminal {
      * the program may have put that text back into its box. Exactly that text, or [text] itself from an earlier try, is
      * cleared first; any other text there is someone's draft and gives [TypeError.TypedElsewhere].
      *
-     * A text that would run as a shell command is typed only where [GuardedAction.RunCommand] is offered.
+     * A text that would run as a shell command is typed only where [GuardedAction.RunCommand] is offered, and a side
+     * question never: it would enter the conversation. Both give [TypeError.UnknownScreen].
      *
      * [onProgress] gets the share of the text that is written, from 0 to 1, never falling. Cancelling the call before
      * the submit key is written ends the paste without that key, so the message is not sent.

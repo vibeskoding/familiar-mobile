@@ -1,15 +1,22 @@
 package com.vibeskoding.familiar.app.ui.composer
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -17,6 +24,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.composer.TestServices
 import com.vibeskoding.familiar.app.composer.composerPorts
@@ -28,6 +36,7 @@ import com.vibeskoding.familiar.app.data.composer.OutboxStore
 import com.vibeskoding.familiar.app.presentation.composer.ComposerPresenter
 import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.core.compose.PromptLimits
+import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.ContextUse
 import com.vibeskoding.familiar.core.session.TurnState
@@ -38,6 +47,7 @@ import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.TypeError
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +59,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** More lines than any window of the tests shows. */
+private const val LONG_TEXT_LINES = 60
 
 /** The box and the messages on their way, joined to the real outbox; only the computer is played by the test. */
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
@@ -245,6 +259,10 @@ class ComposerDockTest {
         services.sessions.current.value = listOf(free)
         settle()
         compose.onNodeWithText("my draft").assertIsDisplayed()
+        compose.onNodeWithText("Now running in the background. You can continue here.").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("Now running in the background. You can continue here.").assertDoesNotExist()
         tap("Send")
         assertEquals(listOf("my draft"), services.terminal.typed)
     }
@@ -291,7 +309,7 @@ class ComposerDockTest {
         compose.onNodeWithText("Asks before edits and commands").assertIsDisplayed()
         compose.onNodeWithText("Bypass").performClick()
         settle()
-        compose.onNodeWithText("Runs every tool without asking. No approval cards appear.").assertIsDisplayed()
+        compose.onNodeWithText("Rarely asks before it runs a tool. A request can still appear.").assertIsDisplayed()
         compose.onNodeWithText("Switch").performClick()
         settle()
         compose.onNodeWithContentDescription("Mode: Bypass").assertIsDisplayed()
@@ -450,6 +468,44 @@ class ComposerDockTest {
         compose.onNodeWithText("Detached. The session keeps running.").assertIsDisplayed()
         assertEquals(emptyList(), services.terminal.typed)
         assertEquals("", field.text.toString())
+    }
+
+    @Test
+    fun noButtonOfTheFooterIsCutInANarrowOrLowWindow() {
+        val size = mutableStateOf(300 to 400)
+        services.feed.turnState.value = TurnState.Working
+        services.feed.use.value = ContextUse(usedTokens = 164_000, limitTokens = 200_000, compactAtTokens = null)
+        compose.setContent {
+            FamiliarTheme {
+                Box(Modifier.requiredSize(size.value.first.dp, size.value.second.dp).testTag("window")) {
+                    ComposerDock(presenter, mentions, { field })
+                }
+            }
+        }
+        settle()
+        type(List(LONG_TEXT_LINES) { "line $it" }.joinToString("\n"))
+        for (window in listOf(300 to 400, 360 to 160, 300 to 140)) {
+            size.value = window
+            settle()
+            val edge = compose.onNodeWithTag("window").getUnclippedBoundsInRoot()
+            for (name in listOf("Add to message", "Mode unknown", "Stop this turn", "Queue message")) {
+                val button = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
+                val side = ControlTokens.composerFooter.toComposeDp()
+                assertEquals(side, button.right - button.left, "$name in $window")
+                assertTrue(button.left >= edge.left && button.right <= edge.right, "$name in $window")
+                assertTrue(button.bottom <= edge.bottom && button.bottom - button.top == side, "$name in $window")
+            }
+        }
+    }
+
+    @Test
+    fun aSideQuestionStaysInTheBoxAndNeverReachesTheSession() {
+        show()
+        type("/btw what is this")
+        tap("Send")
+        compose.onNodeWithText("Side questions are not available here. Use /btw in the Terminal.").assertIsDisplayed()
+        assertEquals("/btw what is this", field.text.toString())
+        assertEquals(emptyList(), services.terminal.typed)
     }
 
     @Test

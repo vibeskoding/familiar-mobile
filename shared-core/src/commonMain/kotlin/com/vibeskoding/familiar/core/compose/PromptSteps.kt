@@ -11,8 +11,8 @@ internal fun OutgoingPrompt.held(now: Long): OutgoingPrompt = copy(
     createdAtMillis = if (notSent == null) createdAtMillis else now,
 )
 
-/** The only way to the first key. A message that would run as a command waits for the person instead. */
-internal fun OutgoingPrompt.sending(now: Long): OutgoingPrompt = if (wouldRunAsCommand) {
+/** The only way to the first key. A message with a [bar] waits for the person instead. */
+internal fun OutgoingPrompt.sending(now: Long): OutgoingPrompt = if (bar != null) {
     held(now).copy(hold = PromptHold.Person)
 } else {
     copy(

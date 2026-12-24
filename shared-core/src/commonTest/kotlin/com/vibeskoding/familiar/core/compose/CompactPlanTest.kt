@@ -13,7 +13,7 @@ class CompactPlanTest {
         assertEquals(CompactPlan.AfterTurn, OutboxRig(TurnState.Working).plan)
         assertEquals(CompactPlan.AfterTurn, OutboxRig(TurnState.WaitingForPerson).plan)
         assertEquals(CompactPlan.Running, OutboxRig(TurnState.Compacting).plan)
-        assertEquals(CompactPlan.Unreachable, OutboxRig(TurnState.Unknown).plan)
+        assertEquals(CompactPlan.Reading, OutboxRig(TurnState.Unknown).plan)
         assertEquals(CompactPlan.Unreachable, OutboxRig(connected = false).plan)
     }
 
@@ -21,6 +21,16 @@ class CompactPlanTest {
     fun aSessionWithoutAProcessIsStartedForIt() {
         val rig = OutboxRig(TurnState.Unknown).apply { on(OutboxEvent.Asleep(true)) }
         assertEquals(CompactPlan.Now, rig.plan)
+    }
+
+    @Test
+    fun aRequestWhileTheStateIsReadIsKeptAndRunsOnce() {
+        val rig = OutboxRig(TurnState.Unknown)
+        rig.send("c", "/compact")
+        assertEquals(CompactPlan.Waiting, rig.plan)
+        rig.turn(TurnState.Idle)
+        rig.pass(PromptLimits.SETTLE_MILLIS)
+        assertEquals(listOf("/compact"), rig.typedTexts)
     }
 
     @Test

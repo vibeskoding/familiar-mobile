@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.presentation.composer
 
+import com.vibeskoding.familiar.app.composer.TEST_PID
 import com.vibeskoding.familiar.app.composer.TestServices
 import com.vibeskoding.familiar.app.composer.composerPorts
 import com.vibeskoding.familiar.app.composer.entryOf
@@ -8,6 +9,7 @@ import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
+import com.vibeskoding.familiar.host.terminal.SeenMode
 import com.vibeskoding.familiar.host.terminal.TypeError
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -128,6 +130,15 @@ class ModePresenterTest {
         assertNull(rig.state().known)
         rig.open()
         assertEquals(ModeStep.Failed(ModeTrouble.NotRunning), rig.step())
+    }
+
+    @Test
+    fun aModeSeenWhileAMessageWasSentIsKnownForThatProcessOnly() = runTest {
+        val rig = Rig(this)
+        rig.services.terminal.seen.value = SeenMode(SessionMode.Bypass, TEST_PID)
+        assertEquals(ModeState(SessionMode.Bypass), rig.state())
+        rig.services.sessions.current.value = listOf(entryOf(TEST_PID + 1))
+        assertNull(rig.state().known, "a session that was started again starts in its own mode")
     }
 
     @Test

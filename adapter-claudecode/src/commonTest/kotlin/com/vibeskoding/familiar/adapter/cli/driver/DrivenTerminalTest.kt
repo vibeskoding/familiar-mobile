@@ -257,8 +257,8 @@ class DrivenTerminalTest {
     }
 
     @Test
-    fun aCommandForTheShellIsNotTypedBeforeItsScreenIsRecorded() = runTest {
-        for (text in listOf("!ls", " !ls", "\u200B!ls")) {
+    fun neitherAShellCommandNorASideQuestionIsTyped() = runTest {
+        for (text in listOf("!ls", " !ls", "\u200B!ls", "/btw what is this")) {
             assertEquals(TypeError.UnknownScreen, terminal.submit(ref, text).errorOrNull(), text)
         }
         assertTrue(opened.isEmpty())

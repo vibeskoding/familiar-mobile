@@ -60,15 +60,18 @@ internal fun Modifier.leavesShell(field: TextFieldState, onLeave: () -> Unit): M
     leaves
 }
 
-/** What the person should know before the command goes: why it cannot, when it runs, and that it has many lines. */
+/** What to know before the command goes, most urgent first: why it cannot, that it has many lines, when it runs. */
 @Composable
-internal fun shellNotices(outbox: OutboxState, text: CharSequence, computer: String): List<String> = listOfNotNull(
-    when (shellRefusal(outbox)) {
-        ShellRefusal.Offline -> stringResource(R.string.composer_shell_offline)
-        ShellRefusal.Card -> stringResource(R.string.composer_answer_first)
-        ShellRefusal.Unknown -> stringResource(R.string.composer_waiting_for_session)
-        null -> stringResource(R.string.composer_shell_later).takeIf { outbox.turn == TurnState.Working }
-    },
-    text.trim().lines().size.takeIf { it > 1 }
-        ?.let { pluralStringResource(R.plurals.composer_shell_lines, it, it, computer) },
-)
+internal fun shellNotices(outbox: OutboxState, text: CharSequence, computer: String): List<String> {
+    val lines = text.trim().lines().size
+    return listOfNotNull(
+        when (shellRefusal(outbox)) {
+            ShellRefusal.Offline -> stringResource(R.string.composer_shell_offline)
+            ShellRefusal.Card -> stringResource(R.string.composer_answer_first)
+            ShellRefusal.Unknown -> stringResource(R.string.composer_waiting_for_session)
+            null -> null
+        },
+        if (lines > 1) pluralStringResource(R.plurals.composer_shell_lines, lines, lines, computer) else null,
+        stringResource(R.string.composer_shell_later).takeIf { outbox.turn == TurnState.Working },
+    )
+}

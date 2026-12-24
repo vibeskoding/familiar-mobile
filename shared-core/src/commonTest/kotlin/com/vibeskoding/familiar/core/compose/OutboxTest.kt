@@ -54,6 +54,21 @@ class OutboxTest {
     }
 
     @Test
+    fun aSideQuestionIsNeverTypedIntoTheSession() {
+        val rig = OutboxRig()
+        rig.send("sent", "/btw what is this")
+        rig.hold("held", "fine")
+        rig.on(OutboxEvent.Edit("held", "/btw and this"))
+        assertEquals("fine", rig.state.items.last().text)
+        rig.on(OutboxEvent.SendNow("sent"))
+        rig.pass(PromptLimits.CONFIRM_MILLIS)
+        assertEquals(emptyList(), rig.typedTexts, "it waits for the person, and nothing overtakes it")
+        rig.on(OutboxEvent.Remove("sent"))
+        rig.pass(PromptLimits.SETTLE_MILLIS)
+        assertEquals(listOf("fine"), rig.typedTexts)
+    }
+
+    @Test
     fun aRestoredMessageThatWouldRunAsACommandWaitsForThePerson() {
         val kept = listOf(
             OutgoingPrompt("held", "!touch x"),

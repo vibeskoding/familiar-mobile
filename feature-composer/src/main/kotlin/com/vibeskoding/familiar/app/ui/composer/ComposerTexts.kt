@@ -11,6 +11,7 @@ import com.vibeskoding.familiar.core.compose.CompactionFailure
 import com.vibeskoding.familiar.core.compose.NotSentReason
 import com.vibeskoding.familiar.core.compose.OutboxState
 import com.vibeskoding.familiar.core.compose.OutgoingPrompt
+import com.vibeskoding.familiar.core.compose.PromptBar
 import com.vibeskoding.familiar.core.compose.PromptDelivery
 import com.vibeskoding.familiar.core.compose.PromptHold
 import com.vibeskoding.familiar.core.compose.PromptKind
@@ -36,8 +37,7 @@ internal fun statusOf(prompt: OutgoingPrompt, outbox: OutboxState, share: Float?
 
 @StringRes
 private fun waitingText(prompt: OutgoingPrompt, outbox: OutboxState): Int = when {
-    prompt.hold == PromptHold.Person && prompt.wouldRunAsCommand -> R.string.composer_shell_mark
-    prompt.hold == PromptHold.Person -> R.string.composer_held_for_you
+    prompt.hold == PromptHold.Person -> prompt.bar?.let(::textOf) ?: R.string.composer_held_for_you
     prompt.kind == PromptKind.Compaction && prompt != outbox.next -> R.string.composer_compacts_after_queue
     prompt.hold == PromptHold.Compaction -> R.string.composer_sends_after_compaction
     outbox.typingBlock == QueueBlock.Offline -> R.string.composer_sends_when_connected
@@ -70,7 +70,8 @@ internal fun labelOf(action: PromptAction): Int = when (action) {
 internal fun textOf(note: ComposerNote): Int = when (note) {
     ComposerNote.Detached -> R.string.composer_detached
     ComposerNote.Queued -> R.string.composer_message_queued
-    ComposerNote.ShellMark -> R.string.composer_shell_mark
+    ComposerNote.ShellMark -> textOf(PromptBar.ShellCommand)
+    ComposerNote.SideQuestion -> textOf(PromptBar.SideQuestion)
     ComposerNote.StopFailed -> R.string.composer_stop_failed
     ComposerNote.StopUnknown -> R.string.composer_stop_unknown
 }
@@ -101,3 +102,10 @@ internal fun textOf(trouble: SendTrouble): Int = when (trouble) {
 }
 
 private const val PERCENT = 100
+
+/** Why a text is not sent as a message. */
+@StringRes
+internal fun textOf(bar: PromptBar): Int = when (bar) {
+    PromptBar.ShellCommand -> R.string.composer_shell_mark
+    PromptBar.SideQuestion -> R.string.composer_side_question
+}

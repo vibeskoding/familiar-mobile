@@ -52,6 +52,7 @@ internal fun ComposerDock(
     var mention by remember { mutableStateOf<MentionPlace?>(null) }
     var isShell by rememberSaveable { mutableStateOf(false) }
     val canRun by presenter.canRunCommands.collectAsStateWithLifecycle(initialValue = false)
+    val isFreed by presenter.isFreed.collectAsStateWithLifecycle(initialValue = false)
     val computer by presenter.computer.collectAsStateWithLifecycle("")
     hold?.let {
         ReadOnlyLine(it, modifier)
@@ -70,7 +71,7 @@ internal fun ComposerDock(
     }
     val shell = if (isShell) ShellBox(computer) { isShell = false } else null
     val input = ComposerInput(state, focus, enterSends, mode.known, shell)
-    ComposerBox(input, view.outbox, noticesOf(view, note), actions, modifier) {
+    ComposerBox(input, view.outbox, noticesOf(view, note, isFreed), actions, modifier) {
         context?.let { ContextButton(it, compactPlanOf(view.outbox), presenter::compact) }
         Spacer(Modifier.weight(1f))
         ModeControl(presenter.mode, mode.known)
@@ -108,12 +109,14 @@ private fun MentionSheet(mentions: MentionPresenter, text: TextFieldState, place
     )
 }
 
+/** What the box says, most urgent first: the answer to the last tap, then what went wrong, then what goes on. */
 @Composable
-private fun noticesOf(view: ComposerState, note: ComposerNote?): List<String> = listOfNotNull(
+private fun noticesOf(view: ComposerState, note: ComposerNote?, isFreed: Boolean): List<String> = listOfNotNull(
+    note?.let(::textOf),
     view.outbox.compactionFailure?.let(::textOf),
     view.trouble?.let(::textOf),
     R.string.composer_waiting_for_session.takeIf { unknownForLong(view.outbox.typingBlock) },
-    note?.let(::textOf),
+    R.string.composer_freed.takeIf { isFreed },
 ).map { stringResource(it) }
 
 /** True once nothing was known about the session for 10 s (US-027.6); a short gap while it connects says nothing. */

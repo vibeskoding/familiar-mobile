@@ -4,7 +4,7 @@ import com.vibeskoding.familiar.core.compose.OutboxEvent
 import com.vibeskoding.familiar.core.compose.OutboxState
 import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.compose.PromptKind
-import com.vibeskoding.familiar.core.compose.readsAsShellCommand
+import com.vibeskoding.familiar.core.compose.barOf
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.composer.ComposerPorts
@@ -55,9 +55,9 @@ internal class OutboxDesk(
 
     override fun view(session: SessionRef): Flow<OutboxView> = flow { emitAll(of(session).watched()) }
 
-    /** A text the computer would run as a command goes into the message box, where the person sees it. */
+    /** A text that is never sent as a message goes into the message box, where the person sees it. */
     override suspend fun send(session: SessionRef, text: String): Unit =
-        if (readsAsShellCommand(text)) draft(session, text) else tell(session, OutboxEvent.Send(written(text)))
+        if (barOf(text) != null) draft(session, text) else tell(session, OutboxEvent.Send(written(text)))
 
     override fun tell(session: SessionRef, event: OutboxEvent) {
         inbox.trySend(session to event)

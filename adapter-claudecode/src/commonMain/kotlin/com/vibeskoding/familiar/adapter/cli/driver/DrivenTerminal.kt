@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.adapter.cli.driver
 
-import com.vibeskoding.familiar.core.compose.readsAsShellCommand
+import com.vibeskoding.familiar.core.compose.PromptBar
+import com.vibeskoding.familiar.core.compose.barOf
 import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
@@ -59,9 +60,12 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
     ): Outcome<Unit, TypeError> {
         val paste = PasteText.of(text) ?: return Outcome.Failure(TypeError.NothingToType)
         return onRecorded(session) { version ->
-            if (readsAsShellCommand(text) && GuardedAction.RunCommand !in PROVEN[version].orEmpty()) {
-                return@onRecorded Outcome.Failure(TypeError.UnknownScreen)
+            val mayType = when (barOf(text)) {
+                null -> true
+                PromptBar.ShellCommand -> GuardedAction.RunCommand in PROVEN[version].orEmpty()
+                PromptBar.SideQuestion -> false
             }
+            if (!mayType) return@onRecorded Outcome.Failure(TypeError.UnknownScreen)
             attached(session) { attached ->
                 requireIdle(attached.row)
                 val ours = listOfNotNull(unanswered, text)

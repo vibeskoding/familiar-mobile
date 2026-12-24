@@ -77,6 +77,7 @@
     <string name="composer_continue_step_background">With Familiar for Visual Studio Code, it keeps running in the background.</string>
     <string name="composer_continue_step_message">If it stops there, your next message starts it again.</string>
     <string name="composer_continue_step_live">This screen becomes writable within a few seconds.</string>
+    <string name="composer_freed">Now running in the background. You can continue here.</string>
     <string name="composer_got_it">Got it</string>
     <string name="composer_context_title">Context</string>
     <string name="composer_context_used">%1$s of context used</string>
@@ -85,9 +86,14 @@
     <string name="composer_context_filling">The context is filling up</string>
     <string name="composer_context_almost_full">The context is almost full</string>
     <string name="composer_compact_now">Compact now</string>
-    <string name="composer_compact_waiting">A compaction already waits in the queue.</string>
-    <string name="composer_compacting">Compacting the conversation…</string>
-    <string name="composer_compact_unreachable">The session cannot be reached now.</string>
+    <string name="composer_side_question">Side questions are not available here. Use /btw in the Terminal.</string>
+    <string name="composer_compact_ready">Summarises the conversation to free up context.</string>
+    <string name="composer_compact_after_turn">Runs when this turn ends.</string>
+    <string name="composer_compact_after_queue">Runs after the queued messages.</string>
+    <string name="composer_compact_reading">Reading the session…</string>
+    <string name="composer_compact_waiting">Waiting in the queue. Remove it there to cancel.</string>
+    <string name="composer_compacting">Compacting. Messages you send now wait until it ends.</string>
+    <string name="composer_compact_unreachable">The computer cannot be reached.</string>
     <string name="composer_mode_title">Mode</string>
     <string name="composer_mode_name">Mode: %1$s</string>
     <string name="composer_mode_unknown">Mode unknown</string>
@@ -105,8 +111,8 @@
     <string name="composer_mode_edit_freely_hint">Edits files without asking</string>
     <string name="composer_mode_plan_only_hint">Plans first, then waits for you</string>
     <string name="composer_mode_auto_hint">A second check decides for you</string>
-    <string name="composer_mode_bypass_hint">Runs every tool without asking</string>
-    <string name="composer_mode_bypass_effect">Runs every tool without asking. No approval cards appear.</string>
+    <string name="composer_mode_bypass_hint">Rarely asks before it runs a tool</string>
+    <string name="composer_mode_bypass_effect">Rarely asks before it runs a tool. A request can still appear.</string>
     <string name="composer_mode_not_running">The session does not run now. Send a message to start it.</string>
     <string name="composer_mode_not_at_prompt">Answer the open request first.</string>
     <string name="composer_mode_turn_runs">The session is working. Switch the mode when it is done.</string>

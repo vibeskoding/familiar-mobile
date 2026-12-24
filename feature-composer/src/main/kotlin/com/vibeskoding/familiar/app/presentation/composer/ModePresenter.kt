@@ -17,8 +17,6 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Modes that ask before they act, so nobody has to agree to them. */
@@ -34,17 +32,16 @@ internal class ModePresenter(
     private val ports: ComposerPorts,
     private val scope: CoroutineScope,
 ) {
-    private val shown = MutableStateFlow(ModeState())
+    private val step = MutableStateFlow<ModeStep>(ModeStep.Closed)
     private var reading: Job? = null
 
-    val state: Flow<ModeState> = flow {
-        // A session that is started again starts in its own mode.
-        val asleep = ports.asleep(session).onEach { if (it) shown.update { old -> old.copy(known = null) } }
-        emitAll(
-            combine(shown, asleep) { state, sleeps -> if (sleeps) state.copy(known = null) else state }
-                .distinctUntilChanged(),
-        )
+    /** The mode the phone saw last, for as long as the same process runs the session (US-129). */
+    private val known: Flow<SessionMode?> = flow {
+        val pid = ports.sessions().session(session).map { it?.row?.pid }
+        emitAll(ports.terminal().seenMode(session).combine(pid) { seen, now -> seen?.mode.takeIf { seen?.pid == now } })
     }
+
+    val state: Flow<ModeState> = known.combine(step, ::ModeState).distinctUntilChanged()
 
     /** Whether the switch is proven for the program of this computer; else no control is shown (US-102.3). */
     val isOffered: Flow<Boolean> =
@@ -52,14 +49,14 @@ internal class ModePresenter(
 
     /** Opens the picker with the mode the session is in now. */
     fun open() {
-        if (shown.value.step != ModeStep.Closed) return
+        if (step.value != ModeStep.Closed) return
         go(ModeStep.Reading)
         reading = scope.launch {
             if (ports.asleep(session).first()) {
                 go(ModeStep.Failed(ModeTrouble.NotRunning))
             } else {
                 when (val read = ports.terminal().mode(session)) {
-                    is Outcome.Success -> shown.value = ModeState(read.value, ModeStep.Choosing(read.value))
+                    is Outcome.Success -> go(ModeStep.Choosing(read.value))
                     is Outcome.Failure -> fail(read.error)
                 }
             }
@@ -67,7 +64,7 @@ internal class ModePresenter(
     }
 
     fun pick(target: SessionMode) {
-        val current = (shown.value.step as? ModeStep.Choosing)?.current ?: return
+        val current = (step.value as? ModeStep.Choosing)?.current ?: return
         when (target) {
             current -> go(ModeStep.Closed)
             in ASKING_MODES -> switch(target, agreedToPass = null)
@@ -77,13 +74,13 @@ internal class ModePresenter(
 
     /** The person agreed to the question that is open. */
     fun confirm() {
-        val asked = shown.value.step as? ModeStep.Confirming ?: return
+        val asked = step.value as? ModeStep.Confirming ?: return
         switch(asked.target, asked.passed)
     }
 
     /** Leaves the picker. A switch that runs goes on; its result is shown. */
     fun dismiss() {
-        if (shown.value.step is ModeStep.Switching) return
+        if (step.value is ModeStep.Switching) return
         reading?.cancel()
         go(ModeStep.Closed)
     }
@@ -92,7 +89,7 @@ internal class ModePresenter(
         go(ModeStep.Switching(target))
         scope.launch {
             when (val done = ports.terminal().perform(session, GuardedFlow.SwitchMode(target, agreedToPass))) {
-                is Outcome.Success -> shown.value = ModeState(target)
+                is Outcome.Success -> go(ModeStep.Closed)
 
                 is Outcome.Failure -> when (val error = done.error) {
                     is TypeError.PassesLooserMode -> go(ModeStep.Confirming(target, error.mode))
@@ -102,12 +99,11 @@ internal class ModePresenter(
         }
     }
 
-    private fun go(step: ModeStep) = shown.update { it.copy(step = step) }
-
-    /** After a failure the session may be in any mode. */
-    private fun fail(error: TypeError) {
-        shown.value = ModeState(known = null, ModeStep.Failed(troubleOf(error)))
+    private fun go(next: ModeStep) {
+        step.value = next
     }
+
+    private fun fail(error: TypeError) = go(ModeStep.Failed(troubleOf(error)))
 }
 
 private fun troubleOf(error: TypeError): ModeTrouble = when (error) {

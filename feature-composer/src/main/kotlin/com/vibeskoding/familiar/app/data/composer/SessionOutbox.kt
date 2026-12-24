@@ -47,6 +47,7 @@ internal class SessionOutbox(
     private val keep: OutboxKeeper,
 ) {
     private val shown = MutableStateFlow(OutboxView(initial))
+    private val report = OutboxReport(ports.problems)
     private val viewers = MutableStateFlow(0)
     private val events = Channel<OutboxEvent>(Channel.UNLIMITED)
     private val toType = Channel<Pair<OutgoingPrompt, String?>>(Channel.UNLIMITED)
@@ -91,6 +92,7 @@ internal class SessionOutbox(
             val before = view.value.outbox
             val step = Outbox.step(before, event, ports.clock.nowMillis())
             shown.update { it.copy(outbox = step.state, problem = it.problem.takeUnless { event.settlesProblem() }) }
+            report.stepped(event, before, step.state)
             val saved = keep.save(stored, step.state)
             if (saved) stored = step.state
             step.type?.let {
@@ -128,8 +130,13 @@ internal class SessionOutbox(
     }
 
     private fun fail(problem: SendProblem, event: OutboxEvent) {
-        shown.update { it.copy(problem = problem) }
+        show(problem)
         post(event)
+    }
+
+    private fun show(problem: SendProblem) {
+        shown.update { it.copy(problem = problem) }
+        report.failed(problem, view.value.outbox)
     }
 
     private suspend fun type(prompt: OutgoingPrompt, unanswered: String?) = coroutineScope {
@@ -142,18 +149,10 @@ internal class SessionOutbox(
         typing.join()
         currentCoroutineContext().ensureActive()
         current.value = null
-        val event = if (typing.isCancelled) OutboxEvent.Uncertain(prompt.id) else answer(prompt.id, typing.await())
+        val outcome = if (typing.isCancelled) null else typing.await()
+        if (outcome is Outcome.Failure) show(SendProblem.Refused(outcome.error))
         shown.update { it.copy(typing = null) }
-        events.send(event)
-    }
-
-    private fun answer(id: String, outcome: Outcome<Unit, TypeError>): OutboxEvent = when (outcome) {
-        is Outcome.Success -> OutboxEvent.Typed(id)
-
-        is Outcome.Failure -> {
-            shown.update { it.copy(problem = SendProblem.Refused(outcome.error)) }
-            afterError(id, outcome.error)
-        }
+        events.send(eventOf(prompt.id, outcome))
     }
 
     private suspend fun listen(): Unit = coroutineScope {
@@ -176,6 +175,13 @@ internal class SessionOutbox(
 }
 
 private fun OutboxEvent.settlesProblem(): Boolean = this is OutboxEvent.Typed || this is OutboxEvent.Remove
+
+/** What the answer of the driver means for the message [id]; without one the typing was cancelled. */
+private fun eventOf(id: String, outcome: Outcome<Unit, TypeError>?): OutboxEvent = when (outcome) {
+    null -> OutboxEvent.Uncertain(id)
+    is Outcome.Success -> OutboxEvent.Typed(id)
+    is Outcome.Failure -> afterError(id, outcome.error)
+}
 
 /** What an error of the driver means for the message: only [TypeError.Uncertain] leaves room for a double. */
 private fun afterError(id: String, error: TypeError): OutboxEvent = when (error) {

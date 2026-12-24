@@ -36,6 +36,7 @@ class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Disp
             terminal = { services.terminal },
             activity = { services.activity },
             sessions = { services.sessions },
+            problems = { services.problems },
         )
     }
 

@@ -18,7 +18,10 @@ public enum class CompactPlan {
     /** The conversation is being compacted. */
     Running,
 
-    /** The computer cannot be reached, or it is not known what the session does; nothing would be sent. */
+    /** What the session does is still being read. A request is kept, and what is read decides when it runs. */
+    Reading,
+
+    /** The computer cannot be reached; nothing would be sent. */
     Unreachable,
 }
 
@@ -31,7 +34,8 @@ public fun compactPlanOf(outbox: OutboxState): CompactPlan {
         asked.isNotEmpty() -> CompactPlan.Running
 
         else -> when (outbox.typingBlock) {
-            QueueBlock.Offline, QueueBlock.Unknown -> CompactPlan.Unreachable
+            QueueBlock.Offline -> CompactPlan.Unreachable
+            QueueBlock.Unknown -> CompactPlan.Reading
             QueueBlock.Compacting -> CompactPlan.Running
             QueueBlock.Asleep -> CompactPlan.Now
             QueueBlock.Card -> laterPlan(outbox)

@@ -76,6 +76,7 @@
     <string name="composer_continue_step_background">Dengan Familiar untuk Visual Studio Code, sesi tetap berjalan di latar belakang.</string>
     <string name="composer_continue_step_message">Jika sesi berhenti di sana, pesan Anda berikutnya memulainya lagi.</string>
     <string name="composer_continue_step_live">Layar ini bisa ditulisi lagi dalam beberapa detik.</string>
+    <string name="composer_freed">Sekarang berjalan di latar belakang. Anda bisa melanjutkan di sini.</string>
     <string name="composer_got_it">Mengerti</string>
     <string name="composer_context_title">Konteks</string>
     <string name="composer_context_used">%1$s konteks terpakai</string>
@@ -84,9 +85,14 @@
     <string name="composer_context_filling">Konteks mulai penuh</string>
     <string name="composer_context_almost_full">Konteks hampir penuh</string>
     <string name="composer_compact_now">Padatkan sekarang</string>
-    <string name="composer_compact_waiting">Pemadatan sudah menunggu di antrean.</string>
-    <string name="composer_compacting">Memadatkan percakapan…</string>
-    <string name="composer_compact_unreachable">Sesi tidak dapat dijangkau sekarang.</string>
+    <string name="composer_side_question">Pertanyaan sampingan tidak tersedia di sini. Gunakan /btw di Terminal.</string>
+    <string name="composer_compact_ready">Meringkas percakapan agar konteks lebih lega.</string>
+    <string name="composer_compact_after_turn">Berjalan saat giliran ini selesai.</string>
+    <string name="composer_compact_after_queue">Berjalan setelah pesan dalam antrean.</string>
+    <string name="composer_compact_reading">Membaca sesi…</string>
+    <string name="composer_compact_waiting">Menunggu di antrean. Hapus di sana untuk membatalkan.</string>
+    <string name="composer_compacting">Memadatkan. Pesan yang dikirim sekarang menunggu sampai selesai.</string>
+    <string name="composer_compact_unreachable">Komputer tidak dapat dijangkau.</string>
     <string name="composer_mode_title">Mode</string>
     <string name="composer_mode_name">Mode: %1$s</string>
     <string name="composer_mode_unknown">Mode tidak diketahui</string>
@@ -104,8 +110,8 @@
     <string name="composer_mode_edit_freely_hint">Mengedit file tanpa bertanya</string>
     <string name="composer_mode_plan_only_hint">Membuat rencana dulu, lalu menunggu Anda</string>
     <string name="composer_mode_auto_hint">Pemeriksaan kedua memutuskan untuk Anda</string>
-    <string name="composer_mode_bypass_hint">Menjalankan semua alat tanpa bertanya</string>
-    <string name="composer_mode_bypass_effect">Menjalankan semua alat tanpa bertanya. Kartu persetujuan tidak muncul.</string>
+    <string name="composer_mode_bypass_hint">Jarang bertanya sebelum menjalankan alat</string>
+    <string name="composer_mode_bypass_effect">Jarang bertanya sebelum menjalankan alat. Permintaan masih bisa muncul.</string>
     <string name="composer_mode_not_running">Sesi tidak sedang berjalan. Kirim pesan untuk memulainya.</string>
     <string name="composer_mode_not_at_prompt">Jawab permintaan yang terbuka dulu.</string>
     <string name="composer_mode_turn_runs">Sesi sedang bekerja. Ganti mode setelah selesai.</string>

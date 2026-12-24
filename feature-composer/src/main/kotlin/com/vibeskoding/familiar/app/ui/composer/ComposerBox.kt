@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.ui.composer
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -87,10 +88,11 @@ internal fun ComposerBox(
             .padding(bottom = SpacingTokens.s1.toComposeDp()),
     ) {
         shell?.let { ShellHead(it.computer, it.onLeave) }
-        BoxField(input, fieldTexts(shell, outbox), actions, interaction) {
+        // The field gives way when the keyboard leaves little height, so the buttons are never pushed out.
+        BoxField(input, fieldTexts(shell, outbox), actions, interaction, Modifier.weight(1f, fill = false)) {
             if (canSend) (if (ComposerControl.Send in controls) actions.onSend else actions.onQueue)()
         }
-        Notices(notices + shell?.let { shellNotices(outbox, field.text, it.computer) }.orEmpty())
+        Notice(shell?.let { shellNotices(outbox, field.text, it.computer) }.orEmpty() + notices)
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = ControlTokens.composerFooter.toComposeDp()),
             horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s1.toComposeDp()),
@@ -109,6 +111,7 @@ private fun BoxField(
     texts: MessageFieldTexts,
     actions: ComposerActions,
     interaction: MutableInteractionSource,
+    modifier: Modifier,
     onEnter: () -> Unit,
 ) {
     val shell = input.shell
@@ -119,7 +122,7 @@ private fun BoxField(
         enterSends = input.enterSends,
         onSend = onEnter,
         interaction = interaction,
-        modifier = Modifier.focusRequester(input.focus).then(keys),
+        modifier = modifier.focusRequester(input.focus).then(keys),
         watch = remember(actions, shell == null) { if (shell == null) triggers(actions) else null },
     )
 }
@@ -182,12 +185,24 @@ private fun placeholder(outbox: OutboxState): String = stringResource(
     },
 )
 
-/** Announced politely when it changes, so a screen reader hears it without losing its place. */
+/**
+ * The first of [notices], in one line; a tap shows a text that was cut. It is announced politely when it changes, so a
+ * screen reader hears all of it without losing its place.
+ */
 @Composable
-private fun Notices(notices: List<String>) {
-    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        notices.forEach {
-            FamiliarText(it, role = TextRole.Meta, colour = FamiliarTheme.palette.surface.foregroundMuted)
+private fun Notice(notices: List<String>) {
+    val text = notices.firstOrNull()
+    val whole = stringResource(R.string.composer_show_more)
+    var isOpen by remember(text) { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
+        text?.let {
+            FamiliarText(
+                text = it,
+                modifier = Modifier.clickable(onClickLabel = whole) { isOpen = !isOpen },
+                role = TextRole.Meta,
+                colour = FamiliarTheme.palette.surface.foregroundMuted,
+                maxLines = if (isOpen) Int.MAX_VALUE else 1,
+            )
         }
     }
 }

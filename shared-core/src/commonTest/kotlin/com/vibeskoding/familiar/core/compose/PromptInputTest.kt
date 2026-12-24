@@ -42,6 +42,19 @@ class PromptInputTest {
     }
 
     @Test
+    fun knowsASideQuestionAndNothingThatOnlyNamesOne() {
+        for (text in listOf("/btw what is this", "/btw", "/BTW x", " /btw\nx", "\u200B/btw x", "/btw: x")) {
+            assertTrue(isSideQuestion(text), text)
+            assertEquals(PromptBar.SideQuestion, barOf(text), text)
+        }
+        for (text in listOf("", "btw what", "say /btw x", "/btws x", "/btw-x", "//btw x", "/by the way")) {
+            assertFalse(isSideQuestion(text), text)
+        }
+        assertEquals(PromptBar.ShellCommand, barOf("!/btw"))
+        assertEquals(null, barOf("/model x"))
+    }
+
+    @Test
     fun onlyTheBareCommandsDetach() {
         assertTrue(isDetachCommand("/exit"))
         assertTrue(isDetachCommand("/quit"))

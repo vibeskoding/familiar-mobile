@@ -58,6 +58,9 @@ private const val TOP_DEGREES = -90f
 private const val DEGREES_PER_PERCENT = 3.6f
 private const val PERCENT = 100
 
+/** The plans in which a tap asks for something; in the others it already waits or cannot reach the computer. */
+private val ASKABLE = setOf(CompactPlan.Now, CompactPlan.AfterTurn, CompactPlan.AfterQueue, CompactPlan.Reading)
+
 /** The context share in the footer; a tap shows the numbers and offers to compact (US-145, US-197). */
 @Composable
 internal fun ContextButton(use: ContextUse, plan: CompactPlan, onCompact: () -> Unit, modifier: Modifier = Modifier) {
@@ -127,7 +130,6 @@ private fun ContextSheet(
                 Detail(stringResource(R.string.composer_context_compacts_at, numbers.format(it)))
             }
             levelText(share.level)?.let { FamiliarText(stringResource(it)) }
-            planText(plan)?.let { Detail(stringResource(it)) }
             FamiliarButton(
                 label = stringResource(R.string.composer_compact_now),
                 onClick = {
@@ -135,8 +137,9 @@ private fun ContextSheet(
                     onCompact()
                 },
                 modifier = Modifier.align(Alignment.End),
-                enabled = plan in setOf(CompactPlan.Now, CompactPlan.AfterTurn, CompactPlan.AfterQueue),
+                enabled = plan in ASKABLE,
             )
+            Detail(stringResource(planText(plan)))
         }
     }
 }
@@ -173,11 +176,12 @@ private fun levelText(level: ContextLevel): Int? = when (level) {
 }
 
 @StringRes
-private fun planText(plan: CompactPlan): Int? = when (plan) {
-    CompactPlan.Now -> null
-    CompactPlan.AfterTurn -> R.string.composer_compacts_after_turn
-    CompactPlan.AfterQueue -> R.string.composer_compacts_after_queue
+private fun planText(plan: CompactPlan): Int = when (plan) {
+    CompactPlan.Now -> R.string.composer_compact_ready
+    CompactPlan.AfterTurn -> R.string.composer_compact_after_turn
+    CompactPlan.AfterQueue -> R.string.composer_compact_after_queue
     CompactPlan.Waiting -> R.string.composer_compact_waiting
     CompactPlan.Running -> R.string.composer_compacting
+    CompactPlan.Reading -> R.string.composer_compact_reading
     CompactPlan.Unreachable -> R.string.composer_compact_unreachable
 }
