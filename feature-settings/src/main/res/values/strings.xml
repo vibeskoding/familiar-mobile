@@ -140,4 +140,129 @@
     <string name="settings_update_channel">App updates</string>
     <string name="settings_update_notify_title">Update ready</string>
     <string name="settings_update_notify_text">Familiar %1$s waits for your tap to install.</string>
+    <string name="settings_report">Report a problem</string>
+    <string name="settings_report_help">A prefilled, public GitHub issue that you review</string>
+    <string name="settings_report_public">Issues are public. Anyone can read what you submit.</string>
+    <string name="settings_report_unsent">Nothing is sent from the app. You review and submit on GitHub with your own account.</string>
+    <string name="settings_report_problem">Problem</string>
+    <string name="settings_report_none">None of these</string>
+    <string name="settings_report_chosen">Selected</string>
+    <string name="settings_report_feature">Feature</string>
+    <string name="settings_report_note">What happened? (optional)</string>
+    <string name="settings_report_note_hint">In your own words</string>
+    <string name="settings_report_preview">Preview</string>
+    <string name="settings_report_writing">Writing the preview…</string>
+    <string name="settings_report_title_label">Title</string>
+    <string name="settings_report_body_label">Text of the issue</string>
+    <string name="settings_report_hidden_value">hidden %s</string>
+    <string name="settings_report_hidden_none">Nothing needed to be hidden.</string>
+    <string name="settings_report_hide_label">Text to hide</string>
+    <string name="settings_report_hide_hint">Select it in the preview, or type it</string>
+    <string name="settings_report_hide">Hide</string>
+    <string name="settings_report_unhide">Stop hiding my texts</string>
+    <string name="settings_report_attachments">Attachments</string>
+    <string name="settings_report_diagnostics_help">The environment and the recorded codes. Tap to save a copy.</string>
+    <string name="settings_report_picture_help">Check before attaching. Tap to save a copy.</string>
+    <string name="settings_report_black_out">Black out</string>
+    <string name="settings_report_remove">Remove picture</string>
+    <string name="settings_report_add_picture">Add a screenshot</string>
+    <string name="settings_report_pictures_warning">Screenshots are not hidden automatically. Black out anything private.</string>
+    <string name="settings_report_screenshots_blocked">Screenshots of Familiar are blocked while \"Protect all screens\" is on.</string>
+    <string name="settings_report_screenshot_setting">Open the setting</string>
+    <string name="settings_report_checked">I checked the preview and the images</string>
+    <string name="settings_report_copy">Copy report</string>
+    <string name="settings_report_save">Save report</string>
+    <string name="settings_report_copy_link">Copy link</string>
+    <string name="settings_report_open">Open issue page</string>
+    <string name="settings_report_no_browser">No browser opened. Copy the link or save the report.</string>
+    <string name="settings_report_not_copied">It could not be copied. Save the report as a file.</string>
+    <string name="settings_report_not_saved">The file could not be saved. Try another place.</string>
+    <string name="settings_report_not_a_picture">This file is not a picture that can be read.</string>
+    <string name="settings_report_opened">The issue page is open in your browser.</string>
+    <string name="settings_report_paste">The report was too long for the link and is on your clipboard. Paste it on the page.</string>
+    <string name="settings_report_paste_file">The report was too long for the link and could not be copied. Save it and add it on the page.</string>
+    <string name="settings_report_steps">Attach the files, review the text and submit.</string>
+    <string name="settings_report_close">Close</string>
+    <string name="settings_report_added_text">Text you add on the GitHub page is not hidden automatically.</string>
+    <string name="settings_report_blackout_help">Drag to draw a box, tap a box to pick it. With a keyboard: Enter adds, arrows move, Shift with arrows resizes, Delete removes.</string>
+    <string name="settings_report_add_box">Add box</string>
+    <string name="settings_report_remove_box">Remove box</string>
+    <string name="settings_report_undo">Undo</string>
+    <string name="settings_report_done">Done</string>
+    <plurals name="settings_report_secrets">
+        <item quantity="one">%d secret</item>
+        <item quantity="other">%d secrets</item>
+    </plurals>
+    <plurals name="settings_report_keys">
+        <item quantity="one">%d key</item>
+        <item quantity="other">%d keys</item>
+    </plurals>
+    <plurals name="settings_report_fingerprints">
+        <item quantity="one">%d fingerprint</item>
+        <item quantity="other">%d fingerprints</item>
+    </plurals>
+    <plurals name="settings_report_key_files">
+        <item quantity="one">%d key file</item>
+        <item quantity="other">%d key files</item>
+    </plurals>
+    <plurals name="settings_report_push_tokens">
+        <item quantity="one">%d push token</item>
+        <item quantity="other">%d push tokens</item>
+    </plurals>
+    <plurals name="settings_report_pairing">
+        <item quantity="one">%d pairing secret</item>
+        <item quantity="other">%d pairing secrets</item>
+    </plurals>
+    <plurals name="settings_report_hosts">
+        <item quantity="one">%d host</item>
+        <item quantity="other">%d hosts</item>
+    </plurals>
+    <plurals name="settings_report_addresses">
+        <item quantity="one">%d address</item>
+        <item quantity="other">%d addresses</item>
+    </plurals>
+    <plurals name="settings_report_names">
+        <item quantity="one">%d name</item>
+        <item quantity="other">%d names</item>
+    </plurals>
+    <plurals name="settings_report_paths">
+        <item quantity="one">%d path</item>
+        <item quantity="other">%d paths</item>
+    </plurals>
+    <plurals name="settings_report_emails">
+        <item quantity="one">%d email address</item>
+        <item quantity="other">%d email addresses</item>
+    </plurals>
+    <plurals name="settings_report_numbers">
+        <item quantity="one">%d number</item>
+        <item quantity="other">%d numbers</item>
+    </plurals>
+    <plurals name="settings_report_remotes">
+        <item quantity="one">%d repository</item>
+        <item quantity="other">%d repositories</item>
+    </plurals>
+    <plurals name="settings_report_chat">
+        <item quantity="one">%d piece of chat</item>
+        <item quantity="other">%d pieces of chat</item>
+    </plurals>
+    <plurals name="settings_report_chosen">
+        <item quantity="one">%d text of yours</item>
+        <item quantity="other">%d texts of yours</item>
+    </plurals>
+    <plurals name="settings_report_hidden">
+        <item quantity="one">%1$d item hidden: %2$s</item>
+        <item quantity="other">%1$d items hidden: %2$s</item>
+    </plurals>
+    <plurals name="settings_report_times">
+        <item quantity="one">%1$s %2$s · %3$d time</item>
+        <item quantity="other">%1$s %2$s · %3$d times</item>
+    </plurals>
+    <plurals name="settings_report_own_hidden">
+        <item quantity="one">%d text of yours is hidden.</item>
+        <item quantity="other">%d texts of yours are hidden.</item>
+    </plurals>
+    <plurals name="settings_report_boxes">
+        <item quantity="one">%1$s with %2$d box</item>
+        <item quantity="other">%1$s with %2$d boxes</item>
+    </plurals>
 </resources>

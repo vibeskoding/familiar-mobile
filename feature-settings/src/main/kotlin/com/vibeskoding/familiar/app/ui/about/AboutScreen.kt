@@ -35,9 +35,18 @@ import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
-/** Version, connections, stored data, links and licences (SC-65). [browse] answers false when no browser opened. */
+/**
+ * Version, connections, stored data, links and licences (SC-65). [browse] answers false when no browser opened.
+ * [report] opens the problem report and is null while problem reports are off.
+ */
 @Composable
-fun AboutScreen(ui: AboutUi, back: () -> Unit, browse: (AboutLink) -> Boolean, modifier: Modifier = Modifier) {
+fun AboutScreen(
+    ui: AboutUi,
+    back: () -> Unit,
+    browse: (AboutLink) -> Boolean,
+    modifier: Modifier = Modifier,
+    report: (() -> Unit)? = null,
+) {
     var reading by rememberSaveable { mutableStateOf<String?>(null) }
     var notOpened by rememberSaveable { mutableStateOf<AboutLink?>(null) }
     val licence = ui.licences.firstOrNull { it.name == reading }
@@ -48,20 +57,20 @@ fun AboutScreen(ui: AboutUi, back: () -> Unit, browse: (AboutLink) -> Boolean, m
             onBack = { if (licence == null) back() else reading = null },
         )
         if (licence == null) {
-            AboutPage(ui, notOpened, { reading = it.name }) { link -> notOpened = link.takeUnless(browse) }
+            AboutPage(ui, notOpened, AboutRows({ reading = it.name }, report)) { link ->
+                notOpened = link.takeUnless(browse)
+            }
         } else {
             LicencePage(licence)
         }
     }
 }
 
+/** What the rows of the page that are no links do. */
+private class AboutRows(val read: (LicenceText) -> Unit, val report: (() -> Unit)?)
+
 @Composable
-private fun AboutPage(
-    ui: AboutUi,
-    notOpened: AboutLink?,
-    onRead: (LicenceText) -> Unit,
-    onBrowse: (AboutLink) -> Unit,
-) {
+private fun AboutPage(ui: AboutUi, notOpened: AboutLink?, rows: AboutRows, onBrowse: (AboutLink) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             Paragraph(
@@ -79,6 +88,12 @@ private fun AboutPage(
         }
         header(R.string.settings_stored)
         item { Paragraph(stringResource(R.string.settings_stored_what)) }
+        rows.report?.let { report ->
+            item(key = "report") {
+                val texts = RowTexts(stringResource(R.string.settings_report), icon = FamiliarIcon.BugReport)
+                ActionRow(texts, report)
+            }
+        }
         header(R.string.settings_links)
         items(AboutLink.entries, key = { it.name }) { link ->
             LinkRow(link) { onBrowse(link) }
@@ -93,7 +108,7 @@ private fun AboutPage(
         }
         header(R.string.settings_licences)
         items(ui.licences, key = { it.name }) { licence ->
-            ActionRow(RowTexts(licence.name, icon = ActionIcons.of(UiAction.Details)), { onRead(licence) })
+            ActionRow(RowTexts(licence.name, icon = ActionIcons.of(UiAction.Details)), { rows.read(licence) })
         }
     }
 }

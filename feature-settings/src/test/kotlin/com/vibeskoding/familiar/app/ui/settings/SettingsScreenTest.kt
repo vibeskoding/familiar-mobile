@@ -49,7 +49,12 @@ class SettingsScreenTest {
 
     private val events = mutableListOf<String>()
     private val actions = SettingsActions(
-        moves = SettingsMoves({ events += "back" }, { events += "open $it" }, { events += "about" }),
+        moves = SettingsMoves(
+            { events += "back" },
+            { events += "open $it" },
+            { events += "about" },
+            { events += "report" },
+        ),
         switch = { item, on -> events += "$item $on" },
         choose = { item, choice -> events += "$item ${choice.key}" },
         clear = { events += "clear ${it?.label}" },

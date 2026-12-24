@@ -30,7 +30,11 @@ data class SectionUi(val section: SettingsSection, val rows: List<SettingsRow>)
 
 /** The settings as the screen shows them; [failure] is the last change that did not reach the store. */
 @Immutable
-data class SettingsUi(val sections: List<SectionUi>, val failure: SettingsFailure? = null)
+data class SettingsUi(
+    val sections: List<SectionUi>,
+    val failure: SettingsFailure? = null,
+    val canReport: Boolean = false,
+)
 
 /** What could not be stored. The row still shows the old value. */
 enum class SettingsFailure { NotSaved, NotCleared }

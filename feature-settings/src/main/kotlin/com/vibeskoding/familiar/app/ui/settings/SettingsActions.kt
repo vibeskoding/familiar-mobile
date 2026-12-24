@@ -21,4 +21,4 @@ class SettingsActions(
 
 /** The ways out of the settings screen. */
 @Immutable
-class SettingsMoves(val back: () -> Unit, val open: (PlaceItem) -> Unit, val about: () -> Unit)
+class SettingsMoves(val back: () -> Unit, val open: (PlaceItem) -> Unit, val about: () -> Unit, val report: () -> Unit)

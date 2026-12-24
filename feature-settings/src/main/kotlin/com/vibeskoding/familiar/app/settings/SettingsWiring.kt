@@ -27,7 +27,11 @@ import kotlinx.coroutines.launch
  *
  * Package P9 of docs/build/parallel-plan.md. It must not read a port of [services] while it is built.
  */
-class SettingsWiring(val services: AppServices) {
+class SettingsWiring(
+    val services: AppServices,
+    /** The texts of the chats the phone holds, so a report can hide what was pasted from them (US-212.2). */
+    private val chatTexts: () -> Sequence<String> = { emptySequence() },
+) {
     private val pages by lazy { PhonePages(services.platform.context) }
     private val updating by lazy { UpdatesWiring(services, pages.version()) }
     private val ports by lazy(::buildPorts)
@@ -42,7 +46,9 @@ class SettingsWiring(val services: AppServices) {
     val updates: AppUpdates? get() = updating.updates
 
     /** Where every feature says that something went wrong (US-210); the first use also looks how the app last ended. */
-    val problems: ProblemRecorder by lazy {
+    val problems: ProblemRecorder get() = record
+
+    private val record: StoredProblems by lazy {
         val platform = services.platform
         StoredProblems(platform.phoneState, platform.settings, platform.clock, platform.scope).also { record ->
             platform.scope.launch { PastExits(platform.context, platform.phoneState).recordNew(record) }
@@ -64,6 +70,7 @@ class SettingsWiring(val services: AppServices) {
             ),
             about = { aboutUi(version, licences, isUpdaterOn = model != null) },
             pages = pages,
+            report = { reportPorts(services, record.problems, pages, version, chatTexts) },
             updates = UpdatesPorts(model, updating.phone) {
                 val updates = updates ?: return@UpdatesPorts
                 updateNotification(platform.context).putAway()

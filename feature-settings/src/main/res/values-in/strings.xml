@@ -140,4 +140,110 @@
     <string name="settings_update_channel">Pembaruan aplikasi</string>
     <string name="settings_update_notify_title">Pembaruan siap</string>
     <string name="settings_update_notify_text">Familiar %1$s menunggu ketukan Anda untuk dipasang.</string>
+    <string name="settings_report">Laporkan masalah</string>
+    <string name="settings_report_help">Isu GitHub publik yang sudah terisi dan Anda periksa</string>
+    <string name="settings_report_public">Isu bersifat publik. Siapa pun bisa membaca yang Anda kirim.</string>
+    <string name="settings_report_unsent">Aplikasi tidak mengirim apa pun. Anda memeriksa dan mengirim di GitHub dengan akun sendiri.</string>
+    <string name="settings_report_problem">Masalah</string>
+    <string name="settings_report_none">Bukan yang ini</string>
+    <string name="settings_report_chosen">Dipilih</string>
+    <string name="settings_report_feature">Fitur</string>
+    <string name="settings_report_note">Apa yang terjadi? (opsional)</string>
+    <string name="settings_report_note_hint">Dengan kata-kata Anda</string>
+    <string name="settings_report_preview">Pratinjau</string>
+    <string name="settings_report_writing">Menyusun pratinjau…</string>
+    <string name="settings_report_title_label">Judul</string>
+    <string name="settings_report_body_label">Isi isu</string>
+    <string name="settings_report_hidden_value">%s disembunyikan</string>
+    <string name="settings_report_hidden_none">Tidak ada yang perlu disembunyikan.</string>
+    <string name="settings_report_hide_label">Teks yang disembunyikan</string>
+    <string name="settings_report_hide_hint">Pilih di pratinjau, atau ketik</string>
+    <string name="settings_report_hide">Sembunyikan</string>
+    <string name="settings_report_unhide">Batalkan teks tersembunyi saya</string>
+    <string name="settings_report_attachments">Lampiran</string>
+    <string name="settings_report_diagnostics_help">Lingkungan dan kode yang tercatat. Ketuk untuk menyimpan salinan.</string>
+    <string name="settings_report_picture_help">Periksa sebelum melampirkan. Ketuk untuk menyimpan salinan.</string>
+    <string name="settings_report_black_out">Tutup hitam</string>
+    <string name="settings_report_remove">Hapus gambar</string>
+    <string name="settings_report_add_picture">Tambahkan tangkapan layar</string>
+    <string name="settings_report_pictures_warning">Tangkapan layar tidak disamarkan otomatis. Tutup hitam semua yang pribadi.</string>
+    <string name="settings_report_screenshots_blocked">Tangkapan layar Familiar diblokir selama \"Lindungi semua layar\" aktif.</string>
+    <string name="settings_report_screenshot_setting">Buka pengaturan</string>
+    <string name="settings_report_checked">Saya sudah memeriksa pratinjau dan gambar</string>
+    <string name="settings_report_copy">Salin laporan</string>
+    <string name="settings_report_save">Simpan laporan</string>
+    <string name="settings_report_copy_link">Salin tautan</string>
+    <string name="settings_report_open">Buka halaman isu</string>
+    <string name="settings_report_no_browser">Tidak ada peramban yang terbuka. Salin tautan atau simpan laporan.</string>
+    <string name="settings_report_not_copied">Tidak bisa disalin. Simpan laporan sebagai berkas.</string>
+    <string name="settings_report_not_saved">Berkas tidak bisa disimpan. Coba tempat lain.</string>
+    <string name="settings_report_not_a_picture">Berkas ini bukan gambar yang bisa dibaca.</string>
+    <string name="settings_report_opened">Halaman isu sudah terbuka di peramban.</string>
+    <string name="settings_report_paste">Laporan terlalu panjang untuk tautan dan ada di papan klip. Tempel di halaman tersebut.</string>
+    <string name="settings_report_paste_file">Laporan terlalu panjang untuk tautan dan tidak bisa disalin. Simpan lalu tambahkan di halaman tersebut.</string>
+    <string name="settings_report_steps">Lampirkan berkas, periksa teks, lalu kirim.</string>
+    <string name="settings_report_close">Tutup</string>
+    <string name="settings_report_added_text">Teks yang Anda tambahkan di halaman GitHub tidak disamarkan otomatis.</string>
+    <string name="settings_report_blackout_help">Seret untuk membuat kotak, ketuk kotak untuk memilih. Dengan keyboard: Enter menambah, panah menggeser, Shift dan panah mengubah ukuran, Delete menghapus.</string>
+    <string name="settings_report_add_box">Tambah kotak</string>
+    <string name="settings_report_remove_box">Hapus kotak</string>
+    <string name="settings_report_undo">Urungkan</string>
+    <string name="settings_report_done">Selesai</string>
+    <plurals name="settings_report_secrets">
+        <item quantity="other">%d rahasia</item>
+    </plurals>
+    <plurals name="settings_report_keys">
+        <item quantity="other">%d kunci</item>
+    </plurals>
+    <plurals name="settings_report_fingerprints">
+        <item quantity="other">%d sidik jari kunci</item>
+    </plurals>
+    <plurals name="settings_report_key_files">
+        <item quantity="other">%d berkas kunci</item>
+    </plurals>
+    <plurals name="settings_report_push_tokens">
+        <item quantity="other">%d token notifikasi</item>
+    </plurals>
+    <plurals name="settings_report_pairing">
+        <item quantity="other">%d rahasia penyandingan</item>
+    </plurals>
+    <plurals name="settings_report_hosts">
+        <item quantity="other">%d host</item>
+    </plurals>
+    <plurals name="settings_report_addresses">
+        <item quantity="other">%d alamat</item>
+    </plurals>
+    <plurals name="settings_report_names">
+        <item quantity="other">%d nama</item>
+    </plurals>
+    <plurals name="settings_report_paths">
+        <item quantity="other">%d path</item>
+    </plurals>
+    <plurals name="settings_report_emails">
+        <item quantity="other">%d alamat email</item>
+    </plurals>
+    <plurals name="settings_report_numbers">
+        <item quantity="other">%d nomor</item>
+    </plurals>
+    <plurals name="settings_report_remotes">
+        <item quantity="other">%d repositori</item>
+    </plurals>
+    <plurals name="settings_report_chat">
+        <item quantity="other">%d potongan chat</item>
+    </plurals>
+    <plurals name="settings_report_chosen">
+        <item quantity="other">%d teks pilihan Anda</item>
+    </plurals>
+    <plurals name="settings_report_hidden">
+        <item quantity="other">%1$d bagian disembunyikan: %2$s</item>
+    </plurals>
+    <plurals name="settings_report_times">
+        <item quantity="other">%1$s %2$s · %3$d kali</item>
+    </plurals>
+    <plurals name="settings_report_own_hidden">
+        <item quantity="other">%d teks pilihan Anda disembunyikan.</item>
+    </plurals>
+    <plurals name="settings_report_boxes">
+        <item quantity="other">%1$s dengan %2$d kotak</item>
+    </plurals>
 </resources>

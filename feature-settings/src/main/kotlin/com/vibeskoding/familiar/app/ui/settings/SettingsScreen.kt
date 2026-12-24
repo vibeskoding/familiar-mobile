@@ -37,6 +37,7 @@ import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.RowTexts
 import com.vibeskoding.familiar.ui.system.component.currentWidthClass
 import com.vibeskoding.familiar.ui.system.icons.ActionIcons
+import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -117,6 +118,13 @@ private fun Categories(
                 { onOpen(item.section) },
                 selected = item.section == chosen?.section,
             )
+        }
+        if (ui.canReport) {
+            item(key = "report") {
+                val help = stringResource(R.string.settings_report_help)
+                val texts = RowTexts(stringResource(R.string.settings_report), help, FamiliarIcon.BugReport)
+                ActionRow(texts, actions.moves.report)
+            }
         }
         item(key = "about") {
             val help = stringResource(R.string.settings_about_help)

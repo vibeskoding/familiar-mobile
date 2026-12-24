@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.DensityChoice
 import com.vibeskoding.familiar.core.settings.LockGrace
 import com.vibeskoding.familiar.core.settings.Setting
+import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.core.settings.StoredChoice
 import com.vibeskoding.familiar.core.settings.ThemeChoice
 import com.vibeskoding.familiar.host.computer.ComputerRepository
@@ -37,9 +38,12 @@ class SettingsModel(
     private val preferences: List<PreferenceItem> =
         listOf(SwitchItem.entries, ChoiceItem.entries).flatten().filter { it.setting in wired }
 
+    /** A problem can be reported while the record of problems is on (US-211.1). */
+    val canReport: Flow<Boolean> = store.observe(Settings.problemReports)
+
     val ui: Flow<SettingsUi> =
-        combine(values(), clearRows(computers), updates, failure) { rows, clear, update, failed ->
-            SettingsUi(sectionsOf(rows, clear, update), failed)
+        combine(values(), clearRows(computers), updates, failure, canReport) { rows, clear, update, failed, reports ->
+            SettingsUi(sectionsOf(rows, clear, update), failed, reports)
         }
 
     suspend fun switch(item: SwitchItem, on: Boolean) = report(store.set(item.setting, on), SettingsFailure.NotSaved)
