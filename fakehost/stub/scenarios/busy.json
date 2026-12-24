@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "name": "busy",
+  "description": "A turn that goes on for an hour: the Working state of the demo steps. `claude stop` ends it.",
+  "permissionMode": "default",
+  "steps": [
+    { "op": "say", "text": "Working on it." },
+    { "op": "sleep", "ms": 3600000 }
+  ]
+}

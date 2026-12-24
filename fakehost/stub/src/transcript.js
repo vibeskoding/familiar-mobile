@@ -139,12 +139,12 @@ function createTranscript({ file, sessionId, cwd, version, source }) {
     },
     user: (text, promptId) => append({ type: 'user', promptId, message: { role: 'user', content: text }, origin: { kind: 'human' } }),
     /** One assistant message of `blocks`; every block becomes a row, all sharing one `message.id`. */
-    assistant(blocks, stopReason = 'end_turn') {
+    assistant(blocks, stopReason = 'end_turn', inputTokens = 2) {
       const id = source.token('msg_');
       return blocks.map((block) => append({
         type: 'assistant',
         message: {
-          model: MODEL, id, type: 'message', role: 'assistant', content: [block], stop_reason: stopReason, stop_sequence: null, usage: { input_tokens: 2, output_tokens: 3 },
+          model: MODEL, id, type: 'message', role: 'assistant', content: [block], stop_reason: stopReason, stop_sequence: null, usage: { input_tokens: inputTokens, output_tokens: 3 },
         },
       }));
     },

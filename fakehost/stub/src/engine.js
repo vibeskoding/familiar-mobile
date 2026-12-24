@@ -2,6 +2,8 @@
 // Plays one turn of a scenario: writes the transcript, fires hooks, opens dialogs and reports the session state. It owns no
 // process, socket or timer of its own; the worker (worker.js) gives it everything through `deps`, so tests can drive it directly.
 const { buildPayload } = require('./payloads');
+const { writeSubagent } = require('./subagents');
+const { MODEL } = require('./transcript');
 
 /** The tools after which a terminal shows what changed. */
 const EDIT_TOOLS = new Set(['Edit', 'MultiEdit', 'NotebookEdit', 'Write']);
@@ -9,6 +11,9 @@ const DENIED_TEXT = "The user doesn't want to proceed with this tool use. The to
 const PLAN_APPROVED_TEXT = 'User has approved your plan. You can now start coding.';
 const NOTIFICATION_DELAY_MS = 6000;
 const COMPACT_DURATION_MS = 1000;
+// From 95 % of a context of 200,000 tokens on, the program compacts before the next turn; this is what is then left.
+const COMPACT_AT_TOKENS = 190000;
+const COMPACTED_TOKENS = 30000;
 const WAITING_FOR = Object.freeze({ permission: 'permission prompt', question: 'input needed', plan: 'permission prompt' });
 const PERMISSION_SOURCE = Object.freeze({ terminal: 'user_temporary', hook: 'hook', auto: 'config' });
 
@@ -19,11 +24,13 @@ const PERMISSION_SOURCE = Object.freeze({ terminal: 'user_temporary', hook: 'hoo
  *   setState(state, waitingFor?)
  *   emit(text)             a line for attached terminals and `claude logs`
  *   sleep(ms)              scaled, rejects when the session stops
+ *   mode()                 the permission mode the person chose on the terminal, if any
  *   abortSignal            aborted when the session stops; its `reason` is thrown, so no step, hook or `Stop` starts after that
  */
 function createEngine(deps) {
   const { session, source, dialogs } = deps;
   let lastPromptId;
+  let heldTokens = 0;
   const transcriptFile = () => deps.transcript().file;
   /** Throws the abort reason once the session is stopping. */
   const checkAborted = () => deps.abortSignal.throwIfAborted();
@@ -32,8 +39,9 @@ function createEngine(deps) {
     return deps.fire(event, buildPayload(event, session, transcriptFile(), turn, fields), { toolName });
   }
 
-  function say(turn, text) {
-    deps.transcript().assistant([{ type: 'text', text }]);
+  function say(turn, text, tokens) {
+    deps.transcript().assistant([{ type: 'text', text }], 'end_turn', tokens);
+    heldTokens = tokens ?? heldTokens;
     turn.lastText = text;
     deps.emit(text);
   }
@@ -84,7 +92,8 @@ function createEngine(deps) {
   async function runTool(turn, { kind, tool, input, needsPermission, success }) {
     const t0 = source.now();
     const { id, rowUuid } = deps.transcript().toolUse(tool, input);
-    const decision = await decide(turn, { kind, tool, input, toolUseId: id, needsPermission });
+    const isAsked = needsPermission && !(kind === 'permission' && turn.permissionMode === 'bypassPermissions');
+    const decision = await decide(turn, { kind, tool, input, toolUseId: id, needsPermission: isAsked });
     const pd = permissionDecision(decision);
     if (decision.behavior === 'deny') {
       const text = decision.message ? `${DENIED_TEXT} ${decision.message}` : DENIED_TEXT;
@@ -103,7 +112,27 @@ function createEngine(deps) {
   const answersText = (answers) => `Your questions have been answered: ${Object.entries(answers).map(([q, a]) => `"${q}"="${a}"`).join(', ')}. You can now continue with these answers in mind.`;
 
   const OPS = {
-    say: async (turn, step) => say(turn, step.text.replaceAll('{{prompt}}', turn.prompt)),
+    say: async (turn, step) => say(turn, step.text.replaceAll('{{prompt}}', turn.prompt), step.tokens),
+    async agent(turn, step) {
+      const transcript = deps.transcript();
+      const agentId = source.token('a').replace(/[^A-Za-z0-9]/g, '0');
+      const input = { description: step.description, prompt: step.prompt, subagent_type: step.agentType };
+      const { id, rowUuid } = transcript.toolUse('Agent', input);
+      transcript.toolResult(id, `Async agent launched successfully. agentId: ${agentId}`, {
+        toolUseResult: { isAsync: true, status: 'async_launched', agentId, description: step.description, prompt: step.prompt }, sourceUuid: rowUuid,
+      });
+      writeSubagent({
+        ...step, transcriptFile: transcript.file, source, model: MODEL, sessionId: session.sessionId, cwd: session.cwd, agentId, callId: id,
+      });
+    },
+    async background(turn, step) {
+      const transcript = deps.transcript();
+      const { id, rowUuid } = transcript.toolUse('Bash', { command: step.command, description: step.description, run_in_background: true });
+      const backgroundTaskId = source.token('b').replace(/[^A-Za-z0-9]/g, '0').slice(0, 9);
+      transcript.toolResult(id, `Command running in background with ID: ${backgroundTaskId}`, {
+        toolUseResult: { stdout: '', stderr: '', interrupted: false, backgroundTaskId }, sourceUuid: rowUuid,
+      });
+    },
     sleep: (turn, step) => deps.sleep(step.ms),
     async numbered(turn, step) {
       for (let n = 1; n <= step.count; n += 1) {
@@ -143,12 +172,23 @@ function createEngine(deps) {
     },
   };
 
+  /** Compacts a context that is nearly full, before the turn that would not fit. */
+  function makeRoom() {
+    if (heldTokens < COMPACT_AT_TOKENS) return;
+    deps.transcript().compact({
+      trigger: 'auto', preTokens: heldTokens, postTokens: COMPACTED_TOKENS, durationMs: COMPACT_DURATION_MS, summary: 'The project was read and discussed.',
+    });
+    heldTokens = COMPACTED_TOKENS;
+    deps.emit('Conversation compacted');
+  }
+
   /** Plays `scenario` for `prompt`. Rejects if the session stops meanwhile. */
   async function runTurn(scenario, prompt) {
-    const turn = { prompt, promptId: source.uuid(), permissionMode: scenario.permissionMode, lastText: '' };
+    const turn = { prompt, promptId: source.uuid(), permissionMode: deps.mode?.() ?? scenario.permissionMode, lastText: '' };
     lastPromptId = turn.promptId;
     const startedAt = source.now();
     deps.setState('working');
+    makeRoom();
     deps.transcript().user(prompt, turn.promptId);
     deps.transcript().lastPrompt(prompt);
     deps.recordReceived(prompt);

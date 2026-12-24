@@ -7,6 +7,7 @@
 //   FAKE_CLAUDE_VERSION           printed by `claude --version`                           default 2.1.348
 //   FAKE_CLAUDE_SCENARIO          scenario of new turns (see scenario.js)                 default: the `scenario` file, else `echo`
 //   FAKE_CLAUDE_TIME_SCALE        multiplier of every scripted delay; 0 = no waiting      default 1
+//   FAKE_CLAUDE_MODES             modes Shift+Tab steps through, comma separated         default default,acceptEdits,plan
 //   FAKE_CLAUDE_SCENARIO_DIR      folder of scenario files, an absolute path              default: the shipped scenarios
 //   FAKE_CLAUDE_SEED              when set, ids and timestamps are deterministic
 //   FAKE_CLAUDE_DIALOG_TIMEOUT_S  a pending dialog nobody answers is denied after this    default 300
@@ -56,6 +57,7 @@ function resolveConfig(env = process.env, home = os.homedir()) {
     trustGate: env.FAKE_CLAUDE_TRUST_GATE === '1',
     trustGateFile: path.join(stateDir, 'trust-gate'),
     scenario,
+    modes: env.FAKE_CLAUDE_MODES ? env.FAKE_CLAUDE_MODES.split(',') : undefined,
     version: env.FAKE_CLAUDE_VERSION || DEFAULTS.version,
     timeScale: nonNegative('FAKE_CLAUDE_TIME_SCALE', env.FAKE_CLAUDE_TIME_SCALE, DEFAULTS.timeScale),
     seed: env.FAKE_CLAUDE_SEED,

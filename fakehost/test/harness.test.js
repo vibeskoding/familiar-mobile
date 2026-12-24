@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { removeRun, KEY_ROOT } = require('../harness/host');
+const { removeRun, KEY_ROOT, VARIANTS, imageExists, docker, NAME_PREFIX } = require('../harness/host');
 
 const HAS_DOCKER = spawnSync('docker', ['version', '--format', '{{.Server.Version}}'], { timeout: 15000 }).status === 0;
 
@@ -46,6 +46,21 @@ test('removeRun removes the keys of its run and asks docker for the run\'s conta
     assert.equal(fs.existsSync(dir), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('removeRun removes a container that was left under the label of its run', { skip: !HAS_DOCKER && 'no docker daemon' }, async (t) => {
+  const built = [];
+  for (const variant of VARIANTS) if (await imageExists(variant)) built.push(variant);
+  if (built.length === 0) return t.skip('no fake host image is built');
+  const run = `left${process.pid}`;
+  const name = `${NAME_PREFIX}${run}`;
+  assert.equal((await docker(['create', '--name', name, '--label', `fam-fakehost.run=${run}`, built[0].tag])).code, 0);
+  try {
+    assert.deepEqual(await removeRun(run), [name]);
+    assert.notEqual((await docker(['container', 'inspect', name])).code, 0);
+  } finally {
+    await docker(['rm', '--force', name]);
   }
 });
 

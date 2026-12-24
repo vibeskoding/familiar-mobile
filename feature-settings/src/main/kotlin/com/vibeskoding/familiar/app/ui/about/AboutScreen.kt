@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -14,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.presentation.about.AboutLink
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
 import com.vibeskoding.familiar.app.settings.R
+import com.vibeskoding.familiar.core.design.CapTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.text.LicenceText
 import com.vibeskoding.familiar.ui.system.component.ActionRow
@@ -57,12 +60,15 @@ fun AboutScreen(
             title = licence?.name ?: stringResource(R.string.settings_about),
             onBack = { if (licence == null) back() else reading = null },
         )
+        // Lines of text stay readable on a wide window; the app bar keeps the whole width.
+        val column = Modifier.align(Alignment.CenterHorizontally)
+        val page = column.widthIn(max = CapTokens.content.toComposeDp()).fillMaxSize()
         if (licence == null) {
-            AboutPage(ui, notOpened, AboutRows({ reading = it.name }, report, tools)) { link ->
+            AboutPage(ui, notOpened, AboutRows({ reading = it.name }, report, tools), page) { link ->
                 notOpened = link.takeUnless(browse)
             }
         } else {
-            LicencePage(licence)
+            LicencePage(licence, page)
         }
     }
 }
@@ -71,8 +77,14 @@ fun AboutScreen(
 private class AboutRows(val read: (LicenceText) -> Unit, val report: (() -> Unit)?, val tools: AboutTools?)
 
 @Composable
-private fun AboutPage(ui: AboutUi, notOpened: AboutLink?, rows: AboutRows, onBrowse: (AboutLink) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize()) {
+private fun AboutPage(
+    ui: AboutUi,
+    notOpened: AboutLink?,
+    rows: AboutRows,
+    modifier: Modifier,
+    onBrowse: (AboutLink) -> Unit,
+) {
+    LazyColumn(modifier) {
         item {
             Paragraph(
                 stringResource(R.string.settings_version, ui.version.name, ui.version.build),
@@ -116,8 +128,8 @@ private fun AboutPage(ui: AboutUi, notOpened: AboutLink?, rows: AboutRows, onBro
 }
 
 @Composable
-private fun LicencePage(licence: LicenceText) {
-    SelectionContainer {
+private fun LicencePage(licence: LicenceText, modifier: Modifier) {
+    SelectionContainer(modifier) {
         LazyColumn(Modifier.fillMaxSize()) { items(licence.lines) { Paragraph(it) } }
     }
 }

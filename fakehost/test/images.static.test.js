@@ -95,7 +95,11 @@ test('no shipped file under fakehost uses a floating tag, and no private key is 
 test('the entry point refuses bad input before it starts sshd', () => {
   const text = read(path.join(IMAGES, 'common', 'entrypoint.sh'));
   assert.match(text, /^set -eu$/m);
-  assert.match(text, /exec \/usr\/sbin\/sshd -D -e -f \/etc\/fakehost\/sshd_config$/m);
+  assert.match(text, /^set -- -D -e -f \/etc\/fakehost\/sshd_config$/m);
+  assert.match(text, /^exec \/usr\/sbin\/sshd "\$@"$/m);
+  // A password is taken only when the caller asks for it, as the demo computers do.
+  assert.equal(text.match(/PasswordAuthentication=yes/g).length, 1);
+  assert.match(text, /^if \[ "\$\{FAKEHOST_PASSWORD_AUTH:-\}" = 1 \]; then set -- -o PasswordAuthentication=yes "\$@"; fi$/m);
   for (const refusal of ['one line', 'OpenSSH public key line', 'login or plain', 'set FAKEHOST_AUTHORIZED_KEY']) assert.ok(text.includes(refusal), refusal);
   assert.match(read(path.join(IMAGES, 'common', 'sshd_config')), /^PasswordAuthentication no$/m);
   assert.match(read(path.join(IMAGES, 'common', 'sshd_config')), /^AcceptEnv FAMILIAR_\*$/m);
@@ -103,9 +107,11 @@ test('the entry point refuses bad input before it starts sshd', () => {
 
 test('the build context lists only what the images copy', () => {
   const ignore = read(path.join(REPO, '.dockerignore')).split('\n').filter((l) => l && !l.startsWith('#'));
-  assert.deepEqual(ignore, ['*', '!fakehost/stub', '!fakehost/oracle', '!fakehost/lib', '!fakehost/images/common', '!conformance/reference', 'fakehost/stub/test', 'fakehost/oracle/test', 'fakehost/lib/test']);
+  assert.deepEqual(ignore, ['*', '!fakehost/stub', '!fakehost/oracle', '!fakehost/lib', '!fakehost/demo', '!fakehost/images/common', '!conformance/reference', 'fakehost/stub/test', 'fakehost/oracle/test', 'fakehost/demo/test', 'fakehost/lib/test']);
   for (const variant of VARIANTS) {
     const copies = [...dockerfileOf(variant).matchAll(/^COPY (?!--from)(\S+) /gm)].map((m) => m[1]);
-    assert.deepEqual(copies, ['fakehost/images/common/sshd_config', 'fakehost/images/common/entrypoint.sh', 'fakehost/stub', 'fakehost/oracle', 'fakehost/lib', 'conformance/reference']);
+    // Only the Debian image is a demo computer: it also holds git and the demo kit.
+    const demo = variant.name === 'debian-12' ? ['fakehost/demo'] : [];
+    assert.deepEqual(copies, ['fakehost/images/common/sshd_config', 'fakehost/images/common/entrypoint.sh', 'fakehost/stub', 'fakehost/oracle', 'fakehost/lib', ...demo, 'conformance/reference']);
   }
 });

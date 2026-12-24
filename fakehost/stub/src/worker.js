@@ -90,9 +90,10 @@ async function runWorker(config, id, env = process.env) {
     fire: (event, payload, opts) => hooks.fire(event, payload, opts),
     recordReceived: io.receive,
     changed: (input) => terminal.changed(input),
+    mode: () => terminal.chosenMode(),
   });
   const commands = createLocalCommands({ config, env, store, source, io, transcript: { get: () => transcript, set: (t) => { transcript = t; } } });
-  const terminal = createTerminalState({ io, transcript: () => transcript });
+  const terminal = createTerminalState({ io, transcript: () => transcript, allowed: config.modes });
   const lifecyclePayload = (event, fields) => buildPayload(event, io.session(), transcript.file, undefined, fields);
   let stopping = null;
 

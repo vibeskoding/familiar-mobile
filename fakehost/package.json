@@ -6,7 +6,7 @@
   "type": "commonjs",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test:unit": "node --test \"stub/test/*.test.js\" \"oracle/test/*.test.js\" \"lib/test/*.test.js\" \"contract/test/*.test.js\" \"update/test/*.test.js\" test/images.static.test.js test/support.test.js test/harness.test.js",
+    "test:unit": "node --test \"stub/test/*.test.js\" \"oracle/test/*.test.js\" \"lib/test/*.test.js\" \"contract/test/*.test.js\" \"update/test/*.test.js\" \"demo/test/*.test.js\" \"net/test/*.test.js\" \"capture/test/*.test.js\" test/images.static.test.js test/support.test.js test/harness.test.js",
     "test:stub": "node --test --test-concurrency=3 test/stub-session.test.js",
     "test:docker": "node --test test/fakehost.docker.test.js",
     "images": "node harness/cli.js list",
