@@ -44,6 +44,10 @@ internal fun AllowPhone(ui: BlockerUi, actions: DetailsActions, modifier: Modifi
         FamiliarText(stringResource(SystemR.string.allow_how), colour = FamiliarTheme.palette.surface.foregroundMuted)
         SwitchRow(RowTexts(stringResource(R.string.computers_limit)), isLimited, { isLimited = it })
         if (isLimited) LimitWarning(ui.networks)
+        val install = actions.installWithPassword
+        if (install != null && key is PhoneKeyState.Ready) {
+            PasswordOnce(username, ui.password) { install(it, key.line) }
+        }
     }
 }
 

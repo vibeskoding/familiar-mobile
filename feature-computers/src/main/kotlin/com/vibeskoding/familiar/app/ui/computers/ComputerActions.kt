@@ -41,4 +41,6 @@ data class DetailsActions(
     val text: TextActions,
     val rename: (suspend (String) -> SaveResult)? = null,
     val replaceKey: ((ConnectionBlocker.IdentityChanged) -> Unit)? = null,
+    /** Adds the key line with the password of the person, which the receiver overwrites (US-005). */
+    val installWithPassword: ((password: CharArray, line: String) -> Unit)? = null,
 )

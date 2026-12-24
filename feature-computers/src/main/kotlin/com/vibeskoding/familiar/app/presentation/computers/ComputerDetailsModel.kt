@@ -32,6 +32,7 @@ data class ComputerDetailsUi(
     val blocker: ConnectionBlocker?,
     val phoneKey: PhoneKeyState,
     val identity: IdentityUi = IdentityUi(),
+    val password: PasswordInstall = PasswordInstall.Idle,
 )
 
 /** The saved identity of a computer: its [fingerprint], and every time the person replaced it, the newest first. */

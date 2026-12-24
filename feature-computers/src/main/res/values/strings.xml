@@ -183,4 +183,13 @@
     <string name="computers_limit">Limit to my networks</string>
     <string name="computers_limit_networks">Only Tailscale and %1$s will get in. From any other network the computer refuses this phone.</string>
     <string name="computers_limit_tailscale">This phone is in no Wi-Fi now, so only Tailscale will get in. From any other network the computer refuses this phone.</string>
+    <string name="computers_password_title">Or use your password once</string>
+    <string name="computers_password_field">Password of %1$s</string>
+    <string name="computers_password_explained">The app signs in once, adds the key line and forgets the password. It is never saved.</string>
+    <string name="computers_password_add">Sign in and add the key</string>
+    <string name="computers_password_working">Adding the key…</string>
+    <string name="computers_password_refused">Password not accepted (try %1$d). The command above works without it.</string>
+    <string name="computers_password_off">Password sign-in is turned off on this computer. Use the command instead.</string>
+    <string name="computers_password_not_reached">The computer could not be reached. Try again.</string>
+    <string name="computers_password_not_written">Signed in, but the key line could not be added. Use the command instead.</string>
 </resources>

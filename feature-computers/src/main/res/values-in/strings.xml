@@ -177,4 +177,13 @@
     <string name="computers_limit">Batasi ke jaringan saya</string>
     <string name="computers_limit_networks">Hanya Tailscale dan %1$s yang bisa masuk. Dari jaringan lain, komputer menolak ponsel ini.</string>
     <string name="computers_limit_tailscale">Ponsel ini sedang tidak di Wi-Fi, jadi hanya Tailscale yang bisa masuk. Dari jaringan lain, komputer menolak ponsel ini.</string>
+    <string name="computers_password_title">Atau pakai kata sandi sekali</string>
+    <string name="computers_password_field">Kata sandi %1$s</string>
+    <string name="computers_password_explained">Aplikasi masuk sekali, menambahkan baris kunci, lalu melupakan kata sandinya. Kata sandi tidak pernah disimpan.</string>
+    <string name="computers_password_add">Masuk dan tambahkan kunci</string>
+    <string name="computers_password_working">Menambahkan kunci…</string>
+    <string name="computers_password_refused">Kata sandi ditolak (percobaan %1$d). Perintah di atas bisa dipakai tanpa kata sandi.</string>
+    <string name="computers_password_off">Masuk dengan kata sandi dimatikan di komputer ini. Pakai perintahnya.</string>
+    <string name="computers_password_not_reached">Komputer tidak dapat dihubungi. Coba lagi.</string>
+    <string name="computers_password_not_written">Berhasil masuk, tetapi baris kunci tidak bisa ditambahkan. Pakai perintahnya.</string>
 </resources>

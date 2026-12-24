@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.presentation.computers.PasswordInstall
 import com.vibeskoding.familiar.app.presentation.computers.SetupModel
 import com.vibeskoding.familiar.app.ui.computers.AddComputerActions
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
@@ -100,6 +101,7 @@ private fun OnTheWay(id: Long, ports: ComputersPorts, back: () -> Unit, modifier
     val answers = rememberCoroutineScope()
     val text = textActionsOf(LocalContext.current, ports.phone.copies)
     val networks by produceState(emptyList<String>()) { value = ports.phone.networks() }
+    val password by remember(id) { ports.keyInstall.state(id) }.collectAsStateWithLifecycle(PasswordInstall.Idle)
     ui?.let { shown ->
         val actions = DetailsActions(
             leave = back,
@@ -107,8 +109,9 @@ private fun OnTheWay(id: Long, ports: ComputersPorts, back: () -> Unit, modifier
             trust = { identity -> answers.launch { notStored = !model.trust(id, identity) } },
             text = text,
             replaceKey = { changed -> answers.launch { notStored = !model.replaceKey(id, changed) } },
+            installWithPassword = { typed, line -> ports.scope.launch { ports.keyInstall.install(id, typed, line) } },
         )
-        ComputerDetailsScreen(shown, notStored, actions, modifier, networks)
+        ComputerDetailsScreen(shown.copy(password = password), notStored, actions, modifier, networks)
     }
 }
 

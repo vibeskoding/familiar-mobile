@@ -19,6 +19,8 @@ import com.vibeskoding.familiar.app.presentation.computers.CheckUpModel
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
 import com.vibeskoding.familiar.app.presentation.computers.HealthUi
+import com.vibeskoding.familiar.app.presentation.computers.KeyInstallModel
+import com.vibeskoding.familiar.app.presentation.computers.PasswordInstall
 import com.vibeskoding.familiar.app.ui.computers.AddComputerActions
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
 import com.vibeskoding.familiar.app.ui.computers.BackgroundStopNotice
@@ -40,6 +42,7 @@ internal class ComputersPorts(
     val computers: ComputersModel get() = models.computers
     val connections: ConnectionsModel get() = models.connections
     val checkUp: CheckUpModel get() = models.checkUp
+    val keyInstall: KeyInstallModel get() = models.keyInstall
 }
 
 /** What the screens take from the phone itself: its clipboard, and the networks it is in now. */
@@ -50,6 +53,7 @@ internal class ComputerModels(
     val computers: ComputersModel,
     val connections: ConnectionsModel,
     val checkUp: CheckUpModel,
+    val keyInstall: KeyInstallModel,
 )
 
 /** The screens of the computers; [ports] are asked for only when the first one is drawn. */
@@ -124,9 +128,10 @@ private fun Details(id: Long, ports: ComputersPorts, navigator: Navigator, modif
     val answers = rememberCoroutineScope()
     LaunchedEffect(id) { model.connect(id) }
     val networks by produceState(emptyList<String>()) { value = ports.phone.networks() }
+    val password by remember(id) { ports.keyInstall.state(id) }.collectAsStateWithLifecycle(PasswordInstall.Idle)
     ui?.let { shown ->
         ComputerDetailsScreen(
-            ui = shown,
+            ui = shown.copy(password = password),
             checkUp = { ComputerSetUp(id, ports) { navigator.open(Destination.ComputerCards(id)) } },
             notStored = notStored,
             networks = networks,
@@ -137,6 +142,9 @@ private fun Details(id: Long, ports: ComputersPorts, navigator: Navigator, modif
                 text = textActionsOf(context, ports.phone.copies),
                 rename = { label -> ports.computers.rename(shown.computer, label) },
                 replaceKey = { changed -> answers.launch { notStored = !model.replaceKey(id, changed) } },
+                installWithPassword = { typed, line ->
+                    ports.scope.launch { ports.keyInstall.install(id, typed, line) }
+                },
             ),
             modifier = modifier,
         )

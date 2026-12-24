@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,6 +28,7 @@ import com.vibeskoding.familiar.app.presentation.computers.ConnectionBlocker
 import com.vibeskoding.familiar.app.presentation.computers.FailedAttempt
 import com.vibeskoding.familiar.app.presentation.computers.HealthUi
 import com.vibeskoding.familiar.app.presentation.computers.IdentityUi
+import com.vibeskoding.familiar.app.presentation.computers.PasswordInstall
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.app.presentation.computers.SaveResult
 import com.vibeskoding.familiar.core.computer.Computer
@@ -326,5 +328,23 @@ class ComputersScreensTest {
         seen("from=\\\"100.64.0.0/10,192.168.1.0/24\\\"")
         compose.onNodeWithText("Limit to my networks").performScrollTo().performClick()
         absent("from=")
+    }
+
+    @Test
+    fun thePasswordIsTypedOnceAndLeavesTheFieldEmpty() {
+        val refused = ConnectionState.Offline(OfflineReason.SignInRefused)
+        val password = details.copy(installWithPassword = { typed, line -> events += "${typed.concatToString()} $line" })
+        var ui by mutableStateOf(ComputerDetailsUi(desk, refused, null, ConnectionBlocker.AllowPhone, key))
+        compose.setContent { FamiliarTheme { ComputerDetailsScreen(ui, false, password) } }
+        compose.onNodeWithContentDescription("Password of user").performScrollTo().performTextInput("secret")
+        compose.onNodeWithText("Sign in and add the key").performScrollTo().performClick()
+        compose.onNodeWithText("Sign in and add the key").performClick()
+        assertEquals(listOf("secret key line"), events, "the field is empty after the first press")
+        ui = ui.copy(password = PasswordInstall.Refused(2))
+        seen("Password not accepted (try 2)")
+        seen("install command")
+        ui = ui.copy(password = PasswordInstall.Off)
+        seen("Password sign-in is turned off on this computer")
+        absent("Sign in and add the key")
     }
 }

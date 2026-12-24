@@ -38,7 +38,7 @@ fun ComputerDetailsScreen(
         ConnectionStatus(ui, actions, modifier, checkUp)
     } else {
         ConnectionBlockerScreen(
-            ui = BlockerUi(blocker, ui.computer, ui.phoneKey, ranCommand, notStored, networks),
+            ui = BlockerUi(blocker, ui.computer, ui.phoneKey, ranCommand, notStored, networks, ui.password),
             actions = actions.copy(
                 retry = {
                     ranCommand = blocker == ConnectionBlocker.AllowPhone

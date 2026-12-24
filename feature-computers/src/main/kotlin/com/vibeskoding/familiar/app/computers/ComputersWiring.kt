@@ -17,6 +17,7 @@ import com.vibeskoding.familiar.app.adapter.network.AndroidNetworkWatch
 import com.vibeskoding.familiar.app.adapter.network.localNetworks
 import com.vibeskoding.familiar.app.adapter.ssh.KeystoreIdentity
 import com.vibeskoding.familiar.app.adapter.ssh.SshCrypto
+import com.vibeskoding.familiar.app.adapter.ssh.SshKeyInstaller
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
@@ -25,6 +26,7 @@ import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.computers.CheckUpModel
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
+import com.vibeskoding.familiar.app.presentation.computers.KeyInstallModel
 import com.vibeskoding.familiar.app.presentation.computers.SetupModel
 import com.vibeskoding.familiar.app.presentation.computers.TrustRecord
 import com.vibeskoding.familiar.core.result.getOrNull
@@ -154,7 +156,10 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val look = cards?.let { CardsLook.over(it.packages) }
         val checkUp = CheckUp(pool, CheckTools(ScriptCliProbe(), CliSessionsLook(), look), profiles)
         val background = BackgroundChoice(services.platform.phoneState)
-        val models = ComputerModels(computers, connections, CheckUpModel(checkUp, profiles, background))
+        val installer = SshKeyInstaller(SshjConnector(identity, io))
+        val keyInstall = KeyInstallModel(repository, installer, pool)
+        val checkUpModel = CheckUpModel(checkUp, profiles, background)
+        val models = ComputerModels(computers, connections, checkUpModel, keyInstall)
         val phone = PhoneSide(copies) { withContext(io) { localNetworks() } }
         return ComputersPorts(models, health, phone, services.platform.scope)
     }
