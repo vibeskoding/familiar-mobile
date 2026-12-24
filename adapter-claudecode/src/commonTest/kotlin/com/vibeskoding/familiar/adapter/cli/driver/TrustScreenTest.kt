@@ -54,4 +54,17 @@ class TrustScreenTest {
         val quoted = arrayOf("● Do you trust the files in this folder?", " ❯ 1. Yes, proceed", "   2. No, exit")
         assertEquals(FolderTrust.Settled, trustOf(*quoted, rule, "❯ ", rule, "  ⏸ manual mode on"))
     }
+
+    @Test
+    fun aQuestionUnderAConversationIsNotTheOneForTrustInASession() {
+        val question = arrayOf("Do you trust the files in this folder?", " ❯ 1. Yes, proceed", "   2. No, exit")
+        fun ofSession(vararg lines: String) = sessionTrustOf(
+            ScreenEmulator(80, HEIGHT).apply { feed(lines.joinToString("\r\n").encodeToByteArray()) }.screen(),
+        )
+        assertEquals(FolderTrust.Asked, ofSession(*question))
+        listOf("● I will ask you.", "⏺ Bash(ls)", "\u001B[48;5;237m❯ hello\u001B[49m").forEach { said ->
+            assertEquals(FolderTrust.Settled, ofSession(said, "", *question), said)
+        }
+        assertEquals(FolderTrust.Asked, ofSession("  ● indented text of a dialog", *question))
+    }
 }

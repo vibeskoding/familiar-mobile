@@ -29,6 +29,9 @@ import kotlin.time.Duration.Companion.seconds
 /** How long a session that ended may still be listed as running. */
 private val END_IS_LISTED_WITHIN = 5.seconds
 
+/** The box and every dialog take more rows than this; `attach` prints one line with the job's name before them. */
+private const val SCREEN_ROWS = 2
+
 /**
  * Opens the CLI's own screens for the person: of a session, of all of them, and of a program started in a folder. A
  * session is attached under its lock of [locks], so an action of the app that runs ends first and the view comes last.
@@ -73,7 +76,10 @@ public class CliTerminals(
         size: TerminalSize,
     ): Outcome<PlaceTerminal, OpenError> = link.openTerminal(command, size)
         .mapError(OpenError::Host)
-        .map { channel -> LinkedTerminal(channel, link) { isOver(place) } }
+        .map { channel -> LinkedTerminal(channel, link, trustReader(place)) { isOver(place) } }
+
+    private fun trustReader(place: TerminalPlace): (TerminalScreen) -> FolderTrust =
+        if (place is TerminalPlace.Session) ::sessionTrustOf else ::folderTrustOf
 
     /**
      * Reads the list again, because the one at hand is from before the end. The session was on it when it was opened,
@@ -98,12 +104,16 @@ public class CliTerminals(
 private class LinkedTerminal(
     private val channel: TerminalChannel,
     private val link: HostLink,
+    private val trustOf: (TerminalScreen) -> FolderTrust,
     private val isOver: suspend () -> Boolean,
 ) : PlaceTerminal,
     TerminalChannel by channel {
     override suspend fun hasEnded(): Boolean = link.run(AttachScripts.NOTHING, SCRIPT_LIMIT) is Outcome.Success
 
-    override fun folderTrust(screen: TerminalScreen): FolderTrust = folderTrustOf(screen)
+    override fun folderTrust(screen: TerminalScreen): FolderTrust = trustOf(screen)
+
+    override fun showsProgram(screen: TerminalScreen): Boolean =
+        screen.rows.count { it.text.isNotEmpty() } >= SCREEN_ROWS
 
     override suspend fun isSessionOver(): Boolean = isOver()
 }

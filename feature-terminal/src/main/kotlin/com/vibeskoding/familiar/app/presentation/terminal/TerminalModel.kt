@@ -168,7 +168,7 @@ class TerminalModel(
                 shown.update { it.asked(filter.passwordPrompt?.let { line -> PasswordPrompt(attachment, line) }) }
                 watch.drew(safe)
                 display.draw(safe)
-                keyboard.value = typed
+                if (watch.isShown) keyboard.value = typed
                 show(TerminalPhase.Live)
             }
         } finally {

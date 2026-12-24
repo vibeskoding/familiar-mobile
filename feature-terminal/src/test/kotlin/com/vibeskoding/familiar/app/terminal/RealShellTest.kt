@@ -190,6 +190,8 @@ class RealShellTest {
 
         override fun folderTrust(screen: TerminalScreen): FolderTrust = trustOn(screen)
 
+        override fun showsProgram(screen: TerminalScreen): Boolean = showsMoreThanALine(screen)
+
         override suspend fun isSessionOver(): Boolean = true
 
         override suspend fun write(bytes: ByteArray): Outcome<Unit, HostError> = withContext(threads.blocking) {

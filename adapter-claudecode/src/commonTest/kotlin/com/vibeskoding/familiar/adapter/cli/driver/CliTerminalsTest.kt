@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.terminal.ScreenEmulator
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.terminal.OpenError
 import com.vibeskoding.familiar.host.terminal.TerminalChannel
@@ -211,6 +212,16 @@ class CliTerminalsTest {
         assertNotNull(terminals.open(session, VIEW).getOrNull())
         locks.of(ref).lock()
         assertNotNull(terminals.open(TerminalPlace.AgentView(COMPUTER), VIEW).getOrNull())
+    }
+
+    @Test
+    fun theLineAttachPrintsFirstIsNotItsScreen() = runTest {
+        val terminal = assertNotNull(terminals(RUNNING).open(session, VIEW).getOrNull())
+        fun drawn(text: String) = ScreenEmulator(VIEW.columns, VIEW.rows)
+            .apply { feed(text.encodeToByteArray()) }.screen()
+        assertFalse(terminal.showsProgram(drawn("")))
+        assertFalse(terminal.showsProgram(drawn("claude 99ee0aa8 demo\r\n")))
+        assertTrue(terminal.showsProgram(drawn("Do you want to proceed?\r\n ❯ 1. Yes")))
     }
 
     private object SilentChannel : TerminalChannel {

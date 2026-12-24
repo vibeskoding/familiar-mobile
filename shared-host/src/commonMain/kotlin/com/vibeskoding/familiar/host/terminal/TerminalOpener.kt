@@ -60,6 +60,12 @@ public interface PlaceTerminal : TerminalChannel {
     /** What [screen], drawn from [output], says about the trust in the folder. It is only read; no key follows. */
     public fun folderTrust(screen: TerminalScreen): FolderTrust
 
+    /**
+     * True once [screen] is the program's own screen and not only a line printed before it. Until then no key of the
+     * person is sent: it would reach a question that is not drawn yet.
+     */
+    public fun showsProgram(screen: TerminalScreen): Boolean
+
     /** After [hasEnded]: true when the session itself is over, false when it was only left or nobody knows. */
     public suspend fun isSessionOver(): Boolean
 }
