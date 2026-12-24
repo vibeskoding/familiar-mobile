@@ -77,22 +77,27 @@ internal fun ComposerBox(
             .fillMaxWidth()
             .background(palette.surface.surface.toColor(), shape)
             .border(width, edge.toColor(), shape)
-            .padding(horizontal = SpacingTokens.s3.toComposeDp())
             .padding(bottom = SpacingTokens.s1.toComposeDp()),
     ) {
         val texts = MessageFieldTexts(stringResource(R.string.composer_message), placeholder(outbox))
-        MessageField(
-            state = field,
-            texts = texts,
-            enterSends = input.enterSends,
-            onSend = onEnter,
-            interaction = interaction,
-            modifier = Modifier.focusRequester(input.focus),
-            watch = remember(actions) { MentionTrigger(actions.onMention) },
-        )
-        Notices(notices)
+        Column(Modifier.padding(horizontal = SpacingTokens.edge.toComposeDp())) {
+            MessageField(
+                state = field,
+                texts = texts,
+                enterSends = input.enterSends,
+                onSend = onEnter,
+                interaction = interaction,
+                modifier = Modifier.focusRequester(input.focus),
+                watch = remember(actions) { MentionTrigger(actions.onMention) },
+            )
+            Notices(notices)
+        }
+        // The buttons stand as far from the side as from the bottom; their icons then line up with the text.
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = ControlTokens.composerFooter.toComposeDp()),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SpacingTokens.s1.toComposeDp())
+                .heightIn(min = ControlTokens.composerFooter.toComposeDp()),
             horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s1.toComposeDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
