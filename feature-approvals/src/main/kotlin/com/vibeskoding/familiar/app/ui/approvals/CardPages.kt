@@ -80,7 +80,7 @@ internal fun AlwaysPage(proposal: RuleProposal, free: Boolean, actions: CardActi
     val lines = proposal.places.flatMap { place ->
         listOf(placeText(place.destination) to false) + place.rules.map { ruleText(it) to true }
     }
-    val list = rememberLazyListState()
+    val list = key(proposal.raw) { rememberLazyListState() }
     var read by rememberSaveable(proposal.raw) { mutableStateOf(false) }
     ReadToEnd(list, proposal) { read = true }
     LazyColumn(Modifier.heightIn(max = RowTokens.oneLine.toComposeDp() * RULE_ROWS).testTag(RULES_TAG), list) {

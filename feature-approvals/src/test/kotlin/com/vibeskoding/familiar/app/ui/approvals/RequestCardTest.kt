@@ -6,11 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +28,7 @@ import com.vibeskoding.familiar.app.adapter.approvals.JvmSha256
 import com.vibeskoding.familiar.app.presentation.approvals.CardProblem
 import com.vibeskoding.familiar.app.presentation.approvals.CardUi
 import com.vibeskoding.familiar.app.presentation.approvals.inputPieces
+import com.vibeskoding.familiar.core.approval.ApprovalRequest
 import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.core.approval.CardState
 import com.vibeskoding.familiar.core.approval.PersonAnswer
@@ -58,18 +61,31 @@ open class RequestCardTest {
             .grantPermissions(Manifest.permission.HIDE_OVERLAY_WINDOWS)
     }
 
-    private fun card(tool: String = "Bash", input: String = NPM, extra: String = "") {
+    private fun requestOf(tool: String, input: String, extra: String, id: Char = '0'): ApprovalRequest {
         val text = """{"session_id":"$SESSION","cwd":"/srv/app","tool_name":"$tool","tool_input":$input$extra}"""
-        val ticket = RequestTicket(1, "0".repeat(32), 0)
-        val request = assertNotNull(RequestReader(JvmSha256).read(ticket, text.encodeToByteArray()))
+        val ticket = RequestTicket(1, "$id".repeat(32), 0)
+        return assertNotNull(RequestReader(JvmSha256).read(ticket, text.encodeToByteArray()))
+    }
+
+    private fun card(tool: String = "Bash", input: String = NPM, extra: String = "") {
+        val request = requestOf(tool, input, extra)
         pieces = inputPieces(request).size
+        shown = request
         compose.setContent {
             FamiliarTheme {
                 val actions = CardActions(onAnswer = { answers += it }, onOpenTerminal = {})
-                RequestCard(CardUi(request, state, problem), actions, now = { compose.mainClock.currentTime })
+                shown?.let { RequestCard(CardUi(it, state, problem), actions, now = { compose.mainClock.currentTime }) }
             }
         }
         settle()
+    }
+
+    private fun scrollInputToItsEnd() {
+        compose.onNodeWithContentDescription("Input, verbatim").performScrollToIndex(pieces - 1)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Input, verbatim")
+            .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(0f, FAR)) }
+        compose.waitForIdle()
     }
 
     /** Lets the time pass that a card has to stand still before a press counts. */
@@ -79,6 +95,7 @@ open class RequestCardTest {
     }
 
     private var pieces = 0
+    private var shown by mutableStateOf<ApprovalRequest?>(null)
     private var problem by mutableStateOf<CardProblem?>(null)
 
     private fun tap(text: String) {
@@ -106,12 +123,28 @@ open class RequestCardTest {
         compose.onNodeWithText("Allow once").assertIsNotEnabled()
         compose.onNodeWithText("Deny").assertIsEnabled()
         compose.onNodeWithText("Scroll to the end of the input to allow it.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Input, verbatim").performScrollToIndex(pieces - 1)
-        compose.waitForIdle()
-        compose.onNodeWithContentDescription("Input, verbatim")
-            .performSemanticsAction(SemanticsActions.ScrollBy) { scroll -> assertTrue(scroll(0f, FAR)) }
-        compose.waitForIdle()
+        scrollInputToItsEnd()
         compose.onNodeWithText("Allow once").assertIsEnabled()
+    }
+
+    /** The next request takes the place of an answered one; it must not start where the last one was left. */
+    @Test
+    fun aSecondLongRequestStartsUnread() {
+        val long = { first: String -> """{"command":"$first${"\\n".repeat(400)}end"}""" }
+        card(input = long("FIRST"))
+        scrollInputToItsEnd()
+        compose.onNodeWithText("Allow once").assertIsEnabled()
+
+        // Also when the two inputs are equal: it is another request.
+        listOf(long("SECOND") to '1', long("SECOND") to '2').forEach { (input, id) ->
+            shown = requestOf("Bash", input, extra = "", id)
+            settle()
+            // The title and the first piece of the input, which a list left at its end would not draw.
+            compose.onAllNodesWithText("SECOND", substring = true).assertCountEquals(2)
+            compose.onNodeWithText("Allow once").assertIsNotEnabled()
+            scrollInputToItsEnd()
+            compose.onNodeWithText("Allow once").assertIsEnabled()
+        }
     }
 
     @Test

@@ -157,8 +157,8 @@ internal class ShellComputer(settings: String?, private val io: CoroutineDispatc
         files.associate { file -> "${root.relativize(file)}" to file.readBytes().decodeToString() }
     }
 
-    /** Processes that were started and still run. */
-    fun running(): Int = processes.count(Process::isAlive)
+    /** Processes that were started and still run a moment later: one that just printed its last line may be ending. */
+    fun running(): Int = processes.count { !it.waitFor(ENDING_S, TimeUnit.SECONDS) }
 
     override suspend fun close() = Unit
 
@@ -170,5 +170,6 @@ internal class ShellComputer(settings: String?, private val io: CoroutineDispatc
 
     private companion object {
         const val POLL_MS = 20L
+        const val ENDING_S = 5L
     }
 }

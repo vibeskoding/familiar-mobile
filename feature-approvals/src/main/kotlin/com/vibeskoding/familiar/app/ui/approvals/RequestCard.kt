@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,13 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -38,9 +37,7 @@ import com.vibeskoding.familiar.core.approval.RequestContent
 import com.vibeskoding.familiar.core.approval.cardLine
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.EntryWeight
-import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.MenuEntry
 import com.vibeskoding.familiar.ui.system.component.MoreActions
@@ -61,6 +58,9 @@ internal enum class CardPage { Buttons, Reason, Always }
  * One request, complete and verbatim (US-034). It draws only what it is given: the state comes from the desk,
  * with why the last answer was not sent. Every card has the same two buttons side by side (DEC-139); the only
  * colour is in the words of a problem. There is no swipe and no shortcut that answers.
+ *
+ * Every request has a composition of its own: when the next one takes the place of an answered one, nothing that the
+ * person did to the last card, such as scrolling to its end, counts for the new one.
  */
 @Composable
 internal fun RequestCard(
@@ -68,9 +68,12 @@ internal fun RequestCard(
     actions: CardActions,
     modifier: Modifier = Modifier,
     now: () -> Long = SystemClock::uptimeMillis,
-) {
+) = key(card.request.decision.id) { OneCard(card, actions, modifier, now) }
+
+@Composable
+private fun OneCard(card: CardUi, actions: CardActions, modifier: Modifier, now: () -> Long) {
     val request = card.request
-    val press = remember(request.decision.id) { PressGate(now) }
+    val press = remember { PressGate(now) }
     LaunchedEffect(card.state) { press.moved() }
     val gated = remember(actions, press) {
         CardActions(onAnswer = { answer -> press.pass { actions.onAnswer(answer) } }, actions.onOpenTerminal)
@@ -191,34 +194,6 @@ private fun AnswerButtons(isPlan: Boolean, free: Boolean, mayAllow: Boolean, act
         second = PairButton(stringResource(allow), free && mayAllow) {
             actions.onAnswer(if (isPlan) PersonAnswer.ApprovePlan else PersonAnswer.AllowOnce)
         },
-    )
-}
-
-/** One of the two buttons of a card. */
-internal class PairButton(val label: String, val enabled: Boolean, val onClick: () -> Unit)
-
-/** The one pair of buttons that ends every card: the same size, the same type, no icon (US-035.9). */
-@Composable
-internal fun ButtonPair(first: PairButton, second: PairButton, weight: ButtonWeight = ButtonWeight.Primary) {
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
-        Half(first, ButtonWeight.Quiet)
-        Half(second, weight)
-    }
-}
-
-/** The focus leaves the pair with the press, so a key that is still down cannot press the next card. */
-@Composable
-private fun RowScope.Half(button: PairButton, weight: ButtonWeight) {
-    val focus = LocalFocusManager.current
-    FamiliarButton(
-        label = button.label,
-        onClick = {
-            button.onClick()
-            focus.clearFocus()
-        },
-        modifier = Modifier.weight(1f),
-        weight = weight,
-        enabled = button.enabled,
     )
 }
 

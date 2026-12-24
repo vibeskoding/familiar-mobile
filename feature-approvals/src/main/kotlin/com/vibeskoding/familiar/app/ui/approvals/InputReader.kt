@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -47,10 +48,15 @@ private const val MANY_ROWS = 12
 
 /**
  * The complete input in a box that scrolls. [onReadToEnd] is called once, when its last piece was on the screen or was
- * read out: only then may the card allow anything (US-034.2). Until the list has been measured nothing counts as read.
+ * read out: only then may the card allow anything (US-034.2). Until the list has been measured nothing counts as read,
+ * and other [pieces] start at their first line again.
  */
 @Composable
-internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modifier: Modifier = Modifier) =
+    key(pieces) { Reader(pieces, onReadToEnd, modifier) }
+
+@Composable
+private fun Reader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modifier: Modifier) {
     val list = rememberLazyListState()
     var tall by rememberSaveable { mutableStateOf(false) }
     val rows = if (tall) MANY_ROWS else FEW_ROWS
