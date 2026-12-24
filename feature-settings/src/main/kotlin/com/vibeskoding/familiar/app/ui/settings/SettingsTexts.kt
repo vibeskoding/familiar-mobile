@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.app.presentation.settings.SettingsSection
 import com.vibeskoding.familiar.app.presentation.settings.SwitchItem
 import com.vibeskoding.familiar.app.settings.R
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
+import com.vibeskoding.familiar.core.settings.DensityChoice
 import com.vibeskoding.familiar.core.settings.LockGrace
 import com.vibeskoding.familiar.core.settings.StoredChoice
 import com.vibeskoding.familiar.core.settings.ThemeChoice
@@ -70,6 +71,7 @@ internal fun textsOf(item: SwitchItem): ItemTexts = when (item) {
 
 internal fun textsOf(item: ChoiceItem): ItemTexts = when (item) {
     ChoiceItem.Theme -> texts(R.string.settings_theme, null, UiAction.Theme)
+    ChoiceItem.Density -> texts(R.string.settings_density, null, UiAction.GroupBy)
     ChoiceItem.Background -> texts(R.string.settings_background_keep, null, UiAction.BackgroundConnection)
     ChoiceItem.LockDelay -> texts(R.string.settings_lock_delay, null, UiAction.LockNow)
 }
@@ -83,6 +85,7 @@ internal fun textsOf(item: PlaceItem): ItemTexts = when (item) {
 /** The words of a choice; every kind of choice that a [ChoiceItem] offers is listed here (`SettingsTextsTest`). */
 internal fun textsOf(choice: StoredChoice): ChoiceTexts = when (choice) {
     is ThemeChoice -> themeTexts(choice)
+    is DensityChoice -> densityTexts(choice)
     is BackgroundConnection -> backgroundTexts(choice)
     is LockGrace -> graceTexts(choice)
     else -> error("no words for ${choice.key}")
@@ -92,6 +95,11 @@ private fun themeTexts(choice: ThemeChoice) = when (choice) {
     ThemeChoice.System -> ChoiceTexts(R.string.settings_theme_system, R.string.settings_theme_system_help)
     ThemeChoice.Light -> ChoiceTexts(R.string.settings_theme_light, R.string.settings_font_size)
     ThemeChoice.Dark -> ChoiceTexts(R.string.settings_theme_dark, R.string.settings_font_size)
+}
+
+private fun densityTexts(choice: DensityChoice) = when (choice) {
+    DensityChoice.Normal -> ChoiceTexts(R.string.settings_density_normal, R.string.settings_density_normal_help)
+    DensityChoice.Compact -> ChoiceTexts(R.string.settings_density_compact, R.string.settings_density_compact_help)
 }
 
 private fun backgroundTexts(choice: BackgroundConnection) = when (choice) {
