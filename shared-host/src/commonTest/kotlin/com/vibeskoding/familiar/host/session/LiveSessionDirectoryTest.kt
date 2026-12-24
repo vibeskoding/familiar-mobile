@@ -2,21 +2,18 @@ package com.vibeskoding.familiar.host.session
 
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
+import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
-import com.vibeskoding.familiar.host.connection.FollowUse
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
-import com.vibeskoding.familiar.host.files.RemoteFiles
-import com.vibeskoding.familiar.host.terminal.TerminalChannel
-import com.vibeskoding.familiar.host.terminal.TerminalSize
-import com.vibeskoding.familiar.host.transport.ScriptOutput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -27,7 +24,6 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -46,7 +42,7 @@ class LiveSessionDirectoryTest {
             asked += computerId
             if (!canConnect) return Outcome.Failure(HostError.NotConnected)
             set(computerId, ConnectionState.Online(0))
-            return Outcome.Success(NoLink)
+            return Outcome.Success(UnusedLink)
         }
 
         fun set(id: Long, state: ConnectionState) {
@@ -56,21 +52,6 @@ class LiveSessionDirectoryTest {
         override suspend fun retry(computerId: Long) = Unit
 
         override suspend fun disconnect(computerId: Long) = Unit
-    }
-
-    /** The directory only passes the link on; the feed of these tests never uses it. */
-    private object NoLink : HostLink {
-        override val files: RemoteFiles get() = error("not used")
-
-        override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> = emptyFlow()
-
-        override suspend fun openTerminal(command: String, size: TerminalSize): Outcome<TerminalChannel, HostError> =
-            Outcome.Failure(HostError.NotConnected)
-
-        override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> =
-            Outcome.Failure(HostError.NotConnected)
-
-        override suspend fun close() = Unit
     }
 
     /** Each follow gets its own channel; [known] records what each was started with. */
@@ -101,10 +82,16 @@ class LiveSessionDirectoryTest {
 
     private val connections = Connections(1)
     private val feed = Feed()
+    private val launched = mutableListOf<SessionRow>()
+    private val launcher = SessionLauncher { _, row ->
+        launched += row
+        Outcome.Success(Unit)
+    }
+    private val session = SessionRef(1, checkNotNull(SessionId.parse("a").getOrNull()))
 
     private fun TestScope.directory(cache: Cache = Cache()): LiveSessionDirectory {
         val labels = MutableStateFlow(mapOf(1L to "desk", 2L to "lab"))
-        return LiveSessionDirectory(DirectoryPorts(connections, feed, cache, labels), { 42 }, backgroundScope)
+        return LiveSessionDirectory(DirectoryPorts(connections, feed, launcher, cache, labels), { 42 }, backgroundScope)
     }
 
     private fun TestScope.watch(directory: LiveSessionDirectory): MutableList<List<String>> {
@@ -262,5 +249,22 @@ class LiveSessionDirectoryTest {
         feed.channel.trySend(Outcome.Success(SessionReading(rows, isComplete = true)))
         runCurrent()
         assertEquals(listOf("desk/j"), seen.last())
+    }
+
+    @Test
+    fun aFinishedLaunchReadsTheChangesAtOnce() = runTest {
+        val directory = directory(Cache(keptList("a")))
+        watch(directory)
+        assertEquals(Outcome.Success(session), directory.wake(session))
+        runCurrent()
+        assertEquals(listOf("a"), launched.map { it.sessionId })
+        assertEquals(listOf(1, 1), feed.known.map { it.size })
+    }
+
+    @Test
+    fun aSessionThatIsNotListedIsNotLaunched() = runTest {
+        val result = directory(Cache(keptList("b"))).wake(session)
+        assertEquals(Outcome.Failure(WakeError.Host(HostError.NotFound(session.sessionId))), result)
+        assertEquals(emptyList(), launched)
     }
 }

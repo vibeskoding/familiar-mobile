@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -33,10 +34,17 @@ import kotlin.time.Duration.Companion.seconds
 /** How long the lists stay live after the last screen left, so that moving between screens does not start over. */
 private val LINGER = 5.seconds
 
+/** How much a new round reads: what changed since the last list, or every conversation again. */
+private enum class ReadScope { Changes, Everything }
+
+/** A request to read now; the [number] makes two requests of the same [scope] different. */
+private data class Round(val number: Int, val scope: ReadScope)
+
 /** What the directory reads from: connections, the agent's feed, the list kept on the phone, and names. */
 public class DirectoryPorts(
     public val connections: HostConnections,
     public val feed: SessionFeed,
+    public val launcher: SessionLauncher,
     public val cache: SessionListCache,
     /** The name the person gave each saved computer, by its id. */
     public val labels: Flow<Map<Long, String>>,
@@ -50,7 +58,8 @@ public class DirectoryPorts(
 public class LiveSessionDirectory(private val ports: DirectoryPorts, clock: WallClock, scope: CoroutineScope) :
     SessionDirectory {
     private val current = CurrentLists(ports.cache, clock)
-    private val refreshes = MutableStateFlow(0)
+    private val rounds = MutableStateFlow(Round(0, ReadScope.Changes))
+    private val launches = SessionLaunches(ports.connections, ports.launcher, scope)
 
     private val live: Flow<Map<Long, ComputerSessions>> = channelFlow { run() }
         .shareIn(scope, SharingStarted.WhileSubscribed(LINGER.inWholeMilliseconds), replay = 1)
@@ -66,11 +75,21 @@ public class LiveSessionDirectory(private val ports: DirectoryPorts, clock: Wall
         sessions().map { all -> all.find { it.ref == ref } }.distinctUntilChanged()
 
     override suspend fun refresh() {
-        refreshes.update { it + 1 }
+        rounds.update { Round(it.number + 1, ReadScope.Everything) }
     }
 
-    override suspend fun wake(session: SessionRef): Outcome<SessionRef, WakeError> =
-        Outcome.Failure(WakeError.Host(HostError.Rejected("not built yet")))
+    override suspend fun wake(session: SessionRef): Outcome<SessionRef, WakeError> = when (val row = rowOf(session)) {
+        null -> Outcome.Failure(WakeError.Host(HostError.NotFound(session.sessionId)))
+
+        else -> launches.wake(session, row).also { result ->
+            if (result is Outcome.Success) rounds.update { Round(it.number + 1, ReadScope.Changes) }
+        }
+    }
+
+    /** The row on the lists, or the one a first reading brings when nothing was listed yet. */
+    private suspend fun rowOf(session: SessionRef): SessionRow? = withTimeoutOrNull(HostTimings.refreshAfterProblem) {
+        session(session).filterNotNull().first().row
+    }
 
     private suspend fun ProducerScope<Map<Long, ComputerSessions>>.run() {
         // Starts with the first lists, so that nobody sees an empty map before the kept lists are read.
@@ -85,9 +104,10 @@ public class LiveSessionDirectory(private val ports: DirectoryPorts, clock: Wall
     }
 
     private suspend fun followAcrossRefreshes(computerId: Long) {
-        val first = refreshes.value
-        refreshes.collectLatest { count ->
-            var known = if (count == first) current.knownRows(computerId) else emptyList()
+        val first = rounds.value
+        rounds.collectLatest { round ->
+            val readsAll = round != first && round.scope == ReadScope.Everything
+            var known = if (readsAll) emptyList() else current.knownRows(computerId)
             while (true) {
                 follow(computerId, known)
                 awaitNextConnection(computerId)
