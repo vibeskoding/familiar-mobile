@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.app.approvals.ApprovalsWiring
 import com.vibeskoding.familiar.app.chat.ChatWiring
 import com.vibeskoding.familiar.app.composer.ComposerWiring
 import com.vibeskoding.familiar.app.computers.ComputersWiring
+import com.vibeskoding.familiar.app.data.computer.SqlComputerRepository
 import com.vibeskoding.familiar.app.data.state.SqlPhoneState
 import com.vibeskoding.familiar.app.data.state.StoredSettings
 import com.vibeskoding.familiar.app.data.store.LocalStore
@@ -19,6 +20,7 @@ import com.vibeskoding.familiar.app.settings.SettingsWiring
 import com.vibeskoding.familiar.app.terminal.TerminalWiring
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.composer.PromptDesk
+import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
@@ -44,6 +46,7 @@ internal class AndroidPlatform(
     override val clock: WallClock = WallClock(System::currentTimeMillis)
     override val phoneState: PhoneState = SqlPhoneState(store)
     override val settings: SettingsStore = StoredSettings(phoneState)
+    override val computers: ComputerRepository = SqlComputerRepository(store, clock::nowMillis)
 }
 
 /**
@@ -54,9 +57,7 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     private val computers by lazy { ComputersWiring(this) }
     private val approvalCards by lazy { ApprovalsWiring(this) }
     private val sessionList by lazy { SessionsWiring(this) }
-    private val chat by lazy {
-        ChatWiring(this, ChatSlots(composer.composer, approvalCards.decisions, composer.outgoing))
-    }
+    private val chat by lazy { ChatWiring(this, ChatSlots(composer.composer, approvalCards.decisions)) }
     private val composer by lazy { ComposerWiring(this) }
     private val terminalView by lazy { TerminalWiring(this) }
     private val files by lazy { FilesWiring(this) }

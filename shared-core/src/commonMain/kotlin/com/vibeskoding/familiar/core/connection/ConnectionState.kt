@@ -4,6 +4,9 @@ import com.vibeskoding.familiar.core.fsm.FsmState
 
 /** Why a computer cannot be reached without the person doing something. */
 public enum class OfflineReason {
+    /** The phone has no network; the connection comes back with it. */
+    NoNetwork,
+
     /** The network or the computer does not answer. */
     Unreachable,
 

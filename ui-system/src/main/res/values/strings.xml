@@ -1,5 +1,118 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Every text of the screens. The name of the agent comes from its adapter, never from here. -->
+
+    <!-- Bars and common actions -->
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="copy">Copy</string>
+    <string name="share_title">Send to your computer</string>
+    <string name="copied">Copied</string>
+    <string name="share">Share</string>
+    <string name="refresh">Refresh</string>
+    <string name="retry_now">Retry now</string>
+    <string name="computers">Computers</string>
+    <string name="add_computer">Add computer</string>
+
+    <!-- First start -->
+    <string name="hello_title">Your sessions, on your phone</string>
+    <string name="hello_body">Familiar connects to your own computer over SSH and lists the sessions running there. It only reads. Your computer needs an SSH server that this phone can reach, over your network or a VPN.</string>
+    <string name="store_unavailable">The app\'s storage could not be opened. If you installed an older version over a newer one, install the newer one again.</string>
+
+    <!-- Add computer -->
+    <string name="field_name">Name (optional)</string>
+    <string name="field_name_hint">Workstation</string>
+    <string name="field_address">Address</string>
+    <string name="field_address_hint">192.168.1.20 or a name</string>
+    <string name="field_port">Port</string>
+    <string name="field_port_hint" translatable="false">22</string>
+    <string name="field_user">User on the computer</string>
+    <string name="field_user_hint">The name you sign in with there</string>
+    <string name="save_and_connect">Save and connect</string>
+    <string name="problem_missing">Fill this in</string>
+    <string name="problem_address">Enter only the computer\'s name or IP address</string>
+    <string name="problem_port">Port must be 1 to 65535</string>
+    <string name="problem_user">A user name has no spaces</string>
+    <string name="problem_too_long">This is longer than the app can store</string>
+    <string name="problem_name_taken">Name already used</string>
+    <string name="problem_storage">Could not save. Try again.</string>
+
+    <!-- Computers -->
+    <string name="computer_on_screen">On screen</string>
+    <string name="remove">Remove</string>
+    <string name="remove_confirm">Remove from this phone</string>
+    <string name="remove_explained">%1$s is forgotten on this phone. This phone\'s key stays allowed on the computer until you delete its line, which ends with this phone\'s name, from ~/.ssh/authorized_keys there.</string>
+    <string name="phone_key">This phone\'s key</string>
+    <string name="phone_key_explained">Made on this phone and never leaves it. This is the public line a computer needs to let this phone in.</string>
+    <string name="phone_key_creating">Creating this phone\'s key…</string>
+    <string name="phone_key_unavailable">This phone could not create or use its key. Restart the phone and try again.</string>
+
+    <!-- Connection -->
+    <string name="state_connecting">Connecting…</string>
+    <string name="state_online">Connected</string>
+    <string name="state_retrying">Reconnecting · attempt %1$d</string>
+    <string name="state_stopped">Needs you</string>
+    <string name="reason_unknown_name">The name of this computer is not known on this network. Check the address, or turn on your VPN.</string>
+    <string name="reason_refused">The computer answered, but no SSH server listens on this port. Start the SSH server there, or check the port.</string>
+    <string name="reason_timed_out">The computer did not answer. Is it on, and is this phone on the same network or VPN?</string>
+    <string name="reason_no_route">This phone cannot reach the computer. Check Wi-Fi, mobile data or your VPN.</string>
+    <string name="reason_not_ssh">Something answered, but it is not an SSH server. Check the port, or sign in to the Wi-Fi network first.</string>
+    <string name="reason_interrupted">The connection was interrupted.</string>
+
+    <!-- Verify identity -->
+    <string name="verify_title">Check that this is your computer</string>
+    <string name="verify_body">First contact with %1$s. It identifies itself with this fingerprint:</string>
+    <string name="verify_compare">On the computer, run this and compare:</string>
+    <string name="verify_warning">If they differ, tap Cancel: something else is answering at this address.</string>
+    <string name="trust_and_connect">Trust and connect</string>
+
+    <!-- Identity changed -->
+    <string name="changed_title">This computer\'s identity changed</string>
+    <string name="changed_body">%1$s answered with another key than the one you trusted. Familiar did not sign in and sent nothing.</string>
+    <string name="changed_saved">Trusted fingerprint</string>
+    <string name="changed_offered">Fingerprint now</string>
+    <string name="changed_causes">Possible causes: the system or its SSH server was reinstalled, the address now belongs to another machine, or someone is intercepting the connection.</string>
+    <string name="changed_what_now">If you know why it changed, remove this computer under Computers, add it again and compare the new fingerprint on the computer itself.</string>
+
+    <!-- Allow this phone -->
+    <string name="allow_title">Allow this phone on the computer</string>
+    <string name="allow_body">Sign in as %1$s on %2$s, open a terminal and run this command once:</string>
+    <string name="allow_how">Copy it here and paste it there, or share it to yourself. It adds one line to ~/.ssh/authorized_keys. The line holds this phone\'s public key, which is not a secret.</string>
+    <string name="allow_again">The computer still does not accept this phone. Check that the command ran as user %1$s, without an error.</string>
+    <string name="allow_done">I ran it, connect</string>
+
+    <!-- Other stops -->
+    <string name="outdated_title">This computer\'s SSH settings are too old</string>
+    <string name="outdated_body">It offers only methods that are no longer safe: %1$s. Update the SSH server on the computer.</string>
+
+    <!-- Sessions -->
+    <string name="section_needs_you">Needs you</string>
+    <string name="section_working">Working</string>
+    <string name="section_recent">Recent</string>
+    <string name="loading_sessions">Reading the sessions…</string>
+    <string name="no_sessions_title">No sessions yet</string>
+    <string name="no_sessions_body">Start one on the computer and it appears here.</string>
+    <string name="reading_only">The list updates by itself. Opening a session comes with the next version.</string>
+    <string name="untitled_session">Untitled session</string>
+    <string name="background_session">Background session</string>
+    <string name="word_needs_you">Needs you</string>
+    <string name="word_working">Working</string>
+    <string name="word_open">Open on the computer</string>
+    <string name="word_done">Done</string>
+    <string name="word_stopped">Stopped or failed</string>
+    <string name="word_saved">Saved</string>
+    <string name="word_interrupted">Interrupted</string>
+    <string name="word_rewound">Rewound</string>
+    <string name="waiting_for">Waiting for: %1$s</string>
+    <string name="age_now">now</string>
+    <string name="age_minutes">%1$dm</string>
+    <string name="age_hours">%1$dh</string>
+    <string name="age_days">%1$dd</string>
+    <string name="updated_at">Updated %1$s</string>
+    <string name="problem_no_command">The %1$s command was not found for this user. Install it on the computer, or check that a new terminal there finds it.</string>
+    <string name="problem_command_failed">The %1$s command ended with an error (code %2$d): %3$s</string>
+    <string name="problem_not_a_list">The %1$s command answered in a way this app does not understand. It may need an update on the computer.</string>
+    <string name="problem_too_slow">The computer took too long to list its sessions. Trying again.</string>
     <string name="system_back">Back</string>
     <string name="system_cancel">Cancel</string>
     <string name="system_close">Close</string>
