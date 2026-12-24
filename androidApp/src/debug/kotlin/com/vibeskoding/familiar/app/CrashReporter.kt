@@ -36,7 +36,8 @@ class CrashReporter : ContentProvider() {
                 error.stackTraceToString().take(MAX_TRACE_CHARS)
             File(app.filesDir, CRASH_FILE).writeText(trace)
             app.startActivity(
-                Intent(app, CrashActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                Intent(app, CrashActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             )
             Process.killProcess(Process.myPid())
             exitProcess(EXIT_CODE)
@@ -44,7 +45,13 @@ class CrashReporter : ContentProvider() {
         return true
     }
 
-    override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, sort: String?): Cursor? = null
+    override fun query(
+        uri: Uri,
+        projection: Array<String>?,
+        selection: String?,
+        args: Array<String>?,
+        sort: String?,
+    ): Cursor? = null
 
     override fun getType(uri: Uri): String? = null
 
