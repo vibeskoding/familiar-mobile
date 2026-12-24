@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.shell
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -10,7 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.KeyInjectionScope
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
@@ -19,9 +23,14 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
@@ -65,6 +74,7 @@ class ShellTest {
                 BasicText("$name count $count", Modifier.clickable { count++ })
                 BasicText("$name to list", Modifier.clickable { navigator.open(Destination.Sessions) })
                 BasicText("$name to files", Modifier.clickable { navigator.open(files) })
+                BasicText("$name keys", Modifier.focusable())
                 BasicText("$name to chat", Modifier.clickable { navigator.open(chat) })
             }
         }
@@ -73,8 +83,24 @@ class ShellTest {
     private fun show(at: Int) {
         width = at
         compose.setContent {
-            FamiliarTheme { Shell(model, listOf(everything), WindowShape(Dp.of(width), Dp.of(700), fold)) }
+            FamiliarTheme { Shell(model, listOf(everything), notices, WindowShape(Dp.of(width), Dp.of(700), fold)) }
         }
+    }
+
+    private var isNoticeShown by mutableStateOf(false)
+    private val notices = AppSlot { navigator, modifier ->
+        if (isNoticeShown) {
+            BasicText("Update ready", modifier.clickable { navigator.open(Destination.Settings) })
+        }
+    }
+
+    @Test
+    fun aNoticeStandsAboveThePanesAndCanOpenAPlace() {
+        show(at = 360)
+        compose.onNodeWithText("Update ready").assertDoesNotExist()
+        isNoticeShown = true
+        tap("Update ready")
+        compose.onNodeWithTag("Settings").assertIsDisplayed()
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
@@ -150,5 +176,21 @@ class ShellTest {
         fold = Fold(FoldAxis.Horizontal, Span(Dp.of(340), Dp.of(360)))
         compose.onNodeWithTag("Chat").assertHeightIsEqualTo(340.dp)
         compose.onNodeWithTag("Sessions").assertHeightIsEqualTo(340.dp)
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun shortcutsOpenAndCloseTheFilesAndEscapeClosesOnlyThem() {
+        show(at = 1280)
+        compose.runOnIdle { model.move { it.open(chat) } }
+        compose.onNodeWithText("Chat keys").requestFocus()
+        fun press(keys: KeyInjectionScope.() -> Unit) = compose.onNodeWithText("Chat keys").performKeyInput(keys)
+        press { withKeysDown(listOf(Key.CtrlLeft, Key.ShiftLeft)) { pressKey(Key.E) } }
+        compose.onNodeWithTag("Files").assertIsDisplayed()
+        repeat(2) { press { pressKey(Key.Escape) } }
+        compose.onNodeWithTag("Files").assertDoesNotExist()
+        compose.onNodeWithTag("Chat").assertIsDisplayed()
+        press { withKeysDown(listOf(Key.CtrlLeft)) { pressKey(Key.B) } }
+        compose.onNodeWithTag("Sessions").assertWidthIsEqualTo(64.dp)
     }
 }

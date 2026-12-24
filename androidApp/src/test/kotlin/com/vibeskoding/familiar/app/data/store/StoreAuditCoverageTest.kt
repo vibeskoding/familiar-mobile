@@ -57,6 +57,8 @@ class StoreAuditCoverageTest {
         "ApprovalLogStore.clear" to { ApprovalLogStore(database).clear() },
         "HostEventStore.accept" to { HostEventStore(database).accept(computerId, listOf(event), 5, 1) },
         "HostEventStore.offset" to { HostEventStore(database).offset(computerId) },
+        "CacheEraser.sizeOfAll" to { CacheEraser(database).sizeOfAll() },
+        "CacheEraser.sizeOf" to { CacheEraser(database).sizeOf(computerId) },
         "CacheEraser.clearComputer" to { CacheEraser(database).clearComputer(computerId) },
         "CacheEraser.clearAll" to { CacheEraser(database).clearAll() },
         "BookmarkStore.add" to { BookmarkStore(database).add(computerId, "s", "m", 1) },

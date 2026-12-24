@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.app.adapter.about.PhonePages
 import com.vibeskoding.familiar.app.adapter.about.ShippedLicences
 import com.vibeskoding.familiar.app.adapter.report.PastExits
 import com.vibeskoding.familiar.app.feature.AppServices
+import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
 import com.vibeskoding.familiar.app.presentation.settings.SettingsModel
@@ -60,4 +61,7 @@ class SettingsWiring(val services: AppServices) {
         val isCheckOn = services.platform.settings.observe(UpdateSettings.checkForUpdates).first()
         return AboutUi(version, looksForUpdates = isUpdaterOn && isCheckOn, licences.read())
     }
+
+    /** News about the app itself, such as an update; it draws nothing while there is none. */
+    val notices: AppSlot = AppSlot { _, _ -> }
 }

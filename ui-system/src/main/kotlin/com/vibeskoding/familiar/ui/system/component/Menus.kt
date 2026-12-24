@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -58,7 +60,7 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 fun FamiliarMenu(entries: List<MenuEntry>, onDismiss: () -> Unit) {
     val palette = FamiliarTheme.palette
     val first = remember { FocusRequester() }
-    Popup(BesideAnchor, onDismiss, PopupProperties(focusable = true)) {
+    Popup(besideAnchor(), onDismiss, PopupProperties(focusable = true)) {
         Column(
             modifier = Modifier
                 .shadow(OverlayTokens.elevation.toComposeDp(), boxShape)
@@ -66,6 +68,7 @@ fun FamiliarMenu(entries: List<MenuEntry>, onDismiss: () -> Unit) {
                 .border(edgeWidth(focused = false), palette.surface.border.toColor(), boxShape)
                 .widthIn(OverlayTokens.menuMinWidth.toComposeDp(), CapTokens.menuMaxWidth.toComposeDp())
                 .width(IntrinsicSize.Max)
+                .heightIn(max = currentWindowShape().overlayArea.down.size.toComposeDp())
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = SpacingTokens.s1.toComposeDp()),
         ) {
@@ -93,6 +96,16 @@ fun MenuButton(action: UiAction, label: String, entries: List<MenuEntry>, modifi
 fun MoreActions(entries: List<MenuEntry>, modifier: Modifier = Modifier) {
     if (entries.isEmpty()) return
     MenuButton(UiAction.MoreActions, stringResource(R.string.system_more_actions), entries, modifier)
+}
+
+/** The place of a menu, in the half of a folded window that its anchor is in. */
+@Composable
+private fun besideAnchor(): BesideAnchor {
+    val fold = LocalFold.current ?: return BesideAnchor(hinge = null)
+    return with(LocalDensity.current) {
+        val start = fold.hinge.start.toComposeDp().roundToPx()
+        BesideAnchor(HingePixels(fold.axis, start, fold.hinge.end.toComposeDp().roundToPx()))
+    }
 }
 
 @Composable
