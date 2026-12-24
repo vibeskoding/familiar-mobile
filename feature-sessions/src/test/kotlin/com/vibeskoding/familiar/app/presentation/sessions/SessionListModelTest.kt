@@ -51,6 +51,18 @@ class SessionListModelTest {
     }
 
     @Test
+    fun everyFailedListHasItsOwnProblem() {
+        val problems = mapOf(
+            SessionListError.CommandNotFound to ListProblem.NoCommand,
+            SessionListError.CommandFailed(2, "no") to ListProblem.CommandFailed(2, "no"),
+            SessionListError.UnexpectedOutput to ListProblem.NotAList,
+            SessionListError.Transport(HostError.TimedOut) to ListProblem.TooSlow,
+            SessionListError.Transport(HostError.Failed("x")) to ListProblem.NotAList,
+        )
+        problems.forEach { (error, problem) -> assertEquals(ComputerTrouble.NoList(problem), troubleOf(online, error)) }
+    }
+
+    @Test
     fun nothingIsCalledEmptyBeforeAListIsKnown() = runTest {
         val model = SessionListModel(sources) { 5 }
         assertNull(model.state.first().sections)

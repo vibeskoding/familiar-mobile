@@ -2,4 +2,24 @@
 <resources>
     <string name="api_not_built_yet">Belum dibuat</string>
     <string name="api_nothing_open">Pilih sesi dari daftar.</string>
+    <string name="api_shortcuts">Pintasan papan ketik</string>
+    <string name="api_shortcuts_note">Tidak ada pintasan yang menyetujui kartu.</string>
+    <string name="api_shortcuts_go">Buka</string>
+    <string name="api_shortcuts_session">Sesi</string>
+    <string name="api_shortcuts_editor">Editor</string>
+    <string name="api_shortcut_new_session">Sesi baru</string>
+    <string name="api_shortcut_search">Cari atau perintah</string>
+    <string name="api_shortcut_quick_open">Buka file menurut nama</string>
+    <string name="api_shortcut_previous_session">Sesi sebelumnya</string>
+    <string name="api_shortcut_next_session">Sesi berikutnya</string>
+    <string name="api_shortcut_sidebar">Buka atau lipat bilah sisi</string>
+    <string name="api_shortcut_show">Tampilkan daftar ini</string>
+    <string name="api_shortcut_interrupt">Hentikan giliran yang berjalan</string>
+    <string name="api_shortcut_terminal">Tampilkan atau sembunyikan terminal</string>
+    <string name="api_shortcut_files">Tampilkan atau sembunyikan file</string>
+    <string name="api_shortcut_larger_text">Perbesar teks terminal</string>
+    <string name="api_shortcut_smaller_text">Perkecil teks terminal</string>
+    <string name="api_shortcut_find">Cari</string>
+    <string name="api_shortcut_replace">Ganti</string>
+    <string name="api_shortcut_save">Simpan</string>
 </resources>

@@ -1,0 +1,420 @@
+package com.vibeskoding.familiar.app.ui.composer
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.composer.TestServices
+import com.vibeskoding.familiar.app.composer.entryOf
+import com.vibeskoding.familiar.app.composer.outboxPorts
+import com.vibeskoding.familiar.app.composer.testSession
+import com.vibeskoding.familiar.app.data.composer.Drafts
+import com.vibeskoding.familiar.app.data.composer.OutboxDesk
+import com.vibeskoding.familiar.app.data.composer.OutboxStore
+import com.vibeskoding.familiar.app.presentation.composer.ComposerPresenter
+import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
+import com.vibeskoding.familiar.core.compose.PromptLimits
+import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.composer.MentionSource
+import com.vibeskoding.familiar.host.fake.FakeLink
+import com.vibeskoding.familiar.host.session.WakeError
+import com.vibeskoding.familiar.host.terminal.TypeError
+import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+
+/** The box and the messages on their way, joined to the real outbox; only the computer is played by the test. */
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36], qualifiers = "w360dp-h740dp")
+class ComposerDockTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val scope = CoroutineScope(dispatcher)
+    private val services = TestServices(scope, { dispatcher.scheduler.currentTime })
+    private val phone = services.platform.phoneState
+    private val desk = OutboxDesk(services.outboxPorts(), scope, OutboxStore(phone), Drafts(phone, scope, dispatcher))
+        .also(OutboxDesk::start)
+    private val presenter =
+        ComposerPresenter(testSession, desk, { services.terminal }, { services.sessions }, scope, services.platform.settings)
+    private val mentions =
+        MentionPresenter(testSession, { MentionSource(services.connections) }, { services.sessions }, dispatcher)
+    private val field = TextFieldState()
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    @After
+    fun stop() = scope.cancel()
+
+    private fun show(turn: TurnState = TurnState.Idle, online: Boolean = true) {
+        services.feed.turnState.value = turn
+        services.connect(online)
+        compose.setContent {
+            FamiliarTheme {
+                Column {
+                    OutgoingList(presenter)
+                    ComposerDock(presenter, mentions, { field })
+                }
+            }
+        }
+        settle()
+    }
+
+    private fun settle(millis: Long = PromptLimits.SETTLE_MILLIS) {
+        compose.waitForIdle()
+        dispatcher.scheduler.advanceTimeBy(millis)
+        dispatcher.scheduler.runCurrent()
+        compose.waitForIdle()
+    }
+
+    private fun type(text: String) = compose.onNodeWithContentDescription("Message").performTextInput(text)
+
+    private fun tap(name: String) {
+        compose.onNodeWithContentDescription(name).performClick()
+        settle()
+    }
+
+    @Test
+    fun sendsOnceAndEmptiesTheBoxAtOnce() {
+        show()
+        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
+        type("hello")
+        val send = compose.onNodeWithContentDescription("Send")
+        send.assertIsEnabled()
+        compose.runOnIdle {
+            presenter.send(field)
+            presenter.send(field)
+        }
+        assertEquals("", field.text.toString())
+        settle()
+        assertEquals(listOf("hello"), services.terminal.typed)
+        compose.onNodeWithText("Sent · not in the chat yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRunningTurnOffersStopAndQueueAndTakesNoText() {
+        show(TurnState.Working)
+        tap("Stop this turn")
+        assertEquals(listOf(testSession), services.terminal.interrupted)
+        type("later")
+        tap("Queue message")
+        compose.onNodeWithText("Message queued.").assertIsDisplayed()
+        compose.onNodeWithText("Sends when this turn ends.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send now: later").assertIsNotEnabled()
+        assertEquals(emptyList(), services.terminal.typed)
+        services.feed.turnState.value = TurnState.Idle
+        settle()
+        settle()
+        assertEquals(listOf("later"), services.terminal.typed)
+    }
+
+    @Test
+    fun aHardwareEnterDuringATurnHoldsTheMessage() {
+        show(TurnState.Working)
+        type("now")
+        compose.onNode(hasContentDescription("Message")).performKeyInput { pressKey(Key.Enter) }
+        settle()
+        assertEquals("", field.text.toString())
+        compose.onNodeWithText("Sends when this turn ends.").assertIsDisplayed()
+        assertEquals(emptyList(), services.terminal.typed)
+    }
+
+    @Test
+    fun aWaitingMessageCannotBecomeAShellCommand() {
+        show(TurnState.Working)
+        type("first")
+        tap("Queue message")
+        tap("Edit: first")
+        compose.onNodeWithContentDescription("Edit queued message").performTextReplacement(" !ls")
+        settle()
+        compose.onNodeWithText("A message cannot start with \"!\": the computer would run it as a command.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aWaitingCardHoldsTheMessageAndOnlySendNowIsOff() {
+        show(TurnState.WaitingForPerson)
+        type("held")
+        tap("Queue message")
+        compose.onNodeWithText("Answer the card first.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send now: held").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Edit: held").assertIsEnabled()
+        tap("Remove: held")
+        compose.onNodeWithText("held").assertDoesNotExist()
+        services.feed.turnState.value = TurnState.Idle
+        settle()
+        assertEquals(emptyList(), services.terminal.typed)
+    }
+
+    @Test
+    fun offlineTheMessageWaitsForTheConnection() {
+        show(online = false)
+        compose.onNodeWithText("Queue a message · sends when connected").assertIsDisplayed()
+        type("wait")
+        tap("Send")
+        compose.onNodeWithText("Will send when connected").assertIsDisplayed()
+        services.connect(online = true)
+        settle()
+        settle()
+        assertEquals(listOf("wait"), services.terminal.typed)
+    }
+
+    @Test
+    fun aSessionWithoutAProcessStartsForTheMessage() {
+        val launch = CompletableDeferred<Unit>()
+        services.sessions.current.value = listOf(entryOf(pid = null))
+        services.sessions.launch = launch
+        show(TurnState.Unknown)
+        compose.onNodeWithText("Message…").assertIsDisplayed()
+        type("wake up")
+        tap("Send")
+        compose.onNodeWithText("Starting the session…").assertIsDisplayed()
+        services.feed.turnState.value = TurnState.Idle
+        launch.complete(Unit)
+        settle()
+        assertEquals(listOf("wake up"), services.terminal.typed)
+    }
+
+    @Test
+    fun aSessionThatCannotStartSaysWhyAndKeepsTheText() {
+        val reasons = mapOf(
+            WakeError.FolderGone to "The folder of this session no longer exists.",
+            WakeError.HeldElsewhere to
+                "Another program on the computer runs this session. Close it there, then send again.",
+            WakeError.Copied(isRemoved = true) to "The computer started a copy instead of this session. " +
+                "The copy was empty and is removed. Continue this session on the computer.",
+            WakeError.Copied(isRemoved = false) to "The computer started a copy instead of this session, " +
+                "and the copy is kept. Continue this session on the computer.",
+            WakeError.Host(HostError.NotConnected) to
+                "The computer could not start this session. Try again, or open it on the computer.",
+        )
+        services.sessions.current.value = listOf(entryOf(pid = null))
+        show(TurnState.Unknown)
+        type("wake up")
+        for ((error, reason) in reasons) {
+            services.sessions.wakeAnswer = { Outcome.Failure(error) }
+            tap(if (services.sessions.woken.isEmpty()) "Send" else "Retry: wake up")
+            compose.onNodeWithText("Not sent: the session could not be started.").assertIsDisplayed()
+            compose.onNodeWithText(reason).assertIsDisplayed()
+        }
+        assertEquals(reasons.size, services.sessions.woken.size)
+        assertEquals(emptyList(), services.terminal.typed)
+    }
+
+    @Test
+    fun aSessionTheEditorHoldsCanOnlyBeReadAndFreesItselfWithTheDraft() {
+        val free = entryOf(pid = 7)
+        show()
+        type("my draft")
+        services.sessions.current.value =
+            listOf(free.copy(row = free.row.copy(name = "Billing", inOtherWindow = true)))
+        settle()
+        compose.onNodeWithText("Open in Visual Studio Code. You can read it here.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+        compose.onNodeWithText("How to continue here").performClick()
+        compose.onNodeWithText("On Desk, close the chat tab of “Billing”.").assertIsDisplayed()
+        compose.onNodeWithText("Got it").performClick()
+        services.sessions.current.value = listOf(free)
+        settle()
+        compose.onNodeWithText("my draft").assertIsDisplayed()
+        tap("Send")
+        assertEquals(listOf("my draft"), services.terminal.typed)
+    }
+
+    @Test
+    fun aSessionOfAnotherProgramNamesTheComputer() {
+        val entry = entryOf(pid = 7)
+        services.sessions.current.value = listOf(entry.copy(row = entry.row.copy(kind = "interactive")))
+        show()
+        compose.onNodeWithText("Open in another program on Desk. You can read it here.").assertIsDisplayed()
+    }
+
+    @Test
+    fun anUnconfirmedMessageAsksBeforeItGoesAgain() {
+        services.terminal.onSubmit = { _, _ -> Outcome.Failure(TypeError.Uncertain) }
+        show()
+        type("maybe")
+        tap("Send")
+        compose.onNodeWithText("Not confirmed. Check the chat before sending it again.").assertIsDisplayed()
+        settle(PromptLimits.HOLD_MILLIS)
+        assertEquals(1, services.terminal.typed.size)
+        tap("Retry: maybe")
+        assertEquals(2, services.terminal.typed.size)
+    }
+
+    @Test
+    fun aDraftOnTheComputerIsNamedAndKept() {
+        services.terminal.onSubmit = { _, _ -> Outcome.Failure(TypeError.TypedElsewhere("theirs")) }
+        show()
+        type("mine")
+        tap("Send")
+        compose.onNodeWithText("Someone typed a draft on the computer. The message waits until that box is empty.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Queued").assertIsDisplayed()
+    }
+
+    @Test
+    fun editChangesTheWaitingMessageOnly() {
+        show(TurnState.Working)
+        type("first")
+        tap("Queue message")
+        type("draft")
+        tap("Edit: first")
+        compose.onNodeWithContentDescription("Edit queued message").performTextInput(" better")
+        compose.onNodeWithText("Save").performClick()
+        settle()
+        assertEquals("draft", field.text.toString())
+        services.feed.turnState.value = TurnState.Idle
+        settle()
+        settle()
+        assertEquals(listOf("first better"), services.terminal.typed)
+    }
+
+    @Test
+    fun aMessageSentWhileItIsEditedCannotBeSaved() {
+        show(TurnState.Working)
+        type("first")
+        tap("Queue message")
+        tap("Edit: first")
+        services.feed.turnState.value = TurnState.Idle
+        settle()
+        settle()
+        compose.onNodeWithText("This message was already sent.").assertIsDisplayed()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun exitDetachesAndTypesNothing() {
+        show()
+        type("/exit")
+        tap("Send")
+        compose.onNodeWithText("Detached. The session keeps running.").assertIsDisplayed()
+        assertEquals(emptyList(), services.terminal.typed)
+        assertEquals("", field.text.toString())
+    }
+
+    @Test
+    fun aMessageThatWouldRunAsACommandStaysInTheBox() {
+        show()
+        type("!ls")
+        tap("Send")
+        compose.onNodeWithText("A message cannot start with \"!\": the computer would run it as a command.")
+            .assertIsDisplayed()
+        assertEquals("!ls", field.text.toString())
+        assertEquals(emptyList(), services.terminal.typed)
+    }
+
+    @Test
+    fun aHardwareEnterSendsAndShiftEnterDoesNot() {
+        show()
+        type("one")
+        val box = compose.onNode(hasContentDescription("Message"))
+        box.performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Enter) } }
+        settle()
+        assertEquals("one\n", field.text.toString())
+        box.performKeyInput { pressKey(Key.Enter) }
+        settle()
+        assertEquals(listOf("one"), services.terminal.typed)
+    }
+
+    @Test
+    fun aLongMessageIsFoldedAfterSixLines() {
+        show(TurnState.Working)
+        val lines = (1..6).joinToString("\n") { "line $it" }
+        type(lines)
+        tap("Queue message")
+        compose.onNodeWithText("Show more").assertDoesNotExist()
+        tap("Remove: ${lines.replace('\n', ' ')}")
+        type("$lines\nline 7")
+        tap("Queue message")
+        compose.onNodeWithText("Show more").performClick()
+        compose.onNodeWithText("Show less").assertIsDisplayed()
+    }
+
+    @Test
+    fun aTypedAtMarkFindsAFileAndPutsItsPathIn() {
+        val names = listOf("./src/Main.kt", "./docs/my notes.md", "./.env", "./src/", "./docs/")
+        services.connections.links[1L] = FakeLink(lines = names)
+        show()
+        type("read ")
+        type("@")
+        settle()
+        compose.onNodeWithText("Main.kt").assertIsDisplayed()
+        compose.onNodeWithText(".env").assertDoesNotExist()
+        compose.onNodeWithContentDescription("File name").performTextInput("notes")
+        settle()
+        compose.onNodeWithText("Main.kt").assertDoesNotExist()
+        compose.onNodeWithText("my notes.md").performClick()
+        settle()
+        assertEquals("""read @"docs/my notes.md" """, field.text.toString())
+        assertEquals(emptyList(), services.terminal.typed, "a mention is only text")
+    }
+
+    @Test
+    fun thePlusMenuMentionsAtTheCursorAndAnAddressDoesNot() {
+        show()
+        type("a@b")
+        settle()
+        compose.onNodeWithText("Mention a file or folder").assertDoesNotExist()
+        tap("Add to message")
+        compose.onNodeWithText("Mention a file").performClick()
+        settle()
+        compose.onNodeWithText("The files could not be listed.").assertIsDisplayed()
+        services.connections.links[1L] = FakeLink(lines = listOf("./x.txt"))
+        compose.onNodeWithText("Retry").performClick()
+        settle()
+        compose.onNodeWithText("x.txt").performClick()
+        settle()
+        assertEquals("a@b @x.txt ", field.text.toString())
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w1000dp-h700dp")
+    fun worksInAWideWindow() {
+        show(TurnState.Working)
+        type("wide")
+        listOf("Stop this turn", "Queue message").forEach {
+            compose.onNodeWithContentDescription(it).assertIsDisplayed()
+        }
+        services.feed.turnState.value = TurnState.Idle
+        settle()
+        tap("Send")
+        assertEquals(listOf("wide"), services.terminal.typed)
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "in-w320dp-h640dp")
+    fun speaksIndonesianOnASmallPhone() {
+        show(TurnState.Working)
+        compose.onNodeWithContentDescription("Pesan").performTextInput("halo")
+        listOf("Hentikan giliran ini", "Antrekan pesan").forEach {
+            compose.onNodeWithContentDescription(it).assertIsDisplayed()
+        }
+    }
+}

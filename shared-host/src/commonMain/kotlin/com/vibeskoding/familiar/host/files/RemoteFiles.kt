@@ -41,7 +41,9 @@ public interface RemoteFiles {
     /** Facts about [path], following a link. */
     public suspend fun stat(path: String): Outcome<RemoteEntry, FileError>
 
-    /** The real absolute path of [path] on the computer, after every link and `..`; every access rule checks this one. */
+    /**
+     * The real absolute path of [path] on the computer, after every link and `..`; every access rule checks this one.
+     */
     public suspend fun resolve(path: String): Outcome<String, FileError>
 
     /** The entries of the folder [path] in pages, in the order the computer gives them. */
