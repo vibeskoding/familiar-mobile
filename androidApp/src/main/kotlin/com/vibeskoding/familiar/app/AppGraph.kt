@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import com.vibeskoding.familiar.app.approvals.ApprovalsWiring
 import com.vibeskoding.familiar.app.chat.ChatWiring
 import com.vibeskoding.familiar.app.composer.ComposerWiring
@@ -20,17 +21,20 @@ import com.vibeskoding.familiar.app.files.FilesWiring
 import com.vibeskoding.familiar.app.sessions.SessionsWiring
 import com.vibeskoding.familiar.app.settings.SettingsWiring
 import com.vibeskoding.familiar.app.terminal.TerminalWiring
+import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
+import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.time.WallClock
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import com.vibeskoding.familiar.host.update.AppUpdates
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,9 +79,16 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     override val prompts: PromptDesk get() = composer.prompts
     override val approvals: ApprovalDesk get() = approvalCards.desk
     override val personCheck: PersonCheck get() = approvalCards.personCheck
+    override val appLocker: AppLocker get() = approvalCards.appLocker
+    override val problems: ProblemRecorder get() = settingsScreens.problems
+    override val updates: AppUpdates? get() = settingsScreens.updates
 
     /** Builds what works without a screen: the queue sends the messages that were held before a restart. */
     fun startQueue(): PromptDesk = prompts
+
+    /** Shows [content], the whole app, only while the app lock is open (US-071). */
+    @Composable
+    fun Locked(content: @Composable () -> Unit) = approvalCards.Locked(content)
 
     /** What concerns the whole app, drawn above every pane. */
     val notices: AppSlot get() = settingsScreens.notices

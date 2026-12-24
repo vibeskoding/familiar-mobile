@@ -3,6 +3,8 @@ package com.vibeskoding.familiar.app.settings
 import com.vibeskoding.familiar.app.adapter.about.PhonePages
 import com.vibeskoding.familiar.app.adapter.about.ShippedLicences
 import com.vibeskoding.familiar.app.adapter.report.PastExits
+import com.vibeskoding.familiar.app.adapter.update.DailyCheck
+import com.vibeskoding.familiar.app.adapter.update.UpdateNotification
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Feature
@@ -64,7 +66,9 @@ class SettingsWiring(val services: AppServices) {
             about = { aboutUi(version, licences, isUpdaterOn = model != null) },
             pages = pages,
             updates = UpdatesPorts(model, updating.phone) {
-                updates?.let { LaunchCheck(platform.computers, it, planDailyJob = {}).start() }
+                val updates = updates ?: return@UpdatesPorts
+                UpdateNotification(platform.context).putAway()
+                LaunchCheck(platform.computers, updates, DailyCheck(platform.context)::plan).start()
             },
             scope = platform.scope,
         )

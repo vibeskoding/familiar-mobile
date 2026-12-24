@@ -132,4 +132,7 @@
     <string name="settings_allow_confirm">Buka pengaturan</string>
     <string name="settings_problems">Laporan masalah</string>
     <string name="settings_problems_help">Catat masalah di ponsel ini sebagai kode agar Anda dapat melaporkannya. Tidak ada yang keluar dari ponsel kecuali Anda mengirimnya. Mati menghapus catatan.</string>
+    <string name="settings_update_channel">Pembaruan aplikasi</string>
+    <string name="settings_update_notify_title">Pembaruan siap</string>
+    <string name="settings_update_notify_text">Familiar %1$s menunggu ketukan Anda untuk dipasang.</string>
 </resources>

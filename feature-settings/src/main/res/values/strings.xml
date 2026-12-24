@@ -132,4 +132,7 @@
     <string name="settings_allow_confirm">Open the setting</string>
     <string name="settings_problems">Problem reports</string>
     <string name="settings_problems_help">Record problems on this phone as codes, so you can report them. Nothing leaves the phone unless you send it. Off deletes the record.</string>
+    <string name="settings_update_channel">App updates</string>
+    <string name="settings_update_notify_title">Update ready</string>
+    <string name="settings_update_notify_text">Familiar %1$s waits for your tap to install.</string>
 </resources>
