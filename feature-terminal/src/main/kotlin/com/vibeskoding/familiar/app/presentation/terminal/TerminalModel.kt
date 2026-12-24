@@ -76,10 +76,13 @@ class TerminalModel(
     /** What is typed into the password field. */
     val password = TerminalPassword(shown) { bytes, prompt -> type(Typed(bytes, prompt)) }
 
+    /** The question whether the folder is trusted. */
+    val trust = TerminalTrust(shown)
+
     override fun typed(bytes: ByteArray) = type(Typed(bytes))
 
     private fun type(typed: Typed) {
-        keyboard.value?.trySend(typed)
+        if (typed.isWanted(shown.value)) keyboard.value?.trySend(typed)
     }
 
     override fun resized(size: TerminalSize) {
@@ -121,7 +124,12 @@ class TerminalModel(
 
             is Outcome.Success -> try {
                 pump(opened.value, room)
-                if (opened.value.hasEnded()) TerminalPhase.Ended else TerminalPhase.Reconnecting
+                if (opened.value.hasEnded()) {
+                    trust.ended(opened.value)
+                    TerminalPhase.Ended
+                } else {
+                    TerminalPhase.Reconnecting
+                }
             } finally {
                 withContext(NonCancellable) { opened.value.close() }
             }
@@ -132,7 +140,8 @@ class TerminalModel(
         val attachment = ++attachments
         val typed = Channel<Typed>(Channel.UNLIMITED)
         val writer = launch { for (next in typed) if (next.isWanted(shown.value)) terminal.write(next.bytes) }
-        val sizes = launch { follow(terminal, openedWith) }
+        val watch = TrustWatch(terminal, openedWith, trust::saw)
+        val sizes = launch { follow(terminal, watch) }
         val filter = OutputFilter(questions::copyRequested)
         display.draw(SOFT_RESET.encodeToByteArray())
         try {
@@ -140,6 +149,7 @@ class TerminalModel(
                 val safe = filter.filter(bytes)
                 // First of all, so that no password goes out for a question this output has already ended.
                 shown.update { it.asked(filter.passwordPrompt?.let { line -> PasswordPrompt(attachment, line) }) }
+                watch.drew(safe)
                 display.draw(safe)
                 keyboard.value = typed
                 show(TerminalPhase.Live)
@@ -153,12 +163,11 @@ class TerminalModel(
     }
 
     /** Tells the computer the size of the view once it rests and only when it is another one than before. */
-    private suspend fun follow(terminal: PlaceTerminal, openedWith: TerminalSize) {
-        var told = openedWith
+    private suspend fun follow(terminal: PlaceTerminal, watch: TrustWatch) {
         size.filterNotNull().collectLatest { wanted ->
             delay(RESIZE_QUIET)
-            if (wanted != told) {
-                told = wanted
+            if (wanted != watch.size) {
+                watch.size = wanted
                 terminal.resize(wanted)
             }
         }
@@ -186,8 +195,12 @@ class TerminalModel(
 
 /** Bytes on their way to the program; a password [answers] one prompt and no other. */
 private class Typed(val bytes: ByteArray, val answers: PasswordPrompt? = null) {
-    /** A password that had to wait for the keys before it is only written while its question still stands. */
-    fun isWanted(now: TerminalUi): Boolean = answers == null || now.endsWith(answers)
+    /**
+     * Checked when it is typed and again when it is written, because it may have to wait for the keys before it. No key
+     * reaches the question for trust while the app still explains it, and a password only its own question.
+     */
+    fun isWanted(now: TerminalUi): Boolean =
+        now.trust != TrustStep.Explain && (answers == null || now.endsWith(answers))
 }
 
 /** Opening dials by itself unless an attempt already runs or automatic tries stopped. */

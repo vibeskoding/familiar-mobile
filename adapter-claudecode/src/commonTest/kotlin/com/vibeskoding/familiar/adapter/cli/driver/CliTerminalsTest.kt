@@ -97,6 +97,21 @@ class CliTerminalsTest {
         assertTrue(terminal.hasEnded())
     }
 
+    @Test
+    fun aSessionIsOverWhenItIsNoLongerListedWithAProcess() = runTest {
+        var row: SessionRow? = RUNNING
+        val terminal = assertNotNull(
+            CliTerminals(computer, OneSession { row }).open(session, VIEW).getOrNull(),
+        )
+        assertFalse(terminal.isSessionOver(), "it was only left")
+        row = null
+        assertTrue(terminal.isSessionOver(), "it left the list")
+        row = RUNNING.copy(pid = null)
+        assertTrue(terminal.isSessionOver())
+        val agents = terminals(row).open(TerminalPlace.AgentView(COMPUTER), VIEW).getOrNull()
+        assertFalse(assertNotNull(agents).isSessionOver())
+    }
+
     private object SilentChannel : TerminalChannel {
         override val output: Flow<ByteArray> = emptyFlow()
 

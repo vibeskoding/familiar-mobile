@@ -36,6 +36,24 @@ sealed interface TerminalQuestion {
     data class OpenLink(val address: String) : TerminalQuestion
 }
 
+/**
+ * How far the person is with the question whether the folder is trusted (US-043). The app explains it, shows the real
+ * dialog and moves on after the answer; it never answers.
+ */
+enum class TrustStep {
+    /** The dialog is open and the app says what it is about. No key is typed yet. */
+    Explain,
+
+    /** The person answers in the terminal. */
+    Answer,
+
+    /** The session works in the folder now. */
+    Accepted,
+
+    /** The session ended instead, so nothing started. */
+    Declined,
+}
+
 /** One question for a password: number [line] of what the program said since attachment [attachment] of this view. */
 data class PasswordPrompt(val attachment: Long, val line: Long)
 
@@ -43,6 +61,7 @@ data class PasswordPrompt(val attachment: Long, val line: Long)
 data class TerminalUi(
     val phase: TerminalPhase = TerminalPhase.Attaching,
     val question: TerminalQuestion? = null,
+    val trust: TrustStep? = null,
     /** The question for a password the output ends with, and the last one the person is done with. */
     private val passwordPrompt: PasswordPrompt? = null,
     private val answeredPrompt: PasswordPrompt? = null,

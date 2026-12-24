@@ -64,9 +64,9 @@ import com.vibeskoding.familiar.host.terminal.TerminalPlace
 import com.vibeskoding.familiar.host.time.WallClock
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
 import com.vibeskoding.familiar.host.update.AppUpdates
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertTrue
+import com.vibeskoding.familiar.ui.system.component.LocalMessages
+import com.vibeskoding.familiar.ui.system.component.MessageHost
+import com.vibeskoding.familiar.ui.system.component.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.junit.Rule
@@ -74,6 +74,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
@@ -83,6 +86,7 @@ class TerminalFeatureTest {
 
     private val session = SessionRef(1, assertNotNull(SessionId.parse("s-1").getOrNull()))
     private val terminal = FakeTerminal()
+    private val row = SessionRow(name = "Fix the build", cwd = "/home/me/kite\u202E")
     private val opener = FakeOpener(Outcome.Success(terminal))
     private val went = mutableListOf<Any>()
     private val navigator = object : Navigator {
@@ -105,11 +109,17 @@ class TerminalFeatureTest {
         override val viewModelStore = ViewModelStore()
     }
     private val shortcuts = Shortcuts()
+    private val messages = Messages()
     private var isDrawn by mutableStateOf(true)
 
     private fun show(destination: Destination) = compose.setContent {
-        CompositionLocalProvider(LocalViewModelStoreOwner provides place, LocalShortcuts provides shortcuts) {
+        CompositionLocalProvider(
+            LocalViewModelStoreOwner provides place,
+            LocalShortcuts provides shortcuts,
+            LocalMessages provides messages,
+        ) {
             if (isDrawn) feature.Content(destination, navigator, Modifier)
+            MessageHost(messages)
         }
     }
 
@@ -183,6 +193,45 @@ class TerminalFeatureTest {
         compose.runOnIdle { assertEquals(1, display.focused) }
     }
 
+    private fun askedForTrust() {
+        show(Destination.Terminal(session))
+        terminal.prints("TRUST? (y/n)")
+        compose.waitUntil { compose.onAllNodesWithText("Open terminal").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun aYesToTheFolderLeadsToTheChat() {
+        askedForTrust()
+        compose.onNodeWithText("""/home/me/kite\u202E""", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Open terminal").performClick()
+        compose.onNodeWithText("Open terminal").assertDoesNotExist()
+        assertEquals(emptyList(), went)
+        terminal.prints("\u001B[2J\u001B[HREADY")
+        compose.waitUntil { went.isNotEmpty() }
+        compose.onNodeWithText("Folder trusted").assertIsDisplayed()
+        assertEquals(listOf<Any>(Destination.Chat(session)), went)
+        assertEquals(emptyList(), terminal.typed)
+    }
+
+    @Test
+    fun aNoToTheFolderLeadsBack() {
+        askedForTrust()
+        compose.onNodeWithText("Open terminal").performClick()
+        terminal.isOver = true
+        terminal.ends()
+        compose.waitUntil { went.isNotEmpty() }
+        compose.onNodeWithText("Nothing started").assertIsDisplayed()
+        assertEquals(listOf<Any>("back"), went)
+    }
+
+    @Test
+    fun cancelLeavesTheQuestionOpenOnTheComputer() {
+        askedForTrust()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(listOf<Any>("back"), went)
+        assertEquals(emptyList(), terminal.typed)
+    }
+
     @Test
     fun onlyCtrlShiftIsKeptFromTheProgram() {
         val shortcuts = mutableListOf<TerminalShortcut>()
@@ -212,7 +261,7 @@ class TerminalFeatureTest {
         }
         override val connections = FakeConnections()
         override val sessions =
-            FakeSessionDirectory(listOf(SessionEntry(session, "pc", SessionRow(name = "Fix the build"))))
+            FakeSessionDirectory(listOf(SessionEntry(session, "pc", row)))
         override val activity: SessionActivityFeed get() = unused()
         override val terminal: SessionTerminal get() = unused()
         override val prompts: PromptDesk get() = unused()

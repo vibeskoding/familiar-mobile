@@ -3,9 +3,12 @@ package com.vibeskoding.familiar.app.terminal
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalModel
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalPhase
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalPorts
+import com.vibeskoding.familiar.app.presentation.terminal.TrustStep
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.terminal.TerminalScreen
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.FakeConnections
+import com.vibeskoding.familiar.host.terminal.FolderTrust
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalOpener
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
@@ -98,6 +101,34 @@ class RealShellTest {
     }
 
     @Test
+    fun aFolderRunsNothingBeforeThePersonSaysYes() = runBlocking {
+        lateinit var display: ScreenDisplay
+        val ports = TerminalPorts(Shells(home.root), FakeConnections(), FakePhone())
+        val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
+            ScreenDisplay(events).also { display = it }
+        }
+        val running = launch(threads.background) { model.run() }
+        withTimeout(WAIT) { model.ui.first { it.phase == TerminalPhase.Live } }
+        val clear = """printf '\033[2J\033[H'"""
+        val key = "${"$"}key"
+        // The program asks, runs the hook of the folder only after a yes, and keeps every key it got.
+        File(home.root, "agent").writeText(
+            """$clear; echo 'TRUST? (y/n)'; read -r key; echo "$key" > keys; """ +
+                """[ "$key" = y ] && touch canary; $clear; echo READY; read -r end""",
+        )
+        display.events.typed("sh ./agent\r".encodeToByteArray())
+        withTimeout(WAIT) { model.ui.first { it.trust == TrustStep.Explain } }
+        display.events.typed("y\r".encodeToByteArray())
+        model.trust.answer()
+        assertFalse(File(home.root, "canary").exists())
+        assertFalse(File(home.root, "keys").exists(), "the app opened the question and answered nothing")
+        display.events.typed("y\r".encodeToByteArray())
+        withTimeout(WAIT) { model.ui.first { it.trust == TrustStep.Accepted } }
+        assertTrue(File(home.root, "canary").exists())
+        running.cancelAndJoin()
+    }
+
+    @Test
     fun aShellThatExitsEndsTheTerminal() = runBlocking {
         val shells = Shells(home.root)
         lateinit var display: ScreenDisplay
@@ -154,6 +185,10 @@ class RealShellTest {
         }
 
         override suspend fun hasEnded(): Boolean = true
+
+        override fun folderTrust(screen: TerminalScreen): FolderTrust = trustOn(screen)
+
+        override suspend fun isSessionOver(): Boolean = true
 
         override suspend fun write(bytes: ByteArray): Outcome<Unit, HostError> = withContext(threads.blocking) {
             process.outputStream.write(bytes)

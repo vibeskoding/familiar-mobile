@@ -42,4 +42,11 @@
     <string name="terminal_password_note">Tersembunyi saat diketik, hanya dikirim ke program, tidak disimpan.</string>
     <string name="terminal_password_send">Kirim</string>
     <string name="terminal_password_close">Ketik di terminal saja</string>
+
+    <string name="terminal_trust_title">Percayai folder ini</string>
+    <string name="terminal_trust_body">Komputer bertanya apakah Anda memercayai %1$s. Jawab di terminal; setelah itu Anda kembali ke chat.</string>
+    <string name="terminal_trust_this_folder">folder ini</string>
+    <string name="terminal_trust_open">Buka terminal</string>
+    <string name="terminal_trust_accepted">Folder dipercaya</string>
+    <string name="terminal_trust_declined">Tidak ada yang dimulai</string>
 </resources>

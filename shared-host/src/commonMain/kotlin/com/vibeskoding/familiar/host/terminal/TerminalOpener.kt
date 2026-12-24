@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.host.terminal
 
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.terminal.TerminalScreen
 import com.vibeskoding.familiar.host.agent.HostError
 
 /** What a terminal view shows. */
@@ -30,6 +31,18 @@ public sealed interface OpenError {
     public data class Host(val cause: HostError) : OpenError
 }
 
+/** What the screen of a program says about whether it may work in its folder. */
+public enum class FolderTrust {
+    /** The screen says nothing about it. */
+    Unknown,
+
+    /** The program asks whether the person trusts the folder. */
+    Asked,
+
+    /** The program takes messages, so nothing is left to answer. */
+    Settled,
+}
+
 /** The terminal of one [TerminalPlace]. */
 public interface PlaceTerminal : TerminalChannel {
     /**
@@ -37,6 +50,12 @@ public interface PlaceTerminal : TerminalChannel {
      * stream alone looks the same in both cases.
      */
     public suspend fun hasEnded(): Boolean
+
+    /** What [screen], drawn from [output], says about the trust in the folder. It is only read; no key follows. */
+    public fun folderTrust(screen: TerminalScreen): FolderTrust
+
+    /** After [hasEnded]: true when the session itself is over, false when it was only left or nobody knows. */
+    public suspend fun isSessionOver(): Boolean
 }
 
 /** Opens the real screen of the computer's program for the person to use. */

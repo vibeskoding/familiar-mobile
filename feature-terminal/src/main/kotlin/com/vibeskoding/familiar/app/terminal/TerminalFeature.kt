@@ -69,23 +69,25 @@ internal class TerminalFeature(
         val label by labels.collectAsStateWithLifecycle("")
         val places = TerminalPlaces(onBack = navigator::back, onChat = null, onFiles = null)
         val title = stringResource(R.string.terminal_agent_view, label)
-        Terminal(TerminalPlace.AgentView(computerId), title, places, modifier)
+        Terminal(TerminalPlace.AgentView(computerId), PlaceTexts(title), places, modifier)
     }
 
     @Composable
     private fun SessionTerminal(session: SessionRef, navigator: Navigator, modifier: Modifier) {
-        val titles = remember(session) { services.sessions.session(session).map { it?.row?.name.orEmpty() } }
-        val title by titles.collectAsStateWithLifecycle("")
+        val known = remember(session) {
+            services.sessions.session(session).map { PlaceTexts(it?.row?.name.orEmpty(), it?.row?.cwd.orEmpty()) }
+        }
+        val texts by known.collectAsStateWithLifecycle(PlaceTexts(""))
         val places = TerminalPlaces(
             onBack = navigator::back,
             onChat = { navigator.open(Destination.Chat(session)) },
             onFiles = { navigator.open(Destination.Files(session)) },
         )
-        Terminal(TerminalPlace.Session(session), title, places, modifier)
+        Terminal(TerminalPlace.Session(session), texts, places, modifier)
     }
 
     @Composable
-    private fun Terminal(place: TerminalPlace, title: String, places: TerminalPlaces, modifier: Modifier) {
+    private fun Terminal(place: TerminalPlace, texts: PlaceTexts, places: TerminalPlaces, modifier: Modifier) {
         val view = viewModel(key = place.toString()) {
             val phone = NoticingPhone(services.platform.context)
             val ports = TerminalPorts(opener(), services.connections, phone)
@@ -106,7 +108,7 @@ internal class TerminalFeature(
         OnShortcut(AppShortcut.SmallerText) { textSize.value = size.smaller() }
         TerminalScreen(
             ui = TerminalScreenUi(
-                title = title,
+                title = texts.title,
                 phase = ui.phase,
                 textSize = size,
                 isCtrlHeld = isCtrlHeld,
@@ -122,6 +124,7 @@ internal class TerminalFeature(
             val events = EmulatorEvents({ perform(it, view) }, view.model.questions::linkTapped, view.model::paste)
             view.display.Content(look, events, terminal.keepsKeysForTheProgram())
         }
+        TrustRoute(ui.trust, view.model.trust, texts.folder, places)
         ui.question?.let { question ->
             TerminalQuestionDialog(
                 question = question,
@@ -136,6 +139,9 @@ internal class TerminalFeature(
         TerminalShortcut.Paste -> view.model.paste()
     }
 }
+
+/** What a view says about its place; the [folder] is empty when none is known. */
+private data class PlaceTexts(val title: String, val folder: String = "")
 
 /** The password field takes the focus; when it closes, the keys belong to the terminal again. */
 @Composable
