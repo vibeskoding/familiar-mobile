@@ -7,26 +7,15 @@ import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
-import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
-import com.vibeskoding.familiar.host.connection.FollowUse
-import com.vibeskoding.familiar.host.connection.HostConnections
-import com.vibeskoding.familiar.host.connection.HostLink
-import com.vibeskoding.familiar.host.files.RemoteFiles
-import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
-import com.vibeskoding.familiar.host.terminal.TerminalChannel
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.terminal.TypeError
-import com.vibeskoding.familiar.host.transport.ScriptOutput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -35,7 +24,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import kotlin.time.Duration
 
 private val SENT = Outcome.Success(Unit)
 private const val JOB = "99ee0aa8"
@@ -59,7 +47,15 @@ class DrivenTerminalTest {
     private val opened = mutableListOf<Pair<String, TerminalSize>>()
     private val terminal = terminalOf(cli)
 
-    private fun terminalOf(channel: FakeCli) = DrivenTerminal(Connections(Link(channel)), Directory())
+    private fun terminalOf(channel: FakeCli) = DrivenTerminal(
+        OneComputer(
+            ScriptedLink({ if (it == AttachScripts.VERSION) version else size }) { command, view ->
+                opened += command to view
+                channel.also(FakeCli::draw)
+            },
+        ),
+        OneSession { row },
+    )
 
     private fun target(text: String, later: Int = 0) = PromptTarget("uuid", text, later)
 
@@ -310,40 +306,5 @@ class DrivenTerminalTest {
         cli.draw()
         assertEquals(TypeError.TypedElsewhere("mine"), terminal.perform(ref, flow).errorOrNull())
         assertTrue(cli.keys.isEmpty())
-    }
-
-    private inner class Directory : SessionDirectory {
-        override fun sessions(): Flow<List<SessionEntry>> = emptyFlow()
-
-        override fun session(ref: SessionRef): Flow<SessionEntry?> = flowOf(SessionEntry(ref, "pc", row))
-
-        override suspend fun refresh() = Unit
-    }
-
-    private class Connections(private val link: HostLink) : HostConnections {
-        override fun states() = error("not used")
-
-        override suspend fun link(computerId: Long): Outcome<HostLink, HostError> = Outcome.Success(link)
-
-        override suspend fun retry(computerId: Long) = Unit
-
-        override suspend fun disconnect(computerId: Long) = Unit
-    }
-
-    private inner class Link(private val channel: FakeCli) : HostLink {
-        override val files: RemoteFiles get() = error("not used")
-
-        override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> =
-            Outcome.Success(ScriptOutput(0, if (script == AttachScripts.VERSION) version else size, ""))
-
-        override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> = emptyFlow()
-
-        override suspend fun openTerminal(command: String, size: TerminalSize): Outcome<TerminalChannel, HostError> {
-            opened += command to size
-            channel.draw()
-            return Outcome.Success(channel)
-        }
-
-        override suspend fun close() = Unit
     }
 }
