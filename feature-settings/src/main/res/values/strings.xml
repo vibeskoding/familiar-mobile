@@ -267,6 +267,7 @@
     </plurals>
     <string name="settings_report_unsafe">The names of your computers could not be read, so no report can be made without showing them. Close the sheet and try again.</string>
     <string name="settings_report_chat_unknown">Pasted chat is not recognised yet. Look through the preview for anything from a conversation.</string>
+    <string name="settings_report_chat_partial">Pasted chat is hidden only where it comes from a chat opened recently, and some can be missed. Look through the preview for anything from a conversation.</string>
     <string name="settings_usage">Usage</string>
     <string name="settings_usage_week">Days used in the last 7 days: %1$d</string>
     <string name="settings_usage_days">Days used: %1$d</string>

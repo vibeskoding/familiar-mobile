@@ -248,6 +248,7 @@
     </plurals>
     <string name="settings_report_unsafe">Nama komputer Anda tidak bisa dibaca, jadi laporan tidak bisa dibuat tanpa menampilkannya. Tutup lembar ini lalu coba lagi.</string>
     <string name="settings_report_chat_unknown">Chat yang ditempel belum dikenali. Periksa pratinjau untuk isi percakapan.</string>
+    <string name="settings_report_chat_partial">Chat yang ditempel hanya disembunyikan bila berasal dari chat yang baru dibuka, dan sebagian bisa terlewat. Periksa pratinjau untuk isi percakapan.</string>
     <string name="settings_usage">Pemakaian</string>
     <string name="settings_usage_week">Hari dipakai dalam 7 hari terakhir: %1$d</string>
     <string name="settings_usage_days">Hari dipakai: %1$d</string>

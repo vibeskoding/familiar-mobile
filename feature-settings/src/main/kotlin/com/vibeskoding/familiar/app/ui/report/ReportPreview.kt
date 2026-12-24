@@ -51,7 +51,9 @@ internal fun LazyListScope.preview(ui: ReportUi, shown: ReportPreview, actions: 
         item(key = "unsafe") { ErrorLine(stringResource(R.string.settings_report_unsafe), Modifier.inset()) }
         return
     }
-    if (!ui.knowsChat) item(key = "chat") { Remark(stringResource(R.string.settings_report_chat_unknown)) }
+    // Never all chats are at hand, so the person is told to look in every case (US-212.2).
+    val chat = if (ui.knowsChat) R.string.settings_report_chat_partial else R.string.settings_report_chat_unknown
+    item(key = "chat") { Remark(stringResource(chat)) }
     val report = ui.report
     if (report == null) {
         item(key = "writing") { Remark(stringResource(R.string.settings_report_writing)) }

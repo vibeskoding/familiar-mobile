@@ -69,7 +69,10 @@ data class ReportUi(
     val failure: ReportFailure? = null,
     /** The names of this phone could not be read, so no report is made and nothing can leave. */
     val isUnsafe: Boolean = false,
-    /** Pasted chat is recognised and hidden. */
+    /**
+     * The texts of chats are at hand, so pasted chat from them is hidden. They are only those of the conversations
+     * opened recently, so the preview still asks the person to look.
+     */
     val knowsChat: Boolean = true,
     /** Not null once the issue page is open. */
     val sent: SentReport? = null,

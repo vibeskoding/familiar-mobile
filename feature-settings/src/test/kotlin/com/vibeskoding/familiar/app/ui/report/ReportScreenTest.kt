@@ -206,6 +206,12 @@ class ReportScreenTest {
     }
 
     @Test
+    fun chatThatIsNoLongerAtHandIsSaidToStayVisible() {
+        show(form.copy(knowsChat = true))
+        reach("only where it comes from a chat opened recently").assertIsDisplayed()
+    }
+
+    @Test
     fun aKeyboardAddsAndMovesABox() {
         show(form.copy(editing = picture.copy(blackout = picture.blackout.addCentred())))
         val canvas = compose.onNodeWithContentDescription("screenshot-1.png with 1 box")
