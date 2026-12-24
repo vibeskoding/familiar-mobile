@@ -2,6 +2,8 @@
 // The verbs of the fake `claude` CLI. Only the documented ones Familiar uses (architecture 4.1):
 //   --version | agents [--json] [--all] | --bg [--name n] -- prompt | --resume <id> --bg [--name n] [-- prompt]
 //   attach <id> | logs <id> | stop <id> | respawn <id> | rm <id>
+// and, on a terminal, `claude` without a verb: a session of its own in the current folder, after the question whether the
+// folder is trusted when the trust gate is on.
 // Output formats of `--version` and `--bg` are those observed on CLI 2.1.348 (SPK-12). Exit codes: 0 ok, 1 refused, 2 usage.
 const crypto = require('crypto');
 const fs = require('fs');
@@ -13,7 +15,8 @@ const { logPathOf, socketEndpointOf } = require('./paths');
 const { toRow } = require('./rows');
 const { spawnWorker, stopWorker, waitReady } = require('./spawn');
 const { createStore, isJobId, isWorkerAlive, shortIdOf } = require('./store');
-const { scenarioTrustedCwd } = require('./trust');
+const { isFolderTrusted, isGateOn, scenarioTrustedCwd, trustFolder } = require('./trust');
+const { askTrust } = require('./trust-dialog');
 const { runWorker } = require('./worker');
 const ipc = require('./ipc');
 
@@ -80,7 +83,11 @@ function requireJob(ctx, key) {
  */
 async function startWorker(ctx, record, prompt, resumed) {
   const trustedCwd = resumed ? record.fake && record.fake.trustedCwd : scenarioTrustedCwd(ctx.config, record.cwd);
-  const saved = ctx.store.save({ ...record, state: 'working', pid: undefined, fake: { ...record.fake, prompt, resumed, trustedCwd } });
+  const next = { ...record, state: 'working', pid: undefined, fake: { ...record.fake, prompt, resumed, trustedCwd } };
+  if (isGateOn(ctx.config) && !isFolderTrusted(ctx.config, next)) {
+    throw new Refused(`Workspace not trusted. Run claude in ${next.cwd} in a terminal first.`);
+  }
+  const saved = ctx.store.save(next);
   const pid = spawnWorker(saved.id, ctx.env);
   await waitReady(ctx.config, saved.id, pid);
   return ctx.store.get(saved.id);
@@ -93,12 +100,16 @@ async function sendPrompt(ctx, record, prompt) {
   await connection.close();
 }
 
-async function startNew(ctx, args) {
-  const { name, prompt } = parseStart(args);
+function newRecord(ctx, name) {
   const sessionId = crypto.randomUUID();
-  const record = {
+  return {
     kind: 'background', id: shortIdOf(sessionId), sessionId, cwd: process.cwd(), ...(name ? { name } : {}), startedAt: ctx.now(), state: 'working', fake: {},
   };
+}
+
+async function startNew(ctx, args) {
+  const { name, prompt } = parseStart(args);
+  const record = newRecord(ctx, name);
   ctx.out.write(`${backgrounded(await startWorker(ctx, record, prompt || undefined, false))}\n`);
 }
 
@@ -158,6 +169,21 @@ function logs(ctx, key) {
   }
 }
 
+/** `claude` on a terminal: the trust question when needed, then a session that ends with this terminal. */
+async function interactive(ctx, streams) {
+  const record = newRecord(ctx);
+  if (isGateOn(ctx.config) && !isFolderTrusted(ctx.config, record)) {
+    if (!(await askTrust(ctx.config, record.cwd, terminalIo(streams.stdin, streams.stdout)))) throw new Refused('the folder was not trusted');
+    trustFolder(ctx.config, record.cwd);
+  }
+  const started = await startWorker(ctx, record, undefined, false);
+  try {
+    await attach(ctx.config, started.id, terminalIo(streams.stdin, streams.stdout));
+  } finally {
+    await stop({ ...ctx, out: { write: () => {} } }, started.id);
+  }
+}
+
 /** The terminal of this process as the `io` object attach() wants; `detach` removes every listener and releases the tty. */
 function terminalIo(stdin, stdout) {
   const raw = Boolean(stdin.isTTY);
@@ -208,7 +234,8 @@ async function main(args, env = process.env, streams = { stdin: process.stdin, s
       return OK;
     }
     appendJsonl(ctx.config.callLog, { at: new Date().toISOString(), pid: process.pid, args });
-    if (verb === '--version') streams.stdout.write(`${ctx.config.version} (Claude Code)\n`);
+    if (verb === undefined && streams.stdin.isTTY) await interactive(ctx, streams);
+    else if (verb === '--version') streams.stdout.write(`${ctx.config.version} (Claude Code)\n`);
     else if (verb === 'agents') agents(ctx, rest);
     else if (verb === '--bg') await startNew(ctx, args);
     else if (verb === '--resume') await resume(ctx, args);

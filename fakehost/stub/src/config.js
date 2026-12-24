@@ -3,6 +3,7 @@
 //   CLAUDE_CONFIG_DIR             Claude config folder (settings.json, projects/)         default ~/.claude
 //   FAKE_CLAUDE_STATE             stub state folder (sessions, sockets, logs)             default ~/.fake-claude
 //   FAKE_CLAUDE_PTY=1             a session runs in a terminal of its own (needs `script`)  default: on when the state folder has a file `terminal`
+//   FAKE_CLAUDE_TRUST_GATE=1      sessions start in a trusted folder only (trust.js)   default: on when the state folder has a file `trust-gate`
 //   FAKE_CLAUDE_VERSION           printed by `claude --version`                           default 2.1.348
 //   FAKE_CLAUDE_SCENARIO          scenario of new turns (see scenario.js)                 default: the `scenario` file, else `echo`
 //   FAKE_CLAUDE_TIME_SCALE        multiplier of every scripted delay; 0 = no waiting      default 1
@@ -52,6 +53,8 @@ function resolveConfig(env = process.env, home = os.homedir()) {
     terminalFile: path.join(stateDir, 'terminal'),
     scenarioDir: scenarioDirOf(env.FAKE_CLAUDE_SCENARIO_DIR),
     trustFile: path.join(stateDir, 'trusted-folders'),
+    trustGate: env.FAKE_CLAUDE_TRUST_GATE === '1',
+    trustGateFile: path.join(stateDir, 'trust-gate'),
     scenario,
     version: env.FAKE_CLAUDE_VERSION || DEFAULTS.version,
     timeScale: nonNegative('FAKE_CLAUDE_TIME_SCALE', env.FAKE_CLAUDE_TIME_SCALE, DEFAULTS.timeScale),
