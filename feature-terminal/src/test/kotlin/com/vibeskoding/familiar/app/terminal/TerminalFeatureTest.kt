@@ -224,6 +224,51 @@ class TerminalFeatureTest {
         assertEquals(listOf<Any>("back"), went)
     }
 
+    private fun showFolder() {
+        show(Destination.FolderTerminal(1, "/home/me/kite\u202E"))
+        compose.waitUntil { opener.opened.isNotEmpty() }
+        assertEquals(TerminalPlace.Folder(1, "/home/me/kite\u202E"), opener.opened.single().first)
+        compose.onNodeWithText("""kite\u202E""").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Terminal").assertDoesNotExist()
+        terminal.prints("TRUST? (y/n)")
+        compose.waitUntil { compose.onAllNodesWithText("Open terminal").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("""/home/me/kite\u202E""", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Open terminal").performClick()
+        assertEquals(emptyList(), went)
+    }
+
+    @Test
+    fun aYesInTheTerminalOfAFolderLeadsBackToTheStart() {
+        showFolder()
+        terminal.prints("\u001B[2J\u001B[HREADY")
+        compose.waitUntil { went.isNotEmpty() }
+        compose.onNodeWithText("Folder trusted").assertIsDisplayed()
+        assertEquals(listOf<Any>("back"), went)
+        assertEquals(emptyList(), terminal.typed)
+    }
+
+    @Test
+    fun aNoInTheTerminalOfAFolderStartsNothing() {
+        showFolder()
+        terminal.isOver = true
+        terminal.ends()
+        compose.waitUntil { went.isNotEmpty() }
+        compose.onNodeWithText("Nothing started").assertIsDisplayed()
+        assertEquals(listOf<Any>("back"), went)
+        assertEquals(emptyList(), terminal.typed)
+    }
+
+    @Test
+    fun aYesInTheAgentViewStaysThere() {
+        show(Destination.AgentTerminal(1))
+        terminal.prints("TRUST? (y/n)")
+        compose.waitUntil { compose.onAllNodesWithText("Open terminal").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Open terminal").performClick()
+        terminal.prints("\u001B[2J\u001B[HREADY")
+        compose.waitUntil { compose.onAllNodesWithText("Folder trusted").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(emptyList(), went)
+    }
+
     @Test
     fun cancelLeavesTheQuestionOpenOnTheComputer() {
         askedForTrust()

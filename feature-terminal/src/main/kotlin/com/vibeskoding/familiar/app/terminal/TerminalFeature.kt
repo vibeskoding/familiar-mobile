@@ -30,6 +30,7 @@ import com.vibeskoding.familiar.app.ui.terminal.TerminalPlaces
 import com.vibeskoding.familiar.app.ui.terminal.TerminalQuestionDialog
 import com.vibeskoding.familiar.app.ui.terminal.TerminalScreen
 import com.vibeskoding.familiar.app.ui.terminal.TerminalScreenUi
+import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.terminal.TerminalShortcut
@@ -49,13 +50,28 @@ internal class TerminalFeature(
     /** One size for every terminal, for as long as the app runs. */
     private val textSize = MutableStateFlow(TerminalTextSize.Default)
 
-    override fun owns(destination: Destination): Boolean =
-        destination is Destination.Terminal || destination is Destination.AgentTerminal
+    override fun owns(destination: Destination): Boolean = destination is Destination.Terminal ||
+        destination is Destination.AgentTerminal || destination is Destination.FolderTerminal
 
     @Composable
     override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
         if (destination is Destination.Terminal) SessionTerminal(destination.session, navigator, modifier)
         if (destination is Destination.AgentTerminal) AgentTerminal(destination.computerId, navigator, modifier)
+        if (destination is Destination.FolderTerminal) FolderTerminal(destination, navigator, modifier)
+    }
+
+    /**
+     * The program in a folder where no session could start, because nobody trusts the folder yet (US-043.1). It goes
+     * back after the answer: the session is started from where the person came from.
+     */
+    @Composable
+    private fun FolderTerminal(destination: Destination.FolderTerminal, navigator: Navigator, modifier: Modifier) {
+        val folder = destination.folder
+        val name = folder.trimEnd('/').substringAfterLast('/').ifEmpty { folder }
+        val places = TerminalPlaces(onBack = navigator::back, onChat = null, onFiles = null)
+        val trusted = TrustWays(onAccepted = navigator::back, onBack = navigator::back)
+        val place = TerminalPlace.Folder(destination.computerId, folder)
+        Terminal(place, PlaceTexts(visibleText(name).text, folder), places, trusted, modifier)
     }
 
     /** The program's own list of the agents of a computer (US-041.8); it has no chat and no files. */
