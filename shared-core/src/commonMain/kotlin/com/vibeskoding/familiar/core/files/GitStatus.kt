@@ -38,7 +38,7 @@ public class GitStatus(public val branch: GitBranch, reported: List<GitChange>, 
     private val removed: Map<String, List<String>> = changes.filter { it.mark == GitMark.Deleted }
         .groupBy({ parentOf(it.path) }, { it.path.substringAfterLast('/') })
 
-    /** The mark of the file or folder [path] itself, or of the folder above it that git reports as a whole. O(depth). */
+    /** The mark of [path] itself, or of the folder above it that git reports as a whole. O(depth). */
     public fun markOf(path: String): GitMark? = exact[path] ?: ancestorsOf(path).firstNotNullOfOrNull { whole[it] }
 
     /** The most urgent mark below the folder [path], or null when nothing in it changed. O(1). */
@@ -126,7 +126,8 @@ public fun parseGitStatus(output: String, maxPaths: Int): GitStatus {
     // The last piece is what follows the last zero character: empty unless the output was cut.
     while (at < records.lastIndex && changes.size <= maxPaths) {
         val record = records[at]
-        if (record.startsWith('#')) branch = branch.with(record) else changeOf(record, records[at + 1])?.let(changes::add)
+        if (record.startsWith('#')) branch = branch.with(record)
+        changeOf(record, records[at + 1])?.let(changes::add)
         at += if (record.startsWith('2')) 2 else 1
     }
     val complete = records.last().isEmpty() && changes.size <= maxPaths

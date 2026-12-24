@@ -11,7 +11,7 @@ public enum class PathAccess {
     Protected,
 }
 
-private val SECRET_NAMES = setOf(".env", ".netrc", ".credentials.json", "credentials.json", ".claude.json")
+private val SECRET_NAMES = setOf(".env", ".netrc", ".credentials.json", "credentials.json")
 private val SECRET_ENDINGS = listOf(".pem", ".key")
 private const val SECRET_KEY_PREFIX = "id_"
 private const val ENV_PREFIX = ".env."
@@ -32,6 +32,12 @@ public fun isSecretName(name: String): Boolean {
         SECRET_ENDINGS.any { lower.endsWith(it) }
 }
 
+/**
+ * What belongs to the agent on the computer: its configuration [folders], the default one and the one in use, as real
+ * paths, and the name of its [accountFile], which is refused wherever it sits. The adapter of the agent knows them.
+ */
+public data class AgentPlaces(val folders: Set<String>, val accountFile: String)
+
 /** The part of this path below [folder], an empty text for the folder itself, or null when it is outside. */
 public fun String.below(folder: String, ignoreCase: Boolean = false): String? {
     val root = folder.trimEnd('/')
@@ -47,25 +53,31 @@ public fun String.below(folder: String, ignoreCase: Boolean = false): String? {
  * Which paths a project's screens may read (SR-19, SR-28). Every path given here is a real path: the computer has
  * already followed the links and `..` in it.
  *
- * [agentFolders] are the configuration folders of the agent, the default one and the one in use. Inside them only
- * [READABLE] is open and everything else is refused, so a file that a new version of the agent adds is refused too.
+ * Inside the folders of [agent] only [READABLE] is open and everything else is refused, so a file that a new version of
+ * the agent adds is refused too.
  */
-public class PathRules(public val project: String, private val agentFolders: Set<String>) {
+public class PathRules(public val project: String, private val agent: AgentPlaces) {
     /** The rule for the real path [path]. O(length). */
     public fun accessTo(path: String): PathAccess = when {
-        path.split('/').any(::isSecretName) || isAgentPrivate(path) -> PathAccess.Protected
+        path.split('/').any(::isSecret) || isAgentPrivate(path) -> PathAccess.Protected
         path.below(project) == null -> PathAccess.Outside
         else -> PathAccess.Allowed
     }
+
+    /** True when a file or folder called [name] is refused wherever it sits, so that nothing is asked for it. O(n). */
+    public fun isSecret(name: String): Boolean = isSecretName(name) || name.equals(agent.accountFile, true)
 
     /**
      * The folder is recognised without case, because some file systems ignore it; what is open in it is compared
      * exactly. Both choices refuse when in doubt.
      */
-    private fun isAgentPrivate(path: String): Boolean = agentFolders.any { folder ->
+    private fun isAgentPrivate(path: String): Boolean = agent.folders.any { folder ->
         val inside = path.below(folder, ignoreCase = true)
-        inside != null && !(READABLE.any { inside.below(it) != null } && inside.below(BACKUPS, ignoreCase = true) == null)
+        inside != null && !isReadable(inside)
     }
+
+    private fun isReadable(inside: String): Boolean =
+        READABLE.any { inside.below(it) != null } && inside.below(BACKUPS, ignoreCase = true) == null
 
     private companion object {
         val READABLE = listOf("projects", "familiar")
