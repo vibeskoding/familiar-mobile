@@ -30,6 +30,9 @@ internal class ScreenDisplay(val events: DisplayEvents, size: TerminalSize = Ter
     /** Everything it was given to draw, as it came. */
     val given = StringBuffer()
     val pasted = mutableListOf<String>()
+
+    /** How often it was given the focus back. */
+    var focused = 0
     var lastEvents: EmulatorEvents? = null
     var lastLook: EmulatorLook? = null
 
@@ -64,6 +67,10 @@ internal class ScreenDisplay(val events: DisplayEvents, size: TerminalSize = Ter
     }
 
     override fun copySelection() = Unit
+
+    override fun takeFocus() {
+        focused++
+    }
 
     override fun close() {
         isClosed = true

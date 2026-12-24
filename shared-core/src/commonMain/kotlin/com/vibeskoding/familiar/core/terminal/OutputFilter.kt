@@ -16,7 +16,14 @@ public data class ClipboardRequest(val text: String)
  */
 public class OutputFilter(onClipboardRequest: (ClipboardRequest) -> Unit) {
     private val safe = StringBuilder()
-    private val parser = VtParser(Rewriter(safe) { onClipboardRequest(ClipboardRequest(it)) })
+    private val line = PromptLine()
+    private val parser = VtParser(Rewriter(safe, line) { onClipboardRequest(ClipboardRequest(it)) })
+
+    /**
+     * A number for the question for a password that the output so far ends with, or null when it ends with something
+     * else ([asksForPassword]). A question that is asked again has another number.
+     */
+    public val passwordPrompt: Long? get() = line.passwordPrompt
 
     /** What of [bytes] is safe to draw, as UTF-8; a sequence that is cut at the end comes with a later call. */
     public fun filter(bytes: ByteArray): ByteArray {
@@ -63,18 +70,32 @@ private val ANSI_MODES = setOf(4)
 /** Cursor keys, reverse screen, origin, wrap, cursor blink and visibility, alternate screens, paste, whole frames. */
 private val PRIVATE_MODES = setOf(1, 5, 6, 7, 12, 25, 47, 1047, 1048, 1049, 2004, 2026)
 
+/** Functions that leave the cursor where it is: colours, modes, the cursor's shape, and clearing to the end. */
+private const val STILL_FINALS = "mhlqJK"
+private const val STILL_ESCAPES = "=>"
+
+/** Line feed, vertical tab, form feed and carriage return. */
+private val LINE_ENDS = 0x0A..0x0D
+
 private const val PLAIN_ESCAPES = "78DEHMc=>"
 private const val CHARACTER_SETS = "()*+"
 private const val CHARACTER_SET_FINALS = "0AB"
 
 /** Writes the allowed functions into [out]. */
-private class Rewriter(private val out: StringBuilder, private val onClipboard: (String) -> Unit) : VtHandler {
+private class Rewriter(
+    private val out: StringBuilder,
+    private val line: PromptLine,
+    private val onClipboard: (String) -> Unit,
+) : VtHandler {
     override fun print(codePoint: Int) {
-        if (codePoint !in C1_FIRST..C1_LAST && codePoint !in DIRECTION_MARKS) out.appendCodePointOf(codePoint)
+        if (codePoint in C1_FIRST..C1_LAST || codePoint in DIRECTION_MARKS) return
+        out.appendCodePointOf(codePoint)
+        line.print(codePoint)
     }
 
     override fun control(code: Int) {
         if (code in CONTROLS) out.append(code.toChar())
+        if (code in LINE_ENDS) line.restart()
     }
 
     override fun escape(intermediates: String, final: Char) {
@@ -82,10 +103,12 @@ private class Rewriter(private val out: StringBuilder, private val onClipboard: 
         val characterSet = intermediates.length == 1 && intermediates[0] in CHARACTER_SETS &&
             final in CHARACTER_SET_FINALS
         if (plain || characterSet) out.append(ESC).append(intermediates).append(final)
+        if (plain && final !in STILL_ESCAPES) line.restart()
     }
 
     override fun sequence(sequence: ControlSequence) {
         val final = sequence.final
+        if (final !in STILL_FINALS) line.restart()
         when {
             sequence.intermediates.isNotEmpty() -> if (sequence.isCursorShape()) write(sequence)
             final in MODE_FINALS -> modes(sequence)

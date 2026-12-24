@@ -1,7 +1,9 @@
 package com.vibeskoding.familiar.adapter.cli.driver
 
 import com.vibeskoding.familiar.adapter.cli.FIND_COMMAND
+import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.text.shellQuote
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 
 private val JOB_ID = Regex("[0-9a-f]{6,64}")
@@ -11,6 +13,9 @@ private const val MAX_SIDE = 2000
 
 /** Folders `stty` and `ps` are taken from, so that a program of that name in the project never runs. */
 private const val SYSTEM_PATH = "/usr/bin:/bin"
+
+/** Replaces the shell by the CLI, which then draws on the terminal. */
+private const val ON_SCREEN = """TERM=xterm-256color exec "${'$'}cli""""
 
 /** A running background session: its [jobId], safe to put into a script, and its process. */
 internal class AttachTarget private constructor(val jobId: String, val pid: Long) {
@@ -37,8 +42,17 @@ internal object AttachScripts {
 
     fun attach(target: AttachTarget): String = onScreen("attach ${target.jobId}")
 
-    private fun onScreen(arguments: String): String =
-        FIND_COMMAND + "\n" + """TERM=xterm-256color exec "${'$'}cli" """ + arguments + "\n"
+    /**
+     * The CLI itself in [folder], or null when that is no absolute path: `cd` to another one can succeed and the person
+     * would be asked about a wrong folder. A folder that is gone is named on the terminal, and nothing starts.
+     */
+    fun inFolder(folder: String): String? = folder.takeIf { it.startsWith('/') }
+        ?.let { shellQuote(it).getOrNull() }
+        ?.let { quoted -> scriptOf(FIND_COMMAND, "cd $quoted || exit 1", ON_SCREEN) }
+
+    private fun onScreen(arguments: String): String = scriptOf(FIND_COMMAND, "$ON_SCREEN $arguments")
+
+    private fun scriptOf(vararg lines: String): String = lines.joinToString("\n", postfix = "\n")
 
     /**
      * Prints the size of the terminal the session runs in, rows first. All clients share that size and the last one

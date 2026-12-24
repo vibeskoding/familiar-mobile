@@ -33,8 +33,8 @@ test('a manifest is signed with the test key and names the served file', async (
   const file = await (await get(MANIFEST)).json();
   assert.ok(verifies(file, crypto.createPublicKey(testKey('manifest'))));
   const fields = JSON.parse(Buffer.from(file.payload, 'base64').toString('utf8'));
-  assert.equal(fields.apk.url, server.baseUrl + APK);
-  assert.equal(fields.apk.sha256, crypto.createHash('sha256').update(apk.bytes).digest('hex'));
+  assert.equal(fields.apks.universal.url, server.baseUrl + APK);
+  assert.equal(fields.apks.universal.sha256, crypto.createHash('sha256').update(apk.bytes).digest('hex'));
 });
 
 test('a known manifest is not sent again', async () => {

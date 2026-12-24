@@ -43,7 +43,7 @@ internal class UpdatesWiring(
 
     private val http by lazy { HttpClient("Familiar/${version.name}", io) }
     private val lookup by lazy {
-        val reader = ManifestReader(source.trust, PlatformSignatures())
+        val reader = ManifestReader(source.trust, PlatformSignatures(), Build.SUPPORTED_ABIS.toList())
         ManifestLookup(source.manifests, HttpManifestSource(http), reader, services.platform.phoneState)
     }
 

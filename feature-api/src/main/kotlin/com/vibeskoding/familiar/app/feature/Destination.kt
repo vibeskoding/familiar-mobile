@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.feature
 
+import com.vibeskoding.familiar.core.report.ProblemCode
 import com.vibeskoding.familiar.core.session.SessionRef
 
 /** Every place the app can show. One feature owns each; the shell decides in which pane it is drawn. */
@@ -62,6 +63,9 @@ sealed interface Destination {
     data object Settings : Destination
 
     data object About : Destination
+
+    /** The report of a problem to the makers of the app (US-108); [code] names the problem it starts from. */
+    data class Report(val code: ProblemCode? = null) : Destination
 }
 
 /** Moves between places. The shell implements it; a screen gets plain callbacks from its feature's wiring. */

@@ -108,7 +108,7 @@ no restriction of its own on the session's settings: "it depends on the session;
 restrictions." Its own safeguards cover only what the phone itself does: verbatim cards, a biometric for every approval,
 no approval from a notification, and a person behind every prompt (P9, P11).
 
-**Look and feel (owner decisions, 2026-12-21):** compact and clean everywhere (P13), in the visible layout of the
+**Look and feel (owner decisions, 2026-12-21; two densities since 2026-12-25, DEC-240):** clean and proportional everywhere (P13), in the visible layout of the
 Claude Code extension for Visual Studio Code where that helps (composer footer, tool-call timeline, Explorer tree with git colours),
 built from public docs and observed UI only, with our own icons and copy (clean room). The accepted prototype is the
 reference for every screen; `05-stories.md` maps each story to its screens.
@@ -148,7 +148,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | P10 | Nothing leaves the app silently | Files leave only through "Save a copy" (system picker); no implicit share or open-with intent, except the one text share of DEC-116 (public key line and install command, as `text/plain`) | DEC-14, DEC-116 |
 | P11 | A person behind every prompt and approval | Every prompt and every answer starts from a user action in that moment; the host-command log of an idle run shows 0 sends and 0 answers (CAC-HUMAN) | LC-28, DEC-45 |
 | P12 | Every screen size | Every screen passes CAC-ADAPTIVE: compact, medium, expanded and large widths, compact height, portrait and landscape, folded and unfolded, split-screen, keyboard and mouse; no letterboxing, no orientation lock, nothing across a hinge | Owner requirement 8; `familiar-mobile/CLAUDE.md` §8; UX-06 |
-| P13 | Compact, clean and consistent | Every screen passes CAC-COMPACT: one 48 dp app bar at every width (40 dp at compact height), at most one quiet banner line under it, one vertical scroller per pane with sticky parent headers; the same control in the same place on every screen; one button and row scale from tokens; 8 px corners on boxes and square list rows; nothing floats except the scroll buttons, snackbars and, in the session screen only, the app bar and the composer over the full-height transcript (US-176, DEC-151; no FAB; "+" sits in the header); labels only from 840 dp where an icon is enough, values whenever they fit; every menu item with an icon | Owner design decisions, 2026-12-21 (DEC-74, DEC-75, DEC-80, DEC-84, DEC-93, DEC-96, DEC-99) |
+| P13 | Clean, proportional and consistent, in two densities: Normal (default) and Compact (DEC-240) | Every screen passes CAC-COMPACT in both densities: one app bar height at every width (60 dp in Normal, 48 dp in Compact; 48 and 40 dp at compact height), at most one quiet banner line under it, one vertical scroller per pane with sticky parent headers; the same control in the same place on every screen; one button and row scale from tokens; 8 px corners on boxes and square list rows; nothing floats except the scroll buttons, snackbars and, in the session screen only, the app bar and the composer over the full-height transcript (US-176, DEC-151; no FAB; "+" sits in the header); labels only from 840 dp where an icon is enough, values whenever they fit; every menu item with an icon | Owner design decisions, 2026-12-21 (DEC-74, DEC-75, DEC-80, DEC-84, DEC-93, DEC-96, DEC-99) |
 
 ## 6. "Like VS Code, but for prompting": capability map (requirement 7)
 
@@ -187,7 +187,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | Preview and files | JavaScript in HTML previews (SR-22, DEC-13); "Open with another app" (P10); picture-in-picture (LS-33) |
 | Approvals | "Allow" from a notification in M1-M3 (SR-09). The bypass permission mode is no longer a non-goal: the phone offers it for sessions that allow it (DEC-73, P9) |
 | Keys | Exporting private keys (SR-02) |
-| **Automation (LC-28, DEC-45)** | No scheduled or recurring prompts, no generated or auto-sent prompts, no auto-approve rules, no rule that answers a dialog without a person. Every prompt and every approval comes from a user action. Features near this line (US-118, US-119, US-121, E-32, E-35) are gated on counsel L-03. A person switching a session into a mode the session allows, bypass included, is a user action and not an auto-approve rule; Familiar adds no rule of its own (DEC-73; counsel L-03 reviews this line) |
+| **Automation (LC-28, DEC-45)** | No scheduled or recurring prompts, no generated or auto-sent prompts, no auto-approve rules, no rule that answers a dialog without a person. Every prompt and every approval comes from a user action. Two owner exceptions of 2026-12-24: one `/compact` after "Prompt is too long" (DEC-199) and the CLI's own suggested rule that a person picks (US-119, DEC-198). Features near this line (US-118, US-121, E-32, E-35) are gated on counsel L-03. A person switching a session into a mode the session allows, bypass included, is a user action and not an auto-approve rule; Familiar adds no rule of its own (DEC-73; counsel L-03 reviews this line) |
 
 ## 8. Success metrics (measured without telemetry)
 
@@ -221,9 +221,9 @@ per working day) until M0 measures it. The owner commits dates at M0 exit (OB-01
 | Milestone | Outcome | Forecast | Range (fast to slow) |
 |---|---|---|---|
 | M0 | Foundation and spikes | 2027-02-09 | 2027-01-19 to 2027-03-09 |
-| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-07 | 2027-04-05 to 2027-11-19 |
-| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-11-01 | 2027-06-01 to 2028-06-08 |
-| M3 | Public Android beta | 2027-12-13 | 2027-06-25 to 2028-08-14 |
+| M1 | Owner daily driver, adaptive and compact on every screen, Sessions list and session side by side | 2027-07-12 | 2027-04-07 to 2027-11-29 |
+| M2 (alias MVP) | Work on files and full large-screen layouts, parity with Familiar for Visual Studio Code 2.0; all eight owner requirements met | 2027-11-24 | 2027-06-11 to 2028-07-21 |
+| M3 | Public Android beta | 2028-01-05 | 2027-07-07 to 2028-09-26 |
 | M4 | iOS | not dated | after DEC-62 and OB-11 |
 
 ## 10. Owner requirements: where each is met

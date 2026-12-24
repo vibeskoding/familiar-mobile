@@ -26,12 +26,14 @@ internal fun payload(vararg changes: Pair<String, String?>): String = json(
         "versionCode" to "11",
         "versionName" to "\"1.1.0\"",
         "minSdk" to "33",
-        "apk" to apk(),
+        "apks" to files("arm64-v8a" to apk()),
         "issuedAt" to "$ISSUED_SECONDS",
         "validUntil" to "${ISSUED_SECONDS + 90 * DAY_SECONDS}",
         "notesUrl" to "\"${RELEASES}tag/v1.1.0\"",
     ) + changes,
 )
+
+internal fun files(vararg files: Pair<String, String?>): String = json(mapOf(*files))
 
 internal fun apk(vararg changes: Pair<String, String?>): String = json(
     mapOf(

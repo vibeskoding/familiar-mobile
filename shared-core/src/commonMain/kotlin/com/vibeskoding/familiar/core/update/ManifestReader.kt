@@ -19,7 +19,12 @@ private const val SIGNATURE = "signature"
  * [MANIFEST_CONTEXT] and then the payload bytes exactly as they are, so nothing inside the payload is read before the
  * signature holds and no canonical form is needed. O(n) time and space for n characters.
  */
-public class ManifestReader(private val trust: UpdateTrust, private val signatures: SignatureCheck) {
+public class ManifestReader(
+    private val trust: UpdateTrust,
+    private val signatures: SignatureCheck,
+    /** The processor types of this phone, the best first, as Android names them. */
+    private val processors: List<String>,
+) {
     /** The verified manifest of [text], or why it is refused. */
     public fun read(text: String): Outcome<UpdateManifest, ManifestError> = when {
         text.length > MAX_MANIFEST_CHARS -> Outcome.Failure(ManifestError.TooLarge)
@@ -44,7 +49,7 @@ public class ManifestReader(private val trust: UpdateTrust, private val signatur
 
     private fun manifest(payload: ByteArray): Outcome<UpdateManifest, ManifestError> =
         when (val fields = DigestJsonReader.read(payload.decodeToString())) {
-            is DigestJson.Obj -> ManifestFields.read(fields)
+            is DigestJson.Obj -> ManifestFields(processors).read(fields)
 
             null,
             DigestJson.Null,

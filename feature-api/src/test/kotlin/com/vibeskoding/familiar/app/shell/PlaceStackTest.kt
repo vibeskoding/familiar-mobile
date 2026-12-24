@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.core.layout.OpenPanes
 import com.vibeskoding.familiar.core.layout.SupportKind
 import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.report.ProblemCode
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
 import kotlin.test.Test
@@ -105,6 +106,7 @@ class PlaceStackTest {
             Destination.ApprovalHistory, Destination.Computers, Destination.AddComputer, Destination.ComputerDetails(9),
             Destination.ComputerCards(9), Destination.Project(9, "/پ 🚀/a b"), Destination.Project(9, ""),
             Destination.FolderTerminal(9, "/پ 🚀/a b"), Destination.Settings, Destination.About,
+            Destination.Report(), Destination.Report(ProblemCode.SendFailed),
         )
         assertEquals(all, all.map { PlaceCodec.decode(PlaceCodec.encode(it)) })
     }
@@ -133,6 +135,7 @@ class PlaceStackTest {
             listOf("project", "1"),
             listOf("project", "x", "/a"),
             listOf("decision"),
+            listOf("report", "no.such.problem"),
         )
         assertEquals(emptyList(), broken.mapNotNull(PlaceCodec::decode))
     }

@@ -7,6 +7,15 @@ package com.vibeskoding.familiar.core.design
 public object ShapeTokens {
     public val box: Dp = Dp.of(8)
     public val switchThumb: Dp = Dp.of(6)
+
+    /** A rule, and the edge of a table and of a code block. */
+    public val line: Dp = Dp.of(1)
+
+    /** The dashes of the edge around something that is not final yet. */
+    public val dash: Dp = Dp.of(4)
+
+    /** The line around a control that has the keyboard focus. */
+    public val focusEdge: Dp = Dp.of(2)
     public val listRow: Dp = Dp.of(0)
 
     /** Dots and avatars up to this size are drawn as circles. */
@@ -15,46 +24,49 @@ public object ShapeTokens {
 
 /** Bar heights (DEC-99). */
 public object BarTokens {
-    public val appBar: Dp = Dp.of(48)
+    public val appBar: DensityDp = DensityDp.of(48, 60)
 
     /** App bar height when the window is at most [compactHeightMax] tall (DEC-66). */
-    public val appBarCompactHeight: Dp = Dp.of(40)
+    public val appBarCompactHeight: DensityDp = DensityDp.of(40, 48)
     public val compactHeightMax: Dp = Dp.of(480)
-    public val toolbar: Dp = Dp.of(36)
-    public val subBar: Dp = Dp.of(36)
-    public val sheetHead: Dp = Dp.of(44)
-    public val popupHead: Dp = Dp.of(44)
+    public val toolbar: DensityDp = DensityDp.of(36, 48)
+    public val subBar: DensityDp = DensityDp.of(36, 48)
+    public val sheetHead: DensityDp = DensityDp.of(44, 56)
+    public val popupHead: DensityDp = DensityDp.of(44, 56)
 }
 
 /** Row heights (DEC-80, DEC-81, DEC-99). */
 public object RowTokens {
-    public val oneLine: Dp = Dp.of(36)
-    public val twoLine: Dp = Dp.of(52)
-    public val threeLine: Dp = Dp.of(68)
-    public val sessionTwoLineCompact: Dp = Dp.of(60)
-    public val sessionThreeLineCompact: Dp = Dp.of(76)
-    public val explorerTree: Dp = Dp.of(32)
-    public val menuPointer: Dp = Dp.of(32)
-    public val menuTouch: Dp = Dp.of(40)
-    public val cardOption: Dp = Dp.of(36)
+    public val oneLine: DensityDp = DensityDp.of(36, 48)
+    public val twoLine: DensityDp = DensityDp.of(52, 68)
+    public val threeLine: DensityDp = DensityDp.of(68, 88)
+    public val sessionTwoLineCompact: DensityDp = DensityDp.of(60, 76)
+    public val sessionThreeLineCompact: DensityDp = DensityDp.of(76, 96)
+    public val explorerTree: DensityDp = DensityDp.of(32, 48)
+    public val menuPointer: DensityDp = DensityDp.of(32, 40)
+    public val menuTouch: DensityDp = DensityDp.of(40, 48)
+    public val cardOption: DensityDp = DensityDp.of(36, 48)
+
+    /** A section of the session list; a tap folds it. */
+    public val sectionHeader: DensityDp = DensityDp.of(48, 48)
 }
 
 /** Control sizes (DEC-83, DEC-91, DEC-101). */
 public object ControlTokens {
-    public val iconButtonVisual: Dp = Dp.of(32)
-    public val buttonVisual: Dp = Dp.of(32)
+    public val iconButtonVisual: DensityDp = DensityDp.of(32, 40)
+    public val buttonVisual: DensityDp = DensityDp.of(32, 40)
     public val hitTouch: Dp = Dp.of(48)
     public val hitFinePointer: Dp = Dp.of(40)
-    public val chip: Dp = Dp.of(28)
-    public val textInput: Dp = Dp.of(36)
-    public val composerMinHeight: Dp = Dp.of(48)
-    public val composerFooter: Dp = Dp.of(36)
+    public val chip: DensityDp = DensityDp.of(28, 36)
+    public val textField: DensityDp = DensityDp.of(48, 56)
+    public val composerMinHeight: DensityDp = DensityDp.of(48, 56)
+    public val composerFooter: DensityDp = DensityDp.of(36, 48)
 }
 
 /** Icon sizes (DEC-86, DEC-99): 16 dp in rows and menus, 20 dp in bars. */
 public object IconTokens {
-    public val row: Dp = Dp.of(16)
-    public val bar: Dp = Dp.of(20)
+    public val row: DensityDp = DensityDp.of(16, 20)
+    public val bar: DensityDp = DensityDp.of(20, 24)
 }
 
 /** Readable width caps (DEC-94, DEC-97, DEC-103). */
@@ -84,6 +96,9 @@ public object PaneTokens {
     public val sidebar: Dp = Dp.of(320)
     public val rail: Dp = Dp.of(64)
     public val drawerMax: Dp = Dp.of(360)
+
+    /** A drag that starts this close to the edge of the window opens the drawer. */
+    public val drawerEdge: Dp = Dp.of(24)
     public val supportMinTerminal: Dp = Dp.of(560)
     public val supportMinFiles: Dp = Dp.of(320)
     public val chatMinBesidePane: Dp = Dp.of(400)
@@ -98,43 +113,55 @@ public object PaneTokens {
     public const val DRAWER_SHARE: Float = 0.85f
 }
 
-/** The 4 dp spacing grid and the paddings and gaps built on it (`--fam-space-*`, `--fam-pad`, `--fam-gap-*`). */
-public object SpacingTokens {
-    public val s1: Dp = Dp.of(4)
-    public val s2: Dp = Dp.of(8)
-    public val s3: Dp = Dp.of(12)
-    public val s4: Dp = Dp.of(16)
-    public val s5: Dp = Dp.of(20)
-    public val s6: Dp = Dp.of(24)
-    public val s7: Dp = Dp.of(32)
-    public val s8: Dp = Dp.of(48)
-    public val padding: Dp = Dp.of(12)
-    public val gapBlock: Dp = Dp.of(8)
-    public val gapSection: Dp = Dp.of(12)
-}
-
 /**
- * Text sizes of the prototype (`--fam-text-*`, `--fam-fs-*`). The roles are fixed by one visual pass before the first
- * screen merges (TE-166); until then these are the measured sizes. [LARGE_TEXT_SCALE_CAP] is the largest font scale
- * applied to the two biggest sizes.
+ * Insets and gaps by what they are for (section 3.3 of `docs/design/ui-standard.md`). A screen uses these names. The
+ * steps [s1] to [s8] are the scale below them: [s2] is 8 dp at both densities, because it stands for gaps that grow
+ * and for gaps that do not.
  */
-public object TypeTokens {
-    public val extraSmall: Sp = Sp(11f)
-    public val small: Sp = Sp(12.5f)
-    public val medium: Sp = Sp(14f)
-    public val large: Sp = Sp(16f)
-    public val extraLarge: Sp = Sp(20f)
-    public val doubleExtraLarge: Sp = Sp(24f)
-    public val title: Sp = Sp(20f)
-    public val section: Sp = Sp(11f)
-    public val row: Sp = Sp(14.5f)
-    public val meta: Sp = Sp(12.5f)
-    public val chat: Sp = Sp(15f)
+public object SpacingTokens {
+    public val s1: DensityDp = DensityDp.of(4, 4)
+    public val s2: DensityDp = DensityDp.of(8, 8)
+    public val s3: DensityDp = DensityDp.of(12, 16)
+    public val s4: DensityDp = DensityDp.of(16, 16)
+    public val s5: DensityDp = DensityDp.of(20, 20)
+    public val s6: DensityDp = DensityDp.of(24, 24)
+    public val s7: DensityDp = DensityDp.of(32, 32)
+    public val s8: DensityDp = DensityDp.of(48, 48)
 
-    /** Line height as a multiple of the text size; assistant text uses [ASSISTANT_LEADING]. */
-    public const val LEADING: Float = 1.35f
-    public const val ASSISTANT_LEADING: Float = 1.5f
-    public const val LARGE_TEXT_SCALE_CAP: Float = 1.5f
+    /** The side inset of rows, sheets, menus, cards, bars and code. */
+    public val edge: DensityDp = DensityDp.of(12, 16)
+
+    /** The side inset of session rows, confirmations and forms. */
+    public val edgeWide: DensityDp = DensityDp.of(16, 16)
+
+    /** From the icon of a row to its text. */
+    public val rowIcon: DensityDp = DensityDp.of(12, 16)
+
+    /** Between the blocks of the chat, and between the parts of a card. */
+    public val block: DensityDp = DensityDp.of(8, 12)
+    public val section: DensityDp = DensityDp.of(12, 16)
+
+    /** Above and below the text of a session row, of a message of the person and of code. */
+    public val rowPad: DensityDp = DensityDp.of(8, 12)
+
+    /** At the sides of a button. */
+    public val buttonPad: DensityDp = DensityDp.of(12, 16)
+
+    /** At the sides of a chip. */
+    public val chipPad: DensityDp = DensityDp.of(8, 12)
+    public val cardButtonGap: DensityDp = DensityDp.of(8, 12)
+    public val dialogButtonGap: DensityDp = DensityDp.of(12, 16)
+
+    /** From an icon to its label, and from fact to fact. */
+    public val inline: DensityDp = DensityDp.of(8, 8)
+
+    /** From a title to its second line, and between the items of a list. */
+    public val tight: DensityDp = DensityDp.of(4, 4)
+
+    /** [edge], [block] and [section] under the names of the first screens. */
+    public val padding: DensityDp get() = edge
+    public val gapBlock: DensityDp get() = block
+    public val gapSection: DensityDp get() = section
 }
 
 /** Motion durations (DEC-70, DEC-95); every one is [Millis.ZERO] under reduced motion. */

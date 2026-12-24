@@ -4,6 +4,8 @@ import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ComputerFormTest {
     private val valid = ComputerForm(label = "Workstation", host = "workstation", port = "", username = "user")
@@ -74,5 +76,24 @@ class ComputerFormTest {
     fun aUserNameHasNoSpaces() {
         assertEquals("dev@corp", saved(valid.copy(username = "dev@corp"))?.address?.username)
         assertEquals(FieldProblem.NotAUsername, problems(valid.copy(username = "a b"))[ComputerField.Username])
+    }
+
+    @Test
+    fun onlyTheRangeOfTailscaleIsNamedSo() {
+        listOf("100.64.0.0", "100.127.255.255", " 100.100.1.2 ").forEach { assertTrue(isTailscaleAddress(it), it) }
+        val others = listOf(
+            "100.63.255.255",
+            "100.128.0.0",
+            "101.64.0.1",
+            "100.64.0",
+            "100.64.0.0.1",
+            "100.64.0.256",
+            "100.64.0.",
+            "100.64.0.+1",
+            "100.\u0666\u0664.0.1",
+            "desk.lan",
+            "",
+        )
+        others.forEach { assertFalse(isTailscaleAddress(it), it) }
     }
 }

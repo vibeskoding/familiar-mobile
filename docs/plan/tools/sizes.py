@@ -21,7 +21,7 @@ EPICS = {
     "E-19": ("M0", "", "TE-81:S TE-133:S"),
     "E-43": ("M1", "", "TE-166:M TE-167:M TE-168:L TE-169:L TE-170:S"),
     "E-03": ("M1", "US-001:M US-003:M US-004:M US-005:M US-006:M US-007:L US-009:M", "TE-12:L TE-14:M"),
-    "E-04": ("M1", "US-010:M US-011:L US-012:S", "TE-20:M TE-23:S"),
+    "E-04": ("M1", "US-010:M US-011:L US-012:S US-228:M", "TE-20:M TE-23:S"),
     "E-15": ("M1", "US-071:M US-072:S", "TE-46:M TE-49:M"),
     "E-05": ("M1", "US-013:L US-014:M US-015:M US-016:M", "TE-24:L TE-25:M TE-26:M TE-29:M"),
     "E-06": ("M1", "US-017:L US-018:M US-019:S US-195:M", "TE-30:M"),
@@ -29,13 +29,13 @@ EPICS = {
     "E-07": ("M1", "US-020:L US-021:M US-022:L US-023:M US-024:L US-134:L US-140:M", "TE-33:L TE-35:M"),
     "E-10": ("M1", "US-041:L US-042:M US-043:M", "TE-38:M TE-40:S"),
     "E-08": ("M1", "US-027:L US-028:M US-029:M US-030:M US-031:M", ""),
-    "E-09": ("M1", "US-034:L US-035:L US-036:M US-037:M US-038:M US-039:S US-040:S US-129:S US-135:S", "TE-50:M"),
+    "E-09": ("M1", "US-034:L US-035:L US-036:M US-037:M US-038:M US-039:S US-040:S US-119:M US-129:S US-135:S", "TE-50:M"),
     "E-12": ("M1", "US-049:M US-050:S US-051:M US-052:M US-053:S US-136:L", ""),
     "E-13": ("M1", "US-054:L US-055:M US-056:S US-057:L US-058:S", "TE-57:M"),
     "E-14": ("M1", "US-026:S US-059:M US-060:L US-061:L US-062:M US-063:M US-064:M US-065:M US-066:M US-067:S US-068:S US-141:M", "TE-140:M"),
     "E-17": ("M1", "", "TE-71:L TE-72:M TE-73:S TE-152:S"),
     "E-16": ("M1", "US-073:M US-074:S US-075:M US-076:M US-077:S", "TE-78:S TE-162:S"),
-    "E-18": ("M1", "US-078:M US-079:S US-080:S US-081:M US-082:S US-210:M US-211:S", ""),
+    "E-18": ("M1", "US-078:M US-079:S US-080:S US-081:M US-082:S US-210:M US-211:S US-240:L", ""),
     "E-20": ("M2", "US-083:L US-084:M US-085:M US-086:S", ""),
     "E-21": ("M2", "US-087:M US-088:M US-089:M US-090:M US-091:M", ""),
     "E-22": ("M2", "US-092:M", ""),
@@ -52,7 +52,7 @@ EPICS = {
                    "US-188:M US-189:S US-190:M US-191:M US-192:M US-193:S US-194:M US-196:M US-197:S "
                    "US-198:M US-199:M US-200:S US-201:S US-204:S "
                    "US-205:M US-206:S US-207:M US-208:S US-209:S "
-                   "US-214:M US-215:S US-216:M US-217:S US-218:M US-219:M US-220:M US-221:M US-222:M US-223:S US-224:S US-225:S", "TE-204:M TE-205:M TE-206:S TE-213:M TE-214:M TE-215:M"),
+                   "US-214:M US-215:S US-216:M US-217:S US-218:M US-219:M US-220:M US-221:M US-222:M US-223:S US-224:S US-225:S US-226:M US-227:S US-229:M US-230:M US-231:M", "TE-204:M TE-205:M TE-206:S TE-213:M TE-214:M TE-215:M"),
     "E-27": ("M3", "US-107:M US-108:M US-109:S US-110:M US-212:L US-213:M", "TE-98:S TE-100:M"),
     "E-28": ("M3", "", "TE-102:S TE-103:S TE-104:M TE-138:S TE-153:S"),
     "E-26": ("M3", "US-105:M US-106:M", ""),
@@ -63,7 +63,7 @@ EPICS = {
     "E-37": ("M3", "US-104:L", ""),
     "E-32": ("Later", "US-120:S US-121:S", ""),
     "E-33": ("Later", "US-122:L US-123:L", ""),
-    "E-40": ("Later", "US-118:M US-119:M", ""),
+    "E-40": ("Later", "US-118:M", ""),
     "E-41": ("Later", "US-127:M US-128:M", ""),
 }
 

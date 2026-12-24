@@ -2,6 +2,9 @@ package com.vibeskoding.familiar.app.computers
 
 import android.os.Build
 import android.os.SystemClock
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
 import com.vibeskoding.familiar.app.adapter.background.AndroidProcessEnds
 import com.vibeskoding.familiar.app.adapter.background.NoticeButton
@@ -12,12 +15,15 @@ import com.vibeskoding.familiar.app.adapter.ssh.SshCrypto
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
+import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
+import com.vibeskoding.familiar.app.presentation.computers.SetupModel
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.connection.BackgroundHealth
 import com.vibeskoding.familiar.host.connection.ConnectionKeeper
 import com.vibeskoding.familiar.host.connection.ConnectionPool
@@ -26,9 +32,11 @@ import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.KeepAliveControl
 import com.vibeskoding.familiar.host.connection.KeeperInputs
 import com.vibeskoding.familiar.host.connection.noticeOf
+import com.vibeskoding.familiar.host.connection.recordProblems
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -54,11 +62,39 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
     /** The connection manager of the process; it starts at the first use. */
     val connections: HostConnections get() = pool
 
-    /** The screens of this feature. */
-    val feature: Feature = ComputersFeature(::ports)
+    private val screens by lazy(::ports)
+    private val setup by lazy {
+        SetupModel(screens.computers, screens.connections, SetupProgress(services.platform.phoneState))
+    }
 
-    /** Above every screen: that Android ended the background connection, until the person has read it (US-057.5). */
-    val notices: AppSlot = AppSlot { _, modifier -> UnreadStop(health, services.platform.scope, modifier) }
+    /** The screens of this feature. */
+    val feature: Feature = ComputersFeature { screens }
+
+    /** Shows "Set up Familiar" until the person has finished it, and then [content], the app itself (US-010). */
+    @Composable
+    fun Setup(content: @Composable () -> Unit) = SetupGate(setup, screens, content)
+
+    private val places = MutableStateFlow(emptyList<Destination>())
+    private val notifications = Notifications(services, ::connections, places)
+
+    /**
+     * Above every screen: that Android ended the background connection, until the person has read it (US-057.5), what
+     * happened while a computer was out of reach (US-058), and the permission to notify (US-056).
+     */
+    val notices: AppSlot = AppSlot { _, modifier ->
+        Column(modifier) {
+            UnreadStop(health, services.platform.scope, Modifier)
+            notifications.Notices(Modifier)
+        }
+    }
+
+    /**
+     * The shell says which places its panes draw now, after every change; none when it draws no pane. A session on
+     * screen gets no notification (US-054.6). Being drawn is enough: whether the app itself is visible is known here.
+     */
+    fun placesOnScreen(places: List<Destination>) {
+        this.places.value = places
+    }
 
     private fun ports(): ComputersPorts {
         val repository = services.platform.computers
@@ -76,6 +112,8 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
             .also { started ->
                 platform.scope.launch { started.run() }
                 platform.scope.launch { keepInBackground(started) }
+                platform.scope.launch { notifications.run() }
+                platform.scope.launch { recordProblems(started.problems(), services.problems) }
             }
     }
 

@@ -167,7 +167,8 @@ The layout panel has a **Force state** selector (`auto`, `empty`, `loading`, `er
 
 ### 0.6 Global design rules (revision R1; every screen inherits them)
 
-**One density (brief §17 M1, §11 G2).** Compact is the only density; a screen entry lists only what differs.
+**Compact density (brief §17 M1, §11 G2).** The prototype shows Compact only; a screen entry lists only what differs. The app also
+has a Normal density, its default (DEC-240, 2026-12-25); its values are in `docs/design/ui-standard.md`.
 | Element | Value |
 |---|---|
 | Body / secondary text | 14 / 12.5 px, line-height 1.35; chat body 14 px, assistant text line-height 1.5 (brief §24 S5) |

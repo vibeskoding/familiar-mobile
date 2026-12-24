@@ -36,6 +36,7 @@ class AppGraphTest {
         Destination.ComputerCards(1L),
         Destination.Settings,
         Destination.About,
+        Destination.Report(),
     )
 
     @Test

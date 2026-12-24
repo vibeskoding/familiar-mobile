@@ -50,7 +50,7 @@ internal fun Tooltip(label: String, interactions: InteractionSource) {
                     .clearAndSetSemantics { }
                     .background(palette.surface.surfaceVariant.toColor(), boxShape)
                     .border(edgeWidth(focused = false), palette.surface.border.toColor(), boxShape)
-                    .padding(SpacingTokens.s2.toComposeDp(), SpacingTokens.s1.toComposeDp()),
+                    .padding(SpacingTokens.inline.toComposeDp(), SpacingTokens.tight.toComposeDp()),
             ) {
                 FamiliarText(label, role = TextRole.Meta)
             }

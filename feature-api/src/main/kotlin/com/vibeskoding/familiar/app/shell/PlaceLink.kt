@@ -50,6 +50,7 @@ object PlaceLink {
 
         is Destination.Agents, is Destination.Terminal, is Destination.AgentTerminal, is Destination.Files,
         is Destination.FileView, is Destination.Changes, is Destination.Project, is Destination.FolderTerminal,
+        is Destination.Report,
         Destination.Sessions, Destination.Search, Destination.NewSession, Destination.AddComputer,
         -> false
     }

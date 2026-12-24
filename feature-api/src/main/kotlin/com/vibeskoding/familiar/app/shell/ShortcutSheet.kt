@@ -33,7 +33,7 @@ fun ShortcutSheet(shortcuts: List<AppShortcut>, onDismiss: () -> Unit) {
             }
             FamiliarText(
                 text = stringResource(R.string.api_shortcuts_note),
-                modifier = Modifier.padding(SpacingTokens.padding.toComposeDp()),
+                modifier = Modifier.padding(SpacingTokens.edge.toComposeDp()),
                 role = TextRole.Meta,
             )
         }
@@ -44,7 +44,7 @@ fun ShortcutSheet(shortcuts: List<AppShortcut>, onDismiss: () -> Unit) {
 private fun ShortcutRow(shortcut: AppShortcut) {
     Row(
         Modifier.fillMaxWidth()
-            .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s2.toComposeDp())
+            .padding(SpacingTokens.edge.toComposeDp(), SpacingTokens.inline.toComposeDp())
             .semantics(mergeDescendants = true) { },
     ) {
         FamiliarText(stringResource(shortcut.label), Modifier.weight(1f))

@@ -10,7 +10,9 @@ class StoredChoiceTest {
     private val kinds = listOf(
         Kind(BackgroundConnection.entries, Settings.keepConnected, BackgroundConnection::of),
         Kind(ThemeChoice.entries, Settings.theme, ThemeChoice::of),
+        Kind(DensityChoice.entries, Settings.density, DensityChoice::of),
         Kind(LockGrace.entries, Settings.lockGrace, LockGrace::of),
+        Kind(LineHeightChoice.entries, Settings.chatLineHeight, LineHeightChoice::of),
     )
 
     @Test
@@ -31,6 +33,7 @@ class StoredChoiceTest {
         assertEquals(BackgroundConnection.WhileWorking, BackgroundConnection.of(Settings.keepConnected.default))
         assertEquals(10.minutes, BackgroundConnection.LINGER)
         assertEquals(ThemeChoice.System, ThemeChoice.of(Settings.theme.default))
+        assertEquals(DensityChoice.Normal, DensityChoice.of(Settings.density.default))
         assertEquals(5.minutes, LockGrace.of(Settings.lockGrace.default).time)
     }
 }

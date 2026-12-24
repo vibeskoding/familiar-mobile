@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.FilterConfiguration
 
 /**
  * Convention for the Android application module: AGP application plugin, Compose, shared Android settings, and the
@@ -44,6 +45,50 @@ androidComponents {
         val root = variant.runtimeConfiguration.incoming.resolutionResult.rootComponent
         checkShippedLibraries.configure { libraries.set(root.map(::externalLibraries)) }
         checkPermissions.configure { mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)) }
+    }
+}
+
+/** Every processor type that Android 13 and later runs on; no phone is left out (owner, 2026-12-25). */
+val processorTypes = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
+android {
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include(*processorTypes.toTypedArray())
+            isUniversalApk = true
+        }
+    }
+}
+
+// The native libraries of four processor types do not fit into one download (NFR-R7), so a release has one APK for each.
+// A debug build is the one universal APK, which installs on every phone and emulator by hand.
+androidComponents {
+    onVariants { variant ->
+        val isRelease = variant.buildType == "release"
+        variant.outputs.forEach { output ->
+            val isForOneType = output.filters.any { it.filterType == FilterConfiguration.FilterType.ABI }
+            output.enabled.set(isForOneType == isRelease)
+        }
+    }
+}
+
+/** 15 MB, the hard limit of NFR-R7 for the APK of one processor type. */
+val maxApkBytes = 15_000_000L
+
+val checkReleaseApks = tasks.register<CheckReleaseApks>("checkReleaseApks") {
+    group = "verification"
+    description = "Fails on a release APK that is too large or holds an unlisted or unaligned native library (TE-74)."
+    allowed.set(reviewedList("config/native/allowed.txt", "native/allowed.txt"))
+    processors.set(processorTypes)
+    maxBytes.set(maxApkBytes)
+    report.set(layout.buildDirectory.file("reports/apk-size.tsv"))
+}
+
+androidComponents {
+    onVariants(selector().withName("release")) { variant ->
+        checkReleaseApks.configure { apks.set(variant.artifacts.get(SingleArtifact.APK)) }
     }
 }
 

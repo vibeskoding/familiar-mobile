@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.shell
 
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.report.ProblemCode
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
 
@@ -31,6 +32,7 @@ internal object PlaceCodec {
         is Destination.ComputerCards -> listOf("computer-cards", place.computerId.toString())
         Destination.Settings -> listOf("settings")
         Destination.About -> listOf("about")
+        is Destination.Report -> listOf("report", place.code?.key)
     }
 
     fun decode(texts: List<String?>): Destination? = simple[texts.firstOrNull()] ?: withArguments(texts)
@@ -49,6 +51,7 @@ internal object PlaceCodec {
     private fun withArguments(texts: List<String?>): Destination? {
         val first = texts.getOrNull(1)
         return when (texts.firstOrNull()) {
+            "report" -> reportOf(first)
             "decision" -> first?.let(Destination::Decision)
             "agent-terminal" -> first?.toLongOrNull()?.let(Destination::AgentTerminal)
             "folder-terminal" -> ofFolder(texts, Destination::FolderTerminal)
@@ -57,6 +60,11 @@ internal object PlaceCodec {
             "computer-cards" -> first?.toLongOrNull()?.let(Destination::ComputerCards)
             else -> sessionOf(texts)?.let { ofSession(texts, it) }
         }
+    }
+
+    private fun reportOf(key: String?): Destination? {
+        val code = ProblemCode.entries.find { it.key == key }
+        return Destination.Report(code).takeIf { code != null || key == null }
     }
 
     private fun ofFolder(texts: List<String?>, place: (Long, String) -> Destination): Destination? {

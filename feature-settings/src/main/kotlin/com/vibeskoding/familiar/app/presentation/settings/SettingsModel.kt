@@ -5,6 +5,8 @@ import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
+import com.vibeskoding.familiar.core.settings.DensityChoice
+import com.vibeskoding.familiar.core.settings.LineHeightChoice
 import com.vibeskoding.familiar.core.settings.LockGrace
 import com.vibeskoding.familiar.core.settings.Setting
 import com.vibeskoding.familiar.core.settings.StoredChoice
@@ -109,6 +111,8 @@ class SettingsModel(
 /** The choice that the app uses for the stored [text], which may be damaged. */
 private fun ChoiceItem.read(text: String): StoredChoice = when (this) {
     ChoiceItem.Theme -> ThemeChoice.of(text)
+    ChoiceItem.Density -> DensityChoice.of(text)
+    ChoiceItem.ChatLine -> LineHeightChoice.of(text)
     ChoiceItem.Background -> BackgroundConnection.of(text)
     ChoiceItem.LockDelay -> LockGrace.of(text)
 }
