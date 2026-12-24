@@ -1,0 +1,123 @@
+package com.vibeskoding.familiar.app.ui.approvals
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import com.vibeskoding.familiar.app.approvals.R
+import com.vibeskoding.familiar.app.presentation.approvals.InputPiece
+import com.vibeskoding.familiar.app.presentation.approvals.PieceKind
+import com.vibeskoding.familiar.core.design.Argb
+import com.vibeskoding.familiar.core.design.RowTokens
+import com.vibeskoding.familiar.core.design.ShapeTokens
+import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.component.FamiliarButton
+import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import com.vibeskoding.familiar.ui.system.theme.TextRole
+import com.vibeskoding.familiar.ui.system.theme.toColor
+import com.vibeskoding.familiar.ui.system.theme.toComposeDp
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+
+/** Lines of the input that show before "Show more", and after it. Both scroll to the end. */
+private const val FEW_ROWS = 4
+private const val MANY_ROWS = 12
+
+/**
+ * The complete input in a box that scrolls. [onReadToEnd] is called once, when its last piece was on the screen or was
+ * read out: only then may the card allow anything (US-034.2). Until the list has been measured nothing counts as read.
+ */
+@Composable
+internal fun InputReader(pieces: List<InputPiece>, onReadToEnd: () -> Unit, modifier: Modifier = Modifier) {
+    val list = rememberLazyListState()
+    var tall by rememberSaveable { mutableStateOf(false) }
+    val rows = if (tall) MANY_ROWS else FEW_ROWS
+    val code = FamiliarTheme.palette.code
+    val shape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
+    val label = stringResource(R.string.approvals_input)
+    val whole = stringResource(R.string.approvals_read_all)
+    var announced by remember { mutableStateOf(false) }
+    LaunchedEffect(pieces) {
+        snapshotFlow { list.showsTheEnd() }.filter { it }.first()
+        onReadToEnd()
+    }
+    LazyColumn(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(max = RowTokens.oneLine.toComposeDp() * rows)
+            .background(code.background.toColor(), shape)
+            .border(SpacingTokens.s1.toComposeDp() / BORDER_SHARE, code.border.toColor(), shape)
+            .semantics {
+                contentDescription = if (announced) "$label. ${pieces.joinToString("\n") { it.text }}" else label
+                customActions = listOf(
+                    CustomAccessibilityAction(whole) {
+                        // The whole text becomes the description, which the screen reader then says in full.
+                        announced = true
+                        onReadToEnd()
+                        true
+                    },
+                )
+            }
+            .padding(SpacingTokens.s2.toComposeDp()),
+        state = list,
+    ) {
+        // The pieces never move or change while a card is open, so the index is a stable key.
+        itemsIndexed(pieces, key = { index, _ -> index }) { _, piece -> Piece(piece) }
+    }
+    if (tall || list.canScrollForward) {
+        val text = if (tall) R.string.approvals_show_less else R.string.approvals_show_more
+        FamiliarButton(stringResource(text), onClick = { tall = !tall })
+    }
+}
+
+/** True when the last item is measured and lies inside the box down to its end. */
+private fun LazyListState.showsTheEnd(): Boolean {
+    val last = layoutInfo.visibleItemsInfo.lastOrNull()
+    return last != null && last.index == layoutInfo.totalItemsCount - 1 &&
+        last.offset + last.size <= layoutInfo.viewportEndOffset
+}
+
+@Composable
+private fun Piece(piece: InputPiece) {
+    val palette = FamiliarTheme.palette
+    when (piece.kind) {
+        PieceKind.FieldName -> Name(stringResource(R.string.approvals_field, piece.text))
+        PieceKind.DescriptionName -> Name(stringResource(R.string.approvals_field_description, piece.text))
+        PieceKind.BeforeName -> Name(stringResource(R.string.approvals_edit_before))
+        PieceKind.AfterName -> Name(stringResource(R.string.approvals_edit_after))
+        PieceKind.Text -> Code(piece.text, palette.code.background)
+        PieceKind.Removed -> Code(piece.text, palette.code.diffRemove)
+        PieceKind.Added -> Code(piece.text, palette.code.diffAdd)
+    }
+}
+
+@Composable
+private fun Name(text: String) {
+    FamiliarText(text, role = TextRole.Meta, colour = FamiliarTheme.palette.surface.foregroundMuted)
+}
+
+@Composable
+private fun Code(text: String, background: Argb) {
+    FamiliarText(text, Modifier.fillMaxWidth().background(background.toColor()), TextRole.Code)
+}

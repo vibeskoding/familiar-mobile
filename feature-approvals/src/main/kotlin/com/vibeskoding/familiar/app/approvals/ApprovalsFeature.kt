@@ -1,0 +1,143 @@
+package com.vibeskoding.familiar.app.approvals
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
+import com.vibeskoding.familiar.app.feature.Destination
+import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.presentation.approvals.DecisionModel
+import com.vibeskoding.familiar.app.presentation.approvals.HistoryModel
+import com.vibeskoding.familiar.app.presentation.approvals.LockModel
+import com.vibeskoding.familiar.app.presentation.approvals.LockUi
+import com.vibeskoding.familiar.app.presentation.approvals.SessionDecisions
+import com.vibeskoding.familiar.app.ui.approvals.DecisionScreen
+import com.vibeskoding.familiar.app.ui.approvals.HistoryActions
+import com.vibeskoding.familiar.app.ui.approvals.HistoryScreen
+import com.vibeskoding.familiar.app.ui.approvals.LockPage
+import com.vibeskoding.familiar.app.ui.approvals.SessionCards
+import com.vibeskoding.familiar.core.approval.PersonAnswer
+import com.vibeskoding.familiar.core.approval.cardLine
+import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.host.approval.ApprovalCard
+import com.vibeskoding.familiar.host.records.ApprovalLog
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** The screens of the approvals: one request in full, and the history. */
+internal class ApprovalsFeature(private val decisions: () -> DecisionModel, private val log: () -> ApprovalLog) :
+    Feature {
+    override fun owns(destination: Destination): Boolean =
+        destination is Destination.Decision || destination == Destination.ApprovalHistory
+
+    @Composable
+    override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
+        when (destination) {
+            is Destination.Decision -> DecisionPane(decisions(), destination.id, navigator, modifier)
+            else -> HistoryPane(remember { HistoryModel(log()) }, navigator, modifier)
+        }
+    }
+}
+
+/** Sends the answer in the scope of the place that shows the card, so the prompt ends when the card goes away. */
+@Composable
+private fun rememberAnswer(model: DecisionModel): (ApprovalCard, PersonAnswer) -> Unit {
+    val scope = rememberCoroutineScope()
+    val allow = stringResource(R.string.approvals_allow_once)
+    val always = stringResource(R.string.approvals_always_confirm)
+    val plan = stringResource(R.string.approvals_approve_plan)
+    val deny = stringResource(R.string.approvals_deny)
+    val send = stringResource(R.string.approvals_send_answer)
+    return remember(model, scope, allow) {
+        { card, answer ->
+            val action = when (answer) {
+                PersonAnswer.AllowOnce -> allow
+                PersonAnswer.AlwaysAllow -> always
+                PersonAnswer.ApprovePlan -> plan
+                PersonAnswer.Deny, is PersonAnswer.DenyWithReason -> deny
+                is PersonAnswer.Answers -> send
+            }
+            val reason = "$action: ${cardLine(card.request.tool)}"
+            scope.launch { model.answer(card.request.decision.id, answer, reason) }
+        }
+    }
+}
+
+@Composable
+internal fun SessionDecisionsSlot(
+    model: DecisionModel,
+    session: SessionRef,
+    navigator: Navigator,
+    modifier: Modifier,
+) {
+    val shown by remember(model, session) { model.session(session) }.collectAsStateWithLifecycle(SessionDecisions())
+    SessionCards(shown, rememberAnswer(model), { navigator.open(Destination.Terminal(session)) }, modifier)
+}
+
+@Composable
+private fun DecisionPane(model: DecisionModel, id: String, navigator: Navigator, modifier: Modifier) {
+    val shown by remember(model, id) { model.card(id) }.collectAsStateWithLifecycle(null)
+    val openTerminal = { shown?.let { navigator.open(Destination.Terminal(it.card.request.decision.session)) } ?: Unit }
+    DecisionScreen(shown, rememberAnswer(model), openTerminal, navigator::back, modifier)
+}
+
+@Composable
+private fun HistoryPane(model: HistoryModel, navigator: Navigator, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val state by model.state.collectAsStateWithLifecycle()
+    LaunchedEffect(model) { model.watch() }
+    val actions = remember(model, navigator) {
+        HistoryActions(
+            onBack = navigator::back,
+            onMore = { scope.launch { model.more() } },
+            onRetry = { scope.launch { model.reload() } },
+            onDelete = { scope.launch { model.clear() } },
+            timeOf = ::localTime,
+        )
+    }
+    HistoryScreen(state, actions, modifier)
+}
+
+private val TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm xxx")
+
+private fun localTime(millis: Long): String = TIME.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+
+/** Shows [content] or the lock page. The state of the app is kept while it is locked, but nothing of it is drawn. */
+@Composable
+internal fun LockGate(lock: LockModel, content: @Composable () -> Unit) {
+    val ui by lock.ui.collectAsStateWithLifecycle(LockUi.Unknown)
+    val scope = rememberCoroutineScope()
+    val kept = rememberSaveableStateHolder()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val reason = stringResource(R.string.approvals_prompt_unlock)
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { lock.shown() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { lock.hidden() }
+    when (val shown = ui) {
+        LockUi.Unknown -> Unit
+
+        LockUi.Open -> kept.SaveableStateProvider(KEPT) { content() }
+
+        is LockUi.Locked -> {
+            LockPage(shown.problem, { scope.launch { lock.unlock(reason) } }, { scope.launch { lock.turnOff() } })
+            LaunchedEffect(Unit) {
+                // The system shows its prompt only for an app on the screen.
+                lifecycle.withResumed { }
+                lock.unlock(reason)
+            }
+        }
+    }
+}
+
+private const val KEPT = "app"
