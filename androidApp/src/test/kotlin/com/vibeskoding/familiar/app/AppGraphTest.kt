@@ -50,6 +50,7 @@ class AppGraphTest {
         Destination.Computers,
         Destination.AddComputer,
         Destination.ComputerDetails(1L),
+        Destination.ComputerCards(1L),
         Destination.Settings,
         Destination.About,
     )

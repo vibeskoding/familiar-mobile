@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -18,6 +19,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.window.layout.WindowInfoTracker
+import com.vibeskoding.familiar.app.shell.PlaceLink
 import com.vibeskoding.familiar.app.shell.Shell
 import com.vibeskoding.familiar.app.shell.ShellModel
 import com.vibeskoding.familiar.core.layout.Fold
@@ -34,6 +36,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A restored activity still has its first intent; the person may have gone elsewhere since.
+        if (savedInstanceState == null) shell.openLink(PlaceLink.placesOf(intent))
         val graph = (application as FamiliarApplication).graph
         setContent {
             CompositionLocalProvider(LocalFold provides currentFold()) {
@@ -42,6 +46,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        shell.openLink(PlaceLink.placesOf(intent))
     }
 
     /** A key that no view used, also while nothing has the focus: a shortcut, or Esc for the support pane. */

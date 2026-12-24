@@ -35,6 +35,11 @@ class ShellModel(private val saved: SavedStateHandle) : ViewModel() {
         stores.keys.filter { it !in shown }.forEach(::releaseIfGone)
     }
 
+    /** Goes where a notification leads; what was open before is closed. No places change nothing. */
+    fun openLink(places: List<Destination>) {
+        if (places.isNotEmpty()) move { it.openAll(places) }
+    }
+
     /** Esc, when nothing else used it, closes the support pane (US-126.1); false when there is none. */
     fun closeTool(): Boolean {
         val chat = stack.main?.takeIf { stack.support != null }
