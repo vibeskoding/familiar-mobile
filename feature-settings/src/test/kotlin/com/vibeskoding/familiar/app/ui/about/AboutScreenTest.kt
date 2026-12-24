@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.ui.about
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.about.AboutLink
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
@@ -22,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36], qualifiers = "w360dp-h640dp")
@@ -67,6 +70,20 @@ class AboutScreenTest {
         reach("over SSH").assertIsDisplayed()
         reach("Updates off").assertIsDisplayed()
         reach("Nothing is sent to us").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp")
+    fun onAWideWindowTheTextKeepsAReadingWidthAndStandsInTheMiddle() {
+        show()
+
+        val disclaimer = compose.onNodeWithText("Works with Claude Code", substring = true).getUnclippedBoundsInRoot()
+        assertTrue(disclaimer.right - disclaimer.left <= 720.dp, "as wide as ${disclaimer.right - disclaimer.left}")
+        assertTrue(disclaimer.left >= (1280.dp - 720.dp) / 2, "starts at ${disclaimer.left}")
+
+        reach("ISC-bcrypt.txt").performClick()
+        val line = compose.onNodeWithText("ISC").getUnclippedBoundsInRoot()
+        assertTrue(line.left >= (1280.dp - 720.dp) / 2, "starts at ${line.left}")
     }
 
     @Test
