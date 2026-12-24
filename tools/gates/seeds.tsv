@@ -40,3 +40,4 @@ unaudited-store-operation	:androidApp:testDebugUnitTest	not audited.*SeededBookm
 forbidden-licence	:androidApp:checkShippedLibraries	'BSL-1\.0' is not allowed
 unlisted-library	:androidApp:checkShippedLibraries	ships but is not in the register
 unlisted-permission	:androidApp:checkPermissions	android.permission.INTERNET is asked for but not on the list
+unlisted-native-library	:androidApp:checkReleaseApks	is not in config/native/allowed.txt
