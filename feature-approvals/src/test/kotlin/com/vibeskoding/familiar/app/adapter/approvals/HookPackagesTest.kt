@@ -1,0 +1,252 @@
+package com.vibeskoding.familiar.app.adapter.approvals
+
+import com.vibeskoding.familiar.adapter.cli.hooks.HookRecords
+import com.vibeskoding.familiar.adapter.cli.hooks.HookSource
+import com.vibeskoding.familiar.adapter.cli.hooks.HostHookPackages
+import com.vibeskoding.familiar.core.result.errorOrNull
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.host.approval.CardsState
+import com.vibeskoding.familiar.host.approval.InstallError
+import com.vibeskoding.familiar.host.approval.InstallPlan
+import com.vibeskoding.familiar.host.fake.FakeConnections
+import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+import kotlin.io.path.appendText
+import kotlin.io.path.deleteExisting
+import kotlin.io.path.exists
+import kotlin.io.path.readBytes
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/** Consent, install, drift and removal (TE-27, TE-28, TE-161) with the real scripts in a scratch home. */
+class HookPackagesTest {
+    private val computer = ShellComputer(SETTINGS)
+    private val phone = Phone(computer)
+
+    @AfterTest
+    fun close() {
+        assertEquals(0, computer.running())
+        computer.delete()
+    }
+
+    private suspend fun Phone.installed(confirmed: Set<String> = emptySet()): InstallPlan {
+        val plan = assertNotNull(packages.plan(ID).getOrNull())
+        assertEquals(null, packages.install(plan, confirmed).errorOrNull())
+        return plan
+    }
+
+    @Test
+    fun aPlanWritesNothingAndTellsNoSecret() = runBlocking {
+        val before = computer.contents()
+        val plan = assertNotNull(phone.packages.plan(ID).getOrNull())
+        assertEquals(before, computer.contents())
+        assertEquals("${computer.settingsFile}", plan.settingsPath)
+        assertTrue(plan.entries.any { it.startsWith("hooks.PermissionRequest: ") })
+        assertFalse("CANARY" in "$plan")
+    }
+
+    @Test
+    fun installAndUninstallLeaveEveryOtherByteOfTheSettings() = runBlocking {
+        phone.installed()
+        assertEquals(CardsState.Watching, phone.packages.state(ID).first())
+        assertTrue("familiar-hook" in computer.settingsFile.readText())
+        val hook = computer.config.resolve("familiar/hooks/current/familiar-hook")
+        assertEquals("r-x------", PosixFilePermissions.toString(Files.getPosixFilePermissions(hook)))
+        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(hook.parent)))
+        val backups = computer.contents().filterKeys { "/familiar/backup/" in it }
+        assertEquals(listOf(SETTINGS), backups.values.toList())
+        assertFalse("CANARY" in phone.stored(), "the phone keeps nothing of the settings")
+
+        computer.settingsFile.writeText(computer.settingsFile.readText().replace("\"theme\": 1", "\"theme\": 2"))
+        assertEquals(null, phone.packages.uninstall(ID).errorOrNull())
+        assertEquals(SETTINGS.replace("\"theme\": 1", "\"theme\": 2"), computer.settingsFile.readText())
+        assertFalse(computer.config.resolve("familiar/hooks").exists())
+        assertEquals(CardsState.Off(declined = false), phone.packages.state(ID).first())
+    }
+
+    @Test
+    fun aRenewalDoesNotAddASecondSet() = runBlocking {
+        phone.installed()
+        val once = computer.settingsFile.readText()
+        phone.installed()
+        assertEquals(once, computer.settingsFile.readText())
+    }
+
+    @Test
+    fun settingsThatChangeInBetweenAreNotOverwritten() = runBlocking {
+        val plan = assertNotNull(phone.packages.plan(ID).getOrNull())
+        val other = SETTINGS.replace("1", "3")
+        computer.beforeReplace = { path ->
+            if (path.endsWith("settings.json")) computer.settingsFile.writeText(other)
+        }
+        assertEquals(InstallError.SettingsChanged, phone.packages.install(plan, emptySet()).errorOrNull())
+        assertEquals(other, computer.settingsFile.readText())
+    }
+
+    @Test
+    fun aComputerWhereCardsCannotWorkIsLeftAlone() = runBlocking {
+        computer.settingsFile.writeText("""{"disableAllHooks":true}""")
+        assertEquals(InstallError.HooksDisabled, phone.packages.plan(ID).errorOrNull())
+        computer.settingsFile.writeText("{ not json")
+        assertEquals(InstallError.SettingsUnreadable, phone.packages.plan(ID).errorOrNull())
+        computer.settingsFile.writeText(SETTINGS)
+        val elsewhere = computer.folder("home/other")
+        computer.environment["CLAUDE_CONFIG_DIR"] = "$elsewhere"
+        computer.userHome.resolve(".profile").writeText("export CLAUDE_CONFIG_DIR=${computer.config}\n")
+        assertEquals(
+            InstallError.TwoConfigFolders("$elsewhere", "${computer.config}"),
+            phone.packages.plan(ID).errorOrNull(),
+        )
+        assertFalse(computer.config.resolve("familiar").exists())
+    }
+
+    @Test
+    fun aChangeOfAnyFileOfOursTurnsTheCardsOff() = runBlocking {
+        val familiar = computer.config.resolve("familiar")
+        val hook = familiar.resolve("hooks/current/familiar-hook")
+        val changes = mapOf<String, () -> Unit>(
+            "hook" to { rewrite(hook, hook.readBytes() + '\n'.code.toByte()) },
+            "extra file beside the hook" to { hook.resolveSibling("awk").writeText("x") },
+            "hidden file beside the hook" to { hook.resolveSibling(".x").writeText("x") },
+            "manifest" to { familiar.resolve("host.json").appendText(" ") },
+            "signers, one byte" to {
+                val file = familiar.resolve("allowed_signers")
+                file.writeText(file.readText().replaceFirst("namespaces=", "Namespaces="))
+            },
+            "signers, a line less" to {
+                val file = familiar.resolve("allowed_signers")
+                file.writeText(file.readText().lines().first() + "\n")
+            },
+            "current link" to {
+                familiar.resolve("hooks/current").deleteExisting()
+                Files.createSymbolicLink(familiar.resolve("hooks/current"), computer.folder("elsewhere"))
+            },
+            "settings entry" to {
+                computer.settingsFile.writeText(computer.settingsFile.readText().replace("\"45\"", "\"46\""))
+            },
+            "deny rule" to {
+                computer.settingsFile.writeText(computer.settingsFile.readText().replace("Edit(~", "Edit(~~"))
+            },
+            "hooks off" to {
+                val text = computer.settingsFile.readText()
+                computer.settingsFile.writeText(text.replaceFirst("{", """{"disableAllHooks":true,"""))
+            },
+        )
+        for ((name, change) in changes) {
+            phone.installed()
+            assertTrue(computer.root.resolve("run/familiar/lease").exists(), name)
+            change()
+            phone.look()
+            assertEquals(CardsState.Changed, phone.packages.state(ID).first(), name)
+            assertFalse(computer.root.resolve("run/familiar/lease").exists(), name)
+            computer.settingsFile.writeText(SETTINGS)
+        }
+    }
+
+    /** The bundle is read-only, so a change has to replace it. */
+    private fun rewrite(file: Path, bytes: ByteArray) {
+        file.deleteExisting()
+        Files.write(file, bytes)
+    }
+
+    @Test
+    fun aSettingsFileThatAnotherToolWroteAnewIsNoChange() = runBlocking {
+        phone.installed()
+        val spaced = computer.settingsFile.readText().replace(""""args":[""", """"args": [   """) + "\n\n"
+        computer.settingsFile.writeText(spaced)
+        phone.look()
+        assertEquals(CardsState.Watching, phone.packages.state(ID).first())
+    }
+
+    @Test
+    fun aSecondPhoneNeedsTheConfirmationOfTheFirst() = runBlocking {
+        phone.installed()
+        val second = Phone(computer, name = "Tablet")
+        val plan = assertNotNull(second.packages.plan(ID).getOrNull())
+        assertEquals(listOf("Phone"), plan.otherPhones.map { it.name })
+        second.installed(plan.otherPhones.map { it.fingerprint }.toSet())
+        assertEquals(CardsState.Watching, second.packages.state(ID).first())
+
+        phone.look()
+        val added = assertIs<CardsState.NewPhones>(phone.packages.state(ID).first()).phones
+        assertEquals(listOf("Tablet"), added.map { it.name })
+        phone.packages.confirmPhones(ID, setOf("SHA256:wrong"))
+        assertIs<CardsState.NewPhones>(phone.packages.state(ID).first())
+        phone.packages.confirmPhones(ID, added.map { it.fingerprint }.toSet())
+        assertEquals(CardsState.Watching, phone.packages.state(ID).first())
+        second.look()
+        assertEquals(CardsState.Watching, second.packages.state(ID).first())
+    }
+
+    @Test
+    fun aSignerThatNobodyConfirmedIsShownAndDroppedByAReinstall() = runBlocking {
+        phone.installed()
+        val signers = computer.config.resolve("familiar/allowed_signers")
+        val before = signers.readText()
+        signers.appendText("* ssh-ed25519 AAAA planted\n")
+        phone.look()
+        val shown = assertIs<CardsState.NewPhones>(phone.packages.state(ID).first()).phones.single()
+        assertEquals("* ssh-ed25519 AAAA planted", shown.fingerprint)
+        phone.installed()
+        assertEquals(before, signers.readText())
+        assertEquals(CardsState.Watching, phone.packages.state(ID).first())
+    }
+
+    @Test
+    fun sayingNoChangesNothingOnTheComputer() = runBlocking {
+        val before = computer.contents()
+        phone.packages.decline(ID)
+        assertEquals(CardsState.Off(declined = true), phone.packages.state(ID).first())
+        assertEquals(before, computer.contents())
+    }
+}
+
+internal const val ID = 1L
+
+/** Has a secret that must never leave the computer. */
+internal val SETTINGS = """
+    {
+      "env": { "API_TOKEN": "CANARY-1" },
+      "apiKeyHelper": "/bin/CANARY-2",
+      "theme": 1,
+      "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "true" } ] } ] },
+      "permissions": { "allow": [ "Read" ] }
+    }
+""".trimIndent() + "\n"
+
+/** One phone with its own keys and its own memory, connected to [computer]. */
+internal class Phone(computer: ShellComputer, name: String = "Phone") {
+    val keys = SoftwareKeys()
+    val connections = FakeConnections(mutableMapOf(ID to computer))
+    private val state = InMemoryPhoneState()
+    val records = HookRecords(state)
+    val packages = HostHookPackages(
+        connections = connections,
+        records = records,
+        keys = keys,
+        sha256 = JvmSha256,
+        source = HookSource(
+            hook = Path.of(checkNotNull(System.getProperty("familiar.hook.bundle")), "familiar-hook").readBytes(),
+            name = name,
+            newHostId = { HookComputer.HOST_ID },
+        ),
+    )
+
+    /** One look at the computer, as the desk does every 15 s. */
+    suspend fun look() {
+        packages.check(ID)
+    }
+
+    suspend fun stored(): String = "${state.entries("approvals").first()}"
+}

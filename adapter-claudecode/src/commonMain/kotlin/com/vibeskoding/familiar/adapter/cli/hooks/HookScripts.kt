@@ -1,0 +1,145 @@
+package com.vibeskoding.familiar.adapter.cli.hooks
+
+/**
+ * The scripts that the phone runs on the computer for the hook files. Each is sent as text by the phone, so nothing on
+ * the computer has to be trusted to run it. Every value goes in as one quoted word. They print `name value` lines,
+ * which [HostReport] reads.
+ */
+internal object HookScripts {
+    /** The same fixed search path as in the hook. */
+    private val START = $$"""
+        PATH=/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin:/run/current-system/sw/bin
+        LC_ALL=C
+        export PATH LC_ALL
+        umask 077
+        sum() {
+          if command -v sha256sum > /dev/null; then line=$(sha256sum < "$1"); else line=$(shasum -a 256 < "$1"); fi
+          printf '%s' "${line%% *}"
+        }
+        own() { [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ]; }
+        private() { own "$1" && chmod 700 "$1"; }
+    """.trimIndent() + "\n"
+
+    /** Facts about the computer before an install. It changes nothing. */
+    val PROBE: String = START + $$"""
+        folder=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+        config=$(cd -P "$folder" 2> /dev/null && pwd -P)
+        login=$("${SHELL:-/bin/sh}" -lc 'echo familiar-login; printenv CLAUDE_CONFIG_DIR' < /dev/null 2> /dev/null)
+        login=$(printf '%s\n' "$login" | sed '1,/familiar-login/d' | head -n 1)
+        login=${login:-$HOME/.claude}
+        login=$(cd -P "$login" 2> /dev/null && pwd -P || printf '%s' "$login")
+        state=${XDG_STATE_HOME:-$HOME/.local/state}/familiar
+        run=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+        if own "$run"; then spool=$run/familiar; else spool=$state/run; fi
+        printf 'config %s\nlogin %s\nhome %s\nstate %s\nspool %s\n' \
+          "$config" "$login" "$(cd -P "$HOME" && pwd -P)" "$state" "$spool"
+        for tool in awk od find ssh-keygen; do command -v "$tool" > /dev/null || echo "lacks $tool"; done
+        command -v sha256sum > /dev/null || command -v shasum > /dev/null || echo 'lacks sha256sum'
+        [ -x /usr/bin/env ] || echo 'lacks env'
+        ssh-keygen -Y verify < /dev/null 2>&1 | grep -Eiq 'illegal option|invalid option|unknown option' && echo 'lacks ssh-keygen'
+        managed=/etc/claude-code/managed-settings.json
+        if grep -Eqs '"(allowManagedHooksOnly|disableAllHooks)"[[:space:]]*:[[:space:]]*true' "$managed"; then echo 'managed yes'; fi
+        [ ! -L "$config/familiar" ] || echo "unsafe $config/familiar"
+        exit 0
+    """.trimIndent()
+
+    /** Makes the folders of an install, private to the person, and clears the bundle's from what is not ours. */
+    fun folders(place: HookPlace, bundleSha: String): String = START + words(place) + $$"""
+        for folder in "$home" "$home/hooks" "$home/backup" "$home/hooks/$$bundleSha" "$state"; do
+          mkdir -p "$folder" && private "$folder" || { echo "unsafe $folder"; exit 0; }
+        done
+        find "$home/hooks/$$bundleSha" -mindepth 1 ! -name $$HOOK_FILE -exec rm -rf {} +
+        echo 'done yes'
+    """.trimIndent()
+
+    /**
+     * After the files were written: checks that the bundle arrived whole, closes it, copies the settings file and makes
+     * the new bundle the current one in one step. A hook that waits keeps the bundle it was started from.
+     */
+    fun activate(place: HookPlace, bundleSha: String): String = START + words(place) + $$"""
+        file=$home/hooks/$$bundleSha/$$HOOK_FILE
+        [ "$(sum "$file")" = $$bundleSha ] || { echo 'done no'; exit 0; }
+        chmod 500 "$file" && chmod 600 "$home/allowed_signers" "$home/host.json" || { echo 'done no'; exit 0; }
+        if [ -f "$config/settings.json" ]; then
+          cp "$config/settings.json" "$home/backup/settings.$(date -u +%Y%m%dT%H%M%SZ).json" || { echo 'done no'; exit 0; }
+        fi
+        rm -f "$home/hooks/next"
+        ln -s $$bundleSha "$home/hooks/next" || { echo 'done no'; exit 0; }
+        mv -fT "$home/hooks/next" "$home/hooks/current" 2> /dev/null ||
+          mv -fh "$home/hooks/next" "$home/hooks/current" || { echo 'done no'; exit 0; }
+        echo 'done yes'
+    """.trimIndent()
+
+    /**
+     * Prints every file that must not change, and renews the lease only when all of them are exactly [expected]: the
+     * hook waits for the phone only while this has just been true.
+     */
+    fun watch(place: HookPlace, expected: String, leaseSeconds: Int): String {
+        val given = "expected=${quoted(expected)}\nlease_s=$leaseSeconds\n"
+        return START + words(place) + given + WATCH
+    }
+
+    private val WATCH = $$"""
+        seen=$(
+          printf 'link %s\n' "$(readlink "$home/hooks/current")"
+          for file in "$home/allowed_signers" "$home/host.json" "$home/hooks/current/"* "$home/hooks/current/".[!.]*; do
+            [ -e "$file" ] || [ -L "$file" ] || continue
+            kind=file
+            [ ! -L "$file" ] || kind=linked
+            printf '%s %s %s\n' "$kind" "$(sum "$file")" "${file#"$home/"}"
+          done
+          printf 'settings %s\n' "$(sum "$config/settings.json")"
+        ) 2> /dev/null
+        now=$(date +%s)
+        printf 'now %s\n%s\n' "$now" "$seen"
+        if [ "$seen" != "$expected" ]; then
+          rm -f "$spool/lease"
+          echo 'lease no'
+          exit 0
+        fi
+        for folder in "$spool" "$spool/payload" "$spool/decision" "$spool/cancel" "$spool/signature" "$state"; do
+          mkdir -p "$folder" && private "$folder" || { echo "unsafe $folder"; exit 0; }
+        done
+        printf '%s\n' "$((now + lease_s))" > "$spool/lease.next" && mv -f "$spool/lease.next" "$spool/lease" &&
+          echo 'lease yes'
+        size=$(wc -c < "$state/events.jsonl" 2> /dev/null || echo 0)
+        [ "$size" -le $$MAX_EVENT_BYTES ] || mv -f "$state/events.jsonl" "$state/events.1.jsonl"
+        find "$state" -name 'events.*' -type f -mtime +$$EVENT_DAYS -exec rm -f {} +
+        exit 0
+    """.trimIndent()
+
+    /** The last events and then every new one, for as long as the script runs. */
+    fun follow(place: HookPlace): String = START + "exec tail -n $LAST_EVENTS -F ${quoted(place.events)} 2> /dev/null\n"
+
+    /** Ends the trust first, so that a waiting hook stops at once; the folders follow in [remove]. */
+    fun release(place: HookPlace): String = START + words(place) + $$"""
+        rm -f "$spool/lease" "$home/allowed_signers" && echo 'done yes'
+    """.trimIndent()
+
+    /** Removes our files. The copies of the settings file stay. */
+    fun remove(place: HookPlace): String = START + words(place) + $$"""
+        for folder in "$home/hooks" "$spool" "$state"; do
+          [ ! -e "$folder" ] || { own "$folder" && rm -rf "$folder"; } || { echo "unsafe $folder"; exit 0; }
+        done
+        rm -f "$home/host.json"
+        rmdir "$home/backup" "$home" 2> /dev/null
+        echo 'done yes'
+    """.trimIndent()
+
+    private fun words(place: HookPlace): String = $$"""
+        config=$${quoted(place.config)}
+        home=$${quoted(place.home)}
+        spool=$${quoted(place.spool)}
+        state=$${quoted(place.state)}
+    """.trimIndent() + "\n"
+
+    /** One word of a shell script, whatever [text] holds. */
+    private fun quoted(text: String): String = "'" + text.replace("'", """'\''""") + "'"
+
+    /** Events are kept for 30 days and 50 MB in two files (architecture section 5.2). */
+    private const val MAX_EVENT_BYTES = 25_000_000
+    private const val EVENT_DAYS = 30
+
+    /** Enough to find a request that is still open: one waits for less than a minute. */
+    const val LAST_EVENTS: Int = 300
+}
