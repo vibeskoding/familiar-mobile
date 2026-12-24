@@ -9,9 +9,11 @@
  *     and none is folded (DEC-191): the first piece (PIECE_LINES lines or PIECE_CHARS characters) is coloured at once, each further piece is
  *     plain text until it comes near the view, so the length of a block has no limit and costs no frame. A line with very many tokens or
  *     links stays plain. Nothing is executed or written to disk. O(length) in all; O(piece) at a time.
- *   codeBlock.pre(text, {lang, label, env}) -> <pre>   the lines alone, for a tool row
+ *   codeBlock.pre(text, {lang, label, env}) -> <pre>   the lines alone, for a tool row. Never read as terminal output, whatever it holds: a
+ *                                            command must show every character it has, escape codes as <U+001B>
  *   codeBlock.parseInfo(info) -> {lang, file}
- *   ansi.has(text) -> bool; ansi.lines(text) -> [[{text, style}]]; ansi.node(run) -> Node   SGR colours only; other sequences are dropped
+ *   ansi.has(text) -> bool; ansi.lines(text) -> [[{text, style}]]; ansi.node(run) -> Node; ansi.plain(text) -> string   for the output of a
+ *                                            program only: SGR colours are drawn, any other sequence is dropped and DROPPED stands in its place
  */
 (function (Fam) {
   'use strict';
@@ -26,8 +28,11 @@
   const LINE_MAX_LINKS = 100;      // a line naming more paths and addresses is drawn without links
   const VIEWER_SCREEN = 'SC-103';
   const COPIED = 'Code copied';
-  // Every escape sequence that is not a colour: cursor moves, line clears, window titles.
-  const NON_SGR = /\u001b\[[0-9;:?]*[ -/]*[@-ln-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g;
+  // Runs of escape sequences that are not a colour: cursor moves, line clears, window titles. One mark stands for a run, so nothing is
+  // left out in silence.
+  const NON_SGR = /(?:\u001b\[[0-9;:?]*[ -/]*[@-ln-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\))+/g;
+  const DROPPED = '\u241b';
+  const HEAD_CHARS = 512;          // what the shared format detector reads
   const INFO_ATTR = /(?:^|\s)(?:title|file|filename)=(?:"([^"]*)"|'([^']*)'|(\S+))/i;
   const INFO_PAIR = /^([A-Za-z0-9_+#.-]{1,24}):(.+)$/;
 
@@ -39,10 +44,12 @@
 
   const hasSgr = (text) => text.indexOf('\u001b[') >= 0 && vendor().sgr.hasSgr(text);
 
+  const ansiPlain = (text) => String(text).replace(NON_SGR, DROPPED);
+
   /** Styled runs split at line ends. O(length). */
   function ansiLines(text) {
     const lines = [[]];
-    vendor().sgr.runs(String(text).replace(NON_SGR, '')).forEach((run) => {
+    vendor().sgr.runs(ansiPlain(text)).forEach((run) => {
       run.text.replace(/\r\n?/g, '\n').split('\n').forEach((part, i) => {
         if (i > 0) lines.push([]);
         if (part) lines[lines.length - 1].push({ text: part, style: run.style });
@@ -97,18 +104,23 @@
   const ansiPieces = (runs) => runs.map((run) => ({ text: Fam.text.safe(run.text), node: (part) => ansiNode({ text: part, style: run.style }) }));
   const tokenPieces = (tokens) => tokens.map((tok) => ({ text: tok.text, node: tokenNode(tok.cls) }));
 
-  /**
-   * What a block draws: {lines, reader?, styled(from, to)}; `lines` are its lines as plain text. Terminal colours are read at once (one pass);
-   * a language is read by `reader` a piece at a time. The lines of a piece are lists of {text, node(part)}, the shape replyLinks.weave takes.
-   */
-  function sourceOf(text, lang) {
-    if (lang === 'ansi' || hasSgr(text)) {
-      const runs = ansiLines(text);
-      return { lines: runs.map((line) => line.map((run) => Fam.text.safe(run.text)).join('')), styled: (from, to) => runs.slice(from, to).map(ansiPieces) };
-    }
+  // What a block draws: {lines, reader?, styled(from, to)}; `lines` are its lines as plain text. The lines of a piece are lists of
+  // {text, node(part)}, the shape replyLinks.weave takes.
+
+  /** Program output: its colours are read at once, in one pass. */
+  function terminalSource(text) {
+    const runs = ansiLines(text);
+    return { lines: runs.map((line) => line.map((run) => Fam.text.safe(run.text)).join('')), styled: (from, to) => runs.slice(from, to).map(ansiPieces) };
+  }
+
+  /** Any other text: every hidden character visible, read by `reader` a piece at a time. */
+  function codeSource(text, lang) {
     const reader = chat().highlighter(Fam.text.safe(text), lang);
     return { lines: reader.text.split('\n'), reader };
   }
+
+  /** A fence is program output when it says `ansi`, or names no language and holds colours (the shared detector: a named language decides). */
+  const isTerminal = (text, lang) => vendor().formats.detect({ lang, head: text.slice(0, HEAD_CHARS) }).kind === 'ansi';
 
   /** Cuts lines into pieces {from, to, end}: `end` is the offset in the text where the piece's last line ends. At least one line each. O(lines). */
   function piecesOf(lines) {
@@ -150,9 +162,8 @@
 
   const lineNodes = (styled, env) => styled.flatMap((line, i) => (i ? ['\n'] : []).concat(lineNode(line, env)));
 
-  /** The `pre` with every line: the first piece coloured, the others as they come near the view. */
-  function pre(text, o) {
-    const source = sourceOf(String(text === undefined || text === null ? '' : text), o.lang);
+  /** The `pre` with every line of `source`: the first piece coloured, the others as they come near the view. */
+  function linesOf(source, o) {
     const pieces = piecesOf(source.lines);
     const states = source.reader ? [source.reader.start] : null; // states[k]: where the reader stands at the start of piece k
     const code = h('code', { class: o.lang ? 'language-' + o.lang.replace(/[^\w+#.-]/g, '') : null });
@@ -192,6 +203,8 @@
     if (pieces.length > 1) code.append('\n', ...pieces.slice(1).map((_, i) => piece(i + 1)));
     return h('pre', { class: 'fam-tx-pre', tabindex: '0', role: 'group', aria: { label: o.label } }, code);
   }
+
+  const pre = (text, o) => linesOf(codeSource(String(text === undefined || text === null ? '' : text), o.lang), o);
 
   function copyButton(text) {
     const button = h('button', { type: 'button', class: 'fam-cb__btn', title: 'Copy code', aria: { label: 'Copy code' } }, Fam.icon('copy', { size: 16 }));
@@ -238,7 +251,7 @@
   }
 
   /** What Copy and Open hand on: hidden characters made visible, terminal colour codes left out. */
-  const plainOf = (text) => Fam.text.safe(hasSgr(text) ? ansiLines(text).map((runs) => runs.map((r) => r.text).join('')).join('\n') : text);
+  const plainOf = (text, terminal) => (terminal ? terminalSource(text).lines.join('\n') : Fam.text.safe(text));
 
   function render(text, opts) {
     const source = String(text === undefined || text === null ? '' : text);
@@ -246,10 +259,11 @@
     if (!o.key) o.key = Fam.id('fam-cb');
     const info = parseInfo(o.info);
     const label = 'Code' + (info.lang ? ', ' + info.lang : '');
-    const body = pre(source, { lang: info.lang, label, env: o.env });
+    const terminal = isTerminal(source, info.lang);
+    const body = linesOf(terminal ? terminalSource(source) : codeSource(source, info.lang), { lang: info.lang, label, env: o.env });
     if (o.bare) return h('figure', { class: 'fam-tx-code fam-tx-code-bare fam-cb', dataset: { wrap: 'on' } }, body);
     const figure = h('figure', { class: 'fam-tx-code fam-cb' });
-    const plain = plainOf(source);
+    const plain = plainOf(source, terminal);
     const head = h('figcaption', { class: 'fam-cb__head' },
       h('span', { class: 'fam-cb__name' }, nameNode(info, o.env)),
       copyButton(plain), wrapButton(figure, o),
@@ -258,6 +272,6 @@
     return figure;
   }
 
-  Fam.lib.system.ansi = { has: hasSgr, lines: ansiLines, node: ansiNode };
+  Fam.lib.system.ansi = { has: hasSgr, lines: ansiLines, node: ansiNode, plain: ansiPlain, DROPPED };
   Fam.lib.system.codeBlock = { PIECE_LINES, PIECE_CHARS, render, pre, parseInfo };
 }(window.Fam = window.Fam || {}));

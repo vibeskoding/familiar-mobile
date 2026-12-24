@@ -94,7 +94,7 @@
     return line({
       dataset: { task: task.id, status: task.status }, mark: dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
       icon: h('span', { class: 'chat10-shell', role: 'img', aria: { label: 'Shell' } }, Fam.icon('terminal-bash', { size: 14 })),
-      name: Fam.text.safe(task.command), mono: true, state, words: [state, Fam.text.safe(task.command)], time: elapsedNode(task), onClick: () => open({ task: task.id }),
+      name: Fam.lib.chat.cards.escapeText(task.command || ''), mono: true, state, words: [state, Fam.lib.chat.cards.escapeText(task.command || '')], time: elapsedNode(task), onClick: () => open({ task: task.id }),
     });
   }
 
@@ -200,7 +200,7 @@
     if (!task) return [h('p', { class: 'chat10-empty' }, 'This task is no longer listed.')];
     const status = h('p', { class: 'chat10-status' }, dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
       h('span', { class: 'chat10-shell', role: 'img', aria: { label: 'Shell' } }, Fam.icon('terminal-bash', { size: 14 })), h('span', null, TASK_WORD[task.status] + ' \u00b7 '), elapsedNode(task));
-    return [h('h3', { class: 'chat10-agent-title chat10-mono' }, Fam.text.safe(task.command)), status,
+    return [h('h3', { class: 'chat10-agent-title chat10-mono' }, Fam.lib.chat.cards.escapeText(task.command || '')), status,
       h('h4', { class: 'chat10-subtitle' }, 'Output'), h('pre', { class: 'chat10-pre chat10-output' }, Fam.text.safe(task.output.slice(-OUTPUT_TAIL_LINES).join('\n'))),
       h('div', { class: 'chat10-actions' }, task.status === 'running' ? button('Stop', 'danger', async () => {
         if (await confirmStop('Stop this task?', 'The shell command is ended and marked Stopped.', 'Stop')) agentsApi().stopTask(sessionId, taskId);

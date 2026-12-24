@@ -225,7 +225,7 @@
       };
     }
     if (kind === 'permission') {
-      const detail = [(c.tool ? c.tool + ': ' : '') + safe(c.input || c.command || 'a command')];
+      const detail = [(c.tool ? c.tool + ': ' : '') + Fam.lib.chat.cards.escapeText(c.input || c.command || 'a command')];
       return { kind, title: 'Allow this action?', lines: detail, options: options(['Allow once', 'Deny'], [true, false]) };
     }
     if (kind === 'question') {

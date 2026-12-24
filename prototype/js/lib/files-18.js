@@ -1,17 +1,24 @@
 /*
  * files-18: Mermaid diagrams in fenced ```mermaid blocks of chat messages and of the Markdown viewer (owner item 2026-12-22; SPEC "Mermaid blocks").
  *   Fam.lib.files.mermaid.block(source, {title?}) -> Node       the shared Preview | Source box (system-10) for this format
- *   Fam.lib.files.mermaid.check(source) -> Promise<{error} | {gate, type} | {type}>   parse error, or a tap first: more than 200 nodes or 500 links, or slow before
+ *   Fam.lib.files.mermaid.check(source) -> Promise<{error} | {gate, type?} | {type}>   parse error, or a tap first: large, of unknown size, or slow before
  *   Fam.lib.files.mermaid.attachPanZoom(box, content, size, {onTap?}) -> {zoomBy, reset, scale}   pinch, wheel (Ctrl or Cmd) and drag inside `box` only
  *   Fam.lib.files.mermaid.render(source) -> Promise<{svg, width, height, ms}>    the SVG is cleaned (system-10) before it is handed out
- *   Fam.lib.files.mermaid.analyse(source) -> Promise<{ok, error?, nodes, edges, type}>   parse only, never draws
- *   Fam.lib.files.mermaid.limits  {maxNodes: 200, maxEdges: 500, maxRenderMs: 500}      Fam.lib.files.mermaid.markSlow(source)  a source known to render slowly
- * No diagram is refused for its size (DEC-191): Mermaid's own limits of 50,000 characters and 500 edges are lifted. The tap first is a technical
- * safeguard: drawing cannot be interrupted and grows faster than the diagram (measured 2026-12-24 on the reference desktop: 200 nodes 0.8 to 1.1 s,
- * 400 nodes 1.9 to 4.4 s, 500 links 1.3 s, 3,000 links 88 s; with the CPU slowed 4 times 200 nodes 2.5 to 4.8 s, 400 nodes 9.1 to 11.2 s), so a
- * reply does not start such a drawing by itself. One label of some 30,000 characters is past what Mermaid itself can lay out (its own error shows).
+ *   Fam.lib.files.mermaid.analyse(source) -> Promise<{ok: false, error} | {ok, reason, type?} | {ok, nodes, edges, type}>   never draws; `reason` says why
+ *                                              the source asks for a tap, and then it was not parsed, or only up to the limit
+ *   Fam.lib.files.mermaid.limits  the numbers below      Fam.lib.files.mermaid.markSlow(source)  a source known to render slowly
+ * No diagram is refused for its size (DEC-191): Mermaid's own limits of 50,000 characters and 500 edges are lifted when it is drawn. The tap first is
+ * a technical safeguard: parsing and drawing cannot be interrupted, and both grow faster than the diagram, so a reply does not start a long one by
+ * itself. The size is weighed in three steps, each bounded by the one before: the text (characters, the longest line); the marks that start a part,
+ * for the kind Mermaid itself detects (a kind that is not in PARTS always asks); then a parse that stops at the 501st link and counts what the text
+ * does not show, such as many statements on one line. Measured 2026-12-24 on the reference desktop (parse and draw):
+ *   flow chart: 200 nodes 0.8 to 1.1 s, 400 nodes 1.9 to 4.4 s; 500 links 1.3 s, 3,000 links 88 s; one line of 200 & 200 nodes (40,000 links) over 12 s
+ *   100 and 300 lines: class 1.3 and 3.8 s, state 1.0 and 6.7 s, entity relationship 0.7 and 3.9 s, mind map 0.7 and 2.7 s; 1,500 attributes 6.7 s
+ *   300 lines: sequence, gantt, git graph, timeline, journey, pie, quadrant 0.1 to 0.6 s; a packet diagram of one line and 1,000,000 bits 1.4 s
+ *   one label of 2,000 and 20,000 characters without a space: flow chart and state 0.2 and 6 s; a timeline entry of 2,000 characters 1.0 s, 6,000 over 12 s
+ * One label of some 30,000 characters is past what Mermaid itself can lay out (its own error shows).
  * The renderer is Mermaid 12.4.1 (MIT, vendor/mermaid, NOTICE.md 6), loaded once from the app folder, with securityLevel "strict" and SVG labels.
- * Complexity: parse and render are Mermaid's; the gate costs O(source length); pan and zoom are O(1) transforms on one element.
+ * Complexity: parse and render are Mermaid's; weighing the text costs O(source length); pan and zoom are O(1) transforms on one element.
  */
 (function (Fam) {
   'use strict';
@@ -20,7 +27,29 @@
   Fam.lib.files = Fam.lib.files || {};
 
   const VENDOR_SRC = 'vendor/mermaid/mermaid.min.js';
-  const LIMITS = Object.freeze({ maxNodes: 200, maxEdges: 500, maxRenderMs: 500 });
+  const LIMITS = Object.freeze({ maxNodes: 200, maxEdges: 500, maxRenderMs: 500, maxChars: 20000, maxLineChars: 1000 });
+  // Detected kind -> how many parts draw without a tap, and the mark that starts a part. The fast kinds take under about 0.6 s at their limit, the
+  // dense ones about 1 s. A flow chart has a wide limit here (its links may each take two lines' marks): the parse then counts it exactly.
+  const LINE = /[\n;]/g;
+  const FAST = 300;
+  const DENSE = 100;
+  const FLOW_MARKS = 1500;
+  const ENTRY_MAX_CHARS = 200;     // Mermaid wraps a timeline entry in quadratic time
+  const NODES_PER_LINE = 3;        // the most a line of a dense kind makes: a note, its group and the state it is for
+  // State and entity relationship charts take many statements on one line, so their words are counted too, before they are parsed.
+  const WORD = /\s+|-->/g;
+  const WORDS_PER_LINE = 10;
+  const kinds = (names, spec) => names.map((name) => [name, spec]);
+  const PARTS = new Map([
+    ...kinds(['flowchart', 'flowchart-v2', 'flowchart-elk'], { limit: FLOW_MARKS, mark: /[\n;&]/g }),
+    ...kinds(['sequence', 'gantt', 'gitGraph', 'pie', 'quadrantChart', 'sankey'], { limit: FAST, mark: LINE }),
+    ...kinds(['timeline'], { limit: FAST, mark: /[\n:]/g, maxChars: ENTRY_MAX_CHARS }),
+    ...kinds(['journey', 'xychart'], { limit: FAST, mark: /[\n,]/g }),
+    ...kinds(['class', 'classDiagram', 'mindmap'], { limit: DENSE, mark: LINE }),
+    ...kinds(['state', 'stateDiagram', 'er'], { limit: DENSE, mark: LINE, maxWords: DENSE * WORDS_PER_LINE }),
+  ]);
+  const UNKNOWN_SIZE = 'This kind of diagram does not say how large it is.';
+  const LINK_LIMIT_ERROR = /^Edge limit exceeded/;
   // Settings a diagram's own `%%{init}%%` line cannot change: Mermaid's defaults, plus the ones that would draw HTML or load CSS.
   const SECURE_KEYS = ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges', 'htmlLabels', 'themeCSS', 'fontFamily', 'altFontFamily'];
   const NO_LIMIT = Number.MAX_SAFE_INTEGER;
@@ -39,10 +68,10 @@
   // ---- renderer ---------------------------------------------------------------------------------------------------------
   const load = () => Fam.lib.system.reply.loadScript(VENDOR_SRC).then(() => window.mermaid);
 
-  // Set before a diagram is parsed too: the limits Mermaid starts with are checked there.
-  const configure = (mermaid) => mermaid.initialize({
+  // Set before a diagram is parsed too: Mermaid checks its limits there, and stops at the link after `maxEdges`.
+  const configure = (mermaid, maxEdges) => mermaid.initialize({
     startOnLoad: false, securityLevel: 'strict', secure: SECURE_KEYS, theme: modeNow() === 'dark' ? 'dark' : 'default', htmlLabels: false, flowchart: { htmlLabels: false },
-    fontFamily: 'inherit', maxTextSize: NO_LIMIT, maxEdges: NO_LIMIT,
+    fontFamily: 'inherit', maxTextSize: NO_LIMIT, maxEdges,
   });
 
   const modeNow = () => (Fam.layout.get().theme === 'dark' ? 'dark' : 'light');
@@ -55,44 +84,69 @@
     return run;
   }
 
-  // Distinct node ids on definition and edge lines, a cheap upper-bound-ish estimate used when the parsed model is not reachable.
-  function estimateNodes(source) {
-    const ids = new Set();
-    String(source).split('\n').forEach((line) => {
-      const t = line.trim();
-      if (!t || /^(%%|graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|subgraph|end\b|direction|style|classDef|class\b|linkStyle|click)/i.test(t)) return;
-      // No \s* around the separators: it backtracks quadratically on long space runs; each part is trimmed instead.
-      t.split(/-->|---|==>|-\.->|-\.-|~~~|--[ox>]|<-->|\|[^|]*\||;|&/).forEach((part) => {
-        const m = /^([A-Za-z_][\w.-]*)/.exec(part.trim());
-        if (m) ids.add(m[1]);
-      });
-    });
-    return ids.size;
-  }
-
+  const countOf = (text, mark) => (text.match(mark) || []).length;
+  const longest = (text, mark) => text.split(mark).reduce((most, part) => Math.max(most, part.length), 0);
   const sizeOf = (list) => (list.size !== undefined ? list.size : Object.keys(list).length);
+  const large = (what) => 'Large diagram (' + what + ').';
+  const largeParts = (count) => large(Fam.format.count(count, 'part'));
 
-  /** {nodes, edges} of a parsed flow chart; for the other kinds an estimate of the nodes, and no edges. */
-  async function countParts(mermaid, source) {
-    try {
-      const api = mermaid.mermaidAPI;
-      if (api && api.getDiagramFromText) {
-        const { db } = (await api.getDiagramFromText(source)) || {};
-        if (db && db.getVertices) return { nodes: sizeOf(db.getVertices()), edges: db.getEdges ? sizeOf(db.getEdges()) : 0 };
-      }
-    } catch (e) { /* fall back to the estimate */ }
-    return { nodes: estimateNodes(source), edges: 0 };
+  /** Why a text asks for a tap whatever its kind, or ''. O(length). */
+  function textReason(source) {
+    if (source.length > LIMITS.maxChars) return large(Fam.format.count(source.length, 'character'));
+    const line = longest(source, '\n');
+    return line > LIMITS.maxLineChars ? large('a line of ' + Fam.format.count(line, 'character')) : '';
   }
 
-  function analyse(source) {
+  /** Why a source of this kind asks for a tap before it is parsed, or ''. O(length). */
+  function marksReason(source, kind) {
+    const spec = PARTS.get(kind);
+    if (!spec) return UNKNOWN_SIZE;
+    const count = countOf(source, spec.mark);
+    if (count > spec.limit) return largeParts(count);
+    if (spec.maxWords && countOf(source, WORD) > spec.maxWords) return large(Fam.format.count(countOf(source, WORD), 'word'));
+    const entry = spec.maxChars ? longest(source, spec.mark) : 0;
+    return entry > spec.maxChars ? large('an entry of ' + Fam.format.count(entry, 'character')) : '';
+  }
+
+  /** What a parsed diagram holds: {nodes, edges} of a flow chart, {parts} of a dense kind (the lines it would take at least). O(parts). */
+  function countParts(db) {
+    if (db.getVertices) return { nodes: Math.max(sizeOf(db.getVertices()), sizeOf(db.getSubGraphs())), edges: sizeOf(db.getEdges()) };
+    if (!db.getData) return {};
+    const { nodes, edges } = db.getData();
+    const attributes = nodes.reduce((sum, node) => sum + (node.attributes || []).length, 0);
+    return { parts: Math.max(Math.ceil(nodes.length / NODES_PER_LINE), edges.length + attributes) };
+  }
+
+  function sizeReason({ nodes, edges, parts }) {
+    if (parts > DENSE) return largeParts(parts);
+    if (!(nodes > LIMITS.maxNodes || edges > LIMITS.maxEdges)) return '';
+    return large(Fam.format.count(nodes, 'node') + (edges > LIMITS.maxEdges ? ', ' + Fam.format.count(edges, 'link') : ''));
+  }
+
+  async function parseWithin(mermaid, source, kind) {
+    try {
+      await mermaid.parse(source);
+      const size = countParts((await mermaid.mermaidAPI.getDiagramFromText(source)).db);
+      return { ok: true, type: kind, reason: sizeReason(size), nodes: size.nodes, edges: size.edges };
+    } catch (error) {
+      if (LINK_LIMIT_ERROR.test(String(error && error.message))) return { ok: true, type: kind, reason: large('more than ' + Fam.format.count(LIMITS.maxEdges, 'link')) };
+      throw error;
+    }
+  }
+
+  function analyse(text) {
+    const source = String(text).replace(/\r\n?/g, '\n');
+    const reason = textReason(source);
+    if (reason) return Promise.resolve({ ok: true, reason });
     return serial(async () => {
       const mermaid = await load();
-      configure(mermaid);
+      configure(mermaid, LIMITS.maxEdges);
       try {
-        const parsed = await mermaid.parse(source);
-        return Object.assign({ ok: true, type: parsed && parsed.diagramType }, await countParts(mermaid, source));
+        const kind = mermaid.detectType(source);
+        const tap = marksReason(source, kind);
+        return tap ? { ok: true, type: kind, reason: tap } : await parseWithin(mermaid, source, kind);
       } catch (error) {
-        return { ok: false, error: oneLine(error), nodes: 0, edges: 0 };
+        return { ok: false, error: oneLine(error) };
       }
     });
   }
@@ -100,7 +154,7 @@
   function render(source) {
     return serial(async () => {
       const mermaid = await load();
-      configure(mermaid);
+      configure(mermaid, NO_LIMIT);
       const started = performance.now();
       const out = await mermaid.render('fam-mmd-' + (seq += 1), source);
       const ms = performance.now() - started;
@@ -221,14 +275,12 @@
   async function check(source) {
     const info = await analyse(source);
     if (!info.ok) return { error: info.error };
-    if (info.nodes > LIMITS.maxNodes || info.edges > LIMITS.maxEdges) {
-      return { gate: 'Large diagram (' + Fam.format.count(info.nodes, 'node') + (info.edges > LIMITS.maxEdges ? ', ' + Fam.format.count(info.edges, 'link') : '') + ').', type: info.type };
-    }
+    if (info.reason) return { gate: info.reason, type: info.type };
     if (slow.has(source)) return { gate: 'This diagram took long to draw before.', type: info.type };
     return { type: info.type };
   }
 
   const block = (source, opts) => Fam.lib.system.reply.box('mermaid', source, opts);
 
-  Fam.lib.files.mermaid = { block, check, render, analyse, attachPanZoom, limits: LIMITS, markSlow: (source) => slow.add(String(source).replace(/\n+$/, '')), estimateNodes };
+  Fam.lib.files.mermaid = { block, check, render, analyse, attachPanZoom, limits: LIMITS, markSlow: (source) => slow.add(String(source).replace(/\n+$/, '')) };
 }(window.Fam = window.Fam || {}));

@@ -58,8 +58,7 @@
     if (forced() === 'offline' || !info.writable) {
       return { ok: false, kind: 'offline', reason: (info.reason || 'Not connected to this computer') + '. Side questions run on the computer, so they need a connection.' };
     }
-    const { folderNeedsTrust } = Fam.lib.sessions || {};
-    if (folderNeedsTrust && folderNeedsTrust(session.computerId, session.cwd || '')) return { ok: false, kind: 'untrusted', reason: REASON.untrusted };
+    if (Fam.lib.sessions.folderNeedsTrust(session.computerId, session.cwd || '')) return { ok: false, kind: 'untrusted', reason: REASON.untrusted };
     return { ok: true, kind: null, reason: '' };
   }
 

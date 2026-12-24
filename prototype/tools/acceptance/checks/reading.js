@@ -59,7 +59,7 @@ const TIMED = (names) => ['do', 'time the renderers on 200 KB hostile inputs: ' 
     drawioLabel: draw('drawio', xml('<mxCell id="2" style="html=1" value="' + fill('&lt;') + '" vertex="1" parent="1"><mxGeometry width="80" height="40" as="geometry"/></mxCell>')), drawioBroken: draw('drawio', '<mxGraphModel>' + fill('<!--')),
     excalidraw: draw('excalidraw', JSON.stringify({ type: 'excalidraw', elements: [{ type: 'freedraw', x: 0, y: 0, width: 1, height: 1, points: Array.from({ length: 16000 }, (_, i) => [i, i % 7]) }] })),
     svg: draw('svg', '<svg' + ' '.repeat(N)), cleanCss: svgStyle(fill('url( ')), cleanImport: svgStyle(fill('@import url(')),
-    mermaid: () => Fam.lib.files.mermaid.analyse('graph LR\n A' + ' '.repeat(N) + 'x'), estimate: () => Fam.lib.files.mermaid.estimateNodes('A' + ' '.repeat(N) + 'x'),
+    mermaid: () => Fam.lib.files.mermaid.analyse('graph LR\n A' + ' '.repeat(N) + 'x'),
   };
   window.__times = null;
   (async () => {
@@ -426,11 +426,11 @@ module.exports = [
     UNHARMED.concat(ITEM('rd14h'))]),
   C('RD-15', A, 'B3 ANSI: terminal colours in output and ansi fences; bold is a bright colour, never weight; every colour reads at 4.5:1 on every code theme', ['US-204'], ['SC-15'], ['phone'], [
     CHAT, SAY('rd15', ['```ansi', '\u001b[31mred\u001b[0m \u001b[1;32mbold green\u001b[0m \u001b[38;5;208morange\u001b[0m \u001b[2J\u001b[Hcleared', '```']),
-    ['assert', 'spans carry the colours, cursor codes are gone, nothing is bold', (Fam, a) => {
+    ['assert', 'spans carry the colours, one mark stands for the cursor codes, nothing is bold', (Fam, a) => {
       const pre = document.querySelector(a + ' pre');
       const weights = Array.from(pre.querySelectorAll('*')).map((e) => getComputedStyle(e).fontWeight);
       return (pre.querySelector('.fam-ansi-fg-red').textContent === 'red' && pre.querySelector('.fam-ansi-fg-bright-green').textContent === 'bold green' && !!pre.querySelector('.fam-ansi-fg-rgb')
-        && pre.textContent === 'red bold green orange cleared' && weights.every((w) => w === '400')) || pre.textContent;
+        && pre.textContent === 'red bold green orange \u241bcleared' && weights.every((w) => w === '400')) || pre.textContent;
     }, ITEM('rd15')],
     ['assert', 'all 16 colours of every theme variant are at least 4.5:1 on that theme\'s code background; inline code too on the app surfaces', (Fam) => {
       const ct = Fam.lib.system.codeTheme; const bad = [];
@@ -470,7 +470,7 @@ module.exports = [
   C('RD-20', A, 'B3 hostile input, 200 KB each: the Markdown parser, quotes, alerts, math and code highlighting stay linear', ['US-200'], ['SC-15'], ['phone'], [
     CHAT, TIMED(['emphasis', 'brackets', 'links', 'backticks', 'autolinkParens', 'hardBreak', 'heading', 'tableRule', 'fence', 'list', 'mathDollar', 'mathBlocks', 'mathBrackets', 'quotes', 'alerts', 'userQuotes', 'html', 'shell']), IN_TIME]),
   C('RD-21', A, 'B3 hostile input, 200 KB each: terminal colours, path detection, CSV, TSV, formulas, draw.io, Excalidraw, SVG, the SVG cleaner and the Mermaid checks stay linear', ['US-201', 'US-202'], ['SC-15'], ['phone'], [
-    CHAT, TIMED(['ansi', 'ansiOpen', 'paths', 'pathsDeep', 'pathsDistinct', 'csv', 'csvWide', 'tsv', 'formula', 'braces', 'drawioLabel', 'drawioBroken', 'excalidraw', 'svg', 'cleanCss', 'cleanImport', 'mermaid', 'estimate']), IN_TIME]),
+    CHAT, TIMED(['ansi', 'ansiOpen', 'paths', 'pathsDeep', 'pathsDistinct', 'csv', 'csvWide', 'tsv', 'formula', 'braces', 'drawioLabel', 'drawioBroken', 'excalidraw', 'svg', 'cleanCss', 'cleanImport', 'mermaid']), IN_TIME]),
   C('RD-22', A, 'B3 trailing punctuation: 200,000 closing brackets after an address are trimmed in under 50 ms; balanced brackets stay, extra ones go (true and false)', ['US-199'], ['SC-15'], ['phone'], [
     CHAT, ['assert', 'the link finder and the parser answer in under 50 ms each and end the address before the brackets', (Fam) => {
       const text = 'https://a.example/' + ')'.repeat(200000);

@@ -97,7 +97,7 @@
   function toolLine(entry) {
     const input = entry.input || {};
     const detail = input.command || input.path || input.pattern || '';
-    return '[' + (entry.tool || 'Tool') + (detail ? ': ' + Fam.text.truncate(Fam.text.safe(detail), TOOL_DETAIL_CHARS) : '') + ']';
+    return '[' + (entry.tool || 'Tool') + (detail ? ': ' + Fam.text.truncate(Fam.lib.chat.cards.escapeText(detail), TOOL_DETAIL_CHARS) : '') + ']';
   }
 
   /** One transcript entry as plain text; null for entries that carry no readable text. */

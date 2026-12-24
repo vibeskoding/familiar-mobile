@@ -945,8 +945,13 @@
     return input.query ? '"' + str(input.query) + '"' : '';
   }
 
-  // Pure: {verb, target, detail} for a tool entry: "Read" + "src/app.ts", "Ran" + "npm test", ...
+  // Pure: {verb, target, detail} for a tool entry: "Read" + "src/app.ts", "Ran" + "npm test", ... Nothing in the target is hidden (verbatim).
   function toolParts(entry) {
+    const parts = rawToolParts(entry);
+    return Object.assign(parts, { target: verbatim(parts.target) });
+  }
+
+  function rawToolParts(entry) {
     const input = toolInput(entry);
     const verb = toolName(entry);
     const kind = kindOf(entry);
@@ -1236,12 +1241,12 @@
     return h('figure', { class: 'fam-tx-code fam-tx-code-bare' }, body);
   }
 
-  // Tool output: terminal colours are drawn (system-09), other escape sequences removed, hidden characters visible, cut at
+  // Tool output: terminal colours are drawn (system-09), a mark stands for any other escape sequence, hidden characters visible, cut at
   // TOOL_OUTPUT_MAX_LINES with "Show all".
   function renderOutput(text, env, key) {
     const ansi = Fam.lib.system.ansi;
     const coloured = ansi.has(str(text));
-    const lines = coloured ? ansi.lines(str(text)) : splitLines(Fam.text.safe(stripAnsi(text)));
+    const lines = coloured ? ansi.lines(str(text)) : splitLines(Fam.text.safe(ansi.plain(str(text))));
     const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Output' } });
     return truncated(env, key, lines.length, TOOL_OUTPUT_MAX_LINES, (limit) => {
       const shown = lines.slice(0, limit);
@@ -1694,7 +1699,10 @@
     build: () => h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0' }, Fam.text.safe(text)),
   });
 
-  const monoText = (text) => h('code', { class: 'fam-tx-ic fam-tx-wrapmono' }, Fam.text.safe(str(text)));
+  // What a call was asked to do, character for character: the escapes of the approval cards (chat-03), so a control, bidi, tag or carriage
+  // return character is seen and nothing restyles or hides a part of a command.
+  const verbatim = (text) => chat.cards.escapeText(str(text));
+  const monoText = (text) => h('code', { class: 'fam-tx-ic fam-tx-wrapmono' }, verbatim(text));
 
   // The verbatim input of a call, as labelled fields (labels are read by screen readers only).
   function inputFields(entry, env, key) {
@@ -1702,7 +1710,7 @@
     const kind = kindOf(entry);
     const fields = [];
     if (input.path) fields.push(labelled('File', pathButton(str(input.path), env, { line: input.line, source: isDiffTool(entry) ? 'diff' : 'tool' })));
-    if (kind === 'Bash' && input.command) fields.push(labelled('Command', renderCode(str(input.command), { lang: 'sh', env, key: key + ':cmd', maxLines: TOOL_OUTPUT_MAX_LINES, bare: true })));
+    if (kind === 'Bash' && input.command) fields.push(labelled('Command', renderCode(verbatim(input.command), { lang: 'sh', env, key: key + ':cmd', maxLines: TOOL_OUTPUT_MAX_LINES, bare: true })));
     else if (kind === 'Grep') {
       if (input.pattern) fields.push(labelled('Pattern', monoText(input.pattern)));
       if (input.glob) fields.push(labelled('Glob', monoText(input.glob)));
@@ -1710,7 +1718,7 @@
       if (input.url) fields.push(labelled('Address', linkNode({ label: null, url: input.url }, env)));
       if (input.query) fields.push(labelled('Query', monoText(input.query)));
     } else if (!TOOL_ICON[kind] && Object.keys(input).length) {
-      fields.push(labelled('Input', renderCode(JSON.stringify(input, null, 2), { lang: 'json', env, key: key + ':in', maxLines: TOOL_OUTPUT_MAX_LINES, bare: true })));
+      fields.push(labelled('Input', renderCode(verbatim(JSON.stringify(input, null, 2)), { lang: 'json', env, key: key + ':in', maxLines: TOOL_OUTPUT_MAX_LINES, bare: true })));
     }
     return fields;
   }

@@ -603,7 +603,10 @@ Out of scope: approval cards (E-09); opening a file from a diff (US-026, E-14).
   reads as running; given the answer, then it runs or reads refused. A call in the background and a sub-agent's own calls never read so (DEC-193; U, C: TP and TN).
 - US-022.3 Given an edit, then a unified diff shows with line numbers, word-level highlight and a wrap toggle, coloured
   with the code palette (DEC-85).
-- US-022.4 Given a tool result with ANSI escapes, then the escapes are stripped and nothing reaches any terminal.
+- US-022.4 Given a tool result with ANSI escapes, then its colours show (US-204), a visible mark stands where any other sequence was dropped, and nothing
+  reaches any terminal. Given the input of a tool call (a command, an argument, a pattern), then it is never read as terminal output: every control, bidi, tag
+  and carriage return character shows as an escape, the same as on the approval card (C, S: a conceal code around `; rm -rf ~`, a line clear, a title, U+202E;
+  TN the output keeps its colours).
 - US-022.5 Given assistant text, then it shows as plain paragraphs (line height 1.5) with no avatar and no bubble; a code
   block has no header row: its language label and a Copy icon overlay its top corners (DEC-87).
 - US-022.6 Given a tool card's input block, a diff or any code in a tool row (DEC-148), then CAC-CODE holds: code
@@ -3480,7 +3483,7 @@ Out of scope: editing; sorting; PDF or Office files in chat.
 M2 | S | VS Code parity F-115, F-116, F-140, F-141, DEC-172, P7 | SR-23 | US-021, US-022 | U, C
 As the owner, I want colours, notes and quotes shown as such, so that output and my own messages read the way they were meant.
 Out of scope: cursor movement and other terminal sequences (removed); editing a sent message.
-- US-204.1 Given SGR colour sequences in command output or an `ansi` block, then the 16, 256 and true colours show at 4.5:1 or more on every code theme;
+- US-204.1 Given SGR colour sequences in the output of a program or an `ansi` block (never in what a tool was asked to do, US-022.4), then the 16, 256 and true colours show at 4.5:1 or more on every code theme;
   bold is the bright colour, never weight; other sequences are removed (U, C).
 - US-204.2 Given `> [!NOTE]`, TIP, IMPORTANT, WARNING or CAUTION with text, then a note with an icon and that word shows; a marker alone, escaped or later in
   the quote stays a quote (TN) (U, C).
@@ -3890,8 +3893,10 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
   block of any other language is untouched (TN) (C).
 - US-154.2 Given a source that does not parse, then Source shows with the one-line "Diagram error: <message>" of at most
   140 characters and no preview (U, C).
-- US-154.3 Given a source of more than 200 nodes or 500 links, or one that took more than 500 ms to draw before (PP-26), then the block
-  shows "Show preview" and draws nothing until it is tapped; exactly 200 nodes and 500 links are not gated (limit ± 1). No diagram is refused for its size:
+- US-154.3 Given a flow chart of more than 200 nodes or 500 links, a diagram of another kind above the parts measured for it (300, or 100 for class, state,
+  entity relationship and mind map), a kind that is not measured or whose size is a number in its source, more than 20,000 characters or 1,000 in one line, or a
+  source that took more than 500 ms to draw before (PP-26), then the block shows why with "Show preview"; until it is tapped it is not drawn, and parsed no further
+  than those limits, also when many statements share one line; each limit itself is not gated (limit ± 1, every kind) (U). No diagram is refused for its size:
   the renderer's own limits (50,000 characters, 500 links) are lifted (DEC-191; U, C: 600 links and 60,000 characters draw). A drawing that was tapped
   shows Cancel, which ends the renderer's view (I).
 - US-154.4 Given a preview, then zoom and pan stay inside its box: pinch, drag, and Ctrl or Cmd with the wheel; a plain
@@ -4046,7 +4051,7 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | PP-23 | A long user message clamps to 4 lines on compact and 2 lines from 600 dp | US-166.3 | UX |
 | PP-24 | A holder heartbeat older than 10 min counts as stale | US-159.3 | tech lead |
 | PP-25 | In a session several clients attach to, keep the shared draft and show a "typed elsewhere" notice; send Ctrl+U before a paste only when the last user record has no reply and no interrupt marker (the extension side's recommendation, DEC-147) | US-159.4 | security with tech lead (RK-30, SPK-50) |
-| PP-26 | Mermaid asks for a tap above 200 nodes or 500 links, or after a draw slower than 500 ms (measured in the prototype, DEC-191) | US-154.3 | tech lead (after SPK-52) |
+| PP-26 | Mermaid asks for a tap above 200 nodes or 500 links, 300 or 100 parts of another kind, 20,000 characters or 1,000 in one line, for an unmeasured kind, or after a draw slower than 500 ms (measured in the prototype, DEC-191) | US-154.3 | tech lead (after SPK-52) |
 
 Ids `PP-nn` are plan proposals made from round 9 on; the prototype's own parity items are always written "PARITY P-nn".
 

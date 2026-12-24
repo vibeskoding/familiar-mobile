@@ -878,8 +878,12 @@ and the relation rows of §C.4 and §D.1 are superseded.
       says "it is too large to draw". CSV and TSV are the table above with plain-text cells. No PDF, Office or HTML rendering in chat.
     - **Math** (US-203): `$…$`, `\(…\)` inline and `$$…$$`, `\[…\]` blocks, drawn as MathML; money ("$5 and $10", "US$5"), code and `\$` stay text;
       until loaded or on an error the TeX source shows. No links or raw attributes from a formula.
-    - **ANSI** (US-204) colours in command output and `ansi` blocks (16 theme colours readable at 4.5:1 on the code background; 256 and true colour mixed
-      toward the text; bold is the bright colour, never weight; other escape sequences are removed).
+    - **ANSI** (US-204) colours in the **output of a program** and in a fence that says `ansi`, or names no language and starts with colours (16 theme colours
+      readable at 4.5:1 on the code background; 256 and true colour mixed toward the text; bold is the bright colour, never weight). Where another escape
+      sequence (a cursor move, a line clear, a title) is dropped the mark **␛** stands, one for a run. A fence that names a language is code: its escape codes
+      show as `<U+001B>`, on the screen and in its copy.
+    - **What a tool was asked to do is never read as terminal output** (US-022): a command, an argument, a pattern shows every character it has, with the escapes
+      of the approval card (`\u001B`, `\u202E`, `\u000D`, tag characters), in the tool row, the Agents panel and the working line.
     - **Alerts** (US-204): `> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION are a note block with icon and word; the marker alone or escaped stays a quote.
       Quotes nest at most 32 levels (technical safeguard: deeper marks show as text).
     - **Your own message** (US-204): lines that start with ">" are quote blocks, no blank line around them; Copy keeps ">".
@@ -1982,11 +1986,31 @@ the Markdown viewer's Preview.
 - A fenced ```` ```mermaid ```` block is the box above (noun "diagram"). The Source view is the highlighted code block, every line of it, so the code theme applies.
 - **Default = Preview when the source parses.** A source that does not parse opens **Source** with one inline line above it, "Diagram error: <first line of
   the parser's message>" (at most 140 characters); Preview shows the same line instead of a picture.
-- **A tap first, never a refusal** (DEC-191): more than **200 nodes** or **500 links**, or a source that took more than **500 ms** to draw before, shows "Large
-  diagram (N nodes). The preview may be slow." and a **Show preview** button instead of drawing on its own (200 nodes and 500 links are drawn). Mermaid's own
-  limits (50,000 characters, 500 links) are lifted. Why the tap stays: drawing cannot be interrupted and grows faster than the diagram (measured 2026-12-24:
-  200 nodes 0.8 to 1.1 s, 400 nodes 1.9 to 4.4 s, 3,000 links 88 s; with the CPU slowed 4 times 200 nodes take 2.5 to 4.8 s). The first draw of an unknown source cannot be cancelled, so the 500 ms rule
-  gates the next mounts of that source.
+- **A tap first, never a refusal** (DEC-191): a large diagram, one of unknown size, or one that took more than **500 ms** to draw before shows the reason ("Large
+  diagram (250 nodes).", "Large diagram (301 parts).", "This kind of diagram does not say how large it is.") with "The preview may be slow." and a **Show preview**
+  button instead of drawing on its own. The size is weighed in steps, each bounded by the one before: the text, then the marks that start a part for the kind Mermaid
+  detects, then a parse that stops at the 501st link and counts what the text does not show (several statements on one line).
+  | Kind | Draws without a tap up to |
+  |---|---|
+  | every kind | 20,000 characters, and 1,000 in one line |
+  | flow chart (graph) | 200 nodes and 500 links; 1,500 line ends, `;` and `&` before it is parsed |
+  | sequence, gantt, git graph, pie, quadrant, sankey, timeline, journey, XY chart | 300 parts (lines, or the marks that start a part); a timeline entry of 200 characters |
+  | class, state, entity relationship, mind map | 100 lines, or as many links and attributes; state and entity relationship 1,000 words |
+  | any other kind (packet, block, C4, a new one) | never: it is not measured, or its size is a number in the source |
+
+  Mermaid's own limits (50,000 characters, 500 links) are lifted for the drawing, so what is tapped is drawn; a source of no kind Mermaid knows is an error. Why the
+  tap stays: parsing and drawing cannot be interrupted and grow faster than the diagram. Measured 2026-12-24 on the reference desktop, parse and draw:
+  | Source | Time |
+  |---|---|
+  | flow chart, 200 and 400 nodes | 0.8 to 1.1 s, 1.9 to 4.4 s (200 nodes 2.5 to 4.8 s with the CPU slowed 4 times) |
+  | flow chart, 500 and 3,000 links; one line of 200 & 200 nodes | 1.3 s, 88 s; over 12 s |
+  | 100 and 300 lines: class; state; entity relationship; mind map | 1.3 and 3.8 s; 1.0 and 6.7 s; 0.7 and 3.9 s; 0.7 and 2.7 s |
+  | 300 lines of a sequence, gantt, git graph, timeline, journey, pie, quadrant | 0.1 to 0.6 s |
+  | one label without a space, 2,000 and 20,000 characters | 0.2 s, 6 s |
+  | one timeline entry, 2,000 and 6,000 characters | 1.0 s, over 12 s |
+  | the slowest source found that draws without a tap (484 links between labels of two lines) | 2.4 s |
+
+  The first draw of an unknown source cannot be cancelled, so the 500 ms rule gates the next mounts of that source.
 - **Preview:** drawn locally, never fetched (the renderer is a vendored Mermaid 12.4.1 loaded once from the app folder, `securityLevel: strict`, SVG labels,
   the drawn SVG cleaned); fitted to the width, 120-320 dp tall; **pinch, Ctrl/Cmd + wheel and, once zoomed, drag** act inside the box only (a plain wheel
   or a one-finger swipe at fit size still scrolls the page; the box is not a scroller), zoom 1x-8x of fit, + - 0 keys; a tap or Enter opens SC-100. Light

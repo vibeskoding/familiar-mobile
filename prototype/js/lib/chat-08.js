@@ -64,7 +64,8 @@
   const RECENT_TOOLS = 20;
   const toolIcon = (tool) => TOOL_ICONS[tool && tool.tool] || GENERIC_TOOL_ICON;
   const targetOf = (tool) => { const i = tool.input || {}; return i.command || i.pattern || i.path || i.url || i.query || ''; };
-  const toolLine = (tool) => String(tool.tool || 'Tool') + (targetOf(tool) ? ' ' + String(targetOf(tool)).split('\n')[0] : '');
+  // What the tool was asked to do, its hidden characters visible as in the approval cards.
+  const toolLine = (tool) => cardsApi().escapeText(String(tool.tool || 'Tool') + (targetOf(tool) ? ' ' + String(targetOf(tool)).split('\n')[0] : ''));
   const childrenOf = (agent) => agent.children || agent.tools || [];
   const isFailed = (status) => status === 'failed' || status === 'error';
 

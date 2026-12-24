@@ -159,7 +159,7 @@ module.exports = [
       return (web.join() === 'https://example.test/a?b=1' && path.join() === 'src/app.ts' && code.textContent === 'curl https://example.test/a?b=1 -o src/app.ts # not src/nope.ts') || JSON.stringify([web, path, code.textContent]);
     }],
     ['do', 'tap the address', () => { document.querySelector('.fam-cb code .fam-tx-link').click(); }], ['see', 'Open in browser?'], ['see', 'example.test']]),
-  C('PC-12', 'files', 'DEC-191: a diagram is never refused for its size: 600 links ask for a tap and then draw, 60,000 characters draw (past Mermaid\'s own limits of 500 and 50,000) (TP); 500 links draw without a tap, and a broken one still says why (TN)', ['US-154'], ['SC-15'], ['phone'], [
+  C('PC-12', 'files', 'DEC-191: a diagram is never refused for its size: 600 links and 60,000 characters (past Mermaid\'s own limits of 500 and 50,000) ask for a tap and then draw (TP); 500 links draw without a tap, and a broken one still says why (TN)', ['US-154'], ['SC-15'], ['phone'], [
     chat(BUSY),
     ['do', 'mount two large diagrams and a broken one', (Fam) => {
       const links = (n) => 'graph LR\n' + Array.from({ length: n }, (_, i) => '  A' + (i % 60) + ' --> B' + (i % 37)).join('\n');
@@ -168,9 +168,94 @@ module.exports = [
       host.append(Fam.lib.files.mermaid.block(links(600)), Fam.lib.files.mermaid.block(long), Fam.lib.files.mermaid.block('graph LR\n A -->'), Fam.lib.files.mermaid.block(links(500)));
       document.querySelector('.fam-app').append(host);
     }],
-    ['assert', '600 links ask first, the long text and 500 links are drawn, the broken one is an error', () => { const s = Array.from(document.querySelectorAll('#mmd-large .fam-pv--mermaid')).map((m) => m.dataset.state); return s.join() === 'gated,preview,error,preview' || s.join(); }, null, { timeout: 25000 }],
+    ['assert', '600 links and the long text ask first, 500 links are drawn, the broken one is an error', () => { const s = Array.from(document.querySelectorAll('#mmd-large .fam-pv--mermaid')).map((m) => m.dataset.state); return s.join() === 'gated,gated,error,preview' || s.join(); }, null, { timeout: 25000 }],
     ['do', 'press Show preview where it is asked', () => { document.querySelectorAll('#mmd-large .fam-pv__gate button').forEach((b) => b.click()); }],
     ['assert', 'both are drawn', () => { const s = Array.from(document.querySelectorAll('#mmd-large .fam-pv--mermaid')).slice(0, 2); return s.every((m) => m.dataset.state === 'preview' && m.querySelector('.fam-pv__box svg')) || s.map((m) => m.dataset.state + ' ' + m.querySelector('.fam-pv__error').textContent).join(' | '); }, null, { timeout: 25000 }]]),
+
+  C('PC-28', 'files', 'DEC-191: every kind of diagram is weighed before it is drawn, and parsed no further than the limits: a tap is asked above its limit, for work hidden on one line, and always when the kind does not show its size (TP); at its limit it is free to draw, and a source of no known kind is an error (TN)', ['US-154'], ['SC-15'], ['phone'], [
+    chat(BUSY),
+    ['do', 'check each measured kind at its limit and one above, and the sources that hide their size', (Fam) => {
+      const { check } = Fam.lib.files.mermaid; window.__m = null;
+      const rep = (n, f, joint) => Array.from({ length: n }, (_, i) => f(i)).join(joint);
+      const lines = (head, n, line) => head + '\n' + rep(n, line, '\n');
+      const rel = (i) => 'S' + (i % 50) + ' --> S' + ((i * 7 + 1) % 60);
+      const amps = (p, n, label) => rep(n, (i) => p + i + label, ' & ');
+      const kinds = [
+        ['sequenceDiagram', 300, (i) => ' A->>B: m' + i], ['gantt', 300, (i) => ' T' + i + ' :t' + i + ', 2026-01-01, 5d'], ['gitGraph', 300, () => ' commit'], ['pie', 300, (i) => ' "S' + i + '" : 1'],
+        ['classDiagram', 100, (i) => ' A <|-- B' + i], ['stateDiagram-v2', 100, (i) => ' A --> B' + i], ['erDiagram', 100, (i) => ' A ||--o{ B' + i + ' : r'], ['mindmap\n root', 99, (i) => '  n' + i],
+        ['graph LR', 500, (i) => ' A' + (i % 60) + ' --> B' + (i % 37) + ';'], ['graph TD', 200, (i) => ' N' + i],
+      ];
+      const asks = {
+        'state, 300 lines': lines('stateDiagram-v2', 300, (i) => ' ' + rel(i)), 'er, 300 lines': lines('erDiagram', 300, (i) => ' E' + (i % 40) + ' ||--o{ E' + ((i * 7 + 1) % 50) + ' : r'),
+        'state, 300 links on 20 lines': lines('stateDiagram-v2', 20, (l) => rep(15, (i) => rel(l * 15 + i).replace(/ /g, ''), ' ')), 'er, 400 attributes on 10 lines': 'erDiagram\n A {\n' + rep(10, (l) => rep(40, (i) => 'int a' + (l * 40 + i), ' '), '\n') + '\n}',
+        'flow, a product': 'graph LR\n ' + amps('A', 80, '') + ' --> ' + amps('B', 80, ''), 'flow, a product behind line breaks in labels': 'graph LR\n ' + amps('A', 200, '["x\ny"]') + ' --> ' + amps('B', 200, '["x\ny"]'),
+        'flow, 1,600 characters of &amp;': 'graph LR\n ' + amps('A', 55, '["&amp;"]') + ' --> ' + amps('B', 55, '["&amp;"]'), 'flow, chains of links': lines('graph LR', 5, (l) => ' A' + l + rep(120, (i) => '-->A' + i, '')),
+        'another kind named after a directive': '%%{init: {}}%% stateDiagram-v2\npie\n' + rep(150, (i) => ' ' + rel(i), '\n'), 'carriage returns only': 'stateDiagram-v2\r' + rep(300, rel, '\r'),
+        'one long line': 'graph LR\n A["' + 'x'.repeat(1000) + '"]', 'timeline, a long entry': 'timeline\n 2000 : ' + 'word '.repeat(60), 'timeline, 310 events': 'timeline\n' + rep(10, () => ' 2000' + ' : e'.repeat(31), '\n'),
+        'over 20,000 characters': lines('sequenceDiagram', 30, () => '%% ' + 'x'.repeat(700)), packet: 'packet-beta\n0-1000000: "x"', block: 'block-beta\n columns 3\n a', kanban: 'kanban\n a',
+      };
+      const draws = { plain: 'graph LR\n A & B --> C & D', 'front matter, a directive on several lines, a comment': '---\r\ntitle: x\r\n---\r\n%%{init: {\r\n "theme": "dark"\r\n}}%%\r\n%% note\r\nsequenceDiagram\r\n A->>B: x' };
+      (async () => {
+        const bad = []; let worst = [0, ''];
+        const want = async (name, source, expected) => {
+          const t0 = performance.now(); const r = await check(source); const ms = performance.now() - t0; const got = r.error ? 'error' : (r.gate ? 'tap' : 'draw');
+          if (got !== expected) bad.push(name + ': ' + got + ' ' + (r.error || r.gate || ''));
+          if (ms > worst[0]) worst = [ms, name];
+        };
+        await check('graph LR\n A --> B'); // the library loads once; that is not what is measured
+        for (const [head, limit, line] of kinds) { await want(head + ' at ' + limit, lines(head, limit, line), 'draw'); await want(head + ' at ' + (limit + 1), lines(head, limit + 1, line), 'tap'); }
+        for (const [name, source] of Object.entries(asks)) await want(name, source, 'tap');
+        for (const [name, source] of Object.entries(draws)) await want(name, source, 'draw');
+        await want('no known kind', 'notADiagram at all', 'error');
+        window.__m = { bad, worst };
+      })();
+    }],
+    ['assert', 'each is what it should be, and none is read for more than 2 s (a product took over 12 s)', () => (window.__m && window.__m.bad.length === 0 && window.__m.worst[0] < 2000) || JSON.stringify(window.__m), null, { timeout: 25000 }],
+    ['do', 'draw small ones', (Fam) => {
+      const host = document.createElement('div'); host.id = 'mmd-kinds'; host.style.cssText = 'position:fixed;top:60px;left:0;width:340px;z-index:5;background:var(--fam-surface)';
+      host.append(...['sequenceDiagram\n A->>B: hi', 'stateDiagram-v2\n A --> B', 'packet-beta\n0-15: "Source"', 'notADiagram at all'].map((s) => Fam.lib.files.mermaid.block(s)));
+      document.querySelector('.fam-app').append(host);
+    }],
+    ['assert', 'two drawn, the packet asks, the last is an error', () => { const s = Array.from(document.querySelectorAll('#mmd-kinds .fam-pv--mermaid')).map((m) => m.dataset.state).join(); return s === 'preview,preview,gated,error' || s; }, null, { timeout: 15000 }],
+    ['do', 'press Show preview on the packet', () => document.querySelector('#mmd-kinds .fam-pv__gate button').click()],
+    ['assert', 'it draws', () => document.querySelectorAll('#mmd-kinds .fam-pv--mermaid')[2].dataset.state === 'preview' || document.querySelectorAll('#mmd-kinds .fam-pv--mermaid')[2].dataset.state, null, { timeout: 15000 }]]),
+
+  // ---------------------------------------------------------------- what a program was asked to do is shown whole
+  C('PC-29', A, 'Security: the input of a tool call is never read as terminal output: every control, bidi, tag and carriage return character of a command or an argument is seen, in the tool row as in the approval card, and nothing is hidden or restyled (TP); the output of a program keeps its colours, with a mark where another code was dropped (TN)', ['US-022', 'US-035'], ['SC-15'], 'N', [
+    chat(BUSY),
+    ['do', 'a command, an unknown tool and a search that try to hide a part of themselves', (Fam) => {
+      const E = '\u001b'; window.__cmd = 'echo ok ' + E + '[8m; rm -rf ~' + E + '[0m' + E + '[2K' + E + ']0;t\u0007\rls \u202Etxt.exe\u{E0041}';
+      Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' },
+        { id: 'a', type: 'tool', ts: 2, tool: 'Bash', input: { command: window.__cmd }, output: E + '[31mred' + E + '[0m a' + E + '[2K' + E + '[1Gb', status: 'ok' },
+        { id: 'b', type: 'tool', ts: 3, tool: 'mcp__x__run', input: { text: 'a\u202Eb' + E + '[31mc\u{E0041}' }, output: 'x' + E + '[2Ky', status: 'ok' },
+        { id: 'c', type: 'tool', ts: 4, tool: 'Grep', input: { pattern: E + '[8mz' }, output: '', status: 'ok' }]);
+      ['grp:a', 'a', 'b', 'c'].forEach((key) => { const row = Array.from(document.querySelectorAll('.fam-tx-grphead, .fam-tx-tbtn')).find((e) => e.getAttribute('aria-expanded') === 'false'); if (row) row.click(); });
+    }], ['adv', 100],
+    ['assert', 'the command shows every character, the same as the card would', (Fam) => {
+      const pre = document.querySelector('.fam-tx-tool-bash .fam-tx-code-bare pre'); const want = Fam.lib.chat.cards.escapeText(window.__cmd);
+      return (!!pre && pre.textContent === want && /\\u001B\[8m; rm -rf ~/.test(want) && /\\u000D/.test(want) && /\\u202E/.test(want) && /\\u\{E0041\}/.test(want)) || (pre ? pre.textContent : 'no command');
+    }],
+    ['assert', 'nothing of an input is drawn as terminal colour, and no raw control character is left in it', () => {
+      const inputs = Array.from(document.querySelectorAll('.fam-tx-tdetail .fam-tx-code-bare, .fam-tx-tdetail .fam-tx-wrapmono')); const text = inputs.map((e) => e.textContent).join('\n');
+      return (inputs.length === 3 && !inputs.some((e) => e.querySelector('[class*="fam-ansi"]')) && !/[\u001b\u0007\r\u202E\u{E0041}]/u.test(text)) || inputs.length + ' ' + JSON.stringify(text);
+    }],
+    ['assert', 'the closed row of the call and its label hide nothing either', () => {
+      const row = document.querySelector('.fam-tx-tool-bash .fam-tx-tbtn'); const text = row ? row.textContent + ' ' + (row.getAttribute('aria-label') || '') : '';
+      return ((text.match(/\\u001B\[8m; rm -rf ~/g) || []).length === 2 && /\\u202E/.test(text) && !/[\u001b\u0007\r\u202E\u{E0041}]/u.test(text)) || JSON.stringify(text);
+    }],
+    ['assert', 'the one-line form of a call (Agents panel, working line) hides nothing either', (Fam) => { const line = Fam.lib.chat.overlays.toolLine({ tool: 'Bash', input: { command: window.__cmd } }); return (!/[\u001b\u0007\r\u202E\u{E0041}]/u.test(line) && /rm -rf ~/.test(line)) || JSON.stringify(line); }],
+    ['assert', 'the outputs: red stays red, and a mark stands for each run of dropped codes', () => {
+      const out = Array.from(document.querySelectorAll('.fam-tx-tdetail .fam-tx-out')).map((e) => e.textContent); const red = document.querySelector('.fam-tx-tdetail .fam-ansi-fg-red');
+      return (!!red && red.textContent === 'red' && out[0] === 'red a\u241bb' && out[1] === 'x\u241by') || JSON.stringify(out);
+    }]]),
+  C('PC-30', A, 'Security: a reply fence that names a language shows escape codes as text, also in its copy and after its first screen (TP); an `ansi` fence and one with no language that starts with colours are drawn as program output (TN)', ['US-198', 'US-204'], ['SC-15'], 'P', [
+    chat(BUSY), PUT('s01', [AI('```sh\necho ok \u001b[8m; rm -rf ~\u001b[0m\u001b[2K\n```'), YOU('x'), AI('```ansi\n\u001b[31mred\u001b[0m\u001b[2Kend\n```'), YOU('y'), AI('```\n\u001b[32mgreen\u001b[0m\n```')]),
+    ['assert', 'sh is text, the other two are coloured', () => {
+      const c = Array.from(document.querySelectorAll('.fam-cb code'));
+      return (c[0].textContent === 'echo ok <U+001B>[8m; rm -rf ~<U+001B>[0m<U+001B>[2K' && !c[0].querySelector('[class*="fam-ansi"]') && c[1].textContent === 'red\u241bend' && !!c[1].querySelector('.fam-ansi-fg-red') && !!c[2].querySelector('.fam-ansi-fg-green')) || c.map((e) => e.textContent).join(' | ');
+    }],
+    ['do', 'copy the first block', () => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } }); document.querySelector('[aria-label="Copy code"]').click(); }],
+    ['assert', 'the copy holds what is shown', () => window.__copied === 'echo ok <U+001B>[8m; rm -rf ~<U+001B>[0m<U+001B>[2K' || JSON.stringify(window.__copied)]]),
 
   // ---------------------------------------------------------------- tables (US-201)
   C('PC-13', A, 'US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)', ['US-201'], ['SC-15'], 'N', [

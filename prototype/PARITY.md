@@ -531,7 +531,7 @@ F-114..F-116, F-119, F-130, F-150, F-151). Checks: `BC-*` in `tools/acceptance/c
 ## 21. Parity batch C (2026-12-24): visual walk, slash commands, limits, rewind
 
 Reference: familiar-vscode `release/2.0.0` at `6e048b3` (F-122, F-128, F-135, F-146, F-148; the slash commands, rewind, context pie, highlighting and Mermaid
-entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-27` in
+entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-30` in
 `tools/acceptance/checks/parity-c.js`.
 
 | Id | familiar-vscode | Mobile | Where |
@@ -550,7 +550,7 @@ entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 r
 
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|
-| D-50 | Every Mermaid diagram draws by itself | More than 200 nodes or 500 links, or a source that was slow before, asks for a tap; none is refused | A phone: 200 nodes take 2.5 to 4.8 s at a CPU slowed 4 times, 3,000 links 88 s on a desktop, and a drawing cannot be interrupted |
+| D-50 | Every Mermaid diagram draws by itself | A large one (200 nodes or 500 links; 300 or 100 parts of another kind), one of unknown size and one that was slow before ask for a tap; none is refused | A phone: 200 nodes take 2.5 to 4.8 s at a CPU slowed 4 times; on a desktop 300 lines of a state diagram take 6.7 s and 3,000 links 88 s; a drawing cannot be interrupted |
 | D-51 | The hooks view names events and matchers, never what a hook runs | The phone's sheet shows the command of a project hook and only the program of a user hook | US-143.1, DEC-128 |
 | D-52 | **Close screen** for a CLI screen left open in the terminal | Open Terminal only | P-157: the app sends no key to a page it does not recognise (US-192) |
 | D-53 | The group of waiting calls stands alone; the card docks above the message box | The card with the whole command stands right under the group | Cards are inline on the phone (US-034) |
