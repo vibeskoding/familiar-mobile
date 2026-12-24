@@ -78,7 +78,7 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     private val composer by lazy { ComposerWiring(this, approvals = approvalCards.outcomes) }
     private val terminalView by lazy { TerminalWiring(this) }
     private val files by lazy { FilesWiring(this) }
-    private val settingsScreens by lazy { SettingsWiring(this, chatTexts = null) }
+    private val settingsScreens by lazy { SettingsWiring(this, chatTexts = { chat.texts() }) }
 
     override val connections: HostConnections get() = computers.connections
     override val sessions: SessionDirectory get() = sessionList.directory
