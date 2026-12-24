@@ -2,7 +2,7 @@ package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.db.Approval_log
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
-import com.vibeskoding.familiar.app.feature.records.ApprovalEntry
+import com.vibeskoding.familiar.host.records.ApprovalEntry
 import java.text.BreakIterator
 
 /** The local approval history (US-040), capped at [MAX_ENTRIES]. */

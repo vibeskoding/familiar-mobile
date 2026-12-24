@@ -3,12 +3,12 @@ package com.vibeskoding.familiar.app.data.state
 import com.vibeskoding.familiar.app.data.store.HostEventStore
 import com.vibeskoding.familiar.app.data.store.LocalStore
 import com.vibeskoding.familiar.app.data.store.NotificationStore
-import com.vibeskoding.familiar.app.feature.records.EventLedger
-import com.vibeskoding.familiar.app.feature.records.HostEvent
-import com.vibeskoding.familiar.app.feature.records.NotificationKind
-import com.vibeskoding.familiar.app.feature.records.PostedNotification
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.host.records.EventLedger
+import com.vibeskoding.familiar.host.records.HostEvent
+import com.vibeskoding.familiar.host.records.NotificationKind
+import com.vibeskoding.familiar.host.records.PostedNotification
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.time.WallClock
 

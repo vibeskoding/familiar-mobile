@@ -2,8 +2,8 @@ package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import com.vibeskoding.familiar.app.data.store.db.Session_cache
-import com.vibeskoding.familiar.app.feature.records.CachedSession
-import com.vibeskoding.familiar.app.feature.records.SessionCursor
+import com.vibeskoding.familiar.host.records.CachedSession
+import com.vibeskoding.familiar.host.records.SessionCursor
 
 /** The cache-first Sessions list (US-018): one page at a time, newest first. */
 internal class SessionCacheStore(private val database: FamiliarDatabase) {

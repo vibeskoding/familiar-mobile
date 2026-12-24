@@ -15,7 +15,6 @@ import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.ChatSlots
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Platform
-import com.vibeskoding.familiar.app.feature.records.PhoneRecords
 import com.vibeskoding.familiar.app.files.FilesWiring
 import com.vibeskoding.familiar.app.sessions.SessionsWiring
 import com.vibeskoding.familiar.app.settings.SettingsWiring
@@ -26,6 +25,7 @@ import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
+import com.vibeskoding.familiar.host.records.PhoneRecords
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.SessionTerminal

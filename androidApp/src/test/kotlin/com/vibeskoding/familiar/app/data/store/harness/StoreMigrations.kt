@@ -3,10 +3,10 @@ package com.vibeskoding.familiar.app.data.store.harness
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
-import com.vibeskoding.familiar.app.feature.records.ApprovalDecision
-import com.vibeskoding.familiar.app.feature.records.AuthMethod
-import com.vibeskoding.familiar.app.feature.records.NotificationKind
 import com.vibeskoding.familiar.core.session.SessionState
+import com.vibeskoding.familiar.host.records.ApprovalDecision
+import com.vibeskoding.familiar.host.records.AuthMethod
+import com.vibeskoding.familiar.host.records.NotificationKind
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption

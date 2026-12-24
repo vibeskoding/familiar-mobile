@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
-import com.vibeskoding.familiar.app.feature.records.HostEvent
+import com.vibeskoding.familiar.host.records.HostEvent
 
 /** The event ledger of a computer: which events were seen, and where to resume reading the spool. */
 internal class HostEventStore(private val database: FamiliarDatabase) {

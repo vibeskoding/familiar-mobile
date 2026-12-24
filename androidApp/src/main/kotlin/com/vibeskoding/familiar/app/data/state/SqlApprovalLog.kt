@@ -3,11 +3,11 @@ package com.vibeskoding.familiar.app.data.state
 import com.vibeskoding.familiar.app.data.store.ApprovalLogStore
 import com.vibeskoding.familiar.app.data.store.LocalStore
 import com.vibeskoding.familiar.app.data.store.db.Approval_log
-import com.vibeskoding.familiar.app.feature.records.ApprovalEntry
-import com.vibeskoding.familiar.app.feature.records.ApprovalLog
-import com.vibeskoding.familiar.app.feature.records.ApprovalOutcome
-import com.vibeskoding.familiar.app.feature.records.LoggedApproval
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.host.records.ApprovalEntry
+import com.vibeskoding.familiar.host.records.ApprovalLog
+import com.vibeskoding.familiar.host.records.ApprovalOutcome
+import com.vibeskoding.familiar.host.records.LoggedApproval
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

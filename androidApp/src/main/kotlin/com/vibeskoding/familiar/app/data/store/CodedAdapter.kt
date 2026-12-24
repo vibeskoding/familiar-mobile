@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.app.data.store
 
 import app.cash.sqldelight.ColumnAdapter
-import com.vibeskoding.familiar.app.feature.records.Coded
+import com.vibeskoding.familiar.host.records.Coded
 
 /**
  * Maps an enum to its text column and back through [codeOf]; a code that no entry has fails loudly instead of
