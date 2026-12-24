@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "name": "agents",
+  "description": "Four tool calls, a finished agent with 6 tool calls, a running one and a background shell task.",
+  "permissionMode": "default",
+  "steps": [
+    { "op": "say", "text": "I will look around first." },
+    { "op": "tool", "name": "Read", "input": { "file_path": "README.md" }, "permission": "auto", "result": "# Demo files" },
+    { "op": "tool", "name": "Grep", "input": { "pattern": "Demo", "path": "." }, "permission": "auto", "result": "README.md:1:# Demo files" },
+    { "op": "tool", "name": "Edit", "input": { "file_path": "README.md", "old_string": "Demo files", "new_string": "Demo files here" }, "permission": "auto", "result": "README.md was changed." },
+    { "op": "tool", "name": "Bash", "input": { "command": "ls", "description": "List the folder" }, "permission": "auto", "result": "README.md\nblob\ndata.csv" },
+    {
+      "op": "agent", "agentType": "Explore", "description": "Count the files", "prompt": "Count the files of this folder and say which kinds they are.",
+      "running": false, "answer": "Eight files: text, CSV, HTML, an image and a binary file.",
+      "tools": [
+        { "name": "Bash", "input": { "command": "ls -a" }, "result": ". .. README.md" },
+        { "name": "Read", "input": { "file_path": "README.md" }, "result": "# Demo files" },
+        { "name": "Read", "input": { "file_path": "data.csv" }, "result": "id;name;note" },
+        { "name": "Grep", "input": { "pattern": "id" }, "result": "data.csv:1:id;name;note" },
+        { "name": "Glob", "input": { "pattern": "**/*.txt" }, "result": "edit.txt\nnotes.txt\nprompt.txt" },
+        { "name": "Bash", "input": { "command": "wc -c edit.txt" }, "result": "204800 edit.txt" }
+      ]
+    },
+    {
+      "op": "agent", "agentType": "general-purpose", "description": "Watch the tests", "prompt": "Run the tests and report what fails.",
+      "running": true, "answer": "",
+      "tools": [
+        { "name": "Bash", "input": { "command": "npm test" }, "result": "" }
+      ]
+    },
+    { "op": "background", "command": "npm run watch", "description": "Watch the sources" },
+    { "op": "say", "text": "One agent is done, one still runs, and the watcher runs in the background." }
+  ]
+}

@@ -7,10 +7,12 @@ FROM debian:12.14-slim@sha256:60eac759739651111db372c07be67863818726f754804b8707
 
 ARG OPENSSH_VERSION=1:9.2p1-2+deb12u10
 ARG TINI_VERSION=0.19.0-1+b3
+ARG GIT_VERSION=1:2.39.5-0+deb12u3
 RUN apt-get update \
- && apt-get install --yes --no-install-recommends "openssh-server=${OPENSSH_VERSION}" "tini=${TINI_VERSION}" \
+ && apt-get install --yes --no-install-recommends "openssh-server=${OPENSSH_VERSION}" "tini=${TINI_VERSION}" "git=${GIT_VERSION}" \
  && rm -rf /var/lib/apt/lists/* \
- && ssh -V 2>&1 | grep -F 'OpenSSH_9.2p1'
+ && ssh -V 2>&1 | grep -F 'OpenSSH_9.2p1' \
+ && git --version | grep -F '2.39.5'
 
 COPY --from=node /usr/local/bin/node /usr/bin/node
 
@@ -22,11 +24,14 @@ COPY fakehost/images/common/entrypoint.sh /opt/fakehost/entrypoint.sh
 COPY fakehost/stub /opt/familiar/fakehost/stub
 COPY fakehost/oracle /opt/familiar/fakehost/oracle
 COPY fakehost/lib /opt/familiar/fakehost/lib
+COPY fakehost/demo /opt/familiar/fakehost/demo
 COPY conformance/reference /opt/familiar/conformance/reference
 
 # `claude` sits in the known install folder and is on the PATH of a login shell only (see entrypoint.sh, FAKEHOST_CLAUDE_PATH_MODE).
 RUN mkdir -p /home/famtest/.local/bin \
  && ln -s /opt/familiar/fakehost/stub/bin/claude /home/famtest/.local/bin/claude \
+ && ln -s /opt/familiar/fakehost/demo/familiar-demo.js /home/famtest/.local/bin/familiar-demo \
+ && chmod 755 /opt/familiar/fakehost/demo/familiar-demo.js \
  && printf 'export PATH="$HOME/.local/bin:$PATH"\n' > /home/famtest/.profile \
  && chown -R famtest:famtest /home/famtest \
  && chmod 755 /opt/fakehost/entrypoint.sh

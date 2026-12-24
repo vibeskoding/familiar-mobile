@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "name": "context-62",
+  "description": "An answer after which the context holds 124,000 of 200,000 tokens (62 %).",
+  "permissionMode": "default",
+  "steps": [
+    { "op": "say", "text": "I have read the whole project.", "tokens": 124000 }
+  ]
+}

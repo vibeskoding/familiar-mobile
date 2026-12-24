@@ -119,14 +119,16 @@ async function readHostKey(name) {
  *   banner                                    the server software string the ssh handshake reported
  *   stop()                                    removes the container and its keys
  */
-async function startHost(variant, { runId = `r${crypto.randomBytes(RANDOM_BYTES).toString('hex')}`, pathMode = 'login' } = {}) {
+async function startHost(variant, {
+  runId = `r${crypto.randomBytes(RANDOM_BYTES).toString('hex')}`, pathMode = 'login', memory = MEMORY_LIMIT, env = {},
+} = {}) {
   if (!SAFE_NAME.test(runId)) throw new Error(`bad run id ${runId}`);
   const name = `${NAME_PREFIX}${variant.name}-${crypto.randomBytes(RANDOM_BYTES).toString('hex')}`;
   const keys = await newKeyPair(runId);
   const started = await docker([
     'run', '--detach', '--name', name, '--label', `${RUN_LABEL}=${runId}`, '--label', 'fam-fakehost=1', '--publish', '127.0.0.1::22',
-    '--cap-drop', 'ALL', ...CAPABILITIES.flatMap((c) => ['--cap-add', c]), '--security-opt', 'no-new-privileges', '--pids-limit', String(PIDS_LIMIT), '--memory', MEMORY_LIMIT,
-    '--env', `FAKEHOST_AUTHORIZED_KEY=${keys.publicKey}`, '--env', `FAKEHOST_CLAUDE_PATH_MODE=${pathMode}`, variant.tag,
+    '--cap-drop', 'ALL', ...CAPABILITIES.flatMap((c) => ['--cap-add', c]), '--security-opt', 'no-new-privileges', '--pids-limit', String(PIDS_LIMIT), '--memory', memory,
+    '--env', `FAKEHOST_AUTHORIZED_KEY=${keys.publicKey}`, '--env', `FAKEHOST_CLAUDE_PATH_MODE=${pathMode}`, ...Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`]), variant.tag,
   ]);
   if (started.code !== 0) throw new Error(`docker run failed: ${started.stderr}`);
   const stopHost = async () => {
@@ -173,7 +175,9 @@ function withCommands(host, stopHost, keyDir) {
     const { spawn } = require('child_process');
     return spawn('ssh', [...sshArgs(host), command], { env: environment(runId), stdio: ['pipe', 'pipe', 'pipe'] });
   };
-  const dockerExec = (args, { user = 'root', timeoutMs } = {}) => docker(['exec', '--user', user, host.name, ...args], { timeoutMs });
+  const dockerExec = (args, { user = 'root', timeoutMs, input } = {}) => docker(
+    ['exec', ...(input === undefined ? [] : ['--interactive']), '--user', user, host.name, ...args], { timeoutMs, input },
+  );
   async function leftovers({ run: runId = host.runId, wait = 0, marker, zombies = 'all' } = {}) {
     const flag = marker || `FAMILIAR_RUN=${runId}`;
     // Run as the test user: reading /proc/<pid>/environ of another user needs CAP_SYS_PTRACE, which the container does not have,
@@ -212,7 +216,7 @@ function removeRunKeys(runId, keyRoot = KEY_ROOT) {
 /** Removes every container left under the run label `runId`, and the key folders of that run (a safety net for a crashed test). Resolves the container names removed. */
 async function removeRun(runId) {
   removeRunKeys(runId);
-  const listed = await docker(['ps', '--all', '--quiet', '--filter', `label=${RUN_LABEL}=${runId}`, '--format', '{{.Names}}']);
+  const listed = await docker(['ps', '--all', '--filter', `label=${RUN_LABEL}=${runId}`, '--format', '{{.Names}}']);
   const names = listed.stdout.split('\n').filter((n) => n.startsWith(NAME_PREFIX));
   for (const name of names) await docker(['rm', '--force', '--volumes', name]);
   return names;

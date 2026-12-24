@@ -4,8 +4,10 @@
 !fakehost/stub
 !fakehost/oracle
 !fakehost/lib
+!fakehost/demo
 !fakehost/images/common
 !conformance/reference
 fakehost/stub/test
 fakehost/oracle/test
+fakehost/demo/test
 fakehost/lib/test

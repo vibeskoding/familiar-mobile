@@ -103,7 +103,7 @@ test('the entry point refuses bad input before it starts sshd', () => {
 
 test('the build context lists only what the images copy', () => {
   const ignore = read(path.join(REPO, '.dockerignore')).split('\n').filter((l) => l && !l.startsWith('#'));
-  assert.deepEqual(ignore, ['*', '!fakehost/stub', '!fakehost/oracle', '!fakehost/lib', '!fakehost/images/common', '!conformance/reference', 'fakehost/stub/test', 'fakehost/oracle/test', 'fakehost/lib/test']);
+  assert.deepEqual(ignore, ['*', '!fakehost/stub', '!fakehost/oracle', '!fakehost/lib', '!fakehost/demo', '!fakehost/images/common', '!conformance/reference', 'fakehost/stub/test', 'fakehost/oracle/test', 'fakehost/demo/test', 'fakehost/lib/test']);
   for (const variant of VARIANTS) {
     const copies = [...dockerfileOf(variant).matchAll(/^COPY (?!--from)(\S+) /gm)].map((m) => m[1]);
     assert.deepEqual(copies, ['fakehost/images/common/sshd_config', 'fakehost/images/common/entrypoint.sh', 'fakehost/stub', 'fakehost/oracle', 'fakehost/lib', 'conformance/reference']);

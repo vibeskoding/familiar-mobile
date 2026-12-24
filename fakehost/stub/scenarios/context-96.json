@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "name": "context-96",
+  "description": "An answer after which the context holds 192,000 of 200,000 tokens (96 %). The next turn of the session compacts first, as the program does.",
+  "permissionMode": "default",
+  "steps": [
+    { "op": "say", "text": "I have read the whole project and its history.", "tokens": 192000 }
+  ]
+}

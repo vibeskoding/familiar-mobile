@@ -9,7 +9,10 @@
 // (see trust.js); without it only the hooks of the config folder do.
 //
 // Ops (all text may use {{prompt}}; `numbered` also {{n}}):
-//   say        { text }                                  an assistant message
+//   say        { text, tokens? }                         an assistant message; `tokens` is what its context then holds
+//   agent      { agentType, description, prompt, tools: [{name, input, result}], running, answer }   a subagent beside the
+//                                                        conversation, with its own files (subagents.js)
+//   background { command, description }                  a shell command that goes on beside the conversation
 //   tool       { name, input, permission, result, isError? }   permission "auto" (no dialog) or "ask" (PermissionRequest, then a dialog)
 //   ask        { questions }                             AskUserQuestion: answered by a hook (updatedInput.answers) or the terminal
 //   plan       { plan }                                  ExitPlanMode: approved or kept in planning by a hook or the terminal
@@ -32,7 +35,10 @@ const isCount = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 const STEP_CHECKS = {
-  say: (s) => isString(s.text),
+  say: (s) => isString(s.text) && (s.tokens === undefined || isCount(s.tokens, Number.MAX_SAFE_INTEGER)),
+  agent: (s) => [s.agentType, s.description, s.prompt, s.answer].every(isString) && typeof s.running === 'boolean'
+    && Array.isArray(s.tools) && s.tools.length > 0 && s.tools.every((t) => isString(t.name) && isObject(t.input) && isString(t.result)),
+  background: (s) => isString(s.command) && isString(s.description),
   tool: (s) => isString(s.name) && isObject(s.input) && ['auto', 'ask'].includes(s.permission) && isString(s.result),
   ask: (s) => Array.isArray(s.questions) && s.questions.length > 0 && s.questions.every((q) => isString(q.question) && Array.isArray(q.options) && q.options.length > 0),
   plan: (s) => isString(s.plan),

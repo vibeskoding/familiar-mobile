@@ -36,7 +36,13 @@ const MODES = Object.freeze([
   { mode: 'default', footer: '⏸ manual mode on' },
   { mode: 'acceptEdits', footer: '⏵⏵ accept edits on' },
   { mode: 'plan', footer: '⏸ plan mode on' },
+  { mode: 'bypassPermissions', footer: '⏵⏵ bypass permissions on' },
+  { mode: 'auto', footer: '⏵⏵ auto mode on' },
 ]);
+/** The modes of a session that was not given others: the first three of the cycle. */
+const USUAL_MODES = Object.freeze(MODES.slice(0, 3).map((m) => m.mode));
+/** The footers of `allowed`, in the order of the cycle. */
+const modesOf = (allowed = USUAL_MODES) => MODES.filter((m) => allowed.includes(m.mode));
 /** The choices of the Rewind dialog by number; `null` closes it. */
 const REWIND_CHOICES = Object.freeze([
   { label: 'Restore code and conversation', scope: 'both' },
@@ -116,9 +122,10 @@ function dialogRows(dialog, columns) {
   return [rule, ...body, rule];
 }
 
-/** The state of one attached terminal: `ui = {mode, prompts}` comes from the session, the draft from the input machine. */
+/** The state of one attached terminal: `ui = {mode, modes, prompts}` comes from the session, the draft from the input machine. */
 function createScreen({ ui }) {
-  let mode = Math.max(0, MODES.findIndex((m) => m.mode === ui.mode));
+  const modes = modesOf(ui.modes);
+  let mode = Math.max(0, modes.findIndex((m) => m.mode === ui.mode));
   let prompts = [...ui.prompts];
   let changes = [...(ui.changes ?? [])];
   let view = 'box';
@@ -180,8 +187,8 @@ function createScreen({ ui }) {
       if (bytes === ESC) return escape(draft, isWorking);
       escapes = 0;
       if (bytes !== CSI_SHIFT_TAB) return null;
-      mode = (mode + 1) % MODES.length;
-      return { mode: MODES[mode].mode };
+      mode = (mode + 1) % modes.length;
+      return { mode: modes[mode].mode };
     },
     /** The prompts of the session changed. */
     setPrompts(next) {
@@ -195,7 +202,7 @@ function createScreen({ ui }) {
     /** The whole screen as at most `rows` rows. */
     render({ columns, rows, conversation, dialog, draft, isWorking }) {
       const rule = RULE.repeat(columns);
-      const footer = INDENT + MODES[mode].footer + (isWorking ? ' · esc to interrupt' : '');
+      const footer = INDENT + modes[mode].footer + (isWorking ? ' · esc to interrupt' : '');
       const views = { box: () => [rule, ...boxRows(draft, columns, rows), rule, footer], list: () => listRows(columns, rows), confirm: () => confirmRows(columns) };
       const width = view === 'box' ? paneWidthOf(columns, changes) : 0;
       const side = columns - width;
@@ -210,4 +217,4 @@ function createScreen({ ui }) {
   };
 }
 
-module.exports = { createScreen, MODES, REWIND_CHOICES, wrap };
+module.exports = { createScreen, MODES, USUAL_MODES, modesOf, REWIND_CHOICES, wrap };

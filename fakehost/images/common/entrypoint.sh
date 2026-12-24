@@ -6,6 +6,9 @@
 #                                  missing keys are generated at start
 #   FAKEHOST_CLAUDE_PATH_MODE      login (default): `claude` is found only through the login shell and the known install folder
 #                                  ~/.local/bin, as on a real computer; plain: also on the PATH of a plain ssh command
+#   FAKEHOST_PASSWORD_AUTH         1: sshd also takes a password, which the caller sets with chpasswd (the set-up steps of
+#                                  the app install a key that way). Only for a container published on 127.0.0.1.
+#   FAKEHOST_DEMO                  1: a demo computer of the demo kit (fakehost/demo), which may be seeded and reset
 set -eu
 
 USER_NAME=famtest
@@ -50,4 +53,11 @@ case "${FAKEHOST_CLAUDE_PATH_MODE:-login}" in
   *) fail "FAKEHOST_CLAUDE_PATH_MODE must be login or plain" ;;
 esac
 
-exec /usr/sbin/sshd -D -e -f /etc/fakehost/sshd_config
+if [ "${FAKEHOST_DEMO:-}" = 1 ]; then
+  install -m 600 -o "$USER_NAME" -g "$USER_NAME" /dev/null "$HOME_DIR/.familiar-demo"
+fi
+
+set -- -D -e -f /etc/fakehost/sshd_config
+# The first value sshd reads wins, and the command line is read before the file.
+if [ "${FAKEHOST_PASSWORD_AUTH:-}" = 1 ]; then set -- -o PasswordAuthentication=yes "$@"; fi
+exec /usr/sbin/sshd "$@"
