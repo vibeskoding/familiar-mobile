@@ -25,20 +25,20 @@ public class CliSessionSource(private val transport: HostTransport) : SessionSou
     override suspend fun list(): Outcome<List<SessionRow>, SessionListError> =
         transport.run(LIST_SESSIONS_SCRIPT, LIST_TIMEOUT)
             .mapError { SessionListError.Transport(it) }
-            .flatMap(::rowsOf)
-
-    /** O(n) in the length of the output. */
-    private fun rowsOf(output: ScriptOutput): Outcome<List<SessionRow>, SessionListError> = when (output.exitCode) {
-        0 -> parseAgents(output.stdout).map { it.map(::sessionRowOf) }.mapError { SessionListError.UnexpectedOutput }
-        EXIT_COMMAND_NOT_FOUND -> Outcome.Failure(SessionListError.CommandNotFound)
-        else -> Outcome.Failure(SessionListError.CommandFailed(output.exitCode, excerptOf(output)))
-    }
-
-    private fun excerptOf(output: ScriptOutput): String =
-        cleanName(output.stderr.ifBlank { output.stdout }.take(MAX_ERROR_CHARS))
+            .flatMap(::listedRows)
 
     public companion object {
         /** Makes a source for each connection. */
         public val factory: SessionSourceFactory = SessionSourceFactory { CliSessionSource(it) }
     }
 }
+
+/** The rows in the [output] of the list command, or why there are none. O(n) in the length of the output. */
+internal fun listedRows(output: ScriptOutput): Outcome<List<SessionRow>, SessionListError> = when (output.exitCode) {
+    0 -> parseAgents(output.stdout).map { it.map(::sessionRowOf) }.mapError { SessionListError.UnexpectedOutput }
+    EXIT_COMMAND_NOT_FOUND -> Outcome.Failure(SessionListError.CommandNotFound)
+    else -> Outcome.Failure(SessionListError.CommandFailed(output.exitCode, excerptOf(output)))
+}
+
+private fun excerptOf(output: ScriptOutput): String =
+    cleanName(output.stderr.ifBlank { output.stdout }.take(MAX_ERROR_CHARS))

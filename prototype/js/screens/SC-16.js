@@ -351,7 +351,7 @@
         const session = findSession(sessionId);
         const card = findCard(session, ctx.params.cardId);
         if (card) {
-          Fam.store.patchById('cards', card.id, { status: 'answeredHere', answeredVia: 'terminal', answer: result.label, answeredAt: Fam.clock.now() });
+          Fam.store.patchById('cards', card.id, { status: 'answeredHere', answeredVia: 'terminal', answer: result.label, accepted: result.accepted, answeredAt: Fam.clock.now() });
         }
         Fam.bus.emit('chat:terminal:dialog-answered', {
           sessionId, kind: result.kind, choice: result.accepted ? 'yes' : 'no', label: result.label, index: result.index,

@@ -8,9 +8,9 @@ internal const val EXIT_COMMAND_NOT_FOUND: Int = 127
  * `PATH` of a plain ssh command, then the one of the user's login shell, then the usual install folders. A relative
  * entry of `PATH` is ignored. The login shell only starts `/bin/sh`, so its own syntax does not matter, and the answer
  * is the last line, so whatever its start files print does not either. The folder of the command joins `PATH` because
- * an npm install finds `node` beside it.
+ * an npm install finds `node` beside it. When nothing is found, `usable` fails for `cli`.
  */
-private val FIND_COMMAND = """
+internal val LOCATE_COMMAND: String = """
     usable() { case "$1" in /*) [ -f "$1" ] && [ -x "$1" ] ;; *) return 1 ;; esac; }
     cli=$(command -v claude 2>/dev/null)
     if ! usable "${'$'}cli"; then
@@ -26,9 +26,11 @@ private val FIND_COMMAND = """
         if usable "${'$'}cli"; then break; fi
       done
     fi
-    usable "${'$'}cli" || exit $EXIT_COMMAND_NOT_FOUND
-    PATH=${'$'}{cli%/*}:${'$'}PATH; export PATH
+    if usable "${'$'}cli"; then PATH=${'$'}{cli%/*}:${'$'}PATH; export PATH; fi
 """.trimIndent()
+
+/** [LOCATE_COMMAND] for a script that can do nothing without the command: it ends with [EXIT_COMMAND_NOT_FOUND]. */
+internal val FIND_COMMAND: String = LOCATE_COMMAND + "\n" + $$"""usable "$cli" || exit $$EXIT_COMMAND_NOT_FOUND"""
 
 /**
  * Prints the session list. It is the documented read-only command of the CLI, run by the user's own binary; no file of

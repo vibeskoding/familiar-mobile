@@ -1,0 +1,48 @@
+package com.vibeskoding.familiar.adapter.cli
+
+import com.vibeskoding.familiar.core.transcript.ToolField
+import com.vibeskoding.familiar.core.transcript.ToolResult
+import com.vibeskoding.familiar.core.transcript.ToolStep
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+private const val TOOL_RESULT = "tool_result"
+
+/**
+ * Every tool call of the assistant record [line], in order. A person decides and judges by the input, so each field is
+ * kept: a text as it is, any other value as its JSON, and an input that is no object as one field without a name.
+ */
+internal fun toolSteps(line: JsonObject): List<ToolStep> = (line.messageContent() as? JsonArray).orEmpty()
+    .filterIsInstance<JsonObject>()
+    .filter { it["type"].string() in TOOL_BLOCKS }
+    .map { ToolStep(it["id"].string().orEmpty(), it["name"].string().orEmpty(), inputOf(it["input"])) }
+
+private fun inputOf(input: JsonElement?): List<ToolField> = when (input) {
+    null, JsonNull -> emptyList()
+    is JsonObject -> input.map { (name, value) -> ToolField(name, value.asWritten()) }
+    is JsonArray, is JsonPrimitive -> listOf(ToolField("", input.asWritten()))
+}
+
+private fun JsonElement.asWritten(): String = string() ?: toString()
+
+/** The tool results of the user record [line] by the id of their call; a result without an id belongs to no call. */
+internal fun toolResults(line: JsonObject): Map<String, ToolResult> = (line.messageContent() as? JsonArray).orEmpty()
+    .filterIsInstance<JsonObject>()
+    .filter { it.isBlock(TOOL_RESULT) }
+    .mapNotNull { block -> block["tool_use_id"].string()?.let { it to resultOf(block) } }
+    .toMap()
+
+/** The text of a result. A block that is neither text nor picture is kept as its JSON: nothing is dropped unseen. */
+private fun resultOf(block: JsonObject): ToolResult {
+    val content = block["content"]
+    val parts = (content as? JsonArray).orEmpty()
+    val text = when (content) {
+        null, JsonNull -> ""
+        is JsonArray -> parts.filterNot { it.isBlock("image") }.joinToString("\n") { it.blockText() ?: it.toString() }
+        is JsonObject, is JsonPrimitive -> content.asWritten()
+    }
+    return ToolResult(text, parts.count { it.isBlock("image") }, block["is_error"].isTrue())
+}

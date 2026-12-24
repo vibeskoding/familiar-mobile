@@ -2,7 +2,7 @@
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
 - Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (217 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **705 checks**, **1336 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Size: **730 checks**, **1378 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -43,8 +43,9 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 13. Advance the simulated clock 700 ms
 14. Advance the simulated clock 500 ms
 15. Assert: exactly the keys 1 were sent to s10
-16. Expect visible: "Answered here"
-17. Assert: the session is no longer waiting
+16. Tap "button:Approvals"
+17. Expect visible: "Answered here"
+18. Assert: the session is no longer waiting
 
 ### AP-2 DEC-174: the option is chosen by its label: a new MCP server offers "use this server" and "continue without", never "all future servers"; the server name is verbatim (TP)
 
@@ -161,16 +162,18 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 8. Advance the simulated clock 700 ms
 9. Advance the simulated clock 500 ms
 10. Assert: no key was sent: the session no longer waits
-11. Expect visible: "Answered on Studio desktop"
-12. Panel > Interaction scripts > run IS-22
-13. Tap "Use this MCP server"
-14. Expect visible: "/Confirm it.s you/"
-15. Tap "Fingerprint sensor"
-16. Advance the simulated clock 700 ms
-17. Do: the screen is gone at the last read
-18. Advance the simulated clock 500 ms
-19. Assert: no key was sent: nothing to answer at the last read
-20. Expect visible: "No longer waiting. Nothing was sent."
+11. Tap "button:Approvals"
+12. Expect visible: "Answered on Studio desktop"
+13. Press key Escape
+14. Panel > Interaction scripts > run IS-22
+15. Tap "Use this MCP server"
+16. Expect visible: "/Confirm it.s you/"
+17. Tap "Fingerprint sensor"
+18. Advance the simulated clock 700 ms
+19. Do: the screen is gone at the last read
+20. Advance the simulated clock 500 ms
+21. Assert: no key was sent: nothing to answer at the last read
+22. Expect visible: "No longer waiting. Nothing was sent."
 
 ### AP-9 DEC-174 negative: a wrong finger, a locked sensor and a cancel each send nothing and leave the card to answer (TN)
 
@@ -184,15 +187,17 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 7. Expect visible: "Not confirmed. Nothing was sent."
 8. Assert: no key was sent: wrong finger
 9. Do: the sensor is locked out
-10. Tap "Use this MCP server"
-11. Advance the simulated clock 500 ms
-12. Assert: no key was sent: lockout
-13. Do: back to the prompt
-14. Tap "Use this MCP server"
-15. Tap "Cancel"
-16. Advance the simulated clock 500 ms
-17. Assert: no key was sent: cancelled
-18. Assert: the card buttons are exactly: Continue without using this MCP server|Use this MCP server|Open Terminal
+10. Assert: 0.6 s of real time pass
+11. Tap "Use this MCP server"
+12. Advance the simulated clock 500 ms
+13. Assert: no key was sent: lockout
+14. Do: back to the prompt
+15. Assert: 0.6 s of real time pass
+16. Tap "Use this MCP server"
+17. Tap "Cancel"
+18. Advance the simulated clock 500 ms
+19. Assert: no key was sent: cancelled
+20. Assert: the card buttons are exactly: Continue without using this MCP server|Use this MCP server|Open Terminal
 
 ### AP-10 DEC-174 negative: without a biometric at all the gate fails closed and nothing is sent (TN)
 
@@ -294,8 +299,9 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 4. Expect visible: "A dialog is open on the computer"
 5. Assert: no Working line
 6. Do: the dialog is answered on the computer
-7. Expect visible: "Answered on Studio desktop"
-8. Assert: no key was sent: the phone sent nothing
+7. Tap "button:Approvals"
+8. Expect visible: "Answered on Studio desktop"
+9. Assert: no key was sent: the phone sent nothing
 
 ### AP-15 US-206: a session whose computer has no hook package says why cards are missing and offers "Set up cards" (TP); with the hook, a waiting permission adds no card of its own and no note shows (TN)
 
@@ -655,16 +661,17 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 13. Assert: no key was sent: a PIN is not a fingerprint
 14. Expect visible: "Not confirmed. Nothing was sent."
 15. Do: the fingerprint again
-16. Tap "Use this MCP server"
-17. Expect visible: "/Confirm it.s you/"
-18. Tap "Fingerprint sensor"
-19. Advance the simulated clock 700 ms
-20. Advance the simulated clock 500 ms
-21. Assert: exactly the keys 2 were sent to s06
-22. Assert: a permission card of the hook still takes the device credential
-23. Tap "Allow once"
-24. Expect visible: "/Confirm it.s you/"
-25. Assert: a control named "Use PIN" is visible
+16. Assert: 0.6 s of real time pass
+17. Tap "Use this MCP server"
+18. Expect visible: "/Confirm it.s you/"
+19. Tap "Fingerprint sensor"
+20. Advance the simulated clock 700 ms
+21. Advance the simulated clock 500 ms
+22. Assert: exactly the keys 2 were sent to s06
+23. Assert: a permission card of the hook still takes the device credential
+24. Tap "Allow once"
+25. Expect visible: "/Confirm it.s you/"
+26. Assert: a control named "Use PIN" is visible
 
 ### OF1-1 Owner feedback 2026-12-22 #1: the bookmark toggle under a response saves {sessionId, entryId, savedAt} and nothing else (no message text, DEC-109); toggling again removes it
 
@@ -1598,7 +1605,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Expect visible: "Haiku 5.5"
 7. Assert: a control named "Effort" is visible
 8. Do: drag the Effort slider to its first and last step and read each value
-9. Assert: the slider reads Low at the first step and Extra high at the last
+9. Assert: the slider reads Low at the first step and Extra high at the last, each being applied
 10. Tap "Sonnet 5.5"
 11. Do: reopen the overflow when the picker closed it
 12. Assert: the model chip now names Sonnet 5.5
@@ -1626,8 +1633,9 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 5. Tap "Fingerprint sensor"
 6. Advance the simulated clock 700 ms
 7. Advance the simulated clock 500 ms
-8. Expect visible: "Allowed by you"
-9. Assert: Add rate limiter state is working
+8. Tap "button:Approvals"
+9. Expect visible: "Allowed by you"
+10. Assert: Add rate limiter state is working
 
 ### C-035-2 Biometric Cancel leaves the card pending and sends nothing
 
@@ -1665,8 +1673,9 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Type "Do not touch production" into field "field:Tell it why"
 7. Tap "Deny"
 8. Advance the simulated clock 800 ms
-9. Expect visible: "Denied by you"
-10. Expect visible: "Reason: Do not touch production"
+9. Tap "button:Approvals"
+10. Expect visible: "Denied by you"
+11. Expect visible: "Reason: Do not touch production"
 
 ### C-035-5 No keyboard shortcut approves: Enter on the page never answers
 
@@ -1689,7 +1698,8 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Tap "Fingerprint sensor"
 7. Advance the simulated clock 700 ms
 8. Advance the simulated clock 500 ms
-9. Expect visible: "Answered here"
+9. Tap "button:Approvals"
+10. Expect visible: "Answered here"
 
 ### C-036-2 Question card: Other with text
 
@@ -1703,7 +1713,8 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 7. Tap "Fingerprint sensor"
 8. Advance the simulated clock 700 ms
 9. Advance the simulated clock 500 ms
-10. Expect visible: "Answered here"
+10. Tap "button:Approvals"
+11. Expect visible: "Answered here"
 
 ### C-037-1 Plan review: summary card, Open plan link, a general note sent as feedback after the fingerprint (US-037.3)
 
@@ -1739,10 +1750,13 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 - Stories: US-038 | Screens: SC-24 | Owner: b08-cards | Presets: phone
 1. Open route #/session/{Refactor parser}/chat (deep link, same as a notification or shortcut)
-2. Scroll the transcript or list until visible: "Timed out. Answer it in the Terminal."
-3. Assert: a control named "Open Terminal" is visible
-4. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
-5. Scroll the transcript or list until visible: "Answered on Studio desktop"
+2. Tap "button:Approvals"
+3. Expect visible: "Timed out. Answer it in the Terminal."
+4. Assert: a control named "Open Terminal" is visible
+5. Press key Escape
+6. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+7. Tap "button:Approvals"
+8. Expect visible: "Answered on Studio desktop"
 
 ### C-038-2 Card lifecycle: failed to send shows Not sent and Retry
 
@@ -3381,21 +3395,25 @@ line two" into field "field:Message"
 12. Expect visible: "Not checked yet"
 13. Expect NOT visible: "Set up approvals"
 
-### PA-03 H-13, DEC-157: in a mode that asks for nothing (Bypass) a muted line reads "No approvals needed in this mode" while nothing waits (TP); a card of the session hides it (TP)
+### PA-03 H-13, DEC-194: in a mode that asks for nothing (Bypass) the Approvals popup reads "No approvals needed in this mode" (TP); it never stands above the message box, with or without a card (TN)
 
-- Stories: US-187 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+- Stories: US-187 | Screens: SC-15, SC-108 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
-2. Expect visible: "No approvals needed in this mode"
-3. Do: a pending approval card of this session appears
-4. Expect NOT visible: "No approvals needed in this mode"
-
-### PA-04 H-13, DEC-157: a mode that asks (Ask before edits) shows no such line; switching the session to Auto shows it (TN, TP)
-
-- Stories: US-187 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
-1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Expect NOT visible: "No approvals needed in this mode"
-3. Do: the session is set to Auto
+3. Tap "button:Approvals"
 4. Expect visible: "No approvals needed in this mode"
+5. Press key Escape
+6. Do: a pending approval card of this session appears
+7. Expect NOT visible: "No approvals needed in this mode"
+
+### PA-04 H-13, DEC-194: a mode that asks (Ask before edits) has no such line and no Approvals button; switching the session to Auto gives both (TN, TP)
+
+- Stories: US-187 | Screens: SC-15, SC-108 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: no Approvals button
+3. Do: the session is set to Auto
+4. Tap "button:Approvals"
+5. Expect visible: "No approvals needed in this mode"
 
 ### PA-05 H-12: the interrupt marker of a stopped turn is one muted row "You stopped this turn." with no action (TP: after Stop and in the seeded Rename env vars session)
 
@@ -4019,12 +4037,14 @@ line two" into field "field:Message"
 10. Do: install the fit probe
 11. Assert: Keep planning / Approve and Open plan fit
 12. Open route #/session/{Refactor parser}/chat (deep link, same as a notification or shortcut)
-13. Do: install the fit probe
-14. Assert: Open Terminal / Show details fit
-15. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
-16. Do: install the fit probe
-17. Panel > Interaction scripts > run IS-18
-18. Assert: the setup card buttons fit
+13. Tap "button:Approvals"
+14. Do: install the fit probe
+15. Assert: Open Terminal / Show details fit
+16. Press key Escape
+17. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+18. Do: install the fit probe
+19. Panel > Interaction scripts > run IS-18
+20. Assert: the setup card buttons fit
 
 ### PB-20 Buttons fit their text (DEC-163) negative: the probe can fail: stretching the same buttons to the row makes it list them, and the pair still wraps instead of shrinking below a label (TN)
 
@@ -4597,6 +4617,607 @@ line two" into field "field:Message"
 3. Assert: two items, and the response row is on the last one that is drawn
 4. Do: a reply being written, and a message that is only a picture
 5. Assert: both are drawn
+
+### PD-01 US-038: an answered request leaves the chat for the Approvals popup, newest first, and its call stays in the chat as a row (TP); nothing but a card to answer stands above the message box (TN)
+
+- Stories: US-038 | Screens: SC-15, SC-108 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Assert: no Approvals button
+3. Do: a second request of the session arrives
+4. Scroll the transcript or list until visible: "Allow once"
+5. Do: the first request is answered on the computer
+6. Advance the simulated clock 100 ms
+7. Assert: the chat holds the open card only, and the call of the other one as a row
+8. Assert: the outcome is said once to a screen reader
+9. Assert: the button counts one new request
+10. Advance the simulated clock 1000 ms
+11. Do: the second request times out later
+12. Advance the simulated clock 100 ms
+13. Tap "button:Approvals"
+14. Expect visible: "Answered on Studio desktop"
+15. Expect visible: "Timed out. Answer it in the Terminal."
+16. Assert: the newest is on top, each on its own row, and nothing runs past the popup
+17. Press key Escape
+18. Assert: after a look nothing is new
+
+### PD-02 US-038: the sentence of a mode that asks for nothing is in the popup, not above the message box (TP); a mode that asks has neither the sentence nor the button (TN)
+
+- Stories: US-038, US-187 | Screens: SC-15, SC-108 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
+2. Expect NOT visible: "No approvals needed in this mode"
+3. Tap "button:Approvals"
+4. Expect visible: "No approvals needed in this mode"
+5. Expect visible: "No answered requests yet"
+6. Press key Escape
+7. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+8. Assert: no Approvals button
+
+### PD-03 US-038: a request seen in the popup opens to what was asked, with every hidden character shown; one answered before stays there after the chat is reopened
+
+- Stories: US-038, US-034 | Screens: SC-108 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: a request with a hidden character is answered on the computer
+3. Advance the simulated clock 100 ms
+4. Tap "button:Approvals"
+5. Tap "Show details"
+6. Assert: the whole command, the override written out
+7. Press key Escape
+8. Assert: Escape closes the popup, the focus stayed in it
+9. Open route #/inbox (deep link, same as a notification or shortcut)
+10. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+11. Tap "button:Approvals"
+12. Expect visible: "Answered on Studio desktop"
+
+### PD-04 US-035: after an answer the focus is in the message box, not on the next card (TP), and the phone keyboard stays closed until the box is tapped
+
+- Stories: US-035 | Screens: SC-15, SC-24 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: a second request of the session arrives
+3. Scroll the transcript or list until visible: "Allow once"
+4. Do: Allow once of the first card
+5. Expect visible: "/Confirm it.s you/"
+6. Tap "Fingerprint sensor"
+7. Advance the simulated clock 700 ms
+8. Advance the simulated clock 500 ms
+9. Advance the simulated clock 100 ms
+10. Assert: the message box has the focus
+11. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending"}
+12. Assert: on touch the box asks for no keyboard yet; a tap on it does
+
+### PD-05 US-035: a held key and the second tap of a double tap answer nothing, neither the same card nor the next one (TP); two taps with a look at the card in between each work (TN); a held Enter in the message box sends nothing (TP)
+
+- Stories: US-035 | Screens: SC-15, SC-24 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: a second request of the session arrives
+3. Scroll the transcript or list until visible: "Allow once"
+4. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+5. Do: repeated Enter, Space and 1 on both cards, and double clicks
+6. Advance the simulated clock 800 ms
+7. Assert: every repeated key was dropped, a first press was not
+8. Assert: no request was answered by the double taps
+9. Tap "Deny"
+10. Advance the simulated clock 800 ms
+11. Tap "Deny"
+12. Advance the simulated clock 800 ms
+13. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"answeredHere"}
+14. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+15. Type "typed before the answer" into field "field:Message"
+16. Do: a held Enter in the message box
+17. Assert: the draft stays
+18. Press key Control+Enter
+19. Assert: one press sends it
+
+### PD-14 US-035: presses in one place after Deny answer no other card, with the mouse and by touch, at 350, 410, 450, 490 and 600 ms and five in a row 350 ms apart, while the answered card shrinks and the next one moves under the finger (TP); a press on another card 1,000 ms later answers it (TN)
+
+- Stories: US-035 | Screens: SC-15, SC-24 | Owner: b09-chat-screen | Presets: fold-tabletop, fold-book, tablet-portrait, phone-land
+1. Do: start again, on a clock that runs
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+4. Do: a second request
+5. Do: a third
+6. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+7. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 350 ms (mouse)
+8. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+9. Do: start again, on a clock that runs
+10. Open route #/inbox (deep link, same as a notification or shortcut)
+11. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+12. Do: a second request
+13. Do: a third
+14. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+15. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 410 ms (mouse)
+16. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+17. Do: start again, on a clock that runs
+18. Open route #/inbox (deep link, same as a notification or shortcut)
+19. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+20. Do: a second request
+21. Do: a third
+22. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+23. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 450 ms (mouse)
+24. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+25. Do: start again, on a clock that runs
+26. Open route #/inbox (deep link, same as a notification or shortcut)
+27. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+28. Do: a second request
+29. Do: a third
+30. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+31. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 490 ms (mouse)
+32. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+33. Do: start again, on a clock that runs
+34. Open route #/inbox (deep link, same as a notification or shortcut)
+35. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+36. Do: a second request
+37. Do: a third
+38. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+39. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 600 ms (mouse)
+40. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+41. Do: start again, on a clock that runs
+42. Open route #/inbox (deep link, same as a notification or shortcut)
+43. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+44. Do: a second request
+45. Do: a third
+46. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+47. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 350, 700, 1050, 1400 ms (mouse)
+48. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+49. Do: start again, on a clock that runs
+50. Open route #/inbox (deep link, same as a notification or shortcut)
+51. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+52. Do: a second request
+53. Do: a third
+54. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+55. With the real mouse, touch or keyboard, at real speed: Deny of the first card, and 1,000 ms later Deny of the next (mouse)
+56. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"answeredHere","k-pd-3":"pending"}
+57. Do: start again, on a clock that runs
+58. Open route #/inbox (deep link, same as a notification or shortcut)
+59. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+60. Do: a second request
+61. Do: a third
+62. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+63. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 350 ms (touch)
+64. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+65. Do: start again, on a clock that runs
+66. Open route #/inbox (deep link, same as a notification or shortcut)
+67. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+68. Do: a second request
+69. Do: a third
+70. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+71. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 410 ms (touch)
+72. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+73. Do: start again, on a clock that runs
+74. Open route #/inbox (deep link, same as a notification or shortcut)
+75. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+76. Do: a second request
+77. Do: a third
+78. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+79. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 450 ms (touch)
+80. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+81. Do: start again, on a clock that runs
+82. Open route #/inbox (deep link, same as a notification or shortcut)
+83. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+84. Do: a second request
+85. Do: a third
+86. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+87. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 490 ms (touch)
+88. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+89. Do: start again, on a clock that runs
+90. Open route #/inbox (deep link, same as a notification or shortcut)
+91. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+92. Do: a second request
+93. Do: a third
+94. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+95. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 600 ms (touch)
+96. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+97. Do: start again, on a clock that runs
+98. Open route #/inbox (deep link, same as a notification or shortcut)
+99. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+100. Do: a second request
+101. Do: a third
+102. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+103. With the real mouse, touch or keyboard, at real speed: Deny of the first card pressed at 0, 350, 700, 1050, 1400 ms (touch)
+104. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+105. Do: start again, on a clock that runs
+106. Open route #/inbox (deep link, same as a notification or shortcut)
+107. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+108. Do: a second request
+109. Do: a third
+110. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+111. With the real mouse, touch or keyboard, at real speed: Deny of the first card, and 1,000 ms later Deny of the next (touch)
+112. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"answeredHere","k-pd-3":"pending"}
+
+### PD-15 US-035: a press 60 ms after a request arrived answers nothing, whatever stands under the finger (TP), and the same press half a second later does (TN); an option pressed right after its question arrived is not chosen (TP); an option and then Submit 350 ms later ask for the fingerprint (TN)
+
+- Stories: US-035, US-036 | Screens: SC-15, SC-26 | Owner: b09-chat-screen | Presets: phone, fold-tabletop
+1. Do: start again, on a clock that runs
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+4. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+5. With the real mouse, touch or keyboard, at real speed: a second request arrives 60 ms before the press on Deny (mouse)
+6. Assert: the requests of the session are {"k-perm-1":"pending","k-pd-2":"pending"}
+7. With the real mouse, touch or keyboard, at real speed: the press again
+8. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending"}
+9. Open route #/session/{Migrate invoices table}/chat (deep link, same as a notification or shortcut)
+10. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+11. With the real mouse, touch or keyboard, at real speed: the question arrives 60 ms before the press on an option (mouse)
+12. Assert: no option is chosen
+13. With the real mouse, touch or keyboard, at real speed: after a look: the option, and 350 ms later Submit
+14. Expect visible: "/Confirm it.s you/"
+15. Tap "Cancel"
+16. Do: start again, on a clock that runs
+17. Open route #/inbox (deep link, same as a notification or shortcut)
+18. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+19. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+20. With the real mouse, touch or keyboard, at real speed: a second request arrives 60 ms before the press on Deny (touch)
+21. Assert: the requests of the session are {"k-perm-1":"pending","k-pd-2":"pending"}
+22. With the real mouse, touch or keyboard, at real speed: the press again
+23. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending"}
+24. Open route #/session/{Migrate invoices table}/chat (deep link, same as a notification or shortcut)
+25. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+26. With the real mouse, touch or keyboard, at real speed: the question arrives 60 ms before the press on an option (touch)
+27. Assert: no option is chosen
+28. With the real mouse, touch or keyboard, at real speed: after a look: the option, and 350 ms later Submit
+29. Expect visible: "/Confirm it.s you/"
+30. Tap "Cancel"
+
+### PD-22 US-035: a slow double tap on a waiting row of the inbox opens its chat and does not answer the card that opens under the finger (TP); a press 1,000 ms later does (TN)
+
+- Stories: US-035, US-135 | Screens: SC-15, SC-24 | Owner: b09-chat-screen | Presets: phone, phone-land
+1. Do: start again, on a clock that runs, with a request in every session
+2. Open route #/session/s13/card/u-s13 (deep link, same as a notification or shortcut)
+3. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+4. With the real mouse, touch or keyboard, at real speed: a row under the place of Deny, tapped twice 420 ms apart (mouse)
+5. Assert: Deny of the request that opened stands under the finger, and it waits still
+6. With the real mouse, touch or keyboard, at real speed: the press again, 1,000 ms later
+7. Assert: it is answered
+8. Do: start again, on a clock that runs, with a request in every session
+9. Open route #/session/s13/card/u-s13 (deep link, same as a notification or shortcut)
+10. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+11. With the real mouse, touch or keyboard, at real speed: a row under the place of Deny, tapped twice 420 ms apart (touch)
+12. Assert: Deny of the request that opened stands under the finger, and it waits still
+13. With the real mouse, touch or keyboard, at real speed: the press again, 1,000 ms later
+14. Assert: it is answered
+
+### PD-25 US-035: a dropped press on an answer says so in one line, seen and heard, that covers no answer, stays one line for steady tapping and goes after 4 s (TP); a press that counts says nothing (TN)
+
+- Stories: US-035 | Screens: SC-15, SC-24 | Owner: b09-chat-screen | Presets: phone, split, fold-book, fold-tabletop
+1. Do: start again, on a clock that runs
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+4. Do: a second request
+5. Do: a third
+6. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+7. With the real mouse, touch or keyboard, at real speed: a request arrives 60 ms before three presses on Deny (mouse)
+8. Assert: the requests of the session are {"k-perm-1":"pending","k-pd-2":"pending","k-pd-3":"pending"}
+9. Assert: the dropped press is said once, seen and heard
+10. Assert: it covers no answer
+11. Advance the simulated clock 4000 ms
+12. Assert: the line is gone
+13. Do: start again, on a clock that runs
+14. Open route #/inbox (deep link, same as a notification or shortcut)
+15. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+16. Do: a second request
+17. Do: a third
+18. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+19. With the real mouse, touch or keyboard, at real speed: one press on Deny after a look
+20. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+21. Assert: nothing is said
+22. Do: start again, on a clock that runs
+23. Open route #/inbox (deep link, same as a notification or shortcut)
+24. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+25. Do: a second request
+26. Do: a third
+27. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+28. With the real mouse, touch or keyboard, at real speed: a request arrives 60 ms before three presses on Deny (touch)
+29. Assert: the requests of the session are {"k-perm-1":"pending","k-pd-2":"pending","k-pd-3":"pending"}
+30. Assert: the dropped press is said once, seen and heard
+31. Assert: it covers no answer
+32. Advance the simulated clock 4000 ms
+33. Assert: the line is gone
+34. Do: start again, on a clock that runs
+35. Open route #/inbox (deep link, same as a notification or shortcut)
+36. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+37. Do: a second request
+38. Do: a third
+39. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+40. With the real mouse, touch or keyboard, at real speed: one press on Deny after a look
+41. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+42. Assert: nothing is said
+
+### PD-16 US-035: Enter held on Deny types nothing into the message box, and a second Enter right after it neither sends nor queues the draft there (TP); a key pressed in the box repeats, and Enter works again after half a second (TN)
+
+- Stories: US-035 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, desktop
+1. Do: start again, on a clock that runs
+2. Open route #/inbox (deep link, same as a notification or shortcut)
+3. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+4. Do: a second request
+5. Do: a third
+6. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+7. Do: the focus on Deny of the first card
+8. With the real mouse, touch or keyboard, at real speed: Enter held for half a second
+9. Assert: the message box has the focus
+10. Assert: the box is empty
+11. Assert: the requests of the session are {"k-perm-1":"answeredHere","k-pd-2":"pending","k-pd-3":"pending"}
+12. With the real mouse, touch or keyboard, at real speed: a key pressed in the box and held
+13. Assert: it repeats
+14. Do: a hardware keyboard; the focus on Deny of the second card
+15. With the real mouse, touch or keyboard, at real speed: Enter twice, 120 ms apart
+16. Assert: the draft is still there, nothing is queued or sent
+17. With the real mouse, touch or keyboard, at real speed: the cards stand still for half a second
+18. Press key Control+Enter
+19. Assert: one Enter later the draft goes
+
+### PD-17 US-038: a refused request reads "Denied a command", never "Ran a command", and its row says Denied (TP); one answered on the computer or in the terminal claims no outcome (TP); an allowed one reads "Ran a command" (TN)
+
+- Stories: US-038, US-022 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Tap "Deny"
+3. Advance the simulated clock 500 ms
+4. Expect visible: "Denied a command"
+5. Expect NOT visible: "Ran a command"
+6. Tap "/Denied a command/"
+7. Assert: the row says Denied, in words and to a screen reader, and shows the command
+8. Do: the request again, then answerOnComputer
+9. Advance the simulated clock 100 ms
+10. Expect visible: "Asked to run a command"
+11. Expect NOT visible: "Denied a command"
+12. Expect NOT visible: "Ran a command"
+13. Assert: the row says "No result" and is no success
+14. Do: the request again, then expire
+15. Advance the simulated clock 100 ms
+16. Expect visible: "Asked to run a command"
+17. Expect NOT visible: "Denied a command"
+18. Expect NOT visible: "Ran a command"
+19. Assert: the row says "Timed out" and is no success
+20. Do: the request again, then supersede
+21. Advance the simulated clock 100 ms
+22. Expect visible: "Asked to run a command"
+23. Expect NOT visible: "Denied a command"
+24. Expect NOT visible: "Ran a command"
+25. Assert: the row says "Not needed" and is no success
+26. Do: the request again, answered No in the terminal
+27. Advance the simulated clock 100 ms
+28. Expect visible: "Asked to run a command"
+29. Expect NOT visible: "Ran a command"
+30. Do: the request again, and the terminal says that the answer refused it
+31. Advance the simulated clock 100 ms
+32. Expect visible: "Denied a command"
+33. Do: the request again
+34. Tap "Allow once"
+35. Expect visible: "/Confirm it.s you/"
+36. Tap "Fingerprint sensor"
+37. Advance the simulated clock 700 ms
+38. Advance the simulated clock 500 ms
+39. Expect visible: "Ran a command"
+40. Expect NOT visible: "Asked to run"
+41. Expect NOT visible: "Denied a command"
+
+### PD-06 US-033: a chosen effort level stays and reads "applying" until the CLI took it; during a turn the chat says that the running turn keeps the old level (TP); a session that waits on a card queues it and applies it after the answer (TP)
+
+- Stories: US-033 | Screens: SC-23, SC-15, SC-22 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: choose High
+3. Do: move the slider to High
+4. Assert: the picker and the composer say that it is being applied
+5. Do: an unrelated update of the session arrives
+6. Assert: the choice stays
+7. Advance the simulated clock 1000 ms
+8. Assert: confirmed
+9. Press key Escape
+10. Expect visible: "Effort set to High. It applies from your next message; the running turn keeps the old level."
+11. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+12. Do: choose Low while a card waits
+13. Advance the simulated clock 3000 ms
+14. Assert: it is queued, not lost and not applied
+15. Do: the card is answered on the computer
+16. Advance the simulated clock 1000 ms
+17. Assert: then it is applied
+
+### PD-18 US-033: with no process a chosen effort level is queued, never applying (TP), and is applied once a message has started the session; a running session applies it at once (TN)
+
+- Stories: US-033, US-051 | Screens: SC-15, SC-23 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+2. Do: choose Low
+3. Assert: queued
+4. Advance the simulated clock 3000 ms
+5. Assert: still queued, and nothing says it was set
+6. Type "go on" into field "field:Message"
+7. Tap "Send"
+8. Advance the simulated clock 500 ms
+9. Advance the simulated clock 900 ms
+10. Assert: applied after the start
+11. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+12. Do: choose Low in a session that runs
+13. Assert: applying
+
+### PD-07 US-023: the token count of the working line moves twice a second while the turn thinks (TP), and holds its last figure while the reply is written (TN); it goes with the turn
+
+- Stories: US-023 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Type "what is in the readme" into field "field:Message"
+3. Tap "Send"
+4. Advance the simulated clock 500 ms
+5. Do: read the count at every half second
+6. Advance the simulated clock 500 ms
+7. Do: read
+8. Advance the simulated clock 500 ms
+9. Do: read
+10. Assert: the figure is in view on the phone
+11. Assert: each is higher than the one before
+12. Do: the reply is being written
+13. Advance the simulated clock 500 ms
+14. Do: read
+15. Advance the simulated clock 500 ms
+16. Assert: the figure holds
+17. Advance the simulated clock 9000 ms
+18. Assert: the line is gone after the turn
+19. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+20. Do: run through the verbs of a turn with agents
+21. Assert: the count is in view beside every verb
+
+### PD-08 US-145: the context share follows the records of the running turn within half a second, in the ring and in the open popover (TP); with no record it stays (TN)
+
+- Stories: US-145 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: note the share
+3. Advance the simulated clock 3000 ms
+4. Assert: nothing moved without a record
+5. Do: a message is sent
+6. Advance the simulated clock 400 ms
+7. Advance the simulated clock 1500 ms
+8. Advance the simulated clock 500 ms
+9. Assert: the call is in the transcript, and both figures went up
+
+### PD-09 US-051: a stopped session with a background job is continued with no flag, under its own id and with no new session (TP); a saved session without a job gets its name (TN)
+
+- Stories: US-051 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Do: count the sessions
+2. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+3. Type "go on" into field "field:Message"
+4. Tap "Send"
+5. Advance the simulated clock 500 ms
+6. Expect visible: "Attached from this phone"
+7. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
+8. Type "--name=x "and more"" into field "field:Message"
+9. Tap "Send"
+10. Advance the simulated clock 500 ms
+11. Assert: the two commands
+
+### PD-10 US-051: when the CLI makes a copy all the same, the empty copy is removed, the message stays as "Not sent" with the reason, and Retry starts nothing more
+
+- Stories: US-051 | Screens: SC-15, IS-30 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-30
+3. Advance the simulated clock 500 ms
+4. Type "go on" into field "field:Message"
+5. Tap "Send"
+6. Advance the simulated clock 1000 ms
+7. Expect visible: "Not sent"
+8. Expect visible: "started an empty copy instead of continuing this chat, so Familiar removed the copy and sent nothing"
+9. Do: the CLI would continue now
+10. Tap "Retry"
+11. Advance the simulated clock 1000 ms
+12. Expect visible: "Not sent"
+13. Assert: no command ran and the session did not start
+
+### PD-19 US-051: two quick messages to a stopped session start it once, and the second goes to the process that runs then, in order (TP); when the first is cancelled the second starts it
+
+- Stories: US-051, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+2. Do: write down every launch
+3. Type "one" into field "field:Message"
+4. Tap "Send"
+5. Advance the simulated clock 100 ms
+6. Type "two" into field "field:Message"
+7. Tap "Send"
+8. Advance the simulated clock 100 ms
+9. Assert: 1 launch(es) so far
+10. Advance the simulated clock 900 ms
+11. Assert: both are sent, in order, with one reply under way
+12. Assert: 1 launch(es) so far
+13. Do: a long message to a saved session, a short one after it, and the long one is cancelled
+14. Advance the simulated clock 900 ms
+15. Assert: the short one was launched after it
+
+### PD-23 US-051: a message sent after a failed start was retried, before its process is known, starts nothing more and arrives once (TP): two messages 1.7 s after Retry, the turn stopped, a third
+
+- Stories: US-051, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Do: the next start fails
+2. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+3. Advance the simulated clock 1800 ms
+4. Do: write down every launch
+5. Do: write down each time a message is sent
+6. Tap "Retry"
+7. Advance the simulated clock 1650 ms
+8. Type "M1" into field "field:Message"
+9. Tap "Send"
+10. Advance the simulated clock 150 ms
+11. Type "M2" into field "field:Message"
+12. Tap "Send"
+13. Advance the simulated clock 2500 ms
+14. Do: the turn is stopped
+15. Advance the simulated clock 300 ms
+16. Type "M3" into field "field:Message"
+17. Tap "Send"
+18. Advance the simulated clock 2000 ms
+19. Assert: each message was sent once, in order
+20. Assert: 0 launch(es) so far
+
+### PD-24 US-051: "/compact" sent while a stopped session is being started is never handed over as a message: it is held and compacts after the turn, typed (TP), from the menu (TP), written offline (TP) and when the launch is cancelled (TP); a message in its place goes to the process (TN)
+
+- Stories: US-051, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+2. Do: write down every launch
+3. Type "one" into field "field:Message"
+4. Tap "Send"
+5. Advance the simulated clock 100 ms
+6. Type "/compact" into field "field:Message"
+7. Tap "Send"
+8. Advance the simulated clock 100 ms
+9. Assert: s17: 1 held, 0 compaction(s), no "/compact" message
+10. Advance the simulated clock 900 ms
+11. Assert: s17: 1 held, 0 compaction(s), no "/compact" message
+12. Assert: 1 launch(es) so far
+13. Advance the simulated clock 20000 ms
+14. Assert: s17: 0 held, 1 compaction(s), no "/compact" message
+15. Do: a saved session: a message, then Compact from the menu
+16. Assert: s23: 1 held, 1 compaction(s), no "/compact" message
+17. Advance the simulated clock 20000 ms
+18. Assert: s23: 0 held, 2 compaction(s), no "/compact" message
+19. Do: start again, a message and the command offline, then connected
+20. Assert: s17: 1 held, 0 compaction(s), no "/compact" message
+21. Assert: its words are kept
+22. Advance the simulated clock 20000 ms
+23. Assert: s17: 0 held, 1 compaction(s), no "/compact" message
+24. Do: a long message, the command after it, and the long one is cancelled
+25. Assert: the command was held
+26. Advance the simulated clock 20000 ms
+27. Assert: s23: 0 held, 2 compaction(s), no "/compact" message
+
+### PD-20 US-051: a message written offline starts nothing on the computer and claims nothing about it (TP); once connected the session is continued, once for two messages (TN)
+
+- Stories: US-051, US-028 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+2. Do: write down every launch
+3. Do: the CLI would make a copy; two messages offline
+4. Advance the simulated clock 1000 ms
+5. Expect NOT visible: "started an empty copy"
+6. Expect NOT visible: "Attached from this phone"
+7. Expect visible: "Will send when connected"
+8. Assert: 0 launch(es) so far
+9. Do: connected again, and the CLI continues the session
+10. Advance the simulated clock 100 ms
+11. Assert: 1 launch(es) so far
+12. Advance the simulated clock 900 ms
+13. Expect visible: "Attached from this phone"
+14. Expect NOT visible: "Will send when connected"
+15. Assert: 1 launch(es) so far
+
+### PD-11 US-031: `@` lists the session folder only, each with its icon, its name and its folder (TP); no parent folder, no file beside it, nothing on the deny list or in a build folder (TN); files opened on this phone come first
+
+- Stories: US-031 | Screens: SC-21, SC-15 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Assert: the list of a session that works in docs/
+2. Assert: the list of a session at the top of the project
+3. Assert: a worktree has the files of its project, and no session means no list
+4. Do: two files are opened on this phone, app.ts last
+5. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+6. Type "@" into field "field:Message"
+7. Advance the simulated clock 700 ms
+8. Assert: each row has an icon, a name and at most its folder; the opened files lead
+9. Tap "app.ts"
+10. Assert: the relative path is in the box
+11. Do: atlas-api is added to the session
+12. Assert: its files are offered under its own name and written with their full path
+
+### PD-21 US-031: a link in the session folder is listed, with its own icon, and never entered: nothing that lies behind it is offered (TP); a folder that is no link is entered (TN)
+
+- Stories: US-031 | Screens: SC-21 | Owner: b07-composer | Presets: phone
+1. Do: the computer also reports what lies behind two links
+2. Assert: the links are in the list, what is behind them is not
+
+### PD-13 US-041: every row of a question title in the terminal stands behind the bar, the first one too, so a title that reads like an option cannot pass for one (TP); the options keep their own rows (TN)
+
+- Stories: US-041, US-035 | Screens: SC-16 | Owner: b10-terminal | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: draw titles that begin like an option
+3. Assert: no row before the options starts without the bar, and two rows start like an option
 
 ### RD-01 B3 code blocks: a header with the file name (a link, the file exists) or the language, Copy, Wrap and Open; Copy takes the source; Wrap switches soft wrap
 
@@ -6696,6 +7317,13 @@ line two" into field "field:Message"
 4. Do: a whole and a tiny dash in a chat
 5. Assert: the whole one is drawn, the tiny one waits
 
+### PD-12 US-154: a diagram of any kind with more than 400 words waits for a tap, whether spaces or punctuation separate them (TP); 400 words of it draw (TN)
+
+- Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: check each kind at 400 and 401 words
+3. Assert: only the ones past the limit wait
+
 ### RD-30 B3 file viewer: hostile Markdown is drawn and the file type is read within 500 ms each; links, code spans, emphasis, headings and ragged tables still read as written (TP and TN)
 
 - Stories: none | Screens: SC-31 | Owner: b14-preview | Presets: phone
@@ -7669,7 +8297,9 @@ line two" into field "field:Message"
 2. Panel > Interaction scripts > run IS-02
 3. Advance the simulated clock 400 ms
 4. Panel button "Expire"
-5. Expect visible: "Timed out. Answer it in the Terminal."
+5. Advance the simulated clock 100 ms
+6. Tap "button:Approvals"
+7. Expect visible: "Timed out. Answer it in the Terminal."
 
 ### IS-02d IS-02 on the locked phone: public notification, Open needs keyguard then app lock
 
@@ -7694,23 +8324,25 @@ line two" into field "field:Message"
 7. Tap "Fingerprint sensor"
 8. Advance the simulated clock 700 ms
 9. Advance the simulated clock 500 ms
-10. Expect visible: "Answered here"
-11. Advance the simulated clock 2000 ms
-12. Expect visible: "Creating invoices_v2"
-13. Advance the simulated clock 4000 ms
-14. Assert: Migrate invoices table state is done
-15. Panel > Interaction scripts > run IS-3-next
-16. Expect visible: "Plan ready: 6 steps"
-17. Tap "Open plan"
-18. Type "Skip the docs step" into field "field:General note"
-19. Tap "Send feedback"
-20. Expect visible: "/Confirm it.s you/"
-21. Tap "Fingerprint sensor"
-22. Advance the simulated clock 700 ms
-23. Advance the simulated clock 500 ms
-24. Expect visible: "Feedback sent"
-25. Advance the simulated clock 3000 ms
-26. Expect visible: "Plan ready: 5 steps"
+10. Tap "button:Approvals"
+11. Expect visible: "Answered here"
+12. Press key Escape
+13. Advance the simulated clock 2000 ms
+14. Expect visible: "Creating invoices_v2"
+15. Advance the simulated clock 4000 ms
+16. Assert: Migrate invoices table state is done
+17. Panel > Interaction scripts > run IS-3-next
+18. Expect visible: "Plan ready: 6 steps"
+19. Tap "Open plan"
+20. Type "Skip the docs step" into field "field:General note"
+21. Tap "Send feedback"
+22. Expect visible: "/Confirm it.s you/"
+23. Tap "Fingerprint sensor"
+24. Advance the simulated clock 700 ms
+25. Advance the simulated clock 500 ms
+26. Expect visible: "Feedback sent"
+27. Advance the simulated clock 3000 ms
+28. Expect visible: "Plan ready: 5 steps"
 
 ### IS-04 IS-04 Connection lost, reconnecting, restored, catch-up
 
@@ -9602,9 +10234,9 @@ and it failed" into field "field:What happened?"
 17. Expect NOT visible: "Code theme"
 
 
-## Latest results (merged 2026-12-24T10:17:01.873Z)
+## Latest results (merged 2026-12-24T15:29:48.131Z)
 
-- Runs: 1336, pass 1336, fail 0. Stories all green: 197 of 197 with a run.
+- Runs: 1378, pass 1378, fail 0. Stories all green: 197 of 197 with a run.
 - Checks with no run in any report: 0 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
@@ -9996,6 +10628,31 @@ and it failed" into field "field:What happened?"
 | PC-25 | pass | phone |  |
 | PC-26 | pass | phone, tablet-landscape |  |
 | PC-27 | pass | phone |  |
+| PD-01 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| PD-02 | pass | phone, tablet-landscape |  |
+| PD-03 | pass | phone |  |
+| PD-04 | pass | phone, tablet-landscape |  |
+| PD-05 | pass | phone |  |
+| PD-14 | pass | fold-tabletop, fold-book, tablet-portrait, phone-land |  |
+| PD-15 | pass | phone, fold-tabletop |  |
+| PD-22 | pass | phone, phone-land |  |
+| PD-25 | pass | phone, split, fold-book, fold-tabletop |  |
+| PD-16 | pass | phone, desktop |  |
+| PD-17 | pass | phone, tablet-landscape |  |
+| PD-06 | pass | phone, tablet-landscape |  |
+| PD-18 | pass | phone |  |
+| PD-07 | pass | phone |  |
+| PD-08 | pass | phone |  |
+| PD-09 | pass | phone |  |
+| PD-10 | pass | phone |  |
+| PD-19 | pass | phone |  |
+| PD-23 | pass | phone |  |
+| PD-24 | pass | phone |  |
+| PD-20 | pass | phone |  |
+| PD-11 | pass | phone, tablet-landscape |  |
+| PD-21 | pass | phone |  |
+| PD-12 | pass | phone |  |
+| PD-13 | pass | phone |  |
 | P-cmd-refresh | pass | phone |  |
 | P-cmd-newSession | pass | phone, tablet-landscape |  |
 | P-cmd-newSessionIn | pass | phone, tablet-landscape |  |

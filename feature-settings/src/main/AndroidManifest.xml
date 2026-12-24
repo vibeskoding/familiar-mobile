@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Reads the update manifest and the new version (US-073). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Knows whether the network is metered, so an update waits for Wi-Fi (US-073.2). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Hands a verified update to Android's installer, which asks the person (US-074, US-075). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+</manifest>

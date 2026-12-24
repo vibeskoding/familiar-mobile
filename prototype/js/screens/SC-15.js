@@ -31,6 +31,7 @@
   const IS28_PROJECT = 'p-atlas-web';
   const IS29_SESSION = 's02';
   const IS29_CARD = 'k-perm-1';
+  const IS30_SESSION = 's17';
   const IS17_SESSION = 's10';
   const IS17_ENTRY = 'is17-user';
   const IS17_TEXT = 'Continue with the empty state copy.';
@@ -181,8 +182,26 @@
       opening.set(s.startFailed ? 'failed' : (s.starting ? 'starting' : loading));
     }
 
+    const shown = (list) => (chat().cards ? chat().cards.shownEntries(list) : list);
+
+    // A card that is over leaves the chat for the Approvals popup, and its call stands in its place. The focus it held goes to the message box.
+    const closedNow = () => (chat().cards ? chat().cards.closed(sessionId) : []);
+    let closedIds = closedNow().map((card) => card.id);
+    function onCards() {
+      const closed = closedNow();
+      const ids = closed.map((card) => card.id);
+      if (ids.join() === closedIds.join()) return;
+      const known = new Set(closedIds);
+      closedIds = ids;
+      const held = document.activeElement && document.activeElement.closest('[data-card-id]');
+      onEntries(Fam.store.get('transcripts.' + sessionId));
+      if (!ctx.isVisible()) return;
+      closed.filter((card) => !known.has(card.id)).forEach((card) => ctx.announce(chat().cards.outcomeText(card), 'polite'));
+      if (held && !held.isConnected) chat().cards.focusMessageBox(sessionId);
+    }
+
     function onEntries(entries) {
-      const list = entries || [];
+      const list = shown(entries || []);
       const kind = stateKindOf(list);
       Fam.clear(parts.state);
       syncOpening();
@@ -269,6 +288,7 @@
     ctx.onVisibility((visible) => { if (visible) { insets.refresh(); restore(); applyJump(); parts.needs.refresh(); if (sticky) sticky.refresh(); } });
     ctx.onLayout(() => { if (following && ctx.isVisible()) toTail(); else updateButtons(); parts.needs.refresh(); if (sticky) sticky.refresh(); });
     ctx.subscribe('transcripts.' + sessionId, onEntries, { immediate: true });
+    ctx.subscribe('cards', onCards);
     ctx.subscribe('ui.forceState', () => onEntries(Fam.store.get('transcripts.' + sessionId)));
     ctx.subscribe(JUMP_FLAG, onJumpFlag, { immediate: true });
     ctx.onDispose(() => view.destroy());
@@ -486,8 +506,7 @@
     parts.top.append(ctx.appbar, ctx.subbar, parts.banners);
     el.prepend(parts.top);
     ctx.body.append(parts.state, parts.list, parts.activity, parts.queue, parts.scrollButtons.el);
-    const approvals = Fam.lib.sessions && Fam.lib.sessions.approvals;
-    ctx.dock.append(parts.cardDock, parts.needs.el, ...(approvals ? [approvals.note(ctx, sessionId)] : []), composerHost);
+    ctx.dock.append(parts.cardDock, parts.needs.el, composerHost);
     mountBanners(ctx, session, watcher, parts.banners);
     const scroll = mountTranscript(ctx, sessionId, parts);
     parts.watcher = watcher;
@@ -566,6 +585,17 @@
         const at = rest.findIndex((e) => e.type === 'card' && e.cardId === card.id);
         return rest.slice(0, at).concat([call], rest.slice(at));
       });
+    },
+  });
+
+  // ---- IS-30: the CLI copies a session instead of continuing it (familiar-vscode 16c949ab) ------------------------------
+
+  Fam.scripts.register('IS-30', {
+    title: 'The CLI copies a session instead of continuing it',
+    description: 'Old spike: GraphQL (s17) has a background job and no process. A message to it starts an empty copy: the copy is removed, nothing is sent and the chat says why; a second try starts nothing.',
+    run(api) {
+      api.store.set('ui.host.copyOnResume', IS30_SESSION);
+      Fam.router.go(Fam.router.link(SCREEN, { sessionId: IS30_SESSION }));
     },
   });
 

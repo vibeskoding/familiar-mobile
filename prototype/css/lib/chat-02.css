@@ -106,6 +106,23 @@
 .chat02-btn svg { width: var(--chat02-icon); height: var(--chat02-icon); }
 .chat02-btn:hover { background: var(--fam-surface-2); }
 .chat02-btn--ring svg { width: 16px; height: 16px; }
+/* Approvals: how many closed requests the popup has not shown yet, at the corner of the glyph. The pill grows with the number. */
+.chat02-log__count {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  min-width: 1rem;
+  padding-inline: 0.25rem;
+  box-sizing: border-box;
+  font-size: var(--fam-text-xs);
+  line-height: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--fam-on-accent);
+  background: var(--fam-accent);
+  border-radius: var(--fam-radius-pill);
+}
+.chat02-log__count[hidden] { display: none; }
 .chat02-btn--ring[data-labeled="true"] { display: inline-flex; align-items: center; justify-content: center; width: auto; gap: var(--fam-space-1); padding-inline: var(--fam-space-2); }
 .chat02-ring__pct { display: none; font-size: var(--fam-text-sm); color: var(--fam-fg-muted); font-variant-numeric: tabular-nums; }
 .chat02-btn--ring[data-labeled="true"] .chat02-ring__pct { display: inline; }

@@ -1,0 +1,167 @@
+'use strict';
+// What `claude attach` draws on a real terminal: the conversation, then the message box with its footer, or a dialog, or the
+// Rewind dialog in place of the box. The shapes are the ones the phone's driver recognises (build/p7-terminal: PromptScreen.kt,
+// RewindScreen.kt and FakeCli.kt, written from recordings of 2.1.348 and 2.1.357). Pure: state in, rows of text out, keys in,
+// actions out. No Esc interrupt: a turn of the stub cannot be stopped from the terminal.
+const RULE = '─';
+const POINTER = '❯';
+const CSI_UP = '\x1b[A';
+const CSI_DOWN = '\x1b[B';
+const CSI_SHIFT_TAB = '\x1b[Z';
+const ESC = '\x1b';
+const INDENT = '  ';
+const CUT = '…';
+const CURRENT = '(current)';
+const MAX_QUOTE_ROWS = 3;
+/** First code point drawn two columns wide; an estimate that is exact for CJK and emoji. */
+const WIDE_FROM = 0x1100;
+
+/** The recorded cycle of Shift+Tab and the footer of each mode. */
+const MODES = Object.freeze([
+  { mode: 'default', footer: '⏸ manual mode on' },
+  { mode: 'acceptEdits', footer: '⏵⏵ accept edits on' },
+  { mode: 'plan', footer: '⏸ plan mode on' },
+]);
+/** The choices of the Rewind dialog by number; `null` closes it. */
+const REWIND_CHOICES = Object.freeze([
+  { label: 'Restore code and conversation', scope: 'both' },
+  { label: 'Restore conversation', scope: 'conversation' },
+  { label: 'Restore code', scope: 'code' },
+  { label: 'Never mind', scope: null },
+]);
+
+const widthOf = (char) => (char.codePointAt(0) >= WIDE_FROM && !(char >= '─' && char <= '⏿') ? 2 : 1);
+
+/** `text` cut into rows of at most `columns`; line breaks stay. O(characters). */
+function wrap(text, columns) {
+  const rows = [];
+  for (const line of text.split('\n')) {
+    let row = '';
+    let used = 0;
+    for (const char of line) {
+      if (used + widthOf(char) > columns) {
+        rows.push(row);
+        row = '';
+        used = 0;
+      }
+      row += char;
+      used += widthOf(char);
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** The first row of `text`, with a mark when something is missing. */
+function firstRow(text, columns) {
+  const rows = wrap(text.trim().split('\n', 1)[0], columns - CUT.length);
+  return rows.length > 1 ? rows[0] + CUT : rows[0];
+}
+
+/** The draft beside the pointer; a draft that needs more than half of the screen is one short mark. */
+function boxRows(draft, columns, rows) {
+  const lines = wrap(draft, columns - INDENT.length);
+  const shown = lines.length > rows / 2 ? [`[Pasted text #1 +${lines.length} lines]`] : lines;
+  return shown.map((line, i) => (i === 0 ? `${POINTER} ${line}` : INDENT + line));
+}
+
+/** A permission, question or plan dialog: its pointer stands one column further right than the one of the message box. */
+function dialogRows(dialog, columns) {
+  const rule = RULE.repeat(columns);
+  const options = (labels) => labels.map((label, i) => ` ${i === 0 ? POINTER : ' '} ${i + 1}. ${label}`);
+  const body = {
+    question: () => {
+      const [first] = dialog.input.questions;
+      return [` ${first.question}`, ...options(first.options.map((o) => o.label)), ' enter to select · esc to cancel'];
+    },
+    plan: () => [' Ready to code?', ...wrap(dialog.input.plan, columns - 1).map((l) => ` ${l}`), ...options(['Yes, proceed', 'No, keep planning']), ' esc to cancel'],
+    permission: () => [` ${dialog.tool}`, ...wrap(JSON.stringify(dialog.input), columns - 1).map((l) => ` ${l}`), ' Do you want to proceed?', ...options(['Yes', 'No']), ' tab to amend · esc to cancel'],
+  }[dialog.kind]();
+  return [rule, ...body, rule];
+}
+
+/** The state of one attached terminal: `ui = {mode, prompts}` comes from the session, the draft from the input machine. */
+function createScreen({ ui }) {
+  let mode = Math.max(0, MODES.findIndex((m) => m.mode === ui.mode));
+  let prompts = [...ui.prompts];
+  let view = 'box';
+  let at = 0;
+  let escapes = 0;
+
+  const listRows = (columns, rows) => {
+    const all = [...prompts, CURRENT];
+    const room = Math.max(1, rows - 3); // the two titles and the footer
+    const from = Math.max(0, Math.min(at - Math.floor(room / 2), all.length - room));
+    const shown = all.slice(from, from + room).map((p, i) => `  ${from + i === at ? POINTER : ' '} ${firstRow(p, columns - 4)}`);
+    return ['  Rewind', '  Restore the code and/or conversation to the point before…', ...shown, '  ↑/↓ to navigate · enter to continue · esc to cancel'];
+  };
+  const confirmRows = (columns) => {
+    const quote = wrap(prompts[at].trim(), columns - 5);
+    const kept = quote.slice(0, MAX_QUOTE_ROWS);
+    if (quote.length > kept.length) kept[kept.length - 1] += CUT;
+    return ['  Rewind', '  Restore to the point before you sent this message:', ...kept.map((q) => `  │ ${q}`), '  │ (11s ago)',
+      ...REWIND_CHOICES.map((c, i) => `  ${i === 0 ? POINTER : ' '} ${i + 1}. ${c.label}`), '  enter to confirm · esc to go back'];
+  };
+
+  function choose(number) {
+    const choice = REWIND_CHOICES[number - 1];
+    if (!choice) return {};
+    view = 'box';
+    return choice.scope ? { rewind: { index: at, scope: choice.scope }, draft: prompts[at] } : {};
+  }
+
+  /** A key while the Rewind dialog is open; every key belongs to it. */
+  function inRewind(bytes) {
+    if (bytes === ESC) view = view === 'confirm' ? 'list' : 'box';
+    else if (view === 'confirm') return bytes === '\r' ? choose(1) : /^[1-9]$/.test(bytes) ? choose(Number(bytes)) : {};
+    else if (bytes === CSI_UP) at = Math.max(0, at - 1);
+    else if (bytes === CSI_DOWN) at = Math.min(prompts.length, at + 1);
+    else if (bytes === '\r') view = at === prompts.length ? 'box' : 'confirm';
+    return {};
+  }
+
+  /** Esc twice: clears a draft, or opens the Rewind dialog when there is none. */
+  function escape(draft, isWorking) {
+    escapes = isWorking ? 0 : escapes + 1;
+    if (escapes < 2) return {};
+    escapes = 0;
+    if (draft) return { draft: '' };
+    view = 'list';
+    at = prompts.length;
+    return {};
+  }
+
+  return {
+    /** True while the Rewind dialog takes the keys. */
+    isOpen: () => view !== 'box',
+    /**
+     * One key as the bytes of the terminal. Resolves what it did: `null` when the key is not the screen's, otherwise an object
+     * with any of `mode` (the new one), `rewind` ({index, scope}) and `draft` (what the message box holds now).
+     */
+    key(bytes, { draft, isWorking }) {
+      if (view !== 'box') return inRewind(bytes);
+      if (bytes === ESC) return escape(draft, isWorking);
+      escapes = 0;
+      if (bytes !== CSI_SHIFT_TAB) return null;
+      mode = (mode + 1) % MODES.length;
+      return { mode: MODES[mode].mode };
+    },
+    /** The prompts of the session changed. */
+    setPrompts(next) {
+      prompts = [...next];
+      at = Math.min(at, prompts.length);
+    },
+    /** The whole screen as at most `rows` rows. */
+    render({ columns, rows, conversation, dialog, draft, isWorking }) {
+      const rule = RULE.repeat(columns);
+      const footer = INDENT + MODES[mode].footer + (isWorking ? ' · esc to interrupt' : '');
+      const views = { box: () => [rule, ...boxRows(draft, columns, rows), rule, footer], list: () => listRows(columns, rows), confirm: () => confirmRows(columns) };
+      const bottom = (dialog ? dialogRows(dialog, columns) : views[view]()).slice(-rows);
+      const room = rows - bottom.length;
+      const above = room > 0 ? conversation.flatMap((text) => wrap(text, columns - INDENT.length)).slice(-room).map((l) => INDENT + l) : [];
+      return [...above, ...bottom];
+    },
+  };
+}
+
+module.exports = { createScreen, MODES, REWIND_CHOICES, wrap };

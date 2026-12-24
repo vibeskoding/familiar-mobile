@@ -69,4 +69,18 @@ class VisibleTextTest {
         assertEquals(listOf(TextMark(0, MANY * 6)), seen.marks)
         assertEquals(MANY, visibleText(("a" + of(0x200b)).repeat(MANY)).marks.size)
     }
+
+    @Test
+    fun aJoinerStaysOnlyInProseAndOnlyInsideAScriptThatSpellsWithIt() {
+        val persian = of(0x645, 0x6cc, 0x200c, 0x62e)
+        val hindi = of(0x915, 0x94d, 0x200d, 0x937)
+        for (word in listOf(persian, hindi)) {
+            assertEquals(VisibleText(word, emptyList()), visibleProse(word))
+            assertTrue(visibleText(word).marks.isNotEmpty())
+        }
+        for (text in listOf("a" + of(0x200c) + "b", of(0x645, 0x200c), of(0x200d, 0x645), of(0x645, 0x200b, 0x62e))) {
+            assertEquals(visibleText(text), visibleProse(text))
+            assertTrue(visibleProse(text).marks.isNotEmpty())
+        }
+    }
 }

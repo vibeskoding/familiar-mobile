@@ -26,6 +26,7 @@ class DebugGuardsTest {
     private val reported = CountDownLatch(1)
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+    private val application = context.applicationContext as FamiliarApplication
 
     /** StrictMode thread policies are per thread, so the recorder is installed on the main thread. */
     private fun record() = instrumentation.runOnMainSync {
@@ -38,7 +39,7 @@ class DebugGuardsTest {
     }
 
     @After
-    fun restoreCrashOnViolation() = instrumentation.runOnMainSync { DebugGuards.install(GuardReaction.Crash) }
+    fun restoreTheGuardsOfTheApp() = instrumentation.runOnMainSync { application.installGuards() }
 
     private fun awaitReport(): Boolean = reported.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
 
@@ -64,6 +65,16 @@ class DebugGuardsTest {
         val reportedInTime = awaitReport()
         file.delete()
         assertTrue("the seeded main-thread read went unnoticed", reportedInTime)
+    }
+
+    /** The penalty of the platform ends the process, and this test with it. */
+    @Test
+    fun aViolationDoesNotEndTheApp() {
+        val file = File(context.filesDir, "seeded-survivable-read.txt").apply { writeText("seed") }
+        instrumentation.runOnMainSync { application.installGuards() }
+        Handler(Looper.getMainLooper()).post { check(file.readText().isNotEmpty()) }
+        awaitMainThreadIdle()
+        file.delete()
     }
 
     @Test
