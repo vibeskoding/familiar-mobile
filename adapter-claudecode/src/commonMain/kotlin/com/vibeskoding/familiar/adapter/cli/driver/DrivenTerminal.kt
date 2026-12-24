@@ -51,19 +51,20 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
     ): Outcome<Unit, TypeError> {
         val paste = PasteText.of(text) ?: return Outcome.Failure(TypeError.NothingToType)
         return onRecorded(session) {
-            attacher.attached(session) { row, screen ->
-                if (isBusy(row)) stop(TypeError.TurnRuns)
-                MessageDrive(screen).submit(paste, unanswered, onProgress)
+            attacher.attached(session) { attached ->
+                requireIdle(attached.row)
+                val ours = listOfNotNull(unanswered, text)
+                MessageDrive(attached.screen).submit(paste, ours, attached::requireStillIdle, onProgress)
             }
         }
     }
 
     override suspend fun interrupt(session: SessionRef): Outcome<Unit, TypeError> = onRecorded(session) {
-        attacher.attached(session) { row, screen -> MessageDrive(screen).interrupt(isBusy(row)) }
+        attacher.attached(session) { MessageDrive(it.screen).interrupt(isBusy(it.row)) }
     }
 
     override suspend fun mode(session: SessionRef): Outcome<SessionMode, TypeError> =
-        attacher.attached(session) { _, screen -> ModeDrive(screen, cycle = null).current() }
+        attacher.attached(session) { ModeDrive(it.screen, cycle = null).current() }
 
     override suspend fun perform(session: SessionRef, flow: GuardedFlow): Outcome<Unit, TypeError> =
         onRecorded(session) { version ->
@@ -75,11 +76,13 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
         }
 
     private suspend fun perform(session: SessionRef, flow: GuardedFlow, version: String): Outcome<Unit, TypeError> =
-        attacher.attached(session) { _, screen ->
+        attacher.attached(session) { attached ->
+            requireIdle(attached.row)
             when (flow) {
-                is GuardedFlow.SwitchMode -> ModeDrive(screen, modeCycleOf(version)).switch(flow)
+                is GuardedFlow.SwitchMode ->
+                    ModeDrive(attached.screen, modeCycleOf(version)).switch(flow, attached::requireStillIdle)
 
-                is GuardedFlow.Rewind -> RewindDrive(screen).rewind(flow.prompt, flow.scope)
+                is GuardedFlow.Rewind -> RewindDrive(attached.screen).rewind(flow.prompt, flow.scope)
 
                 // Their screens were never recorded, so no version proves them and the check above refuses them.
                 is GuardedFlow.Fork, is GuardedFlow.StopAgent, is GuardedFlow.StopTask, is GuardedFlow.TakeBack,

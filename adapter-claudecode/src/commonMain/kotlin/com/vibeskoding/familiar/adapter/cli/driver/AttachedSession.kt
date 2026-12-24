@@ -99,12 +99,21 @@ internal class AttachedSession(private val channel: TerminalChannel, size: Termi
     /** Presses [key] when [isExpected] holds for the whole screen now; else it stops the drive and sends nothing. */
     suspend fun press(key: DriverKey, isExpected: (TerminalScreen) -> Boolean) = press(key.bytes, isExpected)
 
+    /** Presses [key] and is true, or is false and sends nothing when [isExpected] does not hold for the screen now. */
+    suspend fun pressIf(key: DriverKey, isExpected: (TerminalScreen) -> Boolean): Boolean =
+        pressIf(key.bytes, isExpected)
+
     /** Presses the number of a choice, which the caller has read from the screen that [isExpected] checks. */
     suspend fun choose(number: Char, isExpected: (TerminalScreen) -> Boolean) = press(number.toString(), isExpected)
 
     private suspend fun press(bytes: String, isExpected: (TerminalScreen) -> Boolean) {
-        now { screen -> isExpected(screen).takeIf { it } } ?: stop(TypeError.NotAtPrompt)
-        write(bytes)
+        if (!pressIf(bytes, isExpected)) stop(TypeError.NotAtPrompt)
+    }
+
+    private suspend fun pressIf(bytes: String, isExpected: (TerminalScreen) -> Boolean): Boolean {
+        val isShown = now { screen -> isExpected(screen).takeIf { it } } != null
+        if (isShown) write(bytes)
+        return isShown
     }
 
     /** Writes [text] as it is; only a piece of a cleaned paste may come here. */

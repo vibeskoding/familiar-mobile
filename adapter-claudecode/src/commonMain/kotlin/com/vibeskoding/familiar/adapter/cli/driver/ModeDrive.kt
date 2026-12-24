@@ -23,12 +23,19 @@ private val MAX_PRESSES = SessionMode.entries.size + 1
 internal class ModeDrive(private val session: AttachedSession, private val cycle: ModeCycle?) {
     suspend fun current(): SessionMode = session.prompt().mode ?: stop(TypeError.UnknownScreen)
 
-    /** Refused before any key when the way passes a looser mode the person did not agree to by name. */
-    suspend fun switch(flow: GuardedFlow.SwitchMode) {
-        val start = current()
+    /**
+     * Refused before any key when the way passes a looser mode the person did not agree to by name, or when a turn
+     * runs: in a permission dialog the mode key allows more than the person saw. [confirmIdle] asks the list just before
+     * the first key and stops the drive when it says no.
+     */
+    suspend fun switch(flow: GuardedFlow.SwitchMode, confirmIdle: suspend () -> Unit) {
+        val prompt = session.prompt()
+        if (prompt.isWorking) stop(TypeError.TurnRuns)
+        val start = prompt.mode ?: stop(TypeError.UnknownScreen)
         if (start == flow.mode) return
         val passed = loosestModeOnTheWay(start, flow.mode, cycle, offered = null)
         if (passed != null && passed != flow.agreedToPass) stop(TypeError.PassesLooserMode(passed))
+        confirmIdle()
         // A cancel half way would leave the session in a mode nobody chose. The keys and the waits are bounded.
         withContext(NonCancellable) { walk(start, flow.mode) }
     }
@@ -38,7 +45,9 @@ internal class ModeDrive(private val session: AttachedSession, private val cycle
         var lost = 0
         repeat(MAX_PRESSES) {
             val before = mode
-            session.press(DriverKey.NextMode) { screen -> promptScreenOf(screen)?.mode == before }
+            session.press(DriverKey.NextMode) { screen ->
+                promptScreenOf(screen)?.let { it.mode == before && !it.isWorking } == true
+            }
             val next = session.await(CHANGE_LIMIT) { screen ->
                 promptScreenOf(screen)?.mode?.takeIf { shown -> shown != before }
             }

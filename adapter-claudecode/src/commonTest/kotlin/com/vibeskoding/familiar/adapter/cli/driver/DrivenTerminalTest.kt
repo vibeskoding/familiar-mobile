@@ -16,6 +16,7 @@ import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.terminal.TypeError
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -208,8 +209,92 @@ class DrivenTerminalTest {
             if (it == PasteText.END) cli.isWorking = true
             false
         }
-        assertEquals(TypeError.Uncertain, terminal.submit(ref, "hello").errorOrNull())
-        assertTrue(ENTER !in cli.keys)
+        assertEquals(TypeError.TurnRuns, terminal.submit(ref, "hello").errorOrNull())
+        assertNotSentAndTakenBack()
+    }
+
+    /** No submit key left the phone, and the box holds nothing of the message. */
+    private fun assertNotSentAndTakenBack(hint: String? = null) {
+        assertTrue(ENTER !in cli.keys && cli.sent.isEmpty(), hint)
+        assertEquals("", cli.draft, hint)
+        assertDetached()
+    }
+
+    @Test
+    fun theListIsReadAgainJustBeforeEnter() = runTest {
+        val idle = row
+        val changes = mapOf(
+            idle.copy(sessionId = "s2") to TypeError.Host::class,
+            idle.copy(id = "77aa77aa") to TypeError.Host::class,
+            idle.copy(pid = PID + 1) to TypeError.Host::class,
+            idle.copy(pid = null) to TypeError.Host::class,
+            idle.copy(kind = "interactive") to TypeError.HeldElsewhere::class,
+            idle.copy(state = "working", status = "busy") to TypeError.TurnRuns::class,
+            idle.copy(waitingFor = "permission prompt") to TypeError.NotAtPrompt::class,
+            idle.copy(status = "waiting") to TypeError.NotAtPrompt::class,
+            idle.copy(status = "busy") to TypeError.NotAtPrompt::class,
+        )
+        changes.forEach { (changed, error) ->
+            listed = listOf(idle)
+            cli.afterWrite = { key -> if (key == PasteText.END) listed = listOf(changed) }
+            assertEquals(error, terminal.submit(ref, "hello").errorOrNull()?.let { it::class }, "$changed")
+            assertNotSentAndTakenBack("$changed")
+        }
+        cli.afterWrite = {}
+        listed = listOf(idle)
+        assertEquals(SENT, terminal.submit(ref, "hello"))
+        assertEquals(listOf("hello"), cli.sent)
+    }
+
+    @Test
+    fun aCancelWhileTheListIsReadAgainTakesTheTextBack() = runTest {
+        val sending = launch(start = CoroutineStart.LAZY) { terminal.submit(ref, "hello") }
+        cli.afterWrite = { key -> if (key == PasteText.END) sending.cancel() }
+        sending.join()
+        assertNotSentAndTakenBack()
+    }
+
+    @Test
+    fun ourOwnTextOfAnEarlierTryIsCleared() = runTest {
+        cli.draft = "hello there"
+        assertEquals(SENT, terminal.submit(ref, "hello\nthere"))
+        assertEquals(listOf("hello\nthere"), cli.sent)
+    }
+
+    @Test
+    fun onlyAnIdleSessionGetsAKey() = runTest {
+        val idle = row
+        val flows = listOf(
+            GuardedFlow.SwitchMode(SessionMode.EditFreely),
+            GuardedFlow.Rewind(target("one"), RewindScope.Code),
+        )
+        val busy = mapOf(
+            idle.copy(state = "working", status = "busy") to TypeError.TurnRuns,
+            idle.copy(status = "busy") to TypeError.NotAtPrompt,
+            idle.copy(state = "newer", status = "newer") to TypeError.TurnRuns,
+        )
+        busy.forEach { (changed, error) ->
+            row = changed
+            assertEquals(error, terminal.submit(ref, "hello").errorOrNull(), "$changed")
+            flows.forEach { assertEquals(error, terminal.perform(ref, it).errorOrNull(), "$changed") }
+        }
+        assertTrue(cli.keys.isEmpty())
+        assertDetached()
+    }
+
+    @Test
+    fun aModeIsNotSwitchedWhileATurnRuns() = runTest {
+        val flow = GuardedFlow.SwitchMode(SessionMode.PlanOnly, agreedToPass = SessionMode.EditFreely)
+        cli.isWorking = true
+        assertEquals(TypeError.TurnRuns, terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.isEmpty())
+        cli.isWorking = false
+        cli.beforeWrite = {
+            cli.isWorking = true
+            false
+        }
+        assertEquals(TypeError.NotAtPrompt, terminal.perform(ref, flow).errorOrNull())
+        assertEquals(listOf(NEXT_MODE), cli.keys, "no second key once a turn is seen")
     }
 
     @Test

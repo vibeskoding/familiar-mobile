@@ -6,6 +6,8 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.core.transcript.turnStateOf
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
@@ -28,6 +30,32 @@ import kotlin.time.Duration.Companion.seconds
 internal val SCRIPT_LIMIT = 10.seconds
 private const val STATUS_WAITING = "waiting"
 
+/** A session while it is attached: the [row] it was found by and its [screen]. [readAgain] reads its row anew. */
+internal class Attachment(
+    val row: SessionRow,
+    val screen: AttachedSession,
+    private val readAgain: suspend () -> SessionRow,
+) {
+    /**
+     * Stops the drive unless the list, read just now, has the same process of the same job at this conversation, and it
+     * is idle: a job can change its conversation, and a turn of another client can open a dialog, while keys are typed.
+     */
+    suspend fun requireStillIdle() {
+        val now = readAgain()
+        if (now.id != row.id || now.pid != row.pid) {
+            stop(TypeError.Host(HostError.Rejected("another job runs this conversation now")))
+        }
+        requireIdle(now)
+    }
+}
+
+/** Stops the drive unless [row] proves that the session is idle; every doubt counts against it. */
+internal fun requireIdle(row: SessionRow): Unit = when (turnStateOf(row, progress = null)) {
+    TurnState.Idle -> Unit
+    TurnState.Working, TurnState.Compacting -> stop(TypeError.TurnRuns)
+    TurnState.WaitingForPerson, TurnState.Unknown -> stop(TypeError.NotAtPrompt)
+}
+
 /**
  * Attaches to a session for one action, with the size its terminal has, and detaches after it. Actions on one session
  * run one after the other.
@@ -39,19 +67,17 @@ internal class SessionAttacher(private val connections: HostConnections, private
     private val locks = mutableMapOf<SessionRef, Mutex>()
 
     /** Runs [drive] on [session] and detaches in every case. */
-    suspend fun <T> attached(
-        session: SessionRef,
-        drive: suspend (SessionRow, AttachedSession) -> T,
-    ): Outcome<T, TypeError> = lockOf(session).withLock {
-        try {
-            refuseHeld(session)
-            val link = connections.link(session.computerId).orStop()
-            val row = runningRow(link, session)
-            Outcome.Success(attach(link, row) { drive(row, it) })
-        } catch (refused: DriveStop) {
-            Outcome.Failure(refused.error)
+    suspend fun <T> attached(session: SessionRef, drive: suspend (Attachment) -> T): Outcome<T, TypeError> =
+        lockOf(session).withLock {
+            try {
+                refuseHeld(session)
+                val link = connections.link(session.computerId).orStop()
+                val row = runningRow(link, session)
+                Outcome.Success(attach(link, row) { drive(Attachment(row, it) { runningRow(link, session) }) })
+            } catch (refused: DriveStop) {
+                Outcome.Failure(refused.error)
+            }
         }
-    }
 
     private suspend fun lockOf(session: SessionRef): Mutex = guard.withLock { locks.getOrPut(session) { Mutex() } }
 
