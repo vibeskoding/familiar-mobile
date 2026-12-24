@@ -27,6 +27,15 @@ fun interface SessionSlot {
     fun Content(session: SessionRef, navigator: Navigator, modifier: Modifier)
 }
 
+/**
+ * A part of the screens of one computer that another feature draws, such as the step of the setup that installs the
+ * approval cards. [onDone] says that the person finished it or left it out.
+ */
+fun interface ComputerSlot {
+    @Composable
+    fun Content(computerId: Long, navigator: Navigator, modifier: Modifier, onDone: () -> Unit)
+}
+
 /** A part of the whole window that a feature draws above the panes; it draws nothing while it has nothing to say. */
 fun interface AppSlot {
     @Composable
@@ -40,14 +49,27 @@ fun stacked(vararg slots: AppSlot): AppSlot = AppSlot { navigator, modifier ->
     }
 }
 
-/** Draws a block of a reply from its source text. */
+/**
+ * Draws the body of a block of a reply from its source text. The chat owns the header of the block and the switch
+ * between the source and this preview (US-198.5).
+ */
 fun interface BlockSlot {
     @Composable
     fun Content(source: String, modifier: Modifier)
 }
 
-/** The blocks of a reply that the files feature draws and the chat shows (US-154). */
-data class DrawnBlocks(val diagram: BlockSlot, val formula: BlockSlot)
+/**
+ * The blocks of a reply that the files feature draws and the chat shows (US-154, US-231). The chat offers a preview
+ * only for a kind that has a slot; without one the block stays source.
+ */
+data class DrawnBlocks(
+    /** `mermaid` fences. */
+    val diagram: BlockSlot? = null,
+    /** Formulas. */
+    val formula: BlockSlot? = null,
+    /** `json` fences, as a tree. */
+    val json: BlockSlot? = null,
+)
 
 /** The parts the chat screen shows but does not own. */
 data class ChatSlots(
@@ -57,4 +79,8 @@ data class ChatSlots(
     val decisions: SessionSlot,
     /** Messages on their way to the computer: the last item of the message list, never part of the dock (US-194). */
     val outgoing: SessionSlot,
+    /** What happened in the session while the person was away (US-177); it draws nothing when there is nothing. */
+    val digest: SessionSlot = SessionSlot { _, _, _ -> },
+    /** The drawn blocks of a reply; a kind without a slot stays source. */
+    val blocks: DrawnBlocks = DrawnBlocks(),
 )
