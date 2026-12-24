@@ -121,8 +121,26 @@ class SessionListScreenTest {
     @Test
     fun aListThatIsNotKnownYetIsLoadingAndNotEmpty() {
         show(SessionListUi(null, emptyList(), computerCount = 1, nowMillis = 0))
-        compose.onNodeWithText("No sessions", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Reading the sessions…").assertIsDisplayed()
+        compose.onNodeWithText("No sessions yet").assertDoesNotExist()
         compose.onNodeWithText("No computer yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun aComputerWithoutSessionsIsEmptyAndNotLoading() {
+        show(ui())
+        compose.onNodeWithText("No sessions yet").assertIsDisplayed()
+        compose.onNodeWithText("Reading the sessions…").assertDoesNotExist()
+    }
+
+    @Test
+    fun aProblemWithTheCommandNamesIt() {
+        val notices = listOf(ListProblem.NoCommand, ListProblem.CommandFailed(3, "no such option"))
+            .mapIndexed { at, problem -> ComputerNotice(at + 1L, "c$at", ComputerTrouble.NoList(problem), null) }
+        show(ui(entry(saved), computers = 2).copy(notices = notices))
+        compose.onNodeWithText("c0: The agent command", substring = true).assertExists()
+        compose.onNodeWithText("no such option", substring = true).assertExists()
+        compose.onNodeWithText("Old talk 😀").assertIsDisplayed()
     }
 
     @Test
