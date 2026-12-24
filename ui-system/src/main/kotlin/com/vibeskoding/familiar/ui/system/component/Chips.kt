@@ -1,14 +1,14 @@
 package com.vibeskoding.familiar.ui.system.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
@@ -45,7 +45,7 @@ fun Chip(
         modifier = modifier
             .clip(boxShape)
             .focusEdge(interaction)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .defaultMinSize(minHeight = ControlTokens.chip.toComposeDp())
             .padding(horizontal = SpacingTokens.chipPad.toComposeDp()),
@@ -61,14 +61,13 @@ fun Chip(
 @Immutable
 data class Segment(val key: String, val label: String)
 
-/** Two to about five choices side by side, the chosen one with a check; it scrolls sideways when they do not fit. */
+/** Choices side by side, the chosen one with a check; those that do not fit go to a next line, so none is hidden. */
 @Composable
 fun SegmentedRow(segments: List<Segment>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val palette = FamiliarTheme.palette
-    Row(
+    FlowRow(
         modifier = modifier
             .background(palette.surface.surface.toColor(), boxShape)
-            .horizontalScroll(rememberScrollState())
             .selectableGroup()
             .padding(SpacingTokens.tight.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.tight.toComposeDp()),
@@ -78,8 +77,9 @@ fun SegmentedRow(segments: List<Segment>, selected: String, onSelect: (String) -
             val interaction = remember(segment.key) { MutableInteractionSource() }
             Row(
                 modifier = Modifier
+                    .clip(boxShape)
                     .focusEdge(interaction)
-                    .selectable(chosen, interaction, indication = null, role = Role.RadioButton) {
+                    .selectable(chosen, interaction, LocalIndication.current, role = Role.RadioButton) {
                         onSelect(segment.key)
                     }
                     .defaultMinSize(minHeight = RowTokens.cardOption.toComposeDp())
