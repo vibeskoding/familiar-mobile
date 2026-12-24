@@ -1,6 +1,6 @@
 package com.vibeskoding.familiar.core.digest
 
-private val DEFAULT_IGNORABLE = CodePointSet.of(DEFAULT_IGNORABLE_SPEC)
+internal val DEFAULT_IGNORABLE = CodePointSet.of(DEFAULT_IGNORABLE_SPEC)
 private val EXTENDED_PICTOGRAPHIC = CodePointSet.of(EXTENDED_PICTOGRAPHIC_SPEC)
 private val LETTER_OR_NUMBER = CodePointSet.of(LETTER_OR_NUMBER_SPEC)
 

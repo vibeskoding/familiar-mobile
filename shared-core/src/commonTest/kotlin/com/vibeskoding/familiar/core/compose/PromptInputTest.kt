@@ -55,6 +55,19 @@ class PromptInputTest {
     }
 
     @Test
+    fun aCharacterThatDrawsNothingHidesNoMarkWhereverItComesFrom() {
+        // A tag character outside the first plane, a variation selector, a joiner of graphemes and a Hangul filler.
+        listOf("\uDB40\uDC01", "\uFE0F", "\u034F", "\u3164").forEach { unseen ->
+            assertTrue(readsAsShellCommand(unseen + "!ls"), unseen.map { it.code }.toString())
+            assertTrue(isSideQuestion(unseen + unseen + "/btw why"), unseen.map { it.code }.toString())
+            assertFalse(readsAsShellCommand(unseen + "ls!"))
+        }
+        // A character a person sees stays one, also when it takes two units.
+        assertFalse(readsAsShellCommand("\uD83D\uDE42!ls"))
+        assertFalse(isSideQuestion("\uD83D\uDE42/btw why"))
+    }
+
+    @Test
     fun onlyTheBareCommandsDetach() {
         assertTrue(isDetachCommand("/exit"))
         assertTrue(isDetachCommand("/quit"))

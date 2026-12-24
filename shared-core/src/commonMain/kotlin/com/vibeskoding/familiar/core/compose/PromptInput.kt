@@ -1,5 +1,9 @@
 package com.vibeskoding.familiar.core.compose
 
+import com.vibeskoding.familiar.core.digest.DEFAULT_IGNORABLE
+import com.vibeskoding.familiar.core.digest.codePointAtUnit
+import com.vibeskoding.familiar.core.digest.unitsOf
+
 private val lineBreaks = Regex("\r\n?|\u2028|\u2029")
 
 // C0 except tab and line feed, DEL, C1, and the marks that embed, override or isolate a text direction.
@@ -21,7 +25,7 @@ private val shellMarks = setOf('!', '\uFF01')
  * be typed with this mark, so such a text is never sent as a message. Characters nobody can see, such as a zero width
  * space or a byte order mark, do not hide the mark: the computer may drop them. O(length).
  */
-public fun readsAsShellCommand(text: String): Boolean = text.firstOrNull { !it.isInvisible() } in shellMarks
+public fun readsAsShellCommand(text: String): Boolean = text.getOrNull(firstVisible(text)) in shellMarks
 
 private val sideQuestion = Regex("""/btw(?![\w-])""", RegexOption.IGNORE_CASE)
 
@@ -29,7 +33,7 @@ private val sideQuestion = Regex("""/btw(?![\w-])""", RegexOption.IGNORE_CASE)
  * True for a side question (US-151). Typed into the session it would be a message of the conversation with every tool
  * allowed, so it is never sent there. As with the mark of a command, invisible characters hide nothing. O(length).
  */
-public fun isSideQuestion(text: String): Boolean = sideQuestion.matchesAt(text.dropWhile { it.isInvisible() }, 0)
+public fun isSideQuestion(text: String): Boolean = sideQuestion.matchesAt(text, firstVisible(text))
 
 /** Why a text is never typed into a session as a message. */
 public enum class PromptBar { ShellCommand, SideQuestion }
@@ -41,8 +45,21 @@ public fun barOf(text: String): PromptBar? = when {
     else -> null
 }
 
-private fun Char.isInvisible(): Boolean =
-    isWhitespace() || category == CharCategory.FORMAT || category == CharCategory.CONTROL
+/** Where the first character a person can see begins, or the length of [text]. By code point. O(n log r). */
+private fun firstVisible(text: String): Int {
+    var index = 0
+    while (index < text.length && isInvisible(text.codePointAtUnit(index))) {
+        index += unitsOf(text.codePointAtUnit(index))
+    }
+    return index
+}
+
+/** A blank, a control, a format character, or one Unicode says to draw nothing for, in any plane. */
+private fun isInvisible(codePoint: Int): Boolean =
+    codePoint in DEFAULT_IGNORABLE || (codePoint <= Char.MAX_VALUE.code && isUnseen(codePoint.toChar()))
+
+private fun isUnseen(mark: Char): Boolean =
+    mark.isWhitespace() || mark.category == CharCategory.FORMAT || mark.category == CharCategory.CONTROL
 
 /** `/exit` and `/quit` leave the session running (US-175); any other text, also `/exit now`, is a message. */
 public fun isDetachCommand(text: String): Boolean = text in detachCommands
