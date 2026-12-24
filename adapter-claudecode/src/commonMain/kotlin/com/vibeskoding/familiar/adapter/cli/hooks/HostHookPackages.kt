@@ -22,8 +22,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** What the installed files are made of: the reviewed [hook] of the app, this phone's [name] and new computer ids. */
-public class HookSource(public val hook: ByteArray, public val name: String, public val newHostId: () -> String)
+/** What the installed files are made of: the reviewed [hook] of the app, this phone's [name] and random ids (UUIDs). */
+public class HookSource(public val hook: ByteArray, public val name: String, public val newId: () -> String)
 
 /**
  * The hook files of every computer (US-013 to US-015). What this phone installed is kept in [records]; the computer
@@ -37,7 +37,7 @@ public class HostHookPackages(
     private val source: HookSource,
 ) : HookPackages {
     private val installer = HookInstaller(sha256, source.hook)
-    private val verifier = HookVerifier(sha256, installer.bundleSha)
+    private val verifier = HookVerifier(sha256, installer.bundleSha, source.newId)
     private val states = MutableStateFlow<Map<Long, CardsState>>(emptyMap())
     private val hostIds = mutableMapOf<Long, String>()
     private val changing = Mutex()
@@ -51,7 +51,9 @@ public class HostHookPackages(
 
     /** One look at [computerId]: the check before a lease and before every answer. */
     internal suspend fun verify(computerId: Long): Outcome<Verified, HostError> {
-        val record = records.of(computerId)
+        // After a reset or a renewal the phone has other keys than the computer knows: that is not paired any more.
+        val own = keys.phoneSigner(source.name).getOrNull()
+        val record = records.of(computerId)?.takeIf { own != null && it.signers.has(own) }
         val seen = if (record == null) {
             report(computerId, CardsState.Off(declined = records.wasDeclined(computerId)))
             Outcome.Failure(HostError.Failed("no hook files of this phone"))
@@ -83,7 +85,8 @@ public class HostHookPackages(
 
     private suspend fun prepare(computerId: Long, link: HostLink): Outcome<PreparedInstall, InstallError> =
         keys.phoneSigner(source.name).flatMap { own ->
-            installer.prepare(link, hostIds.getOrPut(computerId, source.newHostId), own)
+            val ids = HostIds(hostIds.getOrPut(computerId, source.newId), records.hostIdsBeside(computerId))
+            installer.prepare(link, ids, own)
         }
 
     override suspend fun decline(computerId: Long) {

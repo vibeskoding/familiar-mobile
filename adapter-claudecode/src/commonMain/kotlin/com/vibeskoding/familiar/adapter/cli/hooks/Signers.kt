@@ -10,22 +10,47 @@ import com.vibeskoding.familiar.host.approval.InstallError
 import com.vibeskoding.familiar.host.approval.PairedPhone
 import com.vibeskoding.familiar.host.security.AnswerKey
 import com.vibeskoding.familiar.host.security.ApprovalKeys
-import kotlin.io.encoding.Base64
 
 /** The name under which every phone signs; `ssh-keygen` looks it up in the signers file. */
 private const val PRINCIPAL = "familiar-phone"
-private const val LEAST_FIELDS = 5
+
+/**
+ * One line of `allowed_signers` in the only form that the app writes. `ssh-keygen` accepts many other forms (options in
+ * quotes, patterns, certificate authorities), so a line that is not exactly this text is never taken for a phone: the
+ * app and `ssh-keygen` could read two different keys from it.
+ */
+internal data class SignerLine(val key: AnswerKey, val public: P256PublicKey, val name: String) {
+    val text: String get() = "${startOf(key)}${public.keyFileFields()} $name"
+
+    companion object {
+        private val PRINTABLE = ' '..'~'
+
+        /** Key type, key and name. */
+        private const val FIELDS = 3
+
+        private fun startOf(key: AnswerKey) = "$PRINCIPAL namespaces=\"${key.namespace}\" "
+
+        fun of(key: AnswerKey, public: P256PublicKey, name: String): SignerLine =
+            SignerLine(key, public, name.filter { it in PRINTABLE }.trim().ifEmpty { "phone" })
+
+        /** The line in [text], or null unless writing it again gives exactly the same text. */
+        fun parse(text: String): SignerLine? {
+            val key = AnswerKey.entries.find { text.startsWith(startOf(it)) } ?: return null
+            val fields = text.removePrefix(startOf(key)).split(' ', limit = FIELDS)
+            val public = fields.takeIf { it.size == FIELDS }?.let { P256PublicKey.ofKeyFile(it[0], it[1]) }
+            return public?.let { of(key, it, fields.last()) }?.takeIf { it.text == text }
+        }
+    }
+}
 
 /** The two answer keys of this phone. */
 internal class PhoneSigner(val approve: P256PublicKey, val deny: P256PublicKey, private val name: String) {
     /** Its two lines of the signers file. */
     val lines: List<String>
-        get() = listOf(line(AnswerKey.Approve, approve), line(AnswerKey.Deny, deny))
-
-    private fun line(key: AnswerKey, public: P256PublicKey): String {
-        val comment = name.filter { it in ' '..'~' }.trim().ifEmpty { "phone" }
-        return "$PRINCIPAL namespaces=\"${key.namespace}\" ${public.keyFileFields()} $comment"
-    }
+        get() = listOf(
+            SignerLine.of(AnswerKey.Approve, approve, name).text,
+            SignerLine.of(AnswerKey.Deny, deny, name).text,
+        )
 }
 
 /** The public halves of this phone's answer keys under its [name]. */
@@ -38,35 +63,38 @@ internal suspend fun ApprovalKeys.phoneSigner(name: String): Outcome<PhoneSigner
 internal data class SignerFile(val lines: List<String>) {
     val text: String get() = lines.joinToString("") { "$it\n" }
 
-    /** The keys that can allow something. A deny line gives nobody more than a refusal, so it needs no question. */
-    fun phones(sha256: Sha256): List<PairedPhone> =
-        lines.filterNot { it.startsWith(DENY_START) }.map { phoneOf(it, sha256) }
+    /** True when the computer accepts both keys of [signer], under any name. */
+    fun has(signer: PhoneSigner): Boolean {
+        val known = lines.mapNotNull(SignerLine::parse).map { it.key to it.public.keyFileFields() }
+        val own = listOf(AnswerKey.Approve to signer.approve, AnswerKey.Deny to signer.deny)
+        return own.all { (key, public) -> key to public.keyFileFields() in known }
+    }
 
-    /** Without every line that can allow something and whose key is not in [fingerprints]. */
-    fun keeping(fingerprints: Set<String>, sha256: Sha256): SignerFile =
-        SignerFile(lines.filter { it.startsWith(DENY_START) || phoneOf(it, sha256).fingerprint in fingerprints })
+    /**
+     * Who the lines let in. A plain deny line gives nobody more than a refusal, so it needs no question. A line that is
+     * not in the app's own form stands for itself, whole: it may be a key that the hook accepts, but nobody can say
+     * whose, and it can only be removed.
+     */
+    fun phones(sha256: Sha256): List<PairedPhone> = lines.mapNotNull { line ->
+        val known = SignerLine.parse(line)
+        when (known?.key) {
+            null -> PairedPhone(name = "", fingerprint = line)
+            AnswerKey.Approve -> PairedPhone(known.name, known.public.fingerprint(sha256))
+            AnswerKey.Deny -> null
+        }
+    }
+
+    /**
+     * Only the lines that may stay: approve keys that the person confirmed by one of [fingerprints], and deny keys.
+     * A line in another form never stays, whatever was confirmed.
+     */
+    fun keeping(fingerprints: Set<String>, sha256: Sha256): SignerFile = SignerFile(
+        lines.mapNotNull(SignerLine::parse)
+            .filter { it.key == AnswerKey.Deny || it.public.fingerprint(sha256) in fingerprints }
+            .map(SignerLine::text),
+    )
 
     companion object {
-        private val DENY_START = "$PRINCIPAL namespaces=\"${AnswerKey.Deny.namespace}\" "
-
-        fun parse(text: String): SignerFile = SignerFile(text.lines().filter(String::isNotBlank))
-
-        /** Any line that is not understood is shown as it is: it may still be a key that the hook accepts. */
-        private fun phoneOf(line: String, sha256: Sha256): PairedPhone {
-            val fields = line.split(' ', limit = LEAST_FIELDS)
-            val blob = fields.getOrNull(LEAST_FIELDS - 2)?.let(::decoded)
-            return if (blob == null || !line.startsWith("$PRINCIPAL namespaces=")) {
-                PairedPhone(name = "", fingerprint = line)
-            } else {
-                val digest = Base64.encode(sha256.digest(blob)).trimEnd('=')
-                PairedPhone(fields.getOrNull(LEAST_FIELDS - 1).orEmpty(), "SHA256:$digest")
-            }
-        }
-
-        private fun decoded(text: String): ByteArray? = try {
-            Base64.decode(text)
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+        fun parse(text: String): SignerFile = SignerFile(text.split('\n').filter { it.isNotEmpty() })
     }
 }

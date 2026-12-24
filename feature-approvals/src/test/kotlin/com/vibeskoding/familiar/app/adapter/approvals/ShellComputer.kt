@@ -52,6 +52,9 @@ internal class ShellComputer(settings: String?) : HostLink {
     /** Added to the environment of the scripts. */
     val environment = mutableMapOf<String, String>()
 
+    /** When set, what every script claims to have printed, without running it: a computer that lies. */
+    var scripted: String? = null
+
     /** Runs before the next write of a file, to change something in between. */
     var beforeReplace: (String) -> Unit = {}
 
@@ -80,6 +83,7 @@ internal class ShellComputer(settings: String?) : HostLink {
     }
 
     override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> {
+        scripted?.let { return Outcome.Success(ScriptOutput(0, it, "")) }
         val process = shell("/bin/sh", "-s")
         process.outputStream.use { it.write(script.encodeToByteArray()) }
         val output = process.inputStream.readAllBytes().decodeToString()

@@ -1,17 +1,22 @@
 package com.vibeskoding.familiar.adapter.cli.hooks
 
 import com.vibeskoding.familiar.core.approval.ApprovalRequest
+import com.vibeskoding.familiar.core.approval.CardDecision
 import com.vibeskoding.familiar.core.approval.PersonAnswer
+import com.vibeskoding.familiar.core.approval.decision
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.core.result.mapError
-import com.vibeskoding.familiar.core.signing.hex
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.approval.AnswerError
-import com.vibeskoding.familiar.host.approval.AnsweredRequest
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.files.FileError
+import com.vibeskoding.familiar.host.records.ApprovalDecision
+import com.vibeskoding.familiar.host.records.ApprovalEntry
+import com.vibeskoding.familiar.host.records.ApprovalOutcome
+import com.vibeskoding.familiar.host.records.AuthMethod
+import com.vibeskoding.familiar.host.security.PersonProof
 
 /** Checks the computer's files, has the answer signed and writes it (architecture section 5.4). */
 internal class AnswerSender(
@@ -39,8 +44,12 @@ internal class AnswerSender(
     ): Outcome<Unit, AnswerError> {
         val target = AnswerTarget(seen.record.manifest.hostId, seen.hostNow + VALID_S)
         return sealer.seal(request, answer, target, reason).mapError(::answerError).flatMap { sealed ->
-            write(request, seen.record.place, sealed).map { tools.log.record(entryOf(request, answer, sealed)) }
+            write(request, seen.record.place, sealed).map { log(request, answer, sealed) }
         }
+    }
+
+    private suspend fun log(request: ApprovalRequest, answer: PersonAnswer, sealed: SealedAnswer) {
+        tools.log.record(entryOf(request, answer, sealed))
     }
 
     /** The first answer wins: a decision that is already there is never replaced. */
@@ -70,17 +79,39 @@ internal class AnswerSender(
         is SealError.TooLong -> AnswerError.TooLong(error.maxBytes)
     }
 
-    private fun entryOf(request: ApprovalRequest, answer: PersonAnswer, sealed: SealedAnswer) = AnsweredRequest(
-        session = request.decision.session,
-        tool = request.tool,
-        inputHash = tools.sha256.hex(request.input),
-        answer = answer,
-        proof = sealed.proof,
-        answeredAtMillis = tools.clock.nowMillis(),
+    /** The history gets the hash of the input, never the input. A failure to write it does not undo the answer. */
+    private fun entryOf(request: ApprovalRequest, answer: PersonAnswer, sealed: SealedAnswer) = ApprovalEntry(
+        computerId = request.decision.session.computerId,
+        sessionId = request.decision.session.sessionId.value,
+        tool = request.tool.take(LOGGED_TOOL_CHARS),
+        inputHash = tools.sha256.digest(request.input.encodeToByteArray()),
+        outcome = ApprovalOutcome(
+            decision = answer.decision.logged,
+            denyReason = (answer as? PersonAnswer.DenyWithReason)?.reason,
+            authMethod = sealed.proof.logged,
+        ),
+        decidedAtMs = tools.clock.nowMillis(),
     )
+
+    private val CardDecision.logged: ApprovalDecision
+        get() = when (this) {
+            CardDecision.Allowed -> ApprovalDecision.Allowed
+            CardDecision.Denied -> ApprovalDecision.Denied
+            CardDecision.Answered -> ApprovalDecision.Answered
+        }
+
+    private val PersonProof.logged: AuthMethod
+        get() = when (this) {
+            PersonProof.Biometric -> AuthMethod.Biometric
+            PersonProof.ScreenLock -> AuthMethod.DeviceCredential
+            PersonProof.None -> AuthMethod.None
+        }
 
     private companion object {
         /** How long an answer is good after the check; the hook refuses more than 120 s. */
         const val VALID_S = 90L
+
+        /** The longest tool name that the history's table takes. */
+        const val LOGGED_TOOL_CHARS = 128
     }
 }

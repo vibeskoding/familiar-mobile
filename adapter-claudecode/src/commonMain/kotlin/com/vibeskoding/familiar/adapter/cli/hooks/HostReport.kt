@@ -14,6 +14,9 @@ internal class HostReport(output: String) {
     /** The lines that name files and their digests, as text: what the phone compares with what it installed. */
     val listing: String = lines.filter { it.first in LISTED }.joinToString("\n") { "${it.first} ${it.second}" }
 
+    /** The last line: a script writes it only when everything before it worked. */
+    val last: String = output.trimEnd('\n').substringAfterLast('\n')
+
     /** The computer's clock in epoch seconds. */
     val now: Long? get() = first("now")?.toLongOrNull()
 

@@ -13,10 +13,10 @@ import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.signing.Sha256
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.approval.AnswerError
-import com.vibeskoding.familiar.host.approval.AnswerLog
 import com.vibeskoding.familiar.host.approval.ApprovalCard
 import com.vibeskoding.familiar.host.approval.DecisionCards
 import com.vibeskoding.familiar.host.connection.HostConnections
+import com.vibeskoding.familiar.host.records.ApprovalLog
 import com.vibeskoding.familiar.host.security.ApprovalKeys
 import com.vibeskoding.familiar.host.time.WallClock
 import kotlinx.coroutines.Job
@@ -36,7 +36,7 @@ public class DeskTools(
     public val keys: ApprovalKeys,
     public val sha256: Sha256,
     public val clock: WallClock,
-    public val log: AnswerLog,
+    public val log: ApprovalLog,
 )
 
 /**

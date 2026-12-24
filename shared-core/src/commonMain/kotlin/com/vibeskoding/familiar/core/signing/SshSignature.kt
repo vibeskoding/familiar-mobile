@@ -26,6 +26,23 @@ public class P256PublicKey private constructor(private val point: ByteArray) {
             return if (left == null || right == null) null else P256PublicKey(byteArrayOf(UNCOMPRESSED) + left + right)
         }
 
+        /** The key in the two fields that [keyFileFields] writes, or null unless they are exactly in that form. */
+        public fun ofKeyFile(type: String, blob: String): P256PublicKey? {
+            val wire = if (type == KEY_TYPE) decoded(blob) else null
+            val point = wire?.takeIf { it.size >= POINT_BYTES }?.let { it.copyOfRange(it.size - POINT_BYTES, it.size) }
+            return point?.takeIf { it.first() == UNCOMPRESSED }
+                ?.let(::P256PublicKey)
+                ?.takeIf { it.keyFileFields() == "$type $blob" }
+        }
+
+        private fun decoded(blob: String): ByteArray? = try {
+            Base64.decode(blob)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+
+        private const val POINT_BYTES = 65
+
         private fun coordinate(number: ByteArray): ByteArray? {
             val digits = number.dropWhile { it == 0.toByte() }
             if (digits.size > COORDINATE_BYTES) return null

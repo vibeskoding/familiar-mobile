@@ -18,6 +18,7 @@ internal object HookScripts {
         }
         own() { [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ]; }
         private() { own "$1" && chmod 700 "$1"; }
+        clean() { printf '%s' "$1" | tr -c '[:print:]' '?'; }
     """.trimIndent() + "\n"
 
     /** Facts about the computer before an install. It changes nothing. */
@@ -32,14 +33,15 @@ internal object HookScripts {
         run=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
         if own "$run"; then spool=$run/familiar; else spool=$state/run; fi
         printf 'config %s\nlogin %s\nhome %s\nstate %s\nspool %s\n' \
-          "$config" "$login" "$(cd -P "$HOME" && pwd -P)" "$state" "$spool"
+          "$(clean "$config")" "$(clean "$login")" "$(clean "$(cd -P "$HOME" && pwd -P)")" \
+          "$(clean "$state")" "$(clean "$spool")"
         for tool in awk od find ssh-keygen; do command -v "$tool" > /dev/null || echo "lacks $tool"; done
         command -v sha256sum > /dev/null || command -v shasum > /dev/null || echo 'lacks sha256sum'
         [ -x /usr/bin/env ] || echo 'lacks env'
         ssh-keygen -Y verify < /dev/null 2>&1 | grep -Eiq 'illegal option|invalid option|unknown option' && echo 'lacks ssh-keygen'
         managed=/etc/claude-code/managed-settings.json
         if grep -Eqs '"(allowManagedHooksOnly|disableAllHooks)"[[:space:]]*:[[:space:]]*true' "$managed"; then echo 'managed yes'; fi
-        [ ! -L "$config/familiar" ] || echo "unsafe $config/familiar"
+        [ ! -L "$config/familiar" ] || echo "unsafe $(clean "$config/familiar")"
         exit 0
     """.trimIndent()
 
@@ -72,21 +74,22 @@ internal object HookScripts {
 
     /**
      * Prints every file that must not change, and renews the lease only when all of them are exactly [expected]: the
-     * hook waits for the phone only while this has just been true.
+     * hook waits for the phone only while this has just been true. The last line says so with [tag], a word that
+     * nothing on the computer could know before.
      */
-    fun watch(place: HookPlace, expected: String, leaseSeconds: Int): String {
-        val given = "expected=${quoted(expected)}\nlease_s=$leaseSeconds\n"
-        return START + words(place) + given + WATCH
+    fun watch(place: HookPlace, expected: String, leaseSeconds: Int, tag: String): String {
+        val given = listOf("expected=${quoted(expected)}", "lease_s=$leaseSeconds", "tag=${quoted(tag)}")
+        return START + words(place) + given.joinToString("") { "$it\n" } + WATCH
     }
 
     private val WATCH = $$"""
         seen=$(
-          printf 'link %s\n' "$(readlink "$home/hooks/current")"
+          printf 'link %s\n' "$(clean "$(readlink "$home/hooks/current")")"
           for file in "$home/allowed_signers" "$home/host.json" "$home/hooks/current/"* "$home/hooks/current/".[!.]*; do
             [ -e "$file" ] || [ -L "$file" ] || continue
             kind=file
             [ ! -L "$file" ] || kind=linked
-            printf '%s %s %s\n' "$kind" "$(sum "$file")" "${file#"$home/"}"
+            printf '%s %s %s\n' "$kind" "$(sum "$file")" "$(clean "${file#"$home/"}")"
           done
           printf 'settings %s\n' "$(sum "$config/settings.json")"
         ) 2> /dev/null
@@ -94,18 +97,16 @@ internal object HookScripts {
         printf 'now %s\n%s\n' "$now" "$seen"
         if [ "$seen" != "$expected" ]; then
           rm -f "$spool/lease"
-          echo 'lease no'
           exit 0
         fi
         for folder in "$spool" "$spool/payload" "$spool/decision" "$spool/cancel" "$spool/signature" "$state"; do
           mkdir -p "$folder" && private "$folder" || { echo "unsafe $folder"; exit 0; }
         done
-        printf '%s\n' "$((now + lease_s))" > "$spool/lease.next" && mv -f "$spool/lease.next" "$spool/lease" &&
-          echo 'lease yes'
+        printf '%s\n' "$((now + lease_s))" > "$spool/lease.next" && mv -f "$spool/lease.next" "$spool/lease" || exit 0
         size=$(wc -c < "$state/events.jsonl" 2> /dev/null || echo 0)
         [ "$size" -le $$MAX_EVENT_BYTES ] || mv -f "$state/events.jsonl" "$state/events.1.jsonl"
         find "$state" -name 'events.*' -type f -mtime +$$EVENT_DAYS -exec rm -f {} +
-        exit 0
+        printf 'lease %s\n' "$tag"
     """.trimIndent()
 
     /** The last events and then every new one, for as long as the script runs. */

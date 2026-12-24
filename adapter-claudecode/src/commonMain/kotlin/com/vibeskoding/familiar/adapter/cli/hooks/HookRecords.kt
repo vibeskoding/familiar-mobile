@@ -16,6 +16,12 @@ public class HookRecords(private val phoneState: PhoneState) {
 
     internal suspend fun of(computerId: Long): HookRecord? = stored()[recordKey(computerId)]?.let(HookRecord::parse)
 
+    /** The host ids of every other computer than [computerId]. */
+    internal suspend fun hostIdsBeside(computerId: Long): Set<String> = (stored() - recordKey(computerId))
+        .filterKeys { it.startsWith(RECORD) }
+        .mapNotNull { HookRecord.parse(it.value)?.manifest?.hostId }
+        .toSet()
+
     internal suspend fun wasDeclined(computerId: Long): Boolean = declinedKey(computerId) in stored()
 
     internal suspend fun save(computerId: Long, record: HookRecord) =

@@ -10,11 +10,13 @@ import com.vibeskoding.familiar.host.approval.InstallError
 import com.vibeskoding.familiar.host.approval.InstallPlan
 import com.vibeskoding.familiar.host.fake.FakeConnections
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
+import com.vibeskoding.familiar.host.security.AnswerKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
+import java.util.UUID
 import kotlin.io.path.appendText
 import kotlin.io.path.deleteExisting
 import kotlin.io.path.exists
@@ -204,6 +206,110 @@ class HookPackagesTest {
     }
 
     @Test
+    fun aPhoneThatLostItsKeyIsNotPairedAnyMoreUntilItInstallsAgain() = runBlocking {
+        phone.installed()
+        phone.keys.renewApproveKey()
+        phone.look()
+        assertEquals(CardsState.Off(declined = false), phone.packages.state(ID).first())
+        phone.installed()
+        assertEquals(CardsState.Watching, phone.packages.state(ID).first())
+        assertEquals(2, computer.config.resolve("familiar/allowed_signers").readText().lines().count { "Phone" in it })
+    }
+
+    /** Each line is accepted by `ssh-keygen` for a planted key, but tries to look like the known phone. */
+    @Test
+    fun aCraftedSignerLineNeverPassesForAKnownPhone() = runBlocking {
+        phone.installed()
+        val signers = computer.config.resolve("familiar/allowed_signers")
+        val before = signers.readText()
+        val known = before.lines().first()
+        val (_, _, type, blob) = known.split(' ')
+        val planted = SoftwareKeys().public(AnswerKey.Approve).keyFileFields()
+        val crafted = listOf(
+            "familiar-phone namespaces=\"familiar-decision $type $blob\" $planted Phone",
+            """familiar-phone namespaces="familiar-decision",namespaces="x $blob" $planted Phone""",
+            "familiar-phone namespaces=\"familiar-decision\"  $planted Phone",
+            """familiar-phone namespaces="familiar-deny",namespaces="familiar-decision" $planted Phone""",
+            "familiar-phone,x namespaces=\"familiar-decision\" $planted Phone",
+            "familiar-phone namespaces=\"familiar-decision\" $type $blob= Phone",
+            """familiar-phone namespaces="familiar-decision" $type $blob Phone""" + "\tx",
+            "familiar-phone $planted Phone",
+        )
+        crafted.forEach { line ->
+            signers.writeText("$before$line\n")
+            phone.look()
+            val shown = assertIs<CardsState.NewPhones>(phone.packages.state(ID).first(), line).phones.single()
+            assertEquals(line, shown.fingerprint)
+            // Not even an explicit confirmation lets it in, and a reinstall drops it.
+            phone.packages.confirmPhones(ID, setOf(line, shown.fingerprint))
+            assertIs<CardsState.NewPhones>(phone.packages.state(ID).first(), line)
+            phone.installed(setOf(line))
+            assertEquals(before, signers.readText(), line)
+        }
+    }
+
+    @Test
+    fun nothingThatAFileOrALinkIsNamedCanTurnTheCardsOn() = runBlocking {
+        val familiar = computer.config.resolve("familiar")
+        val forged = "\nlease yes\nlease"
+        val changes = listOf<() -> Unit>(
+            { familiar.resolve("hooks/current/x$forged").writeText("x") },
+            {
+                val sha = Files.readSymbolicLink(familiar.resolve("hooks/current"))
+                familiar.resolve("hooks/current").deleteExisting()
+                Files.createSymbolicLink(familiar.resolve("hooks/current"), Path.of("$sha$forged"))
+            },
+        )
+        changes.forEachIndexed { index, change ->
+            phone.installed()
+            change()
+            phone.look()
+            val state = phone.packages.state(ID).first()
+            assertFalse(state == CardsState.Watching || state == CardsState.Outdated, "$index: $state")
+        }
+    }
+
+    @Test
+    fun aScriptThatOnlyClaimsSuccessIsNotBelieved() = runBlocking {
+        phone.installed()
+        val claims = listOf(
+            "now 1\nlease yes\n",
+            "now 1\nlease \n",
+            "lease yes",
+        )
+        claims.forEach { output ->
+            computer.scripted = output
+            val fresh = phone.restarted(computer)
+            fresh.look()
+            assertFalse(fresh.packages.state(ID).first() == CardsState.Watching, output)
+            computer.scripted = null
+        }
+    }
+
+    @Test
+    fun aComputerCannotTakeTheIdOfAnotherOne() = runBlocking {
+        phone.installed()
+        val other = ShellComputer(SETTINGS)
+        phone.connections.links[OTHER_ID] = other
+        val manifest = computer.config.resolve("familiar/host.json").readText()
+        other.folder("home/.claude/familiar").resolve("host.json").writeText(manifest)
+        val plan = assertNotNull(phone.packages.plan(OTHER_ID).getOrNull())
+        assertEquals(null, phone.packages.install(plan, emptySet()).errorOrNull())
+        val ids = listOf(ID, OTHER_ID).map { idIn(phone.stored(), it) }
+        assertEquals(2, ids.toSet().size, "$ids")
+        assertFalse(ids.first() in other.settingsFile.readText())
+        assertEquals(CardsState.Watching, phone.packages.state(OTHER_ID).first())
+        // The same computer keeps its id, also for a second phone.
+        val second = Phone(computer)
+        second.installed(assertNotNull(second.packages.plan(ID).getOrNull()).otherPhones.map { it.fingerprint }.toSet())
+        assertEquals(ids.first(), idIn(second.stored(), ID))
+        other.delete()
+    }
+
+    private fun idIn(stored: String, computerId: Long): String =
+        stored.substringAfter("hook:$computerId=").substringAfter("""hostId\":\"""").substringBefore("""\"""")
+
+    @Test
     fun sayingNoChangesNothingOnTheComputer() = runBlocking {
         val before = computer.contents()
         phone.packages.decline(ID)
@@ -213,6 +319,7 @@ class HookPackagesTest {
 }
 
 internal const val ID = 1L
+private const val OTHER_ID = 2L
 
 /** Has a secret that must never leave the computer. */
 internal val SETTINGS = """
@@ -226,10 +333,13 @@ internal val SETTINGS = """
 """.trimIndent() + "\n"
 
 /** One phone with its own keys and its own memory, connected to [computer]. */
-internal class Phone(computer: ShellComputer, name: String = "Phone") {
-    val keys = SoftwareKeys()
+internal class Phone(
+    computer: ShellComputer,
+    name: String = "Phone",
+    private val state: InMemoryPhoneState = InMemoryPhoneState(),
+    val keys: SoftwareKeys = SoftwareKeys(),
+) {
     val connections = FakeConnections(mutableMapOf(ID to computer))
-    private val state = InMemoryPhoneState()
     val records = HookRecords(state)
     val packages = HostHookPackages(
         connections = connections,
@@ -239,7 +349,7 @@ internal class Phone(computer: ShellComputer, name: String = "Phone") {
         source = HookSource(
             hook = Path.of(checkNotNull(System.getProperty("familiar.hook.bundle")), "familiar-hook").readBytes(),
             name = name,
-            newHostId = { HookComputer.HOST_ID },
+            newId = { "${UUID.randomUUID()}" },
         ),
     )
 
@@ -247,6 +357,9 @@ internal class Phone(computer: ShellComputer, name: String = "Phone") {
     suspend fun look() {
         packages.check(ID)
     }
+
+    /** The same phone after a new start of the app. */
+    fun restarted(computer: ShellComputer) = Phone(computer, state = state, keys = keys)
 
     suspend fun stored(): String = "${state.entries("approvals").first()}"
 }

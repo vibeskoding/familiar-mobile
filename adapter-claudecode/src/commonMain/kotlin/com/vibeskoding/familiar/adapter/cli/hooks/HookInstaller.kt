@@ -16,6 +16,15 @@ import com.vibeskoding.familiar.host.files.FileError
 /** The settings file at one moment. A null [text] is a file that does not exist. It never leaves the memory. */
 internal class SettingsNow(val text: String?, val sha: String?)
 
+/**
+ * Host ids for one computer: [fresh] is a new one, and [ofOthers] are those of this phone's other computers. The id is
+ * part of what an answer is signed for, so a computer that shows the id of another one gets a new id instead.
+ */
+internal class HostIds(private val fresh: String, private val ofOthers: Set<String>) {
+    /** The id that is on the computer, which other phones use too, or a new one. */
+    fun choose(present: String?): String = present?.takeIf { it !in ofOthers } ?: fresh
+}
+
 /** Everything an install writes, worked out before anything is written. */
 internal class PreparedInstall(
     val facts: HostFacts,
@@ -31,18 +40,18 @@ internal class PreparedInstall(
 internal class HookInstaller(private val sha256: Sha256, private val bundle: ByteArray) {
     val bundleSha: String = sha256.hex(bundle)
 
-    /** Works out an install; [newHostId] is used when the computer has no id yet. It writes nothing. */
-    suspend fun prepare(link: HostLink, newHostId: String, own: PhoneSigner): Outcome<PreparedInstall, InstallError> =
-        script(link, HookScripts.PROBE).flatMap(HostFacts::of).flatMap { preparedFor(link, it, newHostId, own) }
+    /** Works out an install with the host id that [ids] allows. It writes nothing. */
+    suspend fun prepare(link: HostLink, ids: HostIds, own: PhoneSigner): Outcome<PreparedInstall, InstallError> =
+        script(link, HookScripts.PROBE).flatMap(HostFacts::of).flatMap { preparedFor(link, it, ids, own) }
 
     private suspend fun preparedFor(
         link: HostLink,
         facts: HostFacts,
-        newHostId: String,
+        ids: HostIds,
         own: PhoneSigner,
     ): Outcome<PreparedInstall, InstallError> {
         val old = link.files.text(facts.place.manifest).getOrNull()?.let(HostManifest::parse)
-        val hostId = old?.hostId ?: newHostId
+        val hostId = ids.choose(old?.hostId)
         val entries = HookEntries(facts.place, hostId, facts.userHome)
         val others = link.files.text(facts.place.signers).getOrNull().orEmpty()
         val foreign = SignerFile(SignerFile.parse(others).lines - own.lines.toSet())

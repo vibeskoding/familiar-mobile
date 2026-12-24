@@ -10,12 +10,12 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.host.approval.AnswerError
-import com.vibeskoding.familiar.host.approval.AnsweredRequest
 import com.vibeskoding.familiar.host.approval.ApprovalCard
+import com.vibeskoding.familiar.host.records.ApprovalDecision
+import com.vibeskoding.familiar.host.records.AuthMethod
 import com.vibeskoding.familiar.host.security.AnswerKey
 import com.vibeskoding.familiar.host.security.KeyError
 import com.vibeskoding.familiar.host.security.PersonCheckError
-import com.vibeskoding.familiar.host.security.PersonProof
 import com.vibeskoding.familiar.host.time.WallClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,11 +39,11 @@ import kotlin.time.Duration.Companion.seconds
 class HookDeskTest {
     private val computer = ShellComputer(SETTINGS)
     private val phone = Phone(computer)
-    private val log = mutableListOf<AnsweredRequest>()
+    private val log = InMemoryApprovalLog()
     private val desk = HookDesk(
         phone.connections,
         phone.packages,
-        DeskTools(phone.records, phone.keys, JvmSha256, WallClock(System::currentTimeMillis)) { log += it },
+        DeskTools(phone.records, phone.keys, JvmSha256, WallClock(System::currentTimeMillis), log),
     )
 
     @AfterTest
@@ -90,7 +90,9 @@ class HookDeskTest {
         assertEquals(listOf(null, AnswerError.NotOpen), answers.map { it.errorOrNull() })
         assertTrue(""""updatedPermissions":$RULE""" in output(hook))
         assertEquals(CardState.AnsweredHere(CardDecision.Allowed), card { it is CardState.AnsweredHere }.state)
-        assertEquals(PersonAnswer.AlwaysAllow to PersonProof.Biometric, log.single().run { answer to proof })
+        val logged = assertNotNull(log.page(beforeId = null, limit = 2).getOrNull()).single().entry
+        assertEquals(ApprovalDecision.Allowed to AuthMethod.Biometric, logged.outcome.run { decision to authMethod })
+        assertEquals("Bash", logged.tool)
         assertEquals(emptyList(), desk.pending().first())
     }
 

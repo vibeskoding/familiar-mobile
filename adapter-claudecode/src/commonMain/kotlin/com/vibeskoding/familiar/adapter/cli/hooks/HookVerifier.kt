@@ -24,25 +24,40 @@ internal data class Verified(val state: CardsState, val hostNow: Long, val recor
  * Compares the hook files on the computer with what this phone installed (TE-27) and renews the lease in the same
  * step, so a changed file ends the lease at once. It is the check before every answer, too. One script per look; the
  * settings file itself is read only when its digest is a new one.
+ *
+ * What the script says about itself is not enough: the cards are on only when the phone's own comparison of the listing
+ * agrees and the last line has the random word of this very run.
  */
-internal class HookVerifier(private val sha256: Sha256, private val bundleSha: String) {
+internal class HookVerifier(
+    private val sha256: Sha256,
+    private val bundleSha: String,
+    private val newTag: () -> String,
+) {
     suspend fun verify(link: HostLink, record: HookRecord): Outcome<Verified, HostError> =
-        look(link, record).flatMap { report ->
-            val updated = if (report.listing == record.listing(sha256)) null else withNewSettings(link, record, report)
+        look(link, record).flatMap { look ->
+            val updated = if (look.unchanged) null else withNewSettings(link, record, look.report)
             // The settings file changed but our entries in it did not: look again, now with the new digest.
-            if (updated == null) Outcome.Success(report to record) else look(link, updated).map { it to updated }
-        }.flatMap { (report, current) ->
-            val now = report.now
+            if (updated == null) Outcome.Success(look to record) else look(link, updated).map { it to updated }
+        }.flatMap { (look, current) ->
+            val now = look.report.now
             if (now == null) {
                 Outcome.Failure(HostError.Failed("no clock"))
             } else {
-                Outcome.Success(Verified(stateOf(link, current, report), now, current))
+                Outcome.Success(Verified(stateOf(link, current, look), now, current))
             }
         }
 
-    private suspend fun look(link: HostLink, record: HookRecord): Outcome<HostReport, HostError> =
-        link.run(HookScripts.watch(record.place, record.listing(sha256), LEASE_S), SCRIPT_TIMEOUT)
-            .map { HostReport(it.stdout) }
+    /** One run of the script. [unchanged] is the phone's own comparison, [leased] the word of this run. */
+    private class Look(val report: HostReport, val unchanged: Boolean, val leased: Boolean)
+
+    private suspend fun look(link: HostLink, record: HookRecord): Outcome<Look, HostError> {
+        val expected = record.listing(sha256)
+        val tag = newTag()
+        return link.run(HookScripts.watch(record.place, expected, LEASE_S, tag), SCRIPT_TIMEOUT).map {
+            val report = HostReport(it.stdout)
+            Look(report, unchanged = report.listing == expected, leased = report.last == "lease $tag")
+        }
+    }
 
     private suspend fun withNewSettings(link: HostLink, record: HookRecord, report: HostReport): HookRecord? {
         val settings = link.files.text(record.place.settings).getOrNull()?.takeIf(record.entries::areIn)
@@ -50,13 +65,16 @@ internal class HookVerifier(private val sha256: Sha256, private val bundleSha: S
         return renewed?.takeIf { report.listing == it.listing(sha256) }
     }
 
-    private suspend fun stateOf(link: HostLink, record: HookRecord, report: HostReport): CardsState = when {
-        report.has("lease", "yes") ->
+    private suspend fun stateOf(link: HostLink, record: HookRecord, look: Look): CardsState = when {
+        look.unchanged && look.leased ->
             if (record.manifest.bundle == bundleSha) CardsState.Watching else CardsState.Outdated
 
-        report.listing.startsWith("link \nsettings") -> CardsState.Off(declined = false)
+        look.report.listing.startsWith("link \nsettings") -> CardsState.Off(declined = false)
 
-        else -> changeOf(link, record, report)
+        // Nothing changed, but the lease could not be written: no card can be answered.
+        look.unchanged -> CardsState.NotChecked
+
+        else -> changeOf(link, record, look.report)
     }
 
     private suspend fun changeOf(link: HostLink, record: HookRecord, report: HostReport): CardsState {

@@ -7,7 +7,6 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.security.KeyError
-import com.vibeskoding.familiar.host.security.PersonProof
 import kotlinx.coroutines.flow.Flow
 
 /** One request and where it stands. */
@@ -48,20 +47,4 @@ public interface DecisionCards : ApprovalDesk {
      * prompt shows [reason]. A success means the answer was written; the card's state says what the computer did.
      */
     public suspend fun answer(id: String, answer: PersonAnswer, reason: String): Outcome<Unit, AnswerError>
-}
-
-/** One answer for the local history (US-040). It never has the tool input, only its hash. */
-public data class AnsweredRequest(
-    val session: SessionRef,
-    val tool: String,
-    val inputHash: String,
-    val answer: PersonAnswer,
-    val proof: PersonProof,
-    val answeredAtMillis: Long,
-)
-
-/** Keeps the history of the answers given from this phone. */
-public fun interface AnswerLog {
-    /** Adds [entry]; a failure to write must not undo or delay the answer. */
-    public suspend fun record(entry: AnsweredRequest)
 }
