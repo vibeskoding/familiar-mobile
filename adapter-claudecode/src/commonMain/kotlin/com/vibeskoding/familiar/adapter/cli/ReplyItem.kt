@@ -6,8 +6,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-private val THINKING_BLOCKS = setOf("thinking", "redacted_thinking")
-private val TOOL_BLOCKS = setOf("tool_use", "server_tool_use", "mcp_tool_use")
+internal val THINKING_BLOCKS = setOf("thinking", "redacted_thinking")
+internal val TOOL_BLOCKS = setOf("tool_use", "server_tool_use", "mcp_tool_use")
 
 /** What an assistant record draws: a failure, the kind of its first block, or nothing. */
 internal fun assistantItem(record: Int, line: JsonObject): TranscriptItem? {
