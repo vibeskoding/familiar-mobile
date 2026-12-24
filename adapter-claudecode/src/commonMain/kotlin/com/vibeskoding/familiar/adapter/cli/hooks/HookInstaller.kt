@@ -10,6 +10,8 @@ import com.vibeskoding.familiar.core.signing.hex
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.approval.InstallError
 import com.vibeskoding.familiar.host.approval.InstallPlan
+import com.vibeskoding.familiar.host.approval.PlannedFile
+import com.vibeskoding.familiar.host.approval.PlannedUse
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.files.FileError
 
@@ -31,6 +33,7 @@ internal class PreparedInstall(
     val settings: SettingsNow,
     val merged: MergedSettings,
     val manifest: HostManifest,
+    val replaced: List<SettingsEntry>,
     val others: SignerFile,
 ) {
     val place: HookPlace get() = facts.place
@@ -56,14 +59,15 @@ internal class HookInstaller(private val sha256: Sha256, private val bundle: Byt
         val others = link.files.text(facts.place.signers).getOrNull().orEmpty()
         val foreign = SignerFile(SignerFile.parse(others).lines - own.lines.toSet())
         return settingsNow(link, facts.place).flatMap { settings ->
+            val replaced = settings.text?.let { SettingsText.ours(it, entries::isOurs) }.orEmpty()
             withoutOld(settings, old, entries).flatMap { SettingsText.merged(it, entries.all) }.map { merged ->
                 val manifest = HostManifest(hostId, bundleSha, merged.created, HOOK_PROTOCOL)
-                PreparedInstall(facts, settings, merged, manifest, foreign)
+                PreparedInstall(facts, settings, merged, manifest, replaced, foreign)
             }
         }
     }
 
-    private suspend fun settingsNow(link: HostLink, place: HookPlace): Outcome<SettingsNow, InstallError> =
+    suspend fun settingsNow(link: HostLink, place: HookPlace): Outcome<SettingsNow, InstallError> =
         when (val read = link.files.text(place.settings)) {
             is Outcome.Success -> Outcome.Success(SettingsNow(read.value, sha256.hex(read.value)))
 
@@ -86,21 +90,26 @@ internal class HookInstaller(private val sha256: Sha256, private val bundle: Byt
             ?: Outcome.Failure(InstallError.SettingsUnreadable)
     }
 
-    fun planOf(computerId: Long, prepared: PreparedInstall): InstallPlan = InstallPlan(
-        computerId = computerId,
-        settingsPath = prepared.place.settings,
-        entries = HookEntries(prepared.place, prepared.manifest.hostId, prepared.facts.userHome).all.map {
-            "${it.list.joinToString(".")}: ${it.json}"
-        },
-        files = listOf(
-            "${prepared.place.bundle(bundleSha)}/$HOOK_FILE",
-            "${prepared.place.home}/hooks/current",
-            prepared.place.signers,
-            prepared.place.manifest,
-        ),
-        backupFolder = prepared.place.backups,
-        otherPhones = prepared.others.phones(sha256),
-    )
+    fun planOf(computerId: Long, prepared: PreparedInstall): InstallPlan {
+        val place = prepared.place
+        return InstallPlan(
+            computerId = computerId,
+            settingsPath = place.settings,
+            entries = HookEntries(place, prepared.manifest.hostId, prepared.facts.userHome).all.map { it.line },
+            replaced = prepared.replaced.map { it.line },
+            files = listOf(
+                PlannedFile("${place.bundle(bundleSha)}/$HOOK_FILE", PlannedUse.Hook),
+                PlannedFile("${place.home}/hooks/current", PlannedUse.CurrentVersion),
+                PlannedFile(place.signers, PlannedUse.Phones),
+                PlannedFile(place.manifest, PlannedUse.ComputerId),
+                PlannedFile(place.spool, PlannedUse.Requests),
+                PlannedFile(place.state, PlannedUse.Events),
+            ),
+            backupFolder = place.backups,
+            otherPhones = prepared.others.phones(sha256),
+            waitSeconds = HookEntries.WAIT_S,
+        )
+    }
 
     /** Writes the files first and the settings last: until then nothing runs the hook. */
     suspend fun install(
@@ -121,7 +130,7 @@ internal class HookInstaller(private val sha256: Sha256, private val bundle: Byt
     }
 
     /** Replaces the settings file only if it is still the one that was read. */
-    private suspend fun writeSettings(
+    suspend fun writeSettings(
         link: HostLink,
         place: HookPlace,
         before: SettingsNow,
@@ -140,29 +149,11 @@ internal class HookInstaller(private val sha256: Sha256, private val bundle: Byt
         }
     }
 
-    /** Takes the trust away first, then the entries, then the files (US-014). */
-    suspend fun uninstall(link: HostLink, record: HookRecord): Outcome<Unit, InstallError> {
-        val place = record.place
-        return settingsNow(link, place).flatMap { settings ->
-            val text = settings.text
-            val cleaned = text?.let { SettingsText.removed(it, record.manifest.created, record.entries::isOurs) }
-            if (text != null && cleaned == null) {
-                Outcome.Failure(InstallError.SettingsUnreadable)
-            } else {
-                val released = done(link, HookScripts.release(place))
-                val written = released.flatMap {
-                    cleaned?.let { rest -> writeSettings(link, place, settings, rest).map { } } ?: released
-                }
-                written.flatMap { done(link, HookScripts.remove(place)) }
-            }
-        }
-    }
-
-    private suspend fun script(link: HostLink, script: String): Outcome<HostReport, InstallError> =
+    suspend fun script(link: HostLink, script: String): Outcome<HostReport, InstallError> =
         link.run(script, SCRIPT_TIMEOUT).map { HostReport(it.stdout) }.mapError(InstallError::Host)
 
     /** Runs a script that says `done yes` when every step of it worked. */
-    private suspend fun done(link: HostLink, script: String): Outcome<Unit, InstallError> =
+    suspend fun done(link: HostLink, script: String): Outcome<Unit, InstallError> =
         script(link, script).flatMap { report ->
             val unsafe = report.first("unsafe")
             when {

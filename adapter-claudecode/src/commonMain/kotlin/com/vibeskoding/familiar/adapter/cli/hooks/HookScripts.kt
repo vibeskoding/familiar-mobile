@@ -91,7 +91,9 @@ internal object HookScripts {
         [ "$(sum "$file")" = $$bundleSha ] || { echo 'done no'; exit 0; }
         chmod 500 "$file" && chmod 600 "$home/allowed_signers" "$home/host.json" || { echo 'done no'; exit 0; }
         if [ -f "$config/settings.json" ]; then
-          cp "$config/settings.json" "$home/backup/settings.$(date -u +%Y%m%dT%H%M%SZ).json" || { echo 'done no'; exit 0; }
+          copy=$home/backup/settings.$(date -u +%Y%m%dT%H%M%SZ).json
+          # A second install in the same second never writes over the copy without our entries.
+          [ -f "$copy" ] || cp "$config/settings.json" "$copy" || { echo 'done no'; exit 0; }
         fi
         rm -f "$home/hooks/next"
         ln -s $$bundleSha "$home/hooks/next" || { echo 'done no'; exit 0; }
@@ -171,6 +173,38 @@ internal object HookScripts {
           waits[session] && (asked[session, input] || index(ends, " " field("event") " ")) { print }
         '
     """.trimIndent() + "\n"
+
+    /**
+     * The facts of the newest copy of the settings file that was made before our entries were in it. A settings file
+     * that is a link gets no offer: putting a copy back would replace the link. Nothing of either file is printed.
+     */
+    fun backup(place: HookPlace): String = START + words(place) + $$"""
+        written() { stat -c %Y "$1" 2> /dev/null || stat -f %m "$1"; }
+        copy=
+        for file in "$home/backup/"settings.*.json; do
+          [ -f "$file" ] && [ ! -L "$file" ] || continue
+          grep -qF '/familiar/hooks/current/$$HOOK_FILE' "$file" || copy=$file
+        done
+        [ -n "$copy" ] && [ -f "$config/settings.json" ] && [ ! -L "$config/settings.json" ] || exit 0
+        printf 'copy %s\ncopy-sum %s\nsaved %s\nchanged %s\n' \
+          "$(clean "${copy##*/}")" "$(sum "$copy")" "$(written "$copy")" "$(written "$config/settings.json")"
+    """.trimIndent()
+
+    /**
+     * Puts the copy [name] back in one step, with the rights that the settings file has now, and only while that file
+     * is still the one with the digest [settingsSha].
+     */
+    fun restore(place: HookPlace, name: String, settingsSha: String): String = START + words(place) + $$"""
+        copy=$home/backup/$$name
+        next=$home/backup/next
+        same() { [ "$(sum "$config/settings.json")" = $$settingsSha ]; }
+        same && [ ! -L "$config/settings.json" ] || { echo 'done changed'; exit 0; }
+        rm -f "$next"
+        if cp -p "$config/settings.json" "$next" && cat "$copy" > "$next" && [ "$(sum "$next")" = "$(sum "$copy")" ]; then
+          if same; then mv -f "$next" "$config/settings.json" && echo 'done yes'; else echo 'done changed'; fi
+        fi
+        rm -f "$next"
+    """.trimIndent()
 
     /** Ends the trust first, so that a waiting hook stops at once; the folders follow in [remove]. */
     fun release(place: HookPlace): String = START + words(place) + $$"""

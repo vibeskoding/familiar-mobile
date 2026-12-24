@@ -4,7 +4,10 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.approval.InstallError
 
 /** One entry of ours: [json] at the end of the list [list] (`hooks.Stop`, `permissions.deny`). */
-internal data class SettingsEntry(val list: List<String>, val json: String)
+internal data class SettingsEntry(val list: List<String>, val json: String) {
+    /** The entry as the consent shows it. */
+    val line: String get() = "${list.joinToString(".")}: $json"
+}
 
 /** The settings [text] with our entries. [created] names the lists and objects that were not there before. */
 internal data class MergedSettings(val text: String, val created: List<String>)
