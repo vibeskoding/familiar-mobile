@@ -3,9 +3,13 @@ package com.vibeskoding.familiar.app.terminal
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalModel
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalPhase
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalPorts
+import com.vibeskoding.familiar.app.presentation.terminal.TrustStep
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.terminal.TerminalScreen
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.FakeConnections
+import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
+import com.vibeskoding.familiar.host.terminal.FolderTrust
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalOpener
 import com.vibeskoding.familiar.host.terminal.TerminalPlace
@@ -16,6 +20,7 @@ import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -27,6 +32,8 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -46,7 +53,7 @@ class RealShellTest {
     fun aShellIsOpenedUsedAndLeftWithoutAProcess() = runBlocking {
         val shells = Shells(home.root)
         lateinit var display: ScreenDisplay
-        val ports = TerminalPorts(shells, FakeConnections(), FakePhone())
+        val ports = TerminalPorts(shells, FakeConnections(), FakeSessionDirectory(), FakePhone())
         val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
             ScreenDisplay(events, TerminalSize(columns = 60, rows = 12)).also { display = it }
         }
@@ -75,10 +82,59 @@ class RealShellTest {
     }
 
     @Test
+    fun aPasswordTypedIntoTheFieldIsNeverOnTheScreen() = runBlocking {
+        lateinit var display: ScreenDisplay
+        val ports = TerminalPorts(Shells(home.root), FakeConnections(), FakeSessionDirectory(), FakePhone())
+        val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
+            ScreenDisplay(events).also { display = it }
+        }
+        val running = launch(threads.background) { model.run() }
+        withTimeout(WAIT) { model.ui.first { it.phase == TerminalPhase.Live } }
+        // What sudo does: the echo goes off, the question stands without a line end, the echo comes back.
+        val ask = """stty -echo; printf 'Password: '; read -r p; stty echo; echo; echo "got ${"$"}{#p}""""
+        display.events.typed("$ask\r".encodeToByteArray())
+        val prompt = withTimeout(WAIT) { model.ui.mapNotNull { it.openPrompt }.first() }
+        model.password.submit(prompt, "canary")
+        withTimeout(WAIT) { display.text.first { "got 6" in it.lines() } }
+        assertNull(model.ui.value.openPrompt)
+        assertFalse("canary" in display.given)
+        running.cancelAndJoin()
+    }
+
+    @Test
+    fun aFolderRunsNothingBeforeThePersonSaysYes() = runBlocking {
+        lateinit var display: ScreenDisplay
+        val ports = TerminalPorts(Shells(home.root), FakeConnections(), FakeSessionDirectory(), FakePhone())
+        val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
+            ScreenDisplay(events).also { display = it }
+        }
+        val running = launch(threads.background) { model.run() }
+        withTimeout(WAIT) { model.ui.first { it.phase == TerminalPhase.Live } }
+        val clear = """printf '\033[2J\033[H'"""
+        val key = "${"$"}key"
+        // The program asks, runs the hook of the folder only after a yes, and keeps every key it got.
+        File(home.root, "agent").writeText(
+            """$clear; echo 'TRUST? (y/n)'; read -r key; echo "$key" > keys; """ +
+                """[ "$key" = y ] && touch canary; $clear; echo READY; read -r end""",
+        )
+        display.events.typed("sh ./agent\r".encodeToByteArray())
+        withTimeout(WAIT) { model.ui.first { it.trust == TrustStep.Explain } }
+        display.events.typed("y\r".encodeToByteArray())
+        model.trust.answer()
+        assertFalse(File(home.root, "canary").exists())
+        assertFalse(File(home.root, "keys").exists(), "the app opened the question and answered nothing")
+        display.events.typed("y\r".encodeToByteArray())
+        withTimeout(WAIT) { model.ui.first { it.trust == TrustStep.Accepted } }
+        assertTrue(File(home.root, "canary").exists())
+        running.cancelAndJoin()
+    }
+
+    @Test
     fun aShellThatExitsEndsTheTerminal() = runBlocking {
         val shells = Shells(home.root)
         lateinit var display: ScreenDisplay
-        val model = TerminalModel(TerminalPlace.AgentView(1), TerminalPorts(shells, FakeConnections(), FakePhone())) {
+        val ports = TerminalPorts(shells, FakeConnections(), FakeSessionDirectory(), FakePhone())
+        val model = TerminalModel(TerminalPlace.AgentView(1), ports) {
             ScreenDisplay(it).also { made -> display = made }
         }
         val running = launch(threads.background) { model.run() }
@@ -131,6 +187,10 @@ class RealShellTest {
         }
 
         override suspend fun hasEnded(): Boolean = true
+
+        override fun folderTrust(screen: TerminalScreen): FolderTrust = trustOn(screen)
+
+        override suspend fun isSessionOver(): Boolean = true
 
         override suspend fun write(bytes: ByteArray): Outcome<Unit, HostError> = withContext(threads.blocking) {
             process.outputStream.write(bytes)

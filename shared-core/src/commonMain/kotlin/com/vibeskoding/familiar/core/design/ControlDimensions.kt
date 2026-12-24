@@ -5,18 +5,18 @@ package com.vibeskoding.familiar.core.design
 
 /** The on/off switch and the tick box of an option row. */
 public object SwitchTokens {
-    public val trackWidth: Dp = Dp.of(36)
-    public val trackHeight: Dp = Dp.of(20)
-    public val thumb: Dp = Dp.of(16)
+    public val trackWidth: DensityDp = DensityDp.of(36, 44)
+    public val trackHeight: DensityDp = DensityDp.of(20, 24)
+    public val thumb: DensityDp = DensityDp.of(16, 20)
     public val inset: Dp = Dp.of(2)
-    public val check: Dp = Dp.of(16)
+    public val check: DensityDp = DensityDp.of(16, 20)
 }
 
 /** Menus, banners and messages that float above a pane. */
 public object OverlayTokens {
     public val menuMinWidth: Dp = Dp.of(200)
-    public val menuSection: Dp = Dp.of(24)
-    public val banner: Dp = Dp.of(32)
+    public val menuSection: DensityDp = DensityDp.of(24, 32)
+    public val banner: DensityDp = DensityDp.of(32, 40)
     public val messageMaxWidth: Dp = Dp.of(480)
     public val elevation: Dp = Dp.of(8)
 

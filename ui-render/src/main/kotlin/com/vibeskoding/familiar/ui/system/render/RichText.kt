@@ -9,19 +9,15 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
-import com.vibeskoding.familiar.core.design.TypeTokens
+import com.vibeskoding.familiar.core.render.TextMark
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
-import com.vibeskoding.familiar.ui.system.theme.toTextUnit
 
 @Composable
-internal fun bodyStyle(): TextStyle {
-    val size = TypeTokens.chat.toTextUnit()
-    val colour = FamiliarTheme.palette.surface.foreground.toColor()
-    return TextStyle(colour, size, lineHeight = size * TypeTokens.ASSISTANT_LEADING)
-}
+internal fun bodyStyle(): TextStyle =
+    TextRole.Chat.style.copy(color = FamiliarTheme.palette.surface.foreground.toColor())
 
 /**
  * Code beside prose: its small letters are 0.85 to 0.90 as high as those of the prose, and its lines at most 0.80 as
@@ -31,26 +27,25 @@ internal const val CODE_SCALE: Float = 0.87f
 
 /** Code always reads from left to right: a name in another script must not move the words around it. */
 @Composable
-internal fun codeStyle(): TextStyle {
-    val size = TypeTokens.chat.toTextUnit() * CODE_SCALE
-    return TextRole.Code.style.copy(
-        color = FamiliarTheme.palette.surface.foreground.toColor(),
-        fontSize = size,
-        lineHeight = size * TypeTokens.LEADING,
-        textDirection = TextDirection.Ltr,
-    )
-}
+internal fun codeStyle(): TextStyle = TextRole.ChatCode.style.copy(
+    color = FamiliarTheme.palette.surface.foreground.toColor(),
+    textDirection = TextDirection.Ltr,
+)
 
 /** [raw] with every hidden character as an escape in its own colour, so it is not taken for text of the source. */
 @Composable
 internal fun visible(raw: String): AnnotatedString {
-    val colour = FamiliarTheme.palette.state.waitingText.toColor()
-    return remember(raw, colour) {
-        val seen = visibleText(raw)
-        val escape = SpanStyle(color = colour, fontFamily = FontFamily.Monospace)
-        AnnotatedString(seen.text, seen.marks.map { AnnotatedString.Range(escape, it.start, it.end) })
-    }
+    val escape = escapeStyle()
+    return remember(raw, escape) { visibleText(raw).let { AnnotatedString(it.text, it.marks.escapes(escape)) } }
 }
+
+@Composable
+internal fun escapeStyle(): SpanStyle =
+    SpanStyle(color = FamiliarTheme.palette.state.waitingText.toColor(), fontFamily = FontFamily.Monospace)
+
+/** The marks in the look of [escape], so what the app wrote is not taken for text of the source. */
+internal fun List<TextMark>.escapes(escape: SpanStyle): List<AnnotatedString.Range<SpanStyle>> =
+    map { AnnotatedString.Range(escape, it.start, it.end) }
 
 /**
  * Markdown [source] as native text; raw HTML stays text and a remote picture is never fetched (SR-23). [onLink] gets
@@ -76,10 +71,4 @@ fun CodeText(code: CodeInput, modifier: Modifier = Modifier) {
 @Composable
 fun PlainText(text: String, modifier: Modifier = Modifier) {
     BasicText(visible(text), modifier, style = bodyStyle())
-}
-
-/** One unified [diff] of one file, with added and removed lines marked by sign and colour. */
-@Composable
-fun DiffText(diff: String, modifier: Modifier = Modifier) {
-    BasicText(visible(diff), modifier, style = codeStyle())
 }

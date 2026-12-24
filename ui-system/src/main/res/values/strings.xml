@@ -117,6 +117,7 @@
     <string name="system_cancel">Cancel</string>
     <string name="system_close">Close</string>
     <string name="system_more_actions">More actions</string>
+    <string name="system_error">Error</string>
     <string name="system_filter">Filter</string>
     <string name="system_selected">Selected</string>
     <string name="system_no_match">Nothing matches.</string>

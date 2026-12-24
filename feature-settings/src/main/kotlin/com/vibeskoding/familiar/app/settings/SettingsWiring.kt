@@ -4,7 +4,6 @@ import com.vibeskoding.familiar.app.adapter.about.PhonePages
 import com.vibeskoding.familiar.app.adapter.about.ShippedLicences
 import com.vibeskoding.familiar.app.adapter.report.PastExits
 import com.vibeskoding.familiar.app.adapter.update.DailyCheck
-import com.vibeskoding.familiar.app.adapter.update.UpdateNotification
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Feature
@@ -67,8 +66,9 @@ class SettingsWiring(val services: AppServices) {
             pages = pages,
             updates = UpdatesPorts(model, updating.phone) {
                 val updates = updates ?: return@UpdatesPorts
-                UpdateNotification(platform.context).putAway()
-                LaunchCheck(platform.computers, updates, DailyCheck(platform.context)::plan).start()
+                updateNotification(platform.context).putAway()
+                val daily = DailyCheck(platform.context, UpdateCheckWorker::class.java)
+                LaunchCheck(platform.computers, updates, daily::plan).start()
             },
             scope = platform.scope,
         )

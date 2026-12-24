@@ -14,26 +14,32 @@ public enum class TurnPhase { Unsaid, Running, Ended }
 
 /**
  * What a conversation proves so far, folded over its signals (pattern: finite state machine). [openCalls] are the
- * tool calls of the running turn without a result, and [lastAtMillis] is the computer's time of the last signal.
+ * tool calls of the running turn without a result, oldest first, and [turn] is that turn; [lastAtMillis] is the
+ * computer's time of the last signal.
  */
 public data class ConversationProgress(
     val phase: TurnPhase = TurnPhase.Unsaid,
-    val openCalls: Set<String> = emptySet(),
+    val openCalls: Map<String, ToolKind> = emptyMap(),
+    val turn: RunningTurn? = null,
     val context: ContextUse? = null,
     val lastAtMillis: Long? = null,
 ) {
     /** The progress after [signals], oldest first. O(number of signals), amortised. */
     public fun after(signals: List<ConversationSignal>): ConversationProgress {
-        val calls = openCalls.toMutableSet()
+        val calls = openCalls.toMutableMap()
         var phase = phase
         var context = context
+        var turn = turn
         for (signal in signals) {
             when (signal) {
-                is ConversationSignal.Prompted -> phase = TurnPhase.Running
+                is ConversationSignal.Prompted -> {
+                    phase = TurnPhase.Running
+                    turn = turn ?: RunningTurn(signal.atMillis)
+                }
 
                 is ConversationSignal.Called -> {
                     phase = TurnPhase.Running
-                    calls += signal.callId
+                    calls[signal.callId] = signal.kind
                 }
 
                 is ConversationSignal.Answered -> {
@@ -45,14 +51,17 @@ public data class ConversationProgress(
 
                 is ConversationSignal.Ended -> {
                     phase = TurnPhase.Ended
+                    turn = null
                     calls.clear()
                 }
+
+                is ConversationSignal.Spent -> turn = turn?.after(signal)
 
                 is ConversationSignal.Filled -> context = signal.use
             }
         }
         val lastAt = signals.lastOrNull { it.atMillis != null }?.atMillis ?: lastAtMillis
-        return ConversationProgress(phase, calls, context, lastAt)
+        return ConversationProgress(phase, calls, turn, context, lastAt)
     }
 }
 

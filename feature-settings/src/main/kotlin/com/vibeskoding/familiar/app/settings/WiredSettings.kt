@@ -12,10 +12,13 @@ internal val wiredSettings: Set<Setting<*>> =
     setOf(
         Settings.appLock,
         Settings.autoCompact,
+        Settings.chatLineHeight,
+        Settings.density,
         Settings.enterSends,
         Settings.keepConnected,
         Settings.lockScreenDetails,
         Settings.problemReports,
+        Settings.theme,
     )
 
 /** What the updater reads; shown only in a build that has one. */

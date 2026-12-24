@@ -7,6 +7,8 @@ dependencies {
 }
 
 tasks.test {
+    // Konsist holds the syntax trees of every module at once. In the default 512 MB the tests stop half way or hang.
+    maxHeapSize = "2g"
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }

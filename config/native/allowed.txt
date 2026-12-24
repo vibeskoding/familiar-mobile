@@ -1,0 +1,4 @@
+# Native libraries the release APKs may hold (TE-74, checked by :androidApp:checkReleaseApks). One line: file<tab>from what and why.
+# A new line needs a reason; the security review reads this file.
+libandroidx.graphics.path.so	androidx.graphics:graphics-path (Apache-2.0): draws paths for Compose
+libjni_cb_term.so	org.connectbot:termlib (Apache-2.0): the terminal emulator of the terminal screen

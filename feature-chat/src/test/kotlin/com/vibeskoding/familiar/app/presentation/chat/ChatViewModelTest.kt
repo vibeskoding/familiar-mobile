@@ -5,12 +5,15 @@ import com.vibeskoding.familiar.app.data.chat.LiveConversations
 import com.vibeskoding.familiar.app.support.TestComputer
 import com.vibeskoding.familiar.app.support.TestComputer.Companion.prompt
 import com.vibeskoding.familiar.core.render.plainText
+import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -31,6 +34,7 @@ class ChatViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val scope = CoroutineScope(dispatcher + SupervisorJob())
     private val computer = TestComputer()
+    private val turn = MutableSharedFlow<TurnState>(replay = 1)
     private var retries = 0
 
     @BeforeEach
@@ -48,6 +52,7 @@ class ChatViewModelTest {
         val live = LiveConversations({ reader }, scope, dispatcher).of(computer.session)
         val holder = ChatViewModel(
             live = live,
+            turn = turn,
             earlier = { reader.earlier(computer.session, it) },
             reconnect = { retries++ },
             markdown = NativeMarkdown,
@@ -68,6 +73,22 @@ class ChatViewModelTest {
         val state = content(open())
         assertEquals(listOf("hello", "hi"), state.rows.map(::textOf))
         assertEquals(Older.None, state.older)
+    }
+
+    @Test
+    fun aCallFollowsTheTurnUntilItsResultComes() {
+        computer.connect()
+        val call = """{"type":"tool_use","id":"t","name":"Bash","input":{}}"""
+        computer.write("""{"type":"assistant","message":{"content":[$call]}}""")
+        val holder = open()
+        fun outcome() = assertIs<ChatRow.Step>(content(holder).rows.single()).outcome
+        assertEquals(StepOutcome.NoResult, outcome())
+        turn.tryEmit(TurnState.Working)
+        assertEquals(StepOutcome.Running, outcome())
+        assertEquals(Working(null, 0L, ToolKind.Run, agents = 0), content(holder).working)
+        turn.tryEmit(TurnState.WaitingForPerson)
+        assertEquals(null, content(holder).working)
+        assertEquals(StepOutcome.WaitingForPermission, outcome())
     }
 
     @Test

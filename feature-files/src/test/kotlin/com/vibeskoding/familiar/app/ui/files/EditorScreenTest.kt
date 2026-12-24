@@ -116,7 +116,7 @@ class EditorScreenTest {
         val difference = unifiedDiff("theirs", "mine", "a.txt", "a.txt")
         show(ready.copy(question = EditorQuestion.Conflict(difference)))
         compose.onNodeWithText("Show differences").performClick()
-        compose.onNodeWithText("+mine", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("mine").assertIsDisplayed()
         listOf("Reload, lose my changes", "Overwrite", "Save as copy").forEach {
             compose.onNodeWithText(it).performClick()
         }

@@ -53,6 +53,16 @@ class ShellModelTest {
     }
 
     @Test
+    fun aLinkOpensItsPlacesAndAnEmptyOneChangesNothing() {
+        visit(Destination.Settings)
+        model.openLink(emptyList())
+        assertEquals(Destination.Settings, model.stack.current.place)
+        model.openLink(listOf(Destination.Computers, Destination.ComputerCards(4)))
+        val expected = listOf(Destination.Sessions, Destination.Computers, Destination.ComputerCards(4))
+        assertEquals(expected, model.stack.entries.map { it.place })
+    }
+
+    @Test
     fun aFirstStartShowsTheList() {
         assertEquals(PlaceStack(), model.stack)
         assertEquals(SidebarMode.Open, model.sidebar)

@@ -117,6 +117,24 @@ Spikes that never ran (SPK-03, 04, 08, 10, 13, 14, 21, 22, 23, 25 to 28, 48 to 5
 answers the part that the fake host or a JVM test can answer, writes the result in its report, and hides the control
 behind its capability when only the real CLI can prove it. No control pretends to work.
 
+### Added by the parity audit of 2026-12-25 (DEC-220..DEC-239)
+
+Take the first column first. Security-sensitive rows need a second reader before the merge.
+
+| # | Before the next APK | After it |
+|---|---|---|
+| P1 | US-191.5 (two places of one session become one) | US-195.6 (dim quarter behind the arc), US-227 with the density theme, US-198.5 slot |
+| P2 | US-054.10, .11 in the notifications that are being built | US-011.10, US-012.5 |
+| P3 | US-038.9 (**security**: an equal call closes a card that still waits), US-037.7 | US-038.8, US-039.2, US-187.2, US-119.2 |
+| P4 | US-228 with TE-216 (today: a bare error) | US-024.5 detail, US-096.3, US-147.6, focus of the search for `/resume` |
+| P5 | US-199.4 | US-157.4, US-198.5, US-227.2, US-230, US-231 (its pictures with P8) |
+| P6 | US-151.11 (`/btw` must not be typed into the session), the Bypass texts of US-187.2 | US-145.6, US-197.4, US-229, US-226, US-032.6, US-143.5, US-151.10 (**security**) |
+| P7 | US-027.16 (**sending fails on a wide terminal**) | US-041.11, the pane rule in TE-215 |
+| P8 | - | US-198.5 for drawn blocks, US-199.4 in previews |
+| P9 | - | Setting for US-227; the file-changes pane, disabled background sessions and an equal pair of calls in the fake CLI |
+
+TE-214 (one settings writer, DEC-225) goes to P6, as US-219 did; P4 calls it for US-228.2. No key is written before its review is GO.
+
 ## 5. Gradle and git rules for builders
 
 - Build only through `tools/gradle-slot.sh <tasks>`: at most 4 builds on the machine, `--max-workers=2

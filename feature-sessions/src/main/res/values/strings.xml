@@ -32,4 +32,41 @@
         <item quantity="one">Also hides %d older job of this conversation</item>
         <item quantity="other">Also hides %d older jobs of this conversation</item>
     </plurals>
+    <string name="new_session_title">New session</string>
+    <string name="new_session_prompt">Prompt</string>
+    <string name="new_session_hint">What should it work on?</string>
+    <string name="new_session_start">Start</string>
+    <string name="new_session_project">Project: %1$s</string>
+    <string name="new_session_choose_project">Choose a project</string>
+    <string name="new_session_waiting">Waiting for the connection. The session starts as soon as the computer answers.</string>
+    <string name="new_session_starting">Starting\u2026</string>
+    <string name="new_session_no_prompt">Write what the session should work on.</string>
+    <string name="new_session_not_listed">A session was started, but the computer does not list it yet. Look for it in Sessions before you start again.</string>
+    <string name="new_session_connection_failed">The connection failed. A session may have started: look in Sessions before you start again.</string>
+    <string name="new_session_refused">The computer did not start it: %1$s\nIf nobody has used this folder there yet, open %2$s in it once and answer its question about trust.</string>
+    <string name="projects_switch">Switch project</string>
+    <string name="projects_browse">Browse %1$s\u2026</string>
+    <string name="projects_folder_gone">Folder no longer exists</string>
+    <string name="projects_folder_gone_body">%1$s is not on the computer any more. Its sessions stay in the list.</string>
+    <string name="projects_remove">Remove from list</string>
+    <string name="projects_current">Current project: %1$s</string>
+    <string name="folders_title">Choose a folder</string>
+    <string name="folders_use">Use this folder</string>
+    <string name="folders_filter">Filter this folder, or type a path</string>
+    <string name="folders_filter_hint">~/src</string>
+    <string name="folders_show_hidden">Show hidden folders</string>
+    <string name="folders_projects">Projects</string>
+    <string name="folders_loading">Reading the folder\u2026</string>
+    <string name="folders_empty">No subfolders</string>
+    <string name="folders_no_match">No folder matches \u201c%1$s\u201d</string>
+    <string name="folders_link">Link</string>
+    <string name="folders_not_found">Folder not found</string>
+    <string name="folders_is_a_file">This is a file, not a folder</string>
+    <string name="folders_not_allowed">No permission to read</string>
+    <string name="folders_no_connection">The computer does not answer</string>
+    <string name="sessions_start_one">Start a session</string>
+    <plurals name="projects_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
 </resources>

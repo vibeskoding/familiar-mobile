@@ -3,8 +3,10 @@ package com.vibeskoding.familiar.app.shell
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.KeyInjectionScope
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertLeftPositionInRootIsEqualTo
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,12 +31,17 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeysDown
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.feature.stacked
 import com.vibeskoding.familiar.core.design.Dp
 import com.vibeskoding.familiar.core.layout.Fold
 import com.vibeskoding.familiar.core.layout.FoldAxis
@@ -47,6 +55,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 /** The shell with one stand-in feature: each place shows its name, a counter that must survive, and its links. */
@@ -63,8 +72,17 @@ class ShellTest {
     private var width by mutableIntStateOf(1280)
     private var fold: Fold? by mutableStateOf(null)
 
+    private var isChatDocked = false
+    private var isOpen by mutableStateOf(true)
+    private val screen = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this)
+    }
+    private val reports = mutableListOf<List<Destination>>()
+
     private val everything = object : Feature {
         override fun owns(destination: Destination) = true
+
+        override fun hasDock(destination: Destination) = destination is Destination.Chat && isChatDocked
 
         @Composable
         override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
@@ -82,8 +100,12 @@ class ShellTest {
 
     private fun show(at: Int) {
         width = at
+        compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.RESUMED }
         compose.setContent {
-            FamiliarTheme { Shell(model, listOf(everything), notices, WindowShape(Dp.of(width), Dp.of(700), fold)) }
+            val window = WindowShape(Dp.of(width), Dp.of(700), fold)
+            CompositionLocalProvider(LocalLifecycleOwner provides screen) {
+                FamiliarTheme { if (isOpen) Shell(model, listOf(everything), notices, reports::add, window) }
+            }
         }
     }
 
@@ -101,6 +123,18 @@ class ShellTest {
         isNoticeShown = true
         tap("Update ready")
         compose.onNodeWithTag("Settings").assertIsDisplayed()
+    }
+
+    @Test
+    fun twoNoticesStandOneUnderTheOther() {
+        var isFirstShown by mutableStateOf(true)
+        val first = AppSlot { _, modifier -> if (isFirstShown) BasicText("Connection ended", modifier.height(40.dp)) }
+        val both = stacked(first, AppSlot { _, modifier -> BasicText("Update ready", modifier) })
+        compose.setContent { FamiliarTheme { Shell(model, listOf(everything), both, onPlaces = {}) } }
+        compose.onNodeWithText("Connection ended").assertTopPositionInRootIsEqualTo(0.dp)
+        compose.onNodeWithText("Update ready").assertTopPositionInRootIsEqualTo(40.dp)
+        isFirstShown = false
+        compose.onNodeWithText("Update ready").assertTopPositionInRootIsEqualTo(0.dp)
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
@@ -167,6 +201,39 @@ class ShellTest {
     }
 
     @Test
+    fun theShellReportsThePlacesItsPanesDraw() {
+        show(at = 1280)
+        tap("Sessions to chat")
+        tap("Chat to files")
+        assertReported(
+            listOf(Destination.Sessions),
+            listOf(Destination.Sessions, chat),
+            listOf(Destination.Sessions, chat, files),
+        )
+        width = 360
+        assertReported(listOf(files))
+    }
+
+    @Test
+    fun theShellReportsNothingWhileItIsNotOnTheScreen() {
+        show(at = 360)
+        tap("Sessions to chat")
+        assertReported(listOf(Destination.Sessions), listOf(chat))
+        compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.CREATED }
+        assertReported(emptyList())
+        compose.runOnIdle { screen.lifecycle.currentState = Lifecycle.State.RESUMED }
+        assertReported(listOf(chat))
+        isOpen = false
+        assertReported(emptyList())
+    }
+
+    /** What was reported since the last look. */
+    private fun assertReported(vararg places: List<Destination>) {
+        compose.runOnIdle { assertEquals(places.toList(), reports.toList()) }
+        reports.clear()
+    }
+
+    @Test
     fun nothingIsDrawnAcrossAFold() {
         show(at = 1200)
         tap("Sessions to chat")
@@ -175,6 +242,18 @@ class ShellTest {
         compose.onNodeWithTag("Chat").assertLeftPositionInRootIsEqualTo(610.dp).assertWidthIsEqualTo(590.dp)
         fold = Fold(FoldAxis.Horizontal, Span(Dp.of(340), Dp.of(360)))
         compose.onNodeWithTag("Chat").assertHeightIsEqualTo(340.dp)
+        compose.onNodeWithTag("Sessions").assertHeightIsEqualTo(340.dp)
+    }
+
+    @Test
+    fun aPlaceWithADockGetsBothHalvesOnATableAndTheOthersOnlyTheUpperOne() {
+        isChatDocked = true
+        fold = Fold(FoldAxis.Horizontal, Span(Dp.of(340), Dp.of(360)))
+        show(at = 1280)
+        tap("Sessions to chat")
+        tap("Chat to files")
+        compose.onNodeWithTag("Chat").assertHeightIsEqualTo(700.dp)
+        compose.onNodeWithTag("Files").assertHeightIsEqualTo(340.dp)
         compose.onNodeWithTag("Sessions").assertHeightIsEqualTo(340.dp)
     }
 

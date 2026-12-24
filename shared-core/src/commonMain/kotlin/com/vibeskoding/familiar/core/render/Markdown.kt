@@ -13,6 +13,9 @@ public sealed interface InlineStyle {
     /** An escape the app wrote in place of a hidden character; not text of the source. */
     public data object Hidden : InlineStyle
 
+    /** The words name the file or folder [path] of the computer; [isInCode] when they are drawn as code already. */
+    public data class Path(val path: String, val isInCode: Boolean) : InlineStyle
+
     /** [target] is the address exactly as written: untrusted, and to be shown before it opens (SR-27). */
     public data class Link(val target: String) : InlineStyle
 }

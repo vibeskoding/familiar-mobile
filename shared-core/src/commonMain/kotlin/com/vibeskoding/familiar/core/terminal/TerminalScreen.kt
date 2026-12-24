@@ -59,6 +59,10 @@ public class ScreenRow internal constructor(private val glyphs: Array<String>, p
 
     public fun tone(column: Int): CellTone = toneOf(styles.getOrElse(column) { CellStyle.PLAIN })
 
+    /** The first [columns] of the row. */
+    internal fun first(columns: Int): ScreenRow =
+        ScreenRow(glyphs.copyOfRange(0, columns), styles.copyOfRange(0, columns))
+
     /** True when [column] is drawn on another colour than the terminal's own. */
     public fun hasBackground(column: Int): Boolean =
         styles.getOrElse(column) { CellStyle.PLAIN }.let { it.isInverse || it.background != CellColour.Default }
@@ -71,4 +75,15 @@ public class TerminalScreen internal constructor(
     public val cursorRow: Int,
     public val cursorColumn: Int,
     public val isCursorVisible: Boolean,
-)
+) {
+    /**
+     * This screen without [column] and what stands right of it in the first [rowCount] rows. It is as wide as its last
+     * row then is. O(cells).
+     */
+    public fun leftOf(column: Int, rowCount: Int): TerminalScreen {
+        require(column in 1 until columns && rowCount in 0..rows.size) { "outside of the screen" }
+        val left = rows.mapIndexed { index, row -> if (index < rowCount) row.first(column) else row }
+        val width = if (rowCount == rows.size) column else columns
+        return TerminalScreen(width, left, cursorRow, cursorColumn, isCursorVisible)
+    }
+}

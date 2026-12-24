@@ -19,25 +19,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.vibeskoding.familiar.core.design.IconTokens
+import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.design.TypeTokens
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownItem
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
-import com.vibeskoding.familiar.ui.system.theme.toTextUnit
 
-/** The line of a rule, a table and a code block is this part of the smallest space. */
-private const val LINE_SHARE = 0.25f
-
-internal fun hairline(): Dp = SpacingTokens.s1.toComposeDp() * LINE_SHARE
+internal fun hairline(): Dp = ShapeTokens.line.toComposeDp()
 
 /** [blocks], one below the other. */
 @Composable
@@ -79,12 +75,12 @@ fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, modifier: 
 
 @Composable
 private fun headingStyle(level: Int): TextStyle {
-    val size = when (level) {
-        1 -> TypeTokens.extraLarge
-        2 -> TypeTokens.large
-        else -> TypeTokens.chat
-    }.toTextUnit()
-    return bodyStyle().copy(fontSize = size, lineHeight = size * TypeTokens.LEADING, fontWeight = FontWeight.SemiBold)
+    val role = when (level) {
+        1 -> TextRole.HeadingLarge
+        2 -> TextRole.HeadingMedium
+        else -> TextRole.HeadingSmall
+    }
+    return role.style.copy(color = FamiliarTheme.palette.surface.foreground.toColor())
 }
 
 @Composable

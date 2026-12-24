@@ -22,4 +22,12 @@
     <string name="api_shortcut_find">Find</string>
     <string name="api_shortcut_replace">Replace</string>
     <string name="api_shortcut_save">Save</string>
+
+    <!-- The data on the phone was written by a newer version of the app -->
+    <string name="api_newer_title">A newer version of Familiar wrote this data</string>
+    <string name="api_newer_body">This version cannot read it and has not changed it. Install the newer version again to keep your computers, their trusted fingerprints and your approval history. Or delete the data and start empty with this version.</string>
+    <string name="api_newer_delete">Delete all data</string>
+    <string name="api_newer_confirm_title">Delete all data on this phone?</string>
+    <string name="api_newer_confirm_body">Your computers, their trusted fingerprints, unsent messages and the approval history are deleted from this phone. This cannot be undone. Nothing changes on your computers. You compare each fingerprint again when you add a computer.</string>
+    <string name="api_newer_failed">The data could not be deleted. It is as it was. Try again.</string>
 </resources>

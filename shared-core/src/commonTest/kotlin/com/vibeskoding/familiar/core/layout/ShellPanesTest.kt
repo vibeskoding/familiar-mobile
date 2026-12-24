@@ -89,6 +89,13 @@ class ShellPanesTest {
     }
 
     @Test
+    fun aBookKeepsTheChatBesideAToolOnlyWhenBothHalvesAreWideEnough() {
+        fun chatIsBeside(width: Int, tool: SupportKind) = panes(book(width), OpenPanes.Main(tool)).main != null
+        assertEquals(listOf(false, true), listOf(818, 820).map { chatIsBeside(it, SupportKind.Files) })
+        assertEquals(listOf(false, true), listOf(1138, 1140).map { chatIsBeside(it, SupportKind.Terminal) })
+    }
+
+    @Test
     fun noPaneAndNoOverlayTouchesTheHingeOrLeavesTheWindow() {
         val opens = listOf(OpenPanes.ListOnly, OpenPanes.Main()) + SupportKind.entries.map { OpenPanes.Main(it) }
         val shapes = widths.flatMap { width ->
@@ -121,6 +128,6 @@ class ShellPanesTest {
     @Test
     fun theBarIsLowerUpToAHeightOf480() {
         val heights = mapOf(479 to 40, 480 to 40, 481 to 48, 800 to 48)
-        assertEquals(heights.mapValues { Dp.of(it.value) }, heights.mapValues { flat(800, it.key).appBar })
+        assertEquals(heights.mapValues { Dp.of(it.value) }, heights.mapValues { flat(800, it.key).appBar.compact })
     }
 }

@@ -5,6 +5,8 @@ import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
+import com.vibeskoding.familiar.core.settings.DensityChoice
+import com.vibeskoding.familiar.core.settings.LineHeightChoice
 import com.vibeskoding.familiar.core.settings.LockGrace
 import com.vibeskoding.familiar.core.settings.Setting
 import com.vibeskoding.familiar.core.settings.Settings
@@ -61,7 +63,14 @@ class SettingsModelTest {
     fun everySectionShowsInTheOrderOfThePlanWithItsDefaults() = runTest {
         val model = model()
         assertEquals(SettingsSection.entries, model.ui.first().sections.map { it.section })
-        assertEquals(listOf(SettingsRow.Choice(ChoiceItem.Theme, "system")), model.rows(SettingsSection.Appearance))
+        assertEquals(
+            listOf(
+                SettingsRow.Choice(ChoiceItem.Theme, "system"),
+                SettingsRow.Choice(ChoiceItem.Density, "normal"),
+                SettingsRow.Choice(ChoiceItem.ChatLine, "1.5"),
+            ),
+            model.rows(SettingsSection.Appearance),
+        )
         assertEquals(
             listOf(
                 SettingsRow.Switch(SwitchItem.AppLock, on = true),
@@ -98,6 +107,16 @@ class SettingsModelTest {
         val model = model()
         model.switch(SwitchItem.EnterSends, false)
         model.choose(ChoiceItem.Background, BackgroundConnection.Always)
+        model.choose(ChoiceItem.Density, DensityChoice.Compact)
+        model.choose(ChoiceItem.ChatLine, LineHeightChoice.Loose)
+        assertEquals("1.8", store.observe(Settings.chatLineHeight).first())
+        assertEquals(
+            listOf(
+                SettingsRow.Choice(ChoiceItem.Density, "compact"),
+                SettingsRow.Choice(ChoiceItem.ChatLine, "1.8"),
+            ),
+            model.rows(SettingsSection.Appearance).takeLast(2),
+        )
         assertEquals(listOf(SettingsRow.Switch(SwitchItem.EnterSends, false)), model.rows(SettingsSection.Keyboard))
         assertEquals(
             SettingsRow.Choice(ChoiceItem.Background, "always"),
@@ -127,9 +146,11 @@ class SettingsModelTest {
     fun aDamagedValueShowsTheChoiceTheAppReallyUses() = runTest {
         store.set(Settings.lockGrace, "4")
         store.set(Settings.theme, "")
+        store.set(Settings.density, "tiny")
         val rows = model().ui.first().sections.flatMap { it.rows }.filterIsInstance<SettingsRow.Choice>()
         assertEquals(LockGrace.FiveMinutes.key, rows.first { it.item == ChoiceItem.LockDelay }.chosen)
         assertEquals(ThemeChoice.System.key, rows.first { it.item == ChoiceItem.Theme }.chosen)
+        assertEquals(DensityChoice.Normal.key, rows.first { it.item == ChoiceItem.Density }.chosen)
     }
 
     @Test

@@ -9,6 +9,7 @@ data class SessionListActions(
     val onOpen: (SessionRef) -> Unit,
     val onCopy: (CopiedText) -> Unit,
     val onRefresh: () -> Unit,
+    val onNewSession: () -> Unit,
     val onComputers: () -> Unit,
     val onAddComputer: () -> Unit,
     val onComputer: (Long) -> Unit,

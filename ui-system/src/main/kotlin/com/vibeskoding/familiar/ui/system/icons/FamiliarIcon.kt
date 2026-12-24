@@ -33,6 +33,7 @@ enum class FamiliarIcon(@DrawableRes val resId: Int) {
     DataObject(R.drawable.ic_data_object),
     Database(R.drawable.ic_database),
     Delete(R.drawable.ic_delete),
+    DensityMedium(R.drawable.ic_density_medium),
     Dns(R.drawable.ic_dns),
     DriveFileMove(R.drawable.ic_drive_file_move),
     EcgHeart(R.drawable.ic_ecg_heart),

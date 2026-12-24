@@ -1,17 +1,25 @@
 package com.vibeskoding.familiar.app.ui.chat
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.chat.ChatProblem
@@ -19,14 +27,23 @@ import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.ChatState
 import com.vibeskoding.familiar.app.presentation.chat.DetailHeading
 import com.vibeskoding.familiar.app.presentation.chat.Expansion
+import com.vibeskoding.familiar.app.presentation.chat.GroupNow
 import com.vibeskoding.familiar.app.presentation.chat.Older
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.app.presentation.chat.StepKind
 import com.vibeskoding.familiar.app.presentation.chat.StepOutcome
+import com.vibeskoding.familiar.app.presentation.chat.Working
+import com.vibeskoding.familiar.core.render.DiffHunk
+import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.core.render.diffLines
+import com.vibeskoding.familiar.core.render.terminalText
+import com.vibeskoding.familiar.core.transcript.AgentTally
+import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolTally
+import com.vibeskoding.familiar.ui.system.render.DiffText
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
@@ -37,6 +54,8 @@ import kotlin.test.assertEquals
 
 private const val MANY = 100
 private const val TABLE_ROWS = 51
+private const val NOW = 1_798_113_600_000L
+private const val HOUR = 3_600_000L
 
 /** Every state of the screen on a phone; [ChatScreenWideTest] runs the same on a wide window. */
 @RunWith(AndroidJUnit4::class)
@@ -55,8 +74,8 @@ open class ChatScreenTest {
         onOpenLink = { events += "open $it" },
     )
 
-    private fun show(state: ChatState, parts: ChatParts = ChatParts()) = compose.setContent {
-        FamiliarTheme { ChatScreen("My session", state, actions, parts = parts) }
+    private fun show(state: ChatState, parts: ChatParts = ChatParts(now = { NOW })) = compose.setContent {
+        FamiliarTheme { ChatScreen("My session", state, actions, parts) }
     }
 
     private fun content(vararg rows: ChatRow) = ChatState.Content(rows.toList(), Older.None)
@@ -83,7 +102,7 @@ open class ChatScreenTest {
 
     @Test
     fun anEmptyConversationInvitesAndShowsTheOtherParts() {
-        show(ChatState.Empty, ChatParts({ BasicText("on its way") }, { BasicText("message box") }))
+        show(ChatState.Empty, ChatParts({ NOW }, { BasicText("on its way") }, { BasicText("message box") }))
         for (text in listOf("No messages yet", "on its way", "message box")) {
             compose.onNodeWithText(text).assertIsDisplayed()
         }
@@ -163,7 +182,7 @@ open class ChatScreenTest {
     fun messagesThatComeWhileReadingFurtherUpAreCountedAndOneTapAway() {
         val rows = List(MANY) { reply("$it", "message $it") }
         var state by mutableStateOf(content(*rows.take(MANY - 2).toTypedArray()))
-        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions) } }
+        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions, ChatParts({ NOW })) } }
         compose.onNodeWithText("Jump to latest").assertDoesNotExist()
         compose.onNode(hasScrollAction()).performScrollToIndex(MANY / 2)
         compose.onNodeWithText("Jump to latest").assertIsDisplayed()
@@ -178,7 +197,7 @@ open class ChatScreenTest {
     fun aNewReplyAtTheEndIsShownAndSaidOnce() {
         val rows = List(MANY) { reply("$it", "message $it") }
         var state by mutableStateOf(content(*rows.dropLast(1).toTypedArray()))
-        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions) } }
+        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions, ChatParts({ NOW })) } }
         compose.onNodeWithContentDescription("New message", substring = true).assertDoesNotExist()
         state = content(*rows.toTypedArray())
         compose.onNodeWithText("message ${MANY - 1}").assertIsDisplayed()
@@ -262,10 +281,138 @@ open class ChatScreenTest {
     @Test
     fun aGroupSaysWhatItsCallsDidAndOpens() {
         val tally = listOf(ToolTally(ToolKind.Read, 1), ToolTally(ToolKind.Run, 9))
-        val group = ChatRow.Group("4/group", tally, calls = 10, failed = 1, open = 0, Expansion.Closed)
+        val group = group(GroupNow.Over, tally, failed = 1)
         show(content(group, ChatRow.ShowAll("4/tool0/out/all", 13)))
         compose.onNodeWithText("Read 1 file \u00b7 Ran 9 commands \u00b7 1 failed").performClick()
         compose.onNodeWithText("Show all 13 lines").performClick()
         assertEquals(listOf("toggle 4/group", "toggle 4/tool0/out/all"), events)
+    }
+
+    private fun group(now: GroupNow, tally: List<ToolTally> = emptyList(), failed: Int = 0) =
+        ChatRow.Group("4/group", 10, tally, failed, open = 0, DiffStat(42, 0), now, Expansion.Closed)
+
+    @Test
+    fun aGroupThatRunsSpeaksInThePresent() {
+        show(content(group(GroupNow.Running(ToolKind.Run, agents = 1))))
+        compose.onNodeWithText("Running a command…", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("10 tool calls \u00b7 1 running", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("+42", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aGroupThatWaitsSaysSo() {
+        val read = listOf(ToolTally(ToolKind.Read, 1))
+        val waiting = GroupNow.Waiting(1)
+        show(content(group(waiting), group(waiting, read).copy(key = "5/group")))
+        compose.onNodeWithText("Waiting to run 1 call", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Read 1 file \u00b7 1 waiting", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun aRowThatEndsInAFigureStillSaysHowTheCallEnded() {
+        show(content(step(StepOutcome.Done, Expansion.Closed).copy(lines = 2)))
+        compose.onNodeWithText("2 lines").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Done").assertIsDisplayed()
+    }
+
+    @Test
+    fun aCallThatWaitsReadsSoAndNeverAsRunning() {
+        show(content(step(StepOutcome.WaitingForPermission, Expansion.Closed)))
+        compose.onNodeWithText("Waiting for permission").assertIsDisplayed()
+        compose.onNodeWithText("Running").assertDoesNotExist()
+    }
+
+    @Test
+    fun aChangeHasNumbersSignsAndAWayToWrapItsLines() {
+        val lines = diffLines(listOf(DiffHunk(9, 9, listOf("-old \u202e", "+new"))))
+        show(content(ChatRow.DiffHead("d", DiffStat(1, 1), "d/wrap", false), ChatRow.Diff("d/0", lines, 1, false)))
+        compose.onNodeWithText("old \\u202E", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Added, line 9").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Removed, line 9").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Wrap long lines").performClick()
+        assertEquals(listOf("toggle d/wrap"), events)
+    }
+
+    @Test
+    fun aDiffGivenAsTextWrapsAndShowsTheRestWhenAsked() {
+        val diff = "@@ -0,0 +1,501 @@\n" + List(501) { "+line $it" }.joinToString("\n")
+        compose.setContent {
+            FamiliarTheme { Column(Modifier.verticalScroll(rememberScrollState())) { DiffText(diff) } }
+        }
+        compose.onNodeWithText("line 500").assertDoesNotExist()
+        compose.onNodeWithText("Show 2 more lines").performScrollTo().performClick()
+        compose.onNodeWithText("line 500", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Wrap long lines").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Wrap long lines").assert(hasStateDescription("On"))
+    }
+
+    @Test
+    fun anOutputIsShownWithoutTheSequencesOfItsColours() {
+        val output = terminalText("\u001b[31mred\u001b[0m and \u001b[2Kplain")
+        show(content(ChatRow.Output("o", DetailHeading.Result, output)))
+        compose.onNodeWithText("Result").assertIsDisplayed()
+        compose.onNodeWithText("red and \u241bplain").assertIsDisplayed()
+    }
+
+    private fun workingName(working: Working): String {
+        show(ChatState.Content(listOf(reply("1", "hi")), Older.None, working = working))
+        val line = compose.onNodeWithContentDescription("Working", substring = true).assertIsDisplayed()
+        return line.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+    }
+
+    @Test
+    fun theWorkingLineSaysHowLongAndWhat() {
+        val name = workingName(Working(NOW - HOUR + 1_000L, 1_234L, ToolKind.Agent, agents = 2))
+        assertEquals("Working \u00b7 59m 59s \u00b7 Running an agent… \u00b7 1.2k tokens \u00b7 2 agents", name)
+    }
+
+    @Test
+    fun theWorkingLineLeavesOutWhatIsNotKnown() {
+        assertEquals("Working", workingName(Working(null, 0L, null, 0)))
+    }
+
+    @Test
+    fun aClockOfTheComputerThatRunsAheadShowsNoTime() {
+        assertEquals("Working \u00b7 0s", workingName(Working(NOW + HOUR, 0L, null, 0)))
+    }
+
+    @Test
+    fun aTurnKeepsItsVerbForEightSecondsAndStartsWithTheSameOne() {
+        val first = verbIndex(NOW, NOW, 20)
+        assertEquals(first, verbIndex(NOW, NOW + 7_999L, 20))
+        assertEquals((first + 1) % 20, verbIndex(NOW, NOW + 8_000L, 20))
+        assertEquals(first, verbIndex(NOW, NOW - HOUR, 20))
+    }
+
+    @Test
+    fun nothingWorksWithoutAWorkingLine() {
+        show(content(reply("1", "hi")))
+        compose.onNodeWithContentDescription("Working", substring = true).assertDoesNotExist()
+    }
+
+    private fun compacted(facts: CompactionFacts, window: Long?, expansion: Expansion = Expansion.Closed) =
+        show(ChatState.Content(listOf(ChatRow.Compacted("c", facts, expansion)), Older.None, contextWindow = window))
+
+    @Test
+    fun aCompactionSaysHowFullTheContextWas() {
+        compacted(CompactionFacts(true, 170_000L, 12_000L, null), 1_000_000L, Expansion.Open)
+        compose.onNodeWithText("Auto-compacted \u00b7 17% of 1.0M context").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Before: 170.0k tokens").assertIsDisplayed()
+        compose.onNodeWithText("After: 12.0k tokens").assertIsDisplayed()
+        assertEquals(listOf("toggle c"), events)
+    }
+
+    @Test
+    fun aCompactionWithoutFiguresSaysOnlyThatItWas() {
+        compacted(CompactionFacts(false, 170_000L, null, null), window = null)
+        compose.onNodeWithText("Compacted").assertIsDisplayed()
+    }
+
+    @Test
+    fun anAgentThatIsDoneSaysWhatItUsed() {
+        val agent = step(StepOutcome.Done, Expansion.Closed).copy(agent = AgentTally(1, 2_000L, 61_000L), lines = 9)
+        show(content(agent))
+        compose.onNodeWithText("1 tool call \u00b7 1m 1s \u00b7 2.0k tokens").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Done").assertIsDisplayed()
     }
 }
