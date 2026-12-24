@@ -1,0 +1,200 @@
+package com.vibeskoding.familiar.app.terminal
+
+import android.content.Context
+import android.os.Looper
+import android.view.KeyEvent.ACTION_DOWN
+import android.view.KeyEvent.ACTION_UP
+import android.view.KeyEvent.KEYCODE_C
+import android.view.KeyEvent.KEYCODE_CTRL_LEFT
+import android.view.KeyEvent.KEYCODE_ESCAPE
+import android.view.KeyEvent.KEYCODE_F
+import android.view.KeyEvent.KEYCODE_X
+import android.view.KeyEvent.META_CTRL_ON
+import android.view.KeyEvent.META_SHIFT_ON
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.adapter.terminal.keepsForApp
+import com.vibeskoding.familiar.app.feature.AppServices
+import com.vibeskoding.familiar.app.feature.Destination
+import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.feature.Platform
+import com.vibeskoding.familiar.core.computer.Computer
+import com.vibeskoding.familiar.core.computer.SshAddress
+import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.terminal.TerminalShortcut
+import com.vibeskoding.familiar.host.approval.ApprovalDesk
+import com.vibeskoding.familiar.host.composer.PromptDesk
+import com.vibeskoding.familiar.host.computer.ComputerRepository
+import com.vibeskoding.familiar.host.data.PhoneState
+import com.vibeskoding.familiar.host.data.SettingsStore
+import com.vibeskoding.familiar.host.fake.FakeComputers
+import com.vibeskoding.familiar.host.fake.FakeConnections
+import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
+import com.vibeskoding.familiar.host.records.PhoneRecords
+import com.vibeskoding.familiar.host.security.PersonCheck
+import com.vibeskoding.familiar.host.terminal.SessionTerminal
+import com.vibeskoding.familiar.host.terminal.TerminalPlace
+import com.vibeskoding.familiar.host.time.WallClock
+import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36])
+class TerminalFeatureTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val session = SessionRef(1, assertNotNull(SessionId.parse("s-1").getOrNull()))
+    private val terminal = FakeTerminal()
+    private val opener = FakeOpener(Outcome.Success(terminal))
+    private val went = mutableListOf<Any>()
+    private val navigator = object : Navigator {
+        override fun open(destination: Destination) {
+            went += destination
+        }
+
+        override fun back() {
+            went += "back"
+        }
+    }
+    private val studio = Computer(1, "Studio", SshAddress("studio", 22, "me"))
+    private lateinit var display: ScreenDisplay
+    private val feature = TerminalFeature(Services(), { opener }) { events ->
+        ScreenDisplay(events).also { display = it }
+    }
+
+    /** What the shell gives a place: its state lives until the place leaves the stack. */
+    private val place = object : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+    }
+    private var isDrawn by mutableStateOf(true)
+
+    private fun show(destination: Destination) = compose.setContent {
+        CompositionLocalProvider(LocalViewModelStoreOwner provides place) {
+            if (isDrawn) feature.Content(destination, navigator, Modifier)
+        }
+    }
+
+    @Test
+    fun theTerminalOfTheSessionIsShownAndTyped() {
+        show(Destination.Terminal(session))
+        terminal.prints("$ make")
+        compose.waitUntil { display.text.value == "$ make" }
+        compose.onNodeWithText("$ make").assertIsDisplayed()
+        compose.onNodeWithText("Fix the build").assertIsDisplayed()
+        assertEquals(TerminalPlace.Session(session), opener.opened.single().first)
+        compose.waitUntil { compose.onAllNodesWithText("Attaching", substring = true).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Escape").performClick()
+        compose.waitUntil { terminal.typed == listOf("<Escape>") }
+        compose.onNodeWithContentDescription("Terminal").performClick()
+        assertEquals(listOf<Any>(Destination.Chat(session)), went)
+    }
+
+    @Test
+    fun aScreenOnTopKeepsItAndLeavingFreesIt() {
+        show(Destination.Terminal(session))
+        terminal.prints("kept")
+        compose.waitUntil { display.text.value == "kept" }
+        isDrawn = false
+        compose.waitForIdle()
+        assertEquals(0, terminal.closes)
+        isDrawn = true
+        compose.onNodeWithText("kept").assertIsDisplayed()
+        assertEquals(1, opener.opened.size)
+
+        isDrawn = false
+        compose.runOnIdle { place.viewModelStore.clear() }
+        compose.waitUntil {
+            shadowOf(Looper.getMainLooper()).idle()
+            display.isClosed
+        }
+        assertEquals(1, terminal.closes)
+    }
+
+    @Test
+    fun theAgentViewIsTheProgramsOwnListOfOneComputer() {
+        show(Destination.AgentTerminal(1))
+        compose.onNodeWithText("Agents on Studio").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Terminal").assertDoesNotExist()
+        compose.waitUntil { opener.opened.isNotEmpty() }
+        assertEquals(TerminalPlace.AgentView(1), opener.opened.single().first)
+    }
+
+    @Test
+    fun aShortcutChangesTheTextOfEveryTerminal() {
+        show(Destination.Terminal(session))
+        val before = compose.runOnIdle { assertNotNull(display.lastLook).textSize.value }
+        compose.runOnIdle { assertNotNull(display.lastEvents).onShortcut(TerminalShortcut.LargerText) }
+        compose.runOnIdle { assertTrue(assertNotNull(display.lastLook).textSize.value > before) }
+        compose.runOnIdle { assertNotNull(display.lastEvents).onShortcut(TerminalShortcut.SmallerText) }
+        compose.runOnIdle { assertEquals(before, assertNotNull(display.lastLook).textSize.value) }
+    }
+
+    @Test
+    fun onlyCtrlShiftIsKeptFromTheProgram() {
+        val shortcuts = mutableListOf<TerminalShortcut>()
+        fun isKept(code: Int, meta: Int = 0, action: Int = ACTION_DOWN) =
+            keepsForApp(KeyEvent(android.view.KeyEvent(0L, 0L, action, code, 0, meta)), shortcuts::add)
+
+        assertEquals(false, isKept(KEYCODE_ESCAPE))
+        assertEquals(false, isKept(KEYCODE_F, META_CTRL_ON))
+        assertEquals(false, isKept(KEYCODE_C, META_CTRL_ON))
+        assertEquals(false, isKept(KEYCODE_CTRL_LEFT, META_CTRL_ON or META_SHIFT_ON))
+        assertEquals(emptyList(), shortcuts)
+        assertEquals(true, isKept(KEYCODE_X, META_CTRL_ON or META_SHIFT_ON))
+        assertEquals(true, isKept(KEYCODE_C, META_CTRL_ON or META_SHIFT_ON))
+        assertEquals(true, isKept(KEYCODE_C, META_CTRL_ON or META_SHIFT_ON, ACTION_UP))
+        assertEquals(listOf(TerminalShortcut.Copy), shortcuts)
+    }
+
+    private inner class Services : AppServices {
+        override val platform: Platform = object : Platform {
+            override val context: Context get() = ApplicationProvider.getApplicationContext()
+            override val scope = CoroutineScope(SupervisorJob() + TestDispatchers().background)
+            override val clock: WallClock get() = unused()
+            override val phoneState: PhoneState get() = unused()
+            override val settings: SettingsStore get() = unused()
+            override val computers: ComputerRepository = FakeComputers(studio)
+            override val records: PhoneRecords get() = unused()
+        }
+        override val connections = FakeConnections()
+        override val sessions =
+            FakeSessionDirectory(listOf(SessionEntry(session, "pc", SessionRow(name = "Fix the build"))))
+        override val activity: SessionActivityFeed get() = unused()
+        override val terminal: SessionTerminal get() = unused()
+        override val prompts: PromptDesk get() = unused()
+        override val approvals: ApprovalDesk get() = unused()
+        override val personCheck: PersonCheck get() = unused()
+    }
+
+    private fun unused(): Nothing = error("the terminal view does not use it")
+}
