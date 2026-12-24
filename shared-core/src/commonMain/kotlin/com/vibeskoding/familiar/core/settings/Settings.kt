@@ -24,6 +24,9 @@ public object Settings {
     /** Show the command, the path and the project in a notification while the phone is locked (US-054.2: off). */
     public val lockScreenDetails: SwitchSetting = SwitchSetting("notifications.lock_screen_details", default = false)
 
+    /** Record problems as codes, for a report the person may send (DEC-180: on). Off deletes the record. */
+    public val problemReports: SwitchSetting = SwitchSetting("security.problem_reports", default = true)
+
     /** The Enter key of a hardware keyboard sends; off makes it write a new line. */
     public val enterSends: SwitchSetting = SwitchSetting("composer.enter_sends", default = true)
 

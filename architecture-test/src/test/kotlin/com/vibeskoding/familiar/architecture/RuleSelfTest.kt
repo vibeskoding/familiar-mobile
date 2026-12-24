@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.architecture.rules.IdentifierRules
 import com.vibeskoding.familiar.architecture.rules.Layer
 import com.vibeskoding.familiar.architecture.rules.LayerRules
 import com.vibeskoding.familiar.architecture.rules.PatternRules
+import com.vibeskoding.familiar.architecture.rules.ReportRules
 import com.vibeskoding.familiar.architecture.rules.SettingsRules
 import com.vibeskoding.familiar.architecture.support.KotlinLexer
 import com.vibeskoding.familiar.architecture.support.ProjectSources
@@ -305,5 +306,15 @@ class RuleSelfTest {
         assertEquals(emptyList(), SettingsRules.shownExactlyWhenRead(same))
         val onlyDocumented = settingsScope(shown = "val wired = 0", reader = "/** See [Settings.theme]. */")
         assertEquals(emptyList(), SettingsRules.shownExactlyWhenRead(onlyDocumented))
+    }
+
+    @Test
+    fun aRecorderThatTakesTextIsFound() {
+        fun check(parameter: String) = ReportRules.recorderTakesCatalogueValuesOnly(
+            ProjectSources.scopeOf(listOf(seedFile("interface ProblemRecorder { fun problem($parameter) }"))),
+        ).size
+        assertEquals(0, check("code: ProblemCode, state: ProblemState? = null"))
+        assertEquals(1, check("code: ProblemCode, detail: String"))
+        assertEquals(1, check("cause: Throwable?"))
     }
 }

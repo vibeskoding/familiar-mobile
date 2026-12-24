@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.architecture.rules.HygieneRules
 import com.vibeskoding.familiar.architecture.rules.IdentifierRules
 import com.vibeskoding.familiar.architecture.rules.LayerRules
 import com.vibeskoding.familiar.architecture.rules.PatternRules
+import com.vibeskoding.familiar.architecture.rules.ReportRules
 import com.vibeskoding.familiar.architecture.rules.SettingsRules
 import com.vibeskoding.familiar.architecture.support.ProjectSources
 import com.vibeskoding.familiar.architecture.support.Violation
@@ -69,4 +70,7 @@ class ArchitectureTest {
 
     @Test
     fun aPreferenceIsShownExactlyWhenSomethingReadsIt() = assertNone(SettingsRules.shownExactlyWhenRead(scope))
+
+    @Test
+    fun theProblemRecorderTakesNoText() = assertNone(ReportRules.recorderTakesCatalogueValuesOnly(scope))
 }
