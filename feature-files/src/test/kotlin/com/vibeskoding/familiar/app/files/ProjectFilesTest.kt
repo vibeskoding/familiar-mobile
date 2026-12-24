@@ -6,7 +6,6 @@ import com.vibeskoding.familiar.core.files.NodeKind
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
-import com.vibeskoding.familiar.core.text.shellQuote
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.GitAnswer
@@ -36,7 +35,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 class ProjectFilesTest {
     @TempDir
@@ -171,26 +169,73 @@ class ProjectFilesTest {
     }
 
     @Test
-    fun aFileComesInWindowsUpToTheLimit() = runTest {
+    fun aFileComesInWindowsUpToItsEnd() = runTest {
         val bytes = ByteArray(WINDOW_BYTES * 2 + 1) { it.toByte() }
         project.resolve("big").writeBytes(bytes)
         val files = open()
         val big = assertIs<Located.Readable>(files.locate("$project/big").getOrNull()).entry
-        val all = files.windows(big, 0L, Long.MAX_VALUE).toList().map { assertNotNull(it.getOrNull()) }
+        val all = files.wholeOf(big).toList().map { assertNotNull(it.getOrNull()) }
         assertEquals(listOf(WINDOW_BYTES, WINDOW_BYTES, 1), all.map { it.size })
         assertContentEquals(bytes, all.reduce(ByteArray::plus))
-        val limited = files.windows(big, 1L, WINDOW_BYTES + 2L).toList().sumOf { it.getOrNull()?.size ?: 0 }
-        assertEquals(WINDOW_BYTES + 1, limited)
-        Files.delete(project.resolve("big"))
-        assertEquals(FileError.NotFound, files.windows(big, 0L, 1L).toList().single().errorOrNull())
     }
 
-    private suspend fun git(vararg arguments: String) {
-        val command = arguments.joinToString(" ") { shellQuote(it).getOrNull().orEmpty() }
-        val identity = "-c user.name=t -c user.email=t@example.com -c init.defaultBranch=main"
-        val done = host.run("cd '$project' && git $identity $command", 30.seconds).getOrNull()
-        assertEquals(0, done?.exitCode, command)
+    private suspend fun ProjectFiles.found(name: String) =
+        assertIs<Located.Readable>(locate("$project/$name").getOrNull()).entry
+
+    /** Puts a link to [target] in the place of the file or folder [name]. */
+    private fun swap(name: String, target: String) {
+        project.resolve(name).toFile().deleteRecursively()
+        link(name, target)
     }
+
+    @Test
+    fun aLinkPutInPlaceOfAFileIsNotFollowed() = runTest {
+        put("app/notes.txt")
+        put("app/.env", "KEY=1")
+        put("other/readme.md")
+        val files = open()
+        val notes = files.found("notes.txt")
+        listOf("app/.env", "agent/settings.json", "other/readme.md", "app/src/main.kt").forEach { target ->
+            swap("notes.txt", target)
+            assertEquals(listOf(Outcome.Failure(FileError.Changed)), files.wholeOf(notes).toList(), target)
+            assertEquals(FileError.Changed, files.saves.save(notes, byteArrayOf(), "").errorOrNull(), target)
+        }
+        assertEquals(emptyList(), host.files.reads)
+        assertEquals(FileError.Changed, files.read(notes, 0L, 1).errorOrNull())
+    }
+
+    @Test
+    fun aLinkPutInPlaceOfAFolderIsNotFollowed() = runTest {
+        put("agent/main.kt")
+        val files = open()
+        val source = files.found("src/main.kt")
+        swap("src", "agent")
+        assertEquals(listOf(Outcome.Failure(FileError.Changed)), files.wholeOf(source).toList())
+        assertEquals(FileError.NotAllowed, files.saves.saveBeside(source, byteArrayOf()).errorOrNull())
+        assertEquals(emptyList(), host.files.reads)
+    }
+
+    @Test
+    fun aLinkPutInPlaceWhileTheFileIsReadMakesTheCopyIncomplete() = runTest {
+        project.resolve("big").writeBytes(ByteArray(WINDOW_BYTES + 1))
+        home.resolve("agent/big").writeBytes(ByteArray(WINDOW_BYTES + 1))
+        val files = open()
+        val big = files.found("big")
+        host.files.beforeRead = { if (host.files.reads.size == 1) swap("big", "agent/big") }
+        assertEquals(FileError.Changed, files.wholeOf(big).toList().last().errorOrNull())
+    }
+
+    @Test
+    fun aFileAtItsPlaceIsStillRead() = runTest {
+        put("app/notes.txt", "one")
+        val files = open()
+        val notes = files.found("notes.txt")
+        put("app/notes.txt", "two")
+        assertEquals("two", files.wholeOf(notes).toList().single().getOrNull()?.decodeToString())
+        assertEquals("two", files.read(notes, 0L, 3).getOrNull()?.decodeToString())
+    }
+
+    private suspend fun git(vararg arguments: String) = LocalRepository(host, project).git(*arguments)
 
     @Test
     fun gitTellsWhatChanged() = runTest {

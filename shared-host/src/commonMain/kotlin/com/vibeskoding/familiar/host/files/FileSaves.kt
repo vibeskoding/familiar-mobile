@@ -44,7 +44,11 @@ private fun factsScript(quoted: String) = """
 """.trimIndent()
 
 /** Writes files of one project. Only a [ReadableEntry] can be saved, so the access rules hold for a save too. */
-public class FileSaves internal constructor(private val link: HostLink, private val rules: PathRules) {
+public class FileSaves internal constructor(
+    private val link: HostLink,
+    private val rules: PathRules,
+    private val guard: EntryGuard,
+) {
     public suspend fun facts(file: ReadableEntry): Outcome<WriteFacts, FileError> =
         shellQuote(file.node.path).mapError { FileError.NotFound }.flatMap { quoted ->
             link.run(factsScript(quoted), FACTS_TIMEOUT).mapError(FileError::Host).flatMap { output ->
@@ -59,15 +63,21 @@ public class FileSaves internal constructor(private val link: HostLink, private 
 
     /** Replaces the content of [file], which must still have the digest [expectedSha256]. */
     public suspend fun save(file: ReadableEntry, bytes: ByteArray, expectedSha256: String): Outcome<Saved, FileError> =
-        inTime { link.files.replace(file.node.path, bytes, expectedSha256) }
+        inTime { guard.check(file).flatMap { link.files.replace(file.node.path, bytes, expectedSha256) } }
 
     /** Writes [bytes] to a new file beside [file] and returns its name. It never replaces a file. */
     public suspend fun saveBeside(file: ReadableEntry, bytes: ByteArray): Outcome<String, FileError> {
         val folder = file.node.path.substringBeforeLast('/')
+        return inTime { link.files.resolve(folder) }.flatMap { real ->
+            if (real == folder) createIn(folder, file.node.name, bytes) else Outcome.Failure(FileError.NotAllowed)
+        }
+    }
+
+    private suspend fun createIn(folder: String, original: String, bytes: ByteArray): Outcome<String, FileError> {
         var last: Outcome<String, FileError> = Outcome.Failure(FileError.Changed)
         var number = 1
         while (last.errorOrNull() == FileError.Changed && number <= MAX_COPIES) {
-            val name = copyName(file.node.name, number++)
+            val name = copyName(original, number++)
             last = if (rules.accessTo("$folder/$name") == PathAccess.Protected) {
                 Outcome.Failure(FileError.NotAllowed)
             } else {

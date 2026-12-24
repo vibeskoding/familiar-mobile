@@ -7,6 +7,9 @@ import com.vibeskoding.familiar.core.document.unifiedDiff
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.files.FileError
 
+/** Where a file really is, after every link, and on which side of the project border. */
+private data class RealFile(val path: String, val inProject: Boolean)
+
 /** How a save ended. */
 internal sealed interface SaveResult {
     /** The file has the new content; [otherVersion] names the backup of what somebody else wrote meanwhile. */
@@ -45,12 +48,14 @@ internal class EditedDocument(
 
     /** What the last save sent; only its digest proves whether a cut save arrived. */
     private var sent: TextVersion? = null
-    private var linkAccepted = false
 
-    val needsConsent: Boolean get() = file.linked && !linkAccepted
+    /** The real file that the person allowed to change; the yes counts for no other one. */
+    private var accepted: RealFile? = null
+
+    val needsConsent: Boolean get() = file.linked && accepted != RealFile(path, inProject)
 
     fun acceptLink() {
-        linkAccepted = true
+        accepted = RealFile(path, inProject)
     }
 
     suspend fun save(): SaveResult {
@@ -101,9 +106,10 @@ internal class EditedDocument(
             is OpenedText.Blocked -> SaveResult.Refused(now.block.toSaveProblem())
 
             is OpenedText.Ready -> {
+                val moved = now.file.entry.node.path != path
                 file = now.file
-                val arrived = sent?.takeIf { it.sha256 == now.version.sha256 }
-                val same = unchangedMeans.takeIf { now.version.sha256 == expected }
+                val arrived = sent?.takeIf { !moved && it.sha256 == now.version.sha256 }
+                val same = unchangedMeans.takeIf { !moved && now.version.sha256 == expected }
                 arrived?.let { taken(it, otherVersion = null) } ?: same ?: conflictWith(now.version)
             }
         }
