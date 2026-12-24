@@ -2,7 +2,7 @@
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
 - Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (217 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **701 checks**, **1332 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Size: **703 checks**, **1334 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -4238,6 +4238,30 @@ line two" into field "field:Message"
 2. Do: draw them
 3. Assert: all are whole and quick
 
+### PC-33 Text: the zero-width joiner and non-joiner that spell a Persian, Hindi, Bengali, Malayalam or Sinhala word stay in prose, in code, and in what is copied (TN); anywhere else, two in a row, and always in a tool input and an approval card, they are seen (TP)
+
+- Stories: US-198, US-022, US-035 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: a reply, its code, its table, a tool call and the copies
+3. Advance the simulated clock 100 ms
+4. Assert: the prose, the code, the output and the table read as they were written; the stray ones are seen
+5. Assert: the command of the call shows it, as an approval card does
+6. Assert: the reply, the block, a table and a diagram source are copied as they are shown
+7. Assert: the rules hold at their edges, and a million joiners or marks take linear time
+8. Do: the same word in a plan and in a risk of a permission card
+9. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+10. Assert: the risk is escaped
+11. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+12. Assert: the plan is escaped
+
+### PC-34 Security: the title and each option of a question in the terminal are one line: a line feed in them is written out, and a long option goes on indented under itself, so no text draws an option that is not there (TP); `pwd` escapes the path (TP); a plain question is drawn as it is (TN)
+
+- Stories: US-041, US-035 | Screens: SC-16 | Owner: b10-terminal | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: draw questions in a small terminal
+3. Assert: as many lines start as an option as there are options
+4. Assert: `pwd` shows the hidden characters of the path
+
 ### PC-13 US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)
 
 - Stories: US-201 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
@@ -4555,7 +4579,7 @@ line two" into field "field:Message"
 16. Expect visible: "Not saved in it."
 17. Press key Escape
 18. Assert: a folder that needs no question is open to ask
-19. Assert: only a folder known to be trusted is: an empty, unknown, nested or differently written path is not (TP); the known one with a slash more is (TN)
+19. Assert: only a folder known to be trusted is: an empty, unknown, nested or differently written path is not (TP); the known one with a slash more is (TN); a folder only added, picked or listed as a project is not (TP)
 
 ### PC-27 DEC-193: a reply or a message with nothing to show draws nothing (the corpus case a-blank-reply-text-draws-nothing) (TP); a reply being written, a message with a picture and a reply after a blank one are drawn (TN)
 
@@ -4725,8 +4749,12 @@ line two" into field "field:Message"
 3. Do: add the assistant record rd12
 4. Assert: every box of the reply finished: drawn, or showing its source
 5. Advance the simulated clock 1000 ms
-6. Assert: no script of the reply ran, nothing remote was loaded, and no live element of it can load or run
-7. Assert: no live svg keeps a remote url() or @import
+6. Assert: the one with settings of its own waits for a tap
+7. Do: draw it
+8. Assert: it is drawn
+9. Advance the simulated clock 1000 ms
+10. Assert: no script of the reply ran, nothing remote was loaded, and no live element of it can load or run
+11. Assert: no live svg keeps a remote url() or @import
 
 ### RD-13 B3 huge input: a compressed draw.io page that inflates past the limit and an Excalidraw scene past the drawing budget show their source with a reason; the page stays responsive
 
@@ -6616,36 +6644,40 @@ line two" into field "field:Message"
 4. Expect visible: "Appearance"
 5. Expect visible: "Updates" [only: listdetail]
 
-### PC-12 DEC-191: a diagram is never refused for its size: 600 links and 60,000 characters (past Mermaid's own limits of 500 and 50,000) ask for a tap and then draw (TP); 500 links draw without a tap, and a broken one still says why (TN)
+### PC-12 DEC-191: a diagram is never refused for its size: 600 links and 60,000 characters (past Mermaid's own limits of 500 and 50,000) ask for a tap and then draw (TP); a small one draws without a tap, and a broken one says why (TN)
 
 - Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
-2. Do: mount two large diagrams and a broken one
-3. Assert: 600 links and the long text ask first, 500 links are drawn, the broken one is an error
+2. Do: mount two large diagrams, a broken one and a small one
+3. Assert: 600 links and the long text ask first, the small one is drawn, the broken one is an error
 4. Do: press Show preview where it is asked
 5. Assert: both are drawn
 
-### PC-28 DEC-191: every kind of diagram is weighed before it is drawn, and parsed no further than the limits: a tap is asked above its limit, for work hidden on one line, and always when the kind does not show its size (TP); at its limit it is free to draw, and a source of no known kind is an error (TN)
+### PC-28 DEC-191: only a small, plain diagram of a measured kind draws without a tap: an ordinary one of each of the 13 kinds, and one at each limit, draw within 2.5 s (TN); one past a limit, with settings, data or a text size of its own, or of any other kind asks (TP); a source of no known kind is an error
 
 - Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
-2. Do: check each measured kind at its limit and one above, and the sources that hide their size
-3. Assert: each is what it should be, and none is read for more than 2 s (a product took over 12 s)
-4. Do: draw small ones
-5. Assert: two drawn, the packet asks, the last is an error
-6. Do: press Show preview on the packet
-7. Assert: it draws
-
-### PC-31 DEC-191: work that neither the lines nor the nodes of a diagram show is weighed too: the participants of a sequence, the days `excludes` tests, links side by side over many rows, and labels in a narrow width ask for a tap (TP), and are free to draw at the limit (TN); aliases of aliases in the settings or in `@{...}` data are neither read nor drawn as aliases
-
-- Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
-1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
-2. Do: weigh them
-3. Assert: each is what it should be, and nothing that needs no tap takes 4 s (they took 4 s to over 40 s)
+2. Do: check each of them, and draw what needs no tap
+3. Assert: each is what it should be, and nothing that needs no tap takes 2.5 s
 4. Do: a sequence past the limit in a chat
-5. Expect visible: "Large diagram (102 participants)"
+5. Expect visible: "Large diagram (52 lines)"
 6. Tap "Show preview"
-7. Assert: after the tap it draws
+7. Assert: after the tap it draws, named by its kind
+8. Do: a packet diagram
+9. Expect visible: "does not say how large it is"
+10. Tap "Show preview"
+11. Assert: it draws too
+
+### PC-31 DEC-191: a YAML alias in a diagram is refused where Mermaid reads it, in the front matter and in `@{...}` data, however the source hides it: after the tap the error and the source show within 1 s, where 25 aliases of aliases froze the page (TP); the source is never rewritten, so an anchor, an "&" and a "*" stay what they are (TN)
+
+- Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: draw them as after a tap
+3. Assert: each is refused at once, and nothing else changed
+4. Do: one of them in a chat
+5. Expect visible: "has settings, data or text sizes of its own"
+6. Tap "Show preview"
+7. Assert: the error is one line, and the source is shown as it was written
 
 ### RD-30 B3 file viewer: hostile Markdown is drawn and the file type is read within 500 ms each; links, code spans, emphasis, headings and ragged tables still read as written (TP and TN)
 
@@ -6750,11 +6782,11 @@ line two" into field "field:Message"
 2. Assert: the invalid block is in the error state, Source is selected, the error is one line starting "Diagram error:", the preview is hidden
 3. Assert: the valid block draws with X and Y, the js block is a plain code block (negative)
 
-### F-062-M3 Mermaid asks before a long drawing: more than 200 nodes, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 200 nodes is not gated
+### F-062-M3 Mermaid asks before a long drawing: more than 50 lines, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 50 lines are not gated
 
 - Stories: US-062 | Screens: SC-31 | Owner: b14-preview | Presets: phone
-1. Do: mount a 250-node, a 200-node and a known-slow block
-2. Assert: 250 nodes and the slow source are gated with a Show preview button and no svg; the 200-node block is not gated (boundary)
+1. Do: mount a 51-line, a 50-line and a known-slow block
+2. Assert: 51 lines and the slow source are gated with a Show preview button and no svg; the 50-line block is not gated (boundary)
 3. Do: press Show preview on the slow block
 4. Assert: the slow block now draws
 
@@ -9553,9 +9585,9 @@ and it failed" into field "field:What happened?"
 17. Expect NOT visible: "Code theme"
 
 
-## Latest results (merged 2026-12-24T08:07:57.452Z)
+## Latest results (merged 2026-12-24T09:23:50.862Z)
 
-- Runs: 1332, pass 1332, fail 0. Stories all green: 197 of 197 with a run.
+- Runs: 1334, pass 1334, fail 0. Stories all green: 197 of 197 with a run.
 - Checks with no run in any report: 0 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
@@ -9928,6 +9960,8 @@ and it failed" into field "field:What happened?"
 | PC-30 | pass | phone |  |
 | PC-31 | pass | phone |  |
 | PC-32 | pass | phone |  |
+| PC-33 | pass | phone |  |
+| PC-34 | pass | phone |  |
 | PC-13 | pass | phone, tablet-landscape |  |
 | PC-14 | pass | phone, tablet-landscape |  |
 | PC-15 | pass | phone, tablet-landscape |  |
