@@ -63,10 +63,16 @@ private const val DISC_SHARE = 0.6f
 private const val ARC_SWEEP = 270f
 private const val ARC_STROKE_SHARE = 0.16f
 
+/** How strong the circle is that the arc turns on. */
+private const val TRACK_ALPHA = 0.3f
+
 /** Whether the process of a session is busy. */
 enum class StatusShape { Disc, TurningArc }
 
-/** The status mark of a session: a disc, or an arc that turns while it works. The word beside it says the same. */
+/**
+ * The status mark of a session: a disc, or three quarters of a bright ring over a dim one, which turn while it works.
+ * The word beside it says the same.
+ */
 @Composable
 fun StatusMark(shape: StatusShape, colour: Argb, modifier: Modifier = Modifier) {
     val sized = modifier.size(IconTokens.row.toComposeDp())
@@ -82,15 +88,10 @@ private fun TurningArc(colour: Argb, modifier: Modifier) {
     Box(
         modifier.graphicsLayer { rotationZ = angle }.drawBehind {
             val stroke = size.minDimension * ARC_STROKE_SHARE
-            drawArc(
-                color = colour.toColor(),
-                startAngle = 0f,
-                sweepAngle = ARC_SWEEP,
-                useCenter = false,
-                topLeft = Offset(stroke, stroke),
-                size = Size(size.width - 2 * stroke, size.height - 2 * stroke),
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
+            val line = Stroke(stroke, cap = StrokeCap.Round)
+            val ring = Size(size.width - 2 * stroke, size.height - 2 * stroke)
+            drawCircle(colour.toColor(), ring.minDimension / 2, alpha = TRACK_ALPHA, style = line)
+            drawArc(colour.toColor(), 0f, ARC_SWEEP, useCenter = false, Offset(stroke, stroke), ring, style = line)
         },
     )
 }
