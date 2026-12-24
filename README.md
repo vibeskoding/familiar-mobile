@@ -9,6 +9,12 @@
 
 Familiar for Mobile will let you check on your agent sessions from your phone and get told when one needs your input.
 
+## What the app does today
+
+The first slice (2026-12-24): add a computer, compare its SSH fingerprint, allow the phone's own key on it, and watch its
+sessions live. It only reads: the one command it runs there is `claude agents --json --all`. The connection exists only while
+the app is on screen. The computer needs an SSH server that the phone can reach, for example over Tailscale.
+
 ## Building
 
 The build is Gradle (wrapper pinned by distribution checksum), Kotlin 2.5.0 and Android Gradle Plugin 9.5.3. Versions live

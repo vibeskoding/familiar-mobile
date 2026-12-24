@@ -4,6 +4,7 @@ import android.content.Context
 import com.vibeskoding.familiar.app.feature.records.PhoneRecords
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.composer.PromptDesk
+import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
@@ -22,6 +23,7 @@ interface Platform {
     val phoneState: PhoneState
     val settings: SettingsStore
     val records: PhoneRecords
+    val computers: ComputerRepository
 }
 
 /**

@@ -16,6 +16,7 @@ Every record carries an absolute date and who decided. Records written by the bu
 | [dec-0001-build-and-module-structure](dec-0001-build-and-module-structure.md) | Toolchain versions, module set, KMP targets, dependency verification, release shrinking |
 | [dec-0002-design-tokens](dec-0002-design-tokens.md) | Token data in `shared-core`, the Compose binding in `ui-system`, contrast results and the one value changed |
 | [dec-0003-local-store-schema](dec-0003-local-store-schema.md) | Local store schema v1, connection policy (foreign keys, WAL), access-pattern table, query-plan and migration harness |
+| [dec-0004-robolectric-runtime-source](dec-0004-robolectric-runtime-source.md) | One test-only jar comes from Google's mirror of Maven Central, checked against Maven Central's own checksum |
 | [dep-detekt](dep-detekt.md) | Static analysis and formatter |
 | [dep-pmd-cpd](dep-pmd-cpd.md) | Duplicate-code detector |
 | [dep-konsist](dep-konsist.md) | Architecture test tool |
@@ -24,6 +25,7 @@ Every record carries an absolute date and who decided. Records written by the bu
 | [dep-kotlinx-serialization-json](dep-kotlinx-serialization-json.md) | JSON tree reader for host output (`parseAgents`) |
 | [dep-sqldelight](dep-sqldelight.md) | Local store library: SQLDelight vs Room KMP |
 | [dep-m0-m3-batch](dep-m0-m3-batch.md) | Terminal, Markdown, code colours, lifecycle, WorkManager and JVM screen tests for the parallel build |
+| [dep-sshj](dep-sshj.md) | SSH client library: sshj vs ConnectBot sshlib vs JSch (SPK-03, desk part) |
 
 ## Test infrastructure (E-02)
 

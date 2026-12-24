@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.app.approvals.ApprovalsWiring
 import com.vibeskoding.familiar.app.chat.ChatWiring
 import com.vibeskoding.familiar.app.composer.ComposerWiring
 import com.vibeskoding.familiar.app.computers.ComputersWiring
+import com.vibeskoding.familiar.app.data.computer.SqlComputerRepository
 import com.vibeskoding.familiar.app.data.state.SqlPhoneRecords
 import com.vibeskoding.familiar.app.data.state.SqlPhoneState
 import com.vibeskoding.familiar.app.data.state.StoredSettings
@@ -21,6 +22,7 @@ import com.vibeskoding.familiar.app.settings.SettingsWiring
 import com.vibeskoding.familiar.app.terminal.TerminalWiring
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.composer.PromptDesk
+import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
@@ -47,6 +49,7 @@ internal class AndroidPlatform(
     override val phoneState: PhoneState = SqlPhoneState(store)
     override val settings: SettingsStore = StoredSettings(phoneState)
     override val records: PhoneRecords = SqlPhoneRecords(store, clock)
+    override val computers: ComputerRepository = SqlComputerRepository(store, clock::nowMillis)
 }
 
 /**
