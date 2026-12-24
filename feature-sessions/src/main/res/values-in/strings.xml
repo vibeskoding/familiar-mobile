@@ -22,6 +22,7 @@
     <string name="sessions_open_computer">Buka komputer</string>
     <string name="sessions_not_connected">Tidak terhubung</string>
     <string name="sessions_unreachable">Komputer tidak menjawab</string>
+    <string name="sessions_no_network">Ponsel ini tidak punya jaringan</string>
     <string name="sessions_sign_in_refused">Komputer menolak kunci ponsel ini</string>
     <string name="sessions_identity">Identitas komputer belum dikonfirmasi</string>
     <string name="sessions_incompatible">Server SSH ini tidak dapat dipakai</string>

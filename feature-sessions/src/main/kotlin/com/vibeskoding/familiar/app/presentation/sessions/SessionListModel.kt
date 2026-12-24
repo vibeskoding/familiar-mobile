@@ -86,7 +86,7 @@ class SessionListModel(private val sources: SessionListSources, private val cloc
 /** Null while the computer is connected and gives its list. */
 internal fun troubleOf(connection: ConnectionState?, problem: SessionListError?): ComputerTrouble? = when (connection) {
     is ConnectionState.Online ->
-        problem?.takeUnless { it.isLostConnection }?.let { ComputerTrouble.NoList(problemOf(it)) }
+        problem?.takeUnless { it.isInterruption }?.let { ComputerTrouble.NoList(problemOf(it)) }
 
     ConnectionState.Connecting -> ComputerTrouble.Connecting
 
@@ -97,6 +97,9 @@ internal fun troubleOf(connection: ConnectionState?, problem: SessionListError?)
     ConnectionState.Idle, ConnectionState.Suspended, null -> ComputerTrouble.Offline(reason = null)
 }
 
-/** The connection says it better: a list that failed because of it is no problem of its own. */
-private val SessionListError.isLostConnection: Boolean
-    get() = this is SessionListError.Transport && cause == HostError.NotConnected
+/**
+ * True when the feed only stopped: the connection broke, which the connection says better, or a newer channel took its
+ * place. It starts again by itself.
+ */
+private val SessionListError.isInterruption: Boolean
+    get() = this is SessionListError.Transport && (cause == HostError.NotConnected || cause is HostError.Rejected)

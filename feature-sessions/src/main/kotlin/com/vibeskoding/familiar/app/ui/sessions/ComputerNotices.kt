@@ -60,6 +60,9 @@ private fun NoticeAction(notice: ComputerNotice, actions: SessionListActions) {
             OfflineReason.Unreachable, null ->
                 FamiliarButton(stringResource(SystemR.string.retry_now), actions.onRefresh)
 
+            // It connects again by itself as soon as there is a network.
+            OfflineReason.NoNetwork -> Unit
+
             OfflineReason.SignInRefused, OfflineReason.IdentityNotTrusted, OfflineReason.Incompatible ->
                 FamiliarButton(
                     stringResource(R.string.sessions_open_computer),
@@ -79,6 +82,7 @@ private fun troubleText(trouble: ComputerTrouble, commandName: String): String =
 
 private fun offlineText(reason: OfflineReason?): Int = when (reason) {
     OfflineReason.Unreachable -> R.string.sessions_unreachable
+    OfflineReason.NoNetwork -> R.string.sessions_no_network
     OfflineReason.SignInRefused -> R.string.sessions_sign_in_refused
     OfflineReason.IdentityNotTrusted -> R.string.sessions_identity
     OfflineReason.Incompatible -> R.string.sessions_incompatible
