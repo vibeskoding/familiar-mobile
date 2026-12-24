@@ -29,7 +29,7 @@ import kotlin.time.Duration.Companion.seconds
 /** How long a session that ended may still be listed as running. */
 private val END_IS_LISTED_WITHIN = 5.seconds
 
-/** Opens the CLI's own screens for the person: `attach` for a session, `agents` for the agent view. */
+/** Opens the CLI's own screens for the person: of a session, of all of them, and of a program started in a folder. */
 public class CliTerminals(private val connections: HostConnections, private val sessions: SessionDirectory) :
     TerminalOpener {
     override suspend fun open(place: TerminalPlace, size: TerminalSize): Outcome<PlaceTerminal, OpenError> {
@@ -45,6 +45,9 @@ public class CliTerminals(private val connections: HostConnections, private val 
 
     private suspend fun commandFor(link: HostLink, place: TerminalPlace): Outcome<String, OpenError> = when (place) {
         is TerminalPlace.AgentView -> Outcome.Success(AttachScripts.AGENT_VIEW)
+
+        is TerminalPlace.Folder -> AttachScripts.inFolder(place.folder)?.let { Outcome.Success(it) }
+            ?: Outcome.Failure(OpenError.Host(HostError.Rejected("not a folder a program can start in")))
 
         is TerminalPlace.Session -> CliSessionSource(link).list().mapError { OpenError.Host(it.asHostError()) }
             .flatMap { rows -> jobOf(place.session, rows) }.map(AttachScripts::attach)
@@ -81,6 +84,9 @@ public class CliTerminals(private val connections: HostConnections, private val 
      */
     private suspend fun isOver(place: TerminalPlace): Boolean = when (place) {
         is TerminalPlace.AgentView -> false
+
+        // The program was all there is.
+        is TerminalPlace.Folder -> true
 
         is TerminalPlace.Session -> {
             sessions.refresh()

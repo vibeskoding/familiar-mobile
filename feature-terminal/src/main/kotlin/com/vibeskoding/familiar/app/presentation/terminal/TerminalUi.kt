@@ -41,6 +41,9 @@ sealed interface TerminalQuestion {
  * dialog and moves on after the answer; it never answers.
  */
 enum class TrustStep {
+    /** The terminal was opened for the question, and nothing on the screen settles it yet. Keys reach the program. */
+    Expected,
+
     /** The dialog is open and the app says what it is about. No key is typed yet. */
     Explain,
 

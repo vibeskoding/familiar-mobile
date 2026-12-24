@@ -60,6 +60,29 @@ class CliTerminalsTest {
     }
 
     @Test
+    fun aFolderGetsTheProgramItselfAndNoArgument() = runTest {
+        val place = TerminalPlace.Folder(COMPUTER, "/home/dev/it's \$(touch x)")
+        val terminal = assertNotNull(terminals().open(place, VIEW).getOrNull())
+        val (command, size) = opened.single()
+        val start = listOf(
+            """cd '/home/dev/it'\''s ${'$'}(touch x)' || exit 1""",
+            """TERM=xterm-256color exec "${'$'}cli"""",
+        )
+        assertEquals(start, command.trim().lines().takeLast(2))
+        assertEquals(VIEW, size)
+        assertTrue(terminal.isSessionOver(), "nothing else runs there")
+    }
+
+    @Test
+    fun onlyAnAbsoluteFolderIsUsed() = runTest {
+        listOf("", "work", "~/work", "-", "../x", "/home/a\u0000b").forEach { folder ->
+            val error = terminals().open(TerminalPlace.Folder(COMPUTER, folder), VIEW).errorOrNull()
+            assertIs<HostError.Rejected>(assertIs<OpenError.Host>(error).cause, folder)
+        }
+        assertEquals(emptyList(), opened)
+    }
+
+    @Test
     fun aSessionThatWaitsForAnAnswerIsAttached() = runTest {
         // Unlike the driver: the terminal is where the person answers what the chat cannot show.
         assertNotNull(terminals(RUNNING.copy(waitingFor = "trust")).open(session, VIEW).getOrNull())

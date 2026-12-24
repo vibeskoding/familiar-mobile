@@ -18,14 +18,14 @@ class TerminalTrust internal constructor(private val shown: MutableStateFlow<Ter
     internal fun saw(trust: FolderTrust) = move { step ->
         when (trust) {
             FolderTrust.Unknown -> step
-            FolderTrust.Asked -> step ?: TrustStep.Explain
+            FolderTrust.Asked -> step?.takeIf { it != TrustStep.Expected } ?: TrustStep.Explain
             FolderTrust.Settled -> step?.let { TrustStep.Accepted }
         }
     }
 
-    /** The program of [terminal] ended. Without an open question that says nothing about trust. */
+    /** The program of [terminal] ended. Without a question that was asked, that says nothing about trust. */
     internal suspend fun ended(terminal: PlaceTerminal) {
-        if (shown.value.trust == null) return
+        if (shown.value.trust in setOf(null, TrustStep.Expected)) return
         val isOver = terminal.isSessionOver()
         move { step -> step?.takeIf { isOver }?.let { TrustStep.Declined } }
     }

@@ -55,7 +55,7 @@ class TerminalModel(
     private val ports: TerminalPorts,
     newDisplay: (DisplayEvents) -> TerminalDisplay,
 ) : DisplayEvents {
-    private val shown = MutableStateFlow(TerminalUi())
+    private val shown = MutableStateFlow(TerminalUi(trust = firstStepIn(place)))
     private val size = MutableStateFlow<TerminalSize?>(null)
     private val again = Channel<Unit>(Channel.CONFLATED)
 
@@ -202,6 +202,10 @@ private class Typed(val bytes: ByteArray, val answers: PasswordPrompt? = null) {
     fun isWanted(now: TerminalUi): Boolean =
         now.trust != TrustStep.Explain && (answers == null || now.endsWith(answers))
 }
+
+/** A terminal in a folder is opened for the question whether the folder is trusted, and for nothing else. */
+private fun firstStepIn(place: TerminalPlace): TrustStep? =
+    if (place is TerminalPlace.Folder) TrustStep.Expected else null
 
 /** Opening dials by itself unless an attempt already runs or automatic tries stopped. */
 private fun ConnectionState?.canOpen(): Boolean = when (this) {

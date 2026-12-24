@@ -53,7 +53,7 @@
     <string name="terminal_password_close">Type in the terminal instead</string>
 
     <string name="terminal_trust_title">Trust this folder</string>
-    <string name="terminal_trust_body">The computer asks whether you trust %1$s. Answer it in the terminal; you come back to the chat after.</string>
+    <string name="terminal_trust_body">The computer asks whether you trust %1$s. Answer it in the terminal; the app takes you back after that.</string>
     <string name="terminal_trust_this_folder">this folder</string>
     <string name="terminal_trust_open">Open terminal</string>
     <string name="terminal_trust_accepted">Folder trusted</string>

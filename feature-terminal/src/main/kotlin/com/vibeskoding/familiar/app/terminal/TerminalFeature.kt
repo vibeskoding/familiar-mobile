@@ -69,7 +69,8 @@ internal class TerminalFeature(
         val label by labels.collectAsStateWithLifecycle("")
         val places = TerminalPlaces(onBack = navigator::back, onChat = null, onFiles = null)
         val title = stringResource(R.string.terminal_agent_view, label)
-        Terminal(TerminalPlace.AgentView(computerId), PlaceTexts(title), places, modifier)
+        val trusted = TrustWays(onAccepted = {}, onBack = navigator::back)
+        Terminal(TerminalPlace.AgentView(computerId), PlaceTexts(title), places, trusted, modifier)
     }
 
     @Composable
@@ -78,16 +79,24 @@ internal class TerminalFeature(
             services.sessions.session(session).map { PlaceTexts(it?.row?.name.orEmpty(), it?.row?.cwd.orEmpty()) }
         }
         val texts by known.collectAsStateWithLifecycle(PlaceTexts(""))
+        val openChat = { navigator.open(Destination.Chat(session)) }
         val places = TerminalPlaces(
             onBack = navigator::back,
-            onChat = { navigator.open(Destination.Chat(session)) },
+            onChat = openChat,
             onFiles = { navigator.open(Destination.Files(session)) },
         )
-        Terminal(TerminalPlace.Session(session), texts, places, modifier)
+        val trusted = TrustWays(onAccepted = openChat, onBack = navigator::back)
+        Terminal(TerminalPlace.Session(session), texts, places, trusted, modifier)
     }
 
     @Composable
-    private fun Terminal(place: TerminalPlace, texts: PlaceTexts, places: TerminalPlaces, modifier: Modifier) {
+    private fun Terminal(
+        place: TerminalPlace,
+        texts: PlaceTexts,
+        places: TerminalPlaces,
+        trusted: TrustWays,
+        modifier: Modifier,
+    ) {
         val view = viewModel(key = place.toString()) {
             val phone = NoticingPhone(services.platform.context)
             val ports = TerminalPorts(opener(), services.connections, phone)
@@ -124,7 +133,7 @@ internal class TerminalFeature(
             val events = EmulatorEvents({ perform(it, view) }, view.model.questions::linkTapped, view.model::paste)
             view.display.Content(look, events, terminal.keepsKeysForTheProgram())
         }
-        TrustRoute(ui.trust, view.model.trust, texts.folder, places)
+        TrustRoute(ui.trust, view.model.trust, texts.folder, trusted)
         ui.question?.let { question ->
             TerminalQuestionDialog(
                 question = question,

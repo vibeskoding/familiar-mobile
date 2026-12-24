@@ -17,6 +17,12 @@ public sealed interface TerminalPlace {
 
     /** The program's own list of the sessions of one computer. */
     public data class AgentView(override val computerId: Long) : TerminalPlace
+
+    /**
+     * A program started in [folder], an absolute path, only so that the person can answer whether they trust it: a
+     * session cannot start in the background before that (US-043). The program ends with its terminal.
+     */
+    public data class Folder(override val computerId: Long, val folder: String) : TerminalPlace
 }
 
 /** Why a [TerminalPlace] has no terminal. */
@@ -60,6 +66,6 @@ public interface PlaceTerminal : TerminalChannel {
 
 /** Opens the real screen of the computer's program for the person to use. */
 public interface TerminalOpener {
-    /** Attaches to [place] with the [size] of the view; the caller closes it. Closing never stops a session. */
+    /** Opens [place] with the [size] of the view; the caller closes it. Closing never stops a session. */
     public suspend fun open(place: TerminalPlace, size: TerminalSize): Outcome<PlaceTerminal, OpenError>
 }

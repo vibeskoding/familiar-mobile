@@ -22,6 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 private const val QUESTION = "TRUST? (y/n)"
+private val FOLDER = TerminalPlace.Folder(1, "/work")
 private const val READY = "\u001B[2J\u001B[HREADY"
 
 /** US-043 and TE-39: the app explains the question for trust and moves on after it, and never types an answer. */
@@ -30,9 +31,9 @@ class TerminalTrustTest {
     private val terminal = FakeTerminal()
     private lateinit var display: ScreenDisplay
 
-    private fun TestScope.shown(output: String): TerminalModel {
+    private fun TestScope.shown(output: String, place: TerminalPlace = TerminalPlace.AgentView(1)): TerminalModel {
         val ports = TerminalPorts(FakeOpener(Outcome.Success(terminal)), FakeConnections(), FakePhone())
-        val model = TerminalModel(TerminalPlace.AgentView(1), ports) { events ->
+        val model = TerminalModel(place, ports) { events ->
             ScreenDisplay(events).also { display = it }
         }
         backgroundScope.launch { model.run() }
@@ -120,6 +121,45 @@ class TerminalTrustTest {
         terminal.ends()
         runCurrent()
         assertNull(model.step)
+        assertEquals(TerminalPhase.Ended, model.ui.value.phase)
+    }
+
+    @Test
+    fun theTerminalOfAFolderExplainsTheQuestionAndNeedsNoSession() = runTest {
+        terminal.isOver = true
+        val model = shown("starting", FOLDER)
+        assertEquals(TrustStep.Expected, model.step)
+        prints("\r\n$QUESTION")
+        assertEquals(TrustStep.Explain, model.step)
+        display.press(TerminalKey.Tab)
+        runCurrent()
+        assertEquals(emptyList(), terminal.typed)
+        model.trust.answer()
+        prints(READY)
+        assertEquals(TrustStep.Accepted, model.step)
+        assertEquals(emptyList(), terminal.typed)
+    }
+
+    @Test
+    fun aFolderThatIsTrustedAlreadyNeedsNoAnswer() = runTest {
+        assertEquals(TrustStep.Accepted, shown(READY, FOLDER).step)
+    }
+
+    @Test
+    fun aQuestionTheAppDoesNotKnowIsStillAnsweredByThePerson() = runTest {
+        shown("Some other words [y/n]", FOLDER)
+        display.press(TerminalKey.Tab)
+        runCurrent()
+        assertEquals(listOf("<Tab>"), terminal.typed)
+    }
+
+    @Test
+    fun aProgramThatEndsBeforeAnyQuestionLeavesItsWordsOnTheScreen() = runTest {
+        terminal.isOver = true
+        val model = shown("no such folder", FOLDER)
+        terminal.ends()
+        runCurrent()
+        assertEquals(TrustStep.Expected, model.step)
         assertEquals(TerminalPhase.Ended, model.ui.value.phase)
     }
 
