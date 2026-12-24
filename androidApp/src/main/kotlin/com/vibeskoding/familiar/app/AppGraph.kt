@@ -129,6 +129,8 @@ internal class AppGraph(override val platform: Platform) : AppServices {
             Destination.ComputerCards::class,
             Destination.Project::class,
             Destination.FolderTerminal::class,
+            Destination.Agents::class,
+            Destination.Report::class,
         )
     }
 }

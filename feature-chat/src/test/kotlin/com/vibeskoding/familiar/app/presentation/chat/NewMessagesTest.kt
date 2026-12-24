@@ -10,7 +10,7 @@ class NewMessagesTest {
 
     private val rows = listOf(
         message("5"),
-        ChatRow.Point("20", PointKind.Compacted),
+        ChatRow.Point("20", PointKind.Interrupted),
         message("30"),
         message("30/1"),
         message("41"),

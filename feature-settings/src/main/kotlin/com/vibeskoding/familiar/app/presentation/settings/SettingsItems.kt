@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.presentation.settings
 
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.DensityChoice
+import com.vibeskoding.familiar.core.settings.LineHeightChoice
 import com.vibeskoding.familiar.core.settings.LockGrace
 import com.vibeskoding.familiar.core.settings.Setting
 import com.vibeskoding.familiar.core.settings.Settings
@@ -51,6 +52,7 @@ enum class ChoiceItem(
 ) : PreferenceItem {
     Theme(SettingsSection.Appearance, Settings.theme, ThemeChoice.entries),
     Density(SettingsSection.Appearance, Settings.density, DensityChoice.entries),
+    ChatLine(SettingsSection.Appearance, Settings.chatLineHeight, LineHeightChoice.entries),
     Background(SettingsSection.Background, Settings.keepConnected, BackgroundConnection.entries),
     LockDelay(SettingsSection.Security, Settings.lockGrace, LockGrace.entries, SwitchItem.AppLock),
 }

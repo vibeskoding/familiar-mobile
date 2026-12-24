@@ -22,9 +22,6 @@ import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
-import java.nio.file.Path
-import java.util.Base64
-import kotlin.test.assertEquals
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import net.schmizz.sshj.common.Buffer
@@ -35,6 +32,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.nio.file.Path
+import java.util.Base64
+import kotlin.test.assertEquals
 
 private const val MESSAGE = "say hello to the phone ✓"
 private const val WAIT_MILLIS = 60_000L
@@ -89,7 +89,8 @@ class SendAMessageFakeHostTest {
             compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
     } catch (late: ComposeTimeoutException) {
-        throw AssertionError("${shown()}\n${host.sh("tail -n 20 ~/.fake-claude/tui-events.jsonl; claude agents --json --all")}", late)
+        val computer = host.sh("tail -n 20 ~/.fake-claude/tui-events.jsonl; claude agents --json --all")
+        throw AssertionError("${shown()}\n$computer", late)
     }
 
     /** Every text on the screen, for the report of a failure. */

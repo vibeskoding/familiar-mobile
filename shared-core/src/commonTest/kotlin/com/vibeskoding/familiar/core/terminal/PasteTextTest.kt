@@ -32,6 +32,16 @@ class PasteTextTest {
     }
 
     @Test
+    fun withoutControlsKeepsOnlyWhatIsNoKey() {
+        val controls = ((0x00..0x1F) + (0x7F..0x9F)).map(Int::toChar).joinToString("")
+        assertEquals("", withoutControls(controls))
+        assertEquals("", withoutControls(""))
+        // The neighbours of each range, a space, an accent, an emoji and a direction mark are all part of a password.
+        val kept = " ~\u00A0\u00F1\uD83D\uDE00\u202E"
+        assertEquals(kept, withoutControls(kept.toList().joinToString("\r")))
+    }
+
+    @Test
     fun aMentionAtTheEndGetsASpaceAndNothingElseDoes() {
         assertEquals("see @src/a.kt ", body("see @src/a.kt"))
         assertEquals("@\"a b\" ", body("@\"a b\""))

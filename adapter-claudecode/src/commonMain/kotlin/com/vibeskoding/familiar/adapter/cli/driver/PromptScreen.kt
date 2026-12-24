@@ -52,7 +52,8 @@ internal data class PromptScreen(val draft: String, val isWorking: Boolean, val 
  * and text of the conversation is indented, so neither can look like it. A question under the box also counts as a
  * dialog. O(cells).
  */
-internal fun promptScreenOf(screen: TerminalScreen): PromptScreen? {
+internal fun promptScreenOf(drawn: TerminalScreen): PromptScreen? {
+    val screen = drawn.withoutSidePane()
     val (top, bottom) = screen.boxRules() ?: return null
     val below = screen.rows.drop(bottom + 1).map { it.text }.filter { it.isNotEmpty() }
     val isDialog = below.size > MAX_FOOTER_ROWS || below.any { QUESTION.containsMatchIn(it) }

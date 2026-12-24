@@ -263,4 +263,13 @@
     <string name="settings_export">Ekspor diagnostik</string>
     <string name="settings_export_help">Menyimpan file tanpa nama, teks, atau alamat.</string>
     <string name="settings_export_failed">File tidak dapat disimpan.</string>
+    <string name="settings_chat_line">Tinggi baris obrolan</string>
+    <string name="settings_chat_line_help">Jarak antarbaris dalam percakapan. Ukuran teks tetap.</string>
+    <string name="settings_chat_line_12">1,2</string>
+    <string name="settings_chat_line_13">1,3</string>
+    <string name="settings_chat_line_14">1,4</string>
+    <string name="settings_chat_line_15">1,5</string>
+    <string name="settings_chat_line_16">1,6</string>
+    <string name="settings_chat_line_17">1,7</string>
+    <string name="settings_chat_line_18">1,8</string>
 </resources>

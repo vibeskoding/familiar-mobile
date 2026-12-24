@@ -29,6 +29,7 @@ class SessionListModelTest {
         lists = lists,
         connections = connections,
         labels = MutableStateFlow(mapOf(1L to "desk")),
+        projects = MutableStateFlow(emptyMap()),
     )
 
     @Test

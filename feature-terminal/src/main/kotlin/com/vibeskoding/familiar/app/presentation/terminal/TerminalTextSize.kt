@@ -18,6 +18,9 @@ class TerminalTextSize private constructor(private val step: Int, val size: Sp) 
     /** One step down, or the same at the smallest. */
     fun smaller(): TerminalTextSize = if (canShrink) ALL[step - 1] else this
 
+    /** The size as it is stored; [of] reads it. */
+    internal val key: String get() = size.value.toString()
+
     companion object {
         private val ALL = listOf(7f, 8f, 9f, 10f, 11f, 12f, 13f, 14f, 16f, 18f, 20f, 24f, 30f)
             .mapIndexed { step, size -> TerminalTextSize(step, Sp(size)) }
@@ -25,5 +28,8 @@ class TerminalTextSize private constructor(private val step: Int, val size: Sp) 
 
         /** The size a terminal starts with. */
         val Default: TerminalTextSize = ALL[START_STEP]
+
+        /** The size stored as [key], or [Default] for one that is not offered. */
+        internal fun of(key: String): TerminalTextSize = ALL.find { it.key == key } ?: Default
     }
 }

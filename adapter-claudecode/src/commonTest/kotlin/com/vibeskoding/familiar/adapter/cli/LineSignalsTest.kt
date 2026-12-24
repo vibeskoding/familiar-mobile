@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.adapter.cli
 
 import com.vibeskoding.familiar.core.session.ContextUse
 import com.vibeskoding.familiar.core.transcript.ConversationSignal
+import com.vibeskoding.familiar.core.transcript.ToolKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -36,8 +37,8 @@ class LineSignalsTest {
     fun aCallWaitsForItsResult() {
         val call = """{"type":"assistant",$TIME,"message":{"stop_reason":"tool_use","content":[""" +
             """{"type":"tool_use","id":"a","name":"Bash"},{"type":"tool_use","id":"b","name":"Bash"}]}}"""
-        val called = listOf<ConversationSignal>(ConversationSignal.Called(AT, "a"), ConversationSignal.Called(AT, "b"))
-        assertEquals(called, signals(call))
+        val called = listOf("a", "b").map { ConversationSignal.Called(AT, it, ToolKind.Run) }
+        assertEquals<List<ConversationSignal>>(called, signals(call))
         val result = signals(user("""[{"type":"tool_result","tool_use_id":"a"}]"""))
         assertEquals(listOf<ConversationSignal>(ConversationSignal.Answered(AT, "a")), result)
     }
@@ -81,5 +82,19 @@ class LineSignalsTest {
         assertEquals(emptyList(), use("5", "<synthetic>"))
         val compacted = signals("""{"type":"system",$TIME,"subtype":"compact_boundary"}""")
         assertEquals(listOf<ConversationSignal>(ConversationSignal.Filled(AT, use = null)), compacted)
+    }
+
+    @Test
+    fun whatTheAgentWroteIsCountedOnlyWithTheIdOfItsMessage() {
+        fun first(message: String) = signals(assistant(message)).first()
+        assertEquals(ConversationSignal.Spent(AT, "m", 7), first(""","id":"m","usage":{"output_tokens":7}"""))
+        for (message in listOf(
+            ""","usage":{"output_tokens":7}""",
+            ""","id":"m","usage":{"output_tokens":"7"}""",
+            ""","id":"m","usage":{"output_tokens":-7}""",
+            ""","id":"m"""",
+        )) {
+            assertEquals(ConversationSignal.Wrote(AT), first(message), message)
+        }
     }
 }

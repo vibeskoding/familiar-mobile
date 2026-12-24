@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.journey
 
+import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.Key
@@ -16,14 +17,15 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Collections
 import java.util.Date
 import java.util.Enumeration
-import org.bouncycastle.jce.provider.BouncyCastleProvider
 
 private const val NAME = "AndroidKeyStore"
 
 /** Stands in for the Android Keystore, which a JVM does not have: one key in memory, made at its first use. */
 internal object SoftwareKeyStore {
     val pair: KeyPair by lazy {
-        KeyPairGenerator.getInstance("EC", BouncyCastleProvider()).apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+        KeyPairGenerator.getInstance("EC", BouncyCastleProvider()).apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
     }
 
     fun install() {

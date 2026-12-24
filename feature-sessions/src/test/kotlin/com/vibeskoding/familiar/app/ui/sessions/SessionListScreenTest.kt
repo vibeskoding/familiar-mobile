@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.sessions.ComputerNotice
 import com.vibeskoding.familiar.app.presentation.sessions.ComputerTrouble
@@ -39,6 +40,7 @@ class SessionListScreenTest {
         onOpen = { did += "open ${it.computerId}/${it.sessionId}" },
         onCopy = { did += "$it" },
         onRefresh = { did += "refresh" },
+        onNewSession = { did += "new session" },
         onComputers = { did += "computers" },
         onAddComputer = { did += "add computer" },
         onComputer = { did += "computer $it" },
@@ -170,5 +172,22 @@ class SessionListScreenTest {
         compose.onNodeWithText("lab: ", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Retry now").performClick()
         assertEquals(listOf("refresh"), did)
+    }
+
+    @Test
+    fun aLongPullAtTheTopReadsTheListAgainAndAShortOneDoesNot() {
+        show(ui(entry(waiting), entry(saved)))
+        compose.onNodeWithText("Fix the parser").performTouchInput { swipeDown(center.y, center.y + 40f) }
+        assertEquals(emptyList(), did)
+        compose.onNodeWithText("Fix the parser").performTouchInput { swipeDown(center.y, center.y + 500f) }
+        assertEquals(listOf("refresh"), did)
+    }
+
+    @Test
+    fun aNewSessionIsOneTapAwayWithAndWithoutSessions() {
+        show(ui())
+        compose.onNodeWithContentDescription("New session").performClick()
+        compose.onNodeWithText("Start a session").performClick()
+        assertEquals(listOf("new session", "new session"), did)
     }
 }

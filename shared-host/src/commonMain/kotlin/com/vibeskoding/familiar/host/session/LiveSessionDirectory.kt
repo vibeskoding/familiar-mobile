@@ -78,11 +78,14 @@ public class LiveSessionDirectory(private val ports: DirectoryPorts, clock: Wall
         rounds.update { Round(it.number + 1, ReadScope.Everything) }
     }
 
+    /** Something was just started or ended on a computer: the next round begins now, and reads only what changed. */
+    public fun readChanges(): Unit = rounds.update { Round(it.number + 1, ReadScope.Changes) }
+
     override suspend fun wake(session: SessionRef): Outcome<SessionRef, WakeError> = when (val row = rowOf(session)) {
         null -> Outcome.Failure(WakeError.Host(HostError.NotFound(session.sessionId)))
 
         else -> launches.wake(session, row).also { result ->
-            if (result is Outcome.Success) rounds.update { Round(it.number + 1, ReadScope.Changes) }
+            if (result is Outcome.Success) readChanges()
         }
     }
 

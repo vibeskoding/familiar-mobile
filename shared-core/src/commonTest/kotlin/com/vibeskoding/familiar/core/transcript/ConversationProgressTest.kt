@@ -13,7 +13,7 @@ class ConversationProgressTest {
     private fun after(vararg signals: ConversationSignal) = ConversationProgress().after(signals.toList())
 
     private val working = after(ConversationSignal.Prompted(AT))
-    private val calling = working.after(listOf(ConversationSignal.Called(AT, "a")))
+    private val calling = working.after(listOf(ConversationSignal.Called(AT, "a", ToolKind.Run)))
     private val ended = working.after(listOf(ConversationSignal.Ended(AT)))
 
     private fun row(status: String? = "idle", state: String? = null, pid: Long? = PID, kind: String? = "interactive") =
@@ -23,17 +23,17 @@ class ConversationProgressTest {
     fun aTurnRunsFromTheMessageToItsEnd() {
         assertEquals(TurnPhase.Unsaid, ConversationProgress().phase)
         assertEquals(TurnPhase.Running, working.phase)
-        assertEquals(setOf("a"), calling.openCalls)
+        assertEquals(setOf("a"), calling.openCalls.keys)
         assertEquals(TurnPhase.Ended, ended.phase)
         assertEquals(TurnPhase.Unsaid, working.after(listOf(ConversationSignal.Wrote(AT))).phase)
     }
 
     @Test
     fun anAnswerClosesOnlyItsOwnCallAndTheEndClosesAll() {
-        val two = calling.after(listOf(ConversationSignal.Called(AT, "b")))
-        assertEquals(setOf("b"), two.after(listOf(ConversationSignal.Answered(AT, "a"))).openCalls)
+        val two = calling.after(listOf(ConversationSignal.Called(AT, "b", ToolKind.Run)))
+        assertEquals(setOf("b"), two.after(listOf(ConversationSignal.Answered(AT, "a"))).openCalls.keys)
         assertEquals(two.openCalls, two.after(listOf(ConversationSignal.Answered(AT, "other"))).openCalls)
-        assertEquals(emptySet(), two.after(listOf(ConversationSignal.Ended(AT))).openCalls)
+        assertEquals(emptyMap(), two.after(listOf(ConversationSignal.Ended(AT))).openCalls)
     }
 
     @Test
@@ -113,5 +113,27 @@ class ConversationProgressTest {
         val job = row(status = null, state = "done", pid = null, kind = SessionRow.KIND_BACKGROUND)
         assertEquals(TurnState.Idle, turnStateOf(job, calling))
         assertEquals(TurnState.Idle, turnStateOf(job.copy(state = "stopped"), null))
+    }
+
+    @Test
+    fun aTurnLastsFromItsFirstMessageToItsEnd() {
+        val later = after(
+            ConversationSignal.Prompted(AT),
+            ConversationSignal.Called(AT + 1, "a", ToolKind.Run),
+            ConversationSignal.Prompted(AT + 2),
+        )
+        assertEquals(RunningTurn(AT), later.turn)
+        assertEquals(null, later.after(listOf(ConversationSignal.Ended(AT + 3))).turn)
+        val next = later.after(listOf(ConversationSignal.Ended(AT + 3), ConversationSignal.Prompted(AT + 4)))
+        assertEquals(RunningTurn(AT + 4), next.turn)
+        assertEquals(null, after(ConversationSignal.Called(AT, "a", ToolKind.Run)).turn)
+    }
+
+    @Test
+    fun theTokensOfAMessageAreCountedOnce() {
+        fun spent(id: String, tokens: Long) = ConversationSignal.Spent(AT, id, tokens)
+        val spent = listOf(spent("m1", 5), spent("m1", 9), spent("m1", 9), spent("m2", 4))
+        assertEquals(13L, after(ConversationSignal.Prompted(AT)).after(spent).turn?.tokens)
+        assertEquals(null, after(spent("m1", 5)).turn)
     }
 }

@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -58,6 +61,9 @@ import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
+/** The height that the messages above the panes take; a pane at the top of the window starts its content under it. */
+internal val LocalNoticeRoom = compositionLocalOf { 0.dp }
+
 /**
  * One pane at [across] and [down] of the [window]. It keeps clear of the system bars only on the sides where it touches
  * the edge of the window, and a line marks where it meets the pane before it.
@@ -71,6 +77,7 @@ internal fun Pane(across: Span, down: Span, window: WindowShape, content: @Compo
     if (down.end >= window.height) sides += WindowInsetsSides.Bottom
     if (first) sides += WindowInsetsSides.Start
     if (across.end >= window.width) sides += WindowInsetsSides.End
+    val room = if (down.start <= Dp.of(0)) LocalNoticeRoom.current else 0.dp
     Box(
         modifier = Modifier
             .offset(across.start.toComposeDp(), down.start.toComposeDp())
@@ -82,6 +89,7 @@ internal fun Pane(across: Span, down: Span, window: WindowShape, content: @Compo
                 if (!first) drawLine(line, Offset(x, 0f), Offset(x, size.height))
             }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
+            .padding(top = room)
             .focusGroup()
             .semantics { isTraversalGroup = true },
         content = content,

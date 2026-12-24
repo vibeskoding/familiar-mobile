@@ -1,21 +1,30 @@
 package com.vibeskoding.familiar.app.terminal
 
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.presentation.terminal.PasswordPrompt
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalPhase
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalProblem
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalQuestion
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalTextSize
+import com.vibeskoding.familiar.app.ui.terminal.PasswordActions
 import com.vibeskoding.familiar.app.ui.terminal.TerminalActions
 import com.vibeskoding.familiar.app.ui.terminal.TerminalPlaces
 import com.vibeskoding.familiar.app.ui.terminal.TerminalQuestionDialog
@@ -28,6 +37,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 private const val SCREEN = "what the program drew"
 private val KEYS = listOf("Escape", "Tab", "Shift Tab", "Control", "Up", "Down", "Left", "Right")
@@ -36,7 +47,7 @@ private val KEYS = listOf("Escape", "Tab", "Shift Tab", "Control", "Up", "Down",
 @Config(sdk = [36])
 class TerminalScreenTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val done = mutableListOf<String>()
     private val session = TerminalPlaces({ done += "back" }, { done += "chat" }, { done += "files" })
@@ -46,12 +57,18 @@ class TerminalScreenTest {
         textSize = TerminalTextSize.Default,
         isCtrlHeld = false,
         hasKeyboard = false,
+        passwordPrompt = null,
+    )
+    private val password = PasswordActions(
+        onSubmit = { prompt, text -> done += "password ${prompt.line} $text" },
+        onClose = { done += "close ${it.line}" },
     )
     private val actions = TerminalActions(
         onKey = { done += it.name },
         onCtrl = { done += "ctrl" },
         onPaste = { done += "paste" },
         onTextSize = { done += "text ${it.size.value}" },
+        onAgain = { done += "again" },
     )
 
     private fun show(
@@ -59,7 +76,7 @@ class TerminalScreenTest {
         width: WidthClass = WidthClass.Compact,
         places: TerminalPlaces = session,
     ) = compose.setContent {
-        TerminalScreen(ui, places, actions, onAgain = { done += "again" }, width = width) { BasicText(SCREEN, it) }
+        TerminalScreen(ui, places, actions, password, width = width) { BasicText(SCREEN, it) }
     }
 
     private fun tap(label: String) = compose.onNodeWithContentDescription(label).performClick()
@@ -178,6 +195,16 @@ class TerminalScreenTest {
     fun aSessionThatIsNotRunningSaysSo() = assertStatus(
         TerminalPhase.Refused(TerminalProblem.NotRunning),
         "This session is not running, so there is nothing to attach to.",
+        "Start it",
+    )
+
+    @Test
+    fun aStartSaysSo() = assertStatus(TerminalPhase.Starting, "Starting the session\u2026", null)
+
+    @Test
+    fun aStartThatFailedIsTriedAgain() = assertStatus(
+        TerminalPhase.Refused(TerminalProblem.NotStarted),
+        "The computer could not start this session. Try again, or open it on the computer.",
         "Try again",
     )
 
@@ -188,6 +215,54 @@ class TerminalScreenTest {
         compose.onNodeWithText(SCREEN).assertIsDisplayed()
         action?.let { compose.onNodeWithText(it).performClick() }
         assertEquals(listOfNotNull(action?.let { "again" }), done)
+    }
+
+    private fun isCaptureBlocked() =
+        compose.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+
+    @Test
+    fun thePasswordFieldHidesTheTextAndBlocksCaptureOnlyWhileItIsThere() {
+        var asked by mutableStateOf<PasswordPrompt?>(null)
+        compose.setContent {
+            val ui = live.copy(passwordPrompt = asked)
+            TerminalScreen(ui, session, actions, password, width = WidthClass.Compact) { BasicText(SCREEN, it) }
+        }
+        assertFalse(compose.runOnIdle(::isCaptureBlocked))
+        asked = PasswordPrompt(1, 1)
+        compose.onNodeWithText("Hidden while you type, sent to the program only, not saved.").assertIsDisplayed()
+        assertTrue(compose.runOnIdle(::isCaptureBlocked))
+        compose.onNodeWithContentDescription("Password").performTextInput("canary")
+        compose.onNodeWithText("canary", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Send").performClick()
+        tap("Type in the terminal instead")
+        assertEquals(listOf("password 1 canary", "close 1"), done)
+        asked = null
+        assertFalse(compose.runOnIdle(::isCaptureBlocked))
+    }
+
+    @Test
+    fun thePasswordFieldRefusesControlCharacters() {
+        val pasted = listOf("ca", "\r\n", "n", "\t\u001B", "a", "\u007F\u009B", "ry", "\n").joinToString("")
+        show(live.copy(passwordPrompt = PasswordPrompt(1, 1)))
+        compose.onNodeWithContentDescription("Password").performTextInput(pasted)
+        assertEquals(emptyList(), done)
+        compose.onNodeWithText("Send").performClick()
+        assertEquals(listOf("password 1 canary"), done)
+    }
+
+    @Test
+    fun theNextPromptGetsAnEmptyField() {
+        var asked by mutableStateOf(PasswordPrompt(1, 1))
+        compose.setContent {
+            val ui = live.copy(passwordPrompt = asked)
+            TerminalScreen(ui, session, actions, password, width = WidthClass.Compact) { BasicText(SCREEN, it) }
+        }
+        compose.onNodeWithContentDescription("Password").performTextInput("canary")
+        asked = PasswordPrompt(1, 2)
+        assertTrue(compose.runOnIdle(::isCaptureBlocked))
+        compose.onNodeWithContentDescription("Password").assertIsFocused().performTextInput("b")
+        compose.onNodeWithText("Send").performClick()
+        assertEquals(listOf("password 2 b"), done)
     }
 
     @Test

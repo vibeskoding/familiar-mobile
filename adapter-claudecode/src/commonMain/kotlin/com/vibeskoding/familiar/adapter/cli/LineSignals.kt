@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.core.session.ContextUse
 import com.vibeskoding.familiar.core.transcript.ConversationSignal
 import com.vibeskoding.familiar.core.transcript.NoticeVariant
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
+import com.vibeskoding.familiar.core.transcript.toolKindOf
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -58,14 +59,23 @@ private fun startOrEnd(at: Long?, items: List<TranscriptItem>): List<Conversatio
 private fun replySignals(at: Long?, record: JsonObject, items: List<TranscriptItem>): List<ConversationSignal> {
     if (record["isApiErrorMessage"].isTrue()) return startOrEnd(at, items)
     val message = record["message"] as? JsonObject
-    val calls = toolSteps(record).filter { it.id.isNotEmpty() }.map { ConversationSignal.Called(at, it.id) }
+    val calls = toolSteps(record).filter { it.id.isNotEmpty() }
+        .map { ConversationSignal.Called(at, it.id, toolKindOf(it.name)) }
     val reason = message?.get("stop_reason").string()
     val turn = when {
         calls.isNotEmpty() -> calls
         reason == null || reason in GOES_ON -> listOf(ConversationSignal.Wrote(at))
         else -> listOf(ConversationSignal.Ended(at))
     }
-    return turn + listOfNotNull(message?.let(::contextOf)?.let { ConversationSignal.Filled(at, it) })
+    return listOfNotNull(message?.let { spentOf(at, it) }) + turn +
+        listOfNotNull(message?.let(::contextOf)?.let { ConversationSignal.Filled(at, it) })
+}
+
+/** How much the agent wrote in [message]; without the id of the message it could be counted twice. */
+private fun spentOf(at: Long?, message: JsonObject): ConversationSignal? {
+    val id = message["id"].string()
+    val tokens = (message["usage"] as? JsonObject)?.get("output_tokens").count()
+    return if (id == null || tokens == 0L) null else ConversationSignal.Spent(at, id, tokens)
 }
 
 private fun systemSignals(at: Long?, record: JsonObject): List<ConversationSignal> = when (record["subtype"].string()) {

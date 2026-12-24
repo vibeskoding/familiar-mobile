@@ -34,6 +34,7 @@ import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.ui.system.component.IconAction
 import com.vibeskoding.familiar.ui.system.component.MenuEntry
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.icons.UiAction
@@ -52,14 +53,23 @@ internal fun SessionListScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
-        AppBar(stringResource(R.string.sessions_title), more = moreActions(actions))
+        AppBar(stringResource(R.string.sessions_title), more = moreActions(actions)) {
+            if (ui.computerCount > 0) {
+                IconAction(UiAction.NewSession, stringResource(R.string.new_session_title), actions.onNewSession)
+            }
+        }
         if (ui.notices.isNotEmpty()) ComputerNotices(ui.notices, commandName, actions)
         val sections = ui.sections
         when {
             ui.computerCount == 0 -> NoComputer(actions.onAddComputer)
+
             sections == null -> if (ui.notices.isEmpty()) Message(SystemR.string.loading_sessions)
-            sections.isEmpty() -> Message(SystemR.string.no_sessions_title, SystemR.string.no_sessions_body)
-            else -> Sections(sections, RowContext(ui.nowMillis, showsComputer = ui.computerCount > 1), actions)
+
+            sections.isEmpty() -> NoSession(actions.onNewSession)
+
+            else -> PullToRefresh(actions.onRefresh) {
+                Sections(sections, RowContext(ui.nowMillis, showsComputer = ui.computerCount > 1), actions)
+            }
         }
     }
 }
@@ -76,6 +86,12 @@ private fun moreActions(actions: SessionListActions): List<MenuEntry> = listOf(
 private fun NoComputer(onAdd: () -> Unit) =
     Message(R.string.sessions_no_computer_title, R.string.sessions_no_computer_body) {
         FamiliarButton(stringResource(SystemR.string.add_computer), onAdd, weight = ButtonWeight.Primary)
+    }
+
+@Composable
+private fun NoSession(onStart: () -> Unit) =
+    Message(SystemR.string.no_sessions_title, SystemR.string.no_sessions_body) {
+        FamiliarButton(stringResource(R.string.sessions_start_one), onStart, weight = ButtonWeight.Primary)
     }
 
 @Composable

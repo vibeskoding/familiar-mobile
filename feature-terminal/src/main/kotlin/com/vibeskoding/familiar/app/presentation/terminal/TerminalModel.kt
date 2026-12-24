@@ -2,9 +2,13 @@ package com.vibeskoding.familiar.app.presentation.terminal
 
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.map
+import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.core.terminal.OutputFilter
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostConnections
+import com.vibeskoding.familiar.host.session.SessionDirectory
+import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.DisplayEvents
 import com.vibeskoding.familiar.host.terminal.OpenError
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
@@ -41,8 +45,16 @@ internal val REOPEN_PAUSE = 1.seconds
  */
 private const val SOFT_RESET = "\u001B[?1049l\u001B[!p"
 
-/** The ports of a [TerminalModel]. */
-class TerminalPorts(val opener: TerminalOpener, val connections: HostConnections, val phone: PhoneActions)
+/** The one refusal the person can end here, by starting the session. */
+private val NOT_RUNNING = TerminalPhase.Refused(TerminalProblem.NotRunning)
+
+/** The ports of a [TerminalModel]; [sessions] starts a session that does not run. */
+class TerminalPorts(
+    val opener: TerminalOpener,
+    val connections: HostConnections,
+    val sessions: SessionDirectory,
+    val phone: PhoneActions,
+)
 
 /**
  * One open terminal view (pattern: unidirectional state holder). [run] attaches to [place], pumps bytes both ways and
@@ -55,12 +67,15 @@ class TerminalModel(
     private val ports: TerminalPorts,
     newDisplay: (DisplayEvents) -> TerminalDisplay,
 ) : DisplayEvents {
-    private val shown = MutableStateFlow(TerminalUi())
+    private val shown = MutableStateFlow(TerminalUi(trust = firstStepIn(place)))
     private val size = MutableStateFlow<TerminalSize?>(null)
     private val again = Channel<Unit>(Channel.CONFLATED)
 
     /** Where typed bytes go while the terminal is live. */
-    private val keyboard = MutableStateFlow<Channel<ByteArray>?>(null)
+    private val keyboard = MutableStateFlow<Channel<Typed>?>(null)
+
+    /** Counts the terminals of this view, so that a prompt of one is never taken for a prompt of the next. */
+    private var attachments = 0L
 
     /** Draws the terminal of this view. */
     val display: TerminalDisplay = newDisplay(this)
@@ -70,8 +85,16 @@ class TerminalModel(
     /** What only the person may allow. */
     val questions = TerminalQuestions(shown, ports.phone)
 
-    override fun typed(bytes: ByteArray) {
-        keyboard.value?.trySend(bytes)
+    /** What is typed into the password field. */
+    val password = TerminalPassword(shown) { bytes, prompt -> type(Typed(bytes, prompt)) }
+
+    /** The question whether the folder is trusted. */
+    val trust = TerminalTrust(shown)
+
+    override fun typed(bytes: ByteArray) = type(Typed(bytes))
+
+    private fun type(typed: Typed) {
+        if (typed.isWanted(shown.value)) keyboard.value?.trySend(typed)
     }
 
     override fun resized(size: TerminalSize) {
@@ -92,28 +115,38 @@ class TerminalModel(
 
     /** Shows the terminal until the caller is cancelled; that detaches it. */
     suspend fun run() {
+        var shownPlace = place
+        var phase = attachOnce(shownPlace)
         while (true) {
-            val phase = attachOnce()
             if (phase == TerminalPhase.Reconnecting) {
                 awaitConnection()
             } else {
                 show(phase)
-                again.tryReceive() // a tap from before this phase was meant for something else
-                again.receive()
-                show(TerminalPhase.Attaching)
+                again.nextTap()
+                show(if (phase == NOT_RUNNING) TerminalPhase.Starting else TerminalPhase.Attaching)
+            }
+            val ready = if (phase == NOT_RUNNING) ports.sessions.started(shownPlace) else Outcome.Success(shownPlace)
+            phase = when (ready) {
+                is Outcome.Success -> attachOnce(ready.value.also { shownPlace = it })
+                is Outcome.Failure -> ready.error
             }
         }
     }
 
     /** One terminal from its start to its end; returns how it ended. */
-    private suspend fun attachOnce(): TerminalPhase {
+    private suspend fun attachOnce(place: TerminalPlace): TerminalPhase {
         val room = size.filterNotNull().first()
         return when (val opened = ports.opener.open(place, room)) {
             is Outcome.Failure -> opened.error.asPhase()
 
             is Outcome.Success -> try {
                 pump(opened.value, room)
-                if (opened.value.hasEnded()) TerminalPhase.Ended else TerminalPhase.Reconnecting
+                if (opened.value.hasEnded()) {
+                    trust.ended(opened.value)
+                    TerminalPhase.Ended
+                } else {
+                    TerminalPhase.Reconnecting
+                }
             } finally {
                 withContext(NonCancellable) { opened.value.close() }
             }
@@ -121,31 +154,37 @@ class TerminalModel(
     }
 
     private suspend fun pump(terminal: PlaceTerminal, openedWith: TerminalSize) = coroutineScope {
-        val typed = Channel<ByteArray>(Channel.UNLIMITED)
-        val writer = launch { for (bytes in typed) terminal.write(bytes) }
-        val sizes = launch { follow(terminal, openedWith) }
+        val attachment = ++attachments
+        val typed = Channel<Typed>(Channel.UNLIMITED)
+        val writer = launch { for (next in typed) if (next.isWanted(shown.value)) terminal.write(next.bytes) }
+        val watch = TrustWatch(terminal, openedWith, trust::saw)
+        val sizes = launch { follow(terminal, watch) }
         val filter = OutputFilter(questions::copyRequested)
         display.draw(SOFT_RESET.encodeToByteArray())
         try {
             terminal.output.collect { bytes ->
-                display.draw(filter.filter(bytes))
+                val safe = filter.filter(bytes)
+                // First of all, so that no password goes out for a question this output has already ended.
+                shown.update { it.asked(filter.passwordPrompt?.let { line -> PasswordPrompt(attachment, line) }) }
+                watch.drew(safe)
+                display.draw(safe)
                 keyboard.value = typed
-                if (shown.value.phase != TerminalPhase.Live) show(TerminalPhase.Live)
+                show(TerminalPhase.Live)
             }
         } finally {
             keyboard.value = null
+            shown.update { it.asked(null) }
             writer.cancel()
             sizes.cancel()
         }
     }
 
     /** Tells the computer the size of the view once it rests and only when it is another one than before. */
-    private suspend fun follow(terminal: PlaceTerminal, openedWith: TerminalSize) {
-        var told = openedWith
+    private suspend fun follow(terminal: PlaceTerminal, watch: TrustWatch) {
         size.filterNotNull().collectLatest { wanted ->
             delay(RESIZE_QUIET)
-            if (wanted != told) {
-                told = wanted
+            if (wanted != watch.size) {
+                watch.size = wanted
                 terminal.resize(wanted)
             }
         }
@@ -171,6 +210,36 @@ class TerminalModel(
     }
 }
 
+/** Bytes on their way to the program; a password [answers] one prompt and no other. */
+private class Typed(val bytes: ByteArray, val answers: PasswordPrompt? = null) {
+    /**
+     * Checked when it is typed and again when it is written, because it may have to wait for the keys before it. No key
+     * reaches the question for trust while the app still explains it, and a password only its own question.
+     */
+    fun isWanted(now: TerminalUi): Boolean =
+        now.trust != TrustStep.Explain && (answers == null || now.endsWith(answers))
+}
+
+/** A terminal in a folder is opened for the question whether the folder is trusted, and for nothing else. */
+private fun firstStepIn(place: TerminalPlace): TrustStep? =
+    if (place is TerminalPlace.Folder) TrustStep.Expected else null
+
+/** Waits for a tap; one from before this call was meant for something else. */
+private suspend fun Channel<Unit>.nextTap() {
+    tryReceive()
+    receive()
+}
+
+/**
+ * Starts the session of [place], which the person asked for. Gives the place to attach to, because the session may go
+ * on under another id, or why there is none.
+ */
+private suspend fun SessionDirectory.started(place: TerminalPlace): Outcome<TerminalPlace, TerminalPhase> =
+    when (place) {
+        is TerminalPlace.Session -> wake(place.session).map(TerminalPlace::Session).mapError(WakeError::asPhase)
+        is TerminalPlace.AgentView, is TerminalPlace.Folder -> Outcome.Success(place)
+    }
+
 /** Opening dials by itself unless an attempt already runs or automatic tries stopped. */
 private fun ConnectionState?.canOpen(): Boolean = when (this) {
     null, ConnectionState.Idle, ConnectionState.Suspended, is ConnectionState.Online -> true
@@ -179,13 +248,20 @@ private fun ConnectionState?.canOpen(): Boolean = when (this) {
 
 private fun OpenError.asPhase(): TerminalPhase = when (this) {
     OpenError.HeldElsewhere -> TerminalPhase.Refused(TerminalProblem.HeldElsewhere)
-
-    OpenError.NotRunning -> TerminalPhase.Refused(TerminalProblem.NotRunning)
-
-    is OpenError.Host ->
-        if (cause == HostError.NotConnected) {
-            TerminalPhase.Reconnecting
-        } else {
-            TerminalPhase.Refused(TerminalProblem.Failed)
-        }
+    OpenError.NotRunning -> NOT_RUNNING
+    is OpenError.Host -> cause.asPhase(TerminalProblem.Failed)
 }
+
+private fun WakeError.asPhase(): TerminalPhase = when (this) {
+    WakeError.FolderGone -> TerminalPhase.Refused(TerminalProblem.FolderGone)
+
+    WakeError.HeldElsewhere -> TerminalPhase.Refused(TerminalProblem.HeldElsewhere)
+
+    is WakeError.Copied ->
+        TerminalPhase.Refused(if (isRemoved) TerminalProblem.CopyRemoved else TerminalProblem.CopyKept)
+
+    is WakeError.Host -> cause.asPhase(TerminalProblem.NotStarted)
+}
+
+private fun HostError.asPhase(problem: TerminalProblem): TerminalPhase =
+    if (this == HostError.NotConnected) TerminalPhase.Reconnecting else TerminalPhase.Refused(problem)
