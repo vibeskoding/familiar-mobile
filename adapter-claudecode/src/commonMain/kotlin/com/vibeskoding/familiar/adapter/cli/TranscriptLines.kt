@@ -68,7 +68,8 @@ internal class TranscriptLines(private val files: RemoteFiles, private val path:
         val searched = if (held.size == 1) oldest.size - 1 else oldest.size
         val feed = (0 until searched).firstOrNull { oldest[it] == LINE_FEED } ?: -1
         return when {
-            feed >= 0 || from == 0L -> Outcome.Success(pageOf(joined(held, feed + 1), from + feed + 1))
+            from == 0L -> Outcome.Success(pageOf(joined(held, skip = 0), start = 0L))
+            feed >= 0 -> Outcome.Success(pageOf(joined(held, feed + 1), from + feed + 1))
             end - from > LONGEST_LINE_BYTES -> largeLine(from, end)
             else -> null
         }

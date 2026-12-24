@@ -88,6 +88,13 @@ class TranscriptLinesTest {
     }
 
     @Test
+    fun aFileSmallerThanOneReadIsOnePage() = runTest {
+        val (lines, starts) = readAll(TranscriptFile(fileOf("a", "b", "c")))
+        assertEquals(3, lines.size)
+        assertEquals(listOf(0L), starts)
+    }
+
+    @Test
     fun theNewestPageOfALargeFileReadsOnlyItsEnd() = runTest {
         val file = TranscriptFile("0123456789\n".repeat(READ_BYTES))
         val reader = TranscriptLines(file, TRANSCRIPT)
