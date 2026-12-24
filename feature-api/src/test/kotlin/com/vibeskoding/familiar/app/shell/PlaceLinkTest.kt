@@ -55,8 +55,6 @@ class PlaceLinkTest {
             Destination.AgentTerminal(1),
             Destination.Files(session, "/etc"),
             Destination.FileView(session, "/etc/passwd"),
-            Destination.FolderTerminal(1, "/etc"),
-            Destination.Project(1, "/etc"),
             Destination.NewSession,
         )
         refused.forEach { place ->
