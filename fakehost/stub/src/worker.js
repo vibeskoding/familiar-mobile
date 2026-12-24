@@ -51,11 +51,12 @@ function createJobHooks({ config, id, session, env }) {
 }
 
 /** Serves attached terminals: the screen on connect, `submit` into the inbox, `answer` into the dialog, `mode` and `rewind` into the terminal state. */
-function serve({ io, dialogs, inbox, id, terminal }) {
+function serve({ io, dialogs, inbox, id, terminal, disowned }) {
   return (connection) => {
     io.addClient(connection);
     connection.send({ t: 'screen', id, state: io.session().state, dialog: dialogs.pending(), recent: io.recent, ui: terminal.view() });
     connection.onMessage((message) => {
+      if (message.t === 'own') return void connection.onClose(disowned);
       if (message.t === 'submit' && typeof message.text === 'string' && Buffer.byteLength(message.text) <= MAX_PROMPT_BYTES) inbox.push(message.text);
       else if (message.t === 'answer' && typeof message.dialogId === 'string') dialogs.answer(message.dialogId, { behavior: message.behavior, answers: message.answers });
       else if (message.t === 'mode') terminal.setMode(message.mode);
@@ -120,7 +121,7 @@ async function runWorker(config, id, env = process.env) {
     inbox.close();
   }
 
-  const server = await ipc.listen(socketEndpointOf(config, id), serve({ io, dialogs, inbox, id, terminal }));
+  const server = await ipc.listen(socketEndpointOf(config, id), serve({ io, dialogs, inbox, id, terminal, disowned: () => shutdown('owner') }));
   const lifetime = setTimeout(() => shutdown('lifetime'), config.maxLifetimeMs);
   for (const signal of STOP_SIGNALS) process.on(signal, () => shutdown('stop'));
 

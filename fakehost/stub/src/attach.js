@@ -68,11 +68,13 @@ function describeDialog(dialog) {
  * `config.attachTimeoutMs` (a frozen worker accepts the connection and never answers) it rejects with AttachError. Never leaves
  * a listener, timer or socket behind.
  */
-async function attach(config, key, io) {
+/** With `owns`, the session ends with this terminal: the worker stops when this connection closes, however that happens. */
+async function attach(config, key, io, { owns = false } = {}) {
   const record = createStore(config.sessionsDir).get(key);
   if (!record) throw new AttachError(`no such session: ${key}`);
   if (!isWorkerAlive(record)) throw new AttachError(`session ${record.id} is not running; run: claude respawn ${record.id}`);
   const connection = await ipc.connect(socketEndpointOf(config, record.id));
+  if (owns) connection.send({ t: 'own' });
   let dialog = null;
   let finished = false;
   let escTimer = null;
