@@ -10,10 +10,13 @@ import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
+import com.vibeskoding.familiar.host.repository.RepositoryError
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KnownThingsTest {
@@ -32,7 +35,7 @@ class KnownThingsTest {
             ),
         )
         val known = knownThings(FakeComputers(computer), sessions, listOf("Galaxy of Zainab"))
-        return Redactor(known).redact(text).text
+        return Redactor(assertNotNull(known)).redact(text).text
     }
 
     @Test
@@ -48,6 +51,13 @@ class KnownThingsTest {
         ).forEach { name ->
             assertFalse(name in shown("about $name today"), name)
         }
+    }
+
+    @Test
+    fun computersThatCannotBeReadGiveNoNamesAtAll() = runTest {
+        val computers = FakeComputers(computer)
+        computers.stored.value = Outcome.Failure(RepositoryError.Unavailable("locked"))
+        assertNull(knownThings(computers, FakeSessionDirectory(), emptyList()))
     }
 
     @Test

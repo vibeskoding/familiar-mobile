@@ -2,7 +2,6 @@ package com.vibeskoding.familiar.app.ui.report
 
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.presentation.report.ReportUi
 import com.vibeskoding.familiar.app.settings.R
 import com.vibeskoding.familiar.core.report.IssueReport
+import com.vibeskoding.familiar.ui.system.component.ErrorLine
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FieldTexts
 import com.vibeskoding.familiar.ui.system.component.LabelledField
@@ -29,7 +29,7 @@ internal class ReportPreview(val title: TextFieldState, val body: TextFieldState
 internal fun rememberPreview(report: IssueReport?): ReportPreview {
     val title = remember(report?.title) { TextFieldState(report?.title.orEmpty()) }
     val body = remember(report?.body) { TextFieldState(report?.body.orEmpty()) }
-    val hide = rememberTextFieldState()
+    val hide = remember { TextFieldState() }
     FillFromSelection(title, hide)
     FillFromSelection(body, hide)
     return remember(title, body, hide) { ReportPreview(title, body, hide) }
@@ -47,6 +47,11 @@ private fun FillFromSelection(from: TextFieldState, into: TextFieldState) {
 /** The title and body as they will be posted, what was hidden, and a way to hide more. */
 internal fun LazyListScope.preview(ui: ReportUi, shown: ReportPreview, actions: DraftActions) {
     header(R.string.settings_report_preview)
+    if (ui.isUnsafe) {
+        item(key = "unsafe") { ErrorLine(stringResource(R.string.settings_report_unsafe), Modifier.inset()) }
+        return
+    }
+    if (!ui.knowsChat) item(key = "chat") { Remark(stringResource(R.string.settings_report_chat_unknown)) }
     val report = ui.report
     if (report == null) {
         item(key = "writing") { Remark(stringResource(R.string.settings_report_writing)) }

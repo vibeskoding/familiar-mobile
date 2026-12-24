@@ -2,11 +2,12 @@ package com.vibeskoding.familiar.app.ui.report
 
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -87,7 +88,8 @@ private fun FeatureRow(ui: ReportUi, onPick: (ReportFeature) -> Unit) {
 /** The person's own words; the field keeps them and tells every change. */
 internal fun LazyListScope.note(ui: ReportUi, actions: DraftActions) {
     item(key = "note") {
-        val state = rememberTextFieldState(ui.note)
+        // Not the saveable state of a text field: that writes what the person typed into the saved state of the app.
+        val state = remember { TextFieldState(ui.note) }
         val write by rememberUpdatedState(actions.write)
         LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect { write(it) } }
         val texts = FieldTexts(

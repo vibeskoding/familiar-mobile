@@ -67,6 +67,10 @@ data class ReportUi(
     /** The picture that is open in the blackout editor. */
     val editing: ReportPicture? = null,
     val failure: ReportFailure? = null,
+    /** The names of this phone could not be read, so no report is made and nothing can leave. */
+    val isUnsafe: Boolean = false,
+    /** Pasted chat is recognised and hidden. */
+    val knowsChat: Boolean = true,
     /** Not null once the issue page is open. */
     val sent: SentReport? = null,
 )

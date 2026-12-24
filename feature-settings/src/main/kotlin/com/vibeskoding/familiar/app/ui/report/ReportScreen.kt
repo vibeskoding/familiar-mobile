@@ -25,12 +25,14 @@ fun ReportScreen(ui: ReportUi, blocksScreenshots: Boolean, actions: ReportAction
     }
     val save = rememberSaving(ui, actions.leave.save)
     val sent = ui.sent
-    BackHandler(enabled = sent != null) {
-        actions.leave.close()
+    // Once the page is open, every way out ends the report.
+    val leave = {
+        if (sent != null) actions.leave.close()
         actions.back()
     }
+    BackHandler(enabled = sent != null, onBack = leave)
     Column(modifier.fillMaxSize().imePadding()) {
-        AppBar(stringResource(R.string.settings_report), onBack = actions.back)
+        AppBar(stringResource(R.string.settings_report), onBack = leave)
         if (sent == null) {
             val add = rememberPictureAdding(actions.pictures.add)
             val preview = rememberPreview(ui.report)

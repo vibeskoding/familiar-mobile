@@ -43,8 +43,8 @@
     <string name="settings_density">Kerapatan</string>
     <string name="settings_density_normal">Normal</string>
     <string name="settings_density_compact">Ringkas</string>
-    <string name="settings_density_normal_help">Lebih banyak ruang di sekitar teks.</string>
-    <string name="settings_density_compact_help">Lebih banyak isi sekaligus di layar. Tombol tetap mudah diketuk.</string>
+    <string name="settings_density_normal_help">Teks dan area sentuh lebih besar.</string>
+    <string name="settings_density_compact_help">Teks dan baris lebih kecil, jadi lebih banyak yang muat.</string>
     <string name="settings_font_size">Mengikuti ukuran huruf ponsel Anda.</string>
     <string name="settings_background_keep">Tetap terhubung</string>
     <string name="settings_keep_work">Selama sesi berjalan</string>
@@ -246,4 +246,6 @@
     <plurals name="settings_report_boxes">
         <item quantity="other">%1$s dengan %2$d kotak</item>
     </plurals>
+    <string name="settings_report_unsafe">Nama komputer Anda tidak bisa dibaca, jadi laporan tidak bisa dibuat tanpa menampilkannya. Tutup lembar ini lalu coba lagi.</string>
+    <string name="settings_report_chat_unknown">Chat yang ditempel belum dikenali. Periksa pratinjau untuk isi percakapan.</string>
 </resources>

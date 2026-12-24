@@ -18,7 +18,10 @@ class ReportSending internal constructor(private val store: DraftStore, private 
             else -> Paste.FromFile
         }
         if (outlets.browse(link.url)) {
-            store.keep { Draft(pictures = it.pictures, sent = SentReport(shown, paste)) }
+            store.keep {
+                // The numbers of the pictures go on, so no two share a name.
+                Draft(pictures = it.pictures, picturesAdded = it.picturesAdded, sent = SentReport(shown, paste))
+            }
         } else {
             failed(ReportFailure.NoBrowser)
         }

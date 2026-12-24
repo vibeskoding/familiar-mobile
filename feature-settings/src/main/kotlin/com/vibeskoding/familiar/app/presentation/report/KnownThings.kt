@@ -18,16 +18,18 @@ private val spaces = Regex("""\s+""")
 
 /**
  * The names this phone knows, which a report must not carry (US-212.2): computers, hosts, users, projects, paths,
- * session titles and the phone's own name. O(total length of the names).
+ * session titles and the phone's own name. Null when the computers cannot be read: without their names nothing may
+ * leave the phone. O(total length of the names).
  */
 internal suspend fun knownThings(
     computers: ComputerRepository,
     sessions: SessionDirectory,
     deviceNames: List<String>,
     chat: ChatLines = ChatLines.none,
-): KnownNames {
+): KnownNames? {
+    val saved = computers.computers().first().getOrNull() ?: return null
     val names = buildList {
-        computers.computers().first().getOrNull().orEmpty().forEach { addAll(namesOf(it)) }
+        saved.forEach { addAll(namesOf(it)) }
         sessions.sessions().first().forEach { entry ->
             add(KnownName(entry.computerLabel, NameKind.Computer))
             addAll(namesOf(entry.row))

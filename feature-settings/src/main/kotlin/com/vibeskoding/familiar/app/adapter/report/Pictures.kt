@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.net.Uri
+import androidx.core.graphics.createBitmap
 import com.vibeskoding.familiar.core.report.BlackoutBox
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -44,8 +45,22 @@ internal class Pictures(private val context: Context) {
 
     /** [picture] with every box painted black into its pixels, as a PNG. O(pixels). */
     fun png(picture: Bitmap, boxes: List<BlackoutBox>): ByteArray {
-        val painted = picture.copy(Bitmap.Config.ARGB_8888, true)
+        val painted = painted(picture, boxes)
+        return ByteArrayOutputStream().use { out ->
+            painted.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
+            painted.recycle()
+            out.toByteArray()
+        }
+    }
+
+    /**
+     * The pixels that are encoded: those of [picture] with every box black, drawn into a new sRGB bitmap. A copy would
+     * keep a gain map, which a bright screen draws over the pixels and which holds the shape of what was boxed.
+     */
+    fun painted(picture: Bitmap, boxes: List<BlackoutBox>): Bitmap {
+        val painted = createBitmap(picture.width, picture.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(painted)
+        canvas.drawBitmap(picture, 0f, 0f, null)
         val black = Paint().apply { color = Color.BLACK }
         boxes.forEach {
             canvas.drawRect(
@@ -56,10 +71,6 @@ internal class Pictures(private val context: Context) {
                 black,
             )
         }
-        return ByteArrayOutputStream().use { out ->
-            painted.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)
-            painted.recycle()
-            out.toByteArray()
-        }
+        return painted
     }
 }

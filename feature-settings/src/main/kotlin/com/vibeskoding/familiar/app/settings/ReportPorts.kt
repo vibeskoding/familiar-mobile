@@ -83,17 +83,21 @@ internal fun reportPorts(
     problems: Flow<List<Problem>>,
     pages: PhonePages,
     version: AppVersion,
-    chat: () -> Sequence<String>,
+    chat: (() -> Sequence<String>)?,
 ): ReportPorts {
     val platform = services.platform
     val phone = PhoneFacts(platform.context)
     val files = ReportFiles(platform.context)
     val isOn = platform.settings.observe(Settings.problemReports)
     val sources = ReportSources(
-        known = { knownThings(platform.computers, services.sessions, phone.deviceNames(), ChatLines(chat())) },
+        known = {
+            val pasted = ChatLines(chat?.invoke().orEmpty())
+            knownThings(platform.computers, services.sessions, phone.deviceNames(), pasted)
+        },
         environment = { phone.environment(version) },
         agent = CliAdapterCopy.agentName,
         publicFiles = CliAdapterCopy.publicFiles,
+        knowsChat = chat != null,
     )
     val model = ReportModel(problems, isOn, sources, ReportOutlets(pages::browse, files::copy), platform.scope)
     val blocks = platform.settings.observe(Settings.blockScreenshots)

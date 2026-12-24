@@ -29,8 +29,11 @@ import kotlinx.coroutines.launch
  */
 class SettingsWiring(
     val services: AppServices,
-    /** The texts of the chats the phone holds, so a report can hide what was pasted from them (US-212.2). */
-    private val chatTexts: () -> Sequence<String> = { emptySequence() },
+    /**
+     * The texts of the chats the phone holds, so a report can hide what was pasted from them (US-212.2); null while
+     * nothing provides them, and the report sheet says so.
+     */
+    private val chatTexts: (() -> Sequence<String>)?,
 ) {
     private val pages by lazy { PhonePages(services.platform.context) }
     private val updating by lazy { UpdatesWiring(services, pages.version()) }

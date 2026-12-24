@@ -46,16 +46,18 @@ class ReportModelTest {
     private val copied = mutableListOf<String>()
     private var hasBrowser = true
     private var hasClipboard = true
+    private var isReadable = true
     private val shown = mutableListOf<ReportUi>()
 
     private val ui: ReportUi get() = shown.last()
 
     private fun TestScope.model(): ReportModel {
         val sources = ReportSources(
-            known = { KnownNames(listOf(KnownName(HOST, NameKind.Host))) },
+            known = { KnownNames(listOf(KnownName(HOST, NameKind.Host))).takeIf { isReadable } },
             environment = { "Familiar: 1.0 (build 1)" },
             agent = "Agent",
             publicFiles = emptyList(),
+            knowsChat = false,
         )
         val outlets = ReportOutlets(
             browse = {
@@ -238,6 +240,29 @@ class ReportModelTest {
         // A removed number is not used again, so a saved file is never taken for another.
         assertEquals(listOf("screenshot-1.png", "screenshot-3.png"), ui.pictures.map { it.fileName })
         assertContains(assertNotNull(ui.report).body, "screenshot-3.png")
+    }
+
+    @Test
+    fun aPictureAddedAfterThePageOpenedHasItsOwnName() = runTest {
+        val model = model()
+        model.pictures.add(ImageBitmap(8, 8))
+        rest()
+        model.sending.open(checked(model))
+        rest()
+        model.pictures.add(ImageBitmap(8, 8))
+        rest()
+        assertEquals(listOf("screenshot-1.png", "screenshot-2.png"), ui.pictures.map { it.fileName })
+    }
+
+    @Test
+    fun withoutTheNamesOfThePhoneNoReportIsMade() = runTest {
+        isReadable = false
+        val model = model()
+        model.writing.write("ssh $HOST")
+        rest()
+        assertTrue(ui.isUnsafe)
+        assertNull(ui.report)
+        assertFalse(ui.knowsChat)
     }
 
     @Test

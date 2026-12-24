@@ -28,12 +28,15 @@ internal const val QUIET_MILLIS = 150L
 
 /** What a report reads from the phone; asked each time the sheet opens. */
 class ReportSources(
-    val known: suspend () -> KnownNames,
+    /** The names to hide, or null when they cannot be read. */
+    val known: suspend () -> KnownNames?,
     /** `name: value` lines about the app and the phone. */
     val environment: suspend () -> String,
     val agent: String,
     /** Settings files of the agent that everybody has, so their paths may stay. */
     val publicFiles: List<String>,
+    /** [known] holds the texts of the chats, so pasted chat is recognised. */
+    val knowsChat: Boolean,
 )
 
 /** Everything a report is written from; two equal requests give the same report. */
@@ -97,17 +100,18 @@ class ReportModel(
     }.flowOn(compute)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun screens(known: KnownNames, environment: String): Flow<ReportUi> {
+    private fun screens(known: KnownNames?, environment: String): Flow<ReportUi> {
         val asked = combine(problems.map { list -> list.sortedByDescending { it.lastAtMillis } }, store.draft, ::Asked)
         val written: Flow<Written?> = asked.map { it.request }
             .distinctUntilChanged()
             .mapLatest<Request, Written?> { request ->
                 delay(QUIET_MILLIS)
-                Written(request, reportOf(request, known, environment))
+                // Without the names of this phone there is no report: what is not written cannot leave.
+                known?.let { Written(request, reportOf(request, it, environment)) }
             }
             .flowOn(compute)
             .onStart { emit(null) }
-        return combine(asked, written, ::screenOf)
+        return combine(asked, written) { now, last -> screenOf(now, last).copy(isUnsafe = known == null) }
     }
 
     private fun reportOf(request: Request, known: KnownNames, environment: String): IssueReport {
@@ -138,6 +142,7 @@ class ReportModel(
             pictures = draft.pictures,
             editing = draft.pictures.firstOrNull { it.id == draft.editing },
             failure = draft.failure,
+            knowsChat = sources.knowsChat,
             sent = draft.sent,
         )
     }

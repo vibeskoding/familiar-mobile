@@ -16,7 +16,8 @@ import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 /** The files the person attaches by hand: the diagnostics and the blacked out pictures. */
 internal fun LazyListScope.attachments(ui: ReportUi, actions: AttachmentActions, blocksScreenshots: Boolean) {
     header(R.string.settings_report_attachments)
-    diagnostics(actions.save)
+    // The file is written from the report, so there is none while there is no report.
+    if (ui.report != null) diagnostics(actions.save)
     items(ui.pictures, key = { "picture ${it.id}" }) { picture ->
         PictureRow(picture, actions.save)
         Buttons {

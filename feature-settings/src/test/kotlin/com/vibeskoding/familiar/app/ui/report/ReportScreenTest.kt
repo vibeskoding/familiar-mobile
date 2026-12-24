@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -28,6 +30,7 @@ import com.vibeskoding.familiar.app.presentation.report.ReportPicture
 import com.vibeskoding.familiar.app.presentation.report.ReportUi
 import com.vibeskoding.familiar.app.presentation.report.SentReport
 import com.vibeskoding.familiar.app.testing.assertEveryLookHolds
+import com.vibeskoding.familiar.core.design.DisplayDensity
 import com.vibeskoding.familiar.core.report.Blackout
 import com.vibeskoding.familiar.core.report.Problem
 import com.vibeskoding.familiar.core.report.ProblemCode
@@ -167,6 +170,42 @@ class ReportScreenTest {
     }
 
     @Test
+    fun leavingByTheBarAfterThePageOpenedEndsTheReport() {
+        show(form.copy(sent = SentReport(report, Paste.None)))
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(listOf("close", "back"), events)
+    }
+
+    @Test
+    fun whatWasTypedIsNotWrittenIntoTheSavedStateOfTheApp() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { FamiliarTheme { ReportScreen(form.copy(note = ""), false, actions) } }
+        reach("What happened?")
+        compose.onNode(hasContentDescription("What happened? (optional)")).performTextInput("private note")
+        reach("Text to hide")
+        compose.onNode(hasContentDescription("Text to hide")).performTextInput("private name")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("private name", substring = true).assertDoesNotExist()
+        reach("What happened?")
+        compose.onNodeWithText("private note", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutNamesNothingCanLeaveAndUnrecognisedChatIsSaid() {
+        show(form.copy(isUnsafe = true, report = null, knowsChat = false))
+        reach("could not be read").assertIsDisplayed()
+        compose.onNodeWithText("Open issue page").assertDoesNotExist()
+        compose.onNodeWithText("Copy report").assertDoesNotExist()
+        compose.onNodeWithText("familiar-diagnostics.md").assertDoesNotExist()
+    }
+
+    @Test
+    fun pastedChatThatIsNotRecognisedIsSaid() {
+        show(form.copy(knowsChat = false))
+        reach("Pasted chat is not recognised").assertIsDisplayed()
+    }
+
+    @Test
     fun aKeyboardAddsAndMovesABox() {
         show(form.copy(editing = picture.copy(blackout = picture.blackout.addCentred())))
         val canvas = compose.onNodeWithContentDescription("screenshot-1.png with 1 box")
@@ -204,5 +243,10 @@ class ReportScreenTest {
     @Test
     fun theEditorHoldsInEveryLook() = compose.assertEveryLookHolds {
         ReportScreen(form.copy(editing = picture), false, actions)
+    }
+
+    @Test
+    fun theSheetHoldsInEveryLookInCompactToo() = compose.assertEveryLookHolds {
+        FamiliarTheme(density = DisplayDensity.Compact) { ReportScreen(form, true, actions) }
     }
 }

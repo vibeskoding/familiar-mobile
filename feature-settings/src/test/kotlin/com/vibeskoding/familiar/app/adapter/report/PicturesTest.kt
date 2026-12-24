@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.adapter.report
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Gainmap
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -57,6 +58,15 @@ class PicturesTest {
         val png = pictures.png(loaded, emptyList())
         assertFalse(marker in png.toString(Charsets.ISO_8859_1))
         assertContentEquals(source, file.readBytes())
+    }
+
+    @Test
+    fun aGainMapDoesNotBringTheBoxedPixelsBack() {
+        val bright = white().apply { gainmap = Gainmap(Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ALPHA_8)) }
+        val painted = pictures.painted(bright, listOf(BlackoutBox(0, 0, SIDE, SIDE)))
+        // A gain map is drawn over the pixels on a bright screen and keeps the shape of what was there.
+        assertFalse(painted.hasGainmap())
+        assertEquals(Color.BLACK, painted.getPixel(1, 1))
     }
 
     @Test
