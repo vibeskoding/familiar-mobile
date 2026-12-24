@@ -47,6 +47,9 @@ public sealed interface TypeError {
     public data class Host(val cause: HostError) : TypeError
 }
 
+/** The [mode] a session's screen showed when the phone last looked at it, and the process [pid] that showed it. */
+public data class SeenMode(val mode: SessionMode, val pid: Long)
+
 /** What a version of the program must be proven for, to show or hide a control before its target is known. */
 public enum class GuardedAction {
     /** [SessionTerminal.submit] of a text that runs as a shell command; every other action is a [GuardedFlow]. */
@@ -146,6 +149,13 @@ public interface SessionTerminal {
 
     /** Stops the turn that runs now; success without a key when none runs. */
     public suspend fun interrupt(session: SessionRef): Outcome<Unit, TypeError>
+
+    /**
+     * The mode the screen of [session] showed at the end of the last action of the phone, or null when none was seen
+     * then. It reads nothing by itself, so a switch on the computer is not noticed, and it says nothing about another
+     * process than [SeenMode.pid]: a session that is started again starts in its own mode.
+     */
+    public fun seenMode(session: SessionRef): Flow<SeenMode?>
 
     /** The mode the session's screen shows now. It only reads. */
     public suspend fun mode(session: SessionRef): Outcome<SessionMode, TypeError>

@@ -14,12 +14,14 @@ import com.vibeskoding.familiar.core.terminal.PasteText
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
+import com.vibeskoding.familiar.host.terminal.SeenMode
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.terminal.TypeError
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -451,6 +453,22 @@ class DrivenTerminalTest {
         cli.draw()
         assertEquals(Outcome.Success(SessionMode.PlanOnly), terminal.mode(ref))
         assertTrue(cli.keys.isEmpty())
+    }
+
+    @Test
+    fun everyActionTellsTheModeItLeftBehind() = runTest {
+        assertEquals(null, terminal.seenMode(ref).first())
+        cli.mode = SessionMode.Auto
+        terminal.submit(ref, "hello")
+        assertEquals(SeenMode(SessionMode.Auto, PID), terminal.seenMode(ref).first())
+        cli.mode = SessionMode.AskFirst
+        terminal.perform(ref, GuardedFlow.SwitchMode(SessionMode.EditFreely))
+        assertEquals(SeenMode(SessionMode.EditFreely, PID), terminal.seenMode(ref).first())
+        cli.dialog = PERMISSION_DIALOG
+        terminal.submit(ref, "hello")
+        assertEquals(null, terminal.seenMode(ref).first(), "behind a dialog no mode is seen")
+        val other = SessionRef(1, requireNotNull(SessionId.parse("s2").getOrNull()))
+        assertEquals(null, terminal.seenMode(other).first())
     }
 
     @Test
