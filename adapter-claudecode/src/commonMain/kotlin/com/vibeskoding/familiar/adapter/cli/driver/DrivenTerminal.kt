@@ -75,7 +75,7 @@ public class DrivenTerminal(private val connections: HostConnections, sessions: 
     }
 
     override suspend fun interrupt(session: SessionRef): Outcome<Unit, TypeError> = onRecorded(session) {
-        attached(session) { MessageDrive(it.screen).interrupt(isBusy(it.row)) }
+        attached(session) { target -> MessageDrive(target.screen).interrupt(isBusy(target.row)) }
     }
 
     override fun seenMode(session: SessionRef): Flow<SeenMode?> = seen.map { it[session] }.distinctUntilChanged()

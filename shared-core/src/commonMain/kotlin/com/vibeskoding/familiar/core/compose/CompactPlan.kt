@@ -35,11 +35,17 @@ public fun compactPlanOf(outbox: OutboxState): CompactPlan {
 
         else -> when (outbox.typingBlock) {
             QueueBlock.Offline -> CompactPlan.Unreachable
+
             QueueBlock.Unknown -> CompactPlan.Reading
+
             QueueBlock.Compacting -> CompactPlan.Running
+
             QueueBlock.Asleep -> CompactPlan.Now
+
             QueueBlock.Card -> laterPlan(outbox)
-            else -> if (outbox.turn == TurnState.Working) laterPlan(outbox) else CompactPlan.Now
+
+            null, QueueBlock.Working, QueueBlock.InFlight, QueueBlock.Person ->
+                if (outbox.turn == TurnState.Working) laterPlan(outbox) else CompactPlan.Now
         }
     }
 }

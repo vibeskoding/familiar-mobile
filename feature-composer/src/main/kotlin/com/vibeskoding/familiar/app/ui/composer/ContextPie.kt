@@ -6,17 +6,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +39,6 @@ import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.session.ContextUse
-import com.vibeskoding.familiar.ui.system.component.ContentSheet
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -116,31 +110,25 @@ private fun ContextSheet(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
-    ContentSheet(stringResource(R.string.composer_context_title), onClose) {
-        Column(
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                .padding(SpacingTokens.padding.toComposeDp()),
-            verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
-        ) {
-            FamiliarText(usedText(share), role = TextRole.Row)
-            ShareBar(share)
-            val figures = R.string.composer_context_figures
-            Detail(stringResource(figures, numbers.format(use.usedTokens), numbers.format(use.limitTokens)))
-            use.compactAtTokens?.let {
-                Detail(stringResource(R.string.composer_context_compacts_at, numbers.format(it)))
-            }
-            levelText(share.level)?.let { FamiliarText(stringResource(it)) }
-            FamiliarButton(
-                label = stringResource(R.string.composer_compact_now),
-                onClick = {
-                    onClose()
-                    onCompact()
-                },
-                modifier = Modifier.align(Alignment.End),
-                enabled = plan in ASKABLE,
-            )
-            Detail(stringResource(planText(plan)))
+    ScrollingSheet(stringResource(R.string.composer_context_title), onClose) {
+        FamiliarText(usedText(share), role = TextRole.Row)
+        ShareBar(share)
+        val figures = R.string.composer_context_figures
+        Detail(stringResource(figures, numbers.format(use.usedTokens), numbers.format(use.limitTokens)))
+        use.compactAtTokens?.let {
+            Detail(stringResource(R.string.composer_context_compacts_at, numbers.format(it)))
         }
+        levelText(share.level)?.let { FamiliarText(stringResource(it)) }
+        FamiliarButton(
+            label = stringResource(R.string.composer_compact_now),
+            onClick = {
+                onClose()
+                onCompact()
+            },
+            modifier = Modifier.align(Alignment.End),
+            enabled = plan in ASKABLE,
+        )
+        Detail(stringResource(planText(plan)))
     }
 }
 

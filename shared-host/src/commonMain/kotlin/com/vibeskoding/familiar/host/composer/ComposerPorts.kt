@@ -14,16 +14,24 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** What this feature needs from the others. A port is read on use, because the features are built lazily. */
-public class ComposerPorts(
+/** What the app as a whole gives this feature. */
+public class ComposerPlatform(
     public val clock: WallClock,
     public val settings: SettingsStore,
+    public val problems: () -> ProblemRecorder,
+)
+
+/** What this feature needs from the others. A port is read on use, because the features are built lazily. */
+public class ComposerPorts(
+    platform: ComposerPlatform,
     private val connections: () -> HostConnections,
     public val terminal: () -> SessionTerminal,
     public val activity: () -> SessionActivityFeed,
     public val sessions: () -> SessionDirectory,
-    public val problems: () -> ProblemRecorder,
 ) {
+    public val clock: WallClock = platform.clock
+    public val settings: SettingsStore = platform.settings
+    public val problems: () -> ProblemRecorder = platform.problems
     public val autoCompact: Flow<Boolean> = settings.observe(Settings.autoCompact)
 
     /** Whether the computer can be used now; emits now and after every change. */

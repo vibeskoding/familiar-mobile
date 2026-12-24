@@ -60,17 +60,18 @@ internal class MessageDrive(private val session: AttachedSession) {
         if (box?.isWorking == true) stop(TypeError.TurnRuns)
         if (box?.draft?.isEmpty() != true) stop(TypeError.NotAtPrompt)
         val our = OurPaste(paste)
-        val pasted = try {
-            write(paste, our, onProgress).also {
-                confirmIdle()
-                currentCoroutineContext().ensureActive()
+        val pasted =
+            try {
+                write(paste, our, onProgress).also {
+                    confirmIdle()
+                    currentCoroutineContext().ensureActive()
+                }
+            } catch (refused: DriveStop) {
+                withdraw(our, refused.error, refused)
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) { takeBack(our) }
+                throw cancelled
             }
-        } catch (refused: DriveStop) {
-            withdraw(our, refused.error, refused)
-        } catch (cancelled: CancellationException) {
-            withContext(NonCancellable) { takeBack(our) }
-            throw cancelled
-        }
         // The key and what it did cannot be taken apart by a cancel: the message is sent from here on.
         withContext(NonCancellable) {
             if (!enter(pasted)) withdraw(our, whyNotReady())
@@ -171,4 +172,3 @@ internal class MessageDrive(private val session: AttachedSession) {
 }
 
 private fun isEmptyBox(screen: TerminalScreen) = promptScreenOf(screen)?.draft?.isEmpty() == true
-
