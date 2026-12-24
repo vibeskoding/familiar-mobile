@@ -39,11 +39,10 @@ internal class ComputersFeature(ports: () -> ComputersPorts) : Feature {
 
     @Composable
     override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
-        when (destination) {
-            Destination.Computers -> Computers(ports, navigator, modifier)
-            Destination.AddComputer -> AddComputer(ports, navigator, modifier)
-            is Destination.ComputerDetails -> Details(destination.computerId, ports, navigator, modifier)
-            else -> Unit
+        when {
+            destination == Destination.Computers -> Computers(ports, navigator, modifier)
+            destination == Destination.AddComputer -> AddComputer(ports, navigator, modifier)
+            destination is Destination.ComputerDetails -> Details(destination.computerId, ports, navigator, modifier)
         }
     }
 }
