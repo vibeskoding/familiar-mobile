@@ -61,6 +61,7 @@
     <string name="settings_clear_all">Hapus data cache semua komputer</string>
     <string name="settings_clear_one">Hapus data cache %1$s</string>
     <string name="settings_clear_help">Komputer, kunci, dan pengaturan Anda tetap ada.</string>
+    <string name="settings_clear_size">%1$s di ponsel ini.</string>
     <string name="settings_clear_body">Ini menghapus daftar sesi dan pratinjau yang disimpan di ponsel ini. Semuanya datang lagi dari komputer. Komputer, kunci, dan pengaturan Anda tetap ada.</string>
     <string name="settings_clear_confirm">Hapus</string>
     <string name="settings_unlock_title">Matikan kunci aplikasi?</string>

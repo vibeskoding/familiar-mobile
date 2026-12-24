@@ -67,7 +67,7 @@ class SettingsScreenTest {
                     SettingsRow.Place(PlaceItem.ApprovalHistory),
                 ),
             ),
-            SectionUi(SettingsSection.Storage, listOf(SettingsRow.Clear(null), SettingsRow.Clear(desk))),
+            SectionUi(SettingsSection.Storage, listOf(SettingsRow.Clear(null, 0), SettingsRow.Clear(desk, 1_536))),
         ),
     )
 
@@ -147,6 +147,8 @@ class SettingsScreenTest {
     fun clearingTheCacheAsksFirst() {
         show(EXPANDED) { SettingsScreen(ui, actions) }
         tap("Storage")
+        compose.onNodeWithText("1.5 KiB on this phone.").assertIsDisplayed()
+        compose.onNodeWithText("0 B on this phone. Your computers, keys and settings stay.").assertIsDisplayed()
         tap("Clear cached data of Desk")
         assertEquals(emptyList(), events)
         tap("Clear")

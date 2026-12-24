@@ -7,12 +7,15 @@ import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
+import com.vibeskoding.familiar.app.presentation.settings.RecordedCache
 import com.vibeskoding.familiar.app.presentation.settings.SettingsModel
+import com.vibeskoding.familiar.app.presentation.update.LaunchCheck
 import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.UpdateSettings
 import com.vibeskoding.familiar.host.data.StoredProblems
+import com.vibeskoding.familiar.host.update.AppUpdates
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -24,8 +27,18 @@ import kotlinx.coroutines.launch
  * Package P9 of docs/build/parallel-plan.md. It must not read a port of [services] while it is built.
  */
 class SettingsWiring(val services: AppServices) {
+    private val pages by lazy { PhonePages(services.platform.context) }
+    private val updating by lazy { UpdatesWiring(services, pages.version()) }
+    private val ports by lazy(::buildPorts)
+
     /** The screens of this feature. */
-    val feature: Feature = SettingsFeature(::ports)
+    val feature: Feature = SettingsFeature { ports }
+
+    /** News about the app itself, such as an update; it draws nothing while there is none. */
+    val notices: AppSlot = UpdateNotices { ports }
+
+    /** The updater of this process, or null in a build that has nobody to trust; the daily job asks it (TE-76). */
+    val updates: AppUpdates? get() = updating.updates
 
     /** Where every feature says that something went wrong (US-210); the first use also looks how the app last ended. */
     val problems: ProblemRecorder by lazy {
@@ -35,24 +48,24 @@ class SettingsWiring(val services: AppServices) {
         }
     }
 
-    private fun ports(): SettingsPorts {
+    private fun buildPorts(): SettingsPorts {
         val platform = services.platform
-        val pages = PhonePages(platform.context)
         val licences = ShippedLicences(platform.context.assets)
         val version = pages.version()
-        val updates = UpdatesWiring(services, version)
-        val model = updates.model
+        val model = updating.model
         return SettingsPorts(
             settings = SettingsModel(
                 store = platform.settings,
                 computers = platform.computers,
                 updates = model?.live?.map { UpdatesUi(version, it) } ?: flowOf(UpdatesUi(version, live = null)),
-                clearCache = { platform.records.clearCache(it) },
+                cache = RecordedCache(platform.records),
                 wired = if (model == null) wiredSettings else wiredSettings + updateSettings,
             ),
             about = { aboutUi(version, licences, isUpdaterOn = model != null) },
             pages = pages,
-            updates = UpdatesPorts(model, updates.phone),
+            updates = UpdatesPorts(model, updating.phone) {
+                updates?.let { LaunchCheck(platform.computers, it, planDailyJob = {}).start() }
+            },
             scope = platform.scope,
         )
     }
@@ -61,7 +74,4 @@ class SettingsWiring(val services: AppServices) {
         val isCheckOn = services.platform.settings.observe(UpdateSettings.checkForUpdates).first()
         return AboutUi(version, looksForUpdates = isUpdaterOn && isCheckOn, licences.read())
     }
-
-    /** News about the app itself, such as an update; it draws nothing while there is none. */
-    val notices: AppSlot = AppSlot { _, _ -> }
 }

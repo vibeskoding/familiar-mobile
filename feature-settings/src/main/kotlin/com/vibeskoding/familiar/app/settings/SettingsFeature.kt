@@ -32,8 +32,8 @@ internal class SettingsPorts(
     val scope: CoroutineScope,
 )
 
-/** [model] is null in a build that never looks for updates. */
-internal class UpdatesPorts(val model: UpdatesModel?, val phone: PhoneForUpdates)
+/** [model] is null in a build that never looks for updates; [onLaunch] looks for one when the app opens. */
+internal class UpdatesPorts(val model: UpdatesModel?, val phone: PhoneForUpdates, val onLaunch: suspend () -> Unit)
 
 /** What a tap does; the work goes on in the scope of the process when its screen is left. */
 internal fun SettingsPorts.updateActions() = UpdateActions(

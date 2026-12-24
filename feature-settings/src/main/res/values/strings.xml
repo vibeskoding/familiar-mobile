@@ -61,6 +61,7 @@
     <string name="settings_clear_all">Clear cached data of all computers</string>
     <string name="settings_clear_one">Clear cached data of %1$s</string>
     <string name="settings_clear_help">Your computers, keys and settings stay.</string>
+    <string name="settings_clear_size">%1$s on this phone.</string>
     <string name="settings_clear_body">This removes the session lists and previews kept on this phone. They come back from the computer. Your computers, keys and settings stay.</string>
     <string name="settings_clear_confirm">Clear</string>
     <string name="settings_unlock_title">Turn off app lock?</string>
