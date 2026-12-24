@@ -11,6 +11,8 @@ import android.os.Looper
 import android.os.Messenger
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.adapter.cli.files.CliPlaces
+import com.vibeskoding.familiar.app.files.LocalHost
 import com.vibeskoding.familiar.core.document.Picture
 import com.vibeskoding.familiar.core.document.PictureProblem
 import com.vibeskoding.familiar.core.document.PixelSize
@@ -19,8 +21,11 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.host.files.FileError
+import com.vibeskoding.familiar.host.files.Located
 import com.vibeskoding.familiar.host.files.PictureError
 import com.vibeskoding.familiar.host.files.PictureSource
+import com.vibeskoding.familiar.host.files.ProjectFiles
+import com.vibeskoding.familiar.host.files.WINDOW_BYTES
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flowOf
@@ -28,14 +33,21 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.Executor
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createSymbolicLinkPointingTo
+import kotlin.io.path.deleteExisting
+import kotlin.io.path.writeBytes
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val FULL = 0xFF.toByte()
@@ -79,6 +91,9 @@ private class DecoderContext(
 @Config(sdk = [36])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class IsolatedPictureDecoderTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     private lateinit var context: DecoderContext
 
     private fun source(bytes: ByteArray = byteArrayOf(1, 2, 3), size: Long = bytes.size.toLong()) =
@@ -159,6 +174,29 @@ class IsolatedPictureDecoderTest {
         val outcome = decode(source) { _, _ -> null }
         assertEquals(PictureError.Unread(FileError.NotFound), outcome.errorOrNull())
         assertTrue(context.instances.isEmpty())
+    }
+
+    /** The bytes fill the block exactly, so only a decoder that listens to the end hears that they are not allowed. */
+    @Test
+    fun aLinkPutInPlaceWhileThePictureIsReadStartsNoDecoder() = runTest {
+        listOf(1, WINDOW_BYTES, WINDOW_BYTES + 1).forEach { size ->
+            val home = folder.newFolder().toPath().toRealPath()
+            val picture = home.resolve("app").createDirectories().resolve("a.png").apply { writeBytes(ByteArray(size)) }
+            val secret = home.resolve(".claude").createDirectories().resolve("a").apply { writeBytes(ByteArray(size)) }
+            val host = LocalHost(mapOf("HOME" to home.toString()))
+            val files = assertNotNull(ProjectFiles.open(host, "$home/app", CliPlaces()).getOrNull())
+            val entry = assertIs<Located.Readable>(files.locate(picture.toString()).getOrNull()).entry
+            host.files.beforeRead = {
+                if (host.files.reads.isEmpty()) {
+                    picture.deleteExisting()
+                    picture.createSymbolicLinkPointingTo(secret)
+                }
+            }
+            val source = PictureSource(FileFormat.Png, entry.node.size, files.wholeOf(entry))
+            val outcome = decode(source) { _, _ -> PictureAnswer.Done(PixelSize(1, 1)) }
+            assertEquals(PictureError.Unread(FileError.Changed), outcome.errorOrNull(), "$size bytes")
+            assertTrue(context.instances.isEmpty())
+        }
     }
 
     @Test
