@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.settings
 
 import com.vibeskoding.familiar.app.feature.AppServices
+import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.PendingFeature
@@ -18,4 +19,7 @@ class SettingsWiring(val services: AppServices) {
             Destination.About::class,
         ),
     )
+
+    /** News about the app itself, such as an update; it draws nothing while there is none. */
+    val notices: AppSlot = AppSlot { _, _ -> }
 }
