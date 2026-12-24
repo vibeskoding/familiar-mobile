@@ -26,6 +26,7 @@ internal object PlaceCodec {
         Destination.Computers -> listOf("computers")
         Destination.AddComputer -> listOf("add-computer")
         is Destination.ComputerDetails -> listOf("computer", place.computerId.toString())
+        is Destination.ComputerCards -> listOf("computer-cards", place.computerId.toString())
         Destination.Settings -> listOf("settings")
         Destination.About -> listOf("about")
     }
@@ -49,6 +50,7 @@ internal object PlaceCodec {
             "decision" -> first?.let(Destination::Decision)
             "agent-terminal" -> first?.toLongOrNull()?.let(Destination::AgentTerminal)
             "computer" -> first?.toLongOrNull()?.let(Destination::ComputerDetails)
+            "computer-cards" -> first?.toLongOrNull()?.let(Destination::ComputerCards)
             else -> sessionOf(texts)?.let { ofSession(texts, it) }
         }
     }

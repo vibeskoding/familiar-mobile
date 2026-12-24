@@ -1,14 +1,28 @@
 package com.vibeskoding.familiar.app
 
 import android.app.Application
+import android.os.Process
+import com.vibeskoding.familiar.app.feature.AppServices
+import com.vibeskoding.familiar.app.feature.AppServicesOwner
+import kotlinx.coroutines.launch
 
 /** Process entry point. Debug builds install the StrictMode guards first, before any other work runs. */
-class FamiliarApplication : Application() {
-    internal val graph: AppGraph by lazy { AppGraph(AndroidPlatform(this)) }
+class FamiliarApplication :
+    Application(),
+    AppServicesOwner {
+    internal val platform by lazy { AndroidPlatform(this) }
+    internal val graph: AppGraph by lazy { AppGraph(platform) }
+
+    override val services: AppServices get() = graph
 
     override fun onCreate() {
         super.onCreate()
+        // The picture service draws in an isolated process, which may not open the store or any other file.
+        if (Process.isIsolated()) return
         installGuards()
+        graph.startQueue()
+        platform.scope.launch { graph.startDrafts() }
+        platform.scope.launch { platform.records.purgeExpired() }
     }
 
     /**

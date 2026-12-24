@@ -2,4 +2,32 @@
 <resources>
     <string name="api_not_built_yet">Belum dibuat</string>
     <string name="api_nothing_open">Pilih sesi dari daftar.</string>
+    <string name="api_shortcuts">Pintasan papan ketik</string>
+    <string name="api_shortcuts_note">Tidak ada pintasan yang menyetujui kartu.</string>
+    <string name="api_shortcuts_go">Buka</string>
+    <string name="api_shortcuts_session">Sesi</string>
+    <string name="api_shortcuts_editor">Editor</string>
+    <string name="api_shortcut_new_session">Sesi baru</string>
+    <string name="api_shortcut_search">Cari atau perintah</string>
+    <string name="api_shortcut_quick_open">Buka file menurut nama</string>
+    <string name="api_shortcut_previous_session">Sesi sebelumnya</string>
+    <string name="api_shortcut_next_session">Sesi berikutnya</string>
+    <string name="api_shortcut_sidebar">Buka atau lipat bilah sisi</string>
+    <string name="api_shortcut_show">Tampilkan daftar ini</string>
+    <string name="api_shortcut_interrupt">Hentikan giliran yang berjalan</string>
+    <string name="api_shortcut_terminal">Tampilkan atau sembunyikan terminal</string>
+    <string name="api_shortcut_files">Tampilkan atau sembunyikan file</string>
+    <string name="api_shortcut_larger_text">Perbesar teks terminal</string>
+    <string name="api_shortcut_smaller_text">Perkecil teks terminal</string>
+    <string name="api_shortcut_find">Cari</string>
+    <string name="api_shortcut_replace">Ganti</string>
+    <string name="api_shortcut_save">Simpan</string>
+
+    <!-- The data on the phone was written by a newer version of the app -->
+    <string name="api_newer_title">Data ini ditulis oleh versi Familiar yang lebih baru</string>
+    <string name="api_newer_body">Versi ini tidak dapat membacanya dan tidak mengubahnya. Pasang lagi versi yang lebih baru untuk mempertahankan komputer, sidik jari tepercaya, dan riwayat persetujuan. Atau hapus datanya dan mulai dari kosong dengan versi ini.</string>
+    <string name="api_newer_delete">Hapus semua data</string>
+    <string name="api_newer_confirm_title">Hapus semua data di ponsel ini?</string>
+    <string name="api_newer_confirm_body">Komputer, sidik jari tepercaya, pesan yang belum terkirim, dan riwayat persetujuan dihapus dari ponsel ini. Ini tidak dapat dibatalkan. Tidak ada yang berubah di komputer Anda. Anda membandingkan lagi setiap sidik jari saat menambahkan komputer.</string>
+    <string name="api_newer_failed">Data tidak dapat dihapus. Data masih seperti semula. Coba lagi.</string>
 </resources>

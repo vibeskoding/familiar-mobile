@@ -2,4 +2,32 @@
 <resources>
     <string name="api_not_built_yet">Not built yet</string>
     <string name="api_nothing_open">Choose a session from the list.</string>
+    <string name="api_shortcuts">Keyboard shortcuts</string>
+    <string name="api_shortcuts_note">No shortcut ever approves a card.</string>
+    <string name="api_shortcuts_go">Go to</string>
+    <string name="api_shortcuts_session">Session</string>
+    <string name="api_shortcuts_editor">Editor</string>
+    <string name="api_shortcut_new_session">New session</string>
+    <string name="api_shortcut_search">Search or commands</string>
+    <string name="api_shortcut_quick_open">Open a file by name</string>
+    <string name="api_shortcut_previous_session">Previous session</string>
+    <string name="api_shortcut_next_session">Next session</string>
+    <string name="api_shortcut_sidebar">Show or fold the sidebar</string>
+    <string name="api_shortcut_show">Show this list</string>
+    <string name="api_shortcut_interrupt">Stop the running turn</string>
+    <string name="api_shortcut_terminal">Show or hide the terminal</string>
+    <string name="api_shortcut_files">Show or hide the files</string>
+    <string name="api_shortcut_larger_text">Larger terminal text</string>
+    <string name="api_shortcut_smaller_text">Smaller terminal text</string>
+    <string name="api_shortcut_find">Find</string>
+    <string name="api_shortcut_replace">Replace</string>
+    <string name="api_shortcut_save">Save</string>
+
+    <!-- The data on the phone was written by a newer version of the app -->
+    <string name="api_newer_title">A newer version of Familiar wrote this data</string>
+    <string name="api_newer_body">This version cannot read it and has not changed it. Install the newer version again to keep your computers, their trusted fingerprints and your approval history. Or delete the data and start empty with this version.</string>
+    <string name="api_newer_delete">Delete all data</string>
+    <string name="api_newer_confirm_title">Delete all data on this phone?</string>
+    <string name="api_newer_confirm_body">Your computers, their trusted fingerprints, unsent messages and the approval history are deleted from this phone. This cannot be undone. Nothing changes on your computers. You compare each fingerprint again when you add a computer.</string>
+    <string name="api_newer_failed">The data could not be deleted. It is as it was. Try again.</string>
 </resources>

@@ -90,6 +90,29 @@ class SqlPhoneRecordsTest {
         assertEquals(1, records.approvals.page(null, 10).getOrNull()?.size)
     }
 
+    @Test
+    fun theCacheSizeCountsBytesPerComputerAndIsZeroOnceCleared() = runTest(dispatcher) {
+        val second = Fixtures.computer(opened.database, "second")
+        assertEquals(0L, records.cacheSizeBytes(null).getOrNull())
+        records.sessions.replace(session.computerId, listOf(CachedSession("s-1", "é", SessionState.Done, "/p", 5)))
+        records.sessions.replace(second, listOf(CachedSession("s", "", SessionState.Done, "", 5)))
+        records.bookmarks.add(session, "m-1")
+        assertEquals(13L, records.cacheSizeBytes(session.computerId).getOrNull())
+        assertEquals(14L, records.cacheSizeBytes(null).getOrNull())
+        records.clearCache(session.computerId)
+        assertEquals(1L, records.cacheSizeBytes(null).getOrNull())
+    }
+
+    @Test
+    fun expiredEventsGoInAsManyBatchesAsTheyNeedAndNewOnesStay() = runTest(dispatcher) {
+        val old = (1..1_001).map { HostEvent("old-$it", "s-1", "approval", 1) }
+        SqlPhoneRecords(LocalStore(dispatcher) { Outcome.Success(opened.database) }) { 1L }
+            .events.accept(session.computerId, old, 1)
+        records.events.accept(session.computerId, listOf(HostEvent("new", "s-1", "approval", 1)), 2)
+        records.purgeExpired()
+        assertEquals(1L, TestStore.scalar(opened.driver, "SELECT count(*) FROM host_event"))
+    }
+
     private fun approval(tool: String) = ApprovalEntry(
         computerId = session.computerId,
         sessionId = "s-1",

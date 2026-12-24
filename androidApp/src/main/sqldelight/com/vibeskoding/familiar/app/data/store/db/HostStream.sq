@@ -80,3 +80,8 @@ DELETE FROM transcript_offset WHERE computer_id = :computerId;
 -- bounded: whole-table purge for Clear cache on all computers
 deleteAllTranscriptOffsets:
 DELETE FROM transcript_offset;
+
+-- bounded: an aggregate is one row; it reads only the rows of one computer, by the primary key
+offsetBytesOf:
+SELECT total(length(CAST(session_id AS BLOB)) + length(CAST(head_fingerprint AS BLOB))) FROM transcript_offset
+WHERE computer_id = :computerId;
