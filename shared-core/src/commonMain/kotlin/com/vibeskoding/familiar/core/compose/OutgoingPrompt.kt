@@ -70,6 +70,9 @@ public data class OutgoingPrompt(
     val createdAtMillis: Long = 0,
     /** When typing it started, or null while it was never typed. */
     val typedAtMillis: Long? = null,
+
+    /** [typedAtMillis] as it was before the try that runs, for a try that ends before its first key. Not stored. */
+    val earlierTypedAtMillis: Long? = null,
 ) {
     /** Exactly what is typed into the session. */
     public val typedText: String
@@ -83,11 +86,11 @@ public data class OutgoingPrompt(
         }
 
     /**
-     * True for a message the computer would run as a shell command instead of reading it (US-174). It is never typed,
-     * wherever its text came from. A [PromptKind.Shell] is meant to run. O(length).
+     * What keeps this message from ever being typed, wherever its text came from, or null. A [PromptKind.Shell] is
+     * meant to run. O(length).
      */
-    public val wouldRunAsCommand: Boolean
-        get() = kind == PromptKind.Message && readsAsShellCommand(promptText(typedText))
+    public val bar: PromptBar?
+        get() = if (kind == PromptKind.Message) barOf(promptText(typedText)) else null
 
     /** True from the first key until the transcript shows it or its fate is given up. */
     public val inFlight: Boolean get() = delivery == PromptDelivery.Sending || delivery == PromptDelivery.Sent

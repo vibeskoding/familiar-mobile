@@ -31,8 +31,10 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
+import com.vibeskoding.familiar.app.presentation.composer.BoxKind
 import com.vibeskoding.familiar.app.presentation.composer.EnterPress
 import com.vibeskoding.familiar.app.presentation.composer.sends
 import com.vibeskoding.familiar.core.design.ControlTokens
@@ -68,8 +70,8 @@ internal fun MessageField(
                 .onPreviewKeyEvent { event -> sendOnEnter(event, state, enterSends, onSend) }
                 .semantics { contentDescription = texts.label },
             inputTransformation = watch,
-            textStyle = TextRole.Message.style.copy(color = palette.surface.foreground.toColor()),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            textStyle = fieldStyle(texts.kind).copy(color = palette.surface.foreground.toColor()),
+            keyboardOptions = keyboardFor(texts.kind),
             lineLimits = TextFieldLineLimits.MultiLine(),
             interactionSource = interaction,
             cursorBrush = SolidColor(palette.accent.accent.toColor()),
@@ -85,10 +87,25 @@ internal fun MessageField(
     }
 }
 
+/** A command is typed in the size of a message, in the letters of code. */
+@Composable
+private fun fieldStyle(kind: BoxKind): TextStyle = when (kind) {
+    BoxKind.Message -> TextRole.Message.style
+    BoxKind.Shell -> TextRole.Message.style.copy(fontFamily = TextRole.Code.style.fontFamily)
+}
+
+/** A command is typed as it is: no capital at its start and no correction. */
+private fun keyboardFor(kind: BoxKind): KeyboardOptions = when (kind) {
+    BoxKind.Message -> KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
+    BoxKind.Shell -> KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false)
+}
+
 @Composable
 private fun fieldMaxHeight(): Dp {
     val window = LocalWindowInfo.current.containerSize.height
-    return with(LocalDensity.current) { (window * FIELD_SHARE).toDp() }
+    // Room for the buttons and for one line above and one below the field, which a low window has to keep free.
+    val rest = ControlTokens.composerFooter.toComposeDp() * 2
+    return with(LocalDensity.current) { minOf((window * FIELD_SHARE).toDp(), (window * DOCK_SHARE).toDp() - rest) }
         .coerceAtLeast(ControlTokens.composerMinHeight.toComposeDp())
 }
 
@@ -122,3 +139,6 @@ private fun PrivateTextInput(content: @Composable () -> Unit) {
 
 /** The box grows to this share of the window (DEC-91). */
 private const val FIELD_SHARE = 0.4f
+
+/** The most of the window that everything below the conversation may take (DEC-158). */
+private const val DOCK_SHARE = 0.6f

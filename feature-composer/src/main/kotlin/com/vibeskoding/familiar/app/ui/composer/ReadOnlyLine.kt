@@ -2,13 +2,9 @@ package com.vibeskoding.familiar.app.ui.composer
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +18,6 @@ import com.vibeskoding.familiar.app.presentation.composer.SessionHold
 import com.vibeskoding.familiar.core.compose.SessionHolder
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.ui.system.component.ContentSheet
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -57,17 +52,11 @@ private fun lineOf(hold: SessionHold): String = when (hold.holder) {
 @Composable
 private fun ContinueHelp(hold: SessionHold, onClose: () -> Unit) {
     val title = hold.title ?: stringResource(R.string.composer_this_session)
-    ContentSheet(stringResource(R.string.composer_how_to_continue), onClose) {
-        Column(
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                .padding(SpacingTokens.padding.toComposeDp()),
-            verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
-        ) {
-            FamiliarText(stringResource(firstStep(hold.holder), hold.computer, title))
-            FamiliarText(stringResource(secondStep(hold.holder)))
-            FamiliarText(stringResource(R.string.composer_continue_step_live))
-            FamiliarButton(stringResource(R.string.composer_got_it), onClose, Modifier.align(Alignment.End))
-        }
+    ScrollingSheet(stringResource(R.string.composer_how_to_continue), onClose) {
+        FamiliarText(stringResource(firstStep(hold.holder), hold.computer, title))
+        FamiliarText(stringResource(secondStep(hold.holder)))
+        FamiliarText(stringResource(R.string.composer_continue_step_live))
+        FamiliarButton(stringResource(R.string.composer_got_it), onClose, Modifier.align(Alignment.End))
     }
 }
 

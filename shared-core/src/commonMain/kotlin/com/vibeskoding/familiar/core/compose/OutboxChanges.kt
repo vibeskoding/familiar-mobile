@@ -22,6 +22,18 @@ internal fun sendNow(state: OutboxState, id: String, now: Long): OutboxState {
     return state.change(id) { if (waits) it.held(now) else it.sending(now) }
 }
 
+/** A command of the shell never waits for a connection: nobody would expect it to run hours later (US-174.5). */
+internal fun OutboxState.withoutLateCommands(): OutboxState = if (connected) {
+    this
+} else {
+    copy(
+        items = items.map {
+            val waits = it.kind == PromptKind.Shell && it.delivery == PromptDelivery.Held
+            if (waits) it.copy(hold = PromptHold.Person) else it
+        },
+    )
+}
+
 internal fun remove(state: OutboxState, id: String): OutboxState {
     val item = state.items.find { it.id == id && !it.inFlight } ?: return state
     val rest = state.copy(items = state.items - item)
@@ -37,6 +49,13 @@ internal fun typed(state: OutboxState, id: String, now: Long): OutboxState {
         else -> told.change(id) { it.copy(delivery = PromptDelivery.Sent) }
     }
 }
+
+/**
+ * Takes back that the try for [id] typed it, for a try that ended before its first key: else the same words typed by
+ * somebody else would count as this message. A try that did type before stays counted. O(n).
+ */
+internal fun untyped(state: OutboxState, id: String): OutboxState =
+    state.change(id) { if (it.inFlight) it.copy(typedAtMillis = it.earlierTypedAtMillis) else it }
 
 internal fun refused(state: OutboxState, id: String, now: Long): OutboxState {
     val pause = (PromptLimits.RETRY_FIRST_MILLIS shl state.refusals.coerceAtMost(MAX_DOUBLINGS))

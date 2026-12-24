@@ -6,4 +6,10 @@ internal data class ComposerActions(
     val onQueue: () -> Unit,
     val onStop: () -> Unit,
     val onMention: (typedAt: Int?) -> Unit,
+
+    /** Opens the picker of model and effort. */
+    val onModel: () -> Unit,
+
+    /** Makes the box a command line; null where no command can be run. */
+    val onShell: (() -> Unit)?,
 )

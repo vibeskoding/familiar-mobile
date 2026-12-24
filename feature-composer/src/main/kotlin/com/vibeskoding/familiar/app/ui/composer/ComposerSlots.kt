@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.ui.composer
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -24,9 +25,11 @@ import com.vibeskoding.familiar.app.presentation.composer.ComposerState
 import com.vibeskoding.familiar.app.presentation.composer.MentionPlace
 import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.app.presentation.composer.MentionState
+import com.vibeskoding.familiar.app.presentation.composer.ModeState
 import com.vibeskoding.familiar.app.presentation.composer.PromptAction
 import com.vibeskoding.familiar.app.presentation.composer.insertMention
 import com.vibeskoding.familiar.core.compose.QueueBlock
+import com.vibeskoding.familiar.core.compose.compactPlanOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -36,29 +39,55 @@ internal fun ComposerDock(
     presenter: ComposerPresenter,
     mentions: MentionPresenter,
     field: suspend () -> TextFieldState,
+    places: ComposerPlaces,
     modifier: Modifier = Modifier,
+    approvals: @Composable () -> Unit = {},
 ) {
     val text by produceState<TextFieldState?>(null, presenter) { value = field() }
     val view by presenter.state.collectAsStateWithLifecycle(ComposerState())
     val note by presenter.note.collectAsStateWithLifecycle()
     val enterSends by presenter.enterSends.collectAsStateWithLifecycle(initialValue = true)
+    val context by presenter.context.collectAsStateWithLifecycle(null)
+    val mode by presenter.mode.state.collectAsStateWithLifecycle(ModeState())
     val hold by presenter.hold.collectAsStateWithLifecycle(null)
     val focus = remember { FocusRequester() }
     var mention by remember { mutableStateOf<MentionPlace?>(null) }
+    var isShellOpen by rememberSaveable(presenter) { mutableStateOf(false) }
+    val canRun by presenter.canRunCommands.collectAsStateWithLifecycle(initialValue = false)
+    val isFreed by presenter.isFreed.collectAsStateWithLifecycle(initialValue = false)
+    val computer by presenter.computer.collectAsStateWithLifecycle("")
+    // The shell closes by itself where a command is no longer proven.
+    val isShell = isShellOpen && canRun
     hold?.let {
         ReadOnlyLine(it, modifier)
         return
     }
     val state = text ?: return
-    val actions = remember(presenter, state) {
+    val actions = remember(presenter, state, canRun) {
         ComposerActions(
-            onSend = { presenter.send(state) },
-            onQueue = { presenter.queue(state) },
+            // The outbox holds a command while a turn runs, so both ways are one.
+            onSend = { if (isShellOpen && canRun) isShellOpen = !presenter.run(state) else presenter.send(state) },
+            onQueue = { if (isShellOpen && canRun) isShellOpen = !presenter.run(state) else presenter.queue(state) },
             onStop = presenter::stop,
             onMention = { mention = MentionPlace(it) },
+            onModel = presenter.commands::chooseModel,
+            onShell = { isShellOpen = true }.takeIf { canRun },
         )
     }
-    ComposerBox(ComposerInput(state, focus, enterSends), view.outbox, noticesOf(view, note), actions, modifier)
+    val shell = if (isShell) ShellBox(computer) { isShellOpen = false } else null
+    val input = ComposerInput(state, focus, enterSends, mode.known, shell)
+    val contextSheet = rememberSheetState()
+    ComposerBox(input, view.outbox, noticesOf(view, note, isFreed), actions, modifier) {
+        context?.let {
+            val asks = ContextActions(presenter.commands::compact, presenter.commands::setWindow)
+            ContextButton(it, CompactNow(compactPlanOf(view.outbox), computer), contextSheet, asks)
+        }
+        Spacer(Modifier.weight(1f))
+        approvals()
+        ModeControl(presenter.mode, mode.known)
+    }
+    ModeSheet(presenter.mode, mode)
+    CommandAnswer(presenter.commands, places, context?.let { { contextSheet.isOpen = true } })
     mention?.let { place ->
         MentionSheet(mentions, state, place) {
             mention = null
@@ -91,12 +120,14 @@ private fun MentionSheet(mentions: MentionPresenter, text: TextFieldState, place
     )
 }
 
+/** What the box says, most urgent first: the answer to the last tap, then what went wrong, then what goes on. */
 @Composable
-private fun noticesOf(view: ComposerState, note: ComposerNote?): List<String> = listOfNotNull(
+private fun noticesOf(view: ComposerState, note: ComposerNote?, isFreed: Boolean): List<String> = listOfNotNull(
+    note?.let(::textOf),
     view.outbox.compactionFailure?.let(::textOf),
     view.trouble?.let(::textOf),
     R.string.composer_waiting_for_session.takeIf { unknownForLong(view.outbox.typingBlock) },
-    note?.let(::textOf),
+    R.string.composer_freed.takeIf { isFreed },
 ).map { stringResource(it) }
 
 /** True once nothing was known about the session for 10 s (US-027.6); a short gap while it connects says nothing. */

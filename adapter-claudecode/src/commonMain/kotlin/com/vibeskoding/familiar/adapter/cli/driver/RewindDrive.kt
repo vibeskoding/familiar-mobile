@@ -20,17 +20,23 @@ private const val CLOSE_KEYS = 2
 
 /** Walks the Rewind dialog of the CLI. Every key needs the screen that was read for it. */
 internal class RewindDrive(private val session: AttachedSession) {
-    /** Goes back to before [target]. The session must be idle and its box empty: Escape ends a turn or a draft. */
-    suspend fun rewind(target: PromptTarget, scope: RewindScope) {
+    /**
+     * Goes back to before [target]. The session must be idle and its box empty: Escape ends a turn or a draft.
+     * [confirmIdle] asks the session list before the dialog is opened and again before the choice, and stops the drive
+     * when the job holds another conversation by then or is not idle.
+     */
+    suspend fun rewind(target: PromptTarget, scope: RewindScope, confirmIdle: suspend () -> Unit) {
         val prompt = session.prompt()
         if (prompt.isWorking) stop(TypeError.NotAtPrompt)
         if (prompt.draft.isNotEmpty()) stop(TypeError.TypedElsewhere(prompt.draft))
+        // Asked before the dialog is ours: a refusal here must not close a dialog that somebody else opened.
+        confirmIdle()
         // A cancel half way would leave the dialog open on the computer. Every wait is bounded.
         withContext(NonCancellable) {
             try {
                 open()
                 find(target)
-                restore(target, scope)
+                restore(target, scope, confirmIdle)
             } catch (refused: DriveStop) {
                 close()
                 throw refused
@@ -72,11 +78,12 @@ internal class RewindDrive(private val session: AttachedSession) {
         session.press(DriverKey.Submit) { rewindScreenOf(it) == chosen }
     }
 
-    private suspend fun restore(target: PromptTarget, scope: RewindScope) {
+    private suspend fun restore(target: PromptTarget, scope: RewindScope, confirmIdle: suspend () -> Unit) {
         val question = session.await(STEP_LIMIT) { rewindScreenOf(it) as? RewindScreen.Confirmation }
             ?: stop(TypeError.UnknownScreen)
         val number = question.choices[scope]
         if (number == null || !isQuoteOf(question.quote, target.text)) stop(TypeError.NotOffered)
+        confirmIdle()
         session.choose(number) { rewindScreenOf(it) == question }
         try {
             clearRestored(target)

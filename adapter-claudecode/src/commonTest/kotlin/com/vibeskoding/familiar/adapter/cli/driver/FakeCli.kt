@@ -86,6 +86,10 @@ internal class FakeCli(
         frames.trySend(text.encodeToByteArray())
     }
 
+    fun truncatePaste(length: Int) {
+        paste?.setLength(length)
+    }
+
     fun hangUp() {
         frames.close()
     }

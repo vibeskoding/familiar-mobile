@@ -48,7 +48,7 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 @Composable
 internal fun MentionPicker(state: MentionState, filter: TextFieldState, actions: MentionActions) {
     val focus = remember { FocusRequester() }
-    val gap = SpacingTokens.s3.toComposeDp()
+    val gap = SpacingTokens.padding.toComposeDp()
     ContentSheet(stringResource(R.string.composer_mention_title), actions.onDismiss) {
         val rows = Arrangement.spacedBy(SpacingTokens.block.toComposeDp())
         Column(Modifier.fillMaxWidth().padding(horizontal = gap), rows) {
@@ -91,7 +91,7 @@ private fun MentionRow(entry: MentionEntry, onPick: (MentionEntry) -> Unit) {
             .fillMaxWidth()
             .clickable(role = Role.Button) { onPick(entry) }
             .heightIn(min = RowTokens.menuTouch.toComposeDp())
-            .padding(horizontal = SpacingTokens.s3.toComposeDp()),
+            .padding(horizontal = SpacingTokens.padding.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {

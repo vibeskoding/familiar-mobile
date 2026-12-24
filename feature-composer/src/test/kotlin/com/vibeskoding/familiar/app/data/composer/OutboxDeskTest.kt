@@ -1,8 +1,8 @@
 package com.vibeskoding.familiar.app.data.composer
 
 import com.vibeskoding.familiar.app.composer.TestServices
+import com.vibeskoding.familiar.app.composer.composerPorts
 import com.vibeskoding.familiar.app.composer.entryOf
-import com.vibeskoding.familiar.app.composer.outboxPorts
 import com.vibeskoding.familiar.app.composer.testSession
 import com.vibeskoding.familiar.core.compose.NotSentReason
 import com.vibeskoding.familiar.core.compose.OutboxEvent
@@ -10,18 +10,21 @@ import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.compose.PromptDelivery
 import com.vibeskoding.familiar.core.compose.PromptLimits
 import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.report.ProblemCode
+import com.vibeskoding.familiar.core.report.ProblemReason
+import com.vibeskoding.familiar.core.report.ProblemState
+import com.vibeskoding.familiar.core.report.ReportAction
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.composer.SendProblem
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TypeError
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +41,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OutboxDeskTest {
@@ -47,7 +52,7 @@ class OutboxDeskTest {
         private val scope = CoroutineScope(dispatcher + Job(test.backgroundScope.coroutineContext.job))
         val services = TestServices(scope, { START + test.testScheduler.currentTime }, phone)
         val drafts = Drafts(phone, scope, dispatcher)
-        val desk = OutboxDesk(services.outboxPorts(), scope, OutboxStore(phone), drafts)
+        val desk = OutboxDesk(services.composerPorts(), scope, OutboxStore(phone), drafts)
             .also(OutboxDesk::start)
         val typed get() = services.terminal.typed
 
@@ -83,6 +88,29 @@ class OutboxDeskTest {
         assertTrue(app.items().isEmpty())
         app.pass(PromptLimits.HOLD_MILLIS)
         assertEquals(1, app.typed.size)
+    }
+
+    @Test
+    fun aMessageRefusedBeforeItsFirstKeyIsNotTakenForWhatSomebodyElseTyped() = runTest {
+        val app = App(this)
+        app.services.terminal.onSubmit = { _, _ -> Outcome.Failure(TypeError.NotAtPrompt) }
+        app.sendSettled("hello")
+        app.services.feed.prompt("hello")
+        runCurrent()
+        assertEquals(listOf("hello"), app.items().map { it.text })
+    }
+
+    @Test
+    fun aWithdrawnMessageTheTranscriptShowsIsNotSentAgain() = runTest {
+        val app = App(this)
+        app.services.terminal.onSubmit = { _, progress ->
+            progress(1f)
+            Outcome.Failure(TypeError.NotAtPrompt)
+        }
+        app.sendSettled("hello")
+        app.services.feed.prompt("hello")
+        runCurrent()
+        assertTrue(app.items().isEmpty())
     }
 
     @Test
@@ -167,6 +195,37 @@ class OutboxDeskTest {
             assertEquals(if (error in again) 2 else 1, app.typed.size, "$error")
             app.stop()
         }
+    }
+
+    @Test
+    fun whatGoesWrongIsRecordedInCodesAndWaitingIsNot() = runTest {
+        val expected = mapOf<TypeError, Triple<ProblemCode, ProblemState?, ProblemReason?>?>(
+            TypeError.TurnRuns to null,
+            TypeError.NotAtPrompt to null,
+            TypeError.HeldElsewhere to null,
+            TypeError.TypedElsewhere("their draft") to Triple(ProblemCode.SendFailed, null, ProblemReason.Refused),
+            TypeError.UnknownScreen to Triple(ProblemCode.SendFailed, null, ProblemReason.Refused),
+            TypeError.Uncertain to Triple(ProblemCode.SendUnconfirmed, null, ProblemReason.Timeout),
+            TypeError.Host(HostError.NotConnected) to Triple(ProblemCode.SendFailed, null, ProblemReason.Offline),
+            TypeError.Host(HostError.Failed("a path")) to Triple(ProblemCode.SendFailed, null, null),
+        )
+        for ((error, problem) in expected) {
+            val app = App(this)
+            app.services.terminal.onSubmit = { _, _ -> Outcome.Failure(error) }
+            app.sendSettled("hello")
+            assertEquals(listOfNotNull(problem), app.services.problems.problems, "$error")
+            assertEquals(listOf(ReportAction.Send), app.services.problems.actions)
+            app.stop()
+        }
+    }
+
+    @Test
+    fun aMessageThatNeverShowsIsRecordedOnce() = runTest {
+        val app = App(this)
+        app.sendSettled("hello")
+        app.pass(2 * PromptLimits.CONFIRM_MILLIS)
+        val unconfirmed = Triple(ProblemCode.SendUnconfirmed, null, ProblemReason.Timeout)
+        assertEquals(listOf(unconfirmed), app.services.problems.problems.toList())
     }
 
     @Test

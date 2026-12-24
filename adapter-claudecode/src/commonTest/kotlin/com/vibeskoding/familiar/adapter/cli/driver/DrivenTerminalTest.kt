@@ -14,15 +14,19 @@ import com.vibeskoding.familiar.core.terminal.PasteText
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
+import com.vibeskoding.familiar.host.terminal.SeenMode
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.terminal.TypeError
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -32,6 +36,7 @@ private val SENT = Outcome.Success(Unit)
 private const val JOB = "99ee0aa8"
 private const val PID = 4242L
 private const val ENTER = "\r"
+private const val CLEAR_LINE = "\u0015"
 private const val NEXT_MODE = "\u001B[Z"
 private const val FRAME_MILLIS = 500L
 
@@ -52,17 +57,25 @@ class DrivenTerminalTest {
 
     /** What the computer lists now; the app's own list stays at [row]. */
     private var listed: List<SessionRow>? = null
+
+    /** Runs each time the computer is asked for its list, before it answers. */
+    private var onList: suspend () -> Unit = {}
     private val opened = mutableListOf<Pair<String, TerminalSize>>()
+    /** No version offers a rewind in the app; its drive is still tested, on the versions it was recorded on. */
+    private val withRewind = mapOf(
+        "2.1.348" to setOf(GuardedAction.SwitchMode, GuardedAction.Rewind),
+        "2.1.357" to setOf(GuardedAction.Rewind),
+    )
+
     private val terminal = terminalOf(cli)
 
-    private fun terminalOf(channel: FakeCli) = DrivenTerminal(
-        OneComputer(
-            ScriptedLink(::answer) { command, view ->
-                opened += command to view
-                channel.also(FakeCli::draw)
-            },
-        ),
-        OneSession { row },
+    private fun terminalOf(channel: FakeCli) = DrivenTerminal(computerOf(channel), OneSession { row }, withRewind)
+
+    private fun computerOf(channel: FakeCli) = OneComputer(
+        ScriptedLink(::answer, { if (it == LIST_SESSIONS_SCRIPT) onList() }) { command, view ->
+            opened += command to view
+            channel.also(FakeCli::draw)
+        },
     )
 
     private fun answer(script: String): String = when (script) {
@@ -208,8 +221,101 @@ class DrivenTerminalTest {
             if (it == PasteText.END) cli.isWorking = true
             false
         }
-        assertEquals(TypeError.Uncertain, terminal.submit(ref, "hello").errorOrNull())
-        assertTrue(ENTER !in cli.keys)
+        assertEquals(TypeError.TurnRuns, terminal.submit(ref, "hello").errorOrNull())
+        assertNotSentAndTakenBack()
+    }
+
+    /** No submit key left the phone, and the box holds nothing of the message. */
+    private fun assertNotSentAndTakenBack(hint: String? = null) {
+        assertTrue(ENTER !in cli.keys && cli.sent.isEmpty(), hint)
+        assertEquals("", cli.draft, hint)
+        assertDetached()
+    }
+
+    @Test
+    fun theListIsReadAgainJustBeforeEnter() = runTest {
+        val idle = row
+        val changes = mapOf(
+            idle.copy(sessionId = "s2") to TypeError.Host::class,
+            idle.copy(id = "77aa77aa") to TypeError.Host::class,
+            idle.copy(pid = PID + 1) to TypeError.Host::class,
+            idle.copy(pid = null) to TypeError.Host::class,
+            idle.copy(kind = "interactive") to TypeError.HeldElsewhere::class,
+            idle.copy(state = "working", status = "busy") to TypeError.TurnRuns::class,
+            idle.copy(waitingFor = "permission prompt") to TypeError.NotAtPrompt::class,
+            idle.copy(status = "waiting") to TypeError.NotAtPrompt::class,
+            idle.copy(status = "busy") to TypeError.NotAtPrompt::class,
+        )
+        changes.forEach { (changed, error) ->
+            listed = listOf(idle)
+            cli.afterWrite = { key -> if (key == PasteText.END) listed = listOf(changed) }
+            assertEquals(error, terminal.submit(ref, "hello").errorOrNull()?.let { it::class }, "$changed")
+            assertNotSentAndTakenBack("$changed")
+        }
+        cli.afterWrite = {}
+        listed = listOf(idle)
+        assertEquals(SENT, terminal.submit(ref, "hello"))
+        assertEquals(listOf("hello"), cli.sent)
+    }
+
+    @Test
+    fun aCancelWhileTheListIsReadAgainTakesTheTextBack() = runTest {
+        val sending = launch(start = CoroutineStart.LAZY) { terminal.submit(ref, "hello") }
+        cli.afterWrite = { key -> if (key == PasteText.END) sending.cancel() }
+        sending.join()
+        assertNotSentAndTakenBack()
+    }
+
+    @Test
+    fun neitherAShellCommandNorASideQuestionIsTyped() = runTest {
+        for (text in listOf("!ls", " !ls", "\u200B!ls", "/btw what is this")) {
+            assertEquals(TypeError.UnknownScreen, terminal.submit(ref, text).errorOrNull(), text)
+        }
+        assertTrue(opened.isEmpty())
+        assertEquals(SENT, terminal.submit(ref, "say !ls"))
+    }
+
+    @Test
+    fun ourOwnTextOfAnEarlierTryIsCleared() = runTest {
+        cli.draft = "hello there"
+        assertEquals(SENT, terminal.submit(ref, "hello\nthere"))
+        assertEquals(listOf("hello\nthere"), cli.sent)
+    }
+
+    @Test
+    fun onlyAnIdleSessionGetsAKey() = runTest {
+        val idle = row
+        val flows = listOf(
+            GuardedFlow.SwitchMode(SessionMode.EditFreely),
+            GuardedFlow.Rewind(target("one"), RewindScope.Code),
+        )
+        val busy = mapOf(
+            idle.copy(state = "working", status = "busy") to TypeError.TurnRuns,
+            idle.copy(status = "busy") to TypeError.NotAtPrompt,
+            idle.copy(state = "newer", status = "newer") to TypeError.TurnRuns,
+        )
+        busy.forEach { (changed, error) ->
+            row = changed
+            assertEquals(error, terminal.submit(ref, "hello").errorOrNull(), "$changed")
+            flows.forEach { assertEquals(error, terminal.perform(ref, it).errorOrNull(), "$changed") }
+        }
+        assertTrue(cli.keys.isEmpty())
+        assertDetached()
+    }
+
+    @Test
+    fun aModeIsNotSwitchedWhileATurnRuns() = runTest {
+        val flow = GuardedFlow.SwitchMode(SessionMode.PlanOnly, agreedToPass = SessionMode.EditFreely)
+        cli.isWorking = true
+        assertEquals(TypeError.TurnRuns, terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.isEmpty())
+        cli.isWorking = false
+        cli.beforeWrite = {
+            cli.isWorking = true
+            false
+        }
+        assertEquals(TypeError.NotAtPrompt, terminal.perform(ref, flow).errorOrNull())
+        assertEquals(listOf(NEXT_MODE), cli.keys, "no second key once a turn is seen")
     }
 
     @Test
@@ -360,6 +466,22 @@ class DrivenTerminalTest {
     }
 
     @Test
+    fun everyActionTellsTheModeItLeftBehind() = runTest {
+        assertEquals(null, terminal.seenMode(ref).first())
+        cli.mode = SessionMode.Auto
+        terminal.submit(ref, "hello")
+        assertEquals(SeenMode(SessionMode.Auto, PID), terminal.seenMode(ref).first())
+        cli.mode = SessionMode.AskFirst
+        terminal.perform(ref, GuardedFlow.SwitchMode(SessionMode.EditFreely))
+        assertEquals(SeenMode(SessionMode.EditFreely, PID), terminal.seenMode(ref).first())
+        cli.dialog = PERMISSION_DIALOG
+        terminal.submit(ref, "hello")
+        assertEquals(null, terminal.seenMode(ref).first(), "behind a dialog no mode is seen")
+        val other = SessionRef(1, requireNotNull(SessionId.parse("s2").getOrNull()))
+        assertEquals(null, terminal.seenMode(other).first())
+    }
+
+    @Test
     fun aModeIsReachedStepByStep() = runTest {
         cli.lost += NEXT_MODE
         val flow = GuardedFlow.SwitchMode(SessionMode.PlanOnly, agreedToPass = SessionMode.EditFreely)
@@ -414,6 +536,18 @@ class DrivenTerminalTest {
     }
 
     @Test
+    fun theAppOffersARewindOnNoVersion() = runTest {
+        val shipped = DrivenTerminal(computerOf(cli), OneSession { row })
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        listOf("2.1.348" to setOf(GuardedAction.SwitchMode), "2.1.357" to emptySet()).forEach { (number, offered) ->
+            version = "$number (the program)\n"
+            assertEquals(offered, shipped.offered(ref).toList().last(), number)
+            assertEquals(TypeError.UnknownScreen, shipped.perform(ref, flow).errorOrNull(), number)
+        }
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
     fun aRewindPicksThePromptAndTheChoiceByTheirWords() = runTest {
         cli.prompts = listOf("same", "other", "same", "last")
         cli.options = listOf("Never mind", "Restore code", "Restore conversation")
@@ -436,6 +570,180 @@ class DrivenTerminalTest {
             assertEquals(Outcome.Success(SessionMode.AskFirst), terminal.mode(ref))
         }
         assertEquals(null, cli.restored)
+    }
+
+    /** The person at the computer is attached as well; only the screen can tell, the list shows one row for the job. */
+    private fun FakeCli.onceThePasteIsIn(change: FakeCli.() -> Unit) {
+        var isDone = false
+        afterWrite = { key ->
+            if (key == PasteText.END && !isDone) {
+                isDone = true
+                change()
+                draw()
+            }
+        }
+    }
+
+    private fun assertLeftAlone(box: FakeCli, draft: String, outcome: Outcome<Unit, TypeError>) {
+        assertEquals(TypeError.Uncertain, outcome.errorOrNull())
+        assertTrue(ENTER !in box.keys && CLEAR_LINE !in box.keys, box.keys.toString())
+        assertEquals(draft, box.draft)
+    }
+
+    @Test
+    fun textTypedBesideOursIsNeitherSentNorCleared() = runTest {
+        val idle = row
+        listOf(idle.copy(state = "working", status = "busy"), idle).forEach { now ->
+            val box = FakeCli()
+            listed = listOf(idle)
+            box.onceThePasteIsIn {
+                draft += " and mine"
+                listed = listOf(now)
+            }
+            assertLeftAlone(box, "hello and mine", terminalOf(box).submit(ref, "hello"))
+        }
+    }
+
+    @Test
+    fun textTypedWhileTheListIsReadAgainIsNeitherSentNorCleared() = runTest {
+        onList = {
+            if (cli.draft == "hello") {
+                cli.draft += " and mine"
+                cli.draw()
+                // The new frame reaches the phone before the list does.
+                yield()
+            }
+        }
+        assertLeftAlone(cli, "hello and mine", terminal.submit(ref, "hello"))
+        assertDetached()
+    }
+
+    @Test
+    fun aThoughtBegunAfterOurTextWentOutIsKept() = runTest {
+        cli.onceThePasteIsIn {
+            sent += draft
+            draft = "next thought"
+        }
+        assertLeftAlone(cli, "next thought", terminal.submit(ref, "hello"))
+        assertDetached()
+    }
+
+    @Test
+    fun aPasteMarkThatCameAfterOurTextIsNotCleared() = runTest {
+        val idle = row
+        // With and without a count of lines: only the box seen with our text may be cleared.
+        listOf("[Pasted text #2 +40 lines]", "[Pasted text #2]").forEach { theirs ->
+            val box = FakeCli()
+            listed = listOf(idle)
+            onList = {
+                if (box.draft == "hello") {
+                    box.sent += box.draft
+                    box.draft = theirs
+                    box.draw()
+                    listed = listOf(idle.copy(state = "working", status = "busy"))
+                    // The new frame reaches the phone before the list does.
+                    yield()
+                }
+            }
+            assertLeftAlone(box, theirs, terminalOf(box).submit(ref, "hello"))
+        }
+    }
+
+    @Test
+    fun aCancelledLongPasteLeavesTheMarkOfAnotherInTheBox() = runTest {
+        val theirs = "[Pasted text #1]"
+        var pieces = 0
+        cli.beforeWrite = {
+            if (it.startsWith("x") && ++pieces == 3) {
+                // Theirs is in the box before our paste ends, and nothing of ours arrives beside it.
+                cli.truncatePaste(0)
+                cli.draft = theirs
+                cli.draw()
+                awaitCancellation()
+            } else {
+                false
+            }
+        }
+        val sending = launch { terminal.submit(ref, "x".repeat(300_000)) }
+        testScheduler.advanceTimeBy(1_000)
+        runCurrent()
+        sending.cancel()
+        sending.join()
+        assertEquals(PasteText.END, cli.keys.last(), "the paste is still ended")
+        assertTrue(ENTER !in cli.keys && CLEAR_LINE !in cli.keys, cli.keys.toString())
+        assertEquals(theirs, cli.draft)
+        assertDetached()
+    }
+
+    @Test
+    fun aCancelledPasteWithOtherTextInTheBoxClearsNothing() = runTest {
+        val sending = launch(start = CoroutineStart.LAZY) { terminal.submit(ref, "hello") }
+        cli.onceThePasteIsIn {
+            draft = "mine " + draft
+            sending.cancel()
+        }
+        sending.join()
+        assertTrue(ENTER !in cli.keys && CLEAR_LINE !in cli.keys, cli.keys.toString())
+        assertEquals("mine hello", cli.draft)
+        assertDetached()
+    }
+
+    @Test
+    fun aCancelInTheMiddleOfAShortPasteClearsTheStartOfOurText() = runTest {
+        val sending = launch(start = CoroutineStart.LAZY) { terminal.submit(ref, "hello") }
+        cli.afterWrite = { key ->
+            if (key == "hello") {
+                // Only the start of the paste arrived before it was given up.
+                cli.truncatePaste(3)
+                sending.cancel()
+            }
+        }
+        sending.join()
+        assertNotSentAndTakenBack()
+    }
+
+    @Test
+    fun aRewindAsksTheListAgainBeforeEveryCommittingKey() = runTest {
+        val idle = row
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        val moved = listOf(idle.copy(sessionId = "s2"))
+        var reads = 0
+        listed = listOf(idle)
+        onList = { if (++reads == 2) listed = moved }
+        assertIs<TypeError.Host>(terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.isEmpty(), cli.keys.toString())
+
+        listed = listOf(idle)
+        onList = {}
+        cli.afterWrite = { key -> if (key == ENTER) listed = moved }
+        assertIs<TypeError.Host>(terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.none { it in "1".."9" }, cli.keys.toString())
+        assertEquals(null, cli.restored)
+    }
+
+    @Test
+    fun aRewindTheListRefusesPressesNoKeyOnTheDialogOfAnother() = runTest {
+        val idle = row
+        var reads = 0
+        listed = listOf(idle)
+        onList = {
+            if (++reads == 2) {
+                cli.dialog = listOf(
+                    "  Rewind",
+                    "  Restore the code and/or conversation to the point before…",
+                    "  ❯ (current)",
+                    "  ↑/↓ to navigate · enter to continue · esc to cancel",
+                )
+                cli.draw()
+                listed = listOf(idle.copy(state = "working", status = "busy"))
+                // The new frame reaches the phone before the list does.
+                yield()
+            }
+        }
+        val flow = GuardedFlow.Rewind(target("two"), RewindScope.Conversation)
+        assertEquals(TypeError.TurnRuns, terminal.perform(ref, flow).errorOrNull())
+        assertTrue(cli.keys.isEmpty(), cli.keys.toString())
+        assertDetached()
     }
 
     @Test

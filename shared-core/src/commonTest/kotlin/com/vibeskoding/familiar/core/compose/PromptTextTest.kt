@@ -73,6 +73,16 @@ class PromptTextTest {
     }
 
     @Test
+    fun aMessageThatWaitsAgainAfterItWasTypedIsMarkedByItsWordsOnly() {
+        val held = sent("ok").copy(delivery = PromptDelivery.Held, typedAtMillis = 1)
+        assertEquals(listOf(held), deliveredBy(shown("ok"), listOf(held)))
+        assertEquals(emptyList(), deliveredBy(shown("other"), listOf(held)))
+        val wordless = listOf(held.copy(text = "/model x"), held.copy(text = "", attachmentPaths = listOf("/a.png")))
+        val records = listOf(TranscriptItem.Notice(0, NoticeVariant.Command), shown("", images = 1))
+        for (record in records) assertEquals(emptyList(), deliveredBy(record, wordless), "$record")
+    }
+
+    @Test
     fun storesEveryFieldAndAnyText() {
         val full = OutgoingPrompt(
             id = "id:1",
