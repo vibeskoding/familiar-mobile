@@ -212,6 +212,85 @@ onEveryShell('always allow refuses every other rule', async (c) => {
   assertRefused(c, await ended);
 });
 
+const ADD = '{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"}],"behavior":"allow","destination":"localSettings"}';
+const FOLDER = '{"type":"addDirectories","directories":["/srv/a b"],"destination":"session"}';
+const rulesOf = (count, from = 0) => Array.from({ length: count }, (_, i) => `{"toolName":"T${from + i}"}`).join(',');
+const listOf = (count) => `[{"type":"addRules","rules":[${rulesOf(count)}],"behavior":"allow","destination":"userSettings"}]`;
+const sizedProposal = (bytes) => {
+  const empty = ADD.replace('npm test:*', '');
+  return `[${ADD.replace('npm test:*', 'x'.repeat(bytes - empty.length - 2))}]`;
+};
+
+/** Asks with `proposal` in the request and answers "always" with it, correctly signed; resolves what the hook printed. */
+async function offered(c, index, proposal) {
+  const { ended } = c.start('PermissionRequest', request({ extra: `,"permission_suggestions":${proposal}` }));
+  const open = await c.nextRequest(index);
+  deliver(c, open.id, answer(c, open, 'always', always(proposal)));
+  return ended;
+}
+
+onEveryShell('the hook itself accepts only proposals that do nothing but allow', async (c) => {
+  const accepted = {
+    'a whole tool': `[${ADD.replace(',"ruleContent":"npm test:*"', '')}]`,
+    'a rule and a folder': `[${FOLDER},${ADD}]`,
+    'two places': `[${ADD},${ADD.replace('localSettings', 'projectSettings')}]`,
+    'other key order': '[{"destination":"session","behavior":"allow","rules":[{"ruleContent":"a","toolName":"mcp__x__y"}],"type":"addRules"}]',
+    'escapes and brackets inside a rule': `[${ADD.replace('npm test:*', 'echo \\"}]\\\\ \\u202e 日本')}]`,
+    '50 rules': listOf(50),
+    '16 KiB': sizedProposal(16_384),
+  };
+  const refused = {
+    'setMode': '[{"type":"setMode","mode":"acceptEdits","destination":"session"}]',
+    'a rule and a setMode': `[${ADD},{"type":"setMode","mode":"bypassPermissions","destination":"session"}]`,
+    'a deny rule': `[${ADD.replace('"allow"', '"deny"')}]`,
+    'an ask rule': `[${ADD.replace('"allow"', '"ask"')}]`,
+    'a rule and a deny rule': `[${ADD},${ADD.replace('"allow"', '"deny"')}]`,
+    'replaceRules': `[${ADD.replace('addRules', 'replaceRules')}]`,
+    'removeRules': `[${ADD.replace('addRules', 'removeRules')}]`,
+    'removeDirectories': `[${ADD},${FOLDER.replace('addDirectories', 'removeDirectories')}]`,
+    'an unknown type': `[${ADD.replace('addRules', 'addEverything')}]`,
+    'only a folder': `[${FOLDER}]`,
+    'a relative folder': `[${ADD},${FOLDER.replace('/srv/a b', '../a')}]`,
+    'an unknown destination': `[${ADD.replace('localSettings', 'managedSettings')}]`,
+    'no destination': `[${ADD.replace(',"destination":"localSettings"', '')}]`,
+    'no behaviour': `[${ADD.replace(',"behavior":"allow"', '')}]`,
+    'a behaviour on a folder': `[${ADD},${FOLDER.replace('"destination"', '"behavior":"allow","destination"')}]`,
+    'an extra key': `[${ADD.replace('"behavior"', '"mode":"auto","behavior"')}]`,
+    'an extra key in a rule': `[${ADD.replace('"ruleContent"', '"x":"y","ruleContent"')}]`,
+    'an escaped key': `[${ADD.replace('"behavior"', '"behavi\\u006fr"')}]`,
+    'an escaped type': `[${ADD.replace('addRules', 'addRule\\u0073')}]`,
+    'a key twice': `[${ADD.replace('"behavior":"allow"', '"behavior":"allow","behavior":"allow"')}]`,
+    'rules twice': `[${ADD.replace('"behavior"', '"rules":[{"toolName":"Read"}],"behavior"')}]`,
+    'rules and directories': `[${ADD.replace('"behavior"', '"directories":["/"],"behavior"')}]`,
+    'a type twice': `[${ADD.replace('"type":"addRules"', '"type":"addRules","type":"setMode"')}]`,
+    'an empty rule list': `[${ADD.replace('{"toolName":"Bash","ruleContent":"npm test:*"}', '')}]`,
+    'an empty rule': `[${ADD.replace('npm test:*', '')}]`,
+    'a rule without a tool': `[${ADD.replace('"toolName":"Bash",', '')}]`,
+    'a tool name with a bracket': `[${ADD.replace('"Bash"', '"Bash(*)"')}]`,
+    'a number as rule': `[${ADD.replace('"npm test:*"', '1')}]`,
+    'null': 'null',
+    'an empty list': '[]',
+    'a nested list': `[[${ADD}]]`,
+    'a trailing comma': `[${ADD},]`,
+    'spaces between the parts': `[ ${ADD} ]`,
+    'an unknown escape': `[${ADD.replace('npm test:*', 'a\\qb')}]`,
+    '51 rules': listOf(51),
+    '16 KiB and one byte': sizedProposal(16_385),
+  };
+  c.lease();
+  let index = 0;
+  for (const [name, proposal] of Object.entries(accepted)) {
+    assert.equal((await offered(c, index, proposal)).stdout, `${always(proposal)}\n`, name);
+    index += 1;
+  }
+  for (const [name, proposal] of Object.entries(refused)) {
+    if (index % 20 === 0) c.lease();
+    const result = await offered(c, index, proposal);
+    assert.deepEqual([result.stdout, lastReason(c)], ['', 'refused'], name);
+    index += 1;
+  }
+});
+
 onEveryShell('a cancelled request ends quickly and a late answer changes nothing', async (c) => {
   c.lease();
   const { ended } = c.start('PermissionRequest', request());

@@ -51,8 +51,17 @@ match its request. The output must also have the one form of its token:
 | Token | Output |
 |---|---|
 | `allow` | The fixed allow; not for a question or a plan |
-| `always` | The fixed allow with `updatedPermissions` equal to the request's own `permission_suggestions`, byte for byte |
+| `always` | The fixed allow with `updatedPermissions` equal to the request's own `permission_suggestions`, byte for byte, when that proposal is offerable (below) |
 | `answer` | Allow with `updatedInput`, only for a question or a plan, and no other key |
 | `deny` | Deny with a message and no other key; under `familiar-deny` the output is ignored and a fixed denial is printed |
 
 Everything else ends the wait with no output, and the dialog on the computer applies.
+
+### Offerable proposals
+
+The phone offers "Always allow" only for a proposal that does nothing but allow, and the hook checks the same again by
+itself: a list of `addRules` with the behaviour `allow` and of `addDirectories` with absolute paths, at least one
+`addRules`, the destinations `session`, `localSettings`, `projectSettings` and `userSettings`, only documented keys, each
+once and written without escapes, no space between the parts, at most 50 rules and folders and 16,384 bytes. One entry
+that does not fit (a mode change, a deny or ask rule, a replaced or removed rule, an unknown type) refuses the whole
+proposal; a part is never offered.

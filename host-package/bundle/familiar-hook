@@ -20,6 +20,9 @@ max_output=1048576
 max_lease_s=120
 max_expiry_s=120
 polls_per_s=5
+# Bounds of one rule proposal, the same as in Familiar for Visual Studio Code: what a card can show in full.
+max_proposal=16384
+max_rules=50
 payload_minutes=60
 
 prefix='{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":'
@@ -72,6 +75,92 @@ END {
   if (partial != 1 && depth != 0) exit 1
   if (want != "" && found != 1) exit 1
 }'
+
+# Reads one rule proposal on stdin and succeeds only for the closed form that may be offered as "Always allow": a list
+# of `addRules` with the behaviour `allow` and of `addDirectories`, with at least one `addRules`, known destinations, at
+# most `max_rules` rules and folders, every documented key once and no other key. A mode change, a deny or ask rule, a
+# rule that is replaced or removed, a key or word written with an escape, a space between the parts and anything else
+# that is not expected fails. Time O(length) for a text of at most `max_proposal` bytes.
+offerable='
+function refuse() { refused = 1; exit 1 }
+function take(symbol) { if (kind[at] != "symbol" || part[at] != symbol) refuse(); at++ }
+function next_is(symbol) { return kind[at] == "symbol" && part[at] == symbol }
+function text() { if (kind[at] != "text") refuse(); return part[at++] }
+function split_parts(s,   i, n, c, from) {
+  n = length(s)
+  for (i = 1; i <= n; i++) {
+    c = substr(s, i, 1)
+    if (c != "\"") {
+      if (index("[]{}:,", c) == 0) refuse()
+      kind[++parts] = "symbol"
+      part[parts] = c
+      continue
+    }
+    from = i + 1
+    for (i = from; i <= n && (c = substr(s, i, 1)) != "\""; i++) if (c == "\\") i++
+    if (i > n) refuse()
+    kind[++parts] = "text"
+    part[parts] = substr(s, from, i - from)
+    check_escapes(part[parts])
+  }
+}
+function check_escapes(s) {
+  if (s ~ /[\001-\037]/) refuse()
+  gsub(/\\(["\\\/bfnrt]|u[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f])/, "", s)
+  if (index(s, "\\")) refuse()
+}
+function rule(   key, tool, content) {
+  take("{")
+  do {
+    key = text()
+    take(":")
+    if (key == "toolName" && !tool) {
+      tool = text()
+      if (tool !~ /^[A-Za-z0-9_.:-]+$/ || length(tool) > 200) refuse()
+    } else if (key == "ruleContent" && !content) {
+      if (text() == "") refuse()
+      content = 1
+    } else refuse()
+  } while (next_is(",") && at++)
+  take("}")
+  if (!tool) refuse()
+}
+function items(of) {
+  take("[")
+  do {
+    if (++total > max_rules) refuse()
+    if (of == "rules") rule()
+    else if (text() !~ /^\//) refuse()
+  } while (next_is(",") && at++)
+  take("]")
+}
+function entry(   key, type, behavior, destination, listed) {
+  take("{")
+  do {
+    key = text()
+    take(":")
+    if (key == "type" && !type) type = text()
+    else if (key == "behavior" && !behavior) behavior = text()
+    else if (key == "destination" && !destination) destination = text()
+    else if ((key == "rules" || key == "directories") && !listed) { items(key); listed = key }
+    else refuse()
+  } while (next_is(",") && at++)
+  take("}")
+  if (destination !~ /^(session|localSettings|projectSettings|userSettings)$/) refuse()
+  if (type == "addRules" && listed == "rules" && behavior == "allow") allows++
+  else if (type != "addDirectories" || listed != "directories" || behavior) refuse()
+}
+NR > 1 { refuse() }
+{
+  split_parts($0)
+  at = 1
+  take("[")
+  do entry(); while (next_is(",") && at++)
+  take("]")
+  if (at <= parts || !allows) refuse()
+  complete = 1
+}
+END { exit (complete && !refused) ? 0 : 1 }'
 
 drain() {
   cat > /dev/null
@@ -199,10 +288,12 @@ output_valid() {
       [ "$(printf '%s' "$changed" | sha256)" = "$changed_hash" ] && keys_are '3:updatedInput '
       ;;
     always)
-      # The one permission change that may pass is the computer's own proposal for this very request, byte for byte.
+      # The one permission change that may pass is the computer's own proposal for this very request, byte for byte,
+      # and only when it does nothing but allow. The phone checks the same before it offers it.
       ! is_dialog_tool || return 1
       proposal=$(member permission_suggestions) || return 1
-      case $proposal in '[{'*'}]') ;; *) return 1 ;; esac
+      [ "${#proposal}" -le "$max_proposal" ] || return 1
+      printf '%s' "$proposal" | awk -v max_rules="$max_rules" "$offerable" || return 1
       [ "$output" = "$prefix"'"allow","updatedPermissions":'"$proposal"'}}}' ]
       ;;
     *) return 1 ;;
