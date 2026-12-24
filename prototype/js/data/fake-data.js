@@ -183,7 +183,7 @@
     s03: [user('-30m', 'Migrate the invoices table to the new schema without downtime.'), tool('-20m', 'Read', { path: 'migrations/0042_invoices.sql' }, '64 lines'), E('card', '-12m', { cardId: 'k-q-1' })],
     s04: [user('-10m', 'Plan dark mode for the settings page. Do not change code yet.'), asst('-2m', 'I have a plan ready for review.'), E('card', '-1m', { cardId: 'k-plan-1' })],
     s05: [
-      user('-40m', 'Update the README badges to the 0.4.0 release.'), tool('-35m', 'Edit', { path: 'README.md' }, '+4 -1'),
+      user('-40m', 'Update the README badges to the 0.4.0 release.'), tool('-35m', 'Edit', { path: 'README.md' }, '+4 -1', { cardId: 'k-perm-3' }),
       E('diff', '-34m', { path: 'README.md', additions: 4, deletions: 1, diff: '@@ -1,5 +1,8 @@\n # Atlas web\n-![version](badge/v0.3.9)\n+![version](badge/v0.4.0)\n+![build](badge/passing)\n+![license](badge/MIT)\n+![size](badge/12kB)\n \n Atlas web is the dashboard.\n' }),
       E('image', '-33m', { path: 'assets/badges-preview.png', name: 'badges-preview.png', width: 512, height: 128 }),
       E('card', '-30m', { cardId: 'k-perm-3' }),

@@ -165,10 +165,7 @@
     env.setFocusView = (value) => Fam.store.set('ui.focusView', value);
 
     env.setEffort = (name) => {
-      if (name === composer().effortOf(sessionId)) return;
-      composer().setComposerMeta(sessionId, { effort: name });
-      composer().postSystemRow(sessionId, 'Effort set to ' + name);
-      ctx.announce('Effort set to ' + name, 'polite');
+      if (composer().setEffort(sessionId, name)) ctx.announce('Effort ' + composer().effortText(sessionId), 'polite');
     };
     return env;
   }
@@ -179,17 +176,19 @@
     const efforts = Fam.store.get('efforts') || [];
     if (!efforts.length) return [];
     const current = () => lib().composer.effortOf(env.sessionId);
-    const labelOf = (name) => 'Effort \u00B7 ' + name;
+    const label = () => 'Effort \u00B7 ' + lib().composer.effortText(env.sessionId);
+    // The row says that a chosen level is being applied or waits, until the CLI took it.
+    const refresh = () => {
+      const input = env.ctx.body.querySelector('.fam-menu__slider');
+      if (!input) return;
+      input.setAttribute('aria-valuetext', lib().composer.effortText(env.sessionId));
+      input.closest('li').querySelector('.fam-menu__rowlabel').textContent = label();
+    };
+    if (!env.followsEffort) { env.followsEffort = true; env.ctx.subscribe('ui.composer.' + env.sessionId, refresh); }
     return [{
-      type: 'slider', icon: EFFORT_ICON, label: labelOf(current()), min: 0, max: efforts.length - 1, step: 1,
+      type: 'slider', icon: EFFORT_ICON, label: label(), min: 0, max: efforts.length - 1, step: 1,
       value: Math.max(0, efforts.indexOf(current())),
-      onChange: (index) => {
-        env.setEffort(efforts[index]);
-        const input = env.ctx.body.querySelector('.fam-menu__slider');
-        if (!input) return;
-        input.setAttribute('aria-valuetext', efforts[index]);
-        input.closest('li').querySelector('.fam-menu__rowlabel').textContent = labelOf(efforts[index]);
-      },
+      onChange: (index) => env.setEffort(efforts[index]),
     }];
   }
 
