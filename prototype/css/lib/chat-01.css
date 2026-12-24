@@ -161,6 +161,7 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 .fam-tx-dot { flex: none; box-sizing: border-box; width: 0.5rem; height: 0.5rem; margin-inline: 0.25rem; border-radius: 50%; background: var(--fam-success); position: relative; z-index: 1; }
 .fam-tx-dot[data-status="running"] { background: var(--fam-bg); border: 2px solid var(--fam-status-running); }
 .fam-tx-dot[data-status="failed"] { background: var(--fam-danger); }
+.fam-tx-dot[data-status="unknown"] { background: var(--fam-bg); border: 1.5px solid var(--fam-fg-muted); }
 .fam-tx-dot[data-status="waiting"], .fam-tx-dot-ring[data-status="waiting"] { background: var(--fam-status-input); border-color: var(--fam-status-input); }
 .fam-tx-dot-ring { background: var(--fam-bg); border: 1.5px solid var(--fam-fg-muted); }
 .fam-tx-dot-ring[data-status="waiting"] { background: var(--fam-bg); }

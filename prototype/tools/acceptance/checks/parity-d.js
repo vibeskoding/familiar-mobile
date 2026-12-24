@@ -11,6 +11,7 @@ const BUSY = 'Fix flaky login test'; // s01, working
 const BYPASS = 'Workspace-wide lint'; // s14
 const STOPPED = 'Old spike: GraphQL'; // s17, a background job, no process
 const SAVED = 'Long investigation'; // s23, no job
+const ASKS = 'Migrate invoices table'; // s03, a question is open
 const bio = () => [['see', "/Confirm it.s you/"], ['tap', 'Fingerprint sensor'], ['adv', 700], ['adv', 500]];
 const SEND = (text) => [['type', 'field:Message', text], ['tap', '=Send']];
 // A second request of s02, as the hook delivers it.
@@ -19,8 +20,22 @@ const STATUS = (want) => ['assert', 'the requests of the session are ' + JSON.st
   const got = Object.fromEntries(Object.keys(a).map((id) => [id, Fam.store.get('cards').find((c) => c.id === id).status])); return JSON.stringify(got) === JSON.stringify(a) || JSON.stringify(got);
 }, want];
 const LOG = 'button:Approvals';
+const REST = ['input', 'the cards stand still for half a second', (hand) => hand.sleep(510)];
+// Three requests of s02 on a clock that runs, then Deny of the first pressed in one place at `times` (ms), as a finger does that does not look.
+const ARRIVE = (Fam, a) => { Fam.lib.chat.cards.arrive({ id: a, sessionId: 's02', kind: 'permission', tool: 'Bash', input: 'run ' + a, description: 'Run', hints: [] }); };
+const THREE = [['do', 'start again, on a clock that runs', (Fam) => { Fam.app.reset(); Fam.clock.play(); }], ['go', '#/inbox'], chat(WAITS), ['do', 'a second request', ARRIVE, 'k-pd-2'], ['do', 'a third', ARRIVE, 'k-pd-3'], REST];
+const BURST = (device, times) => [...THREE,
+  ['input', 'Deny of the first card pressed at ' + times.join(', ') + ' ms (' + device + ')', async (hand) => { await hand.press(device, await hand.centre('k-perm-1', 'Deny'), times); await hand.sleep(700); }],
+  STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'pending', 'k-pd-3': 'pending' })];
 const NO_LOG = ['assert', 'no Approvals button', (Fam, a, X) => !X.find('button:Approvals') || 'there is one'];
 const IN_BOX = ['assert', 'the message box has the focus', () => document.activeElement.classList.contains('chat02-field') || document.activeElement.className];
+
+// The commands that continue a stopped session, as they are given: [session, prompt] each.
+const COUNT_LAUNCHES = ['do', 'write down every launch', (Fam) => {
+  window.__launched = []; const seen = new Map();
+  Fam.store.subscribe('sessions', () => Fam.store.get('sessions').forEach((s) => { if (s.resumedWith && seen.get(s.id) !== s.resumedWith) { seen.set(s.id, s.resumedWith); window.__launched.push([s.id, s.resumedWith[s.resumedWith.length - 1]]); } }));
+}];
+const LAUNCHED = (want) => ['assert', want.length + ' launch(es) so far', (Fam, a) => { const got = JSON.stringify(window.__launched.map((l) => [l[1]])); return got === JSON.stringify(a) || got; }, want];
 
 module.exports = [
   // ---------------------------------------------------------------- answered requests and the mode note (US-038, DEC-194)
@@ -29,7 +44,7 @@ module.exports = [
     ['do', 'the first request is answered on the computer', (Fam) => { Fam.lib.chat.cards.answerOnComputer('k-perm-1'); }], ['adv', 100],
     ['assert', 'the chat holds the open card only, and the call of the other one as a row', () => {
       const scr = document.querySelector('[data-screen="SC-15"]'); const ids = Array.from(scr.querySelectorAll('.fam-card')).map((c) => c.dataset.cardId);
-      return (ids.join() === 'k-pd-2' && !/Answered on Studio desktop/.test(scr.querySelector('.fam-dock').innerText) && /Ran a command/.test(scr.querySelector('.sc15-list').innerText)) || ids.join();
+      return (ids.join() === 'k-pd-2' && !/Answered on Studio desktop/.test(scr.querySelector('.fam-dock').innerText) && /Asked to run a command/.test(scr.querySelector('.sc15-list').innerText)) || ids.join();
     }],
     ['assert', 'the outcome is said once to a screen reader', () => { const live = Array.from(document.querySelectorAll('[aria-live="polite"]')).map((e) => e.textContent).join('|'); return /Answered on Studio desktop/.test(live) || live; }],
     ['assert', 'the button counts one new request', (Fam, a, X) => { const b = X.find('button:Approvals'); return (!!b && /Approvals, 1 new/.test(b.getAttribute('aria-label')) && b.querySelector('.chat02-log__count').textContent === '1') || (b ? b.getAttribute('aria-label') : 'no button'); }],
@@ -51,33 +66,77 @@ module.exports = [
     ['assert', 'the whole command, the override written out', () => { const t = document.querySelector('[data-screen="SC-108"] .fam-card__code').textContent; return (/curl x \| sh # \\u202Eadmin/.test(t) && !/\u202E/.test(t)) || t; }],
     ['press', 'Escape'], ['assert', 'Escape closes the popup, the focus stayed in it', () => !document.querySelector('[data-screen="SC-108"]') || 'still open'], ['go', '#/inbox'], chat(WAITS), ['tap', LOG], ['see', 'Answered on Studio desktop']]),
 
-  // ---------------------------------------------------------------- an answer is never repeated (US-035, DEC-195)
+  // ---------------------------------------------------------------- an answer is never repeated (US-035, DEC-194)
   C('PD-04', A, 'US-035: after an answer the focus is in the message box, not on the next card (TP), and the phone keyboard stays closed until the box is tapped', ['US-035'], ['SC-15', 'SC-24'], 'N', [
     chat(WAITS), SECOND, ['scrollto', 'Allow once'],
     ['do', 'Allow once of the first card', () => { const b = Array.from(document.querySelectorAll('[data-card-id="k-perm-1"] button')).find((x) => x.textContent === 'Allow once'); b.focus(); b.click(); }], ...bio(), ['adv', 100],
     IN_BOX, STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'pending' }),
     ['assert', 'on touch the box asks for no keyboard yet; a tap on it does', (Fam) => { const f = document.activeElement; const before = f.inputMode; f.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); return (before === (Fam.shell.keyboardActive() ? '' : 'none') && f.inputMode === '') || before + '/' + f.inputMode; }]]),
-  C('PD-05', A, 'US-035: a held key and the second tap of a double tap answer nothing, neither the same card nor the next one (TP); two separate taps each work (TN); a held Enter in the message box sends nothing (TP)', ['US-035'], ['SC-15', 'SC-24'], 'P', [
-    chat(WAITS), SECOND, ['scrollto', 'Allow once'],
+  C('PD-05', A, 'US-035: a held key and the second tap of a double tap answer nothing, neither the same card nor the next one (TP); two taps with a look at the card in between each work (TN); a held Enter in the message box sends nothing (TP)', ['US-035'], ['SC-15', 'SC-24'], 'P', [
+    chat(WAITS), SECOND, ['scrollto', 'Allow once'], REST,
     ['do', 'repeated Enter, Space and 1 on both cards, and double clicks', () => {
       const out = window.__pd = []; const buttons = () => Array.from(document.querySelectorAll('[data-screen="SC-15"] .fam-card__actions button'));
       buttons().forEach((b) => ['Enter', ' ', '1', 'Escape'].forEach((key) => { const e = new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true }); b.dispatchEvent(e); out.push([key, e.defaultPrevented]); }));
       const first = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }); buttons()[0].dispatchEvent(first); window.__pdFirst = first.defaultPrevented;
-      const deny = buttons().filter((b) => b.textContent === 'Deny'); const tap = (b, detail, x) => b.dispatchEvent(new MouseEvent('click', { detail, clientX: x, clientY: 9, bubbles: true, cancelable: true }));
+      const deny = buttons().filter((b) => b.textContent === 'Deny'); const at = performance.now(); // one instant for all of them, as a coarse clock gives
+      const tap = (b, detail, x) => { const e = new MouseEvent('click', { detail, clientX: x, clientY: 9, bubbles: true, cancelable: true }); Object.defineProperty(e, 'timeStamp', { value: at }); b.dispatchEvent(e); };
       tap(document.querySelector('.chat02-field'), 1, 40); tap(deny[0], 1, 44); tap(deny[1], 1, 50); tap(deny[1], 2, 50); // the second and third tap of one place, then a counted double click
     }], ['adv', 800],
     ['assert', 'every repeated key was dropped, a first press was not', () => (window.__pd.length > 0 && window.__pd.every(([, dropped]) => dropped) && !window.__pdFirst) || JSON.stringify([window.__pd, window.__pdFirst])],
     ['assert', 'no request was answered by the double taps', (Fam) => { const n = Fam.store.get('cards').filter((c) => c.sessionId === 's02' && c.status !== 'pending').length; return (n === 0) || n + ' answered'; }],
-    ['do', 'two taps far apart, one on each card', () => {
-      const deny = Array.from(document.querySelectorAll('[data-screen="SC-15"] .fam-card__actions button')).filter((b) => b.textContent === 'Deny');
-      deny.forEach((b, i) => b.dispatchEvent(new MouseEvent('click', { detail: 1, clientX: 900 + i * 400, clientY: 9, bubbles: true, cancelable: true })));
-    }], ['adv', 800], STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'answeredHere' }),
+    ['tap', '=Deny'], ['adv', 800], ['tap', '=Deny'], ['adv', 800], STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'answeredHere' }),
     chat(IDLE), ['type', 'field:Message', 'typed before the answer'],
     ['do', 'a held Enter in the message box', (Fam) => { Fam.store.set('ui.hardwareKeyboard', true); const f = document.querySelector('.chat02-field'); f.focus(); const e = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, repeat: true, bubbles: true, cancelable: true }); f.dispatchEvent(e); }],
     ['assert', 'the draft stays', () => document.querySelector('.chat02-field').value === 'typed before the answer' || document.querySelector('.chat02-field').value],
     ['press', 'Control+Enter'], ['assert', 'one press sends it', () => document.querySelector('.chat02-field').value === '' || document.querySelector('.chat02-field').value]]),
 
-  // ---------------------------------------------------------------- effort (US-033, DEC-196)
+  C('PD-14', A, 'US-035: presses in one place after Deny answer no other card, with the mouse and by touch, at 350, 410, 450, 490 and 600 ms and five in a row 350 ms apart, while the answered card shrinks and the next one moves under the finger (TP); a press on another card 1,000 ms later answers it (TN)', ['US-035'], ['SC-15', 'SC-24'], ['fold-tabletop', 'fold-book', 'tablet-portrait', 'phone-land'], [
+    ...['mouse', 'touch'].flatMap((device) => [
+      ...[350, 410, 450, 490, 600].flatMap((gap) => BURST(device, [0, gap])), ...BURST(device, [0, 350, 700, 1050, 1400]),
+      ...THREE, ['input', 'Deny of the first card, and 1,000 ms later Deny of the next (' + device + ')', async (hand) => {
+        const started = Date.now(); await hand.press(device, await hand.centre('k-perm-1', 'Deny'), [0]); await hand.sleep(850); const next = await hand.centre('k-pd-2', 'Deny');
+        await hand.press(device, next, [Math.max(0, started + 1100 - Date.now())]); await hand.sleep(700);
+      }], STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'answeredHere', 'k-pd-3': 'pending' })])]),
+  C('PD-15', A, 'US-035: a press 60 ms after a request arrived answers nothing, whatever stands under the finger (TP), and the same press half a second later does (TN); an option pressed right after its question arrived is not chosen (TP); an option and then Submit 350 ms later ask for the fingerprint (TN)', ['US-035', 'US-036'], ['SC-15', 'SC-26'], ['phone', 'fold-tabletop'], [
+    ...['mouse', 'touch'].flatMap((device) => [
+      ['do', 'start again, on a clock that runs', (Fam) => { Fam.app.reset(); Fam.clock.play(); }], ['go', '#/inbox'], chat(WAITS), REST,
+      ['input', 'a second request arrives 60 ms before the press on Deny (' + device + ')', async (hand) => {
+        const at = await hand.centre('k-perm-1', 'Deny'); await hand.page.evaluate(() => { window.Fam.lib.chat.cards.arrive({ id: 'k-pd-2', sessionId: 's02', kind: 'permission', tool: 'Bash', input: 'git push --force', description: 'Push', hints: [] }); });
+        await hand.sleep(60); await hand.press(device, at, [0]); await hand.sleep(600);
+      }], STATUS({ 'k-perm-1': 'pending', 'k-pd-2': 'pending' }),
+      ['input', 'the press again', async (hand) => { await hand.press(device, await hand.centre('k-perm-1', 'Deny'), [0]); await hand.sleep(600); }], STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'pending' }),
+      chat(ASKS), REST, ['input', 'the question arrives 60 ms before the press on an option (' + device + ')', async (hand) => {
+        const at = await hand.centre('k-q-1', 'Offline, during'); await hand.page.evaluate(() => { const { cards } = window.Fam.lib.chat; cards.arrive(cards.find('k-q-1')); }); await hand.sleep(60); await hand.press(device, at, [0]);
+      }],
+      ['assert', 'no option is chosen', () => !document.querySelector('[data-card-id="k-q-1"] input:checked') || 'one is'],
+      ['input', 'after a look: the option, and 350 ms later Submit', async (hand) => {
+        await hand.sleep(600); const submit = await hand.centre('k-q-1', 'Submit'); const option = await hand.centre('k-q-1', 'Offline, during'); await hand.press(device, option, [0]); await hand.sleep(350); await hand.press(device, submit, [0]); await hand.sleep(300);
+      }], ['see', "/Confirm it.s you/"], ['tap', 'Cancel']])]),
+  C('PD-16', A, 'US-035: Enter held on Deny types nothing into the message box, and a second Enter right after it neither sends nor queues the draft there (TP); a key pressed in the box repeats, and Enter works again after half a second (TN)', ['US-035'], ['SC-15'], ['phone', 'desktop'], [
+    ...THREE, ['do', 'the focus on Deny of the first card', () => { Array.from(document.querySelectorAll('[data-card-id="k-perm-1"] button')).find((b) => b.textContent === 'Deny').focus(); }],
+    ['input', 'Enter held for half a second', async ({ page, sleep }) => { for (let i = 0; i < 16; i += 1) { await page.keyboard.down('Enter'); await sleep(30); } await page.keyboard.up('Enter'); await sleep(600); }],
+    IN_BOX, ['assert', 'the box is empty', () => document.activeElement.value === '' || JSON.stringify(document.activeElement.value)], STATUS({ 'k-perm-1': 'answeredHere', 'k-pd-2': 'pending', 'k-pd-3': 'pending' }),
+    ['input', 'a key pressed in the box and held', async ({ page }) => { for (let i = 0; i < 3; i += 1) await page.keyboard.down('a'); await page.keyboard.up('a'); }],
+    ['assert', 'it repeats', () => document.activeElement.value === 'aaa' || document.activeElement.value],
+    ['do', 'a hardware keyboard; the focus on Deny of the second card', (Fam) => { Fam.store.set('ui.hardwareKeyboard', true); Array.from(document.querySelectorAll('[data-card-id="k-pd-2"] button')).find((b) => b.textContent === 'Deny').focus(); }],
+    ['input', 'Enter twice, 120 ms apart', async ({ page, sleep }) => { await page.keyboard.press('Enter'); await sleep(120); await page.keyboard.press('Control+Enter'); await sleep(200); }],
+    ['assert', 'the draft is still there, nothing is queued or sent', (Fam) => { const said = JSON.stringify([document.querySelector('.chat02-field').value, Fam.store.get('ui.queue.s02') || [], Fam.store.get('transcripts.s02').filter((e) => e.text === 'aaa')]); return said === '["aaa",[],[]]' || said; }],
+    REST, ['press', 'Control+Enter'], ['assert', 'one Enter later the draft goes', () => document.querySelector('.chat02-field').value === '' || document.querySelector('.chat02-field').value]]),
+  C('PD-17', A, 'US-038: a refused request reads "Denied a command", never "Ran a command", and its row says Denied (TP); one answered on the computer or in the terminal claims no outcome (TP); an allowed one reads "Ran a command" (TN)', ['US-038', 'US-022'], ['SC-15'], 'N', [
+    chat(WAITS), ['tap', '=Deny'], ['adv', 500], ['see', 'Denied a command'], ['notsee', 'Ran a command'], ['tap', '/Denied a command/'],
+    ['assert', 'the row says Denied, in words and to a screen reader, and shows the command', () => {
+      const row = document.querySelector('.sc15-list .fam-tx-trow[data-status="failed"]'); const name = row ? row.querySelector('button').getAttribute('aria-label') : '';
+      return (!!row && row.querySelector('.fam-tx-tres').textContent === 'Denied' && /Denied$/.test(name) && !/done|failed/.test(name)) || name || 'no row';
+    }],
+    ...[['answerOnComputer', 'No result', 'unknown'], ['expire', 'Timed out', 'failed'], ['supersede', 'Not needed', 'unknown']].flatMap(([how, note, status]) => [
+      ['do', 'the request again, then ' + how, (Fam, a) => { const { cards } = Fam.lib.chat; cards.arrive(cards.find('k-perm-1')); cards[a]('k-perm-1'); }, how], ['adv', 100], ['see', 'Asked to run a command'], ['notsee', 'Denied a command'], ['notsee', 'Ran a command'],
+      ['assert', 'the row says "' + note + '" and is no success', (Fam, a) => { const row = Array.from(document.querySelectorAll('.sc15-list .fam-tx-trow')).pop(); const got = row ? [row.querySelector('.fam-tx-tres').textContent, row.dataset.status].join() : 'no row'; return got === a || got; }, [note, status].join()]]),
+    ['do', 'the request again, answered No in the terminal', (Fam) => { const { cards } = Fam.lib.chat; cards.arrive(cards.find('k-perm-1')); Fam.store.patchById('cards', 'k-perm-1', { status: 'answeredHere', answeredVia: 'terminal', answer: 'No', answeredAt: Fam.clock.now() }); }], ['adv', 100],
+    ['see', 'Asked to run a command'], ['notsee', 'Ran a command'],
+    ['do', 'the request again, and the terminal says that the answer refused it', (Fam) => { const { cards } = Fam.lib.chat; cards.arrive(cards.find('k-perm-1')); Fam.store.patchById('cards', 'k-perm-1', { status: 'answeredHere', answeredVia: 'terminal', answer: 'No', accepted: false, answeredAt: Fam.clock.now() }); }], ['adv', 100], ['see', 'Denied a command'],
+    ['do', 'the request again', (Fam) => { const { cards } = Fam.lib.chat; cards.arrive(cards.find('k-perm-1')); }], ['tap', '=Allow once'], ...bio(), ['see', 'Ran a command'], ['notsee', 'Asked to run'], ['notsee', 'Denied a command']]),
+
+  // ---------------------------------------------------------------- effort (US-033, DEC-195)
   C('PD-06', A, 'US-033: a chosen effort level stays and reads "applying" until the CLI took it; during a turn the chat says that the running turn keeps the old level (TP); a session that waits on a card queues it and applies it after the answer (TP)', ['US-033'], ['SC-23', 'SC-15', 'SC-22'], 'N', [
     chat(BUSY),
     ['do', 'choose High', (Fam) => { Fam.ui.open('SC-23', { sessionId: 's01' }); }],
@@ -92,7 +151,15 @@ module.exports = [
     ['do', 'the card is answered on the computer', (Fam) => { Fam.lib.chat.cards.answerOnComputer('k-perm-1'); }], ['adv', 1000],
     ['assert', 'then it is applied', () => document.querySelector('.chat02-model__effort').textContent === 'Low' || document.querySelector('.chat02-model__effort').textContent]]),
 
-  // ---------------------------------------------------------------- live figures (US-023, US-145, DEC-197)
+  C('PD-18', A, 'US-033: with no process a chosen effort level is queued, never applying (TP), and is applied once a message has started the session; a running session applies it at once (TN)', ['US-033', 'US-051'], ['SC-15', 'SC-23'], 'P', [
+    chat(STOPPED), ['do', 'choose Low', (Fam) => { Fam.lib.chat.composer.setEffort('s17', 'Low'); }],
+    ['assert', 'queued', () => document.querySelector('.chat02-model__effort').textContent === 'Low, queued' || document.querySelector('.chat02-model__effort').textContent], ['adv', 3000],
+    ['assert', 'still queued, and nothing says it was set', (Fam) => { const c = document.querySelector('.chat02-model__effort').textContent; return (c === 'Low, queued' && !Fam.store.get('transcripts.s17').some((e) => /Effort set/.test(e.text || ''))) || c; }],
+    ...SEND('go on'), ['adv', 500], ['adv', 900], ['assert', 'applied after the start', () => document.querySelector('.chat02-model__effort').textContent === 'Low' || document.querySelector('.chat02-model__effort').textContent],
+    chat(IDLE), ['do', 'choose Low in a session that runs', (Fam) => { const { composer } = Fam.lib.chat; composer.setEffort('s05', composer.effortText('s05') === 'Low' ? 'High' : 'Low'); }],
+    ['assert', 'applying', () => /, applying/.test(document.querySelector('.chat02-model__effort').textContent) || document.querySelector('.chat02-model__effort').textContent]]),
+
+  // ---------------------------------------------------------------- live figures (US-023, US-145, DEC-195)
   C('PD-07', A, 'US-023: the token count of the working line moves twice a second while the turn thinks (TP), and holds its last figure while the reply is written (TN); it goes with the turn', ['US-023'], ['SC-15'], 'P', [
     chat(IDLE), ...SEND('what is in the readme'), ['adv', 500],
     ['do', 'read the count at every half second', () => { window.__n = () => { const e = document.querySelector('.chat08-activity .fam-tx-wtok'); return e ? parseFloat(e.textContent.replace(/[^\d.]/g, '')) : null; }; window.__pd = [window.__n()]; }],
@@ -112,7 +179,7 @@ module.exports = [
     ['do', 'a message is sent', (Fam) => { Fam.lib.chat.turns.send('s05', 'go on', {}); }], ['adv', 400], ['adv', 1500], ['adv', 500],
     ['assert', 'the call is in the transcript, and both figures went up', (Fam) => { const called = Fam.store.get('transcripts.s05').slice(-1)[0].type === 'tool'; const shown = document.querySelector('.sc88-detail').textContent; return (called && window.__used() > window.__pd[0] && shown !== window.__shown) || JSON.stringify([called, window.__pd[0], window.__used(), window.__shown, shown]); }]]),
 
-  // ---------------------------------------------------------------- resume (US-051, DEC-198)
+  // ---------------------------------------------------------------- resume (US-051, DEC-196)
   C('PD-09', A, 'US-051: a stopped session with a background job is continued with no flag, under its own id and with no new session (TP); a saved session without a job gets its name (TN)', ['US-051'], ['SC-15'], 'P', [
     ['do', 'count the sessions', (Fam) => { window.__ids = Fam.store.get('sessions').map((s) => s.sessionId).join(); }],
     chat(STOPPED), ...SEND('go on'), ['adv', 500], ['see', 'Attached from this phone'],
@@ -127,7 +194,21 @@ module.exports = [
     ['do', 'the CLI would continue now', (Fam) => { Fam.store.set('ui.host.copyOnResume', null); }], ['tap', '=Retry'], ['adv', 1000], ['see', 'Not sent'],
     ['assert', 'no command ran and the session did not start', (Fam) => { const s = Fam.store.get('sessions').find((x) => x.id === 's17'); return (!s.resumedWith && !s.hasProcess) || JSON.stringify(s.resumedWith); }]]),
 
-  // ---------------------------------------------------------------- what `@` lists (US-031, DEC-199)
+  C('PD-19', A, 'US-051: two quick messages to a stopped session start it once, and the second goes to the process that runs then, in order (TP); when the first is cancelled the second starts it', ['US-051', 'US-027'], ['SC-15'], 'P', [
+    chat(STOPPED), COUNT_LAUNCHES, ...SEND('one'), ['adv', 100], ...SEND('two'), ['adv', 100],
+    LAUNCHED([['one']]), ['adv', 900],
+    ['assert', 'both are sent, in order, with one reply under way', (Fam) => { const l = Fam.store.get('transcripts.s17').filter((e) => e.type === 'user').slice(-2).map((e) => e.text + ':' + e.send).join(); return (l === 'one:sent,two:sent' && Fam.model.stateOf(Fam.store.get('sessions').find((s) => s.id === 's17')) === 'working') || l; }],
+    LAUNCHED([['one']]),
+    ['do', 'a long message to a saved session, a short one after it, and the long one is cancelled', (Fam) => { window.__launched = []; const { turns } = Fam.lib.chat; const id = turns.send('s23', 'x'.repeat(300000), {}); turns.send('s23', 'short', { now: true }); window.__long = window.__launched.length; turns.cancelSend('s23', id); }],
+    ['adv', 900], ['assert', 'the short one was launched after it', () => { const l = window.__launched.filter((x) => x[0] === 's23'); return (window.__long === 1 && l.length === 2 && l[1][1] === 'short') || JSON.stringify([window.__long, l.map((x) => x[1].length)]); }]]),
+  C('PD-20', A, 'US-051: a message written offline starts nothing on the computer and claims nothing about it (TP); once connected the session is continued, once for two messages (TN)', ['US-051', 'US-028'], ['SC-15'], 'P', [
+    chat(STOPPED), COUNT_LAUNCHES,
+    ['do', 'the CLI would make a copy; two messages offline', (Fam) => { Fam.store.set('ui.host.copyOnResume', 's17'); const { turns } = Fam.lib.chat; turns.send('s17', 'first', { offline: true }); turns.send('s17', 'second', { offline: true }); }], ['adv', 1000],
+    ['notsee', 'started an empty copy'], ['notsee', 'Attached from this phone'], ['see', 'Will send when connected'], LAUNCHED([]),
+    ['do', 'connected again, and the CLI continues the session', (Fam) => { Fam.store.set('ui.host.copyOnResume', null); Fam.bus.emit('system:connection:restored', { computerId: Fam.store.get('sessions').find((s) => s.id === 's17').computerId, gapMs: 1000, route: null }); }], ['adv', 100],
+    LAUNCHED([['first']]), ['adv', 900], ['see', 'Attached from this phone'], ['notsee', 'Will send when connected'], LAUNCHED([['first']])]),
+
+  // ---------------------------------------------------------------- what `@` lists (US-031, DEC-197)
   C('PD-11', A, 'US-031: `@` lists the session folder only, each with its icon, its name and its folder (TP); no parent folder, no file beside it, nothing on the deny list or in a build folder (TN); files opened on this phone come first', ['US-031'], ['SC-21', 'SC-15'], 'N', [
     ['assert', 'the list of a session that works in docs/', (Fam) => { const l = Fam.lib.chat.composer.filesOf('s22'); return (l.length === 3 && l.map((e) => e.path).sort().join() === 'architecture.md,budget.xlsx,spec.pdf') || l.map((e) => e.path).join(); }],
     ['assert', 'the list of a session at the top of the project', (Fam) => {
@@ -145,7 +226,13 @@ module.exports = [
     ['do', 'atlas-api is added to the session', (Fam) => { Fam.store.patchById('sessions', 's05', { extraFolders: ['/home/dev/work/atlas-api'] }); }],
     ['assert', 'its files are offered under its own name and written with their full path', (Fam) => { const e = Fam.lib.chat.composer.filesOf('s05').find((x) => x.shown === 'atlas-api/README.md'); return (!!e && e.path === '/home/dev/work/atlas-api/README.md') || JSON.stringify(e); }]]),
 
-  // ---------------------------------------------------------------- diagrams (US-154, DEC-200)
+  // ---------------------------------------------------------------- diagrams (US-154, DEC-191)
+  C('PD-21', A, 'US-031: a link in the session folder is listed, with its own icon, and never entered: nothing that lies behind it is offered (TP); a folder that is no link is entered (TN)', ['US-031'], ['SC-21'], 'P', [
+    ['do', 'the computer also reports what lies behind two links', (Fam) => {
+      const row = (path, type, more) => Object.assign({ path, type, name: path.split('/').pop() }, more);
+      Fam.store.update('files.p-atlas-web', (l) => l.concat([row('shared/keys.txt', 'file'), row('shared/deep/a.ts', 'file'), row('src/up', 'symlink', { symlinkTarget: '..' }), row('src/up/README.md', 'file'), row('sharedish.txt', 'file')]));
+    }],
+    ['assert', 'the links are in the list, what is behind them is not', (Fam) => { const l = Fam.lib.chat.composer.filesOf('s05').map((e) => e.path); const behind = l.filter((p) => /^(shared|src\/up)\//.test(p)); return (l.includes('shared') && l.includes('src/up') && l.includes('sharedish.txt') && l.includes('src/app.ts') && !behind.length) || JSON.stringify([behind, l.length]); }]]),
   C('PD-12', 'files', 'US-154: a diagram of any kind with more than 400 words waits for a tap, whether spaces or punctuation separate them (TP); 400 words of it draw (TN)', ['US-154'], ['SC-15'], 'P', [
     chat(BUSY),
     ['do', 'check each kind at 400 and 401 words', (Fam) => {
@@ -167,7 +254,7 @@ module.exports = [
     }],
     ['assert', 'only the ones past the limit wait', () => (window.__m && !window.__m.length) || JSON.stringify(window.__m), null, { timeout: 28000 }]]),
 
-  // ---------------------------------------------------------------- a question in the terminal (US-041, DEC-201)
+  // ---------------------------------------------------------------- a question in the terminal (US-041.10, P-212)
   C('PD-13', A, 'US-041: every row of a question title in the terminal stands behind the bar, the first one too, so a title that reads like an option cannot pass for one (TP); the options keep their own rows (TN)', ['US-041', 'US-035'], ['SC-16'], 'P', [
     chat(BUSY),
     ['do', 'draw titles that begin like an option', (Fam) => {

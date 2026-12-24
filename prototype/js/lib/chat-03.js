@@ -4,7 +4,8 @@
   // SC-27 (plan), SC-28 (needs terminal) and system-11 (a CLI prompt, kind 'confirm'). Exposes Fam.lib.chat.cards. Call it at render or click time.
   //
   // An answered or closed card leaves the chat: its call stays there as a tool row (shownEntries), its outcome in the Approvals popup (SC-108, sessions-13).
-  // Answering never moves the focus to another card: it goes to the message box, and a held key or a second tap presses nothing (dropHeldKey, dropSecondTap).
+  // Answering never moves the focus to another card: it goes to the message box, and a held key, a second tap, and a press just after
+  // the cards changed press nothing (dropHeldKey, dropStrayPress).
   // Lifecycle: pending -> sending -> answeredHere | failed -> (retry) sending ...
   //            pending -> answeredOnComputer | expired | superseded   (panel, scripts, terminal)
   // Rules held here, once, for every kind: Allow, Submit and Approve need the biometric every time, as does feedback on a plan (US-037.3); a plain
@@ -228,7 +229,19 @@
 
   // ---- the call of a closed card, in the chat ------------------------------------------------------------------------
   const INPUT_FIELD = Object.freeze({ Bash: 'command', Edit: 'path', Write: 'path', Read: 'path', MultiEdit: 'path', NotebookEdit: 'path', WebFetch: 'url', WebSearch: 'query' });
-  const REFUSED = new Set([DECISION.DENY, DECISION.SKIP, DECISION.KEEP_PLANNING]);
+  // What the row says of a call that did not simply run: `outcome` for its words (chat-01), `note` for its right side.
+  const REFUSED_NOTE = Object.freeze({ [DECISION.DENY]: 'Denied', [DECISION.SKIP]: 'Skipped', [DECISION.KEEP_PLANNING]: 'Sent back' });
+  const UNKNOWN_NOTE = Object.freeze({ [STATUS.COMPUTER]: 'No result', [STATUS.EXPIRED]: 'Timed out', [STATUS.SUPERSEDED]: 'Not needed' });
+  const refusal = (decision) => ({ status: 'failed', outcome: 'denied', note: REFUSED_NOTE[decision] });
+  const undecided = (status, output) => ({ status: status === STATUS.EXPIRED ? 'failed' : 'ok', outcome: 'unknown', note: UNKNOWN_NOTE[status], output });
+
+  /** What a dialog answered in the terminal decided: a question has only its label, any other one was `accepted` or not; null when that is not known. */
+  function decisionOf(card, answer) {
+    if (answer.via !== VIA.TERMINAL || card.kind === KIND.QUESTION) return answer.decision;
+    if (typeof card.accepted !== 'boolean') return null;
+    if (card.accepted) return DECISION.ALLOW;
+    return card.kind === KIND.PLAN ? DECISION.KEEP_PLANNING : DECISION.DENY;
+  }
   const CALL_OF = Object.freeze({
     [KIND.PERMISSION]: (card) => ({ tool: card.tool, input: { [INPUT_FIELD[card.tool] || 'input']: card.input, description: card.description } }),
     [KIND.QUESTION]: (card) => ({ tool: 'AskUserQuestion', input: { question: card.question } }),
@@ -237,11 +250,13 @@
 
   function resultOf(card) {
     const status = statusOf(card);
-    if (status === STATUS.COMPUTER) return { status: 'ok', output: outcomeText(card) };
-    if (status !== STATUS.ANSWERED) return { status: 'failed', output: outcomeText(card) };
+    // Answered elsewhere, or not at all: the phone knows no decision, so the row claims none.
+    if (status !== STATUS.ANSWERED) return undecided(status, outcomeText(card));
     const a = answerOf(card);
-    if (REFUSED.has(a.decision)) return { status: 'failed', output: a.reason || answerLine(card).text };
-    return { status: 'ok', output: a.decision === DECISION.ALLOW ? null : a.label || answerLine(card).text };
+    const decision = decisionOf(card, a);
+    if (decision === null) return undecided(STATUS.COMPUTER, a.label || answerLine(card).text);
+    if (REFUSED_NOTE[decision]) return Object.assign(refusal(decision), { output: a.reason || answerLine(card).text });
+    return { status: 'ok', output: decision === DECISION.ALLOW ? null : a.label || answerLine(card).text };
   }
 
   const calls = new WeakMap(); // closed card -> its tool row, so a redraw sees the same object
@@ -306,7 +321,7 @@
     const call = (Fam.store.get(path) || []).find((e) => e.type === 'tool' && e.cardId === card.id && e.status === 'running');
     if (!call) return;
     const refused = HISTORY_DECISION[answer.decision] === 'denied';
-    Fam.store.patchById(path, call.id, refused ? { status: 'failed', output: answer.reason || 'Denied' } : { status: 'ok' });
+    Fam.store.patchById(path, call.id, refused ? Object.assign(refusal(answer.decision), { output: answer.reason || 'Denied' }) : { status: 'ok' });
   }
 
   function settle(cardId) {
@@ -354,12 +369,16 @@
     return request.taken;
   }
 
-  // ---- a held key or a double tap answers nothing -------------------------------------------------------------------
+  // ---- a press answers only what the person saw ---------------------------------------------------------------------
+  const SETTLE_MS = 500;           // how long the cards must have stood still: an answered card shrinks SENDING_MS after its press
   const DOUBLE_TAP_MS = 300;       // the double-tap time and slop of Android's ViewConfiguration
   const DOUBLE_TAP_SLOP_PX = 100;
   const ANSWER_KEY = /^(?:Enter|Escape| |[1-9])$/;
   const TEXT_FIELD = 'textarea, input:not([type="radio"]):not([type="checkbox"])';
-  let lastTap = null; // {at, x, y} of the last tap anywhere in the app, null after typing
+  const ANSWER_CONTROL = '.fam-card__actions, .fam-decision, .fam-card__option';
+  // startedAt: when the finger or the button went down, null once its click was judged. last: {at, x, y} of the last tap anywhere in the app, null
+  // after typing or choosing an option. movedAt: the last change of the cards, or the last press that was dropped.
+  const press = { startedAt: null, last: null, movedAt: -Infinity };
 
   /** A key still held when its card goes answers nothing on the next one; typing in a note repeats as usual. O(1). */
   function dropHeldKey(event) {
@@ -370,22 +389,32 @@
   }
 
   /**
-   * The second tap of a double tap lands where the first one did, on a button or a card that may have moved into its place: it presses nothing. A tap
-   * elsewhere, one after a pause, and one after typing are taps of their own. O(1).
+   * A press on an answer (allow, deny, an option, submit) does nothing when a card arrived, moved or left less than SETTLE_MS before the finger went
+   * down: it was meant for what stood there. Nor does the second tap of a double tap, whatever the first one was on. A dropped press starts the wait
+   * again, so steady tapping never answers a second card. A key acts on the control that has the focus, which moves to no other card, so it is not
+   * judged here (dropHeldKey). O(1).
    */
-  function dropSecondTap(event) {
-    const first = lastTap;
-    if (event.detail > 0) lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
-    if (!first || event.detail === 0 || !event.target.closest('.fam-card__actions')) return;
-    const near = Math.hypot(event.clientX - first.x, event.clientY - first.y) <= DOUBLE_TAP_SLOP_PX;
-    if (event.detail < 2 && !(near && event.timeStamp - first.at < DOUBLE_TAP_MS)) return;
+  function dropStrayPress(event) {
+    const { last } = press;
+    const passedOn = Boolean(last) && event.timeStamp === last.at && event.target.matches('input'); // by its label, to the option: one press
+    if (event.detail === 0 || passedOn) return;
+    const began = press.startedAt === null ? event.timeStamp : press.startedAt;
+    press.startedAt = null;
+    press.last = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+    if (!event.target.closest(ANSWER_CONTROL) || event.target.matches(TEXT_FIELD)) return;
+    const near = Boolean(last) && Math.hypot(event.clientX - last.x, event.clientY - last.y) <= DOUBLE_TAP_SLOP_PX;
+    const second = event.detail > 1 || (near && began - last.at < DOUBLE_TAP_MS);
+    if (!second && began - press.movedAt >= SETTLE_MS) return;
+    press.movedAt = event.timeStamp;
     event.preventDefault();
     event.stopPropagation();
   }
 
-  // One listener for the whole app: the first tap may have been on a menu or a dialog that covered the card.
-  document.addEventListener('click', dropSecondTap, true);
-  document.addEventListener('input', () => { lastTap = null; }, true);
+  // One set of listeners for the whole app: the tap before may have been on a menu or a dialog that covered the card.
+  document.addEventListener('pointerdown', (event) => { press.startedAt = event.timeStamp; }, true);
+  document.addEventListener('click', dropStrayPress, true);
+  document.addEventListener('input', () => { press.last = null; }, true);
+  Fam.onBoot(() => Fam.store.subscribe('cards', () => { press.movedAt = performance.now(); }));
 
   const confirming = new Set();
   // Biometric gate. Fails closed: no helper, a cancel, a failure or a lockout all leave the card pending. A kind with strongBiometric takes the

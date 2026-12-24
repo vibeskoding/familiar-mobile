@@ -170,6 +170,7 @@
     const live = continuing && was.activityLive ? was.activityLive
       : { phase: 'thinking', verbSeed: sessionId + '-v' + (turnSeq += 1), tokens: 0 };
     patchSession(sessionId, { state: 'working', status: 'busy', hasProcess: true, activity, workingSince: continuing ? was.workingSince : Fam.clock.now(), activityLive: live });
+    endLaunch(sessionId);
   }
 
   function advanceLive(sessionId, step) {
@@ -328,6 +329,7 @@
     scope.cancelAll();
     chunking.delete(entryId);
     patchEntry(sessionId, entryId, { send: 'failed', sendProgress: null });
+    if ((launches.get(sessionId) || {}).id === entryId) endLaunch(sessionId);
     return true;
   }
 
@@ -357,11 +359,34 @@
     });
   }
 
-  function resend(sessionId, entryId) {
-    if (!resume(sessionId, (entryOf(sessionId, entryId) || {}).text)) return;
-    patchEntry(sessionId, entryId, { send: 'sending' });
-    deliver(sessionId, entryId);
+  // sessionId -> {id: the message a launch carries, waiting: [the messages sent before its process ran]}: one launch at a time (US-051.5)
+  const launches = new Map();
+
+  /** Hands a message to its session: into the turn that runs (`now`), as a command, or as a prompt that continues a session with no process. */
+  function begin(sessionId, id, now) {
+    const entry = entryOf(sessionId, id);
+    const session = sessionOf(sessionId);
+    if (!entry || !session) return; // removed while the message waited for the connection
+    const launch = launches.get(sessionId);
+    const running = Fam.model.hasProcess(session);
+    if (launch && !running) { launch.waiting.push(id); patchEntry(sessionId, id, { send: 'sending' }); return; }
+    if (!resume(sessionId, entry.text)) { patchEntry(sessionId, id, { send: 'failed' }); return; }
+    patchEntry(sessionId, id, { send: 'sending' });
+    if (!running) launches.set(sessionId, { id, waiting: [] });
+    if (now && isBusy(sessionId)) deliverNow(sessionId, id);
+    else if (COMPACT_COMMAND.test(String(entry.text).trim())) deliverCommand(sessionId, id);
+    else deliver(sessionId, id);
   }
+
+  /** The launch is over: what waited goes to the process it started, or launches it when the first message was cancelled. */
+  function endLaunch(sessionId) {
+    const launch = launches.get(sessionId);
+    if (!launch) return;
+    launches.delete(sessionId);
+    launch.waiting.forEach((waiting) => begin(sessionId, waiting, true));
+  }
+
+  const resend = (sessionId, entryId) => begin(sessionId, entryId, false);
 
   function whenConnected(computerId, fn) {
     const off = Fam.bus.on('system:connection:restored', (p) => {
@@ -377,14 +402,10 @@
     Fam.lib.system.problemReport.action('composer.send');
     const offline = Boolean(opts && opts.offline);
     const id = append(sessionId, { type: 'user', text, send: offline ? 'queued-offline' : 'sending', fromQueue: Boolean(opts && opts.fromQueue) });
-    if (!resume(sessionId, text)) { patchEntry(sessionId, id, { send: 'failed' }); return id; }
-    if (!offline && opts && opts.now && isBusy(sessionId)) { deliverNow(sessionId, id); return id; }
-    if (!offline && COMPACT_COMMAND.test(text.trim())) { deliverCommand(sessionId, id); return id; }
-    if (!offline) { deliver(sessionId, id); return id; }
-    whenConnected(sessionOf(sessionId).computerId, () => {
-      patchEntry(sessionId, id, { send: 'sending' });
-      deliver(sessionId, id);
-    });
+    const now = Boolean(opts && opts.now);
+    // Without a connection nothing starts on the computer: the session is continued only when the message can go (US-051.6).
+    if (offline) whenConnected(sessionOf(sessionId).computerId, () => begin(sessionId, id, now));
+    else begin(sessionId, id, now);
     return id;
   }
 
@@ -650,7 +671,7 @@
   const pumpAll = () => Object.keys(Fam.store.get('ui.queue') || {}).forEach(pump);
 
   Fam.onBoot(() => ['sessions', 'computers', 'ui.forceState', 'ui.queue'].forEach((path) => Fam.store.subscribe(path, pumpAll)));
-  Fam.bus.on('app:reset', () => { active.clear(); counters.clear(); free.clear(); flushTimers.clear(); streams.clear(); });
+  Fam.bus.on('app:reset', () => { active.clear(); counters.clear(); free.clear(); flushTimers.clear(); streams.clear(); launches.clear(); });
 
   Fam.lib.chat.turns = { start, keepHeld, requestCompact, isCompactQueued, compactLaterText, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, resumeArgs, screenTokens, SCREEN_READ_MS, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

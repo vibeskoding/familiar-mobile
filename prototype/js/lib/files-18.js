@@ -8,7 +8,7 @@
  * No diagram is refused for its size (DEC-191): Mermaid's own limits of 50,000 characters and 500 edges are lifted, and a tap draws anything.
  * The tap first is a technical safeguard: Mermaid parses and lays out in one task that cannot be interrupted, and no reading of the text predicts
  * how long it takes. So the rule names what is drawn, not what is not: a small, plain diagram of a kind measured here. It is the rule of
- * familiar-vscode, plus ours for sizes and dashes in styles, line breaks in labels, and unknown kinds.
+ * familiar-vscode, plus ours for sizes and dashes in styles, and unknown kinds.
  * Measured 2026-12-24 on the reference desktop, check and render:
  *   ask    20 nodes and 30 links under `layout: swimlane` 6.0 s; a mind map of 8 long labels at a font size of 300 px 14.7 s; 20 gantt tasks that end in
  *          9999-31-12 (YYYY-DD-MM) over 25 s; 19 labels of 195 `<br>` 4.3 s; 930 states on 10 lines 3.1 s
@@ -31,10 +31,10 @@
   const MAX_STATEMENTS = 50;       // lines, and `;` statements on one line
   const MAX_LINKS = 80;
   const MAX_AMPERSANDS = 8;        // `a & b --> c & d` makes a link for every pair
-  const MAX_LABEL_BREAKS = 50;     // each line of a label is measured on its own
+  const MAX_LABEL_BREAKS = 10;     // each line of a label is measured on its own; a few make a two-line label
   const MAX_WORDS = 400;           // every kind: hundreds of names on a few lines take seconds to lay out
   const LINK = /--+>?|==+>?|-\.+->?|->+|\.\.+|~~~/g;
-  const LABEL_BREAK = /<\s*br|\\n/gi;
+  const LABEL_BREAK = /<\s*br|<\/?[a-z]|\\n/gi; // any tag, not an arrow, or a literal \n
   const STATEMENT_ON_LINE = /;(?=[^\r\n]*\S)/g;
   // What a plain diagram does not hold: directives; front matter; `@{...}` data (any `@`, since Mermaid rewrites lines and can join it to its `{`);
   // control and line separator characters; a formula; dashes of a style that are not whole numbers.
@@ -47,11 +47,16 @@
   // The properties of a style that change no size. Any other one (font-size, letter-spacing, a name not known here) makes the source not plain.
   const STYLE = /\b(?:style|classDef|linkStyle)\s+(.*)/gi;
   const STYLE_PROPERTY = /[^\s,;:]+(?=\s*:)/g;
+  // A character written as a reference (`&dollar;`, `&#36;`, with or without its semicolon, and Mermaid's own `#36;`) can spell any of the above, so
+  // each one asks. A colour that ends a style statement (`fill:#fff;`) reads like one and is none.
+  const REFERENCE = /&[#a-z]|#\w+;/i;
+  const STYLE_COLOUR = /^(\s*(?:style|classDef|linkStyle)\s.*?:\s*)#[0-9a-f]{3,8};\s*$/gim;
   const PLAIN_PROPERTIES = new Set(['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-opacity', 'opacity', 'color', 'font-weight', 'font-style']);
   // The kinds Mermaid detects that were measured at the limits above. A gantt, a packet and a block diagram are not among them: a date or a number of
   // a few characters sets their work. A flow chart laid out by another engine (flowchart-elk) is not either.
   const MEASURED_KINDS = new Set(['flowchart', 'flowchart-v2', 'sequence', 'class', 'classDiagram', 'state', 'stateDiagram', 'er', 'mindmap', 'timeline', 'journey', 'gitGraph', 'pie', 'quadrantChart', 'xychart', 'sankey']);
   const NOT_PLAIN_REASON = 'This diagram has settings, data or text sizes of its own.';
+  const REFERENCE_REASON = 'This diagram has characters written as references.';
   const UNKNOWN_SIZE = 'This kind of diagram does not say how large it is.';
   const SLOW_BEFORE = 'This diagram took long to draw before.';
   // Settings a diagram's own `%%{init}%%` line cannot change: Mermaid's defaults, plus the ones that would draw HTML or load CSS.
@@ -89,6 +94,7 @@
 
   const countOf = (text, mark) => (text.match(mark) || []).length;
   const over = (count, limit, noun) => (count > limit ? 'Large diagram (' + Fam.format.count(count, noun) + ').' : '');
+  const tooManyBreaks = (count) => (count > MAX_LABEL_BREAKS ? 'Large diagram (' + count + ' line breaks and tags in labels).' : '');
 
   /** Words as Mermaid separates them (spaces) or as punctuation does, whichever is more: `a,b,c` is three names. O(length). */
   const wordCount = (source) => Math.max(countOf(source, /\S+/g), countOf(source, /[\p{L}\p{N}_]+/gu));
@@ -100,11 +106,12 @@
   function tapReason(source) {
     if (source.length > MAX_CHARS) return over(source.length, MAX_CHARS, 'character');
     if (NOT_PLAIN.some((pattern) => pattern.test(source)) || !paintsOnly(source)) return NOT_PLAIN_REASON;
+    if (REFERENCE.test(source.replace(STYLE_COLOUR, '$1'))) return REFERENCE_REASON;
     const lines = source.split(/\r\n?|\n/);
     const longest = Math.max(...lines.map((line) => line.length));
     return over(lines.length + countOf(source, STATEMENT_ON_LINE), MAX_STATEMENTS, 'line')
       || (longest > MAX_LINE_CHARS ? 'Large diagram (a line of ' + Fam.format.count(longest, 'character') + ').' : '')
-      || over(countOf(source, LINK), MAX_LINKS, 'link') || over(countOf(source, /&/g), MAX_AMPERSANDS, '"&" sign') || over(countOf(source, LABEL_BREAK), MAX_LABEL_BREAKS, 'line break')
+      || over(countOf(source, LINK), MAX_LINKS, 'link') || over(countOf(source, /&/g), MAX_AMPERSANDS, '"&" sign') || tooManyBreaks(countOf(source, LABEL_BREAK))
       || over(wordCount(source), MAX_WORDS, 'word');
   }
 

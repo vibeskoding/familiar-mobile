@@ -170,13 +170,17 @@
 
   /**
    * What the computer lists below `root`: [{node, rel}]. The seed holds `files[projectId]` as a flat array per project; a worktree has the files of its
-   * project. O(projects + files).
+   * project. A link is listed and not entered (familiar-vscode readFolder), so none leads in a circle or out of the folder.
+   * O(projects + files * depth).
    */
   function filesBelow(root, session) {
     const files = Fam.store.get('files') || {};
+    const throughLink = (path, links) => links.size > 0 && path.split('/').some((part, i, parts) => i > 0 && links.has(parts.slice(0, i).join('/')));
     return (Fam.store.get('projects') || []).filter((p) => p.computerId === session.computerId).flatMap((p) => {
       const base = session.worktree && root === session.cwd && p.id === session.projectId ? root : p.path;
-      return (files[p.id] || []).map((node) => ({ node, rel: below(node.path.startsWith('/') ? node.path : base + '/' + node.path, root) }));
+      const listed = (files[p.id] || []).map((node) => ({ node, path: node.path.startsWith('/') ? node.path : base + '/' + node.path }));
+      const links = new Set(listed.filter((e) => e.node.type === 'symlink').map((e) => e.path));
+      return listed.filter((e) => !throughLink(e.path, links)).map((e) => ({ node: e.node, rel: below(e.path, root) }));
     }).filter((e) => e.rel !== null && isMentionable(e.node, e.rel));
   }
 
@@ -231,10 +235,10 @@
   const effortOf = (sessionId) => (effortAskOf(sessionId) || {}).level || metaOf(sessionId).effort || (sessionOf(sessionId) || {}).effort || DEFAULT_EFFORT;
   const effortText = (sessionId) => effortOf(sessionId) + (effortAskOf(sessionId) ? EFFORT_PENDING[effortAskOf(sessionId).state] : '');
 
-  /** A command can be typed: the computer is connected and no card holds the session. */
+  /** A command can be typed: a process runs the session, its computer is connected and no card holds it. */
   function canType(sessionId) {
     const session = sessionOf(sessionId);
-    return Boolean(session) && Fam.lib.system.connectionInfo(session.computerId).writable && Fam.model.stateOf(session) !== 'waiting';
+    return Boolean(session) && Fam.model.hasProcess(session) && Fam.lib.system.connectionInfo(session.computerId).writable && Fam.model.stateOf(session) !== 'waiting';
   }
 
   function typeEffort(sessionId, ask) {
@@ -1274,7 +1278,21 @@
 
     const isCommandShortcut = (event) => hardwareKeyboard() && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k';
 
+    // A key pressed elsewhere (on a card) and still held when the focus came here types nothing until it is released; Tab only passes through. An
+    // Enter pressed right after a card was answered was meant for the card too: it neither sends nor queues a draft (US-035.10).
+    const CARRIED_ENTER_MS = 500;
+    const pressedHere = new Set();
+    let handedOverAt = -Infinity;
+    const keyOf = (event) => event.code || event.key;
+
+    function isCarriedOver(event) {
+      if (event.repeat) return event.key !== 'Tab' && !pressedHere.has(keyOf(event));
+      pressedHere.add(keyOf(event));
+      return event.key === 'Enter' && event.timeStamp - handedOverAt < CARRIED_ENTER_MS;
+    }
+
     function onKeydown(event) {
+      if (isCarriedOver(event)) { event.preventDefault(); event.stopPropagation(); return; }
       if (recall.onKey(event)) return;
       if (state.shell && event.key === 'Backspace' && !field.value && !event.isComposing) {
         event.preventDefault();
@@ -1285,7 +1303,7 @@
         leaveShell();
       } else if (enterAction(event, enterSends(), hardwareKeyboard()) === 'send') {
         event.preventDefault();
-        // A held Enter sends once: the box may get the focus with the key already down (a card was just answered).
+        // A held Enter sends once.
         if (!event.repeat) submit();
       } else if (isCommandShortcut(event)) {
         event.preventDefault();
@@ -1335,6 +1353,7 @@
       scope.listen(view.box, 'drop', onDrop);
       scope.listen(field, 'input', onInput);
       scope.listen(field, 'keydown', onKeydown);
+      scope.listen(field, 'keyup', (event) => { pressedHere.delete(keyOf(event)); });
       scope.listen(field, 'compositionend', () => { recall.reset(); editor.stripControlCharacters(); commitField(); });
       scope.listen(view.send, 'click', submit);
       scope.listen(view.queueBtn, 'click', holdMessage);
@@ -1355,7 +1374,7 @@
       Fam.lib.sessions.approvals.paths(sessionId).forEach((path) => scope.subscribe(path, renderLog));
       scope.on('chat:composer:focus', (request) => { if (request.sessionId === sessionId && !view.box.hidden && ctx.isVisible()) { focusQuietly(); request.taken = true; } });
       scope.listen(field, 'pointerdown', wakeKeyboard);
-      scope.listen(field, 'blur', wakeKeyboard);
+      scope.listen(field, 'blur', () => { pressedHere.clear(); wakeKeyboard(); });
       scope.subscribe('context.' + sessionId, renderRing);
       scope.onDispose(Fam.layout.subscribe(() => { renderModeButton(); renderRing(); renderAgents(); renderDigest(); }));
       scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { recall.reset(); field.value = value || ''; state.lastValue = field.value; syncControls(); } });
@@ -1429,6 +1448,7 @@
     function focusQuietly() {
       if (!Fam.shell.keyboardActive()) field.inputMode = 'none';
       field.focus({ preventScroll: true });
+      handedOverAt = performance.now();
     }
     const wakeKeyboard = () => { field.inputMode = ''; };
 

@@ -78,6 +78,16 @@ function writeStoriesSnapshot() {
   console.log('stories.json:', Object.keys(stories).length, 'stories');
 }
 
+// Every decision a check file cites (DEC-n) exists in the plan. O(length of the files).
+function missingDecisions() {
+  const log = path.join(path.dirname(PLAN_STORIES), '07-decisions.md');
+  if (!fs.existsSync(log)) return [];
+  const known = new Set(Array.from(fs.readFileSync(log, 'utf8').matchAll(/^\| (DEC-\d+) \|/gm), (m) => m[1]));
+  const dir = path.join(__dirname, 'acceptance', 'checks');
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.js'))
+    .flatMap((f) => (fs.readFileSync(path.join(dir, f), 'utf8').match(/DEC-\d+/g) || []).filter((id) => !known.has(id)).map((id) => f + ' ' + id));
+}
+
 function loadPlaywright() {
   const cands = [path.resolve(ROOT, '..', 'vibeskoding', 'node_modules', 'playwright'), path.resolve(ROOT, '..', 'node_modules', 'playwright'), path.resolve(ROOT, 'node_modules', 'playwright'), 'playwright', 'playwright-core'];
   for (const c of cands) { try { return require(c); } catch (e) { /* next */ } }
@@ -174,6 +184,40 @@ async function evalFn(page, fn, args) {
   return page.evaluate(([src, a]) => { const f = eval('(' + src + ')'); const out = f(window.Fam, a, window.__acc); return out && typeof out.then === 'function' ? 'async-not-awaited' : out; }, [fn.toString(), args]);
 }
 
+const ANSWER_CONTROL = '.fam-card__actions, .fam-decision, .fam-card__option';
+const READ_CARD_MS = 510; // a press answers only when the cards have stood still for 500 ms of real time (US-035.10)
+
+// A person reads a card before answering it; what a quicker press does is tested with real input at exact times (the `input` steps).
+async function readCard(loc) {
+  if (await loc.evaluate((el, answers) => Boolean(el.closest(answers)), ANSWER_CONTROL)) await sleep(READ_CARD_MS);
+}
+
+// The real input of an `input` step: the mouse and the keyboard of the page, and touch as the browser itself reports it. {page, sleep, centre, press}
+function handOf(page) {
+  // The middle of the control named `name` on the request `cardId`.
+  const centre = async (cardId, name) => {
+    const loc = page.locator('[data-card-id="' + cardId + '"]').locator('button, label', { hasText: name }).first();
+    await loc.scrollIntoViewIfNeeded();
+    await settle(page);
+    const box = await loc.boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  // Presses one place at each of `times` (ms after the first press).
+  const press = async (device, { x, y }, times) => {
+    const cdp = device === 'touch' ? await page.context().newCDPSession(page) : null;
+    if (cdp) await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const once = async () => {
+      if (!cdp) { await page.mouse.click(x, y); return; }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const started = Date.now();
+    for (const at of times) { await sleep(Math.max(0, started + at - Date.now())); await once(); }
+    if (cdp) { await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }); await cdp.detach(); }
+  };
+  return { page, sleep, centre, press };
+}
+
 async function actOn(page, spec, opts, click) {
   const timeout = opts.timeout || STEP_TIMEOUT_MS;
   let desc = null;
@@ -183,6 +227,7 @@ async function actOn(page, spec, opts, click) {
     throw new Error('target not found: "' + spec + '". Visible: ' + vis);
   }
   const loc = page.locator('[data-acc-target="1"]').first();
+  await readCard(loc);
   await click(loc, desc);
   await settle(page);
 }
@@ -278,6 +323,7 @@ async function runStep(page, raw, state) {
       if (r !== true) throw new Error('assertion failed: ' + a + (typeof state.last === 'string' ? ' (' + state.last + ')' : ''));
       return;
     }
+    case 'input': await b(handOf(page)); await settle(page); return;
     case 'do': await evalFn(page, b, step[3]); await settle(page); return;
     default: throw new Error('unknown step op ' + op);
   }
@@ -344,6 +390,8 @@ async function main() {
   const checks = loadChecks();
   const ids = new Set();
   checks.forEach((c) => { if (ids.has(c.id)) throw new Error('duplicate check id ' + c.id); ids.add(c.id); });
+  const missing = missingDecisions();
+  if (missing.length) throw new Error('decisions cited by a check and not in docs/plan/07-decisions.md: ' + Array.from(new Set(missing)).join(', '));
   if (process.argv.includes('--emit-md')) { console.log('ACCEPTANCE.md lines:', emitMd(checks)); return; }
   if (process.argv.includes('--stories')) { writeStoriesSnapshot(); return; }
   if (process.argv.includes('--final')) { finalMerge(checks); return; }
