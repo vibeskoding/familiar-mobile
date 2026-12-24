@@ -1,4 +1,4 @@
-package com.vibeskoding.familiar.app.data.composer
+package com.vibeskoding.familiar.host.composer
 
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.session.SessionRef
@@ -14,21 +14,21 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /** What this feature needs from the others. A port is read on use, because the features are built lazily. */
-internal class ComposerPorts(
-    val clock: WallClock,
-    val settings: SettingsStore,
+public class ComposerPorts(
+    public val clock: WallClock,
+    public val settings: SettingsStore,
     private val connections: () -> HostConnections,
-    val terminal: () -> SessionTerminal,
-    val activity: () -> SessionActivityFeed,
-    val sessions: () -> SessionDirectory,
+    public val terminal: () -> SessionTerminal,
+    public val activity: () -> SessionActivityFeed,
+    public val sessions: () -> SessionDirectory,
 ) {
-    val autoCompact: Flow<Boolean> = settings.observe(Settings.autoCompact)
+    public val autoCompact: Flow<Boolean> = settings.observe(Settings.autoCompact)
 
     /** Whether the computer can be used now; emits now and after every change. */
-    fun connected(computerId: Long): Flow<Boolean> =
+    public fun connected(computerId: Long): Flow<Boolean> =
         connections().states().map { it[computerId] is ConnectionState.Online }.distinctUntilChanged()
 
     /** Whether [session] is known to have no process, so that one must be started before a message can be typed. */
-    fun asleep(session: SessionRef): Flow<Boolean> =
+    public fun asleep(session: SessionRef): Flow<Boolean> =
         sessions().session(session).map { it?.row?.hasProcess == false }.distinctUntilChanged()
 }

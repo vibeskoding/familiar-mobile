@@ -36,7 +36,6 @@ import com.vibeskoding.familiar.host.fake.FakeLink
 import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TypeError
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
-import kotlin.test.assertEquals
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +46,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
 
 /** The box and the messages on their way, joined to the real outbox; only the computer is played by the test. */
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)

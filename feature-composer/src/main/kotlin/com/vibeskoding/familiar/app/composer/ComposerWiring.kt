@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.vibeskoding.familiar.app.data.composer.Drafts
 import com.vibeskoding.familiar.app.data.composer.OutboxDesk
-import com.vibeskoding.familiar.app.data.composer.ComposerPorts
 import com.vibeskoding.familiar.app.data.composer.OutboxStore
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.SessionSlot
@@ -13,6 +12,7 @@ import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.app.ui.composer.ComposerDock
 import com.vibeskoding.familiar.app.ui.composer.OutgoingList
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.MentionSource
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import kotlinx.coroutines.CoroutineDispatcher

@@ -1,8 +1,8 @@
 package com.vibeskoding.familiar.app.data.composer
 
 import com.vibeskoding.familiar.app.composer.TestServices
-import com.vibeskoding.familiar.app.composer.entryOf
 import com.vibeskoding.familiar.app.composer.composerPorts
+import com.vibeskoding.familiar.app.composer.entryOf
 import com.vibeskoding.familiar.app.composer.testSession
 import com.vibeskoding.familiar.core.compose.NotSentReason
 import com.vibeskoding.familiar.core.compose.OutboxEvent
@@ -20,8 +20,6 @@ import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TypeError
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,6 +36,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OutboxDeskTest {

@@ -1,9 +1,9 @@
 package com.vibeskoding.familiar.app.presentation.composer
 
-import com.vibeskoding.familiar.app.data.composer.ComposerPorts
 import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
 import com.vibeskoding.familiar.host.terminal.TypeError
@@ -40,7 +40,10 @@ internal class ModePresenter(
     val state: Flow<ModeState> = flow {
         // A session that is started again starts in its own mode.
         val asleep = ports.asleep(session).onEach { if (it) shown.update { old -> old.copy(known = null) } }
-        emitAll(combine(shown, asleep) { state, _ -> state }.distinctUntilChanged())
+        emitAll(
+            combine(shown, asleep) { state, sleeps -> if (sleeps) state.copy(known = null) else state }
+                .distinctUntilChanged(),
+        )
     }
 
     /** Whether the switch is proven for the program of this computer; else no control is shown (US-102.3). */

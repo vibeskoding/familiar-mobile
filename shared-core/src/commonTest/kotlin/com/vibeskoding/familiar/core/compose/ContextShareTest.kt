@@ -31,8 +31,12 @@ class ContextShareTest {
     fun warnsAtTheTwoLimits() {
         val levels = listOf(0, 79, 80, 94, 95, 100).map { ContextShare(it).level }
         val expected = listOf(
-            ContextLevel.Normal, ContextLevel.Normal, ContextLevel.Filling, ContextLevel.Filling,
-            ContextLevel.AlmostFull, ContextLevel.AlmostFull,
+            ContextLevel.Normal,
+            ContextLevel.Normal,
+            ContextLevel.Filling,
+            ContextLevel.Filling,
+            ContextLevel.AlmostFull,
+            ContextLevel.AlmostFull,
         )
         assertEquals(expected, levels)
     }

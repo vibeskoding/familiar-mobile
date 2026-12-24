@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.compose.readsAsShellCommand
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import com.vibeskoding.familiar.host.composer.PromptOutbox

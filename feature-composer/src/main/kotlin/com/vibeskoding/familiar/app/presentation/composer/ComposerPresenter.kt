@@ -2,7 +2,6 @@ package com.vibeskoding.familiar.app.presentation.composer
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import com.vibeskoding.familiar.app.data.composer.ComposerPorts
 import com.vibeskoding.familiar.core.compose.OutboxEvent
 import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.compose.isDetachCommand
@@ -12,6 +11,7 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.ContextUse
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.PromptOutbox
 import kotlinx.coroutines.CoroutineScope

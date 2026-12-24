@@ -34,5 +34,5 @@ internal sealed interface ModeStep {
     data class Failed(val trouble: ModeTrouble) : ModeStep
 }
 
-/** The mode of a session as it was last read, or null in [known] when it may be another one now, and the open [step]. */
+/** The mode of a session: [known] as it was last read, or null when it may be another now, and the open [step]. */
 internal data class ModeState(val known: SessionMode? = null, val step: ModeStep = ModeStep.Closed)

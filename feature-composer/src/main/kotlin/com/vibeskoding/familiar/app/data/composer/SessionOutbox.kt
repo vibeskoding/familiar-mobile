@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.compose.Typing
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.SendProblem
 import com.vibeskoding.familiar.host.session.WakeError

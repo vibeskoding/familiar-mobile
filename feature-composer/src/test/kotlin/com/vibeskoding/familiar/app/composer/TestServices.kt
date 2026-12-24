@@ -1,7 +1,6 @@
 package com.vibeskoding.familiar.app.composer
 
 import android.content.Context
-import com.vibeskoding.familiar.app.data.composer.ComposerPorts
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.core.connection.ConnectionState
@@ -16,6 +15,7 @@ import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
+import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
@@ -74,7 +74,11 @@ internal class TestFeed : SessionActivityFeed {
 internal class TestTerminal(private val fake: FakeSessionTerminal = FakeSessionTerminal()) : SessionTerminal by fake {
     val typed = mutableListOf<String>()
     val performed get() = fake.performed
-    var mode by fake::mode
+    var mode: SessionMode
+        get() = fake.mode
+        set(value) {
+            fake.mode = value
+        }
     var answer by fake::answer
     val interrupted get() = fake.interrupted
     val actions get() = fake.actions
