@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,8 +22,10 @@ import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.render.LocalDocumentCards
 import com.vibeskoding.familiar.ui.system.render.MarkdownBlockView
 import com.vibeskoding.familiar.ui.system.render.PlainText
+import com.vibeskoding.familiar.ui.system.render.ReplyCopies
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -52,7 +55,12 @@ internal fun MessageView(row: ChatRow.Message) {
 /** What the agent wrote stands without a box. */
 @Composable
 internal fun ReplyView(row: ChatRow.Reply, onLink: (String) -> Unit) {
-    SelectionContainer { MarkdownBlockView(row.block, onLink, Modifier.fillMaxWidth()) }
+    Column(Modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalDocumentCards provides true) {
+            SelectionContainer { MarkdownBlockView(row.block, onLink, Modifier.fillMaxWidth()) }
+        }
+        row.source?.let { ReplyCopies(it) }
+    }
 }
 
 @Composable

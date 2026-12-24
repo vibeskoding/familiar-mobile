@@ -53,7 +53,7 @@ class ChatRowsTest {
             listOf(
                 ChatRow.Message("0", HOSTILE),
                 ChatRow.Attached("0/attached", 1, listOf("a\\u200B")),
-                ChatRow.Reply("9", MarkdownBlock.Paragraph(RichLine("hi"))),
+                ChatRow.Reply("9", MarkdownBlock.Paragraph(RichLine("hi")), source = "hi"),
             ),
             ChatRowBuilder(NativeMarkdown).rows(entries, CallFacts(), emptyMap()),
         )
@@ -240,4 +240,18 @@ class ChatRowsTest {
         assertEquals(false, detail(DetailHeading.None).continues(step))
         assertEquals(false, step.continues(null))
     }
+
+    @Test
+    fun aDocumentIsOneRowAndOnlyTheLastRowOfAReplyCopiesIt() {
+        val letter = "Dear Ana,\n\nThank you for the notes you sent to me yesterday."
+        val source = "first\n\n```letter\n$letter\n```"
+
+        val rows = NativeMarkdown.replyRows("9", source)
+
+        assertEquals(listOf(null, source), rows.map { it.source })
+        assertEquals(MarkdownBlock.Code("letter", letter), rows.last().block.let { it as MarkdownBlock.Code }.let {
+            MarkdownBlock.Code(it.language, it.text.removeSuffix("\n"))
+        })
+    }
+
 }

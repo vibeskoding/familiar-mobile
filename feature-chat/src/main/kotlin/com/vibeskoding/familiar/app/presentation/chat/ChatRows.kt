@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.presentation.chat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.render.codeParts
+import com.vibeskoding.familiar.core.render.documentCard
 import com.vibeskoding.familiar.core.render.richPieces
 import com.vibeskoding.familiar.core.render.terminalText
 import com.vibeskoding.familiar.core.render.textPieces
@@ -194,14 +195,18 @@ private class LineRows(
 }
 
 /** The rows of the reply [text]. Every block is one, so a long reply is laid out only where it is on the screen. */
-internal fun MarkdownParser.replyRows(key: String, text: String): List<ChatRow.Reply> =
-    parse(text).ifEmpty { listOf(MarkdownBlock.Source(text)) }.flatMap(::rowsOf)
-        .mapIndexed { index, block -> ChatRow.Reply(partKey(key, index), block) }
+internal fun MarkdownParser.replyRows(key: String, text: String): List<ChatRow.Reply> {
+    val blocks = parse(text).ifEmpty { listOf(MarkdownBlock.Source(text)) }.flatMap(::rowsOf)
+    return blocks.mapIndexed { index, block ->
+        ChatRow.Reply(partKey(key, index), block, text.takeIf { index == blocks.lastIndex })
+    }
+}
 
 private fun rowsOf(block: MarkdownBlock): List<MarkdownBlock> = when (block) {
     is MarkdownBlock.Paragraph -> richPieces(block.line).map(MarkdownBlock::Paragraph)
 
-    is MarkdownBlock.Code -> codeParts(block)
+    // A card is one row; code is one for each part of it, so a long box is laid out only where it is seen.
+    is MarkdownBlock.Code -> if (documentCard(block) == null) codeParts(block) else listOf(block)
 
     is MarkdownBlock.CodePart, is MarkdownBlock.Heading, is MarkdownBlock.Items, is MarkdownBlock.Quote,
     is MarkdownBlock.Rule, is MarkdownBlock.Source, is MarkdownBlock.Table,

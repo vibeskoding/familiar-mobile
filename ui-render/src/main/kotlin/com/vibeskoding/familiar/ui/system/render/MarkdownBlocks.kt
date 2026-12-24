@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -27,6 +28,7 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.design.TypeTokens
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownItem
+import com.vibeskoding.familiar.core.render.documentCard
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -56,7 +58,7 @@ fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, modifier: 
         is MarkdownBlock.Heading ->
             RichLineText(block.line, onLink, modifier.semantics { heading() }, headingStyle(block.level))
 
-        is MarkdownBlock.Code -> CodeBlockView(block, modifier)
+        is MarkdownBlock.Code -> CodeOrCard(block, onLink, modifier)
 
         is MarkdownBlock.CodePart -> CodePartView(block, modifier)
 
@@ -77,6 +79,12 @@ fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, modifier: 
 
         is MarkdownBlock.Source -> BasicText(visible(block.text), modifier, style = codeStyle())
     }
+}
+
+@Composable
+private fun CodeOrCard(code: MarkdownBlock.Code, onLink: (String) -> Unit, modifier: Modifier) {
+    val kind = if (LocalDocumentCards.current) remember(code) { documentCard(code) } else null
+    if (kind == null) CodeBlockView(code, modifier) else DocumentCard(code, kind, onLink, modifier)
 }
 
 @Composable

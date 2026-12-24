@@ -4,7 +4,17 @@
     <string name="render_copied">Tersalin</string>
     <string name="render_copy_table">Salin tabel</string>
     <string name="render_copy_markdown">Salin sebagai Markdown</string>
-    <string name="render_copy_tsv">Salin sebagai TSV</string>
+    <string name="render_copy_plain">Salin sebagai teks biasa</string>
+    <string name="render_copy_csv">Salin sebagai CSV</string>
+    <string name="render_copy_failed">Gagal menyalin</string>
+    <string name="render_copy_reply">Salin balasan</string>
+    <string name="render_copy_document">Salin teks</string>
+    <string name="render_show_source">Tampilkan sumber</string>
+    <string name="render_show_preview">Tampilkan pratinjau</string>
+    <string name="render_document_email">Email</string>
+    <string name="render_document_letter">Surat</string>
+    <string name="render_document_markdown">Markdown</string>
+    <string name="render_document_text">Teks</string>
     <plurals name="render_columns">
         <item quantity="other">%1$d kolom</item>
     </plurals>
