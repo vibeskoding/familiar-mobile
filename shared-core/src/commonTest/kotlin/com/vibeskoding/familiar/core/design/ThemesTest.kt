@@ -98,6 +98,19 @@ class ThemesTest {
     }
 
     @Test
+    fun aTerminalHasSixteenColoursAndReadableText() {
+        for ((theme, palette) in themesUnderTest) {
+            val terminal = palette.terminal
+            assertEquals(ANSI_COLOURS, terminal.ansi.size)
+            assertContrast(theme, "terminal text", terminal.foreground, terminal.background, TEXT_MINIMUM)
+            assertContrast(theme, "terminal cursor", terminal.cursor, terminal.background, NON_TEXT_MINIMUM)
+        }
+        assertEquals("#cd3131", Themes.light.terminal.ansi[1].toHex())
+        assertEquals("#a5a5a5", Themes.light.terminal.ansi.last().toHex())
+        assertEquals("#0dbc79", Themes.dark.terminal.ansi[2].toHex())
+    }
+
+    @Test
     fun noThemeColourIsTheForbiddenTerracotta() {
         val forbidden = Argb.rgb(FORBIDDEN_TERRACOTTA)
         for ((theme, palette) in themesUnderTest) {
@@ -150,6 +163,7 @@ class ThemesTest {
 
     private companion object {
         const val TEXT_MINIMUM = 4.5
+        const val ANSI_COLOURS = 16
         const val NON_TEXT_MINIMUM = 3.0
         const val FORBIDDEN_TERRACOTTA = 0xD97757L
         const val PRINTED = 5
