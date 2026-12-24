@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.data.computer
 
+import com.vibeskoding.familiar.app.data.store.LocalStore
 import com.vibeskoding.familiar.app.data.store.support.TestStore
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.NewComputer
@@ -31,8 +32,9 @@ class SqlComputerRepositoryTest {
     @AfterTest
     fun close() = store.close()
 
-    private fun TestScope.repository() =
-        SqlComputerRepository({ Outcome.Success(store.database) }, StandardTestDispatcher(testScheduler)) { 5L }
+    private fun TestScope.repository() = SqlComputerRepository(
+        LocalStore(StandardTestDispatcher(testScheduler)) { Outcome.Success(store.database) },
+    ) { 5L }
 
     private fun computer(label: String) = NewComputer(label, SshAddress("studio", 2222, "user"))
 
@@ -116,7 +118,8 @@ class SqlComputerRepositoryTest {
     @Test
     fun aStoreThatDoesNotOpenIsAnError() = runTest {
         val cause = RepositoryError.Unavailable("newer")
-        val repository = SqlComputerRepository({ Outcome.Failure(cause) }, StandardTestDispatcher(testScheduler)) { 0L }
+        val unopened = LocalStore(StandardTestDispatcher(testScheduler)) { Outcome.Failure(cause) }
+        val repository = SqlComputerRepository(unopened) { 0L }
         assertEquals(cause, repository.computers().first().errorOrNull())
         assertEquals(AddComputerError.Storage(cause), repository.add(computer("a")).errorOrNull())
     }
