@@ -88,6 +88,12 @@ public object PaneTokens {
     public val supportMinFiles: Dp = Dp.of(320)
     public val chatMinBesidePane: Dp = Dp.of(400)
 
+    /** Nothing that is touched stands closer to a fold on a table (LS-11). */
+    public val dockGap: Dp = Dp.of(24)
+
+    /** The least height for controls below a fold: a message box with its footer. */
+    public val dockMin: Dp = Dp.of(96)
+
     /** The modal drawer takes this share of the window width, up to [drawerMax]. */
     public const val DRAWER_SHARE: Float = 0.85f
 }
@@ -145,6 +151,13 @@ public object MotionTokens {
         ReducedMotion.On -> Millis.ZERO
         ReducedMotion.Off -> token
     }
+}
+
+/** How strongly the text colour covers an element under a pointer or a finger, and the wait before its name shows. */
+public object PointerTokens {
+    public const val HOVER_SHARE: Float = 0.06f
+    public const val PRESS_SHARE: Float = 0.12f
+    public val tooltipDelay: Millis = Millis(500L)
 }
 
 /** The user's reduced-motion setting, as a type rather than a boolean flag. */

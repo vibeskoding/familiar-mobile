@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app.feature
 
+import com.vibeskoding.familiar.core.report.ProblemCode
 import com.vibeskoding.familiar.core.session.SessionRef
 
 /** Every place the app can show. One feature owns each; the shell decides in which pane it is drawn. */
@@ -17,6 +18,9 @@ sealed interface Destination {
 
     data object NewSession : Destination
 
+    /** One project: the real path of its [folder] on the computer, its sessions and its files (US-044.4). */
+    data class Project(val computerId: Long, val folder: String) : Destination
+
     /** The conversation of [session]. */
     data class Chat(override val session: SessionRef) : InSession
 
@@ -27,6 +31,12 @@ sealed interface Destination {
 
     /** The command line's own view of every agent on a computer, in the terminal (US-041.8). */
     data class AgentTerminal(val computerId: Long) : Destination
+
+    /**
+     * A terminal in [folder], an absolute path on the computer, for a start that no session can show yet: the command
+     * line first asks whether the folder is trusted (US-043.1).
+     */
+    data class FolderTerminal(val computerId: Long, val folder: String) : Destination
 
     /** Files of the project of [session], opened at [path] or at the project folder. */
     data class Files(override val session: SessionRef, val path: String? = null) : InSession
@@ -47,9 +57,15 @@ sealed interface Destination {
 
     data class ComputerDetails(val computerId: Long) : Destination
 
+    /** The approval cards of a computer: consent, state, reinstall and removal (US-013 to US-015). */
+    data class ComputerCards(val computerId: Long) : Destination
+
     data object Settings : Destination
 
     data object About : Destination
+
+    /** The report of a problem to the makers of the app (US-108); [code] names the problem it starts from. */
+    data class Report(val code: ProblemCode? = null) : Destination
 }
 
 /** Moves between places. The shell implements it; a screen gets plain callbacks from its feature's wiring. */

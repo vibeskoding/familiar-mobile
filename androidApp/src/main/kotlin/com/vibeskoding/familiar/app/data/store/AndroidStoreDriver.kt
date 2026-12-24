@@ -30,7 +30,7 @@ internal object AndroidStoreDriver {
 
     /** Opens, creates or migrates the database [name]; the caller owns an [StoreOpenResult.Opened] driver. */
     fun open(context: Context, name: String = DATABASE_NAME): StoreOpenResult {
-        StoreVersionGuard.check(fileVersion(context, name), FamiliarDatabase.Schema.version)?.let { return it }
+        downgradeOf(context, name)?.let { return it }
         return StoreOpenResult.Opened(
             AndroidSqliteDriver(
                 schema = FamiliarDatabase.Schema,
@@ -46,6 +46,12 @@ internal object AndroidStoreDriver {
             ),
         )
     }
+
+    /** Whether a newer build wrote the file; reads its version only. */
+    fun isFromNewerBuild(context: Context, name: String = DATABASE_NAME): Boolean = downgradeOf(context, name) != null
+
+    private fun downgradeOf(context: Context, name: String) =
+        StoreVersionGuard.check(fileVersion(context, name), FamiliarDatabase.Schema.version)
 
     /**
      * Empties the file of a newer build and makes it a current, empty store ([StoreDowngrade]); lost data stays lost.

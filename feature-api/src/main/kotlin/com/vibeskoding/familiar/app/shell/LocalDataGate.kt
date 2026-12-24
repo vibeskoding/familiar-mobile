@@ -1,0 +1,71 @@
+package com.vibeskoding.familiar.app.shell
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.vibeskoding.familiar.app.feature.R
+import com.vibeskoding.familiar.ui.system.component.ButtonWeight
+import com.vibeskoding.familiar.ui.system.component.CentredPage
+import com.vibeskoding.familiar.ui.system.component.ConfirmDialog
+import com.vibeskoding.familiar.ui.system.component.ConfirmTexts
+import com.vibeskoding.familiar.ui.system.component.FamiliarButton
+import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.ui.system.theme.TextRole
+import kotlinx.coroutines.launch
+
+/**
+ * Shows [content], unless a newer version of the app wrote the [data]: then nothing could be read or kept, so the
+ * person chooses between installing that version again and starting empty. [startAgain] begins the app anew, because
+ * everything that runs already failed to open the store. The check does not hold back the first frame.
+ */
+@Composable
+fun LocalDataGate(data: LocalData, startAgain: () -> Unit, content: @Composable () -> Unit) {
+    var isNewer by rememberSaveable { mutableStateOf(false) }
+    var hasFailed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(data) { isNewer = data.isFromNewerVersion() }
+    if (isNewer) {
+        NewerDataPage(hasFailed) {
+            scope.launch { if (data.deleteAll()) startAgain() else hasFailed = true }
+        }
+    } else {
+        content()
+    }
+}
+
+@Composable
+private fun NewerDataPage(hasFailed: Boolean, onDelete: () -> Unit) {
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    CentredPage {
+        FamiliarText(stringResource(R.string.api_newer_title), Modifier.semantics { heading() }, TextRole.Title)
+        FamiliarText(stringResource(R.string.api_newer_body))
+        if (hasFailed) {
+            val polite = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            FamiliarText(stringResource(R.string.api_newer_failed), polite)
+        }
+        FamiliarButton(stringResource(R.string.api_newer_delete), { isAsking = true }, weight = ButtonWeight.Danger)
+    }
+    if (isAsking) {
+        val texts = ConfirmTexts(
+            title = stringResource(R.string.api_newer_confirm_title),
+            body = stringResource(R.string.api_newer_confirm_body),
+            confirm = stringResource(R.string.api_newer_delete),
+        )
+        val confirm = {
+            isAsking = false
+            onDelete()
+        }
+        ConfirmDialog(texts, onConfirm = confirm, onCancel = { isAsking = false })
+    }
+}

@@ -15,6 +15,7 @@ internal val wiredSettings: Set<Setting<*>> =
         Settings.enterSends,
         Settings.keepConnected,
         Settings.problemReports,
+        Settings.theme,
     )
 
 /** What the updater reads; shown only in a build that has one. */

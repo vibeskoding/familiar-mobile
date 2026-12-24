@@ -113,6 +113,7 @@ class DimensionsTest {
 
     @Test
     fun motionDurationsAreZeroUnderReducedMotion() {
+        assertEquals(500L, PointerTokens.tooltipDelay.value)
         assertEquals(100L, MotionTokens.fast.value)
         assertEquals(200L, MotionTokens.medium.value)
         assertEquals(320L, MotionTokens.slow.value)

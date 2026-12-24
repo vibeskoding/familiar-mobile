@@ -2238,7 +2238,8 @@ M2 | M | LS-09 (M2 part), LS-10 (M2 part), LS-11, LS-12 | — | US-134, US-135, 
 As a foldable user, I want layouts that respect the fold, so that nothing hides in the hinge and half-folded use works.
 Out of scope: dual-screen devices with a physical gap wider than the platform's reported hinge.
 - US-130.1 Given book posture (half-opened, vertical fold), then L sits on the left half and D on the right; in a session
-  Chat is left and S right. The divider sits on the fold bounds (LS-12; E on the foldable emulators).
+  Chat is left and S right when each half has the least width of its pane (US-133.1, US-137.1); otherwise S takes the
+  place of the chat. The divider sits on the fold bounds (LS-12; E on the foldable emulators).
 - US-130.2 Given tabletop posture (half-opened, horizontal fold), then the transcript or terminal output is in the upper
   half. The composer docks at the top of the lower half (full pane width, 24 dp below the fold), followed by the agents
   panel content of US-024.5 as compact rows filling the rest; card buttons and the extra-keys row are in the lower half too, and there is no floating card or
@@ -2323,8 +2324,9 @@ Out of scope: the terminal beside the chat (US-137); a resizable divider (LS-32,
 - US-133.1 Given the Files toggle in the session app bar (Ctrl+Shift+E; a `folder_open` icon button with
   `aria-pressed`, never a tab), a tap on a file path in the chat (US-026), "Open plan" or Edit, then the content opens as
   the support pane S with a 48 dp header (icon, title, ×). S sits beside the chat only when the chat keeps 400 dp or
-  more and S gets its 320 dp minimum (in practice from about 720 dp of main width); otherwise, and always in book and
-  tabletop postures, S replaces the chat in main and Back returns. Below 840 dp it opens full screen. Below 400 dp of
+  more and S gets its 320 dp minimum (in practice from about 720 dp of main width); otherwise, and always in tabletop
+  posture, S replaces the chat in main and Back returns. In book posture the chat takes the left half and S the right
+  half under the same two minimums, at any window width (US-130.1). Below 840 dp, flat, it opens full screen. Below 400 dp of
   width the Files toggle moves into ⋯ (DEC-71; C at 399/400, 719/720, 839/840 dp; collapsing the sidebar re-evaluates).
 - US-133.2 Given S is open, then × or Esc closes it, and the chat keeps its scroll position. Terminal and Files share S;
   the last one toggled wins.
@@ -2339,7 +2341,8 @@ As a power user on a large screen, I want the terminal next to the chat, so that
 Out of scope: two terminals at once.
 - US-137.1 Given the Terminal toggle (US-041.1) at 840 dp or wider, then the terminal opens in the support pane beside
   the chat only when the chat keeps 400 dp or more and the terminal gets its 560 dp minimum (in practice from about
-  960 dp of main width); otherwise, and always in book and tabletop postures, it replaces the chat. Below 840 dp the
+  960 dp of main width); otherwise, and always in tabletop posture, it replaces the chat. In book posture the chat takes
+  the left half and the terminal the right half under the same two minimums (US-130.1). Below 840 dp, flat, the
   toggle swaps the main view between chat and terminal, and the same button switches back (DEC-71; LS-08; C at 839/840,
   959/960 and 1199/1200 dp).
 - US-137.2 Given the terminal pane opens, resizes or closes, then the PTY columns and rows follow the pane (US-041.5); the
