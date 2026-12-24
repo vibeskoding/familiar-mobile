@@ -16,6 +16,7 @@ import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.Located
+import com.vibeskoding.familiar.host.files.PhoneCopies
 import com.vibeskoding.familiar.host.files.PictureDecoder
 import com.vibeskoding.familiar.host.files.ProjectFiles
 import com.vibeskoding.familiar.host.files.ReadableEntry
@@ -49,14 +50,23 @@ sealed interface FileEvent {
 
     /** The place for a picture is [box] large; it changes with the window. */
     data class Fit(val box: PixelSize) : FileEvent
+
+    /** The person picked [place] on the phone for a copy. */
+    data class SaveCopy(val place: String) : FileEvent
+
+    /** Stop the copy, or close the message about it. */
+    data object DismissCopy : FileEvent
 }
+
+/** What turns bytes into something to look at. */
+class Decoders(val text: TextCodec, val pictures: PictureDecoder)
 
 /** What the file screen works with, built by the wiring. */
 class FileTools(
     val open: suspend () -> Outcome<OpenProject, FileError>,
     val activity: Flow<Unit>,
-    val codec: TextCodec,
-    val pictures: PictureDecoder,
+    val decoders: Decoders,
+    val copies: PhoneCopies,
     val compute: CoroutineDispatcher,
     val consents: Consents,
 )
@@ -76,6 +86,7 @@ class FileModel(private val path: String, private val line: Int?, private val to
 
     /** The place for a picture; null until the screen has measured it. */
     private var box: PixelSize? = null
+    private val copier = FileCopier(tools.copies, viewModelScope, current)
     private var loading: Job? = null
 
     init {
@@ -111,6 +122,10 @@ class FileModel(private val path: String, private val line: Int?, private val to
                 box = event.box
                 run { readPicture() }
             }
+
+            is FileEvent.SaveCopy -> files?.let { source -> entry?.let { copier.start(source, it, event.place) } }
+
+            FileEvent.DismissCopy -> copier.dismiss()
         }
     }
 

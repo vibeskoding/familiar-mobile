@@ -157,9 +157,9 @@ private fun SourceStatus(state: FileState, onEvent: (FileEvent) -> Unit) {
 
 /** One muted line of facts about the content, with an optional action. */
 @Composable
-internal fun StatusLine(text: String, action: @Composable () -> Unit = {}) {
+internal fun StatusLine(text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(FamiliarTheme.palette.surface.surface.toColor())
             .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s1.toComposeDp()),

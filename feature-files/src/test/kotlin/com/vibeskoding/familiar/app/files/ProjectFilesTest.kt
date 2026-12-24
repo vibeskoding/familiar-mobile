@@ -96,6 +96,27 @@ class ProjectFilesTest {
         assertEquals(emptyList(), host.files.reads)
     }
 
+    /** A login shell reads this; the plain connection does not. */
+    private fun profile(folder: String) = put(".profile", "export CLAUDE_CONFIG_DIR='$folder'\n")
+
+    @Test
+    fun aFolderThatOnlyTheLoginProfileNamesIsProtectedToo() = runTest {
+        put("terminal/settings.json")
+        link("notes.txt", "terminal/settings.json")
+        assertIs<Located.Outside>(locate("notes.txt"))
+        profile("$home/terminal")
+        assertEquals(Located.Refused, locate("notes.txt"))
+        assertEquals(Located.Refused, locate("../agent/settings.json"))
+        assertEquals(emptyList(), host.files.reads)
+    }
+
+    @Test
+    fun nothingOpensWhenTheFolderOfTheTerminalIsUnknown() = runTest {
+        profile("no folder")
+        val refused = ProjectFiles.open(host, project.toString(), CliPlaces())
+        assertIs<FileError.Host>(refused.errorOrNull())
+    }
+
     @Test
     fun aSecretIsNeverRead() = runTest {
         put("app/.env")
@@ -122,6 +143,15 @@ class ProjectFilesTest {
         assertEquals(FileError.NotFound, open().locate("$project/gone").errorOrNull())
         val lost = ProjectFiles.open(LocalHost(emptyMap()), project.toString(), CliPlaces())
         assertIs<FileError.Host>(lost.errorOrNull())
+    }
+
+    @Test
+    fun aFileThatIsGoneIsNoEmptyFile() = runTest {
+        val files = open()
+        val entry = assertIs<Located.Readable>(files.locate("$project/src/main.kt").getOrNull()).entry
+        assertEquals("app/src/main.kt", files.wholeOf(entry).toList().single().getOrNull()?.decodeToString())
+        project.resolve("src/main.kt").deleteExisting()
+        assertEquals(listOf(Outcome.Failure(FileError.NotFound)), files.wholeOf(entry).toList())
     }
 
     @Test
