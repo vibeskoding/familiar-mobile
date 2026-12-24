@@ -6,7 +6,6 @@ import com.vibeskoding.familiar.core.files.NodeKind
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
-import com.vibeskoding.familiar.core.text.shellQuote
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.GitAnswer
@@ -36,7 +35,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
 
 class ProjectFilesTest {
     @TempDir
@@ -237,12 +235,7 @@ class ProjectFilesTest {
         assertEquals("two", files.read(notes, 0L, 3).getOrNull()?.decodeToString())
     }
 
-    private suspend fun git(vararg arguments: String) {
-        val command = arguments.joinToString(" ") { shellQuote(it).getOrNull().orEmpty() }
-        val identity = "-c user.name=t -c user.email=t@example.com -c init.defaultBranch=main"
-        val done = host.run("cd '$project' && git $identity $command", 30.seconds).getOrNull()
-        assertEquals(0, done?.exitCode, command)
-    }
+    private suspend fun git(vararg arguments: String) = LocalRepository(host, project).git(*arguments)
 
     @Test
     fun gitTellsWhatChanged() = runTest {

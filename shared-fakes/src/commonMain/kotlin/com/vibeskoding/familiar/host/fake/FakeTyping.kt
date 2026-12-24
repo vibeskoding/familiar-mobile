@@ -1,9 +1,12 @@
 package com.vibeskoding.familiar.host.fake
 
 import com.vibeskoding.familiar.core.compose.OutgoingPrompt
+import com.vibeskoding.familiar.core.driver.SessionMode
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.composer.PromptDesk
+import com.vibeskoding.familiar.host.terminal.GuardedAction
 import com.vibeskoding.familiar.host.terminal.GuardedFlow
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
 import com.vibeskoding.familiar.host.terminal.TypeError
@@ -22,8 +25,24 @@ public class FakeSessionTerminal(public var answer: Outcome<Unit, TypeError> = O
 
     public val interrupted: MutableList<SessionRef> = mutableListOf()
 
-    override suspend fun submit(session: SessionRef, text: String): Outcome<Unit, TypeError> {
+    /** What [offered] emits; every action until a test changes it. */
+    public val actions: MutableStateFlow<Set<GuardedAction>> = MutableStateFlow(GuardedAction.entries.toSet())
+
+    /** What [mode] answers while [answer] is a success. */
+    public var mode: SessionMode = SessionMode.AskFirst
+
+    override fun offered(session: SessionRef): Flow<Set<GuardedAction>> = actions
+
+    override suspend fun mode(session: SessionRef): Outcome<SessionMode, TypeError> = answer.map { mode }
+
+    override suspend fun submit(
+        session: SessionRef,
+        text: String,
+        unanswered: String?,
+        onProgress: (Float) -> Unit,
+    ): Outcome<Unit, TypeError> {
         submitted += session to text
+        if (answer is Outcome.Success) onProgress(1f)
         return answer
     }
 

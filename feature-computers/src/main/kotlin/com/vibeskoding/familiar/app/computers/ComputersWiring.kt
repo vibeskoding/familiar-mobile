@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.app.adapter.background.NoticeButton
 import com.vibeskoding.familiar.app.adapter.lifecycle.ScreenWatch
 import com.vibeskoding.familiar.app.adapter.network.AndroidNetworkWatch
 import com.vibeskoding.familiar.app.adapter.ssh.KeystoreIdentity
+import com.vibeskoding.familiar.app.adapter.ssh.SshCrypto
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
@@ -111,5 +112,13 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
             sessions = services.sessions.sessions(),
         )
         return ConnectionKeeper(started, inputs, SystemClock::elapsedRealtime)
+    }
+
+    companion object {
+        /**
+         * Prepares the cryptography of the process. It must run before anything else of the app does: while the
+         * provider is swapped there is none named "BC" for a moment, and TLS that is set up then fails.
+         */
+        fun prepareProcess() = SshCrypto.installProvider()
     }
 }

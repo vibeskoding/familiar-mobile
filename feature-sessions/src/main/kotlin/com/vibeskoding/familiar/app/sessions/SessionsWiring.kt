@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.sessions
 
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionFeed
+import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionLauncher
 import com.vibeskoding.familiar.app.adapter.clipboard.Clipboard
 import com.vibeskoding.familiar.app.data.sessions.RecordedSessionLists
 import com.vibeskoding.familiar.app.feature.AppServices
@@ -30,7 +31,7 @@ class SessionsWiring(val services: AppServices) {
     private val live by lazy {
         val platform = services.platform
         val kept = RecordedSessionLists({ platform.records.sessions }, platform.phoneState)
-        val ports = DirectoryPorts(services.connections, CliSessionFeed, kept, labels)
+        val ports = DirectoryPorts(services.connections, CliSessionFeed, CliSessionLauncher, kept, labels)
         LiveSessionDirectory(ports, platform.clock, platform.scope)
     }
 

@@ -37,6 +37,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     packaging {
         // Build metadata of the Bouncy Castle and SLF4J jars: duplicate paths that nothing reads on Android.
         resources.excludes += listOf("META-INF/versions/**", "META-INF/DEPENDENCIES")
@@ -51,6 +53,18 @@ android {
             }
         }
     }
+}
+
+/** The Android runtime of the screen tests, resolved by Gradle so that its checksum is verified. */
+val robolectricAndroid: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+/** Points Robolectric at the folder of its runtime in the Gradle cache. Resolved only when a test runs. */
+class RobolectricRuntime(@get:Classpath val runtime: FileCollection) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf("-Drobolectric.offline=true", "-Drobolectric.dependency.dir=${runtime.singleFile.parent}")
 }
 
 dependencies {
@@ -94,6 +108,13 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.sqldelight.sqlite.driver)
     testImplementation(libs.mina.sshd.core)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    robolectricAndroid(libs.robolectric.android)
     testRuntimeOnly(platform(libs.junit.bom))
     testRuntimeOnly(libs.junit.platform.launcher)
 
@@ -107,6 +128,10 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    jvmArgumentProviders.add(RobolectricRuntime(robolectricAndroid))
+    // Journeys against `fakehost/` need docker and its images: -PfakeHost runs them.
+    if (!providers.gradleProperty("fakeHost").isPresent) filter { excludeTestsMatching("*FakeHostTest") }
+    systemProperty("familiar.repository", rootProject.layout.projectDirectory.asFile.path)
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

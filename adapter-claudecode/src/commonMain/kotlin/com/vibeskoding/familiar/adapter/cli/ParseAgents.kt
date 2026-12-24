@@ -19,7 +19,7 @@ internal const val MAX_AGENTS_OUTPUT_CHARS: Int = 1024 * 1024
  * the library's reader also accepts bare words and raw control characters; the library then only builds the tree and
  * enforces its nesting limit. Tree API only: no serializers, no polymorphism.
  */
-private fun readTree(text: String): JsonElement? = if (!StrictJsonScanner(text).isValid()) {
+internal fun readTree(text: String): JsonElement? = if (!StrictJsonScanner(text).isValid()) {
     null
 } else {
     try {
