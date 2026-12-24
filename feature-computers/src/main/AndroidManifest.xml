@@ -16,6 +16,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the SSH connection to the person's own computer open while a coding session they started there works or waits for their answer. It ends 10 minutes after the last session finished, or at once with Disconnect." />
         </service>
+        <!-- Brings the connections back after an update. Only the system can send this event. -->
+        <receiver
+            android:name="com.vibeskoding.familiar.app.computers.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <!-- "Deny" of a notification. Private: only a notification of the app itself reaches it. -->
         <receiver
             android:name="com.vibeskoding.familiar.app.computers.DenyReceiver"

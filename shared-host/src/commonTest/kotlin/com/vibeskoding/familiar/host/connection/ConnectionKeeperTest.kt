@@ -242,4 +242,60 @@ class ConnectionKeeperTest {
         phone.pass(1.days)
         assertIs<ConnectionState.Online>(phone.state(DESK))
     }
+
+    /** As a process that Android starts after an update: nothing was ever on screen and nothing is connected. */
+    private fun TestScope.restarted(): Phone {
+        val saved = listOf(DESK, LAPTOP).map { Computer(it, "Computer $it", SshAddress("host$it", 22, "user")) }
+        val runtime = ConnectionRuntime(backgroundScope, now = { currentTime }, random = Random(7))
+        val computers = SavedComputers(saved, HostKey("ssh-ed25519", byteArrayOf(1, 2, 3)))
+        val pool = ConnectionPool(connector, computers, networks, runtime)
+        val keeper = ConnectionKeeper(pool, KeeperInputs(onScreen, policy, sessionSource)) { currentTime }
+        onScreen.value = false
+        backgroundScope.launch { pool.run() }
+        backgroundScope.launch { keeper.run() }
+        runCurrent()
+        return Phone(this, pool, keeper)
+    }
+
+    @Test
+    fun aRestartInTheBackgroundConnectsNothingByItself() = runTest {
+        val phone = restarted()
+        assertEquals(kept(), phone.keeper.kept.value)
+        assertEquals(ConnectionState.Idle, phone.state(DESK))
+    }
+
+    @Test
+    fun afterAnUpdateEveryComputerComesBackAndTheRuleThenLetsTheQuietOnesGo() = runTest {
+        sessions.value = listOf(entry(DESK, working))
+        val phone = restarted()
+        phone.keeper.resume()
+        phone.pass(1.seconds)
+        assertIs<ConnectionState.Online>(phone.state(DESK))
+        assertIs<ConnectionState.Online>(phone.state(LAPTOP))
+        phone.pass(10.minutes)
+        assertIs<ConnectionState.Online>(phone.state(DESK))
+        assertEquals(ConnectionState.Suspended, phone.state(LAPTOP))
+        assertEquals(kept(DESK to ActiveSessions(working = 1)), phone.keeper.kept.value)
+    }
+
+    @Test
+    fun aResumeAsksOnceAndAReleasedComputerStaysReleased() = runTest {
+        val phone = restarted()
+        phone.keeper.resume()
+        phone.pass(10.minutes + 1.seconds)
+        assertEquals(ConnectionState.Suspended, phone.state(DESK))
+        phone.pass(1.days)
+        assertEquals(kept(), phone.keeper.kept.value)
+        assertEquals(ConnectionState.Suspended, phone.state(DESK))
+    }
+
+    @Test
+    fun whoKeepsNothingWhileClosedGetsNothingBackAfterAnUpdate() = runTest {
+        policy.value = BackgroundConnection.OnlyWhileOpen
+        val phone = restarted()
+        phone.keeper.resume()
+        phone.pass(1.minutes)
+        assertEquals(kept(), phone.keeper.kept.value)
+        assertEquals(ConnectionState.Idle, phone.state(DESK))
+    }
 }

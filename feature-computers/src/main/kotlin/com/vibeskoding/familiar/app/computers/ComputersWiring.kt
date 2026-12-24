@@ -170,6 +170,10 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val computers = platform.computers.computers().map { it.getOrNull().orEmpty() }
         val notice = combine(keeper.kept, started.states(), computers, ::noticeOf).distinctUntilChanged()
         launch { keeper.run() }
+        launch {
+            UpdatedReceiver.resumeAsked.first { it }
+            keeper.resume()
+        }
         launch { control.run(notice) }
         launch { health.run(control.state) }
         launch {
