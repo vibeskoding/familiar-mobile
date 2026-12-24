@@ -43,7 +43,9 @@ internal fun toolResults(line: JsonObject): Map<String, ToolResult> {
         .filter { it.isBlock(TOOL_RESULT) }
     val results = blocks.mapNotNull { block -> block["tool_use_id"].string()?.let { it to resultOf(block) } }.toMap()
     return if (blocks.size == 1) {
-        results.mapValues { (_, result) -> result.copy(patch = patchOf(line), agent = agentTallyOf(line)) }
+        results.mapValues { (_, result) ->
+            result.copy(patch = patchOf(line), agent = agentTallyOf(line), isLaunch = startedAgent(line))
+        }
     } else {
         results
     }

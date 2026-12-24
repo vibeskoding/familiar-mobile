@@ -43,5 +43,8 @@ internal fun agentTallyOf(line: JsonObject): AgentTally? {
     return tally.takeUnless { it == AgentTally(null, null, null) }
 }
 
+/** Whether the record [line] is the result of a call that started an agent and did not wait for it. */
+internal fun startedAgent(line: JsonObject): Boolean = (line["toolUseResult"] as? JsonObject)?.get("isAsync").isTrue()
+
 private fun JsonElement?.amount(): Long? =
     (this as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull?.takeIf { it >= 0L }

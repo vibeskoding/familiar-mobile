@@ -28,8 +28,14 @@ private val NO_LINES = ConversationLines(emptyList(), emptyMap())
 
 private typealias Updates = FlowCollector<Outcome<ConversationUpdate, HostError>>
 
-/** Turns sightings of a transcript into updates. It belongs to one collector; [mark] is how far that one is. */
-internal class TranscriptTail(mark: TailMark?) {
+/** How the lines of a transcript are seen: [TranscriptSource.view]. */
+internal typealias LinesView = (List<TranscriptLine>) -> ConversationLines
+
+/**
+ * Turns sightings of a transcript into updates, its lines seen as [view] does. It belongs to one collector; [mark] is
+ * how far that one is.
+ */
+internal class TranscriptTail(mark: TailMark?, private val view: LinesView) {
     var mark: TailMark? = mark
         private set
 
@@ -78,7 +84,7 @@ internal class TranscriptTail(mark: TailMark?) {
     ): FileError? {
         val opened = lines.endWithin(seen.size).flatMap { end ->
             lines.fingerprint(end).flatMap { head ->
-                lines.conversationPage(PageCursor(seen.path, end)).map { page ->
+                lines.conversationPage(PageCursor(seen.path, end), view).map { page ->
                     ConversationUpdate.Opened(page, continues, TailMark(seen.path, seen.file, end, head))
                 }
             }
@@ -113,7 +119,7 @@ internal class TranscriptTail(mark: TailMark?) {
         val head = if (isWhole) Outcome.Success(at.head) else lines.fingerprint(ahead.end)
         head.map {
             val mark = at.copy(end = ahead.end, head = it)
-            ConversationUpdate.Grown(conversationView(ahead.lines), isCurrent = ahead.end == size, mark)
+            ConversationUpdate.Grown(view(ahead.lines), isCurrent = ahead.end == size, mark)
         }
     }
 
@@ -134,7 +140,9 @@ private suspend fun TranscriptLines.fingerprint(end: Long): Outcome<String, File
     head(minOf(end, FINGERPRINT_BYTES).toInt())
 
 /** The page that ends at [cursor], as the conversation it holds. */
-internal suspend fun TranscriptLines.conversationPage(cursor: PageCursor): Outcome<ConversationPage, FileError> =
-    pageBefore(cursor.end).map { page ->
-        ConversationPage(conversationView(page.lines), if (page.start > 0L) cursor.copy(end = page.start) else null)
-    }
+internal suspend fun TranscriptLines.conversationPage(
+    cursor: PageCursor,
+    view: LinesView,
+): Outcome<ConversationPage, FileError> = pageBefore(cursor.end).map { page ->
+    ConversationPage(view(page.lines), if (page.start > 0L) cursor.copy(end = page.start) else null)
+}

@@ -1,8 +1,12 @@
 package com.vibeskoding.familiar.adapter.cli
 
+import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.transcript.AgentId
 import com.vibeskoding.familiar.core.transcript.AgentTally
 import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
+import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -62,5 +66,33 @@ class RecordFactsTest {
         assertEquals(AgentTally(null, 9L, null), tallyOf("""{"totalToolUseCount":"3","totalTokens":9}"""))
         assertEquals(null, tallyOf("""{"stdout":"x"}"""))
         assertEquals(null, tallyOf(""""x""""))
+    }
+
+    @Test
+    fun aCallThatOnlyStartedAnAgentIsToldApart() {
+        fun isLaunch(facts: String): Boolean {
+            val block = """{"type":"tool_result","tool_use_id":"t","content":"ok"}"""
+            return viewOf("""{"type":"user","message":{"content":[$block]},"toolUseResult":$facts}""")
+                .results.getValue("t").isLaunch
+        }
+        assertEquals(true, isLaunch("""{"isAsync":true,"agentId":"a"}"""))
+        for (facts in listOf("""{"isAsync":"true"}""", """{"isAsync":false}""", "{}", "\"isAsync\"", "null")) {
+            assertEquals(false, isLaunch(facts), facts)
+        }
+    }
+
+    @Test
+    fun theConversationOfAnAgentIsSeenLikeAnyOther() {
+        val prompt = """{"isSidechain":true,"type":"user","message":{"content":"Find it"}}"""
+        val large = """{"isSidechain":true,"type":"assistant","message":{"""
+        val lines = listOf(TranscriptLine.Whole(0L, prompt), TranscriptLine.Large(9L, 2_000_000L, large))
+        assertEquals(emptyList(), MainTranscript.view(lines).entries)
+        val agent = AgentTranscript(checkNotNull(AgentId.parse("a1")))
+        val (said, big) = agent.view(lines).entries
+        assertEquals("Find it", assertIs<TranscriptItem.Prompt>(assertIs<ConversationEntry.Said>(said).item).text)
+        assertEquals(ConversationEntry.Large(9L, 2_000_000L), big)
+        val session = checkNotNull(SessionId.parse("s1").getOrNull())
+        assertEquals("'s1/subagents/agent-a1.jsonl'", agent.pathOf(session))
+        assertEquals("'s1.jsonl'", MainTranscript.pathOf(session))
     }
 }

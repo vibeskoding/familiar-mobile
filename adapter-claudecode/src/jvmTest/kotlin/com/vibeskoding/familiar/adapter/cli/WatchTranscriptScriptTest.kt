@@ -24,7 +24,7 @@ private const val WAIT_SECONDS = 20L
 class WatchTranscriptScriptTest {
     private val home: Path = Files.createTempDirectory("watch of the 'transcript'")
     private val id = checkNotNull(SessionId.parse("s-1_x").getOrNull())
-    private val shell = ProcessBuilder("/bin/sh", "-c", watchTranscriptScript(id))
+    private val shell = ProcessBuilder("/bin/sh", "-c", watchFileScript(MainTranscript.pathOf(id)))
         .apply {
             val path = environment()["PATH"]
             environment().clear()
