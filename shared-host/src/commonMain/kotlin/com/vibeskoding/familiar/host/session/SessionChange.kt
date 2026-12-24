@@ -25,7 +25,7 @@ public sealed interface SessionChange {
 
     /**
      * Moves the files of the session to the trash of the computer, after its background jobs ended. [confirmed] is what
-     * the person saw; when there is more to move by then, nothing is moved.
+     * the person saw; when there is more to move by then, or another job runs, nothing is moved.
      */
     public data class Delete(val confirmed: DeletePlan, val title: String) : SessionChange
 }
@@ -77,8 +77,11 @@ public sealed interface ChangeError {
     /** The trash folder has no readable manifest, or lacks a file the manifest names. */
     public data object TrashDamaged : ChangeError
 
-    /** A file could not be moved; [putBack] says whether everything moved before it is in its place again. */
-    public data class NotMoved(val path: String, val putBack: Boolean) : ChangeError
+    /**
+     * A file could not be moved; [putBack] says whether everything moved before it is in its place again. When it is
+     * not, the rest lies in the trash folder [folder].
+     */
+    public data class NotMoved(val path: String, val putBack: Boolean, val folder: String = "") : ChangeError
 
     /** The command refused, in these words. */
     public data class Refused(val message: String) : ChangeError

@@ -3,6 +3,9 @@ package com.vibeskoding.familiar.adapter.cli.sessions
 /** As large a manifest as familiar-vscode reads: the shared trash stays readable by both, and by a phone's memory. */
 private const val LARGEST_MANIFEST_BYTES = 1_048_576
 
+/** The longest job record that is read; a real one is a few kilobytes. */
+private const val RECORD_BYTES = 262_144
+
 /** The end of the here-document that carries a manifest, which is one line that starts with `"`. */
 private const val END_OF_MANIFEST = "FAMILIAR_MANIFEST"
 
@@ -38,12 +41,14 @@ private val MOVE_ALL = $$"""
       if [ -z "$failed" ] && ! seal; then failed=manifest.json; fi
       if [ -z "$failed" ]; then return 0; fi
       back=1
-      for rel in $moved; do mv "$to$rel" "$from$rel" 2>/dev/null || back=0; done
+      for rel in $moved; do
+        if there "$from$rel" || ! mv "$to$rel" "$from$rel" 2>/dev/null; then back=0; fi
+      done
       return 1
     }
 """.trimIndent()
 
-/** The script of [planTrashScript] after [AT_ROOT], for the session in `sid` and the jobs it is told of in `told`. */
+/** The script of [planTrashScript] after [AT_ROOT], for the session in `sid`. */
 private val PLAN_PART = $$"""
     if stat -c %s / >/dev/null 2>&1; then how=-c format=%s; else how=-f format=%z; fi
     item() {
@@ -59,15 +64,16 @@ private val PLAN_PART = $$"""
       item transcript "$folder/$sid.jsonl"
       item sessionDir "$folder/$sid"
     done
-    jobs=$({
-      printf '%s\n' $told
-      find jobs -mindepth 2 -maxdepth 2 -name state.json -exec \
-        grep -ilE "\"(sessionId|resumeSessionId)\"[[:space:]]*:[[:space:]]*\"$sid\"" {} + 2>/dev/null |
-        sed 's|^jobs/||; s|/state.json$||'
-    } | sort -u)
+    jobs=$(find jobs -mindepth 2 -maxdepth 2 -name state.json -exec \
+      grep -ilE "\"(sessionId|resumeSessionId)\"[[:space:]]*:[[:space:]]*\"$sid\"" {} + 2>/dev/null |
+      sed 's|^jobs/||; s|/state.json$||' | grep -E '^[0-9a-f]{6,64}$' | sort)
     for job in $jobs; do
-      case $job in *[!0-9a-f]*) continue ;; esac
+      record=jobs/$job/state.json
+      [ -f "$record" ] && [ ! -h "$record" ] || continue
       item job "jobs/$job"
+      printf '$${TrashMark.RECORD}\t%s\t' "$job"
+      head -c $$RECORD_BYTES "$record" | tr '\r\n\t' '   '
+      echo
     done
     item sessionEnv "session-env/$sid"
     item fileHistory "file-history/$sid"
@@ -76,13 +82,11 @@ private val PLAN_PART = $$"""
 
 /**
  * Prints what there is of session [sessionId], a UUID: its conversation and session folder in every project, the folder
- * of each job in [jobIds] and of each whose record names the session, and its environment, file history and tasks.
+ * of each job whose record names the session anywhere, with that record, and its environment, file history and tasks.
  * It only reads. O(projects + jobs + files of the session).
  */
-internal fun planTrashScript(sessionId: String, jobIds: Collection<String>): String {
-    val names = "sid=$sessionId\ntold='${jobIds.joinToString(" ")}'"
-    return listOf(AT_ROOT, names, PLAN_PART).joinToString("\n", postfix = "\n")
-}
+internal fun planTrashScript(sessionId: String): String =
+    listOf(AT_ROOT, "sid=$sessionId", PLAN_PART).joinToString("\n", postfix = "\n")
 
 /** Makes the new trash folder `dir` for the paths in `list` and starts `seal`, which writes its manifest. */
 private val MOVE_START = $$"""
@@ -107,7 +111,7 @@ private val MOVE_END = $$"""
     }
     from= to=$dir/
     if move_all; then echo $${TrashMark.MOVED}; exit 0; fi
-    printf '$${TrashMark.FAILED}\t%s\t%s\n' "$failed" "$back"
+    printf '$${TrashMark.FAILED}\t%s\t%s\t%s\n' "$failed" "$back" "${dir#trash/}"
     if [ "$back" = 1 ]; then
       rm -f "$dir/manifest.json.tmp"
       find "$dir" -depth -type d -exec rmdir {} + 2>/dev/null
@@ -130,7 +134,7 @@ private val LIST_PART = $$"""
     for dir in familiar-*; do
       [ -d "$dir" ] && [ ! -h "$dir" ] || continue
       file=$dir/manifest.json
-      there "$file" || continue
+      if ! there "$file" && there "$dir/restored.json"; then continue; fi
       printf '$${TrashMark.ENTRY}\t%s\t' "$dir"
       if [ -f "$file" ] && [ ! -h "$file" ] && [ "$(wc -c <"$file")" -le $$LARGEST_MANIFEST_BYTES ]; then
         tr '\r\n\t' '   ' <"$file"
@@ -139,7 +143,10 @@ private val LIST_PART = $$"""
     done
 """.trimIndent()
 
-/** Prints the folders of the trash that hold a manifest, each with it on one line. It only reads. */
+/**
+ * Prints every folder of the trash that was not restored, each with its manifest on one line; a folder that an
+ * interrupted delete left without one comes with none. It only reads.
+ */
 internal fun listTrashScript(): String = listOf(AT_ROOT, LIST_PART).joinToString("\n", postfix = "\n")
 
 /** The script of [restoreTrashScript] after the names of what it restores. */
@@ -156,7 +163,7 @@ private val RESTORE_PART = $$"""
     seal() { mv "$dir/manifest.json" "$dir/restored.json"; }
     from=$dir/ to=
     if move_all; then echo $${TrashMark.MOVED}; exit 0; fi
-    printf '$${TrashMark.FAILED}\t%s\t%s\n' "$failed" "$back"
+    printf '$${TrashMark.FAILED}\t%s\t%s\t%s\n' "$failed" "$back" "${dir#trash/}"
 """.trimIndent()
 
 /**

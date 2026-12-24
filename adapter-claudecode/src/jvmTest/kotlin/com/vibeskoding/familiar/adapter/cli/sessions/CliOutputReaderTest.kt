@@ -13,6 +13,7 @@ import kotlin.test.assertEquals
 /** Prints 250 numbered lines for one job and refuses every other. */
 private val STUB_COMMAND = $$"""
     #!/bin/sh
+    if [ "$2" = eeeeeeee ]; then printf 'no\r\n  \033such\007 job\n' >&2; exit 3; fi
     if [ "$2" != 0a1b2c3d ]; then echo "no such job" >&2; exit 3; fi
     i=1; while [ $i -le 250 ]; do echo "line $i"; i=$((i + 1)); done
 """.trimIndent()
@@ -42,6 +43,11 @@ class CliOutputReaderTest {
     @Test
     fun aRefusalComesInTheCommandsOwnWords() = runTest {
         assertEquals(Outcome.Failure(ChangeError.Refused("no such job")), recent("ffffffff"))
+    }
+
+    @Test
+    fun aRefusalIsCleanedBeforeItIsShown() = runTest {
+        assertEquals(Outcome.Failure(ChangeError.Refused("no such job")), recent("eeeeeeee"))
     }
 
     @Test

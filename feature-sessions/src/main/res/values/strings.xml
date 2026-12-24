@@ -271,7 +271,7 @@
     <string name="sessions_trash_in_the_way">A session with this id exists again. Remove the newer one first.</string>
     <string name="sessions_trash_damaged">Could not read the trash manifest</string>
     <string name="sessions_trash_not_moved">Could not move %1$s. Everything is where it was.</string>
-    <string name="sessions_trash_half_moved">Could not move %1$s, and not everything could be put back. Look in the trash folder.</string>
+    <string name="sessions_trash_half_moved">Could not move %1$s, and not everything could be put back. Look in the trash folder %2$s.</string>
     <string name="sessions_trash_title">Deleted sessions</string>
     <string name="sessions_trash_empty">Trash is empty</string>
     <string name="sessions_trash_connect">Connect to restore</string>

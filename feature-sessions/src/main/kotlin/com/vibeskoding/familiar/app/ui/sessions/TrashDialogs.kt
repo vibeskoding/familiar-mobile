@@ -56,7 +56,7 @@ private fun ReadingSheet(onCancel: () -> Unit) {
 @Composable
 private fun deleteTexts(question: DeleteQuestion.Ready): ConfirmTexts {
     val single = question.ready.singleOrNull()?.takeIf { question.elsewhere == 0 && question.unread == 0 }
-    val running = question.ready.filter { isStoppable(it.session.row) }
+    val running = question.ready.filter { it.plan.running.isNotEmpty() }
     val title = if (single != null) {
         val id = if (running.isEmpty()) R.string.sessions_trash_ask else R.string.sessions_trash_ask_running
         stringResource(id, titleOf(single.session.row))

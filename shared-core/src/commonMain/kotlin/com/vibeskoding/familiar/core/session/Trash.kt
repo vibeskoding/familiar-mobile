@@ -19,8 +19,12 @@ public data class TrashItem(val kind: TrashKind, val path: String)
 /** An item that is there now, with the [files] it holds and their [bytes]. */
 public data class PlannedItem(val item: TrashItem, val files: Long, val bytes: Long)
 
-/** What deleting a session would move, and the config folder [root] of the computer it lies in. */
-public data class DeletePlan(val root: String, val items: List<PlannedItem>) {
+/**
+ * What deleting a session would move, and the config folder [root] of the computer it lies in. [running] are the ids of
+ * the background jobs of the session that ran when this was read: the question says that the delete stops them, so only
+ * these may be stopped.
+ */
+public data class DeletePlan(val root: String, val items: List<PlannedItem>, val running: Set<String> = emptySet()) {
     /** True when this plan holds something that [confirmed] did not show the person. */
     public fun grewFrom(confirmed: DeletePlan): Boolean {
         val shown = confirmed.items.mapTo(mutableSetOf()) { it.item }

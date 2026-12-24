@@ -38,7 +38,7 @@ internal fun problemText(problem: ChangeProblem, resources: Resources): String =
 
     is ChangeProblem.NotMoved -> {
         val id = if (problem.putBack) R.string.sessions_trash_not_moved else R.string.sessions_trash_half_moved
-        resources.getString(id, problem.path)
+        resources.getString(id, problem.path, problem.folder)
     }
 
     is ChangeProblem.Refused -> resources.getString(R.string.sessions_change_refused, problem.message)

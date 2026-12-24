@@ -1,15 +1,16 @@
 package com.vibeskoding.familiar.adapter.cli.sessions
 
-import com.vibeskoding.familiar.adapter.cli.isJobId
 import com.vibeskoding.familiar.core.model.isSessionUuid
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
+import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.core.session.DeletePlan
 import com.vibeskoding.familiar.core.session.PlannedItem
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.TrashEntry
 import com.vibeskoding.familiar.core.session.TrashItem
+import com.vibeskoding.familiar.core.session.TrashKind
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.ChangeError
@@ -22,10 +23,29 @@ private const val ITEM_FIELDS = 4
 
 private const val ENTRY_FIELDS = 3
 
+private const val RECORD_FIELDS = 3
+
+/** Where an `F` line names the trash folder. */
+private const val FOLDER_FIELD = 3
+
+/** Linux takes no single argument of 128 KiB or more. */
+private const val ARGUMENT_BYTES = 131_072
+
 /** The last words of a script that failed, for the person to read. */
 private const val ERROR_TAIL = 800
 
 private typealias Lines = Outcome<List<List<String>>, ChangeError>
+
+private fun moveScript(plan: DeletePlan, sessionId: String, cwd: String, title: String): String {
+    val items = plan.items.map { it.item }
+    return moveToTrashScript(items.map(TrashItem::path), manifestRest(sessionId, cwd, title, items))
+}
+
+/** The folders of the jobs whose record says that they are of this session, not only mentions it somewhere. */
+private fun jobFoldersOf(lines: List<List<String>>, sessionId: String): Set<String> =
+    lines.filter { it.first() == TrashMark.RECORD && it.size == RECORD_FIELDS }
+        .filter { (_, _, record) -> JobRecord.parse(record)?.owner.equals(sessionId, ignoreCase = true) }
+        .mapTo(mutableSetOf()) { (_, id) -> "jobs/$id" }
 
 /**
  * The trash of a computer, the same folders familiar-vscode uses (DEC-114). Everything read from the computer, also the
@@ -35,10 +55,11 @@ public object CliSessionTrash : SessionTrash {
     override suspend fun plan(link: HostLink, row: SessionRow): Outcome<DeletePlan, ChangeError> {
         val sessionId = row.sessionId?.takeIf(::isSessionUuid)
             ?: return Outcome.Failure(ChangeError.Host(HostError.Rejected("not a session id")))
-        val jobs = SessionJobs(link, sessionId)
-        return jobs.rows().flatMap { rows ->
-            val jobIds = rows.mapNotNull { it.id?.takeIf(::isJobId) }
-            linesFrom(link, planTrashScript(sessionId, jobIds), READ_TIMEOUT).flatMap { planOf(it, sessionId) }
+        return SessionJobs(link, sessionId).rows().flatMap { rows ->
+            val running = rows.filter { it.isJob && it.hasProcess }.mapNotNullTo(mutableSetOf()) { it.id }
+            linesFrom(link, planTrashScript(sessionId), READ_TIMEOUT)
+                .flatMap { planOf(it, sessionId) }
+                .map { it.copy(running = running) }
         }
     }
 
@@ -67,12 +88,15 @@ public object CliSessionTrash : SessionTrash {
         sessionId: String,
         cwd: String,
         title: String,
-    ): Outcome<Unit, ChangeError> {
-        val items = plan.items.map { it.item }
-        val manifest = manifestRest(sessionId, cwd, title, items)
-        return linesFrom(link, moveToTrashScript(items.map(TrashItem::path), manifest), LAUNCH_TIMEOUT)
-            .flatMap(::movedIn)
-    }
+    ): Outcome<Unit, ChangeError> =
+        linesFrom(link, moveScript(plan, sessionId, cwd, title), LAUNCH_TIMEOUT).flatMap(::movedIn)
+
+    /**
+     * True when the script that moves [plan] can be run at all: a shell takes it as one argument, which the system
+     * bounds. Asked before anything is stopped.
+     */
+    internal fun canWriteDown(plan: DeletePlan, sessionId: String, cwd: String, title: String): Boolean =
+        moveScript(plan, sessionId, cwd, title).encodeToByteArray().size < ARGUMENT_BYTES
 
     private suspend fun linesFrom(link: HostLink, script: String, timeout: Duration): Lines =
         link.run(script, timeout).mapError { ChangeError.Host(it) }.flatMap(::fieldsOf)
@@ -90,7 +114,9 @@ public object CliSessionTrash : SessionTrash {
 
     private fun planOf(lines: List<List<String>>, sessionId: String): Outcome<DeletePlan, ChangeError> {
         val root = lines.firstOrNull { it.first() == TrashMark.ROOT }?.getOrNull(1)
+        val jobs = jobFoldersOf(lines, sessionId)
         val items = lines.filter { it.first() == TrashMark.ITEM }.mapNotNull { plannedItem(it, sessionId) }
+            .filter { it.item.kind != TrashKind.Job || it.item.path in jobs }
         return when {
             root == null -> Outcome.Failure(ChangeError.Host(HostError.Failed("no answer")))
             items.isEmpty() -> Outcome.Failure(ChangeError.NothingToDelete)
@@ -115,7 +141,11 @@ public object CliSessionTrash : SessionTrash {
             TrashMark.MISSING -> Outcome.Failure(ChangeError.TrashDamaged)
 
             TrashMark.FAILED -> Outcome.Failure(
-                ChangeError.NotMoved(last.getOrElse(1) { "" }, putBack = last.getOrNull(2) == "1"),
+                ChangeError.NotMoved(
+                    path = last.getOrElse(1) { "" },
+                    putBack = last.getOrNull(2) == "1",
+                    folder = last.getOrNull(FOLDER_FIELD)?.takeIf(::isTrashFolder).orEmpty(),
+                ),
             )
 
             else -> Outcome.Failure(ChangeError.Host(HostError.Failed("no answer")))

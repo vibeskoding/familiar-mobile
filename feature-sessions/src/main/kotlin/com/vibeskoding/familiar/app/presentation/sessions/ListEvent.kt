@@ -159,7 +159,7 @@ sealed interface ChangeProblem {
     data object TrashDamaged : ChangeProblem
 
     /** The file at [path] did not move; [putBack] when everything else is where it was. */
-    data class NotMoved(val path: String, val putBack: Boolean) : ChangeProblem
+    data class NotMoved(val path: String, val putBack: Boolean, val folder: String) : ChangeProblem
 
     /** The command on the computer said no, in these words. */
     data class Refused(val message: String) : ChangeProblem

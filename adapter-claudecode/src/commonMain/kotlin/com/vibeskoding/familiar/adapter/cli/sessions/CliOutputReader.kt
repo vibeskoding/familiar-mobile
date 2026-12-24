@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.mapError
 import com.vibeskoding.familiar.core.session.SessionRow
+import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.ChangeError
@@ -42,6 +43,6 @@ public object CliOutputReader : OutputReader {
     private fun printed(output: ScriptOutput): Outcome<String, ChangeError> = when (output.exitCode) {
         0 -> Outcome.Success(output.stdout)
         EXIT_COMMAND_NOT_FOUND -> Outcome.Failure(ChangeError.Host(HostError.Failed("command not found")))
-        else -> Outcome.Failure(ChangeError.Refused(output.stdout.trim().takeLast(REASON_TAIL)))
+        else -> Outcome.Failure(ChangeError.Refused(cleanName(output.stdout.takeLast(REASON_TAIL))))
     }
 }

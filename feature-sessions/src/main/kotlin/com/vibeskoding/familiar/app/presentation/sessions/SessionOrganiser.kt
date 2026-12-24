@@ -206,7 +206,7 @@ internal fun problemOf(error: ChangeError): ChangeProblem = when (error) {
     ChangeError.Outside -> ChangeProblem.Outside
     ChangeError.InTheWay -> ChangeProblem.InTheWay
     ChangeError.TrashDamaged -> ChangeProblem.TrashDamaged
-    is ChangeError.NotMoved -> ChangeProblem.NotMoved(error.path, error.putBack)
+    is ChangeError.NotMoved -> ChangeProblem.NotMoved(error.path, error.putBack, error.folder)
     is ChangeError.Refused -> ChangeProblem.Refused(error.message)
     is ChangeError.Host -> ChangeProblem.NoConnection
 }

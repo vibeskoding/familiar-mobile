@@ -29,11 +29,41 @@ private val TITLE = """
     FAMILIAR_MANIFEST 😀
 """.trimIndent()
 
-/** Answers the list and writes down every other call. */
+/**
+ * The command as version 2.1.357 behaves: a job is listed only while its folder is in `jobs`, `rm` erases that folder
+ * with everything in it, and refuses a job it does not find. `stop` ends the process of a row. Every call but the list
+ * is written down.
+ */
 private val STUB_COMMAND = $$"""
     #!/bin/sh
-    if [ "$1" = agents ]; then cat "$HOME/list"; exit; fi
+    jobs=$HOME/.claude/jobs
+    if [ "$1" = agents ]; then
+      out=
+      for row in "$HOME"/rows/*; do
+        [ -f "$row" ] || continue
+        id=$(sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p' "$row")
+        if [ -n "$id" ] && [ ! -d "$jobs/$id" ]; then continue; fi
+        out="$out${out:+,}$(cat "$row")"
+      done
+      echo "[$out]"
+      exit
+    fi
     echo "$1 $2" >> "$HOME/calls"
+    [ -d "$jobs/$2" ] || { echo "No session matching $2"; exit 1; }
+    case $1 in
+      stop) for row in "$HOME"/rows/*; do
+          grep -q "\"id\":\"$2\"" "$row" && sed 's/"pid":[0-9]*,//' "$row" > "$HOME/now" && mv "$HOME/now" "$row"
+        done; true ;;
+      rm) rm -r "$jobs/$2" ;;
+    esac
+""".trimIndent()
+
+/** Cannot move the folder of the session, after something new was written where the conversation was. */
+private val STUCK_MOVE = $$"""
+    #!/bin/sh
+    case $1 in projects/-w-app/$${SESSION}) exit 1 ;; esac
+    /bin/mv "$@" || exit
+    case $1 in projects/-w-app/$${SESSION}.jsonl) echo newer > "$1" ;; esac
 """.trimIndent()
 
 /** Runs the real scripts in an empty home folder, with the files a session leaves there. */
@@ -48,6 +78,7 @@ class CliSessionTrashTest {
         "projects/-w-app/$SESSION.jsonl",
         "projects/-w-app/$SESSION/subagents/agent-a1.jsonl",
         "jobs/$JOB/state.json",
+        "jobs/$JOB/tmp/scratch",
         "session-env/$SESSION/env",
         "file-history/$SESSION/one@v1",
         "tasks/$SESSION/1.json",
@@ -55,7 +86,7 @@ class CliSessionTrashTest {
     private val kept = listOf("projects/-w-app/$OTHER.jsonl", "history.jsonl", "jobs/ffeeddcc/state.json")
 
     init {
-        File(home, "list").writeText("[]")
+        list()
         File(home, "bin").mkdirs()
         File(home, "bin/claude").apply { writeText(STUB_COMMAND) }.setExecutable(true)
         (files + kept).forEach { write(it, "content of $it") }
@@ -85,6 +116,119 @@ class CliSessionTrashTest {
 
     private fun failure(error: ChangeError) = Outcome.Failure(error)
 
+    private fun jobRow(id: String, session: String, pid: Int? = null) =
+        """{"id":"$id",${pid?.let { "\"pid\":$it," }.orEmpty()}"sessionId":"$session","kind":"background",""" +
+            """"state":"done","cwd":"${folder.path}"}"""
+
+    private fun list(vararg rows: String) {
+        val folder = File(home, "rows")
+        folder.deleteRecursively()
+        folder.mkdirs()
+        rows.forEachIndexed { index, row -> File(folder, "$index").writeText(row) }
+    }
+
+    private suspend fun listed(): List<String?> =
+        checkNotNull(SessionJobs(link, SESSION).rows().getOrNull()).map { it.id }
+
+    private fun calls(): List<String> = File(home, "calls").takeIf { it.exists() }?.readLines().orEmpty()
+
+    private fun program(name: String, text: String) = File(home, "bin/$name").apply { writeText(text) }
+        .setExecutable(true)
+
+    @Test
+    fun aDeleteThatIsGivenUpLeavesTheJobWhereItIs() = runTest {
+        list(jobRow(JOB, SESSION))
+        val seen = planned()
+        val confirmed = seen.copy(items = seen.items.filter { it.item.kind != TrashKind.Tasks })
+
+        assertEquals(failure(ChangeError.PlanGrew), delete(confirmed))
+        assertEquals(emptyList(), calls())
+        assertTrue(File(config, "jobs/$JOB/tmp/scratch").exists())
+    }
+
+    @Test
+    fun onlyARecordThatNamesTheSessionAtItsTopMakesAJobOfIt() = runTest {
+        write("jobs/aaaaaaaa/state.json", """{"sessionId":"$OTHER","resumeSessionId":"$SESSION"}""")
+        write("jobs/bbbbbbbb/state.json", """{"sessionId":"$OTHER","last":{"sessionId":"$SESSION"}}""")
+        write("jobs/cccccccc/state.json", """{"resumeSessionId":"$SESSION"}""")
+        write("jobs/dddddddd/state.json", """not a record "sessionId":"$SESSION" """)
+        list(jobRow("eeeeeeee", SESSION))
+        write("jobs/eeeeeeee/state.json", """{"sessionId":"$OTHER"}""")
+
+        val jobs = planned().items.filter { it.item.kind == TrashKind.Job }.map { it.item.path }
+
+        assertEquals(listOf("jobs/$JOB", "jobs/cccccccc"), jobs)
+    }
+
+    @Test
+    fun aJobThatRunsForAnotherSessionIsNotMoved() = runTest {
+        val confirmed = planned()
+        list(jobRow(JOB, OTHER, pid = 7))
+
+        assertEquals(failure(ChangeError.Busy), delete(confirmed))
+        assertTrue(File(config, files.first()).exists())
+        assertEquals(emptyList(), calls())
+    }
+
+    @Test
+    fun aSessionThatStartedToRunAfterTheQuestionIsNotStopped() = runTest {
+        list(jobRow(JOB, SESSION))
+        val confirmed = planned()
+        list(jobRow(JOB, SESSION, pid = 7))
+
+        assertEquals(failure(ChangeError.Busy), delete(confirmed))
+        assertEquals(emptyList(), calls())
+        assertTrue(File(config, files.first()).exists())
+    }
+
+    @Test
+    fun aSessionThatRanAtTheQuestionIsStoppedAndDeleted() = runTest {
+        list(jobRow(JOB, SESSION, pid = 7))
+        val confirmed = planned()
+
+        assertEquals(setOf(JOB), confirmed.running)
+        assertEquals(Outcome.Success(Unit), delete(confirmed))
+        assertEquals(listOf("stop $JOB"), calls())
+        assertTrue(files.none { File(config, it).exists() })
+    }
+
+    @Test
+    fun nothingIsStoppedWhenTheSessionCannotBeWrittenDown() = runTest {
+        list(jobRow(JOB, SESSION, pid = 7))
+        val confirmed = planned()
+
+        val homeless = CliSessionChanger.change(link, row.copy(cwd = null), SessionChange.Delete(confirmed, TITLE))
+        val long = delete(confirmed, title = "x".repeat(200_000))
+
+        assertTrue(homeless is Outcome.Failure)
+        assertTrue(long is Outcome.Failure)
+        assertEquals(emptyList(), calls())
+        assertTrue(File(config, files.first()).exists())
+    }
+
+    @Test
+    fun aRollbackNeverWritesOverWhatIsNewAndSaysSo() = runTest {
+        val confirmed = planned()
+        program("mv", STUCK_MOVE)
+
+        val error = (delete(confirmed) as Outcome.Failure).error as ChangeError.NotMoved
+
+        assertEquals(false, error.putBack)
+        assertEquals("newer\n", File(config, files.first()).readText())
+        val entry = entries().single()
+        assertEquals(entry.folder, error.folder)
+        assertEquals(null, entry.manifest)
+        assertEquals("content of ${files.first()}", File(config, "trash/${entry.folder}/${files.first()}").readText())
+    }
+
+    @Test
+    fun aFolderThatAnInterruptedDeleteLeftIsListedAsDamaged() = runTest {
+        write("trash/familiar-20261225T010101Z/projects/-w-app/$SESSION.jsonl", "half")
+        write("trash/familiar-20261225T000000Z/restored.json", "{}")
+
+        assertEquals(listOf(TrashEntry("familiar-20261225T010101Z", null)), entries())
+    }
+
     @Test
     fun thePlanNamesOnlyWhatThereIsOfTheSession() = runTest {
         val plan = planned()
@@ -107,12 +251,13 @@ class CliSessionTrashTest {
     @Test
     fun aDeletedSessionComesBackByteForByte() = runTest {
         val before = contents()
-        val job = """{"id":"$JOB","sessionId":"$SESSION","kind":"background","state":"done","cwd":"${folder.path}"}"""
-        File(home, "list").writeText("[$job]")
+        list(jobRow(JOB, SESSION))
 
         assertEquals(Outcome.Success(Unit), delete(planned()))
         assertTrue(files.none { File(config, it).exists() })
-        assertEquals(listOf("rm $JOB"), File(home, "calls").readLines())
+        // The command's own removal would erase the scratch files for good; the move alone takes the job off the list.
+        assertEquals(emptyList(), calls())
+        assertEquals(emptyList(), listed())
         val entry = entries().single()
         val manifest = assertNotNull(entry.manifest)
         assertEquals(SESSION, manifest.sessionId)
@@ -122,6 +267,7 @@ class CliSessionTrashTest {
 
         assertEquals(Outcome.Success(Unit), CliSessionTrash.restore(link, entry))
         assertEquals(before, contents())
+        assertEquals(listOf<String?>(JOB), listed())
         assertEquals(emptyList(), entries())
         assertTrue(File(config, "trash/${entry.folder}/restored.json").exists())
     }
@@ -160,7 +306,7 @@ class CliSessionTrashTest {
     @Test
     fun aSessionThatATerminalRunsIsNotDeleted() = runTest {
         val confirmed = planned()
-        File(home, "list").writeText("""[{"sessionId":"$SESSION","kind":"interactive","pid":7,"cwd":"/w"}]""")
+        list("""{"sessionId":"$SESSION","kind":"interactive","pid":7,"cwd":"/w"}""")
         assertEquals(failure(ChangeError.HeldElsewhere), delete(confirmed))
         assertTrue(File(config, files.first()).exists())
     }

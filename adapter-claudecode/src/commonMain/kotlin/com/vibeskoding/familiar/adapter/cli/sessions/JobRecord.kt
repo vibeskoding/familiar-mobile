@@ -29,6 +29,8 @@ internal data class JobRecord(
      * a worktree with it, so a missing or an unknown word counts as not shared.
      */
     val sharesFolder: Boolean = false,
+    /** The session the job belongs to: its own `sessionId`, and `resumeSessionId` only when it has none. */
+    val owner: String? = sessionId,
 ) {
     /**
      * True when removing the job loses nothing: [job] was made by this launch as a copy of [source] and has no
@@ -49,6 +51,7 @@ internal data class JobRecord(
                 // Anything but an absent one counts: a wrong guess would let the command delete a folder.
                 hasWorktree = job["worktreePath"].let { it != null && it != JsonNull && it.string() != "" },
                 sharesFolder = job["bgIsolation"].string() == NOT_ISOLATED,
+                owner = job[if ("sessionId" in job) "sessionId" else "resumeSessionId"].string(),
             )
         }
     }

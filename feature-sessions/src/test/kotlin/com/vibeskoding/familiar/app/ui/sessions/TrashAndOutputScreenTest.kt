@@ -57,7 +57,7 @@ class TrashAndOutputScreenTest {
 
     @Test
     fun aRunningSessionIsAskedAboutWithStopAndDelete() {
-        val plan = DeletePlan("/home/x/.claude", listOf(PlannedItem(item, 2, 1_000)))
+        val plan = DeletePlan("/home/x/.claude", listOf(PlannedItem(item, 2, 1_000)), running = setOf("0a1b2c3d"))
         val question = DeleteQuestion.Ready(listOf(PlannedDelete(session, plan)), elsewhere = 0, unread = 0)
         compose.setContent { DeleteDialog(question) { did += it } }
 

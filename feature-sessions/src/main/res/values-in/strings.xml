@@ -252,7 +252,7 @@
     <string name="sessions_trash_in_the_way">Sesi dengan id ini sudah ada lagi. Hapus yang lebih baru dulu.</string>
     <string name="sessions_trash_damaged">Manifest trash tidak bisa dibaca</string>
     <string name="sessions_trash_not_moved">%1$s tidak bisa dipindahkan. Semua tetap di tempatnya.</string>
-    <string name="sessions_trash_half_moved">%1$s tidak bisa dipindahkan, dan tidak semuanya bisa dikembalikan. Periksa folder trash.</string>
+    <string name="sessions_trash_half_moved">%1$s tidak bisa dipindahkan, dan tidak semuanya bisa dikembalikan. Periksa folder trash %2$s.</string>
     <string name="sessions_trash_title">Sesi terhapus</string>
     <string name="sessions_trash_empty">Trash kosong</string>
     <string name="sessions_trash_connect">Hubungkan untuk memulihkan</string>
