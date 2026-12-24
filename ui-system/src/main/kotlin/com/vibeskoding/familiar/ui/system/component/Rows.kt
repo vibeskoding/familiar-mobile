@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.ui.system.component
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,7 +50,7 @@ fun ActionRow(
         modifier = modifier
             .background(fill)
             .focusEdge(interaction)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick),
         trailing = trailing,
     )
 }
@@ -109,7 +110,7 @@ private fun ToggleRow(
         texts = texts,
         modifier = modifier
             .focusEdge(interaction)
-            .toggleable(state.checked, interaction, indication = null, state.enabled, state.role, onChange)
+            .toggleable(state.checked, interaction, LocalIndication.current, state.enabled, state.role, onChange)
             .alpha(if (state.enabled) 1f else DISABLED_ALPHA),
         trailing = { mark() },
     )

@@ -1,8 +1,10 @@
 package com.vibeskoding.familiar.ui.system.component
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +97,7 @@ fun FamiliarButton(
             modifier = Modifier
                 .clip(boxShape)
                 .background(fill)
+                .indication(interaction, LocalIndication.current)
                 .border(edgeWidth(focused), edge, boxShape)
                 .defaultMinSize(minHeight = ControlTokens.buttonVisual.toComposeDp())
                 .padding(SpacingTokens.s3.toComposeDp(), SpacingTokens.s1.toComposeDp()),
@@ -160,8 +163,15 @@ private fun IconFace(
             .act(interaction),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(ControlTokens.iconButtonVisual.toComposeDp()).background(face.fill, boxShape))
+        Box(
+            Modifier
+                .size(ControlTokens.iconButtonVisual.toComposeDp())
+                .clip(boxShape)
+                .background(face.fill)
+                .indication(interaction, LocalIndication.current),
+        )
         FamiliarIconImage(icon, label, colour = face.icon, size = IconTokens.bar)
+        Tooltip(label, interaction)
     }
 }
 
