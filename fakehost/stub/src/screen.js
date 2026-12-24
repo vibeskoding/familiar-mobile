@@ -15,6 +15,21 @@ const CURRENT = '(current)';
 const MAX_QUOTE_ROWS = 3;
 /** First code point drawn two columns wide; an estimate that is exact for CJK and emoji. */
 const WIDE_FROM = 0x1100;
+/** From the technical signs to the dingbats (`⏵ ─ ❯ ✕`): drawn one column wide, as the frame of the screen needs. */
+const NARROW_FROM = 0x2300;
+const NARROW_TO = 0x27bf;
+
+/**
+ * From this many columns the CLI opens a pane with the changed files beside the conversation after an edit (seen 2.1.348
+ * and 2.1.357): `│` is its left border and `✕` ends the screen's first row. It is 40 columns wide at 110 and at most 90.
+ * It stands beside a dialog, and above the rules of the message box, which span the screen.
+ */
+const PANE_FROM = 110;
+const PANE_NARROWEST = 40;
+const PANE_WIDEST = 90;
+const BESIDE_PANE = 70;
+const PANE_BORDER = '│';
+const PANE_CLOSE = '✕';
 
 /** The recorded cycle of Shift+Tab and the footer of each mode. */
 const MODES = Object.freeze([
@@ -30,7 +45,28 @@ const REWIND_CHOICES = Object.freeze([
   { label: 'Never mind', scope: null },
 ]);
 
-const widthOf = (char) => (char.codePointAt(0) >= WIDE_FROM && !(char >= '─' && char <= '⏿') ? 2 : 1);
+function widthOf(char) {
+  const code = char.codePointAt(0);
+  return code >= WIDE_FROM && !(code >= NARROW_FROM && code <= NARROW_TO) ? 2 : 1;
+}
+
+/** `text` filled with spaces to `columns`; it is already no wider. */
+const padded = (text, columns) => text + ' '.repeat(Math.max(0, columns - [...text].reduce((n, c) => n + widthOf(c), 0)));
+
+const paneWidthOf = (columns, changes) => (changes.length && columns >= PANE_FROM
+  ? Math.min(PANE_WIDEST, Math.max(PANE_NARROWEST, columns - BESIDE_PANE))
+  : 0);
+
+/**
+ * `rows` with the pane of `width` columns beside those before `until`. Its content is that of the files, which a reader of
+ * the screen must never take for a dialog or a reply. O(rows x columns).
+ */
+function withPane(rows, { columns, width, until, changes }) {
+  const side = columns - width;
+  const lines = changes.flatMap((c) => [` ${c.path}`, ...wrap(c.text, width - 4).map((l) => ` +${l}`)]);
+  const paneRow = (y) => (y === 0 ? PANE_CLOSE.padStart(width - 1) : wrap(lines[y - 1] ?? '', width - 1)[0]);
+  return rows.map((row, y) => (y < until ? `${padded(row, side)}${PANE_BORDER}${paneRow(y)}` : row));
+}
 
 /** `text` cut into rows of at most `columns`; line breaks stay. O(characters). */
 function wrap(text, columns) {
@@ -84,6 +120,7 @@ function dialogRows(dialog, columns) {
 function createScreen({ ui }) {
   let mode = Math.max(0, MODES.findIndex((m) => m.mode === ui.mode));
   let prompts = [...ui.prompts];
+  let changes = [...(ui.changes ?? [])];
   let view = 'box';
   let at = 0;
   let escapes = 0;
@@ -151,15 +188,24 @@ function createScreen({ ui }) {
       prompts = [...next];
       at = Math.min(at, prompts.length);
     },
+    /** The session wrote more files. */
+    setChanges(next) {
+      changes = [...next];
+    },
     /** The whole screen as at most `rows` rows. */
     render({ columns, rows, conversation, dialog, draft, isWorking }) {
       const rule = RULE.repeat(columns);
       const footer = INDENT + MODES[mode].footer + (isWorking ? ' · esc to interrupt' : '');
       const views = { box: () => [rule, ...boxRows(draft, columns, rows), rule, footer], list: () => listRows(columns, rows), confirm: () => confirmRows(columns) };
-      const bottom = (dialog ? dialogRows(dialog, columns) : views[view]()).slice(-rows);
+      const width = view === 'box' ? paneWidthOf(columns, changes) : 0;
+      const side = columns - width;
+      const bottom = (dialog ? dialogRows(dialog, side) : views[view]()).slice(-rows);
       const room = rows - bottom.length;
-      const above = room > 0 ? conversation.flatMap((text) => wrap(text, columns - INDENT.length)).slice(-room).map((l) => INDENT + l) : [];
-      return [...above, ...bottom];
+      const above = room > 0 ? conversation.flatMap((text) => wrap(text, side - INDENT.length)).slice(-room).map((l) => INDENT + l) : [];
+      if (!width) return [...above, ...bottom];
+      const all = [...Array(room - above.length).fill(''), ...above, ...bottom];
+      // The rules of the message box span the screen, so the pane ends above them; a dialog leaves it its whole height.
+      return withPane(all, { columns, width, until: dialog ? rows : room, changes });
     },
   };
 }

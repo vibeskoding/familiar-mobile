@@ -1,5 +1,6 @@
 'use strict';
-// What the terminal of a session keeps between two attaches: the permission mode and the prompts one can rewind to.
+// What the terminal of a session keeps between two attaches: the permission mode, the prompts one can rewind to and the
+// files the session changed.
 const { MODES } = require('./screen');
 
 const RESTORES_CONVERSATION = new Set(['both', 'conversation']);
@@ -8,9 +9,16 @@ const RESTORES_CONVERSATION = new Set(['both', 'conversation']);
 function createTerminalState({ io, transcript }) {
   let mode = MODES[0].mode;
   let prompts = [];
+  let changes = [];
 
   return {
-    view: () => ({ mode, prompts: prompts.map((p) => p.text) }),
+    view: () => ({ mode, prompts: prompts.map((p) => p.text), changes }),
+    /** A tool wrote a file; `input` is that of the tool. */
+    changed(input) {
+      const text = input.new_string ?? input.content ?? '';
+      changes = [...changes, { path: String(input.file_path ?? input.notebook_path ?? ''), text: String(text) }];
+      io.broadcast({ t: 'changes', changes });
+    },
     /** Call it before the turn writes: a rewind goes back to the row that is the last one now. */
     remember(text) {
       prompts.push({ text, before: transcript().tip() });
