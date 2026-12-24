@@ -113,6 +113,7 @@ class ChatWiring(
                 reconnect = { services.connections.retry(session.computerId) },
                 markdown = NativeMarkdown,
                 work = work,
+                outgoing = services.prompts.outgoing(session),
             )
         }
         val panel = panelOf(session)
@@ -138,7 +139,8 @@ class ChatWiring(
         }
         // A part of this screen that asks for the agents gets the panel over the chat it stands in.
         val within = remember(session, navigator, panel) { AgentsOverChat(navigator, session, panel::openList) }
-        val parts = remember(session, within) {
+        val sent = holder.sent.collectAsStateWithLifecycle()
+        val parts = remember(session, within, sent) {
             ChatParts(
                 now = services.platform.clock::nowMillis,
                 outgoing = { slots.outgoing.Content(session, within, Modifier) },
@@ -146,6 +148,7 @@ class ChatWiring(
                     slots.decisions.Content(session, within, Modifier)
                     slots.composer.Content(session, within, Modifier)
                 },
+                sent = { sent.value },
             )
         }
         val title = entry?.let(::titleOf)

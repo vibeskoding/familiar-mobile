@@ -160,7 +160,9 @@ private fun markColour(outcome: StepOutcome?): Argb = when (outcome) {
     StepOutcome.Done -> FamiliarTheme.palette.accent.success
     StepOutcome.Failed -> FamiliarTheme.palette.accent.danger
     StepOutcome.Running -> FamiliarTheme.palette.state.working
-    StepOutcome.WaitingForPermission, StepOutcome.WaitingForAnswer -> FamiliarTheme.palette.state.waiting
+    StepOutcome.WaitingForPermission, StepOutcome.MayWaitForPermission, StepOutcome.WaitingForAnswer ->
+        FamiliarTheme.palette.state.waiting
+
     StepOutcome.NoResult, null -> FamiliarTheme.palette.state.saved
 }
 
@@ -185,6 +187,7 @@ private fun outcomeName(outcome: StepOutcome): String = stringResource(
         StepOutcome.Failed -> R.string.chat_outcome_failed
         StepOutcome.Running -> R.string.chat_outcome_running
         StepOutcome.WaitingForPermission -> R.string.chat_outcome_waiting_permission
+        StepOutcome.MayWaitForPermission -> R.string.chat_outcome_may_wait_permission
         StepOutcome.WaitingForAnswer -> R.string.chat_outcome_waiting_answer
         StepOutcome.NoResult -> R.string.chat_outcome_no_result
     },

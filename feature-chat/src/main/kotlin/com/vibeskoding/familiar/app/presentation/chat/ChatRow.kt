@@ -18,7 +18,17 @@ enum class PointKind { Interrupted, Unsupported, RewoundEnd }
 enum class StepKind { Tool, Thinking, Summary, Task, Command, CommandOutput, ShellInput, ShellOutput }
 
 /** What became of a tool call, as far as it is proven; without proof a call without a result is [NoResult]. */
-enum class StepOutcome { Done, Failed, Running, WaitingForPermission, WaitingForAnswer, NoResult }
+enum class StepOutcome {
+    Done,
+    Failed,
+    Running,
+    WaitingForPermission,
+
+    /** The session waits for permission, and which of its open calls asks is not known. */
+    MayWaitForPermission,
+    WaitingForAnswer,
+    NoResult,
+}
 
 /** Whether a step has something to open, and whether it is open. */
 enum class Expansion { Nothing, Closed, Open }
@@ -56,8 +66,8 @@ sealed interface ChatRow {
     /** A piece of what the person sent, untrusted and as written. */
     data class Message(override val key: String, val text: String) : ChatRow
 
-    /** One block of what the agent wrote. */
-    data class Reply(override val key: String, val block: MarkdownBlock) : ChatRow
+    /** One block of what the agent wrote; the last one of a reply has the [source] of all of it, to copy it. */
+    data class Reply(override val key: String, val block: MarkdownBlock, val source: String? = null) : ChatRow
 
     /** What came with a prompt: [pictures] and the names of other files, safe to show. */
     data class Attached(override val key: String, val pictures: Int, val files: List<String>) : ChatRow

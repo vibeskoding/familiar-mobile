@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,10 +49,15 @@ class ChatActions(
 
 /**
  * What the screen gets from outside: [outgoing], which ends the list, and [below], which stands under it, are drawn by
- * other features; [now] is the time in milliseconds.
+ * other features; [now] is the time in milliseconds and [sent] how many messages went out from this phone.
  */
 @Immutable
-class ChatParts(val now: () -> Long, val outgoing: @Composable () -> Unit = {}, val below: @Composable () -> Unit = {})
+class ChatParts(
+    val now: () -> Long,
+    val outgoing: @Composable () -> Unit = {},
+    val below: @Composable () -> Unit = {},
+    val sent: () -> Int = { 0 },
+)
 
 /** One conversation: its [title], the messages and, under them, the parts of the other features. */
 @Composable
@@ -64,6 +70,8 @@ fun ChatScreen(
 ) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         val scroll = rememberTurnScroll()
+        val sent = parts.sent()
+        SideEffect { scroll.follow(sent) }
         // The bar is a second way to the button "Previous turn", so it needs no name of its own (US-140.3).
         val stepsBack = Modifier.pointerInput(scroll) { detectTapGestures { scroll.toPrevious() } }
         AppBar(title ?: stringResource(R.string.chat_untitled), stepsBack, onBack = actions.onBack)

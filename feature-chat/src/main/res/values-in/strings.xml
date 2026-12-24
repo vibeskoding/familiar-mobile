@@ -85,6 +85,7 @@
     <string name="chat_failure_empty">Giliran ini gagal</string>
     <string name="chat_outcome_running">Berjalan</string>
     <string name="chat_outcome_waiting_permission">Menunggu izin</string>
+    <string name="chat_outcome_may_wait_permission">Mungkin menunggu izin</string>
     <string name="chat_outcome_waiting_answer">Menunggu jawaban Anda</string>
     <string name="chat_does_read">Membaca file…</string>
     <string name="chat_does_search">Mencari…</string>

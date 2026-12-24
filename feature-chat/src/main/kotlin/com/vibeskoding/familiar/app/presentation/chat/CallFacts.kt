@@ -14,17 +14,22 @@ private val ASKING_TOOLS = setOf("AskUserQuestion", "ExitPlanMode")
 
 /**
  * What is known about tool calls: their [results] by the id of the call, the calls of the running turn that are still
- * [open], what the session does now ([turn]) and the [agents] by the call that started them.
+ * [open], what the session does now ([turn]) and the [agents] by the call that started them. [askers] are the open
+ * calls that can ask for permission; an agent's call never does.
  */
 internal data class CallFacts(
     val results: Map<String, ToolResult> = emptyMap(),
     val open: Set<String> = emptySet(),
     val turn: TurnState = TurnState.Unknown,
     val agents: Map<String, AgentRun> = emptyMap(),
+    val askers: Set<String> = open,
 ) {
+    private val unanswered: Int by lazy { askers.count { it !in results } }
+
     /**
-     * What became of [step]. While the session waits for the person, no call without a result reads as running: which
-     * of several waits is not said. An agent works on by itself; what waits then is a call of its own (DEC-193).
+     * What became of [step]. While the session waits for the person, no call without a result reads as running, and
+     * with several of them none is said to be the one that waits (US-039.2, DEC-228). An agent works on by itself; what
+     * waits then is a call of its own (DEC-193).
      */
     fun outcomeOf(step: ToolStep): StepOutcome {
         val result = results[step.id]
@@ -36,6 +41,7 @@ internal data class CallFacts(
             turn != TurnState.WaitingForPerson -> StepOutcome.NoResult
             step.name in ASKING_TOOLS -> StepOutcome.WaitingForAnswer
             toolKindOf(step.name) == ToolKind.Agent -> StepOutcome.Running
+            unanswered > 1 -> StepOutcome.MayWaitForPermission
             else -> StepOutcome.WaitingForPermission
         }
     }

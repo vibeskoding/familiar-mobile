@@ -1,11 +1,14 @@
 package com.vibeskoding.familiar.app.ui.chat
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -14,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +51,9 @@ private const val ROWS_AHEAD = 10
 
 private const val OLDER_KEY = "older"
 
+/** How long a block that arrives takes to show (US-140.8); the system setting against animations shortens it. */
+private const val FADE_IN_MILLIS = 160
+
 /**
  * The messages, newest at the bottom, and the [end] under them. The list is laid out from its end: it opens at the
  * newest message, and older rows that arrive above do not move what the person reads.
@@ -61,12 +68,16 @@ internal fun ChatList(
     val list = scroll.list
     val rows = content.rows
     scroll.show(rows, actions.onLoadOlder)
+    SideEffect { scroll.keepPlace() }
     LaunchedEffect(scroll) { snapshotFlow { list.layoutInfo.visibleItemsInfo }.collect(scroll::measured) }
+    LaunchedEffect(scroll) {
+        snapshotFlow { list.isScrollInProgress }.filter { it }.collect { scroll.release() }
+    }
     LoadOlderNearTheTop(list, content.older, actions.onLoadOlder)
     val isLow = currentWindowShape().height <= BarTokens.compactHeightMax
     val isTyping = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Box(Modifier.widthIn(max = CapTokens.content.toComposeDp()), Alignment.BottomCenter) {
-        Rows(list, content, actions, end)
+        Rows(scroll, content, actions, end)
         AnnounceNewMessages(rows, Modifier.align(Alignment.BottomEnd))
         PinnedMessage(scroll, if (isLow) LOW_WINDOW_STRIP else TALL_WINDOW_STRIP, Modifier.align(Alignment.TopCenter))
         // A low window with the keyboard open has no room to spare (US-140.4).
@@ -82,25 +93,32 @@ internal fun ChatList(
 }
 
 @Composable
-private fun Rows(list: LazyListState, content: ChatState.Content, actions: ChatActions, end: @Composable () -> Unit) {
+private fun Rows(scroll: TurnScroll, content: ChatState.Content, actions: ChatActions, end: @Composable () -> Unit) {
     val rows = content.rows
     var asked by rememberSaveable { mutableStateOf<String?>(null) }
     asked?.let { target -> LinkDialog(linkTarget(target), actions.onOpenLink, onDone = { asked = null }) }
     val onRow = remember(actions) { RowActions(actions.onToggle, onLink = { asked = it }, onAgent = actions.onAgent) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        state = list,
+        state = scroll.list,
         contentPadding = PaddingValues(SpacingTokens.padding.toComposeDp()),
         reverseLayout = true,
     ) {
-        item(END_KEY) { Column(Modifier.fillMaxWidth().gapAbove()) { end() } }
+        item(END_KEY) {
+            Column(Modifier.fillMaxWidth().gapAbove()) {
+                end()
+                Spacer(Modifier.height(with(LocalDensity.current) { scroll.spaceUnder.toDp() }))
+            }
+        }
         items(
             count = rows.size,
             key = { rows[rows.lastIndex - it].key },
             contentType = { rows[rows.lastIndex - it]::class },
         ) {
             val row = rows[rows.lastIndex - it]
-            ChatRowBelow(rows.getOrNull(rows.lastIndex - it - 1), row, content.contextWindow, onRow)
+            val held = remember(onRow, row.key) { onRow.holding { scroll.hold(row.key) } }
+            val fadeIn = Modifier.animateItem(tween(FADE_IN_MILLIS), placementSpec = null, fadeOutSpec = null)
+            Box(fadeIn) { ChatRowBelow(rows.getOrNull(rows.lastIndex - it - 1), row, content.contextWindow, held) }
         }
         item(OLDER_KEY) { OlderRow(content.older, actions.onLoadOlder) }
     }
@@ -157,7 +175,17 @@ private fun OlderRow(older: Older, onLoadOlder: () -> Unit) {
 
 /** What a person can do in a row: open or close a step, follow a link, look at an agent. */
 @Immutable
-internal class RowActions(val onToggle: (String) -> Unit, val onLink: (String) -> Unit, val onAgent: (AgentId) -> Unit)
+internal class RowActions(val onToggle: (String) -> Unit, val onLink: (String) -> Unit, val onAgent: (AgentId) -> Unit) {
+    /** These actions, but [first] runs before a step opens or closes. */
+    fun holding(first: () -> Unit): RowActions = RowActions(
+        onToggle = { key ->
+            first()
+            onToggle(key)
+        },
+        onLink = onLink,
+        onAgent = onAgent,
+    )
+}
 
 @Composable
 private fun ChatRowView(row: ChatRow, contextWindow: Long?, actions: RowActions) {

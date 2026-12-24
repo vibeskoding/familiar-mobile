@@ -5,6 +5,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -12,8 +13,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -49,11 +53,11 @@ import com.vibeskoding.familiar.core.transcript.ToolTally
 import com.vibeskoding.familiar.ui.system.render.DiffText
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import kotlin.test.assertEquals
 
 private const val MANY = 100
 private const val TABLE_ROWS = 51
@@ -510,4 +514,55 @@ open class ChatScreenTest {
         compose.onNodeWithText("answer 2 0").assertIsDisplayed()
         assertEquals(emptyList(), events)
     }
+
+    @Test
+    fun aRowThatOpensAtTheEndKeepsItsControlWhereItWas() {
+        val before = List(MANY) { reply("$it", "line $it") }
+        var rows by mutableStateOf(before + step(StepOutcome.Done, Expansion.Closed))
+        val opening = ChatActions({}, {}, {}, onToggle = {
+            rows = before + step(StepOutcome.Done, Expansion.Open) + List(MANY) { reply("d$it", "detail $it") }
+        }, onOpenLink = {})
+        compose.setContent {
+            FamiliarTheme { ChatScreen("My session", content(*rows.toTypedArray()), opening, ChatParts({ NOW })) }
+        }
+        val top = compose.onNodeWithText("ls -a", substring = true).getBoundsInRoot().top
+
+        compose.onNodeWithText("ls -a", substring = true).performClick()
+
+        compose.onNodeWithText("detail 0").assertIsDisplayed()
+        compose.onNodeWithText("ls -a", substring = true).assertTopPositionInRootIsEqualTo(top)
+    }
+
+    @Test
+    fun aMessageSentFromThePhoneGoesToTheEnd() {
+        var sent by mutableIntStateOf(0)
+        show(content(*Array(MANY) { reply("$it", "line $it") }), ChatParts(now = { NOW }, sent = { sent }))
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(MANY / 2)
+        compose.onNodeWithText("line ${MANY - 1}").assertDoesNotExist()
+
+        sent = 1
+
+        compose.onNodeWithText("line ${MANY - 1}").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLetterReadsAsADocumentAndShowsItsSourceOnRequest() {
+        val text = "Dear Ana,\n\nThank you for the notes you sent to me yesterday."
+        show(content(ChatRow.Reply("1", MarkdownBlock.Code("letter", text))))
+
+        compose.onNodeWithText("Letter").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Copy text").assertHasClickAction()
+        compose.onNodeWithText("Show source").performClick()
+        compose.onNodeWithText("Show preview").assertIsDisplayed()
+    }
+
+    @Test
+    fun aReplyIsCopiedFromItsEndAndTheCopyIsConfirmed() {
+        show(content(ChatRow.Reply("1", MarkdownBlock.Paragraph(RichLine("done")), source = "done")))
+
+        compose.onNodeWithContentDescription("Copy reply").performClick()
+
+        compose.onNodeWithContentDescription("Copied").assertIsDisplayed()
+    }
+
 }

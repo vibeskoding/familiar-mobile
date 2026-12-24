@@ -81,7 +81,8 @@ private fun nowOf(calls: List<ToolStep>, steps: List<ChatRow.Step>): GroupNow {
 }
 
 private val StepOutcome.isWaiting: Boolean
-    get() = this == StepOutcome.WaitingForPermission || this == StepOutcome.WaitingForAnswer
+    get() = this == StepOutcome.WaitingForPermission || this == StepOutcome.MayWaitForPermission ||
+        this == StepOutcome.WaitingForAnswer
 
 /** Whether nothing more comes from the call. */
 private val StepOutcome.isOver: Boolean get() = this != StepOutcome.Running && !isWaiting

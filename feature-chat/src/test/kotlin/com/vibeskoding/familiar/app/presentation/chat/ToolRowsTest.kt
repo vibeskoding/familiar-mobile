@@ -49,6 +49,16 @@ class ToolRowsTest {
         assertEquals(StepOutcome.Done, outcomeOf("Bash", inBackground))
     }
 
+    @Test
+    fun withSeveralOpenCallsNoneIsSaidToBeTheOneThatAsks() {
+        val facts = CallFacts(open = setOf("t", "u"), turn = TurnState.WaitingForPerson)
+
+        assertEquals(StepOutcome.MayWaitForPermission, outcomeOf("Bash", facts))
+        val answered = facts.copy(results = mapOf("u" to ToolResult("", failed = false)))
+        assertEquals(StepOutcome.WaitingForPermission, outcomeOf("Bash", answered))
+        assertEquals(StepOutcome.WaitingForPermission, outcomeOf("Bash", facts.copy(askers = setOf("t"))))
+    }
+
     private fun rowsOf(step: ToolStep, result: ToolResult?, open: Set<String> = emptySet()): List<ChatRow> =
         toolRows("7/tool0", step, CallFacts(listOfNotNull(result?.let { "t" to it }).toMap()), open)
 

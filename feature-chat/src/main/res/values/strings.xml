@@ -99,6 +99,7 @@
     <string name="chat_failure_empty">The turn failed</string>
     <string name="chat_outcome_running">Running</string>
     <string name="chat_outcome_waiting_permission">Waiting for permission</string>
+    <string name="chat_outcome_may_wait_permission">May be waiting for permission</string>
     <string name="chat_outcome_waiting_answer">Waiting for your answer</string>
     <string name="chat_does_read">Reading a file…</string>
     <string name="chat_does_search">Searching…</string>
