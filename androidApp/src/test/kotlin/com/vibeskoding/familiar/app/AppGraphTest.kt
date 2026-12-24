@@ -19,10 +19,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class AppGraphTest {
     private val platform = object : Platform {
-        override val context: Context get() = error("no feature may read the context while the graph is built")
+        override val context: Context get() = throw NeedsPhone()
         override val scope: CoroutineScope = TestScope()
         override val clock: WallClock = WallClock { 0L }
         override val phoneState: PhoneState = InMemoryPhoneState()
@@ -62,10 +63,26 @@ class AppGraphTest {
         )
     }
 
+    /** A port that is built on Android ends where it reads the context; one that waits for itself never ends. */
     @Test
     fun readingEveryPortEndsWithoutACycle() {
-        val graph = AppGraph(platform)
-        val ports = with(graph) { listOf(connections, sessions, activity, terminal, prompts, approvals, personCheck) }
-        assertEquals(ports.size, ports.toSet().size)
+        val ports: List<AppGraph.() -> Any?> = listOf(
+            { connections },
+            { sessions },
+            { activity },
+            { terminal },
+            { prompts },
+            { approvals },
+            { personCheck },
+            { appLocker },
+            { problems },
+            { updates },
+        )
+        ports.forEachIndexed { index, read ->
+            val failure = runCatching { AppGraph(platform).read() }.exceptionOrNull()
+            assertTrue(failure == null || failure is NeedsPhone, "port $index: $failure")
+        }
     }
+
+    private class NeedsPhone : IllegalStateException("only a phone has a context")
 }

@@ -2,4 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- To reconnect as soon as the phone has another network, and to stop trying without one. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- To keep the connection while a session works and the app is not on screen, always with a notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <service
+            android:name="com.vibeskoding.familiar.app.adapter.background.KeepAliveForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the SSH connection to the person's own computer open while a coding session they started there works or waits for their answer. It ends 10 minutes after the last session finished, or at once with Disconnect." />
+        </service>
+    </application>
 </manifest>

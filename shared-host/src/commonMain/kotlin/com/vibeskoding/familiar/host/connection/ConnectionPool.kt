@@ -30,6 +30,9 @@ public class ConnectionPool(
     private val registry = ConnectionRegistry(::connectionTo)
     private val network = MutableStateFlow<String?>(null)
 
+    /** The only computers that may be connected now; null while the app is on screen and all may. */
+    private val allowed = MutableStateFlow<Set<Long>?>(null)
+
     /** Follows the saved computers and the network until it is cancelled. */
     public suspend fun run(): Unit = coroutineScope {
         network.value = networks.defaultNetwork().first()
@@ -44,8 +47,12 @@ public class ConnectionPool(
         .map { all -> all.mapNotNull { (id, problem) -> problem?.let { id to it } }.toMap() }
         .distinctUntilChanged()
 
-    override suspend fun link(computerId: Long): Outcome<HostLink, HostError> =
-        registry.find(computerId)?.link() ?: Outcome.Failure(HostError.NotConnected)
+    /** A computer that [keepOnly] let go gets no link before [wake]: a reader that retries must not bring it back. */
+    override suspend fun link(computerId: Long): Outcome<HostLink, HostError> {
+        val mayConnect = allowed.value?.contains(computerId) ?: true
+        val connection = if (mayConnect) registry.find(computerId) else null
+        return connection?.link() ?: Outcome.Failure(HostError.NotConnected)
+    }
 
     override suspend fun retry(computerId: Long) {
         registry.find(computerId)?.dialNow()
@@ -57,11 +64,13 @@ public class ConnectionPool(
 
     /** Lets every connection go except those of [computerIds]: nothing on screen needs them (NFR-R4). */
     public suspend fun keepOnly(computerIds: Set<Long>) {
+        allowed.value = computerIds
         registry.current().filterKeys { it !in computerIds }.values.forEach { it.stop(ConnectionEvent.Released) }
     }
 
     /** The app is on screen again: brings back what [keepOnly] let go and what was out of reach. */
     public suspend fun wake() {
+        allowed.value = null
         registry.current().values
             .filter { it.state.value == ConnectionState.Suspended || it.state.value.isWanted() }
             .forEach { it.dialNow() }

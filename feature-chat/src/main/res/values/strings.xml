@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_untitled">Conversation</string>
+    <string name="chat_loading">Reading the conversation…</string>
+    <string name="chat_empty_title">No messages yet</string>
+    <string name="chat_empty_body">Ask about your code, or type / for commands</string>
+    <string name="chat_problem_not_connected">The computer is not connected.</string>
+    <string name="chat_problem_not_found">This conversation is not on the computer any more.</string>
+    <string name="chat_problem_too_slow">The computer did not answer in time.</string>
+    <string name="chat_problem_other">The conversation could not be read.</string>
+    <string name="chat_retry">Try again</string>
+    <string name="chat_older_load">Load earlier messages</string>
+    <string name="chat_older_loading">Loading earlier messages…</string>
+    <string name="chat_older_failed">Earlier messages could not be read.</string>
+    <string name="chat_jump">Jump to latest</string>
+    <plurals name="chat_jump_unread">
+        <item quantity="one">Jump to latest · %1$d new</item>
+        <item quantity="other">Jump to latest · %1$d new</item>
+    </plurals>
+    <string name="chat_new_message">New message: %1$s</string>
+    <string name="chat_link_title">Open %1$s?</string>
+    <string name="chat_link_open">Open link</string>
+    <string name="chat_link_other_title">This link cannot be opened here</string>
+    <string name="chat_link_copy">Copy link</string>
+    <string name="chat_link_no_browser">No app on this phone can open a web page.</string>
+    <string name="chat_from_you">Your message</string>
+    <string name="chat_step_tool">Tool</string>
+    <string name="chat_step_thinking">Thought</string>
+    <string name="chat_step_task">Task update</string>
+    <string name="chat_step_command">Command</string>
+    <string name="chat_step_command_output">Command output</string>
+    <string name="chat_step_shell_input">Shell</string>
+    <string name="chat_step_shell_output">Shell output</string>
+    <string name="chat_outcome_done">Done</string>
+    <string name="chat_outcome_failed">Failed</string>
+    <string name="chat_outcome_no_result">No result yet</string>
+    <string name="chat_open_step">Show details</string>
+    <string name="chat_close_step">Hide details</string>
+    <string name="chat_opened">Open</string>
+    <string name="chat_closed">Closed</string>
+    <string name="chat_detail_result">Result</string>
+    <string name="chat_result_too_large">Too large to show here (%1$s)</string>
+    <plurals name="chat_pictures">
+        <item quantity="one">%1$d picture</item>
+        <item quantity="other">%1$d pictures</item>
+    </plurals>
+    <string name="chat_point_compacted">Conversation compacted</string>
+    <string name="chat_point_interrupted">You stopped the turn</string>
+    <string name="chat_point_unsupported">A message this app cannot show</string>
+    <string name="chat_point_rewound_end">End of the rewound messages</string>
+    <plurals name="chat_rewound">
+        <item quantity="one">Rewound: %1$d message left the conversation</item>
+        <item quantity="other">Rewound: %1$d messages left the conversation</item>
+    </plurals>
+    <plurals name="chat_show_all">
+        <item quantity="one">Show all %1$d line</item>
+        <item quantity="other">Show all %1$d lines</item>
+    </plurals>
+    <plurals name="chat_group_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
+    <plurals name="chat_group_open">
+        <item quantity="one">%1$d without a result</item>
+        <item quantity="other">%1$d without a result</item>
+    </plurals>
+    <plurals name="chat_did_read">
+        <item quantity="one">Read %1$d file</item>
+        <item quantity="other">Read %1$d files</item>
+    </plurals>
+    <plurals name="chat_did_search">
+        <item quantity="one">Searched %1$d time</item>
+        <item quantity="other">Searched %1$d times</item>
+    </plurals>
+    <plurals name="chat_did_fetch">
+        <item quantity="one">Fetched %1$d page</item>
+        <item quantity="other">Fetched %1$d pages</item>
+    </plurals>
+    <plurals name="chat_did_run">
+        <item quantity="one">Ran %1$d command</item>
+        <item quantity="other">Ran %1$d commands</item>
+    </plurals>
+    <plurals name="chat_did_agent">
+        <item quantity="one">Ran %1$d agent</item>
+        <item quantity="other">Ran %1$d agents</item>
+    </plurals>
+    <plurals name="chat_did_other">
+        <item quantity="one">Used %1$d other tool</item>
+        <item quantity="other">Used %1$d other tools</item>
+    </plurals>
+    <plurals name="chat_did_create">
+        <item quantity="one">Created %1$d file</item>
+        <item quantity="other">Created %1$d files</item>
+    </plurals>
+    <plurals name="chat_did_edit">
+        <item quantity="one">Edited %1$d file</item>
+        <item quantity="other">Edited %1$d files</item>
+    </plurals>
+    <string name="chat_large_item">Large item (%1$s)</string>
+    <string name="chat_failure_empty">The turn failed</string>
+</resources>

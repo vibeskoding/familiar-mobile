@@ -1,7 +1,7 @@
 'use strict';
 // Parity batch A (2026-12-22): gaps of familiar-vscode that mobile lacked (sweep 3, H-01 .. H-13). Each check has a positive run and a negative run:
 // H-01 approvals watch indicator (US-183), H-06 queued message actions (US-184), H-10 honest running states (US-185), H-11 selection menu (US-186),
-// H-12 interrupted row and H-13 "No approvals needed in this mode" (US-187), H-08 dock ceiling and H-09 scroll rules (US-176, US-140), H-15 no
+// H-12 interrupted row and H-13 "No approvals needed in this mode" in the Approvals popup (US-187), H-08 dock ceiling and H-09 scroll rules (US-176, US-140), H-15 no
 // "Esc to stop" hint (US-023, US-126), DEC-150 /btw retention (US-151). Step functions are serialised into the page: no closure over this file.
 const { C, V } = require('../c.js');
 const A = 'chat';
@@ -36,14 +36,14 @@ module.exports = [
     MORE, ['tap', 'Details'], ['see', 'Not checked yet'], ['notsee', 'Set up approvals']]),
 
   // ---------------------------------------------------------------- H-13 and H-12
-  C('PA-03', A, 'H-13, DEC-157: in a mode that asks for nothing (Bypass) a muted line reads "No approvals needed in this mode" while nothing waits (TP); a card of the session hides it (TP)', ['US-187'], ['SC-15'], 'N', [
-    chat('Workspace-wide lint'), ['see', 'No approvals needed in this mode'],
+  C('PA-03', A, 'H-13, DEC-194: in a mode that asks for nothing (Bypass) the Approvals popup reads "No approvals needed in this mode" (TP); it never stands above the message box, with or without a card (TN)', ['US-187'], ['SC-15', 'SC-108'], 'N', [
+    chat('Workspace-wide lint'), ['notsee', 'No approvals needed in this mode'], ['tap', 'button:Approvals'], ['see', 'No approvals needed in this mode'], ['press', 'Escape'],
     ['do', 'a pending approval card of this session appears', (Fam) => { const card = Object.assign({}, Fam.store.get('cards').find((c) => c.id === 'k-perm-1'), { id: 'k-pa-1', sessionId: 's14' }); Fam.store.set('cards', Fam.store.get('cards').concat([card])); }],
     ['notsee', 'No approvals needed in this mode']]),
-  C('PA-04', A, 'H-13, DEC-157: a mode that asks (Ask before edits) shows no such line; switching the session to Auto shows it (TN, TP)', ['US-187'], ['SC-15'], 'N', [
-    chat('Fix flaky login test'), ['notsee', 'No approvals needed in this mode'],
+  C('PA-04', A, 'H-13, DEC-194: a mode that asks (Ask before edits) has no such line and no Approvals button; switching the session to Auto gives both (TN, TP)', ['US-187'], ['SC-15', 'SC-108'], 'N', [
+    chat('Fix flaky login test'), ['assert', 'no Approvals button', (Fam, a, X) => !X.find('button:Approvals') || 'there is one'],
     ['do', 'the session is set to Auto', (Fam) => { Fam.store.patchById('sessions', 's01', { permissionMode: 'auto' }); }],
-    ['see', 'No approvals needed in this mode']]),
+    ['tap', 'button:Approvals'], ['see', 'No approvals needed in this mode']]),
   C('PA-05', A, 'H-12: the interrupt marker of a stopped turn is one muted row "You stopped this turn." with no action (TP: after Stop and in the seeded Rename env vars session)', ['US-187', 'US-029'], ['SC-15'], 'N', [
     chat('Fix flaky login test'), ['tap', 'Stop this turn'], ['see', 'You stopped this turn.'],
     ['assert', 'the row is a system row of kind stopped with no button in it', () => { const r = Array.from(document.querySelectorAll('.fam-tx-system[data-kind="stopped"]')).pop(); return (!!r && !r.querySelector('button') && getComputedStyle(r).color !== getComputedStyle(document.body).color) || (r ? 'has a button or is not muted' : 'no row'); }],

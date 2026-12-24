@@ -15,7 +15,7 @@ import com.vibeskoding.familiar.core.layout.SidebarMode
  * ends.
  */
 class ShellModel(private val saved: SavedStateHandle) : ViewModel() {
-    /** The activity asks them before any view, because a key reaches no pane while nothing has the focus. */
+    /** The activity asks them too, because a key reaches no pane while nothing has the focus. */
     val shortcuts: Shortcuts = Shortcuts()
 
     private val stores = mutableMapOf<Long, ViewModelStore>()

@@ -1,0 +1,29 @@
+package com.vibeskoding.familiar.app.ui.computers
+
+import androidx.compose.runtime.Immutable
+import com.vibeskoding.familiar.app.presentation.computers.ConnectionBlocker
+import com.vibeskoding.familiar.core.computer.Computer
+
+/** Carries a text to the computer: onto the clipboard, or through the share sheet of the phone. */
+@Immutable
+data class TextActions(val copy: (String) -> Unit, val share: (String) -> Unit)
+
+/** What the person can do on the list of computers. */
+@Immutable
+data class ComputersActions(
+    val back: () -> Unit,
+    val add: () -> Unit,
+    val open: (Computer) -> Unit,
+    val remove: (Computer) -> Unit,
+    val putStopAway: () -> Unit,
+    val text: TextActions,
+)
+
+/** What the person can do about one computer. [trust] gives `false` when the answer could not be stored. */
+@Immutable
+data class DetailsActions(
+    val leave: () -> Unit,
+    val retry: () -> Unit,
+    val trust: (ConnectionBlocker.VerifyIdentity) -> Unit,
+    val text: TextActions,
+)

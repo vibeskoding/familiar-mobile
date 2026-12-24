@@ -29,9 +29,16 @@ class PromptScreenTest {
 
     @Test
     fun aHintIsNotADraftButTypedTextIs() {
-        listOf("Try \"fix the test\"", "Press up to edit queued messages", "\u001B[7mR\u001B[0;2mun the tests\u001B[0m")
-            .forEach { assertEquals("", promptScreenOf(box(it))?.draft, it) }
-        listOf("try it", "x", "\u001B[7mR\u001B[0mun the tests").forEach {
+        listOf(
+            "\u001B[2mTry \"fix the test\"\u001B[0m",
+            "\u001B[7mT\u001B[0mry \"fix the test\"",
+            "\u001B[7mP\u001B[0mress up to edit queued messages",
+            "\u001B[7mR\u001B[0;2mun the tests\u001B[0m",
+        ).forEach { assertEquals("", promptScreenOf(box(it))?.draft, it) }
+        val cursorOnFirst = screen(rule, "❯ Try \"fix the test\"", rule, "\u001B[2;3H")
+        assertEquals("", promptScreenOf(cursorOnFirst)?.draft)
+        val typed = listOf("Try \"fix the test\"", "Press up twice", "Try \"x\"\u001B[7m \u001B[0m")
+        (typed + listOf("try it", "x", "\u001B[7mR\u001B[0mun the tests")).forEach {
             assertTrue(assertNotNull(promptScreenOf(box(it))).draft.isNotEmpty(), it)
         }
     }
@@ -64,9 +71,11 @@ class PromptScreenTest {
     @Test
     fun aRunningTurnIsSeen() {
         assertTrue(assertNotNull(promptScreenOf(box("", "  ⏸ manual mode on · esc to interrupt"))).isWorking)
-        val spinner = screen("✻ Thinking… (3s · ↓ 9 tokens)", "", rule, "❯ ", rule)
-        assertTrue(assertNotNull(promptScreenOf(spinner)).isWorking)
-        assertFalse(assertNotNull(promptScreenOf(box(""))).isWorking)
+        fun isWorking(status: String) = assertNotNull(promptScreenOf(screen(status, "", rule, "❯ ", rule))).isWorking
+        listOf("✻ Thinking… (3s · ↓ 9 tokens)", "* Thinking… (1h 2m 3s)", "· Thinking… (esc to interrupt)")
+            .forEach { assertTrue(isWorking(it), it) }
+        listOf("", "✻ Worked for 3s", "  press esc to interrupt", "● Press esc to interrupt it", "  ✻ Thinking… (3s)")
+            .forEach { assertFalse(isWorking(it), it) }
     }
 
     @Test

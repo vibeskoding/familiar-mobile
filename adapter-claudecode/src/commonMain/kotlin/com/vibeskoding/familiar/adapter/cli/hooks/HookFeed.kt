@@ -1,0 +1,143 @@
+package com.vibeskoding.familiar.adapter.cli.hooks
+
+import com.vibeskoding.familiar.core.approval.ApprovalRequest
+import com.vibeskoding.familiar.core.approval.CardEvent
+import com.vibeskoding.familiar.core.approval.CardState
+import com.vibeskoding.familiar.core.approval.isOpen
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.signing.hex
+import com.vibeskoding.familiar.host.approval.ApprovalCard
+import com.vibeskoding.familiar.host.approval.CardsState
+import com.vibeskoding.familiar.host.connection.FollowUse
+import com.vibeskoding.familiar.host.connection.HostConnections
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
+
+/** True while the hook files on the computer may be trusted with a card and an answer. */
+internal val CardsState.takesAnswers: Boolean
+    get() = when (this) {
+        CardsState.Watching, CardsState.Outdated -> true
+
+        CardsState.AppTooOld,
+        CardsState.Changed,
+        CardsState.NotChecked,
+        is CardsState.NewPhones,
+        is CardsState.Off,
+        -> false
+    }
+
+/** What the events say about the sessions, beside the cards. */
+internal class SessionFacts {
+    /** Sessions with a request that has no card. */
+    val withoutCard = MutableStateFlow<Set<SessionRef>>(emptySet())
+
+    /** The permission mode each session last reported. */
+    val modes = MutableStateFlow<Map<SessionRef, String>>(emptyMap())
+}
+
+/** Turns the event lines of one computer into cards. It belongs to one watch and is not shared between threads. */
+internal class HookFeed(
+    private val computerId: Long,
+    private val connections: HostConnections,
+    private val packages: HostHookPackages,
+    private val tools: DeskTools,
+    private val cards: CardList,
+    private val facts: SessionFacts,
+) {
+    private val reader = RequestReader(tools.sha256)
+
+    /** The last lines that were handled. A new connection repeats the latest ones, and an old end must not end anew. */
+    private val handled = LinkedHashSet<String>()
+
+    /** Reads the events until the connection or the script ends. The last events come first, so nothing is missed. */
+    suspend fun follow(scope: CoroutineScope) {
+        val place = tools.records.of(computerId)?.place ?: return
+        val link = connections.link(computerId).getOrNull() ?: return
+        link.follow(HookScripts.follow(place), FollowUse.Events).collect { read ->
+            read.getOrNull()?.takeIf(::isNew)?.let(HookEvent::parse)?.let { onEvent(it, scope) }
+        }
+    }
+
+    private fun isNew(line: String): Boolean {
+        val added = handled.add(line)
+        if (handled.size > HookScripts.LAST_EVENTS) handled.remove(handled.first())
+        return added
+    }
+
+    private suspend fun onEvent(event: HookEvent, scope: CoroutineScope) {
+        val session = SessionRef(computerId, event.session)
+        when (event) {
+            is HookEvent.Asked -> onAsked(session, event, scope)
+            is HookEvent.TooLarge -> facts.withoutCard.update { it + session }
+            is HookEvent.Ended -> onEnded(event)
+            is HookEvent.Happened -> onHappened(session, event)
+        }
+    }
+
+    private suspend fun onAsked(session: SessionRef, asked: HookEvent.Asked, scope: CoroutineScope) {
+        val seen = packages.verify(computerId).getOrNull()
+        val left = asked.until - (seen?.hostNow ?: asked.until)
+        if (seen == null || !seen.state.takesAnswers || left <= 0) return
+        val request = read(session, asked, seen.record.place)
+        if (request == null) {
+            facts.withoutCard.update { it + session }
+        } else {
+            cards.add(request)
+            scope.launch {
+                delay(left.seconds + EXPIRY_GRACE)
+                cards.apply(asked.id, CardEvent.Ended)
+            }
+        }
+    }
+
+    /** The request itself. One that is not what the hook announced gets no card. */
+    private suspend fun read(session: SessionRef, asked: HookEvent.Asked, place: HookPlace): ApprovalRequest? {
+        val ticket = RequestTicket(computerId, asked.id, tools.clock.nowMillis())
+        return connections.link(computerId).getOrNull()?.files
+            ?.read(place.request(asked.id), offset = 0L, length = RequestReader.MAX_REQUEST_BYTES + 1)
+            ?.getOrNull()
+            ?.let { reader.read(ticket, it) }
+            ?.takeIf { it.hash == asked.hash && it.decision.session == session }
+    }
+
+    private fun onEnded(event: HookEvent.Ended) {
+        cards.apply(event.id, if (event.reason == HookEnd.Decided) CardEvent.Accepted else CardEvent.Ended)
+    }
+
+    /** The same tool use went on, or the turn ended, while a card was open: the person at the computer answered. */
+    private suspend fun onHappened(session: SessionRef, event: HookEvent.Happened) {
+        event.mode?.let { mode -> facts.modes.update { it + (session to mode) } }
+        facts.withoutCard.update { it - session }
+        cards.all.value.filter { it.isAnsweredBy(session, event) }.forEach { card ->
+            val id = card.request.decision.id
+            cards.apply(id, CardEvent.SeenOnComputer)
+            cancel(id)
+        }
+    }
+
+    /** An answer of this phone that is on its way says so itself, in the line that ends the hook. */
+    private fun ApprovalCard.isAnsweredBy(session: SessionRef, event: HookEvent.Happened): Boolean {
+        val waits = request.decision.session == session && state.isOpen && state !is CardState.Sending
+        val use = ToolUse(request.tool, tools.sha256.hex(request.input))
+        return waits && (event.event in TURN_ENDS || event.use == use)
+    }
+
+    /** Tells the hook to stop waiting. It would stop by itself soon, so a failure changes nothing. */
+    private suspend fun cancel(id: String) {
+        val place = tools.records.of(computerId)?.place ?: return
+        connections.link(computerId).getOrNull()?.files?.replace(place.cancel(id), ByteArray(0), expectedSha256 = null)
+    }
+
+    private companion object {
+        /** The hook's own end line says why it ended; this only closes a card whose line never came. */
+        val EXPIRY_GRACE = 3.seconds
+
+        /** After these no request of the turn can be open. */
+        val TURN_ENDS = setOf("Stop", "StopFailure", "Interrupt", "SessionEnd")
+    }
+}

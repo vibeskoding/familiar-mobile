@@ -18,7 +18,6 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.window.layout.WindowInfoTracker
-import androidx.window.layout.WindowLayoutInfo
 import com.vibeskoding.familiar.app.shell.Shell
 import com.vibeskoding.familiar.app.shell.ShellModel
 import com.vibeskoding.familiar.core.layout.Fold
@@ -38,24 +37,24 @@ class MainActivity : ComponentActivity() {
         val graph = (application as FamiliarApplication).graph
         setContent {
             CompositionLocalProvider(LocalFold provides currentFold()) {
-                FamiliarTheme { Shell(shell, graph.features, graph.notices) }
+                FamiliarTheme {
+                    graph.Locked { Shell(shell, graph.features, graph.notices) }
+                }
             }
         }
     }
 
-    /** A shortcut comes first; Esc closes the support pane only when nothing on the screen used it. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val isEscape = event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_DOWN
-        return shell.shortcuts.handle(ComposeKeyEvent(event)) ||
-            super.dispatchKeyEvent(event) ||
-            (isEscape && shell.closeTool())
-    }
+    /** A key that no view used, also while nothing has the focus: a shortcut, or Esc for the support pane. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = shell.shortcuts.handle(ComposeKeyEvent(event)) ||
+        (keyCode == KeyEvent.KEYCODE_ESCAPE && shell.closeTool()) ||
+        super.onKeyDown(keyCode, event)
 
     @Composable
     private fun currentFold(): Fold? {
         val layouts = remember { WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this) }
-        val layout by layouts.collectAsStateWithLifecycle(WindowLayoutInfo(emptyList()))
+        val layout by layouts.collectAsStateWithLifecycle(initialValue = null)
         val width = LocalWindowInfo.current.containerSize.width
-        return separatingFold(layout, WindowMeasure(LocalDensity.current, LocalLayoutDirection.current, width))
+        val window = WindowMeasure(LocalDensity.current, LocalLayoutDirection.current, width)
+        return layout?.let { separatingFold(it, window) }
     }
 }

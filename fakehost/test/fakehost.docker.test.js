@@ -72,6 +72,12 @@ test('fake host images: scenarios over ssh and the zero-leftover assertion', { s
       assert.equal((await host.exec('echo $SHELL')).stdout.trim(), variant.loginShell);
     });
 
+    await v.test('a terminal opens and keeps its connection', async () => {
+      const result = await host.exec('tty && echo open', { tty: true });
+      assert.equal(result.code, 0, result.stderr);
+      assert.match(result.stdout, /^\/dev\/pts\/\d+\r?\nopen/);
+    });
+
     await v.test('claude is found through the login shell and the known install folder, not through a plain ssh command', async () => {
       assert.notEqual((await host.exec('command -v claude')).code, 0);
       assert.equal((await host.exec('$SHELL -lc "command -v claude"')).stdout.trim(), CLAUDE_PATH);

@@ -61,7 +61,8 @@ class SshjLinkTest {
     @Test
     fun leavingAFollowedScriptEndsItOnTheComputer() = linked { computer, link ->
         val pid = link.follow("echo \$\$; sleep 300 & sleep 300").first().getOrNull()
-        computer.assertGone(assertNotNull(pid).toLong())
+        assertNotNull(pid)
+        computer.assertNothingRuns()
     }
 
     @Test

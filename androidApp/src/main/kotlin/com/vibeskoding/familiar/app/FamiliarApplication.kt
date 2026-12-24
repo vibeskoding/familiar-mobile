@@ -1,6 +1,8 @@
 package com.vibeskoding.familiar.app
 
 import android.app.Application
+import android.os.Process
+import com.vibeskoding.familiar.app.computers.ComputersWiring
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppServicesOwner
 import kotlinx.coroutines.launch
@@ -16,8 +18,17 @@ class FamiliarApplication :
 
     override fun onCreate() {
         super.onCreate()
-        DebugGuards.install(GuardReaction.Crash)
+        // The picture service draws in an isolated process, which may not open the store or any other file.
+        if (Process.isIsolated()) return
+        installGuards()
+        ComputersWiring.prepareProcess()
         graph.startQueue()
         platform.scope.launch { platform.records.purgeExpired() }
     }
+
+    /**
+     * The app only logs a violation: a phone's own framework raises some while it draws a window, and ending the
+     * process for those closed the app on the owner's phone (2026-12-24). A test that wants more installs it itself.
+     */
+    internal fun installGuards() = DebugGuards.install(GuardReaction.Log)
 }

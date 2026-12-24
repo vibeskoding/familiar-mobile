@@ -10,7 +10,7 @@
   `src/vscode/removal.js`, `src/vscode/deletion.js`, `docs/concepts.md`, `README.md:82-129` (bullet legend, actions).
 - Deliberate phone differences come from the plan (`docs/plan/05-stories.md` US-017.2, DEC-68) and `prototype/SPEC.md`
   §0.4, §A.2, §C. A row in §9 is **not** a defect; anything else that differs from §1-§8 is.
-- Item ids (`P-nn`) are used in defect reports. **Total: 175 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14, P-153..P-161 in §15, P-162..P-164 in §16, P-177..P-182 in §19 and P-193..P-203 in §21) + **32 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
+- Item ids (`P-nn`) are used in defect reports. **Total: 185 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14, P-153..P-161 in §15, P-162..P-164 in §16, P-177..P-182 in §19, P-193..P-203 in §21 and P-204..P-213 in §22) + **32 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
   + **16 layout rules** (§10).
 
 ---
@@ -332,7 +332,7 @@ mobile never lacks a feature that VS Code has; mobile may have more. Checks `PA-
 | Id | familiar-vscode | Mobile | Where |
 |---|---|---|---|
 | P-142 | **Approvals watch indicator** (`feat/approvals-icon`): a header button that says whether approval cards can reach the panel | Session ⋮ › Details row **Approvals** (watching, not watching with **Set up approvals**, not checked yet); the warning dot on ⋮ only when not watching; no new icon (US-183, DEC-157, H-01) | SPEC SC-15 ⋮ menu, `sessions-13` |
-| P-143 | "No approvals needed in this mode" in the modes the CLI does not prompt in | A muted line above the composer in Auto and Bypass while nothing waits (US-187, DEC-157, H-13). Edit automatically still asks for commands on mobile, so it shows no line **[UNVERIFIED against VS Code, which lists acceptEdits too]** | SPEC SC-15 |
+| P-143 | "No approvals needed in this mode" in the modes the CLI does not prompt in | The sentence in the Approvals popup in Auto and Bypass, never above the composer (P-204; US-187, DEC-157, DEC-194, H-13). Edit automatically still asks for commands on mobile, so it shows no line **[UNVERIFIED against VS Code, which lists acceptEdits too]** | SPEC SC-15 |
 | P-144 | Actions on a queued message (F-080) | Send now, Edit (dialog) and Remove as 48 dp text buttons under the held block at the end of the chat, disabled with the reason when they cannot run (US-184, DEC-164) | SPEC composer, `chat-02` |
 | P-145 | A row runs only on evidence; finished agents no longer read Running; header "{n} agents, {m} running" | Running only with a working session on a connected computer, "Done", "No result", the chip and header sentence, main agent not counted (US-185, H-10) | SPEC SC-85, `chat-17`, `chat-10` |
 | P-146 | Selection action on transcript text | Copy, Quote and **Ask about this** (opens SC-99 with the quote) in a touch selection menu (US-186, H-11) | SPEC SC-15, `chat-11` |
@@ -550,7 +550,7 @@ entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 r
 
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|
-| D-50 | A small, plain diagram draws by itself (50 lines, 3,000 characters, no settings or data; not a gantt, packet or block); every other one waits for a click | The same rule and limits, and three more that ask: a text size in a style, more than 50 line breaks in labels or 400 words of a state or entity chart, and any kind that was not measured | A state chart of 930 names on 10 lines passes the shared rule and takes 3.1 s on a desktop; a phone is slower |
+| D-50 | A small, plain diagram draws by itself (50 lines, 3,000 characters, no settings or data; not a gantt, packet or block); every other one waits for a click | The same rule and limits, 400 words of any kind, 10 line breaks and references included (P-210, P-213), and two more that ask: a text size in a style, and any kind that was not measured; a style that only paints draws | A state chart of 930 names on 10 lines passes the shared rule and takes 3.1 s on a desktop; a phone is slower |
 | D-51 | The hooks view names events and matchers, never what a hook runs | The phone's sheet shows the command of a project hook and only the program of a user hook | US-143.1, DEC-128 |
 | D-52 | **Close screen** for a CLI screen left open in the terminal | Open Terminal only | P-157: the app sends no key to a page it does not recognise (US-192) |
 | D-53 | The group of waiting calls stands alone; the card docks above the message box | The card with the whole command stands right under the group | Cards are inline on the phone (US-034) |
@@ -565,3 +565,35 @@ entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 r
 | "Cannot continue this session" line with one action (N-12) | S | Not in the brief of this batch | Next batch |
 | A Markdown link target over 600 characters is text (F-125) | S | As in §17.1 | The same parser task |
 | A reply of only no-break spaces | S | The corpus rule and the phone draw nothing; familiar-vscode's reader draws the empty reply. No case pins it | Tell familiar-vscode |
+
+## 22. Parity batch D1 (2026-12-24): approvals popup, pending effort, live figures, resume, mentions
+
+Reference: familiar-vscode `release/2.0.0` (source read 2026-12-24). Auto-compact and "Always allow" on approval cards wait for the owner and are not touched here.
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-204 | Answered requests and the mode note move from above the message box into a popup of an Approvals button in the composer, newest first, with the count not seen yet (e90f09b2) | The same button, count and words (SC-108); the call of an answered request stays in the chat as its row (D-54) | SPEC SC-15, SC-108, US-038.7, US-187.2, DEC-194 |
+| P-205 | After an answer the focus goes to the message box; a repeated key and the second click of a double click press nothing; a held Enter sends once (0ad0695e) | The same, a double tap included, and a press within 500 ms of a card that arrived, moved or left (D-55, D-57) | SPEC SC-15, US-035.10, DEC-194 |
+| P-206 | A chosen effort level stays and reads "applying" or "queued" until the CLI took it; during a turn a note says the running turn keeps the old level (68b92747) | The same words in the picker, the composer and the Command menu | SPEC SC-23, US-033.2, DEC-195 |
+| P-207 | The token count of the working line is the CLI's own, read from its screen; it holds while reply text streams (76a50989) | The same, every 0.5 s while the chat is on screen | SPEC SC-15, US-023.4, DEC-195 |
+| P-208 | The context share is read within 0.5 s of new records (68b92747) | The same, in the ring and in SC-88 | US-145.5, DEC-195 |
+| P-209 | A session with a job record is resumed with no flag; an empty copy the CLI makes all the same is removed, nothing is sent, and no second try is made (2641e263, 16c949ab) | The same; the message stays as "Not sent" with the reason (script IS-30) | US-051.3, US-051.4, DEC-196 |
+| P-210 | A diagram of any kind with more than 400 words waits for the button (5a0b20be, 06862389) | The same, counted the same way | SPEC "Mermaid blocks", US-154.3, DEC-191 |
+| P-211 | `@` lists the session's folder and the folders added to it: icon, name, folder; files used in an editor first, dot files last; a link is listed and not entered (23aedc79, bd06cd5f) | The same; "used" is opened on this phone (D-56) | SPEC SC-21, US-031.1, DEC-197 |
+| P-212 | (no counterpart: familiar-vscode has no drawn terminal question) | Every row of the question's title stands behind the bar, so none can look like an option | SPEC SC-15, US-041.10 |
+| P-213 | A diagram with more than 10 line breaks and tags in its labels, or with a character written as a reference, with or without its semicolon, waits for the button (28e42ed7, 0ffff438) | The same | SPEC "Mermaid blocks", US-154.3, DEC-191 |
+
+| Id | familiar-vscode | Mobile difference | Why |
+|---|---|---|---|
+| D-54 | Cards stand in a region above the message box | A card to answer stands in the chat (in tabletop above the message box); an answered one becomes the row of its call | Cards are inline on the phone (D-53, US-034) |
+| D-55 | The message box takes the focus | The same, and on touch the on-screen keyboard stays closed until the box is tapped | A keyboard over half the screen after each answer |
+| D-56 | Files used in an editor, then other open tabs, come first | Files opened on this phone, the last first | The phone has no tabs of VS Code |
+| D-57 | The second click of a double click is dropped | So is any press on an answer within 500 ms of a change of the cards | A finger covers the button it presses, and the next card moves under it 400 ms later |
+
+### 22.1 Kept open
+
+| Item | Size | Why | Next step |
+|---|---|---|---|
+| F-084 auto-compact, "Always allow" on approval cards | M | Owner decisions are pending | Owner |
+| Document cards, pictures, the visual restyle | M | Next batch | Batch D2 |
+| How the CLI's status line and its "Set effort level" line read over the phone's terminal channel | S | Checked by familiar-vscode on CLI 2.1.357 only **[UNVERIFIED on the phone]** | With the terminal reader of US-023 |

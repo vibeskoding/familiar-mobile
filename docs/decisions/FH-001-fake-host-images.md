@@ -39,7 +39,7 @@ the host scripts as the variation in OpenSSH.
 - PID 1 is `tini`, which reaps every orphan, so a zombie in a test is a real parent that does not wait.
 - `claude` lives in `~/.local/bin` and is on the PATH of a login shell only, as on a real computer (SPK-11); `FAKEHOST_CLAUDE_PATH_MODE=plain` also
   links it into `/usr/local/bin`.
-- The container runs with all capabilities dropped except those sshd needs (CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, SYS_CHROOT, KILL,
+- The container runs with all capabilities dropped except those sshd needs (AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, SYS_CHROOT, KILL,
   NET_BIND_SERVICE), `no-new-privileges`, 256 PIDs, 256 MB, and its port published on `127.0.0.1` only.
 
 ## Consequences

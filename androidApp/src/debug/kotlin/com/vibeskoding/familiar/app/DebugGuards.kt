@@ -9,7 +9,7 @@ import java.util.concurrent.Executor
 /**
  * Debug-build guards (TE-120, engineering standard 6): StrictMode watches the main thread for disk, network and slow
  * calls and the process for the VM violations listed in [vmPolicy]. A violation is never
- * silent: it crashes the process unless the caller chose another [GuardReaction].
+ * silent: the caller chooses the [GuardReaction], and the least of them is the log.
  */
 internal object DebugGuards {
     private val callingThread = Executor { it.run() }
@@ -25,7 +25,7 @@ internal object DebugGuards {
         // detectAll(): main-thread disk reads and writes, network, slow calls, resource mismatches, unbuffered I/O.
         val builder = StrictMode.ThreadPolicy.Builder().detectAll()
         // Except explicit garbage collection: the platform's own activity leak check (detectActivityLeaks below) asks
-        // for one when an activity closes, which would end the app. detekt forbids the call in our code.
+        // for one when an activity closes, which is no fault of ours. detekt forbids the call in our code.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) builder.permitExplicitGc()
         react(
             reaction,

@@ -36,6 +36,7 @@ internal class SshjConnector(
     private val identity: DeviceIdentity,
     private val io: CoroutineDispatcher,
     private val limits: ConnectLimits = ConnectLimits(),
+    private val linkOf: (SSHClient, CoroutineDispatcher) -> OwnedLink = ::SshjLink,
 ) : HostConnector,
     LinkConnector {
     override suspend fun connect(address: SshAddress, pinned: HostKey?): Outcome<OwnedLink, ConnectError> {
@@ -90,7 +91,7 @@ internal class SshjConnector(
 
     private fun signIn(client: SSHClient, username: String, key: KeyPair): Outcome<OwnedLink, ConnectError> =
         when (val failure = failureOf { client.authPublickey(username, KeyPairWrapper(key)) }) {
-            null -> Outcome.Success(SshjLink(client, io))
+            null -> Outcome.Success(linkOf(client, io))
             else -> Outcome.Failure(SshFailures.ofSigningIn(failure))
         }
 
