@@ -217,4 +217,29 @@ class ConnectionKeeperTest {
         phone.pass(1.minutes)
         assertEquals(ConnectionState.Idle, phone.state(DESK))
     }
+
+    @Test
+    fun whoEndsTheBackgroundConnectionGetsItBackWithTheScreen() = runTest {
+        policy.value = BackgroundConnection.Always
+        sessions.value = listOf(entry(DESK, working))
+        val phone = phone()
+        // On screen there is nothing to end, and it must not count later.
+        phone.keeper.endBackground()
+        onScreen.value = false
+        phone.pass(1.minutes)
+        assertIs<ConnectionState.Online>(phone.state(DESK))
+
+        phone.keeper.endBackground()
+        phone.pass(Duration.ZERO)
+        assertEquals(kept(), phone.keeper.kept.value)
+        assertEquals(ConnectionState.Suspended, phone.state(DESK))
+        assertEquals(HostError.NotConnected, phone.pool.link(DESK).errorOrNull())
+
+        onScreen.value = true
+        phone.pass(Duration.ZERO)
+        assertIs<ConnectionState.Online>(phone.state(DESK))
+        onScreen.value = false
+        phone.pass(1.days)
+        assertIs<ConnectionState.Online>(phone.state(DESK))
+    }
 }

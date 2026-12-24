@@ -10,4 +10,21 @@
     <string name="computers_vpn_hint">Is your VPN on?</string>
     <string name="computers_connected_explained">This phone and the computer trust each other. Your sessions show in the list.</string>
     <string name="computers_done">Done</string>
+    <string name="computers_disconnect">Disconnect</string>
+    <string name="computers_background_channel">Background connection</string>
+    <string name="computers_background_channel_explained">Shows while the app keeps a connection open in the background</string>
+    <string name="computers_notice_connected">Connected to %1$s</string>
+    <string name="computers_notice_connecting">Connecting to %1$s</string>
+    <plurals name="computers_count">
+        <item quantity="one">%1$d computer</item>
+        <item quantity="other">%1$d computers</item>
+    </plurals>
+    <plurals name="computers_notice_working">
+        <item quantity="one">%1$d working</item>
+        <item quantity="other">%1$d working</item>
+    </plurals>
+    <plurals name="computers_notice_waiting">
+        <item quantity="one">%1$d needs you</item>
+        <item quantity="other">%1$d need you</item>
+    </plurals>
 </resources>

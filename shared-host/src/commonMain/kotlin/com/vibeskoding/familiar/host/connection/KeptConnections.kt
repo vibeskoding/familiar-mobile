@@ -28,6 +28,7 @@ internal data class BackgroundSituation(
     val policy: BackgroundConnection,
     val states: Map<Long, ConnectionState>,
     val sessions: Map<Long, ActiveSessions>,
+    val ended: Boolean,
 )
 
 /** Why a computer is worth a connection in the background, and since when (the caller's clock). */
@@ -87,6 +88,8 @@ internal fun holdsAfter(before: Map<Long, Hold>, situation: BackgroundSituation,
 /** What stays open at [nowMs]. O(computers). */
 internal fun keptAt(situation: BackgroundSituation, holds: Map<Long, Hold>, nowMs: Long): KeptConnections = when {
     situation.onScreen -> KeptConnections.All
+
+    situation.ended -> KeptConnections.Only(emptyMap())
 
     else -> when (situation.policy) {
         BackgroundConnection.OnlyWhileOpen -> KeptConnections.Only(emptyMap())

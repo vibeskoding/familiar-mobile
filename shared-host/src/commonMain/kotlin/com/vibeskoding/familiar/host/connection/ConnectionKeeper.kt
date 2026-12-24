@@ -33,6 +33,9 @@ public class ConnectionKeeper(
 ) {
     private val mutableKept = MutableStateFlow<KeptConnections>(KeptConnections.All)
 
+    /** The person ended the background connection; it holds until the app is on screen again. */
+    private val ended = MutableStateFlow(false)
+
     /** What stays open now; whoever keeps the process alive follows it. */
     public val kept: StateFlow<KeptConnections> = mutableKept
 
@@ -40,9 +43,18 @@ public class ConnectionKeeper(
     public suspend fun run(): Unit = decisions().collect { decision ->
         mutableKept.value = decision
         when (decision) {
-            KeptConnections.All -> pool.wake()
+            KeptConnections.All -> {
+                ended.value = false
+                pool.wake()
+            }
+
             is KeptConnections.Only -> pool.keepOnly(decision.computers.keys)
         }
+    }
+
+    /** Lets every background connection go at once, whatever the setting says. On screen there is none to end. */
+    public fun endBackground() {
+        if (mutableKept.value is KeptConnections.Only) ended.value = true
     }
 
     @OptIn(ExperimentalCoroutinesApi::class) // reason: transformLatest is the operator for a rule that also ages
@@ -50,7 +62,7 @@ public class ConnectionKeeper(
         var holds = emptyMap<Long, Hold>()
         // Starts without sessions: a list that never arrives must not keep every connection open.
         val active = inputs.sessions.map(::activeByComputer).onStart { emit(emptyMap()) }.distinctUntilChanged()
-        combine(inputs.onScreen, inputs.policy, pool.states(), active, ::BackgroundSituation)
+        combine(inputs.onScreen, inputs.policy, pool.states(), active, ended, ::BackgroundSituation)
             .map { situation ->
                 holds = holdsAfter(holds, situation, now())
                 situation to holds
