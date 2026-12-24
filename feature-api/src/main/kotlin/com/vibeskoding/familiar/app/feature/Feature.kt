@@ -59,8 +59,9 @@ fun interface BlockSlot {
 }
 
 /**
- * The blocks of a reply that the files feature draws and the chat shows (US-154, US-231). The chat offers a preview
- * only for a kind that has a slot; without one the block stays source.
+ * The blocks of a reply that the files feature draws and the chat shows (US-154, US-202, US-231). The chat offers a
+ * preview only for a kind that has a slot; without one the block stays source. Which of the three drawing slots a
+ * fence takes is `drawingKind` of `core/document`.
  */
 data class DrawnBlocks(
     /** `mermaid` fences. */
@@ -69,6 +70,12 @@ data class DrawnBlocks(
     val formula: BlockSlot? = null,
     /** `json` fences, as a tree. */
     val json: BlockSlot? = null,
+    /** SVG source, as a picture. */
+    val svg: BlockSlot? = null,
+    /** draw.io files, with a page picker. */
+    val drawio: BlockSlot? = null,
+    /** Excalidraw scenes. */
+    val excalidraw: BlockSlot? = null,
 )
 
 /** The parts the chat screen shows but does not own. */
