@@ -10,6 +10,7 @@ import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.session.SessionDirectory
+import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,17 @@ public class FakeSessionDirectory(entries: List<SessionEntry> = emptyList()) : S
     override fun session(ref: SessionRef): Flow<SessionEntry?> = current.map { all -> all.find { it.ref == ref } }
 
     override suspend fun refresh(): Unit = Unit
+
+    /** Every session that was woken, in order. */
+    public val woken: MutableList<SessionRef> = mutableListOf()
+
+    /** What [wake] answers; by default the session itself, as for one that already runs. */
+    public var wakeAnswer: (SessionRef) -> Outcome<SessionRef, WakeError> = { Outcome.Success(it) }
+
+    override suspend fun wake(session: SessionRef): Outcome<SessionRef, WakeError> {
+        woken += session
+        return wakeAnswer(session)
+    }
 }
 
 /** Activity a test sets through [turnState]; every session shares it. */
