@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_title">Pengaturan</string>
     <string name="settings_appearance">Tampilan</string>
-    <string name="settings_appearance_about">Tema</string>
+    <string name="settings_appearance_about">Tema dan kerapatan</string>
     <string name="settings_chat">Sesi</string>
     <string name="settings_chat_about">Yang dilakukan Familiar sendiri dalam percakapan</string>
     <string name="settings_background">Koneksi latar belakang</string>
@@ -40,6 +40,11 @@
     <string name="settings_theme_light">Terang</string>
     <string name="settings_theme_dark">Gelap</string>
     <string name="settings_theme_system_help">Mengikuti tema dan ukuran huruf ponsel Anda.</string>
+    <string name="settings_density">Kerapatan</string>
+    <string name="settings_density_normal">Normal</string>
+    <string name="settings_density_compact">Ringkas</string>
+    <string name="settings_density_normal_help">Lebih banyak ruang di sekitar teks.</string>
+    <string name="settings_density_compact_help">Lebih banyak isi sekaligus di layar. Tombol tetap mudah diketuk.</string>
     <string name="settings_font_size">Mengikuti ukuran huruf ponsel Anda.</string>
     <string name="settings_background_keep">Tetap terhubung</string>
     <string name="settings_keep_work">Selama sesi berjalan</string>
@@ -135,4 +140,13 @@
     <string name="settings_update_channel">Pembaruan aplikasi</string>
     <string name="settings_update_notify_title">Pembaruan siap</string>
     <string name="settings_update_notify_text">Familiar %1$s menunggu ketukan Anda untuk dipasang.</string>
+    <string name="settings_chat_line">Tinggi baris obrolan</string>
+    <string name="settings_chat_line_help">Jarak antarbaris dalam percakapan. Ukuran teks tetap.</string>
+    <string name="settings_chat_line_12">1,2</string>
+    <string name="settings_chat_line_13">1,3</string>
+    <string name="settings_chat_line_14">1,4</string>
+    <string name="settings_chat_line_15">1,5</string>
+    <string name="settings_chat_line_16">1,6</string>
+    <string name="settings_chat_line_17">1,7</string>
+    <string name="settings_chat_line_18">1,8</string>
 </resources>

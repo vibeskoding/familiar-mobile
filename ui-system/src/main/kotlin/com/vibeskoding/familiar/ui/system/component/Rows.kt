@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.ui.system.component
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +34,11 @@ import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
-/** A row that opens something. [trailing] holds a value, a mark or a "More actions" button. */
+/**
+ * A row that opens something. [selected] fills the row, for a list that stays beside what it opens; a list of choices
+ * marks the current one with a check in [trailing] instead, never both. [trailing] holds a value, a mark or a "More
+ * actions" button.
+ */
 @Composable
 fun ActionRow(
     texts: RowTexts,
@@ -49,7 +54,7 @@ fun ActionRow(
         modifier = modifier
             .background(fill)
             .focusEdge(interaction)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+            .clickable(interaction, LocalIndication.current, role = Role.Button, onClick = onClick),
         trailing = trailing,
     )
 }
@@ -87,7 +92,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .heightIn(min = OverlayTokens.menuSection.toComposeDp())
             .wrapContentHeight(Alignment.CenterVertically)
-            .padding(horizontal = SpacingTokens.padding.toComposeDp())
+            .padding(horizontal = SpacingTokens.edge.toComposeDp())
             .semantics { heading() },
         role = TextRole.Section,
         colour = FamiliarTheme.palette.surface.foregroundMuted,
@@ -109,7 +114,7 @@ private fun ToggleRow(
         texts = texts,
         modifier = modifier
             .focusEdge(interaction)
-            .toggleable(state.checked, interaction, indication = null, state.enabled, state.role, onChange)
+            .toggleable(state.checked, interaction, LocalIndication.current, state.enabled, state.role, onChange)
             .alpha(if (state.enabled) 1f else DISABLED_ALPHA),
         trailing = { mark() },
     )
@@ -124,8 +129,8 @@ private fun RowFrame(texts: RowTexts, modifier: Modifier, trailing: @Composable 
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = height.toComposeDp())
-            .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s1.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+            .padding(SpacingTokens.edge.toComposeDp(), SpacingTokens.tight.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.rowIcon.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         texts.icon?.let { FamiliarIconImage(it, label = null, colour = palette.surface.foregroundMuted) }

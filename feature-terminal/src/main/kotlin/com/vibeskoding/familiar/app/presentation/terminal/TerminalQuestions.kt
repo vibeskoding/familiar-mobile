@@ -18,10 +18,10 @@ class TerminalQuestions internal constructor(
         if (isSafeLink(address)) ask(TerminalQuestion.OpenLink(address))
     }
 
-    /** The person agreed to [question], the one that was on the screen. */
-    fun allow(question: TerminalQuestion) {
+    /** The person agreed to [question], the one that was on the screen. Returns whether the phone could do it. */
+    fun allow(question: TerminalQuestion): Boolean {
         dismiss(question)
-        when (question) {
+        return when (question) {
             is TerminalQuestion.CopyText -> phone.copy(question.text)
             is TerminalQuestion.OpenLink -> phone.openLink(question.address)
         }

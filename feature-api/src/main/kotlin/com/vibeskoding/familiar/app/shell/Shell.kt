@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +24,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.vibeskoding.familiar.app.feature.AppShortcut
@@ -52,17 +55,30 @@ private data class PlacedEntry(val entry: Entry, val at: Span, val navigator: Na
 
 /**
  * The app in the current [window]: its panes, its keyboard shortcuts and the messages above them. [notices] is drawn
- * over the panes at the top, for what concerns the whole app, such as an update.
+ * at the top, for what concerns the whole app, such as an update, and the panes start under it. [onPlaces] gets the
+ * places the panes draw whenever they change, and an empty list while the app is not on the screen.
  */
 @Composable
-fun Shell(model: ShellModel, features: List<Feature>, notices: AppSlot, window: WindowShape = currentWindowShape()) {
+fun Shell(
+    model: ShellModel,
+    features: List<Feature>,
+    notices: AppSlot,
+    onPlaces: (List<Destination>) -> Unit,
+    window: WindowShape = currentWindowShape(),
+) {
     val shortcuts = model.shortcuts
     var isHelpShown by rememberSaveable { mutableStateOf(false) }
     ShortcutScope(shortcuts) {
         ShellShortcuts(model) { isHelpShown = true }
-        Panes(model, features, window)
+        var noticeHeight by remember { mutableIntStateOf(0) }
+        val room = with(LocalDensity.current) { noticeHeight.toDp() }
+        CompositionLocalProvider(LocalNoticeRoom provides room) { Panes(model, features, onPlaces, window) }
         val navigator = remember(model) { ShellMoves(model, showDrawer = {}).fromSupport }
-        notices.Content(navigator, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
+        val above = Modifier.align(Alignment.TopCenter).safeDrawingPadding().onSizeChanged { noticeHeight = it.height }
+            // Opaque, so that the line between two panes does not run through a message.
+            .background(FamiliarTheme.palette.surface.background.toColor())
+        // The box stays when there is no message, so its height goes back to nothing.
+        Box(above) { notices.Content(navigator, Modifier) }
         MessageHost(LocalMessages.current, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
         if (isHelpShown) ShortcutSheet(shortcuts.bound, onDismiss = { isHelpShown = false })
     }
@@ -88,7 +104,12 @@ private fun ShellShortcuts(model: ShellModel, showHelp: () -> Unit) {
  * by [shellPanes] for the current window. A pane keeps its state when it moves, because it is the same composition.
  */
 @Composable
-private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShape) {
+private fun Panes(
+    model: ShellModel,
+    features: List<Feature>,
+    onPlaces: (List<Destination>) -> Unit,
+    window: WindowShape,
+) {
     val stack = model.stack
     val panes = shellPanes(window, stack.open, model.sidebar, listMinimum())
     var drawer by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +118,8 @@ private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShap
     moves.listIsBeside = !drawerFits
     val states = rememberSaveableStateHolder()
     ForgetClosedPlaces(stack) { states.removeState(it) }
+    val shown = placed(panes, stack, moves)
+    ReportPlaces(shown.map { it.entry.place }, onPlaces)
     BackHandler(enabled = stack.canGoBack || drawer) { if (drawer && drawerFits) drawer = false else moves.back() }
 
     Box(
@@ -104,9 +127,9 @@ private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShap
             .openDrawerFromEdge(enabled = drawerFits && !drawer) { drawer = true }
             .onKeyEvent { it.key == Key.Escape && it.type == KeyEventType.KeyDown && model.closeTool() },
     ) {
-        placed(panes, stack, moves).forEach { (entry, at, navigator) ->
+        shown.forEach { (entry, at, navigator) ->
             key(entry.id) {
-                Pane(at, panes.down, window) {
+                Pane(at, heightOf(entry.place, features, panes, window), window) {
                     EntryScope(entry, model, states) { Draw(features, entry.place, navigator) }
                 }
             }
@@ -125,9 +148,15 @@ private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShap
 
 @Composable
 private fun Draw(features: List<Feature>, place: Destination, navigator: Navigator) {
-    val owner = remember(features, place) { features.first { it.owns(place) } }
+    val owner = remember(features, place) { ownerOf(features, place) }
     owner.Content(place, navigator, Modifier.fillMaxSize())
 }
+
+/** On a table a place with a dock reaches below the fold; the others stay above it. */
+private fun heightOf(place: Destination, features: List<Feature>, panes: ShellPanes, window: WindowShape): Span =
+    if (ownerOf(features, place).hasDock(place)) window.area.down else panes.down
+
+private fun ownerOf(features: List<Feature>, place: Destination): Feature = features.first { it.owns(place) }
 
 private fun placed(panes: ShellPanes, stack: PlaceStack, moves: ShellMoves): List<PlacedEntry> = listOfNotNull(
     panes.list?.let { PlacedEntry(stack.home, it, moves.fromList) },
@@ -180,8 +209,9 @@ private fun ForgetClosedPlaces(stack: PlaceStack, forget: (Long) -> Unit) {
 private fun listMinimum(): Dp {
     val measurer = rememberTextMeasurer(cacheSize = 1)
     val density = LocalDensity.current
-    return remember(measurer, density) {
-        val pixels = measurer.measure("0".repeat(LIST_MIN_CHARACTERS), TextRole.Row.style).size.width
+    val style = TextRole.Row.style
+    return remember(measurer, density, style) {
+        val pixels = measurer.measure("0".repeat(LIST_MIN_CHARACTERS), style).size.width
         with(density) { pixels.toDp() }.toTokenDp()
     }
 }

@@ -5,7 +5,9 @@ interface PhoneActions {
     /** The text on the clipboard, or null when there is none. */
     fun clipboardText(): String?
 
-    fun copy(text: String)
+    /** Puts [text] on the clipboard; false when it did not work. */
+    fun copy(text: String): Boolean
 
-    fun openLink(address: String)
+    /** Opens [address] in the browser; false when no app can. */
+    fun openLink(address: String): Boolean
 }

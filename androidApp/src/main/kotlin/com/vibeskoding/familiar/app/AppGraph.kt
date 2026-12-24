@@ -15,11 +15,15 @@ import com.vibeskoding.familiar.app.data.store.StoreDatabase
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.ChatSlots
+import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.feature.PendingFeature
 import com.vibeskoding.familiar.app.feature.Platform
+import com.vibeskoding.familiar.app.feature.stacked
 import com.vibeskoding.familiar.app.files.FilesWiring
 import com.vibeskoding.familiar.app.sessions.SessionsWiring
 import com.vibeskoding.familiar.app.settings.SettingsWiring
+import com.vibeskoding.familiar.app.shell.LocalData
 import com.vibeskoding.familiar.app.terminal.TerminalWiring
 import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
@@ -28,6 +32,7 @@ import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
+import com.vibeskoding.familiar.host.files.DraftStore
 import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
@@ -48,6 +53,7 @@ internal class AndroidPlatform(
 ) : Platform {
     private val store = LocalStore(io) { StoreDatabase.open(context) }
 
+    val localData: LocalData = AndroidLocalData(context, io)
     override val scope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher)
     override val clock: WallClock = WallClock(System::currentTimeMillis)
     override val phoneState: PhoneState = SqlPhoneState(store)
@@ -86,12 +92,22 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     /** Builds what works without a screen: the queue sends the messages that were held before a restart. */
     fun startQueue(): PromptDesk = prompts
 
+    /** Deletes the unsaved edits of computers that were removed, now and from now on. */
+    fun startDrafts(): DraftStore = files.startDrafts()
+
     /** Shows [content], the whole app, only while the app lock is open (US-071). */
     @Composable
     fun Locked(content: @Composable () -> Unit) = approvalCards.Locked(content)
 
+    /** Shows "Set up Familiar" until a new person has finished it, and then [content], the app itself (US-010). */
+    @Composable
+    fun Setup(content: @Composable () -> Unit) = computers.Setup(content)
+
+    /** Which places the panes draw now: a session the person looks at needs no notification (US-054.6). */
+    fun placesOnScreen(places: List<Destination>) = computers.placesOnScreen(places)
+
     /** What concerns the whole app, drawn above every pane. */
-    val notices: AppSlot get() = settingsScreens.notices
+    val notices: AppSlot by lazy { stacked(computers.notices, settingsScreens.notices) }
 
     /** Every feature with screens; each destination has exactly one owner (`AppGraphTest`). */
     val features: List<Feature> by lazy {
@@ -103,6 +119,17 @@ internal class AppGraph(override val platform: Platform) : AppServices {
             terminalView.feature,
             files.feature,
             settingsScreens.feature,
+            PendingFeature(pending),
+        )
+    }
+
+    /** Places whose feature does not draw them yet. */
+    private companion object {
+        val pending = setOf(
+            Destination.ComputerCards::class,
+            Destination.Project::class,
+            Destination.Agents::class,
+            Destination.Report::class,
         )
     }
 }

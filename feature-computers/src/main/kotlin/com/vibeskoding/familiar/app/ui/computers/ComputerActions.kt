@@ -2,7 +2,9 @@ package com.vibeskoding.familiar.app.ui.computers
 
 import androidx.compose.runtime.Immutable
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionBlocker
+import com.vibeskoding.familiar.app.presentation.computers.SaveResult
 import com.vibeskoding.familiar.core.computer.Computer
+import com.vibeskoding.familiar.core.computer.ComputerForm
 
 /** Carries a text to the computer: onto the clipboard, or through the share sheet of the phone. */
 @Immutable
@@ -17,6 +19,14 @@ data class ComputersActions(
     val remove: (Computer) -> Unit,
     val putStopAway: () -> Unit,
     val text: TextActions,
+)
+
+/** What the form to add a computer does. [save] checks what was typed and stores it. */
+@Immutable
+data class AddComputerActions(
+    val save: suspend (ComputerForm) -> SaveResult,
+    val saved: (Computer) -> Unit,
+    val cancel: () -> Unit,
 )
 
 /** What the person can do about one computer. [trust] gives `false` when the answer could not be stored. */

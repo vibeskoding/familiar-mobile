@@ -54,6 +54,7 @@ private fun ConnectionStatus(ui: ComputerDetailsUi, actions: DetailsActions, mod
     Panel(
         title = ui.computer.label,
         modifier = modifier,
+        onBack = actions.leave,
         actions = { if (online) Done(actions) else StillTrying(ui.state, actions) },
     ) {
         FamiliarText(addressOf(ui.computer), colour = FamiliarTheme.palette.surface.foregroundMuted)
@@ -74,7 +75,6 @@ private fun Done(actions: DetailsActions) {
 
 @Composable
 private fun StillTrying(state: ConnectionState, actions: DetailsActions) {
-    FamiliarButton(stringResource(SystemR.string.back), actions.leave)
     if (state != ConnectionState.Connecting) {
         FamiliarButton(stringResource(SystemR.string.retry_now), actions.retry, weight = ButtonWeight.Primary)
     }

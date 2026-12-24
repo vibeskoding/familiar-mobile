@@ -6,6 +6,8 @@ android.permission.REQUEST_INSTALL_PACKAGES	Hands a verified update to the insta
 android.permission.FOREGROUND_SERVICE	Keeps the connection open in the background while sessions work, as chosen in the settings; WorkManager also brings it along
 android.permission.FOREGROUND_SERVICE_SPECIAL_USE	The type of that service (DEC-25): no other type fits an SSH connection that a person started
 android.permission.POST_NOTIFICATIONS	Tells the person that a session needs an answer, and shows that the background connection runs; Android asks first
+android.permission.USE_BIOMETRIC	Asks for the fingerprint or face of the person before an approval is signed and before the locked app opens
+android.permission.HIDE_OVERLAY_WINDOWS	Keeps windows of other apps off an approval card, so nobody can be tricked into tapping Allow
 android.permission.RECEIVE_BOOT_COMPLETED	From WorkManager: the daily update check survives a restart of the phone
 android.permission.WAKE_LOCK	From WorkManager: the phone stays awake while the check runs
 com.vibeskoding.familiar.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION	From AndroidX core: our own permission, so that no other app reaches receivers registered at run time

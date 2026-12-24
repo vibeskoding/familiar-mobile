@@ -16,7 +16,9 @@ import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
 import com.vibeskoding.familiar.app.presentation.computers.HealthUi
+import com.vibeskoding.familiar.app.ui.computers.AddComputerActions
 import com.vibeskoding.familiar.app.ui.computers.AddComputerScreen
+import com.vibeskoding.familiar.app.ui.computers.BackgroundStopNotice
 import com.vibeskoding.familiar.app.ui.computers.ComputerDetailsScreen
 import com.vibeskoding.familiar.app.ui.computers.ComputersActions
 import com.vibeskoding.familiar.app.ui.computers.ComputersScreen
@@ -64,7 +66,7 @@ private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Mod
                 back = navigator::back,
                 add = { navigator.open(Destination.AddComputer) },
                 open = { navigator.open(Destination.ComputerDetails(it.id)) },
-                remove = { ports.scope.launch { ports.computers.remove(it) } },
+                remove = { ports.scope.launch { ports.computers.remove(it.id) } },
                 putStopAway = { ports.scope.launch { ports.health.putAway() } },
                 text = textActionsOf(context),
             ),
@@ -73,16 +75,25 @@ private fun Computers(ports: ComputersPorts, navigator: Navigator, modifier: Mod
     }
 }
 
+/** The unread notice of [health], or nothing. */
+@Composable
+internal fun UnreadStop(health: BackgroundHealth, scope: CoroutineScope, modifier: Modifier) {
+    val unseen by health.unseen.collectAsStateWithLifecycle(initialValue = null)
+    unseen?.let { stop -> BackgroundStopNotice(stop, { scope.launch { health.putAway() } }, modifier) }
+}
+
 @Composable
 private fun AddComputer(ports: ComputersPorts, navigator: Navigator, modifier: Modifier) {
     AddComputerScreen(
-        save = ports.computers::save,
-        onSaved = { computer ->
-            // The filled form is done with; Back leads to where it was opened.
-            navigator.back()
-            navigator.open(Destination.ComputerDetails(computer.id))
-        },
-        onCancel = navigator::back,
+        actions = AddComputerActions(
+            save = ports.computers::save,
+            saved = { computer ->
+                // The filled form is done with; Back leads to where it was opened.
+                navigator.back()
+                navigator.open(Destination.ComputerDetails(computer.id))
+            },
+            cancel = navigator::back,
+        ),
         modifier = modifier,
     )
 }

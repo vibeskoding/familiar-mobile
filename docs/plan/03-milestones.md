@@ -27,15 +27,15 @@ flowchart LR
 | Milestone | Outcome | Epics (build order in `04-epics.md`) | Stories |
 |---|---|---|---|
 | M0 | Foundation and spikes: the risky parts are proven; the harness and gates exist | E-01, E-02, E-19 + M0 gate spikes | TE only |
-| M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 83 |
-| M2 (alias MVP) | Work on files and large screens: edit, HTML, CSV, changes, organisation, several computers, adaptive panes and fold postures, and parity with Familiar for Visual Studio Code 2.0 | E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 113 |
+| M1 | Owner daily driver: watch, unblock and instruct sessions from the phone; preview files; self-update | E-43, E-03, E-04, E-15, E-05, E-06, E-11, E-07, E-10, E-08, E-09, E-12, E-13, E-14, E-17, E-16, E-18 | 86 |
+| M2 (alias MVP) | Work on files and large screens: edit, HTML, CSV, changes, organisation, several computers, adaptive panes and fold postures, and parity with Familiar for Visual Studio Code 2.0 | E-20, E-21, E-22, E-23, E-25, E-36, E-38, E-39, E-42, E-44 | 118 |
 | M3 | Public Android beta | E-24, E-26, E-27, E-28, E-29, E-30, E-31, E-37 | 20 |
 | M4 | iOS | E-34 | 1 (epic-level) |
-| Later | After M4, unordered until scheduled | E-32, E-33, E-35, E-40, E-41 | 8 |
+| Later | After M4, unordered until scheduled | E-32, E-33, E-35, E-40, E-41 | 7 |
 
 Large-screen rule (owner requirement 8; `aspects/ux-large-screens.md` §7):
 - M1: every screen adapts to the window size class (CAC-ADAPTIVE: Tier 3 baseline, width caps, hinge avoidance,
-  keyboard and mouse basics) and is compact (CAC-COMPACT, P13), built from one measured token set and one set of
+  keyboard and mouse basics) and follows the size rules in both densities, Normal and Compact (CAC-COMPACT, P13, US-240), built from one measured token set and one set of
   primitives (E-43; DEC-101..DEC-103), with every sheet, dialog and picker inside one screen half under a hinge (DEC-102). From 840 dp the Sessions list is a permanent sidebar
   beside the session; below 840 dp the list is the home screen and opens as a modal drawer inside a session (US-134;
   DEC-63, DEC-69). A pending card is always visible (US-135). State survives fold, unfold, resize and process death
@@ -78,9 +78,9 @@ Rule (reproducible with `python3 -I docs/plan/tools/sizes.py`, by plan-tl):
 | Milestone | Cumulative ideal days (low / mid / high) | Fast date | **Forecast** | Slow date | Earlier proposal |
 |---|---|---|---|---|---|
 | M0 | 27.5 / 41.05 / 53.75 | 2027-01-19 | **2027-02-09** | 2027-03-09 | 2027-01-08 |
-| M1 | 106.5 / 171.65 / 234.5 | 2027-04-05 | **2027-07-07** | 2027-11-19 | 2027-01-29 |
-| M2 (alias MVP) | 173.75 / 287.35 / 396.5 | 2027-06-08 | **2027-11-15** | 2028-07-05 | 2027-02-26 |
-| M3 | 192.25 / 317.3 / 437.5 | 2027-07-02 | **2027-12-27** | 2028-09-07 | 2027-03-26 |
+| M1 | 109 / 175.9 / 240.5 | 2027-04-07 | **2027-07-12** | 2027-11-29 | 2027-01-29 |
+| M2 (alias MVP) | 178.5 / 296 / 409 | 2027-06-11 | **2027-11-24** | 2028-07-21 | 2027-02-26 |
+| M3 | 197 / 325.95 / 450 | 2027-07-07 | **2028-01-05** | 2028-09-26 | 2027-03-26 |
 | M4 | E-34 top-down only | not dated | not dated (after DEC-20, DEC-62, OB-11) | — | — |
 
 Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (2027-02-09), M1 2027-06-25 → 2027-07-02
@@ -99,7 +99,7 @@ Round 7 (2026-12-21, prototype acceptance) moved the forecasts: M0 unchanged (20
 choice is the owner's (OB-01, deferred to M0 exit):
 - **A** Keep the scope, plan with the forecast column, and commit dates at M0 exit with the measured T.
 - **B** A thin M1 (E-03..E-10, E-13, E-16). It fails owner requirements 3 and 5 and principle P2 at M1.
-- **C** Keep M1 on 2027-01-29 (wd 27). That needs T ≈ 6.9 (171.65 ÷ (27 − 2)). Not credible.
+- **C** Keep M1 on 2027-01-29 (wd 27). That needs T ≈ 6.9 (175.9 ÷ (27 − 2)). Not credible.
 
 **Recommendation: A**, plus the "first dogfood build" checkpoint when E-03..E-09 pass. Daily use then starts early, and T
 gets its second measurement there.
@@ -157,7 +157,7 @@ with a recorded verdict.
 
 | Part | Content |
 |---|---|
-| Scope in | The design system every screen is built from: the measured token set, the layout policy for size, posture and hinge, the overlay, scaffold and list primitives, and the formatters (E-43; DEC-101..DEC-105). Add a computer safely (US-001, 003-007, 009) with a host check and hook consent (US-010-016), all inside one "Set up Familiar" wizard (DEC-76). One Sessions list with Familiar states (sections Needs you, Working, Recent, Archived; group by Status or Project; Background as a filter), beside the session from 840 dp (US-017-019, 134; DEC-69). State kept across fold, resize and process death (US-136); the sticky "Needs you" bar (US-135); every screen adaptive and compact (CAC-ADAPTIVE, CAC-COMPACT). Chat from the transcript with the tool-call timeline and working line, agent rows, and the read-only agents panel with drill-down to each agent's prompt and tool calls; the composer with the mode inside the box and an always-visible live agent count; turn stepping, interrupt and end (US-020-024, 027-031, 140; DEC-78, DEC-79, DEC-87, DEC-91, DEC-95, DEC-97). Signed approval, question and plan cards, approval log and mode indicator (US-034-040, 129). Terminal fallback and folder trust (US-041-043). Project picker and switch (US-044-047). Continuing Visual Studio Code and PC sessions, read-only while open elsewhere (US-049-053). Notifications with Deny and Open, and the background connection (US-054-058). Explorer tree with git colours, and preview of any file by content (US-026, 059-068, 141; DEC-81, DEC-85). App lock and screen privacy (US-071-072). One-tap self-update (US-073-077). Settings, About, usage, diagnostics and cache (US-078-082) |
+| Scope in | The design system every screen is built from: the measured token set, the layout policy for size, posture and hinge, the overlay, scaffold and list primitives, and the formatters (E-43; DEC-101..DEC-105). Add a computer safely (US-001, 003-007, 009) with a host check and hook consent (US-010-016), all inside one "Set up Familiar" wizard (DEC-76). One Sessions list with Familiar states (sections Needs you, Working, Recent, Archived; group by Status or Project; Background as a filter), beside the session from 840 dp (US-017-019, 134; DEC-69). State kept across fold, resize and process death (US-136); the sticky "Needs you" bar (US-135); every screen adaptive and compact (CAC-ADAPTIVE, CAC-COMPACT). Chat from the transcript with the tool-call timeline and working line, agent rows, and the read-only agents panel with drill-down to each agent's prompt and tool calls; the composer with the mode inside the box and an always-visible live agent count; turn stepping, interrupt and end (US-020-024, 027-031, 140; DEC-78, DEC-79, DEC-87, DEC-91, DEC-95, DEC-97). Signed approval, question and plan cards, approval log and mode indicator (US-034-040, 129). Terminal fallback and folder trust (US-041-043). Project picker and switch (US-044-047). Continuing Visual Studio Code and PC sessions, read-only while open elsewhere (US-049-053). Notifications with Deny and Open, and the background connection (US-054-058). Explorer tree with git colours, and preview of any file by content (US-026, 059-068, 141; DEC-81, DEC-85). App lock and screen privacy (US-071-072). One-tap self-update (US-073-077). Settings, About, usage, diagnostics and cache (US-078-082), with a Normal and a Compact display (US-240) |
 | Scope out | Everything in M2-Later; see §10 for each item with its reason and target |
 
 **Demo test (pass/fail).** It is deterministic: no step depends on what a model writes. It runs in 3 parts:
@@ -212,7 +212,7 @@ hotspot and `tcpdump`) run once at setup with the owner's password prompt; nothi
 | 1.19 | A, Wi-Fi | Scenario `agents`: the stub writes tool-call and result pairs (Read, Edit, Bash, Grep) and 2 subagents, one done with 6 tools and one running | Open the session; expand a tool group; tap the composer's agents chip; open the running agent | Screen recording; `adb shell uiautomator dump` compared with the scenario JSONL | Consecutive tool calls form one group with a plain-words summary; the running tool stays visible; the agents chip shows 1 running and stays visible at 360 dp; the agents panel lists the main session and both subagents with status, elapsed time and current action, equal to the JSONL; the drill-down shows the agent's prompt and its tool calls; the panel offers no Stop or transcript action in M1 (US-022, US-024, US-027; DEC-78, DEC-87, DEC-97) |
 | 1.20 | A, Wi-Fi | Scenario `long-work` finished (40 messages) | In the chat tap ↑ three times, then ↓; in the Sessions list scroll down, then tap the app bar title | `adb shell uiautomator dump` after each tap | Each ↑ lands on the start of the previous user turn and loads nothing; ↓ returns to the latest message; the list tap returns to the top; with a long reply scrolled, one sticky strip shows the prompt of the turn in view and the next prompt pushes it out (US-140, US-140.5; DEC-74, DEC-87, DEC-138) |
 | 1.21 | A, Wi-Fi | Fixture `demo-files/repo/` with untracked, added, modified, deleted and ignored entries, a dotfile and a protected `.env` | Open Files | `git status --porcelain=v2 -z` on the host against the screen | One tree with everything shown; each entry's colour and badge equal its git status; ignored entries dimmed; folders with changes carry the dot; the git info line shows the same branch, ahead/behind and change count; `.env` shows the lock and does not open (US-059, US-141; DEC-81) |
-| 1.22 | C | Screenshots of every M1 screen at 360 × 800 dp and 1280 × 800 dp, light and dark, font 100 % and 200 % | — | CAC-COMPACT checks on the screenshots and view tree | Every check passes (the TE-169 gates CHROME-BUDGET, NESTED-SCROLL, DUP-CONTROL, MENU-ICON and HINGE): one 48 dp app bar (40 dp at compact height), at most 48 dp of fixed chrome above the compact list and 84 dp in the sidebar (plus a 32 dp status line only while a computer is offline), one vertical scroller per pane, nothing floating except the scroll buttons and snackbars, 8 px box corners and square list rows, every menu item with an icon and every ⋮ named "More actions", every value equal to the token table of `02-architecture.md` §3.4 (P13; DEC-101) |
+| 1.22 | C | Screenshots of every M1 screen at 360 × 800 dp and 1280 × 800 dp, light and dark, font 100 % and 200 %, in Normal and Compact | Switch Settings › Appearance › Density | CAC-COMPACT checks on the screenshots and view tree | The switch applies at once (US-240). Every check passes (the TE-169 gates CHROME-BUDGET, NESTED-SCROLL, DUP-CONTROL, MENU-ICON and HINGE), Normal / Compact: one 60 / 48 dp app bar (48 / 40 dp at compact height), at most 60 / 48 dp of fixed chrome above the phone list and 108 / 84 dp in the sidebar (plus a 40 / 32 dp status line only while a computer is offline), one vertical scroller per pane, nothing floating except the scroll buttons and snackbars, 8 px box corners and square list rows, every menu item with an icon and every ⋮ named "More actions", every value equal to the active column of `docs/design/ui-standard.md` §3 (P13; DEC-101, DEC-240) |
 
 Exit: X1-X6.
 
@@ -308,7 +308,6 @@ E-32, E-35 and E-40 are gated on counsel L-03 and DEC-45.
 | Item | Aspect IDs | Reason | Target |
 |---|---|---|---|
 | "Allow once" from a notification | UX-58 B, SEC-14 B | A notification cannot show the full command (P9); usability test R-01; counsel L-03 | Later (E-40, US-118) |
-| "Always allow" rule | UX-52, SC-25 | Conflicts with SR-13 and DEC-06 | Later (E-40, US-119), session-scoped only |
 | JavaScript in HTML preview | UX-68, RD-18 b | DEC-13 (SR-22) | Not planned |
 | Silent install | UX-89, DI-04, SEC-49 B | DEC-17 (SR-40); needs SR-47 and SR-48 first | Later |
 | "Open with another app", share a file | RD-36 a, UX-74 | DEC-14 (P10) | Not planned |
@@ -338,11 +337,11 @@ E-32, E-35 and E-40 are gated on counsel L-03 and DEC-45.
 
 | Activity | M1 | M2 | M3 | Later |
 |---|---|---|---|---|
-| Set up | US-001, 003, 005, 010, 011, 013 | US-002 | US-110, 111, 112 | US-127, 128 |
+| Set up | US-001, 003, 005, 010, 011, 013, 228 | US-002 | US-110, 111, 112 | US-127, 128 |
 | Connect | US-004, 006, 007, 009, 012, 014-016 | US-008, 100, 101 | US-113 | Jump hosts |
 | Pick project | US-044-047 | US-048 | | Git-root discovery |
 | Run a session | US-017-024, 027-031, 049-053, 140, 195 | US-025, 032, 033, 098, 102, 139, 145-148, 151, 152, 156, 157, 159-162, 164, 166-174, 177-194, 196, 197 | US-103 | US-120, 121 |
-| Respond | US-034-043, 129 | US-163 | | US-118, 119 |
+| Respond | US-034-043, 119, 129 | US-163 | | US-118 |
 | Stay informed | US-054-058 | US-101 | | Quiet hours |
 | Inspect work | US-026, 059-068, 141 | US-069, 070, 083-092, 153, 155 | US-114-117, 154 | Office, SQLite |
 | Organise | US-019 | US-093-097, 099, 142, 149, 158, 165 | US-104 | Batch, US-122, 123 |

@@ -27,9 +27,9 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 @Immutable
 class TerminalPlaces(
     val onBack: () -> Unit,
-    /** Back to the chat of the session; null for the agent view, which has none. */
+    /** Back to the chat of the session; null for a terminal without a session. */
     val onChat: (() -> Unit)?,
-    /** The files of the session; null for the agent view. */
+    /** The files of the session; null without one. */
     val onFiles: (() -> Unit)?,
 )
 
@@ -40,6 +40,8 @@ class TerminalActions(
     val onCtrl: () -> Unit,
     val onPaste: () -> Unit,
     val onTextSize: (TerminalTextSize) -> Unit,
+    /** Attach again, connect, or start the session, after the terminal stopped. */
+    val onAgain: () -> Unit,
 )
 
 /**

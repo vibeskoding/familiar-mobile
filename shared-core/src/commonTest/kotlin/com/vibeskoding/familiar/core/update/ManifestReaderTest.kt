@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class ManifestReaderTest {
-    private val reader = ManifestReader(testTrust, testSignatures)
+    private val reader = ManifestReader(testTrust, testSignatures, listOf("arm64-v8a", "armeabi-v7a"))
 
     private fun errorOf(text: String): ManifestError? = reader.read(text).errorOrNull()
 
@@ -70,10 +70,29 @@ class ManifestReaderTest {
 
     @Test
     fun everyRequiredFieldIsNamedWhenItIsMissing() {
-        listOf("schema", "channel", "versionCode", "versionName", "minSdk", "apk", "issuedAt", "validUntil", "notesUrl")
+        val about = listOf("schema", "channel", "issuedAt", "validUntil", "notesUrl")
+        (about + listOf("versionCode", "versionName", "minSdk", "apks"))
             .forEach { assertEquals(it, badField(payload(it to null))) }
         listOf("url", "size", "sha256", "signerCertSha256", "packageName")
-            .forEach { assertEquals(it, badField(payload("apk" to apk(it to null)))) }
+            .forEach { assertEquals(it, badField(withApk(it to null))) }
+    }
+
+    private fun withApk(change: Pair<String, String?>) = payload("apks" to files("arm64-v8a" to apk(change)))
+
+    @Test
+    fun thePhoneTakesTheFileOfItsBestProcessorType() {
+        fun taken(vararg names: String): String? {
+            val named = names.map { it to apk("url" to "\"$RELEASES$it.apk\"") }.toTypedArray()
+            val manifest = reader.read(envelope(payload("apks" to files(*named)))).getOrNull()
+            return manifest?.file?.url?.removePrefix(RELEASES)
+        }
+        assertEquals("arm64-v8a.apk", taken("universal", "x86_64", "armeabi-v7a", "arm64-v8a"))
+        assertEquals("armeabi-v7a.apk", taken("armeabi-v7a", "universal"))
+        assertEquals("universal.apk", taken("x86_64", "universal"))
+        assertEquals(null, taken("x86_64", "x86"))
+        listOf("{}", "[]", "\"a\"", files("arm64-v8a" to "[]")).forEach {
+            assertEquals("apks", badField(payload("apks" to it)), it)
+        }
     }
 
     @Test
@@ -84,12 +103,12 @@ class ManifestReaderTest {
             assertEquals("versionCode", badField(payload("versionCode" to it)), it)
         }
         listOf("\"${FILE_HASH.uppercase()}\"", "\"${FILE_HASH.drop(1)}\"", "\"${FILE_HASH}0\"").forEach {
-            assertEquals("sha256", badField(payload("apk" to apk("sha256" to it))), it)
+            assertEquals("sha256", badField(withApk("sha256" to it)), it)
         }
         listOf("\"javascript:alert(1)\"", "\"https://a b\"", "\"\"").forEach {
             assertEquals("notesUrl", badField(payload("notesUrl" to it)), it)
         }
-        assertEquals("size", badField(payload("apk" to apk("size" to "0"))))
+        assertEquals("size", badField(withApk("size" to "0")))
         assertEquals("halt", badField(payload("halt" to "\"true\"")))
     }
 

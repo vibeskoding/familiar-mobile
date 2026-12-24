@@ -14,8 +14,11 @@ import kotlin.test.assertNotNull
 class SignedManifestTest {
     private val text = assertNotNull(javaClass.getResource("/update/update.json")).readText()
 
-    private fun reader(key: String) =
-        ManifestReader(UpdateTrust("", listOf(key.hexToByteArray()), emptySet(), emptyList()), PlatformSignatures())
+    private fun reader(key: String) = ManifestReader(
+        UpdateTrust("", listOf(key.hexToByteArray()), emptySet(), emptyList()),
+        PlatformSignatures(),
+        listOf("arm64-v8a"),
+    )
 
     @Test
     fun theAppReadsWhatTheSigningScriptWrites() {

@@ -24,14 +24,16 @@ internal fun ConnectionBlockerScreen(ui: BlockerUi, actions: DetailsActions, mod
         ConnectionBlocker.AllowPhone -> AllowPhone(ui, actions, modifier)
 
         is ConnectionBlocker.OutdatedServer -> Stopped(
-            title = stringResource(R.string.outdated_title),
+            computer = ui.computer,
+            heading = stringResource(R.string.outdated_title),
             body = stringResource(R.string.outdated_body, blocker.offered),
             actions = actions,
             modifier = modifier,
         )
 
         ConnectionBlocker.NoPhoneKey -> Stopped(
-            title = stringResource(R.string.phone_key),
+            computer = ui.computer,
+            heading = stringResource(R.string.phone_key),
             body = stringResource(R.string.phone_key_unavailable),
             actions = actions,
             modifier = modifier,
@@ -48,8 +50,10 @@ private fun VerifyIdentity(
     modifier: Modifier,
 ) {
     Panel(
-        title = stringResource(R.string.verify_title),
+        title = ui.computer.label,
         modifier = modifier,
+        onBack = actions.leave,
+        heading = stringResource(R.string.verify_title),
         actions = {
             FamiliarButton(stringResource(R.string.cancel), actions.leave)
             FamiliarButton(
@@ -79,8 +83,9 @@ private fun IdentityChanged(
     modifier: Modifier,
 ) {
     Panel(
-        title = stringResource(R.string.changed_title),
+        title = computer.label,
         modifier = modifier,
+        heading = stringResource(R.string.changed_title),
         actions = { FamiliarButton(stringResource(R.string.computers), onLeave) },
     ) {
         FamiliarText(
@@ -101,10 +106,11 @@ private fun IdentityChanged(
 private fun AllowPhone(ui: BlockerUi, actions: DetailsActions, modifier: Modifier) {
     val username = ui.computer.address.username
     Panel(
-        title = stringResource(R.string.allow_title),
+        title = ui.computer.label,
         modifier = modifier,
+        onBack = actions.leave,
+        heading = stringResource(R.string.allow_title),
         actions = {
-            FamiliarButton(stringResource(R.string.cancel), actions.leave)
             FamiliarButton(stringResource(R.string.allow_done), actions.retry, weight = ButtonWeight.Primary)
         },
     ) {
@@ -118,12 +124,13 @@ private fun AllowPhone(ui: BlockerUi, actions: DetailsActions, modifier: Modifie
 }
 
 @Composable
-private fun Stopped(title: String, body: String, actions: DetailsActions, modifier: Modifier) {
+private fun Stopped(computer: Computer, heading: String, body: String, actions: DetailsActions, modifier: Modifier) {
     Panel(
-        title = title,
+        title = computer.label,
         modifier = modifier,
+        onBack = actions.leave,
+        heading = heading,
         actions = {
-            FamiliarButton(stringResource(R.string.back), actions.leave)
             FamiliarButton(stringResource(R.string.retry_now), actions.retry, weight = ButtonWeight.Primary)
         },
     ) { FamiliarText(body) }

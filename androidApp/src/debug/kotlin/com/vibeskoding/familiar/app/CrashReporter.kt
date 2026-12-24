@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.app
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -29,6 +30,11 @@ private const val PADDING_PX = 48
  * screenshot, without developer options. A provider, because providers start before the application's own onCreate.
  */
 class CrashReporter : ContentProvider() {
+    /**
+     * Replaces the system's handler on purpose: called first, it ends the process before the crash screen starts, and
+     * called after, it covers that screen with its own dialog.
+     */
+    @SuppressLint("DefaultUncaughtExceptionDelegation")
     override fun onCreate(): Boolean {
         val app = context?.applicationContext ?: return false
         Thread.setDefaultUncaughtExceptionHandler { _, error ->
@@ -69,7 +75,7 @@ class CrashActivity : Activity() {
         val file = File(filesDir, CRASH_FILE)
         val trace = if (file.exists()) file.readText() else "No crash recorded."
         val copy = Button(this).apply {
-            text = "Copy"
+            setText(android.R.string.copy)
             setOnClickListener {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("crash", trace))

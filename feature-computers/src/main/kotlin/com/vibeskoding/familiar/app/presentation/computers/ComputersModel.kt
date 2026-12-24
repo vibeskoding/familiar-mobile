@@ -71,7 +71,7 @@ class ComputersModel(private val repository: ComputerRepository, private val key
     }
 
     /** Forgets the computer on this phone. */
-    suspend fun remove(computer: Computer): Outcome<Unit, RepositoryError> = repository.remove(computer.id)
+    suspend fun remove(computerId: Long): Outcome<Unit, RepositoryError> = repository.remove(computerId)
 
     /** The public key, made on the first call. */
     suspend fun phoneKey(): PhoneKeyState = keys.publicKey().fold(

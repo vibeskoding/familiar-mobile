@@ -30,8 +30,8 @@ test('an emulator gets a manifest that names this computer, and the file it desc
   const payload = async (at) => JSON.parse(Buffer.from((await (await fetch(server.baseUrl + at)).json()).payload, 'base64'));
   const pre = await payload('/update-pre.json');
   assert.deepEqual([pre.channel, pre.versionCode, pre.notes], ['pre', 7, 'Baru']);
-  assert.equal(pre.apk.url, 'http://10.0.2.2:8099/releases/familiar.apk');
+  assert.equal(pre.apks.universal.url, 'http://10.0.2.2:8099/releases/familiar.apk');
   assert.equal((await payload('/update.json')).channel, 'stable');
   const file = Buffer.from(await (await fetch(`${server.baseUrl}/releases/familiar.apk`)).arrayBuffer());
-  assert.equal(crypto.createHash('sha256').update(file).digest('hex'), pre.apk.sha256);
+  assert.equal(crypto.createHash('sha256').update(file).digest('hex'), pre.apks.universal.sha256);
 });

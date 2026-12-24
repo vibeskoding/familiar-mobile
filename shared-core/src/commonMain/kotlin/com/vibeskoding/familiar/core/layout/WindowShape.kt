@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.core.layout
 
 import com.vibeskoding.familiar.core.design.BarTokens
+import com.vibeskoding.familiar.core.design.DensityDp
 import com.vibeskoding.familiar.core.design.Dp
 
 /** Which way a fold that separates the window runs. */
@@ -26,7 +27,7 @@ public data class Area(val across: Span, val down: Span)
 /** Everything a layout depends on. [fold] is null while the window is flat, even on a foldable device. */
 public data class WindowShape(val width: Dp, val height: Dp, val fold: Fold? = null) {
     /** The height of the bar above every pane (DEC-66). */
-    public val appBar: Dp
+    public val appBar: DensityDp
         get() = if (height <= BarTokens.compactHeightMax) BarTokens.appBarCompactHeight else BarTokens.appBar
 
     /** The whole window. */

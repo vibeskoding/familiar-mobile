@@ -6,6 +6,9 @@ import com.vibeskoding.familiar.adapter.cli.LOCATE_COMMAND
 /** Pause between two rounds on the computer (architecture section 6.1); a round that finds no change prints nothing. */
 internal const val ROUND_PAUSE_SECONDS: Int = 15
 
+/** How often the pause looks whether an editor window let go of a session (US-049.3: within 5 s). */
+private const val PANEL_LOOK_SECONDS = 3
+
 /** Longest run of one list command: a cold start on a busy computer takes a few seconds. */
 private const val LIST_SECONDS = 20
 
@@ -43,8 +46,25 @@ private val AGENTS_PART = $$"""
       answer=$code$tab$(printf '%s' "$raw" | one_line)
       if [ "$answer" = "$last_answer" ]; then return; fi
       last_answer=$answer; printed=1
-      printf '$${FeedMark.PANELS}\t%s\n' "$(panels "$raw")"
+      held=$(panels "$raw")
+      printf '$${FeedMark.PANELS}\t%s\n' "$held"
       printf '$${FeedMark.AGENTS}\t%s\n' "$answer"
+    }
+""".trimIndent()
+
+/**
+ * `pause`: waits for the next round. While an editor window holds sessions it ends as soon as one of those processes is
+ * gone, because the person can go on from the phone then. That look is a shell builtin and starts no process.
+ */
+private val PAUSE_PART = $$"""
+    pause() {
+      waited=0
+      while [ -n "$held" ] && [ "$waited" -lt "$1" ]; do
+        sleep $$PANEL_LOOK_SECONDS; waited=$((waited + $$PANEL_LOOK_SECONDS)); alive=
+        for pid in $held; do if kill -0 "$pid" 2>/dev/null; then alive="$alive $pid"; fi; done
+        if [ "$alive" != "$held" ]; then held=$alive; return; fi
+      done
+      if [ "$waited" -lt "$1" ]; then sleep $(($1 - waited)); fi
     }
 """.trimIndent()
 
@@ -85,12 +105,12 @@ private val FILES_PART = $$"""
  * It only reads. The commands are the ones GNU, BSD and BusyBox share; `stat` has two spellings.
  */
 internal fun feedScript(sinceSeconds: Long, pauseSeconds: Int = ROUND_PAUSE_SECONDS): String =
-    listOf(LOCATE_COMMAND, AGENTS_PART, FILES_PART).joinToString("\n", postfix = "\n") + $$"""
+    listOf(LOCATE_COMMAND, AGENTS_PART, PAUSE_PART, FILES_PART).joinToString("\n", postfix = "\n") + $$"""
     since=$$sinceSeconds
     root=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects
     tab=$(printf '\t')
     if stat -c %Y / >/dev/null 2>&1; then set -- -c '%Y %s %n'; else set -- -f '%m %z %N'; fi
-    before=none; last_names=none; last_answer=
+    before=none; last_names=none; last_answer=; held=
     cd "$root" 2>/dev/null || cd /
     while :; do
       printed=
@@ -99,6 +119,6 @@ internal fun feedScript(sinceSeconds: Long, pauseSeconds: Int = ROUND_PAUSE_SECO
       if [ "$PWD" = / ]; then cd "$root" 2>/dev/null; fi
       if [ "$PWD" != / ]; then files "$@"; fi
       if [ -n "$printed" ]; then echo $${FeedMark.ROUND}; fi
-      sleep $$pauseSeconds
+      pause $$pauseSeconds
     done
     """.trimIndent() + "\n"

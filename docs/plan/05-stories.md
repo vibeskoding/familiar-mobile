@@ -53,7 +53,7 @@ A story that lists a CAC must pass it in addition to its own ACs.
 
 | ID | Rule (Given/When/Then) | Verified by |
 |---|---|---|
-| CAC-A11Y | Given the screen with TalkBack on, at font scale 100 %, 130 % and 200 %, in light and dark: every control has a spoken label and a role; focus order follows the visual order; no text or action is clipped (code and tables scroll sideways); touch targets are 48 dp or more, except menu and picker rows, which are 40 dp visual rows with a 44–48 dp hit area (DEC-99); text contrast is 4.5:1 or more and UI contrast 3:1 or more; no state is shown by colour alone (UX-77, PM-54, QA-22, DEC-34) | C at 3 scales with the a11y and golden harness (E-02); D TalkBack walk-through `[release]` |
+| CAC-A11Y | Given the screen with TalkBack on, at font scale 100 %, 130 % and 200 %, in light and dark: every control has a spoken label and a role; focus order follows the visual order; no text or action is clipped (code and tables scroll sideways); touch targets are 48 dp or more in the Normal density; in Compact the rows of 32, 36 and 40 dp are a known exception the user chooses, never under the 24 dp of WCAG 2.2 AA (DEC-248); text contrast is 4.5:1 or more and UI contrast 3:1 or more; no state is shown by colour alone (UX-77, PM-54, QA-22, DEC-34) | C at 3 scales with the a11y and golden harness (E-02); D TalkBack walk-through `[release]` |
 | CAC-STATES | Given the screen's remote data, then each state has a defined view: empty (first use and no results), loading (skeleton only after 300 ms), error (cause plus Retry), offline (cached data plus "Updated hh:mm"), reconnecting, stale and partial. No state shows a blank screen or a spinner longer than the operation timeout (UX-75, UX-76) | C per state |
 | CAC-TEXT | Given names, paths, prompts and messages with NFC and NFD forms, emoji with ZWJ, CJK, Arabic and Hebrew, then they are stored, sent and shown byte-identical. In trusted chrome (titles, cards, labels, notifications) bidi overrides, zero-width and C0/C1 characters show as visible escapes; in prose, code and their copies a joiner (U+200C, U+200D) that spells a word of a joining script stays (UAX #31), in a tool input or a card it is always seen; and text longer than the view is truncated with an ellipsis and full text one tap away. RTL locales mirror the layout (SR-10, SR-27, QA-26) | U fixtures; C pseudo-locale and RTL |
 | CAC-TIME | Given times from the host (UTC in data), then they show in the device time zone with relative age ("2 min ago"). Tests pass with an injected clock and the zone set to Asia/Jakarta (+07:00), America/New_York (on a DST change day) and UTC | U with the clock and zone harness (E-02) |
@@ -61,8 +61,8 @@ A story that lists a CAC must pass it in addition to its own ACs.
 | CAC-LOG | Given the story's code paths run, then the local log contains no prompt text, tool input, file content or token-shaped string (SR-31) | U redactor test plus a canary run (QA-30) |
 | CAC-BUDGET | Given a hot-path change, then the NFR gates of `02-architecture.md` §12 do not regress beyond tolerance (DEC-18). The PR-level APK size and 16 KB alignment gate applies from the first PR; device gates apply once their TE exists (QA-33 R11) | CI size gate; device gate `[release]` |
 | CAC-ADAPTIVE | **Applies to every story with a UI, from M1 on, without being listed.** Given the screen at every width and height of the shared test set, in portrait and landscape, folded and unfolded, in split-screen and a desktop window, then rules (a)-(j) of §0.2.1 hold (owner requirement 8; `familiar-mobile/CLAUDE.md` §8) | A C test over the 16 cells of the shared test set (8 widths × 2 heights, §0.2.1), two kinds. The 12 matrix screens of TE-155 get golden screenshots (DEC-67). Every other UI screen gets a layout-assertion test with no golden: every control's bounds lie inside the window, no text node reports overflow, nothing lies in a fold, and navigation follows rule (d). Plus E resize and fold on the foldable emulators (TE-155, SPK-40) and a keyboard attach/detach and mouse test (TE-158) |
-| CAC-COMPACT | **Applies to every story with a UI, from M1 on, without being listed.** Given any screen, then: one global density (body 14 px, meta 12.5 px, line height 1.35; buttons 32 dp visual with a 48 dp hit area; inputs 36 dp; one-line list rows 36 dp, menu and picker rows 32 dp pointer / 40 dp touch, sheet and popup heads 44 dp; toolbars 36 dp; one app bar height of 48 dp at every width and 40 dp at compact height; icons 16 px in rows and menus, 20 px in bars; card padding 12 px; type and colour from tokens only; 8 px radius on boxes only (cards, composer, popovers, chips, buttons), square list rows and square start-edge accent bars, `50%` only for dots and avatars of 8 px or less; no decorative chips and no letter badges; ghost icon buttons, no bordered icon boxes); below 840 dp a control is icon-only when the icon carries the meaning, with the word in its tooltip and accessible name, while values (counts, %, times, model) show whenever they fit; the same thing sits in the same place on every screen (back and title left; actions right as primary, view toggles, ⋮ last; every ⋮ named "More actions"); sticky means section headers and toolbars; in the session screen the app bar and the composer **float** over a full-height transcript (US-176, DEC-151, owner requirement 2026-12-22) and take no layout space, and besides them only the scroll buttons and snackbars float (no FAB); pickers are centred popup modals and short action menus anchored popovers; every menu item, settings row, option row and sheet action has a leading icon from the central map; every screen is a fixed app bar (floating in the session screen, US-176), at most one fixed sub-bar of 36 dp or less, and exactly one vertical content scroller in which every parent section header is sticky (horizontal scroll inside is allowed; overlays are their own layer); no visible scrollbars; a tap on the status bar or on the app-bar title or empty area scrolls a list or page to the top (the chat: US-140); at most one banner per pane, one quiet line of 40 dp or less directly under a bar, the rest behind "+N" (DEC-74, DEC-75, DEC-76, DEC-80, DEC-83..DEC-85, DEC-93, DEC-94, DEC-96, DEC-99; the 4 px radius of DEC-82 is superseded by DEC-93) | Layout-assertion C test per screen: nested vertical scrollers = 0, only radius tokens, fixed chrome within budget (48 dp on compact lists; 84 dp in the sidebar header, its 48 dp row plus the 36 dp search row, +32 dp while the not-connected footer line shows); icon lint fails any visible item without an icon (TE-165); TE-155 goldens |
-| CAC-HUMAN | Given any code path that sends text to a session or answers a dialog, then it runs only because of a user action in that moment: a tap, a send or a biometric. Familiar has no scheduled, repeated, generated or rule-based prompts or approvals (LC-28, DEC-45). Test: the host-command log of a 30-min idle run with sessions waiting shows 0 sends and 0 answers (I) | I, code review |
+| CAC-COMPACT | **Applies to every story with a UI, from M1 on, without being listed.** (The name is historical: since DEC-240 it covers **both densities**.) Given any screen in **Normal** (the default) and in **Compact**, then: every size equals the active column of `docs/design/ui-standard.md` §3, and the two show the same content in the same places (Normal / Compact: body 16 / 14 sp, meta 14 / 12.5 sp; buttons 40 / 32 dp visual, both with a 48 dp hit area; text fields 56 / 48 dp; one-line list rows 48 / 36 dp, menu and picker rows 48 / 40 dp on touch and 40 / 32 dp with a pointer, sheet and popup heads 56 / 44 dp; toolbars 48 / 36 dp; one app bar height of 60 / 48 dp at every width and 48 / 40 dp at compact height; icons 20 / 16 dp in rows and menus, 24 / 20 dp in bars; card padding 16 / 12 dp; type, size and colour from tokens only; a selected item is marked once (DEC-247); 8 px radius on boxes only (cards, composer, popovers, chips, buttons), square list rows and square start-edge accent bars, `50%` only for dots and avatars of 8 px or less; no decorative chips and no letter badges; ghost icon buttons, no bordered icon boxes); below 840 dp a control is icon-only when the icon carries the meaning, with the word in its tooltip and accessible name, while values (counts, %, times, model) show whenever they fit; the same thing sits in the same place on every screen (back and title left; actions right as primary, view toggles, ⋮ last; every ⋮ named "More actions"); sticky means section headers and toolbars; in the session screen the app bar and the composer **float** over a full-height transcript (US-176, DEC-151, owner requirement 2026-12-22) and take no layout space, and besides them only the scroll buttons and snackbars float (no FAB); pickers are centred popup modals and short action menus anchored popovers; every menu item, settings row, option row and sheet action has a leading icon from the central map; every screen is a fixed app bar (floating in the session screen, US-176), at most one fixed sub-bar of 48 / 36 dp or less, and exactly one vertical content scroller in which every parent section header is sticky (horizontal scroll inside is allowed; overlays are their own layer); no visible scrollbars; a tap on the status bar or on the app-bar title or empty area scrolls a list or page to the top (the chat: US-140); at most one banner per pane, one quiet line of 40 dp or less directly under a bar, the rest behind "+N" (DEC-74, DEC-75, DEC-76, DEC-80, DEC-83..DEC-85, DEC-93, DEC-94, DEC-96, DEC-99, DEC-240..DEC-249; the 4 px radius of DEC-82 is superseded by DEC-93) | Layout-assertion C test per screen, in both densities: nested vertical scrollers = 0, only radius tokens, fixed chrome within budget (Normal / Compact: 60 / 48 dp on phone lists; 108 / 84 dp in the sidebar header, its 60 / 48 dp row plus the 48 / 36 dp search row, +40 / +32 dp while the not-connected footer line shows); icon lint fails any visible item without an icon (TE-165); TE-155 goldens |
+| CAC-HUMAN | Given any code path that sends text to a session or answers a dialog, then it runs only because of a user action in that moment: a tap, a send or a biometric. Familiar has no scheduled, repeated, generated or rule-based prompts or approvals (LC-28, DEC-45). The one exception is the single `/compact` after "Prompt is too long" (DEC-199, US-218.5). Test: the host-command log of a 30-min idle run with sessions waiting shows 0 sends and 0 answers (I) | I, code review |
 
 ### 0.2.1 CAC-ADAPTIVE rules
 
@@ -100,7 +100,8 @@ heights 400 dp and the device default.
   at the current font scale (LS-35).
 
 State across size and configuration changes is US-136. Multi-pane layouts are US-134 (M1) and E-36 (M2). Density, icons,
-scrolling and chrome rules are CAC-COMPACT.
+scrolling and chrome rules are CAC-COMPACT. A row, bar, button or text size that a story written before 2026-12-25 gives is the
+**Compact** value; in Normal the same token's Normal value applies (DEC-240, `docs/design/ui-standard.md` §3).
 
 ### 0.2.2 CAC-CODE (code typography)
 
@@ -335,8 +336,10 @@ Out of scope: installing Claude Code; checking the Claude login by reading any f
   (the fix text sits behind the action or "Why?"); initial focus is on the first failed row, else on Continue, which goes to
   the Approvals step, or to Done when the hook is already installed (C).
 - US-011.9 Given the check, then a row shows the user's default permission mode; when allow rules or `bypassPermissions`
-  mean no request will reach the phone, it reads "No approvals needed on this computer" (TP with a bypass fixture, TN
-  with default) (DEC-120, DEC-122).
+  mean few requests will reach the phone, it reads "This computer rarely asks for approval" (TP with a bypass fixture, TN
+  with default) (DEC-120, DEC-122; wording of DEC-226).
+- US-011.10 Given background sessions are off on the computer, then the row "Background sessions" fails with the reason of US-228.1 and its one action, not with
+  the raw error of US-011.5 (C; DEC-223).
 - CAC: A11Y, STATES, HOST, LOG.
 
 ### US-012 Warn when the computer's Claude Code is outside the tested range
@@ -355,7 +358,28 @@ Out of scope: blocking the app for a newer CLI.
   warning, below-floor state, no warning, newer warning (limit ± 1).
 - US-012.4 Given unparsable `--version` output, then capability probes decide the features and the warning popover says
   "Version unknown".
+- US-012.5 Given an untested version, then the popover names the features that are off with it, in one line ("Off until an update: Rewind, answering a prompt of
+  the computer in the chat, replies line by line"), only those that are off; with none off the line is left out. The list comes from the capability
+  set that turns them off, never from a second table (U: all, one, none; DEC-236).
 - CAC: A11Y.
+
+### US-228 Understand and fix a computer whose background sessions are off
+M1 | M | VS Code parity `agent-view.js` (109c0599, 0336695d, a3d35343), DEC-223, P7 | SR-19, SR-21 | US-011, US-041, TE-214, TE-216 | U, C, I, S
+As the owner, I want to know why a computer shows no background sessions and what I can do, so that I do not face an error the CLI gives for a setting.
+Out of scope: changing a project's, an administrator's or an environment's setting; installing or updating the CLI.
+- US-228.1 Given the CLI refuses `claude agents --json`, then the reason is read from its own words and the settings files, and the Sessions list shows one card in place of an error: disabled in
+  your user settings, by a file (named), by your organisation (only when a managed settings file says so), by an environment variable, by a setting the app cannot find, not
+  enabled yet, or a CLI older than 2.1.139. The card says in one line what is missing (chats that go on without a connection, several at once, cards in the chat) and what still works
+  (saved conversations, search, files, the Terminal) (U: the recorded texts of 2.1.138 and 2.1.357; TN another error stays US-011.5).
+- US-228.2 Given it is disabled in your user settings, in a file the writer of TE-214 accepts, then **Enable background sessions** writes only `"disableAgentView": false`, after a confirmation that
+  names the file and the key; every other key keeps its value and a first copy is kept. For every other reason there is no such button: the card names the file or who can change it
+  (I; TN each state). Until that writer has passed its security review, the card names the file here too.
+- US-228.3 Given **Keep disabled**, then the card shrinks to one line for that computer until **Set up background sessions** on the computer's page brings it back (C, survives a restart).
+- US-228.4 Given it is disabled, then New session and a stopped session offer **Start in Terminal** and **Continue in Terminal**, with "It ends when the connection to <computer> ends."; Send, cards
+  and every other action that needs it are unavailable and say why in one line; nothing is retried by itself (C, I: 0 background starts).
+- US-228.5 Given a project folder with a setting of its own, then only sessions of that folder follow it; its files are read only when the CLI trusts the folder, and never through a
+  link that leads outside it (U, S). Given it is enabled anywhere, then the next reading of the list shows it with no restart of the app (I).
+- CAC: A11Y, STATES, HOST, LOG, HUMAN.
 
 ## E-05 Host package: hooks with consent
 
@@ -652,8 +676,10 @@ Out of scope: stopping a single agent, agent transcripts and background tasks (U
   "Agents"), then it is a centred modal (DEC-94, DEC-97; in tabletop it may fill the lower half below the composer,
   US-130.2) with one scroller: a header "N agents · M running", then the main session row and its subagents as a tree
   (state dot, title, elapsed, current action or Finished, tokens), newest first, with finished agents beyond 10 folded
-  into "N earlier agents" (10 show unfolded, 11 fold one). A drill-down (‹ back) shows state, elapsed, tokens, type,
-  model, the prompt (collapsed, mono) and "Tool calls (N of M)" with "Show all". This panel is read-only in M1; Stop
+  into "N earlier agents" (10 show unfolded, 11 fold one). A drill-down (‹ back) shows state, elapsed, tokens, tool calls (the live
+  count), type, model and mode in its header, then two titled sections on one inset, **Report** and **Prompt**, both drawn like chat text with no box or
+  scroll area of their own; Report says "Still working" while the agent runs and "Ended without a report" once it ended without one, and appears without
+  reopening. "Tool calls (N of M)" with "Show all" follows (DEC-232). An update never closes what is open or moves the focus (C). This panel is read-only in M1; Stop
   agent, Open transcript and background tasks are US-147 (M2).
 - US-024.6 Given a session that never ran a subagent, then the agents chip is hidden (TN); given 2 running, then the
   working line, the composer agents chip and the list row read "2 agents" (TP), and the chip is in the brand colour
@@ -799,6 +825,10 @@ Out of scope: attachments (US-103, M3); the offline hold (US-028).
   --now` reaches the PTY byte-identical; TN: the command registry only sets the enabled state of menu rows, DEC-107, and
   never blocks typed text). The only typed texts the app intercepts are `/btw` (US-151) and exactly `/exit` or `/quit`
   (US-175). Queued messages have no count limit (owner rule 2026-12-22).
+- US-027.16 Given a session whose terminal has 110 columns or more, where the CLI opens its file-changes pane by itself after an edit, then the message box, the
+  mode and a dialog are read from the part left of the pane, and a message is sent as without it. Nothing in the pane, and no text that draws a border of its own,
+  is taken for the box or a dialog, and no key goes when the border is not on every row (U: recorded screens at 109, 110 and 200 columns, with emoji, with a
+  file that draws a border; I) (DEC-235).
 - CAC: A11Y, TEXT, LOG, HUMAN.
 
 ### US-028 Keep a message I sent while offline
@@ -873,7 +903,7 @@ Out of scope: attachments (US-103, M3).
 M1 | L | UX-52, SC-24, SEC-15, QA-29 | SR-10, SR-27, SR-43 | US-013, US-020, E-09 TEs (event feed, parser with size cap) | U, C, S
 As the owner, I want the approval card to show the exact command and its context, so that I approve only what I have
 read.
-Out of scope: "Always allow" (US-119, Later).
+Out of scope: "Always allow" (US-119).
 - US-034.1 Given a permission event, then the card shows a one-line header with the type icon and the tool plus a short
   target as the title ("Run: npm test"), the cwd, and the complete `tool_input` verbatim in monospace: the first 6 lines,
   then "Show all" expands the rest inline; nothing is ever cut from what can be read before Allow (US-034.2). The agent's
@@ -894,16 +924,15 @@ Out of scope: "Always allow" (US-119, Later).
 - US-034.7 Given any card, then it follows the compact card pattern (DEC-80): 1 px neutral border with no red or orange
   border or tint (a failed card has only a red icon); one button row `[Deny] [Allow]` with the biometric glyph on Allow;
   more choices under the card's ⋯; no "Screenshots blocked" chip, while FLAG_SECURE stays on silently (DEC-05).
-- US-034.8 Given the card's ⋯ in M1 and M2, then it lists "Deny and say what to do instead…" (US-035.3) and "Always allow…" shown
-  disabled with "Coming later" (US-119, Later), as in prototype SC-24; tapping the disabled row does nothing (TN: no rule
-  is written, no answer is sent).
+- US-034.8 Given the card's ⋯, then it lists "Deny and say what to do instead…" (US-035.3) and, only when the request carries a suggestion that may be offered,
+  "Always allow…" (US-119, DEC-198); without one there is no such row (TN).
 - CAC: A11Y, TEXT, HOST.
 
 ### US-035 Allow once with a biometric, or Deny
 M1 | L | UX-52, UX-85, SEC-03, SEC-14..16, SEC-20, SEC-21, SEC-43, DEC-04, DEC-08 | SR-11, SR-12, SR-13, SR-36 | US-034, E-15 TEs (approval key, deny key), SPK-01, SPK-04 | U, I, E, S (AC1, AC7, AC12)
 As the owner, I want Allow to need my biometric every time and a plain Deny to be quick, so that only I approve and
 refusing is easy.
-Out of scope: Allow from a notification (US-118, Later); session rules (US-119, Later).
+Out of scope: Allow from a notification (US-118, Later); lasting rules (US-119).
 - US-035.1 Given Allow once, then BiometricPrompt (strong biometric or device credential) appears. On success the answer
   is signed with the approval key over the raw-stdin hash, nonce, host id, decision and expiry (120 s or less), and the
   tool runs within NFR-P9 (I). The app-lock grace never skips this prompt.
@@ -926,7 +955,7 @@ Out of scope: Allow from a notification (US-118, Later); session rules (US-119, 
 - US-035.5 Given an overlay over Allow or an accessibility-injected click, then the tap is rejected, overlays from other
   apps are hidden while the card shows (`HIDE_OVERLAY_WINDOWS`), Allow is marked `accessibilityDataSensitive` on API 34
   or later, and the biometric is still required (S: AC7; E with an overlay test app; SR-36).
-- US-035.6 Given any answer, then the hook output contains no `updatedPermissions` (SR-13).
+- US-035.6 Given any answer other than "Always allow" (US-119), then the hook output contains no `updatedPermissions` (SR-13).
 - US-035.7 Given Allow or Deny, then one haptic confirms. Allow has no default focus and there is no swipe to approve. No
   keyboard shortcut approves or denies: the card's actions are reachable only by Tab plus Enter or Space, and Esc never
   approves (LS-24). Test: Enter, Ctrl+Enter, Esc and every app shortcut pressed while a card shows produce no answer (TN).
@@ -994,6 +1023,9 @@ US-102).
   mode only, then before E-09 acceptance the plan path passes 10/10 sessions and the other permission modes (acceptEdits,
   plan, auto, bypassPermissions where the session allows it) pass too, on the owner's checklist `[release]` (DEC-120,
   DEC-137).
+- US-037.7 Given a plan, then it is drawn as Markdown with no format that hides or runs a part of it: a terminal-colour, diagram, drawing or formula block shows its source, and
+  hidden characters are visible and counted, on the card and in the full view. Copy, of the plan or of one block, gives the characters of the source, never the
+  visible marks (C, S: escape sequences, bidi and zero-width characters inside a fence) (DEC-227).
 - CAC: A11Y, TEXT, HUMAN.
 
 ### US-038 Know what happened to every card
@@ -1015,6 +1047,13 @@ Out of scope: notification behaviour (E-13).
   "Asked to run a command", with no outcome claimed; "Ran a command" only when it was allowed here), and its outcome is in
   the Approvals popup behind a button of the composer (SC-108), newest first, with "Show details" for the whole input. The button counts what the popup has not shown
   yet and is there only while the popup holds something; the outcome is announced once. Only cards to answer stand above the message box (DEC-194; C, TN).
+- US-038.8 Given a closed request, then its row and its details begin with the outcome and the time ("Allowed once · 14:03"), never with the question of the open card, and have
+  no control that looks like an answer. An expired one says why in one line, only a cause the app saw: "No answer within 10 minutes. If the session still asks, answer
+  it in the Terminal.", "The turn stopped before an answer.", "The request changed or closed, so your answer was not sent.", else "Closed before an answer was
+  confirmed. If the session still asks, answer it in the Terminal." (U: the end reasons of the hook, unknown included; C) (DEC-227).
+- US-038.9 Given two open calls of a session with the same tool and the same input, then the end of one never closes the card of the other: a card closes by its own request (the end
+  line of its hook, its answer), by the end of the turn, or by a call of the same tool and input only when the transcript shows no other open one (I: a main agent and a
+  sub-agent run the same command; TP a single call answered on the computer closes within 2 s) (DEC-228).
 - CAC: A11Y, TIME.
 
 ### US-039 See which dialogs need the terminal
@@ -1025,6 +1064,9 @@ Out of scope: imitating TUI dialogs.
   P-05), then the chat shows "This needs the terminal" with Open Terminal. Cases: a network prompt, an MCP elicitation or
   a trust dialog → the card shows (TP), named for the step when it is one of the gates of US-192. A permission event arriving 6 s late → no terminal card; the permission card shows
   (TN). A blocked state that clears within 10 s → no card (FP guard) (I with the injected clock).
+- US-039.2 Given a waiting session with several open calls, then the card names the call the computer's dialog is most likely about (the hook's request for it is open or ended
+  without a decision), and still lists every open call: the evidence names a call, it never hides one. With two that fit, none is named. No key and no answer follows from it;
+  the way out is Open Terminal (U: one, two, none; TN a call that is only running) (DEC-228).
 - CAC: A11Y.
 
 ### US-040 Review my approval history
@@ -1041,6 +1083,19 @@ Out of scope: syncing the log anywhere.
 - US-040.2 Given "Delete history", then it is emptied after a confirmation. Given the cap of 10,000 entries (Proposal
   P-06), then entry 10,001 drops the oldest (limit + 1).
 - CAC: A11Y, TIME, HOST.
+
+### US-119 Always allow with the CLI's own suggestion
+M1 | M | UX-52, SEC-16, DEC-198, P7 | SR-13 (narrowed), SR-11, SR-12 | US-034, US-035 | U, C, I, S
+As the owner, I want to allow a kind of request for good when the CLI suggests it, so that I am not asked the same question again.
+Out of scope: writing or changing a rule by hand (OB-24); any rule the CLI did not suggest for this request.
+- US-119.1 Given a request with `permission_suggestions`, then "Always allow…" is offered only when every entry is an `addRules` that allows or an `addDirectories`, with at
+  least one `addRules`; folder access alone, a mode change, a deny or ask rule, a replaced or removed rule or an unknown entry offers nothing (U: TP and TN of each).
+- US-119.2 Given the choice, then the card first says where it is saved (this session, this project local or shared, all projects), then every rule and folder in full with hidden
+  characters and line breaks visible; nothing is preselected, and the answer stays off until the input and the rules were read to their end (C).
+- US-119.3 Given the biometric, then the answer returns the suggestion byte for byte under the approval key, and the hook accepts it only when it equals the suggestion of the same
+  request; a changed byte, the rule of another request or the deny key gives no decision (I, S). The app itself writes no settings file.
+- US-119.4 `[release]` Given the security review of the hook package is not GO, then the choice is not offered.
+- CAC: A11Y, TEXT, HOST, HUMAN.
 
 ### US-129 See the session's permission mode
 M1 | S | UX-45, DEC-39, DEC-72, DEC-73 | SR-18 | US-034, US-027 | U, C
@@ -1103,6 +1158,8 @@ Out of scope: accessibility of terminal text (a documented exception, DEC-34).
   is asserted per width class (C).
 - US-041.10 Given a question the app draws in the terminal, then every row of its title, the first one too, and of its input stands behind a bar, so no text of the
   question can look like an option (S: titles that begin with "❯ 1.", "2." and long wrapped ones at 30 to 80 columns; only the real options start like one).
+- US-041.11 Given Open Terminal while the app itself is attached to the session for an action, then that attachment ends first, unless a send is under way, and the terminal
+  attaches at its own size, so the session is drawn at the size of the view and not at an earlier one (I: the reported size after opening) (DEC-233).
 - CAC: HOST.
 
 ### US-042 Type a password into the terminal safely
@@ -1341,6 +1398,11 @@ Out of scope: Allow from the notification (US-118, Later).
   (UX-05).
 - US-054.9 Given notification permission is denied while the background connection runs, then the Sessions list banner of US-056
   shows, and Disconnect is reachable in Settings → Background connection.
+- US-054.10 Given a session that waits, then it alerts once for that wait: a new connection, a restart of the app, a changed list or a swipe on the notification brings no second
+  sound or banner, and an update of the same notification is silent. The next wait alerts again (U: the wait ends and a new one starts within 5 s; two sessions; TN a
+  repeated event) (DEC-233).
+- US-054.11 Given Open, then the chat that is already open for the session comes to the front with its place and its draft, never a second one. Given the wait ended meanwhile, then
+  the chat opens with no card and says nothing waits any more (C, E).
 - CAC: A11Y, TEXT, HOST, TIME.
 
 ### US-055 Get finished and failed alerts I can silence
@@ -1729,7 +1791,7 @@ Out of scope: per-session notification rules (Later).
   and the Computers overflow), then it opens in main as one page of categories with sticky group headers, every row with
   a leading icon, a 2-3 choice as an inline segmented row and a boolean as a switch (sub-pages below 840 dp, category
   list and section side by side from 840 dp):
-  - Appearance: theme (System, Light, Dark), with "Follows your phone's font size";
+  - Appearance: theme (System, Light, Dark), with "Follows your phone's font size"; density (Normal, Compact; US-240);
   - Sessions: the rows of their stories as they ship (sort, US-095; group by, US-096; notify when a session needs you,
     US-055);
   - Background connection: "While sessions run, plus 10 minutes" (default), "Always", "Only while the app is open", each
@@ -1807,6 +1869,25 @@ Out of scope: the diagnostics export and the technical log (US-081), which stay.
 - US-211.2 Given I turn it on again, then the record starts empty (TN: an old problem does not return).
 - US-211.3 Given M1, then the switch is there from the first build that records, so recording can be refused before the sheet exists (DEC-180).
 - CAC: A11Y.
+
+### US-240 Choose between a normal and a compact display
+M1 | L | Owner 2026-12-25, DEC-240..DEC-249, UX-77, UX-82 | — | US-078, TE-240, TE-241 | U, C, E, D
+As the owner, I want a comfortable normal display and a compact one, so that the app is easy to read and tap, and I can still fit more on the screen when I want to.
+Out of scope: the line height of the chat (US-227); the text size of the terminal (US-041.9); a density per window or per screen.
+- US-240.1 Given a fresh install, or an update of an app that never stored a density, then the app opens in Normal; a missing or unknown stored value also reads as Normal (U: `normal`, `compact`, empty, unknown).
+- US-240.2 Given Settings › Appearance › Density with the choices Normal and Compact, when I tap the other one, then every open screen, sheet and pane changes at once, with no restart; the tapped
+  row stays in view and keeps the focus; the choice survives a restart and an update (C, E).
+- US-240.3 Given a draft, a scrolled chat, a running turn and an open terminal, when I switch 20 times, then the draft, the reading place and the connection stay, no text is sent, and the terminal keeps its
+  text size and gets at most one resize per switch (E: host log; TN: no new connection).
+- US-240.4 Given Compact, then every size equals the Compact column of `docs/design/ui-standard.md` §3, which is the app of 2026-12-25 (U: value test; C: golden screenshots of that day, 0 differences apart
+  from the fixes listed in its §9).
+- US-240.5 Given Normal, then every size equals the Normal column, each value follows the ratio rules of §2 or is one of the five named exceptions (U), and every element that can be tapped is at
+  least 48 x 48 dp to touch (C, per screen).
+- US-240.6 Given the phone's font size at 100 %, 130 % and 200 %, then text grows in both densities and nothing is clipped, in English and Indonesian (C).
+- US-240.7 Given the stored value Compact, when the app starts cold, then no frame is drawn in Normal, and the cold start stays within its budget (C, D).
+- US-240.8 Given a window that is resized, folded or moved to another display, or a mouse or keyboard that is attached, then the density does not change (C).
+- US-240.9 Given a hardware keyboard, then Tab reaches the row and Space or Enter picks a choice; given TalkBack, then each choice reads its name, its state and its place in the group (C, D).
+- CAC: A11Y, STATES, BUDGET.
 
 ## E-20 Text editing with conflict guard (M2)
 
@@ -2048,6 +2129,7 @@ Out of scope: sharing groups with Visual Studio Code (US-122, Later).
   `layers` icon. Move to group… (SC-78, a centred picker with Ungrouped and New group…) and Remove from group are in the
   session menu. The View menu offers only Status | Project and Groups…: the former phone-only groupings None and
   Computer are superseded (the computer chip filters by computer; PARITY D-15 is replaced by DD-R1).
+- US-096.3 Given a session that is in no custom group, then its menu has no "Remove from group" (TN); given one that is, then it has (TP) (C).
 - CAC: A11Y.
 
 ### US-097 Remove a session from the list, with a restore window
@@ -2238,7 +2320,8 @@ M2 | M | LS-09 (M2 part), LS-10 (M2 part), LS-11, LS-12 | — | US-134, US-135, 
 As a foldable user, I want layouts that respect the fold, so that nothing hides in the hinge and half-folded use works.
 Out of scope: dual-screen devices with a physical gap wider than the platform's reported hinge.
 - US-130.1 Given book posture (half-opened, vertical fold), then L sits on the left half and D on the right; in a session
-  Chat is left and S right. The divider sits on the fold bounds (LS-12; E on the foldable emulators).
+  Chat is left and S right when each half has the least width of its pane (US-133.1, US-137.1); otherwise S takes the
+  place of the chat. The divider sits on the fold bounds (LS-12; E on the foldable emulators).
 - US-130.2 Given tabletop posture (half-opened, horizontal fold), then the transcript or terminal output is in the upper
   half. The composer docks at the top of the lower half (full pane width, 24 dp below the fold), followed by the agents
   panel content of US-024.5 as compact rows filling the rest; card buttons and the extra-keys row are in the lower half too, and there is no floating card or
@@ -2323,8 +2406,9 @@ Out of scope: the terminal beside the chat (US-137); a resizable divider (LS-32,
 - US-133.1 Given the Files toggle in the session app bar (Ctrl+Shift+E; a `folder_open` icon button with
   `aria-pressed`, never a tab), a tap on a file path in the chat (US-026), "Open plan" or Edit, then the content opens as
   the support pane S with a 48 dp header (icon, title, ×). S sits beside the chat only when the chat keeps 400 dp or
-  more and S gets its 320 dp minimum (in practice from about 720 dp of main width); otherwise, and always in book and
-  tabletop postures, S replaces the chat in main and Back returns. Below 840 dp it opens full screen. Below 400 dp of
+  more and S gets its 320 dp minimum (in practice from about 720 dp of main width); otherwise, and always in tabletop
+  posture, S replaces the chat in main and Back returns. In book posture the chat takes the left half and S the right
+  half under the same two minimums, at any window width (US-130.1). Below 840 dp, flat, it opens full screen. Below 400 dp of
   width the Files toggle moves into ⋯ (DEC-71; C at 399/400, 719/720, 839/840 dp; collapsing the sidebar re-evaluates).
 - US-133.2 Given S is open, then × or Esc closes it, and the chat keeps its scroll position. Terminal and Files share S;
   the last one toggled wins.
@@ -2339,7 +2423,8 @@ As a power user on a large screen, I want the terminal next to the chat, so that
 Out of scope: two terminals at once.
 - US-137.1 Given the Terminal toggle (US-041.1) at 840 dp or wider, then the terminal opens in the support pane beside
   the chat only when the chat keeps 400 dp or more and the terminal gets its 560 dp minimum (in practice from about
-  960 dp of main width); otherwise, and always in book and tabletop postures, it replaces the chat. Below 840 dp the
+  960 dp of main width); otherwise, and always in tabletop posture, it replaces the chat. In book posture the chat takes
+  the left half and the terminal the right half under the same two minimums (US-130.1). Below 840 dp, flat, the
   toggle swaps the main view between chat and terminal, and the same button switches back (DEC-71; LS-08; C at 839/840,
   959/960 and 1199/1200 dp).
 - US-137.2 Given the terminal pane opens, resizes or closes, then the PTY columns and rows follow the pane (US-041.5); the
@@ -2418,7 +2503,7 @@ Out of scope: running a command without sending it; any sign-in, account switch 
   calls", default off), Account (Usage, US-144, and a muted line "Sign-in is managed by the command line tool on your computer · Open
   Terminal"), Support (Status, Help docs, Report a problem, a version footer "Familiar {version} · agent {agentVersion}"; shared wording, DEC-145).
 - US-032.2 Given a filter, then it matches labels, hints and the session's own slash commands (custom commands and skills
-  found on the computer), which show as a "Commands" section; ↑/↓, Enter and Esc work; free typing in the composer
+  found on the computer), which show as a "Commands" section, also in a new chat and for a stopped session (US-032.6); ↑/↓, Enter and Esc work; free typing in the composer
   always works. What each command does on the phone (opens here, belongs to the terminal, is sent) is US-226.
 - US-032.3 Given a row whose story or spike is not shipped (for example Customize before SPK-42), then the row is absent,
   never a dead entry (TN). Each row is one 32 dp line (40 dp touch) with icon, label, muted hint and a right-side value,
@@ -2432,6 +2517,11 @@ Out of scope: running a command without sending it; any sign-in, account switch 
   listed, a tap applies the change by typing the CLI's documented slash command through the PTY as one user action
   (CAC-HUMAN), and the switch shows the new state once the transcript or the CLI confirms it, else "Not confirmed" after
   10 s (TN today: none of the three switches is shown; DEC-108).
+- US-032.6 Given a chat that has not started or a session without a process, then the list holds the user's own and the folder's commands and skills too. It is read
+  only for a folder the CLI trusts (the read runs the CLI in it); another folder shows the built-in and the user's own ones. Given a command or skill added while the
+  chat is open, then it is listed the next time the menu opens: a cheap fingerprint of the command and skill folders and the enabled plugins decides whether the CLI
+  runs again, once for each folder, and a failed read is tried again after 60 s at the earliest. The menu and a send never wait for it (I: 10 openings without a
+  change start 0 processes, one with a new skill starts 1; TN an untrusted folder starts 0) (DEC-230).
 - CAC: A11Y, HUMAN.
 
 ### US-033 Choose the model and effort
@@ -2538,6 +2628,9 @@ Out of scope: the switches and edits the prototype shows on these screens (US-15
 - US-143.4 Given a transcript, then instruction and system-prompt attachments it carries (the user's CLAUDE.md, the
   prompt snapshot, the environment) never reach the phone's screen, log or memory dump (TN with a canary; the host
   helper drops them) (DEC-128).
+- US-143.5 Given Permission rules, then a section **Directories** follows the mode: the working folder, marked, then each added folder with where it comes from (user, project or local
+  settings, or this session). A tap opens the folder in Files, a missing one says so, and **Add directory…** opens the picker of US-152 when the session can take one.
+  Project settings count only in a folder the CLI trusts. Nothing is written to a settings file (I on the fake host; TN: an untrusted project adds none) (DEC-230).
 - CAC: A11Y, STATES, TEXT, LOG.
 
 ### US-144 See usage and status
@@ -2558,7 +2651,7 @@ M2 | M | UX-44, DEC-89, DEC-108, SC-89..SC-95 | SR-13, SR-19, SR-21 | US-143, SP
 As the owner, I want to switch an MCP server or plugin on or off, pick an output style and turn a project's sandbox on
 or off from my phone, so that I adjust a session's setup without going back to the desk.
 Out of scope: installing plugins or MCP servers (done in the computer's terminal, and a muted line says so); adding or
-changing permission rules from the phone (Familiar never adds a rule; SR-13); editing credentials or `env` values.
+changing permission rules from the phone (Familiar never adds a rule of its own; SR-13, OB-24, DEC-237); editing credentials or `env` values.
 Gate: SPK-42 reads each source, and SPK-46 (the write question) must find a documented, reversible route to apply each
 change; a control without a route is absent and its view stays read-only (TN; DEC-108, which narrows the read-only
 clause of DEC-89) (results 2026-12-21: 4 of 5 controls proven; the per-hook switch has no route, DEC-130).
@@ -2636,7 +2729,7 @@ answers on disk. Owner feedback 2026-12-22 (SC-99, the side question dialog).
 - US-151.3 Given a question, then it has no upper length bound (DEC-150): an empty or blank question is refused, 1
   character and 100,000 characters are accepted. Given one question open, then a second is refused as busy (U, TP and TN).
 - US-151.4 Given a question asked while a turn runs, then the turn is not interrupted (same turn, no stray key) and the
-  answer uses no tool. After 20 questions the session transcript is byte-identical to before (I on the SPK-48 route).
+  answer runs no tool: the CLI itself refuses every call, whatever the rules, hooks and modes of the user or the folder allow (US-151.10). After 20 questions the session transcript is byte-identical to before (I on the SPK-48 route).
 - US-151.5 Given earlier exchanges, then every one is kept in memory only (never on disk, DEC-11, SR-44; no count cap, DEC-150: the former limit of
   20 was not a technical safeguard, DEC-142), the newest 5 earlier ones show dimmed above the current answer with a button "Show N older" for the rest,
   Clear side questions empties them, and reopening shows the latest exchange (U: 25 asked, 25 kept, 24 reachable).
@@ -2650,6 +2743,12 @@ answers on disk. Owner feedback 2026-12-22 (SC-99, the side question dialog).
   answer runs the CLI in that folder without its trust question, which would start the folder's hooks and MCP servers. Trusted means that the CLI has
   accepted the folder on that computer, as SPK-48 records it; unknown counts as not trusted: an empty path, a folder nobody opened, a folder only added, picked or listed as a project, one below a trusted one (C, I: 0 processes started; TN a trusted folder, also
   written with a slash more).
+- US-151.10 Given a question, then the CLI answers it in a copy of the session that is never saved, with the settings that refuse every tool (an ask rule for all tools under a mode that
+  never asks, and a hook that blocks every call), and the tool list and the system prompt stay those of the session. The question goes to the CLI through its input, never as an
+  argument, so it is in no process list and has no length limit. The run has a time limit and its own process group, and leaving the screen ends it (I, S on the fake host and
+  once on the real CLI: allow rules and an allowing hook for a shell, a write, a web and an MCP tool, 0 of them run; 0 processes left) (DEC-229).
+- US-151.11 Given this route is not built or did not pass US-151.10 on the installed CLI version, then `/btw <text>` is not sent into the session: the box keeps it and says "Side questions
+  are not available here. Use /btw in the Terminal." (TN: 0 bytes typed).
 - CAC: A11Y, STATES, TEXT, LOG, HUMAN.
 
 ### US-152 Add a folder to a session for this session only
@@ -2711,7 +2810,7 @@ Out of scope: following an editor theme (the phone has none; DEC-139); custom or
 M2 | M | UX-37, AR-05, DEC-90 | — | US-027, US-024, SPK-43 | U, I, C
 As the owner, I want to see how full the context window is and compact it, so that a long session never stalls by
 surprise.
-Out of scope: choosing the auto-compaction threshold (the CLI's own).
+Out of scope: choosing the auto-compact window (US-229).
 - US-145.1 Given token counts from the SPK-43 source, then the composer footer shows the context share as the pie of US-197;
   accessible name "{pct}% of context used" (shared wording, DEC-145; the number follows the locale). Without counts it is hidden (TN).
 - US-145.2 Given a tap on the ring, then a small popover shows "{pct}% of context used · used of limit tokens", a thin bar,
@@ -2725,6 +2824,10 @@ Out of scope: choosing the auto-compaction threshold (the CLI's own).
   of its own; the CLI compacts at turn start and the divider shows it (I: exactly one send, TN: no phone-side
   compaction; CAC-HUMAN: the send is the user's tap) (DEC-135).
 - US-145.5 Given a running turn, then the ring and the open popover follow its records within 0.5 s of the write, not a slower clock (DEC-195; C, I).
+- US-145.6 Given the popover, then **Compact now** is a button with its icon, and one line under it says what a tap does or why it cannot: "Summarises the conversation to free up
+  context.", "Runs when this turn ends.", "Runs after the queued messages.", "Waiting in the queue. Remove it there to cancel.", "Compacting. Messages you send now wait until
+  it ends.", "Reading the session…" while the state is not known yet, "<computer> cannot be reached.", or "<holder> has this session open. Compact it there." A tap
+  while the state is being read is kept and decided by that reading, never answered with "no session" (U: each state; C) (DEC-234).
 - CAC: A11Y, STATES, HUMAN.
 
 ### US-147 Stop an agent, open its transcript, manage background tasks
@@ -2747,6 +2850,8 @@ Out of scope: starting agents from the phone; editing an agent's prompt.
   runs is not yet proven).
 - US-147.5 Given an agent reported completed while its own shell task still runs, then the agents panel shows it as
   waiting, not finished (TP), and as finished once the task ends (TN) (TE-171).
+- US-147.6 Given an agent's or a task's detail, then its actions are one row: **Open transcript** and, while it runs, **Stop**; where US-147.4 leaves Stop out, the row has "Stop in
+  Terminal" instead, whose description says why, and never a disabled Stop beside it (C, TN) (DEC-232).
 - CAC: A11Y, STATES, HOST, HUMAN.
 
 ### US-148 Watch a workflow run
@@ -2818,12 +2923,16 @@ As the owner, I want a failure to look the same wherever it happens, so that I k
 Out of scope: a card's send failure ("Not sent" with Retry stays on the card) and a bubble's ("Not sent" with Retry stays
 on the bubble); Add folder keeps its dock line (US-152.4).
 - US-157.1 Given a failure inside the transcript, then one component shows: a 16 px `error` icon in the danger colour,
-  one plain sentence and exactly one action, as a muted row at least 40 dp high that wraps to 2 lines and is never a
-  banner (C).
+  one plain sentence and exactly one action, as a muted row at least 40 dp high, on one line with a chevron when it is
+  longer (US-157.4), and never a banner (C).
 - US-157.2 Given the connection ended before a message finished, then the row reads "The connection ended before your
   message finished. It may not have been sent." with Send again. Given the transcript cannot be read, then "This session
   could not load." with Retry (I with the fault-injection harness).
 - US-157.3 Given a connection state change, then it uses the one banner of its pane (CAC-COMPACT), never this row.
+- US-157.4 Given a notice (a background task, a slash command, its output), an error, an interrupted or an "Unsupported item" row, then its text is one line that ends in "…" when it does
+  not fit, with a chevron that shows the whole selectable text and closes it again; a row that fits has no chevron, worked out again when the width or the text size changes. A failed
+  notice and an error have the red exclamation icon, named "Error", in place of the info icon. The action of US-157.1 stays in view (C at 320, 600 and 840 dp and
+  at 200 %) (DEC-231).
 - CAC: A11Y, STATES.
 
 ### US-158 See which sessions finished while I was away, and cycle recent sessions
@@ -2901,7 +3010,7 @@ As the owner, I want the model picker and the command menu to offer the same eff
 M2 | S | VS Code parity G-09 (P2-058, 059), UX-52, DEC-06, DEC-115, DEC-139 | SR-11, SR-13 | US-035, US-102, SPK-28 | U, I, C
 As the owner, I want every choice the extension offers on an approval to exist here, behind my two-button layout, so that
 both products read as one model.
-Out of scope: "Always allow…" (US-119, Later); number keys and Esc as decisions (no shortcut decides a card).
+Out of scope: "Always allow…" (US-119); number keys and Esc as decisions (no shortcut decides a card).
 - US-163.1 Given an approval card, then Allow once is the right button (biometric) and Deny the left. The More menu holds
   "Deny and say what to do instead…" (the optional reason field, sent as the deny message and signed with the approval key
   as in US-035.3) (C, I).
@@ -3313,8 +3422,9 @@ As the owner, I want a stopped turn to say so, and a mode that never asks to say
 Out of scope: a Resume action on the row; changing what a mode does (US-102).
 - US-187.1 Given the interrupt marker of a stopped turn (a Stop in this app, or the transcript record "[Request interrupted by user]"), then one muted system row reads "You stopped this turn." at that place, with no action,
   and it is not repeated; a Stop in this app announces it once, politely (C; the wording is ours **[UNVERIFIED against VS Code]**).
-- US-187.2 Given a session whose mode asks for nothing (Auto, Bypass permissions), then the Approvals popup (US-038.7) reads "No approvals needed in this mode", and nothing shows above the composer (DEC-194); it goes when the mode
-  changes, and modes that ask (Ask before edits, Edit automatically, Plan mode) show none (C, TN). VS Code also lists the accept-edits mode as prompt-less; mobile's own text for it says commands still ask, so it shows no line (DEC-157, open).
+- US-187.2 Given a session in Bypass permissions, then the title line of the Approvals popup (US-038.7) says "Bypass mode: rarely asks", with "Claude Code rarely asks in this mode, but a request can still appear here." as its
+  description for a screen reader and on a long press; Auto has no note, because nobody measured how often it asks. While a request waits, the popup says so first. No text of the app says that a mode never asks or that no card appears
+  (U: a search of the string tables; DEC-226), and nothing shows above the composer (DEC-194). It goes when the mode changes, and modes that ask (Ask before edits, Edit automatically, Plan mode) show none (C, TN). VS Code also lists the accept-edits mode as prompt-less; mobile's own text for it says commands still ask, so it shows no line (DEC-157, open).
 - CAC: A11Y, STATES, TEXT.
 
 ### US-188 Draw only what the transcript means, and count what it cannot draw
@@ -3373,6 +3483,8 @@ Out of scope: showing the earlier conversation of a cleared session (it stays on
 - US-191.3 Given the computer cannot be reached when either happens, then nothing is shown and nothing is guessed; at the next connection the change is applied once (two of the same kind count once) (I: offline, then
   reconnect; TN: no row while offline).
 - US-191.4 Given another session, then it is not touched (TN), and each row is announced once, politely.
+- US-191.5 Given `/clear` leads to a session that already has a chat open, then the two become one: the open one stays, the other place leaves the back stack, and its draft and held
+  messages go to the one that stays, after what is there (U, C) (DEC-233).
 - CAC: A11Y, STATES.
 
 ### US-192 Name the step when a session waits for the terminal before it starts
@@ -3429,6 +3541,8 @@ Out of scope: a session status in the decision digest (it shows none); the tab-t
 - US-195.4 Given light and dark themes, then each colour is at least 3:1 against every surface it sits on and none is blue (C).
 - US-195.5 Given the session header, the Agents panel and the Needs you section, then they use the same colours and icons (an agent takes its session's place and
   fork and the full name); a waiting card keeps its card-type icon, in the needs-you colour (C).
+- US-195.6 Given a running session, then its mark is one bright arc of three quarters of the circle over the same circle at 30 %, turning, and standing still with reduced motion; the context
+  pie draws the same mark while a compaction runs (C).
 - CAC: A11Y, TEXT.
 
 ### US-196 See the folder, worktree, branch, changes and pull request under the title
@@ -3458,6 +3572,8 @@ As the owner, I want to read the context share at a glance, from the first turn 
   give the exact figure (TN).
 - US-197.3 Given light and dark themes, then the ring is at least 3:1 against the composer. The 40 % wedge has no contrast requirement of its own: the percentage
   text (where the footer has room), the accessible name and the popover carry the value (C).
+- US-197.4 Given an auto-compact window in effect that is smaller than the model's context (US-229), then the share, the pie and the figures count against it ("<used> of <window> tokens before
+  compacting"); with Auto they count against the model's context (U: smaller, equal, larger, Auto, unknown model) (DEC-224).
 - CAC: A11Y.
 
 ### US-198 Read code blocks with their name, wrap and viewer
@@ -3472,6 +3588,9 @@ Out of scope: running or saving code; rendering HTML or any other source.
 - US-198.3 Given any code surface of a reply, inside headings and bold text too, then it is never bold and never larger than the body text (CAC-CODE) (C).
 - US-198.4 Given HTML, JavaScript, Go, Python, Bash, script or text blocks, then they are highlighted source only: nothing is drawn, run or written to disk
   (S: a hostile source with a script and an event handler creates no element) (C, S).
+- US-198.5 Given a fence or a drawn block (CSV, TSV, JSON, Mermaid, draw.io, Excalidraw, SVG, notebook), then all use the same header: the file name, language or format at the left, the actions
+  at the right. A drawn block has **Show source** or **Show preview** there as one quiet text action, first of the group, in place of a two-part switch; Wrap shows only where source shows.
+  Tool output, diffs and the command of an approval card use the same box without a header (C) (DEC-238).
 - CAC: A11Y, ADAPTIVE, TEXT, CODE.
 
 ### US-199 Tell inline code, file paths and web addresses apart, and open them safely
@@ -3484,7 +3603,10 @@ Out of scope: opening anything while a reply is drawn; links inside tool output 
   and opens nothing (TN) (C, I).
 - US-199.3 Given a tap on an http(s) or mailto address, then a dialog shows the real host, the full address, hidden characters as visible escapes and a
   warning for an IDN host or a user name, with "Cancel" and "Open in browser"; other schemes are never links (U, C, S).
-- US-199.4 Given a long press, a right click or Shift+F10, then the menu offers Open and Copy, and for a path Show in folder (C).
+- US-199.4 Given a long press, a right click or Shift+F10 on a link, in the chat, the plan review or a preview, then a menu names the real target and offers Open, and for an address **Copy link**, for a
+  path **Copy path**, **Copy relative path** (only when it lies inside the session's folder) and Show in folder. Copying never opens or checks anything: an address is copied as its real target,
+  never its label, a path as the absolute path with `:line` or `:line:column` when the link names one. "Copied" confirms it, and Ctrl+C on a focused link with nothing selected does the same
+  (U: a label that names another site, a path outside the folder (TN), line 0 and 2,147,483,648 (TN); C). The dialog of US-199.3 has Copy link too, for every address it shows (DEC-221).
 - US-199.5 Given light and dark themes and every code theme, then inline code (its own colour on a faint tint), a path (dotted underline) and an address
   (solid underline and arrow) differ without colour alone and read at 4.5:1 or more (C).
 - CAC: A11Y, TEXT, STATES.
@@ -3509,7 +3631,7 @@ Out of scope: editing; sorting; PDF or Office files in chat.
 - US-201.2 Given a column with no written alignment, then its header is centred and its cells follow their content: numbers and amounts right; short
   values (a status, an id, a date, a type that repeats) centred; names, paths and sentences left; right and centred values never break. A written
   alignment holds for the header and the cells (U: true and false cases of the shared rule) (C).
-- US-201.3 Given a `csv` or `tsv` fence, then it is a table with a Preview | Source switch (quotes, line breaks in a cell, Unicode), its cells plain text;
+- US-201.3 Given a `csv` or `tsv` fence, then it is a table with Show source (US-198.5) (quotes, line breaks in a cell, Unicode), its cells plain text;
   a file that cannot be read shows Source and one line "Table error: …" (TN) (U, C).
 - US-201.4 Given 100,000 rows, then 50 show and the rest come 500 at a time (U, C).
 - US-201.5 Given more than 50 columns, or a wide header over short rows (2,000 by 2,000), then 50 columns show, the rest come 50 at a time, Copy holds
@@ -3632,11 +3754,15 @@ Out of scope: a separate setting per tool.
 ### US-218 Compact without waiting and see that it happened
 M2 | M | VS Code parity F-084, F-085, F-086, DEC-186 | — | US-145, US-194, TE-178 | U, C, I
 As the owner, I want to ask for compaction at any moment and see where it happened, so that a long chat never stops me.
-Out of scope: compacting and sending again by itself after "Prompt is too long" (an owner question, DEC-45).
+Out of scope: compacting before a send (DEC-135).
 - US-218.1 Given a turn that runs or a card that waits, then "Compact now" says "Compacts when this turn ends.", is held once as a queued item that can only be removed, and runs when the turn ends without a `/compact` bubble; with queued messages ahead of it, it says "Compacts after the queued messages are sent or removed." and runs after them (U, C).
 - US-218.2 Given a compaction, then the divider reads "Compacted · <pct>% of <window> context · <HH:mm>", "Auto-compacted" when the CLI did it, with the tokens and the summary under it; a record without the numbers says what it has and never "null" (U).
 - US-218.3 Given the error "Prompt is too long", then its row offers "Compact now"; another error does not (C: TP and TN).
 - US-218.4 Given a read-only or unreachable session, then nothing is sent and the reason is shown (U).
+- US-218.5 Given "Prompt is too long" on a message the person typed, as the last word of the conversation, and "Compact automatically" on (the default), then after 2 s without a compaction of
+  the CLI's own `/compact` goes out once, and the failed message waits as a visible item that can be edited or removed and goes after it. One error gives one compaction, also over a
+  restart; "Compaction failed", "single exchange" and a second failure are reported and send nothing; off, only US-218.3 applies (U, I: TP, the CLI first (TN), the setting off (TN),
+  injected text (TN)) (DEC-199).
 - CAC: A11Y, HUMAN.
 
 ### US-219 Choose how long the prompt cache lives
@@ -3703,19 +3829,70 @@ Out of scope: stopping one sub-agent.
 ### US-226 Get an answer to a slash command on the phone
 M2 | M | VS Code parity F-148, DEC-192, SC-22, SC-107 | SR-19, SR-21 | US-032, US-041, US-143, TE-174, TE-176 | U, C, I
 As the owner, I want a slash command to show its result on the phone when that is possible, so that I do not have to open the terminal to read a list or a setting.
-Out of scope: writing settings other than the auto-compact window; signing in; running a command that has an argument in any other way than sending it.
+Out of scope: writing settings (US-219, US-229); signing in; running a command that has an argument in any other way than sending it.
 - US-226.1 Given a bare command of the shared table (familiar-vscode `command-routes`) that has a view or control on the phone, then sending it, queueing it or
-  picking it in the "/" list opens that view and sends nothing: message list, model, history, agents, context, changes, export, add directory, usage, status, permission
-  rules, memory, MCP servers, hooks, auto-compact window, settings (C: each; TN: the transcript and the queue stay as they were).
+  picking it in the "/" list opens that view and sends nothing: message list, model, sessions, agents, context, changes, export, add directory, usage, status, permission
+  rules, memory, MCP servers, hooks, plugins, skills, sandbox, auto-compact window, settings. `/resume` and `/continue` open the Sessions list with its search
+  focused, not the history of this chat; `/plugin`, `/skills` and `/sandbox` open the views of US-143 (DEC-230) (C: each; TN: the transcript and the queue stay as they were).
 - US-226.2 Given a command that has a meaning in the terminal only, then a sheet says why in one sentence, with Open Terminal; it never offers a sign-in (C).
 - US-226.3 Given an argument, a file or a picture with it, a command the table does not know, or a project command or skill of the same name, then it is sent as
   typed and the CLI answers: no command is refused (U: TP and TN, `/constructor` and `//mcp` included).
 - US-226.4 Given `/config`, then the settings files of the session show read only, by file; a key outside the closed list of plain values reads "Set, not shown", and its
   value never leaves the computer (S: a token-shaped canary in `env` and in an unknown key); a file that cannot be read or no file says so.
-- US-226.5 Given `/autocompact`, then the window and the context used show, and a tapped size runs `/autocompact <size>` in the session as one user action:
-  "Saving...", then "Saved" once the settings show it, else "Could not save."; offline or read-only the sizes are off with the reason (C, I).
+- US-226.5 Given `/autocompact` with no size, then the context popover opens at the auto-compact window (US-229) and nothing is sent; with a size it is sent as typed (C, TN).
 - US-226.6 Given a session that has not started, then a command that needs it says so (C).
 - CAC: A11Y, STATES, TEXT, HUMAN, LOG.
+
+### US-227 Choose the line height of the chat
+M2 | S | VS Code parity `familiar.chatLineHeight` (bc6fd9b4), DEC-222, P7 | — | US-020, US-078 | U, C
+As the owner, I want to set how far apart the lines of a chat stand, so that long replies read well on my screen.
+Out of scope: the text size (it follows the phone); the density of the app (US-240).
+- US-227.1 Given Settings › Appearance › Chat line height, then a slider from 1.2 to 1.8 in steps of 0.1 with a sample starts at 1.5, in both densities (DEC-246), and a reset
+  brings 1.5 back; a picked value survives a change of the density (C).
+- US-227.2 Given a value, then every line and every vertical gap of the conversation follows in the same proportion, in open chats at once, and the reading place stays; text sizes do not change
+  and no row a finger can tap gets a smaller touch target (U: 1.2, 1.5, 1.8; C at 100 and 200 % text size).
+- US-227.3 Given a stored value that is missing, not a number or outside the range, then 1.5 applies (U: 1.19, 1.2, 1.8, 1.81, text).
+- CAC: A11Y, ADAPTIVE.
+
+### US-229 Choose when the conversation is compacted by itself
+M2 | M | VS Code parity `compact-window.js` (94ccf7fc, daa59aea), DEC-224, P7 | SR-19, SR-21 | US-145, US-218, US-226, TE-214 | U, C, I, S
+As the owner, I want to set how full the context gets before the CLI compacts, so that a long session compacts when it suits me.
+Out of scope: a size for one session only; changing a project's or an administrator's value.
+- US-229.1 Given the context popover, then **Auto-compact window** shows the size in effect and where it comes from (an environment variable, managed settings, this project's local or shared settings,
+  your user settings, or "tuned for the model"), read in that order; a source that wins over the user settings is named, and the choice then warns that it does not apply (U: every layer, the
+  model's own entry over the general one; I). The environment is the one a command of the phone sees on the computer; the session's own may differ and is not claimed.
+- US-229.2 Given the choices Auto, 200k, 400k, 600k, 1M and a size of my own ("500k", "1.5M", "250000"), then the current one has a check; an empty text, no number, less than 100k or more than
+  1,000,000,000 is refused with the reason under the field (U: 99,999, 100,000, "1.5M", "0.1M", "5e5" (TN)).
+- US-229.3 Given a choice, then it is saved for the session's model where `/autocompact` saves it (`modelSettings.<model>.autoCompactWindow` in the user settings) by the writer of TE-214, with
+  "Saving…", "Saved 400k" or the reason it could not; while the model is not known the choices are unavailable and say so (I: every other key unchanged; S).
+- US-229.4 Given a running session, then a line says that it keeps its window, with **Apply to this session**, which types `/autocompact <size>` once as one user action, held like a message while a
+  turn runs; a new session has it from its start (I, HUMAN).
+- US-229.5 Given the writer of TE-214 has not passed its security review, then a choice only runs `/autocompact <size>` in a session that can take text, which saves the same key, and is
+  unavailable with the reason elsewhere.
+- CAC: A11Y, STATES, HOST, HUMAN.
+
+### US-230 Read a letter, a mail or Markdown as a document and copy it formatted
+M2 | M | VS Code parity F-142 (`5850507c`, `d137a1a0`, `291a8795`; left open in batches C and D1), DEC-220, DEC-238, P7 | SR-23 | US-021, US-198, US-201 | U, C, S
+As the owner, I want a text that is meant for a document shown and copied as one, so that a mail or a table keeps its form where I paste it.
+Out of scope: sending a mail; Office files.
+- US-230.1 Given an `email`, letter, Markdown or prose fence, then it is a card that shows the rendered text first, with Show source (US-198.5); inside a plan it stays source (US-037.7) (C, TN).
+- US-230.2 Given Copy on a reply, a card or a table, then the clipboard holds formatted text and its plain form together, and a menu beside it offers Markdown, plain text and, for a table, CSV;
+  a table is copied whole, also the rows not shown (U: the forms agree; C).
+- US-230.3 Given a table cell that starts with `=`, `+`, `-` or `@`, also after blanks or quotes, and is neither a plain number nor one lone sign, then every copied form puts an
+  apostrophe before it, so no spreadsheet runs it (U, S: `-2+3+cmd`, `+1+1`; TN `-12.5`, `-`).
+- US-230.4 Given any Copy button, then it shows a check for a moment, or says that copying failed (C).
+- CAC: A11Y, TEXT.
+
+### US-231 See JSON, notebooks and linked pictures of a reply
+M2 | M | VS Code parity F-143, F-144, N-03 (left open in batches C and D1), DEC-220, P7 | SR-19, SR-22, SR-23 | US-198, US-190, US-116 | U, C, S
+As the owner, I want data and pictures in a reply readable without the computer, so that I understand the answer here.
+Out of scope: running cells; HTML and script outputs; a picture from the internet.
+- US-231.1 Given a `json` fence that parses, then Show preview draws it as a tree that opens level by level, a page of children at a time; one that does not parse stays source with one
+  line why (U: 100,000 values, nesting of 256 and 257, equal keys; C).
+- US-231.2 Given a notebook fence, then a tap draws its cells by the rules of US-116.1 (C, S).
+- US-231.3 Given a picture whose target is a file on the computer, then a tap reads it by the rules of US-066 and US-067 and draws it with the decoder of US-063; an address on the internet is
+  never loaded and shows as a link (S: 0 requests; TN a refused path).
+- CAC: A11Y, STATES, BUDGET.
 
 ## E-24 Prompt attachments (M3)
 
@@ -3924,9 +4101,9 @@ and plans read as pictures.
 Out of scope: Mermaid inside HTML files (the HTML preview keeps JavaScript off, DEC-13); editing diagrams; any other
 diagram language. Owner feedback 2026-12-22 (SC-100 diagram viewer; the block in SC-15 and SC-31). The milestone is
 proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
-- US-154.0 The renderer is Mermaid 12.4.1, the version familiar-vscode ships (DEC-171), and the block is the Preview | Source box of US-202.
-- US-154.1 Given a fenced `mermaid` block in a chat message or a Markdown file, then it is one block with a Preview | Source
-  switch and a Copy button that copies the source, not the picture. The default is Preview when the source parses. A
+- US-154.0 The renderer is Mermaid 12.4.1, the version familiar-vscode ships (DEC-171), and the block is the box of US-202 with the one header of US-198.5.
+- US-154.1 Given a fenced `mermaid` block in a chat message or a Markdown file, then it is one block with Show source / Show
+  preview (US-198.5) and a Copy button that copies the source, not the picture. The default is Preview when the source parses. A
   block of any other language is untouched (TN) (C).
 - US-154.2 Given a source that does not parse, then Source shows with the one-line "Diagram error: <message>" of at most
   140 characters and no preview (U, C).
@@ -3955,7 +4132,7 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
 M3 | M | VS Code parity F-143, F-145, DEC-171, DEC-173, OB-22 | SR-22, SR-23 | US-154, SPK-52, TE-182 | U, C, S
 As the owner, I want a drawing in a reply shown as a picture, so that I can read a design without the computer.
 Out of scope: editing; drawings that are files on the computer; draw.io stencil libraries; Excalidraw's own fonts.
-- US-202.1 Given a `drawio` or `excalidraw` fence (also `xml` or `json` with that content) or an `svg` fence, then it is one box with Preview | Source, Copy
+- US-202.1 Given a `drawio` or `excalidraw` fence (also `xml` or `json` with that content) or an `svg` fence, then it is one box with Show source / Show preview (US-198.5), Copy
   source and full screen; a draw.io file with several pages has a page picker; the picture follows light and dark (C).
 - US-202.2 Given a source of another format or a broken one, then the source shows with one line "Diagram error: …" or stays a code block (TN) (U, C).
 - US-202.3 Given a drawing past its size or time budget (a compressed page that inflates to 40 MB, millions of lines), then "it is too large to draw" shows
@@ -3995,14 +4172,13 @@ Out of scope: regex search; searching file contents.
 ## M4 and Later stories: not Ready by design
 
 **Waiver (orchestrator decision, 2026-12-21; the owner may undo):** the stories below are **not Ready by
-design**. US-125 and US-126 left this table for E-36 (M2) with full ACs, after owner requirement 8, so 9 remain. Their
+design**. US-125 and US-126 left this table for E-36 (M2) with full ACs, after owner requirement 8, and US-119 left it for E-09 (M1) by DEC-198, so 8 remain. Their
 acceptance criteria are written when the story is scheduled (DoR R2). Until then each row states the
 outcome that the full criteria must prove. No story here may start before its full ACs pass DoR.
 
 | ID | Epic | Milestone | Story | Outcome the full ACs must prove | Aspects / SR | Dependencies and gates | Levels | Size |
 |---|---|---|---|---|---|---|---|---|
 | US-118 | E-40 | Later | Allow once from a notification | Offered only when the full command fits the notification; keyguard plus biometric | UX-58 B, SEC-14 B / SR-09 change | **Counsel L-03 and DEC-45**; usability test UX R-01 (4 of 5 deny both dangerous prompts) | U, E, S | M |
-| US-119 | E-40 | Later | Always allow for this session | Rule destination `session` only; the exact rule is shown; never written to user settings | SEC-16 B / SR-13 change | **Counsel L-03 and DEC-45**; a decision narrowing SR-13 | U, I, S | M |
 | US-120 | E-32 | Later | Share text or a link into the composer | Fills the composer, never sends (SR-37) | PM-31 / SR-37 | E-32 counsel gate (plan-tl) | C, E | S |
 | US-121 | E-32 | Later | Save and reuse prompts | Inserted as text only on a tap; never scheduled or sent automatically | PM-32, LC-28 | **Counsel L-03 and DEC-45** | U, C | S |
 | US-122 | E-33 | Later | Share groups, aliases and archive with Familiar for Visual Studio Code | Host file `~/.config/familiar/state.json`, last-writer-wins per entry | PM-24, AR-35 | E-33; `familiar-vscode` change | U, I | L |
@@ -4020,12 +4196,12 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | Epic | M1 | M2 | M3 | M4 / Later | Total |
 |---|---|---|---|---|---|
 | E-03 Connection and profiles | 7 (US-001, 003-007, 009) | | | | 7 |
-| E-04 Host onboarding | 3 (US-010-012) | | | | 3 |
+| E-04 Host onboarding | 4 (US-010-012, 228) | | | | 4 |
 | E-05 Hooks with consent | 4 (US-013-016) | | | | 4 |
 | E-06 Session list | 4 (US-017-019, 195) | | | | 4 |
 | E-07 Chat view | 7 (US-020-024, 134, 140) | | | | 7 |
 | E-08 Composer | 5 (US-027-031) | | | | 5 |
-| E-09 Dialog cards | 9 (US-034-040, 129, 135) | | | | 9 |
+| E-09 Dialog cards | 10 (US-034-040, 119, 129, 135) | | | | 10 |
 | E-10 Terminal | 3 (US-041-043) | | | | 3 |
 | E-11 Directory picker | 4 (US-044-047) | | | | 4 |
 | E-12 Continuation | 6 (US-049-053, 136) | | | | 6 |
@@ -4033,7 +4209,7 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-14 Files and preview | 12 (US-026, 059-068, 141) | | | | 12 |
 | E-15 App lock | 2 (US-071, 072) | | | | 2 |
 | E-16 Self-update | 5 (US-073-077) | | | | 5 |
-| E-18 Settings and privacy | 7 (US-078-082, 210, 211) | | | | 7 |
+| E-18 Settings and privacy | 8 (US-078-082, 210, 211, 240) | | | | 8 |
 | E-20 Text editing | | 4 (US-083-086) | | | 4 |
 | E-21 Rich formats | | 5 (US-087-091) | | | 5 |
 | E-22 Changes view | | 1 (US-092) | | | 1 |
@@ -4043,17 +4219,17 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
-| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 65 (US-155-194, 196-201, 204-209, 214-226) | | | 65 |
+| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 69 (US-155-194, 196-201, 204-209, 214-227, 229-231) | | | 69 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 20 (US-103-117, 154, 202, 203, 212, 213) | | 20 |
-| E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **83** | **114** | **20** | **9** | **226** |
+| E-32, E-33, E-34, E-40, E-41 | | | | 8 (US-118, 120-124, 127, 128) | 8 |
+| **Total** | **86** | **118** | **20** | **8** | **232** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
-- M1, 83 stories = 22 S, 44 M, 17 L ≈ 91.05 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, and US-211, its switch, 2026-12-23);
-- M2, 114 stories = 42 S, 68 M, 4 L ≈ 93.8 d mid (recounted from `tools/sizes.py` on 2026-12-23; US-226 added with parity batch C on 2026-12-24; US-214..US-225 added with parity batches B4 and B6; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M1, 86 stories = 22 S, 46 M, 18 L ≈ 95.3 d mid (US-119, moved from Later by DEC-198, US-228 and US-240 added on 2026-12-25; US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, and US-211, its switch, 2026-12-23);
+- M2, 118 stories = 43 S, 71 M, 4 L ≈ 97.2 d mid (US-227, US-229, US-230 and US-231 added with the parity audit of 2026-12-25; recounted from `tools/sizes.py` on 2026-12-23; US-226 added with parity batch C on 2026-12-24; US-214..US-225 added with parity batches B4 and B6; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
   requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167) and US-198..US-201 and US-204 from parity batch B3 (2026-12-23, DEC-168..DEC-173), sizes not yet verified by the tech lead, IS-06);
 - M3, 20 stories = 3 S, 14 M, 3 L ≈ 21.95 d mid (US-154 added 2026-12-22; US-202 and US-203, and US-212 and US-213 with US-108 grown from S to M for problem reports, on 2026-12-23).

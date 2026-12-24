@@ -68,13 +68,13 @@ fun MessageHost(messages: Messages, modifier: Modifier = Modifier) {
     }
     Row(
         modifier = modifier
-            .padding(SpacingTokens.s3.toComposeDp())
+            .padding(SpacingTokens.section.toComposeDp())
             .widthIn(max = OverlayTokens.messageMaxWidth.toComposeDp())
             .shadow(OverlayTokens.elevation.toComposeDp(), boxShape)
             .background(palette.surface.surfaceVariant.toColor(), boxShape)
-            .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s2.toComposeDp())
+            .padding(SpacingTokens.edge.toComposeDp(), SpacingTokens.inline.toComposeDp())
             .semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.section.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FamiliarText(message.text, Modifier.weight(1f, fill = false), TextRole.Meta)

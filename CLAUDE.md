@@ -120,3 +120,16 @@ until each rule below holds and its gate passes. These rules add to the working 
   why), with **no** Claude/AI `Co-Authored-By` trailer and no "Generated with" line.
 - Never commit secrets, keystores, `.env`, `*.apk`, `*.aab`, build output, `.cache/`, `trash/`.
 - Never push, tag, publish a release or change a GitHub setting without the owner's explicit go for that action.
+
+## Housekeeping (owner rule, 2026-12-25)
+Keep this project free of its own leftovers. Clean up without asking, adapting to the situation:
+
+| When | What to remove |
+|---|---|
+| After every integration round | Merged and clean worktrees (copy `.claude/agent-memory` out first); superseded APKs (keep the published one and the one an upgrade test needs) |
+| A task or agent that owns scratch has finished | Its review and acceptance copies in `.cache/`; containers and emulators it started |
+| Free disk below 50 GiB, before a heavy build | All of the above, plus build output of idle worktrees |
+| Dead Claude sessions of this workspace appear | Delete them for good (`ccrew sessions list`, then `delete`), and report which |
+
+Never remove, and ask instead: live sessions; anything a running process or agent uses; unmerged or uncommitted work;
+files this project's own work did not create.
