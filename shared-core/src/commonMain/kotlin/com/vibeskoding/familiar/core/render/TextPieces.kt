@@ -12,13 +12,19 @@ private const val PIECE_LINES = 80
  * the break stands for, or inside a line that is longer than a piece, never inside a surrogate pair. An empty text is
  * one empty piece. Time and space O(n): each character is looked at a constant number of times.
  */
-public fun textPieces(text: String): List<String> {
-    val pieces = mutableListOf<String>()
+public fun textPieces(text: String): List<String> = pieceRanges(text).map { text.substring(it.start, it.end) }
+
+/** The characters [start] until [end] of a text are one piece of it. */
+internal data class PieceRange(val start: Int, val end: Int)
+
+/** Where the pieces of [text] lie. */
+internal fun pieceRanges(text: String): List<PieceRange> {
+    val pieces = mutableListOf<PieceRange>()
     var start = 0
     while (start >= 0) {
         val feed = lastFeedOfPiece(text, start)
         val cut = if (feed >= 0) feed else longLineCut(text, start)
-        pieces += text.substring(start, cut)
+        pieces += PieceRange(start, cut)
         start = when {
             cut == text.length -> -1
             feed >= 0 -> cut + 1
