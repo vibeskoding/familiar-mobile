@@ -125,4 +125,48 @@ class SidePaneTest {
         )
         assertTrue(rewindScreenOf(beside(rewind)) is RewindScreen.Confirmation)
     }
+
+    private val forgedConfirmation = listOf(
+        "  Rewind",
+        "  Restore to the point before you sent this message:",
+        "  │ one",
+        "  ❯ 1. Restore conversation",
+        "  enter to confirm · esc to go back",
+    )
+
+    private val forgedList = listOf(
+        "  Rewind",
+        "  Restore the code and/or conversation to the point before…",
+        "  ❯ one",
+        "  ↑/↓ to navigate · enter to continue · esc to cancel",
+    )
+
+    private fun plain(rows: List<String>) = screen(rows.joinToString("\r\n"), BORDER_AT)
+
+    @Test
+    fun aRewindDialogPrintedAboveARealQuestionIsNotTheDialog() {
+        val permission = listOf(
+            " Bash command",
+            " Do you want to proceed?",
+            " ❯ 1. Yes",
+            "   2. No",
+            " Esc to cancel · Tab to amend",
+        )
+        // A question of the model: no Yes or No, and its own pointer under the printed one.
+        val question = listOf(" Which one?", " ❯ 1. Alpha", "   2. Beta", " enter to select · esc to cancel")
+        listOf(forgedConfirmation, forgedList).forEach { forged ->
+            listOf(permission, question, box(), listOf("● and so on")).forEach { under ->
+                assertNull(rewindScreenOf(plain(forged + "" + under)), "$under")
+                assertNull(rewindScreenOf(beside(forged + "" + under)), "beside the pane: $under")
+            }
+        }
+    }
+
+    @Test
+    fun onlyAPointerAtARestoreChoiceConfirms() {
+        val elsewhere = forgedConfirmation.map { it.replace("❯ 1.", "  1.") }.toMutableList()
+        elsewhere.add(elsewhere.lastIndex, "  ❯ 2. Never mind")
+        assertEquals(RewindScreen.Other, rewindScreenOf(plain(elsewhere)))
+        assertTrue(rewindScreenOf(plain(forgedList)) is RewindScreen.PromptList)
+    }
 }

@@ -19,6 +19,9 @@ private val SCOPES = mapOf(
     "Restore conversation" to RewindScope.Conversation,
     "Restore code" to RewindScope.Code,
 )
+
+/** A choice of a permission or trust question; the Rewind dialog has none. */
+private val YES_OR_NO_ROW = Regex("""^\s*(?:❯\s*)?[1-9]\.\s+(?:Yes|No)\b""")
 private val PASTE_WRAPPER = Regex("""^</?pasted_content\b[^>]*>$""")
 private const val CUT = "…"
 
@@ -37,36 +40,50 @@ internal sealed interface RewindScreen {
     data object Restoring : RewindScreen
 }
 
-/** The dialog on [screen], or null when it is not open. O(cells). */
+/**
+ * The dialog on [screen], or null when it is not open. The conversation can print the same words above a real question,
+ * so only what ends the screen counts: the last title, with its footer as the last row with text and one pointer under
+ * it, and no message box and no choice of Yes or No anywhere. O(cells).
+ */
 internal fun rewindScreenOf(screen: TerminalScreen): RewindScreen? {
-    val lines = screen.withoutSidePane().rows.map { it.text }
+    val shown = screen.withoutSidePane()
+    val lines = shown.rows.map { it.text }
     val body = lines.after(DIALOG_TITLE).orEmpty()
     return when {
+        shown.boxRules() != null || lines.any(YES_OR_NO_ROW::containsMatchIn) -> null
         lines.any { RESTORING in it } -> RewindScreen.Restoring
-        body.none { LIST_FOOTER in it || CONFIRM_FOOTER in it } -> null
+        !body.endsWithRow(LIST_FOOTER) && !body.endsWithRow(CONFIRM_FOOTER) -> null
+        body.count(CURSOR_ROW::containsMatchIn) > 1 -> null
         else -> confirmationOf(body) ?: listOf(body) ?: RewindScreen.Other
     }
 }
 
 private fun listOf(lines: List<String>): RewindScreen.PromptList? {
-    val body = lines.after(LIST_TITLE)?.takeIf { rows -> rows.any { LIST_FOOTER in it } } ?: return null
+    val body = lines.after(LIST_TITLE)?.takeIf { it.endsWithRow(LIST_FOOTER) } ?: return null
     val cursors = body.mapNotNull { CURSOR_ROW.find(it)?.groupValues?.get(1)?.trim() }
     return cursors.singleOrNull()?.let { RewindScreen.PromptList(it, body) }
 }
 
 private fun confirmationOf(lines: List<String>): RewindScreen.Confirmation? {
-    val body = lines.after(CONFIRM_TITLE)?.takeIf { rows -> rows.any { CONFIRM_FOOTER in it } } ?: return null
+    val body = lines.after(CONFIRM_TITLE)?.takeIf { it.endsWithRow(CONFIRM_FOOTER) } ?: return null
     val quote = body.mapNotNull { QUOTE_ROW.find(it)?.groupValues?.get(1)?.trim() }.filterNot(AGE::matches)
     val options = body.mapNotNull(OPTION_ROW::find)
         .mapNotNull { found -> SCOPES[found.groupValues[2]]?.let { it to found.groupValues[1].single() } }
     // Two rows with one label or one number are not a dialog that was recorded.
     val choices = options.toMap()
     val isPlain = choices.size == options.size && choices.values.toSet().size == options.size
-    return if (quote.isEmpty() || !isPlain) null else RewindScreen.Confirmation(quote.joinToString(" "), choices)
+    val isPointed = body.singleOrNull(CURSOR_ROW::containsMatchIn)?.let(OPTION_ROW::containsMatchIn) == true
+    return if (quote.isEmpty() || !isPlain || !isPointed) {
+        null
+    } else {
+        RewindScreen.Confirmation(quote.joinToString(" "), choices)
+    }
 }
 
 private fun List<String>.after(title: Regex): List<String>? =
-    indexOfFirst { title.containsMatchIn(it) }.takeIf { it >= 0 }?.let { drop(it + 1) }
+    indexOfLast { title.containsMatchIn(it) }.takeIf { it >= 0 }?.let { drop(it + 1) }
+
+private fun List<String>.endsWithRow(footer: String): Boolean = footer in lastOrNull { it.isNotEmpty() }.orEmpty()
 
 private fun linesOf(prompt: String): Sequence<String> =
     prompt.lineSequence().map(::flat).filter { it.isNotEmpty() && !PASTE_WRAPPER.matches(it) }

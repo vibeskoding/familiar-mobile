@@ -68,7 +68,7 @@ private fun TerminalScreen.promptIn(top: Int, bottom: Int, below: List<String>) 
 )
 
 /** The rows of the two rules around the message box, or null when the last two rules are not that. */
-private fun TerminalScreen.boxRules(): Pair<Int, Int>? {
+internal fun TerminalScreen.boxRules(): Pair<Int, Int>? {
     val rules = rows.indices.filter(::isRule).takeLast(2)
     val top = rules.firstOrNull()?.takeIf { rules.size == 2 } ?: return null
     val bottom = rules.last()

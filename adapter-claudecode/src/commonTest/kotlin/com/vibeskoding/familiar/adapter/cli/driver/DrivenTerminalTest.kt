@@ -533,7 +533,7 @@ class DrivenTerminalTest {
     @Test
     fun aRewindPicksThePromptAndTheChoiceByTheirWords() = runTest {
         cli.prompts = listOf("same", "other", "same", "last")
-        cli.options = listOf("Never mind", "Restore code", "Restore conversation")
+        cli.options = listOf("Restore code", "Never mind", "Restore conversation")
         val flow = GuardedFlow.Rewind(target("same", later = 1), RewindScope.Conversation)
         assertEquals(SENT, terminal.perform(ref, flow))
         assertEquals("same" to "Restore conversation", cli.restored)
