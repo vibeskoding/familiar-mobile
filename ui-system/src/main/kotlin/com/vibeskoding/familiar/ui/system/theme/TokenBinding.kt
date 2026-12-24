@@ -17,3 +17,6 @@ fun Dp.toComposeDp(): ComposeDp = value.dp
 
 /** The Compose text size for a token text size. */
 fun Sp.toTextUnit(): TextUnit = value.sp
+
+/** The token length for a Compose length, to ask a layout rule of `shared-core`. */
+fun ComposeDp.toTokenDp(): Dp = Dp(value)

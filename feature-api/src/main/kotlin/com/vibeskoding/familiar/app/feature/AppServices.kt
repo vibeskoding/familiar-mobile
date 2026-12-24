@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
+import com.vibeskoding.familiar.host.records.PhoneRecords
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
@@ -21,6 +22,7 @@ interface Platform {
     val clock: WallClock
     val phoneState: PhoneState
     val settings: SettingsStore
+    val records: PhoneRecords
     val computers: ComputerRepository
 }
 

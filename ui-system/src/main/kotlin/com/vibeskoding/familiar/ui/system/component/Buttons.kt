@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import com.vibeskoding.familiar.core.design.Argb
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
@@ -114,6 +116,39 @@ fun IconAction(action: UiAction, label: String, onClick: () -> Unit, modifier: M
 /** An icon button for an icon that is no menu action, such as going back. */
 @Composable
 fun IconAction(icon: FamiliarIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconFace(icon, label, modifier) { interaction ->
+        clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
+    }
+}
+
+/**
+ * An icon button that shows and hides something, such as the terminal beside the chat (DEC-71). While [pressed] it is
+ * filled and tinted, and a screen reader hears that it is on.
+ */
+@Composable
+fun IconToggle(action: UiAction, label: String, pressed: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = FamiliarTheme.palette
+    val face = if (pressed) {
+        IconColours(palette.accent.accent, palette.surface.surfaceVariant.toColor())
+    } else {
+        IconColours(palette.surface.foreground, Color.Transparent)
+    }
+    IconFace(ActionIcons.of(action), label, modifier, face) { interaction ->
+        toggleable(pressed, interaction, indication = null, role = Role.Switch) { onClick() }
+    }
+}
+
+private class IconColours(val icon: Argb, val fill: Color)
+
+/** What every icon button looks like: 32 dp to see and 48 dp to touch; [act] makes it do something. */
+@Composable
+private fun IconFace(
+    icon: FamiliarIcon,
+    label: String,
+    modifier: Modifier,
+    face: IconColours = IconColours(FamiliarTheme.palette.surface.foreground, Color.Transparent),
+    act: Modifier.(MutableInteractionSource) -> Modifier,
+) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val ring = if (focused) FamiliarTheme.palette.accent.focus.toColor() else Color.Transparent
@@ -121,22 +156,23 @@ fun IconAction(icon: FamiliarIcon, label: String, onClick: () -> Unit, modifier:
         modifier = modifier
             .size(ControlTokens.hitTouch.toComposeDp())
             .clip(boxShape)
-            .border(SpacingTokens.s1.toComposeDp() / 2, ring, boxShape)
-            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+            .border(edgeWidth(focused = true), ring, boxShape)
+            .act(interaction),
         contentAlignment = Alignment.Center,
     ) {
-        FamiliarIconImage(icon, label, size = IconTokens.bar)
+        Box(Modifier.size(ControlTokens.iconButtonVisual.toComposeDp()).background(face.fill, boxShape))
+        FamiliarIconImage(icon, label, colour = face.icon, size = IconTokens.bar)
     }
 }
 
 /** Goes back; the arrow points to where reading starts, so it turns around in a right-to-left language. */
 @Composable
 fun BackAction(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val towardsStart = if (LocalLayoutDirection.current == LayoutDirection.Ltr) -1f else 1f
+    val mirrored = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
     IconAction(
-        icon = FamiliarIcon.ArrowForward,
+        icon = FamiliarIcon.ArrowBack,
         label = stringResource(R.string.system_back),
         onClick = onBack,
-        modifier = modifier.graphicsLayer { scaleX = towardsStart },
+        modifier = modifier.graphicsLayer { scaleX = mirrored },
     )
 }

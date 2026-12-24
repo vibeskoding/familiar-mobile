@@ -20,6 +20,9 @@ sealed interface Destination {
 
     data class Terminal(val session: SessionRef) : Destination
 
+    /** The command line's own view of every agent on a computer, in the terminal (US-041.8). */
+    data class AgentTerminal(val computerId: Long) : Destination
+
     /** Files of the project of [session], opened at [path] or at the project folder. */
     data class Files(val session: SessionRef, val path: String? = null) : Destination
 

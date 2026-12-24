@@ -4,7 +4,17 @@ import kotlin.jvm.JvmInline
 
 /** Density-independent length in dp. Platform bindings convert it to their own unit; no literal lives in a screen. */
 @JvmInline
-public value class Dp(public val value: Float) {
+public value class Dp(public val value: Float) : Comparable<Dp> {
+    public operator fun plus(other: Dp): Dp = Dp(value + other.value)
+
+    public operator fun minus(other: Dp): Dp = Dp(value - other.value)
+
+    public operator fun times(share: Float): Dp = Dp(value * share)
+
+    public operator fun div(parts: Float): Dp = Dp(value / parts)
+
+    override fun compareTo(other: Dp): Int = value.compareTo(other.value)
+
     public companion object {
         /** A whole-number dp length. */
         public fun of(value: Int): Dp = Dp(value.toFloat())

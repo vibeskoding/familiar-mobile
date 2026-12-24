@@ -27,15 +27,14 @@ internal fun Palette.namedColours(): Map<String, Argb> = buildMap {
         put("accent.success", success)
     }
     with(state) {
-        put("state.panel", panel)
+        put("state.idle", idle)
+        put("state.working", working)
+        put("state.workingText", workingText)
         put("state.waiting", waiting)
         put("state.waitingText", waitingText)
-        put("state.working", working)
         put("state.done", done)
         put("state.stopped", stopped)
-        put("state.saved", saved)
-        put("state.interrupted", interrupted)
-        put("state.rewound", rewound)
+        put("state.archived", archived)
         put("state.brand", brand)
     }
     with(code) {
@@ -60,6 +59,11 @@ internal fun Palette.namedColours(): Map<String, Argb> = buildMap {
         put("code.diffAddWord", diffAddWord)
         put("code.diffRemoveWord", diffRemoveWord)
     }
+    putAll(terminal.namedColours())
 }
+
+private fun TerminalColours.namedColours(): Map<String, Argb> =
+    mapOf("terminal.background" to background, "terminal.foreground" to foreground, "terminal.cursor" to cursor) +
+        ansi.mapIndexed { index, colour -> "terminal.ansi$index" to colour }
 
 internal val themesUnderTest: Map<String, Palette> = mapOf("light" to Themes.light, "dark" to Themes.dark)
