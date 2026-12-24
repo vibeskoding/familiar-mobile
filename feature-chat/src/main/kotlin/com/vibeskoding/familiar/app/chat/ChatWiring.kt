@@ -1,26 +1,81 @@
 package com.vibeskoding.familiar.app.chat
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.vibeskoding.familiar.adapter.cli.CliConversationReader
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.ChatSlots
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
-import com.vibeskoding.familiar.app.feature.PendingFeature
+import com.vibeskoding.familiar.app.feature.Navigator
+import com.vibeskoding.familiar.app.presentation.chat.ChatViewModel
+import com.vibeskoding.familiar.app.ui.chat.ChatActions
+import com.vibeskoding.familiar.app.ui.chat.ChatParts
+import com.vibeskoding.familiar.app.ui.chat.ChatScreen
+import com.vibeskoding.familiar.core.render.visibleText
+import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.fake.FakeActivityFeed
+import com.vibeskoding.familiar.host.transcript.ConversationReader
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 
 /**
  * The conversation and its reader.
  *
  * Package P5 of docs/build/parallel-plan.md. It must not read a port of [services] while it is built.
  */
-class ChatWiring(val services: AppServices, val slots: ChatSlots) {
+class ChatWiring(
+    val services: AppServices,
+    val slots: ChatSlots,
+    private val work: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private val reader: ConversationReader by lazy { CliConversationReader(services.connections) }
+
     /** What a conversation does now. */
     val activity: SessionActivityFeed = FakeActivityFeed()
 
     /** The screens of this feature. */
-    val feature: Feature = PendingFeature(
-        setOf(
-            Destination.Chat::class,
-        ),
-    )
+    val feature: Feature = object : Feature {
+        override fun owns(destination: Destination): Boolean = destination is Destination.Chat
+
+        @Composable
+        override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
+            if (destination is Destination.Chat) Chat(destination.session, navigator, modifier)
+        }
+    }
+
+    @Composable
+    private fun Chat(session: SessionRef, navigator: Navigator, modifier: Modifier) {
+        val holder = viewModel(key = "chat-${session.computerId}-${session.sessionId}") {
+            ChatViewModel(reader, session, work)
+        }
+        val state by holder.state.collectAsStateWithLifecycle()
+        val entry by remember(session) { services.sessions.session(session) }.collectAsStateWithLifecycle(null)
+        val actions = remember(holder, navigator) {
+            // A link is only shown until its real target can be confirmed before it opens (US-021.3).
+            ChatActions(navigator::back, holder::retry, holder::loadOlder, holder::toggle, onLink = {})
+        }
+        val parts = remember(session, navigator) {
+            ChatParts(
+                outgoing = { slots.outgoing.Content(session, navigator, Modifier) },
+                below = {
+                    slots.decisions.Content(session, navigator, Modifier)
+                    slots.composer.Content(session, navigator, Modifier)
+                },
+            )
+        }
+        ChatScreen(entry?.let(::titleOf), state, actions, modifier, parts)
+    }
 }
+
+/** The name of the session or of its folder, safe to show; `null` when it has neither. */
+private fun titleOf(entry: SessionEntry): String? =
+    listOf(entry.row.name, entry.row.cwd?.trimEnd('/')?.substringAfterLast('/'))
+        .firstOrNull { !it.isNullOrBlank() }
+        ?.let { visibleText(it).text }

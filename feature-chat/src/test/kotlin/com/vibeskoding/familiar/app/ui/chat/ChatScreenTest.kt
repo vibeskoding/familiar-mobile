@@ -1,0 +1,142 @@
+package com.vibeskoding.familiar.app.ui.chat
+
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.presentation.chat.ChatProblem
+import com.vibeskoding.familiar.app.presentation.chat.ChatRow
+import com.vibeskoding.familiar.app.presentation.chat.ChatState
+import com.vibeskoding.familiar.app.presentation.chat.DetailHeading
+import com.vibeskoding.familiar.app.presentation.chat.Expansion
+import com.vibeskoding.familiar.app.presentation.chat.Older
+import com.vibeskoding.familiar.app.presentation.chat.PointKind
+import com.vibeskoding.familiar.app.presentation.chat.Speaker
+import com.vibeskoding.familiar.app.presentation.chat.StepKind
+import com.vibeskoding.familiar.app.presentation.chat.StepOutcome
+import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+
+private const val MANY = 100
+
+/** Every state of the screen on a phone; [ChatScreenWideTest] runs the same on a wide window. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36], qualifiers = "w360dp-h740dp")
+open class ChatScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val events = mutableListOf<String>()
+
+    private val actions = ChatActions(
+        onBack = { events += "back" },
+        onRetry = { events += "retry" },
+        onLoadOlder = { events += "older" },
+        onToggle = { events += "toggle $it" },
+        onLink = {},
+    )
+
+    private fun show(state: ChatState, parts: ChatParts = ChatParts()) = compose.setContent {
+        FamiliarTheme { ChatScreen("My session", state, actions, parts = parts) }
+    }
+
+    private fun content(vararg rows: ChatRow) = ChatState.Content(rows.toList(), Older.None)
+
+    private fun step(outcome: StepOutcome, expansion: Expansion) =
+        ChatRow.Step("s", StepKind.Tool, "Bash", "ls -a", outcome, expansion)
+
+    @Test
+    fun loadingSaysSoUnderTheTitle() {
+        show(ChatState.Loading)
+        compose.onNodeWithText("My session").assertIsDisplayed()
+        compose.onNodeWithText("Reading the conversation…").assertIsDisplayed()
+    }
+
+    @Test
+    fun everyProblemIsNamedAndCanBeTriedAgain() {
+        show(ChatState.Failed(ChatProblem.NotConnected))
+        compose.onNodeWithText("The computer is not connected.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("retry"), events)
+    }
+
+    @Test
+    fun anEmptyConversationInvitesAndShowsTheOtherParts() {
+        show(ChatState.Empty, ChatParts({ BasicText("on its way") }, { BasicText("message box") }))
+        for (text in listOf("No messages yet", "on its way", "message box")) {
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun messagesAreShownWithHiddenCharactersVisible() {
+        show(
+            content(
+                ChatRow.Message("0", Speaker.Person, "do it\u202e"),
+                ChatRow.Attached("0/attached", 2, listOf("notes.txt")),
+                ChatRow.Message("1", Speaker.Agent, "done"),
+                ChatRow.Point("2", PointKind.Interrupted),
+                ChatRow.Failure("3", "Prompt is too long"),
+            ),
+        )
+        val texts = listOf(
+            "do it\\u202E",
+            "2 pictures",
+            "notes.txt",
+            "done",
+            "You stopped the turn",
+            "Prompt is too long",
+        )
+        for (text in texts) compose.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    @Test
+    fun aStepOpensByItsKey() {
+        show(content(step(StepOutcome.Failed, Expansion.Closed)))
+        compose.onNodeWithText("Failed").assertIsDisplayed()
+        compose.onNodeWithText("ls -a").assertHasClickAction().performClick()
+        assertEquals(listOf("toggle s"), events)
+    }
+
+    @Test
+    fun anOpenStepShowsItsInputVerbatim() {
+        show(
+            content(
+                step(StepOutcome.Done, Expansion.Open),
+                ChatRow.Detail("s/in0", DetailHeading.Field, "command", "**ls** \u200b\u001b[8m"),
+                ChatRow.Detail("s/out", DetailHeading.Result, "", "a.txt"),
+            ),
+        )
+        for (text in listOf("command", "**ls** \\u200B\\u001B[8m", "Result", "a.txt")) {
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun theListOpensAtTheNewestMessageAndAsksForOlderOnesNearTheTop() {
+        val rows = List(MANY) { ChatRow.Message("$it", Speaker.Agent, "message $it") }
+        show(ChatState.Content(rows, Older.More))
+        compose.onNodeWithText("message ${MANY - 1}").assertIsDisplayed()
+        assertEquals(emptyList(), events)
+        compose.onNode(hasScrollAction()).performScrollToIndex(MANY)
+        compose.waitForIdle()
+        assertEquals(listOf("older"), events)
+    }
+
+    @Test
+    fun aFailedOlderPageWaitsForThePerson() {
+        show(ChatState.Content(listOf(ChatRow.Message("0", Speaker.Agent, "a")), Older.Failed))
+        assertEquals(emptyList(), events)
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("older"), events)
+    }
+}

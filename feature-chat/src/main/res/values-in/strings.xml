@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_untitled">Percakapan</string>
+    <string name="chat_loading">Membaca percakapan…</string>
+    <string name="chat_empty_title">Belum ada pesan</string>
+    <string name="chat_empty_body">Tanyakan tentang kode Anda, atau ketik / untuk perintah</string>
+    <string name="chat_problem_not_connected">Komputer tidak terhubung.</string>
+    <string name="chat_problem_not_found">Percakapan ini sudah tidak ada di komputer.</string>
+    <string name="chat_problem_too_slow">Komputer tidak menjawab tepat waktu.</string>
+    <string name="chat_problem_other">Percakapan tidak dapat dibaca.</string>
+    <string name="chat_retry">Coba lagi</string>
+    <string name="chat_older_load">Muat pesan sebelumnya</string>
+    <string name="chat_older_loading">Memuat pesan sebelumnya…</string>
+    <string name="chat_older_failed">Pesan sebelumnya tidak dapat dibaca.</string>
+    <string name="chat_from_you">Pesan Anda</string>
+    <string name="chat_step_tool">Alat</string>
+    <string name="chat_step_thinking">Pemikiran</string>
+    <string name="chat_step_task">Kabar tugas</string>
+    <string name="chat_step_command">Perintah</string>
+    <string name="chat_step_command_output">Keluaran perintah</string>
+    <string name="chat_step_shell_input">Shell</string>
+    <string name="chat_step_shell_output">Keluaran shell</string>
+    <string name="chat_outcome_done">Selesai</string>
+    <string name="chat_outcome_failed">Gagal</string>
+    <string name="chat_outcome_no_result">Belum ada hasil</string>
+    <string name="chat_open_step">Tampilkan rincian</string>
+    <string name="chat_close_step">Sembunyikan rincian</string>
+    <string name="chat_opened">Terbuka</string>
+    <string name="chat_closed">Tertutup</string>
+    <string name="chat_detail_result">Hasil</string>
+    <string name="chat_result_too_large">Terlalu besar untuk ditampilkan di sini (%1$s)</string>
+    <plurals name="chat_pictures">
+        <item quantity="other">%1$d gambar</item>
+    </plurals>
+    <string name="chat_point_compacted">Percakapan dipadatkan</string>
+    <string name="chat_point_interrupted">Anda menghentikan giliran ini</string>
+    <string name="chat_point_unsupported">Pesan yang tidak dapat ditampilkan aplikasi ini</string>
+    <string name="chat_large_item">Item besar (%1$s)</string>
+    <string name="chat_failure_empty">Giliran ini gagal</string>
+</resources>

@@ -1,0 +1,161 @@
+package com.vibeskoding.familiar.app.presentation.chat
+
+import com.vibeskoding.familiar.core.render.textPieces
+import com.vibeskoding.familiar.core.render.visibleText
+import com.vibeskoding.familiar.core.transcript.ConversationEntry
+import com.vibeskoding.familiar.core.transcript.NoticeVariant
+import com.vibeskoding.familiar.core.transcript.ShellStream
+import com.vibeskoding.familiar.core.transcript.ToolField
+import com.vibeskoding.familiar.core.transcript.ToolResult
+import com.vibeskoding.familiar.core.transcript.ToolStep
+import com.vibeskoding.familiar.core.transcript.TranscriptItem
+
+/** The fields that say most about a call, best first; without one of them the first field is used. */
+private val TELLING_FIELDS =
+    listOf("command", "file_path", "notebook_path", "path", "pattern", "query", "url", "description", "prompt")
+
+/** A headline is one line on the screen; more characters would only cost layout time. The open step has them all. */
+private const val HEADLINE_CHARS = 200
+private const val MORE = " …"
+
+/**
+ * The rows of [entries], oldest first. [results] holds the tool results by the id of their call and [open] the keys of
+ * the steps the person opened. Time and space O(characters of the messages and of the open steps).
+ */
+internal fun chatRows(
+    entries: List<ConversationEntry>,
+    results: Map<String, ToolResult>,
+    open: Set<String>,
+): List<ChatRow> = RowBuilder(results, open).apply { entries.forEach(::add) }.rows
+
+private class RowBuilder(private val results: Map<String, ToolResult>, private val open: Set<String>) {
+    val rows = mutableListOf<ChatRow>()
+
+    fun add(entry: ConversationEntry) {
+        val key = entry.offset.toString()
+        when (entry) {
+            is ConversationEntry.Large -> rows += ChatRow.Large(key, entry.bytes)
+
+            is ConversationEntry.Said -> {
+                addItem(key, entry)
+                entry.steps.forEachIndexed { index, step -> addTool("$key/tool$index", step) }
+            }
+        }
+    }
+
+    private fun addItem(key: String, entry: ConversationEntry.Said) {
+        when (val item = entry.item) {
+            is TranscriptItem.Prompt -> addPrompt(key, item)
+
+            is TranscriptItem.Reply -> addMessage(key, Speaker.Agent, item.text)
+
+            is TranscriptItem.Failure -> addPieces(key, item.text) { at, text -> ChatRow.Failure(at, text) }
+
+            // Its steps are its rows.
+            is TranscriptItem.ToolCall -> Unit
+
+            is TranscriptItem.Thinking -> addBody(key, StepKind.Thinking, entry.body)
+
+            is TranscriptItem.Notice -> addBody(key, noticeKind(item.variant), entry.body)
+
+            is TranscriptItem.Shell -> addBody(key, shellKind(item.stream), entry.body)
+
+            is TranscriptItem.Compaction -> rows += ChatRow.Point(key, PointKind.Compacted)
+
+            is TranscriptItem.Interrupted -> rows += ChatRow.Point(key, PointKind.Interrupted)
+
+            // A prompt of the same line may have the plain key.
+            is TranscriptItem.Unsupported -> rows += ChatRow.Point("$key/unsupported", PointKind.Unsupported)
+        }
+    }
+
+    private fun addPrompt(key: String, prompt: TranscriptItem.Prompt) {
+        if (prompt.text.isNotEmpty()) addMessage(key, Speaker.Person, prompt.text)
+        if (prompt.images > 0 || prompt.files.isNotEmpty()) {
+            rows += ChatRow.Attached("$key/attached", prompt.images, prompt.files.map { visibleText(it).text })
+        }
+    }
+
+    private fun addMessage(key: String, speaker: Speaker, text: String) =
+        addPieces(key, text) { at, piece -> ChatRow.Message(at, speaker, piece) }
+
+    /** A step that holds one text. */
+    private fun addBody(key: String, kind: StepKind, body: String?) {
+        val expansion = expansionOf(key, body.isNullOrEmpty())
+        rows += ChatRow.Step(key, kind, "", headlineOf(body.orEmpty()), outcome = null, expansion)
+        if (expansion == Expansion.Open) addDetail("$key/body", DetailHeading.None, "", body.orEmpty())
+    }
+
+    private fun addTool(key: String, step: ToolStep) {
+        val result = results[step.id]
+        val telling = TELLING_FIELDS.firstNotNullOfOrNull { name -> step.input.find { it.name == name } }
+            ?: step.input.firstOrNull()
+        val expansion = expansionOf(key, step.input.isEmpty() && result == null)
+        rows += ChatRow.Step(
+            key,
+            StepKind.Tool,
+            headlineOf(step.name),
+            headlineOf(telling?.value.orEmpty()),
+            outcomeOf(result),
+            expansion,
+        )
+        if (expansion == Expansion.Open) {
+            step.input.forEachIndexed { index, field -> addField("$key/in$index", field) }
+            result?.let { addResult("$key/out", it) }
+        }
+    }
+
+    private fun addField(key: String, field: ToolField) =
+        addDetail(key, DetailHeading.Field, headlineOf(field.name), field.value)
+
+    private fun addResult(key: String, result: ToolResult) {
+        addDetail(key, DetailHeading.Result, "", result.text)
+        if (result.pictures > 0 || result.omittedBytes != null) {
+            rows += ChatRow.ResultNote("$key/note", result.pictures, result.omittedBytes)
+        }
+    }
+
+    private fun addDetail(key: String, heading: DetailHeading, name: String, text: String) {
+        var next = heading
+        addPieces(key, text) { at, piece -> ChatRow.Detail(at, next, name, piece).also { next = DetailHeading.None } }
+    }
+
+    private inline fun addPieces(key: String, text: String, row: (String, String) -> ChatRow) {
+        textPieces(text).forEachIndexed { index, piece -> rows += row(if (index == 0) key else "$key/$index", piece) }
+    }
+
+    private fun expansionOf(key: String, isEmpty: Boolean): Expansion = when {
+        isEmpty -> Expansion.Nothing
+        key in open -> Expansion.Open
+        else -> Expansion.Closed
+    }
+}
+
+private fun outcomeOf(result: ToolResult?): StepOutcome = when {
+    result == null -> StepOutcome.NoResult
+    result.failed -> StepOutcome.Failed
+    else -> StepOutcome.Done
+}
+
+private fun noticeKind(variant: NoticeVariant): StepKind = when (variant) {
+    NoticeVariant.Task -> StepKind.Task
+    NoticeVariant.Command -> StepKind.Command
+    NoticeVariant.Output -> StepKind.CommandOutput
+}
+
+private fun shellKind(stream: ShellStream): StepKind = when (stream) {
+    ShellStream.Input -> StepKind.ShellInput
+    ShellStream.Output -> StepKind.ShellOutput
+}
+
+/** The first line of [text] with something in it, hidden characters shown, and a mark when there is more. */
+private fun headlineOf(text: String): String {
+    val start = text.indexOfFirst { !it.isWhitespace() }
+    if (start < 0) return ""
+    val lineEnd = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+    val limit = minOf(lineEnd, start + HEADLINE_CHARS)
+    val splitsPair = limit in (start + 1)..<text.length && text[limit - 1].isHighSurrogate()
+    val end = if (splitsPair) limit - 1 else limit
+    val hasMore = (end until text.length).any { !text[it].isWhitespace() }
+    return visibleText(text.substring(start, end)).text + if (hasMore) MORE else ""
+}
