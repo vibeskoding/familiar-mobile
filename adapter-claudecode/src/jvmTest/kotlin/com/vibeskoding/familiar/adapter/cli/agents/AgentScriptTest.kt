@@ -58,7 +58,7 @@ class AgentScriptTest {
 
     private fun about(id: String, json: String) = File(folder.apply { mkdirs() }, "agent-$id.meta.json").writeText(json)
 
-    private fun time(second: Int) = """"timestamp":"2026-01-01T00:00:%02d.000Z"""".format(second)
+    private fun time(second: Int) = """"timestamp":"2026-01-01T00:00:${second.toString().padStart(2, '0')}.000Z""""
 
     private fun prompt(text: String) =
         """{"isSidechain":true,"type":"user","message":{"role":"user","content":"$text"},${time(0)}}""" + "\n"

@@ -51,7 +51,14 @@ private class Place(val source: String, val start: Int)
 private fun placeOf(block: MarkdownBlock): Place = when (block) {
     is MarkdownBlock.Table -> Place(block.source, block.sourceStart)
     is MarkdownBlock.Code -> Place(block.source, if (block.source.isEmpty()) -1 else block.sourceStart)
-    else -> Place("", -1)
+    is MarkdownBlock.Paragraph,
+    is MarkdownBlock.Heading,
+    is MarkdownBlock.CodePart,
+    is MarkdownBlock.Quote,
+    is MarkdownBlock.Items,
+    MarkdownBlock.Rule,
+    is MarkdownBlock.Source,
+    -> Place("", -1)
 }
 
 private fun guardedCopy(block: MarkdownBlock): String = when (block) {
@@ -60,7 +67,14 @@ private fun guardedCopy(block: MarkdownBlock): String = when (block) {
     is MarkdownBlock.Code ->
         if (isTableSource(block.language)) safeLines(block.source) else guardedLines(block.source)
 
-    else -> guardedLines(placeOf(block).source)
+    is MarkdownBlock.Paragraph,
+    is MarkdownBlock.Heading,
+    is MarkdownBlock.CodePart,
+    is MarkdownBlock.Quote,
+    is MarkdownBlock.Items,
+    MarkdownBlock.Rule,
+    is MarkdownBlock.Source,
+    -> guardedLines(placeOf(block).source)
 }
 
 private fun isSafe(block: MarkdownBlock, parser: MarkdownParser): Boolean = when (block) {
@@ -73,7 +87,14 @@ private fun isSafe(block: MarkdownBlock, parser: MarkdownParser): Boolean = when
         guardedBlocks(parser.parse(block.text), parser).all { isSafe(it, parser) }
     }
 
-    else -> false
+    is MarkdownBlock.Paragraph,
+    is MarkdownBlock.Heading,
+    is MarkdownBlock.CodePart,
+    is MarkdownBlock.Quote,
+    is MarkdownBlock.Items,
+    MarkdownBlock.Rule,
+    is MarkdownBlock.Source,
+    -> false
 }
 
 /** The tables, the CSV and TSV blocks and the documents that hold one of them, in the order they stand. */

@@ -25,9 +25,13 @@ public fun interface CardsLook {
 /** What a state of the hook files means for the check-up. Files of an older app still work. O(1). */
 internal fun cardsFindingOf(state: CardsState): CardsFinding = when (state) {
     CardsState.Watching, CardsState.Outdated -> CardsFinding.Watching
+
     is CardsState.Off -> if (state.declined) CardsFinding.Declined else CardsFinding.Off
+
     CardsState.AppTooOld, CardsState.Changed, is CardsState.NewPhones -> CardsFinding.NeedsAttention
+
     // No card can come from an old command. Files that are there still want the person, who can remove them.
     is CardsState.CliTooOld -> if (state.installed) CardsFinding.NeedsAttention else CardsFinding.Off
+
     CardsState.NotChecked -> CardsFinding.NotChecked
 }

@@ -443,8 +443,10 @@ internal class ComposerDockTest : DockRig() {
         val size = mutableStateOf(300 to 400)
         services.feed.turnState.value = TurnState.Working
         services.feed.use.value = ContextUse(usedTokens = 164_000, limitTokens = 200_000, compactAtTokens = null)
+        var side = 0.dp
         compose.setContent {
             FamiliarTheme {
+                side = ControlTokens.composerFooter.toComposeDp()
                 Box(Modifier.requiredSize(size.value.first.dp, size.value.second.dp).testTag("window")) {
                     ComposerDock(presenter, mentions, { field }, places)
                 }
@@ -458,7 +460,6 @@ internal class ComposerDockTest : DockRig() {
             val edge = compose.onNodeWithTag("window").getUnclippedBoundsInRoot()
             for (name in listOf("Add to message", "Mode unknown", "Stop this turn", "Queue message")) {
                 val button = compose.onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
-                val side = ControlTokens.composerFooter.toComposeDp()
                 assertEquals(side, button.right - button.left, "$name in $window")
                 assertTrue(button.left >= edge.left && button.right <= edge.right, "$name in $window")
                 assertTrue(button.bottom <= edge.bottom && button.bottom - button.top == side, "$name in $window")

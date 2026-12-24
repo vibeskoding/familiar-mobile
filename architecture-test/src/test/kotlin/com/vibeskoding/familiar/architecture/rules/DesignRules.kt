@@ -25,6 +25,7 @@ internal object DesignRules {
         """\b(tween|spring|keyframes|snap)\(|\.(milliseconds|seconds)\b""" +
             """|\b(durationMillis|delayMillis|delay)\s*[=(]\s*[1-9]""",
     )
+
     /** One of the two values of a size, picked by hand instead of through the theme. */
     private val densityPick = Regex("""\.(compact|normal)\b""")
 

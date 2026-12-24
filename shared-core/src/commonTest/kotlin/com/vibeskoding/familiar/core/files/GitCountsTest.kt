@@ -3,17 +3,19 @@ package com.vibeskoding.familiar.core.files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+private const val TAB = "\t"
+
 private fun records(vararg records: String) = records.joinToString("") { "$it\u0000" }
 
 class GitCountsTest {
     @Test
     fun everyFileHasItsSize() {
-        val output = records("3\t1\tsrc/a b.kt", "-\t-\tlogo.png", "0\t0\t\u4f60\n\u597d.txt", "2\t0\twith\ttab")
+        val output = records("3\t1\tsrc/a b.kt", "-\t-\tlogo.png", "0${TAB}0${TAB}你\n好.txt", "2${TAB}0${TAB}with${TAB}tab")
         assertEquals(
             mapOf(
                 "src/a b.kt" to ChangeSize.Lines(3, 1),
                 "logo.png" to ChangeSize.Binary,
-                "\u4f60\n\u597d.txt" to ChangeSize.Lines(0, 0),
+                "你\n好.txt" to ChangeSize.Lines(0, 0),
                 "with\ttab" to ChangeSize.Lines(2, 0),
             ),
             parseGitCounts(output),

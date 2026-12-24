@@ -278,7 +278,12 @@ class FeedScriptTest {
             """{"id":"$id","sessionId":"$session","kind":"background","pid":1,"state":"working"}"""
         }
         answer(jobs)
-        File(command.parent, "ps").apply { writeText("#!/bin/sh\ncat \"\$HOME/table\"\n") }.setExecutable(true)
+        val listing = """
+            |#!/bin/sh
+            |cat "${'$'}HOME/table"
+            |
+        """.trimMargin()
+        File(command.parent, "ps").apply { writeText(listing) }.setExecutable(true)
         val client = ProcessBuilder("sleep", "300").start()
         val process = ProcessBuilder("/bin/sh", "-s").redirectErrorStream(true).apply {
             environment().clear()

@@ -15,7 +15,17 @@ class UnifiedDiffTest {
     @Test
     fun oneChangedLineShowsBothVersions() {
         val text = unifiedDiff("a\nb\nc", "a\nx\nc", "theirs", "mine")
-        assertEquals("--- theirs\n+++ mine\n@@ -1,3 +1,3 @@\n a\n-b\n+x\n c\n", text)
+        val expected = """
+            |--- theirs
+            |+++ mine
+            |@@ -1,3 +1,3 @@
+            | a
+            |-b
+            |+x
+            | c
+            |
+        """.trimMargin()
+        assertEquals(expected, text)
     }
 
     @Test

@@ -53,7 +53,7 @@ class AlignLinesTest {
             val new = List(random.nextInt(30)) { "abcdefgh"[random.nextInt(8)].toString() }
             val matches = alignLines(old, new)
             matches.forEachIndexed { index, origin -> if (origin >= 0) assertEquals(old[origin], new[index]) }
-            val used = matches.filter { it >= 0 }
+            val used = matches.filter { origin -> origin >= 0 }
             assertTrue(used.zipWithNext().all { (a, b) -> a < b })
         }
     }

@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.computer.KeySignInProbe
 import com.vibeskoding.familiar.host.fake.FakeComputers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.io.TempDir
@@ -35,11 +36,14 @@ class LateSignInTest {
             val saved = FakeComputers(Computer(1, "desk", it.address))
             saved.pinned[1] = hostKey.asHostKey()
             val limits = ConnectLimits(answer = 1.seconds)
-            val connector = SshjConnector({ Outcome.Success(phone) }, Dispatchers.IO, limits)
+            val connector = connector(limits)
             val still = runBlocking { KeySignInProbe(saved, connector).stillSignsIn(1) }
             givenUp.countDown()
 
             assertEquals(null, still)
         }
     }
+
+    private fun connector(limits: ConnectLimits, io: CoroutineDispatcher = Dispatchers.IO) =
+        SshjConnector({ Outcome.Success(phone) }, io, limits)
 }

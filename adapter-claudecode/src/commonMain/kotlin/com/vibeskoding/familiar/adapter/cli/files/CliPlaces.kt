@@ -21,7 +21,8 @@ private val TIMEOUT: Duration = 10.seconds
 private const val HOME_SCRIPT = "printf '%s' \"${'$'}HOME\""
 
 /**
- * The configuration folders of the CLI (SR-19): the ones it may use, as [configFolders] tells them, and the default one,
+ * The configuration folders of the CLI (SR-19): the ones it may use, as [configFolders] tells them, and the default
+ * one,
  * which can still hold a sign-in when another one is in use. The default one counts as written and as resolved, so a
  * folder that is itself a link is recognised either way. When any of them cannot be told, the search fails and no file
  * opens. It only learns where the folders are; it opens nothing in them.

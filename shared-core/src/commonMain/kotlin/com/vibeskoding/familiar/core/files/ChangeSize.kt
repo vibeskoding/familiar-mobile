@@ -14,7 +14,8 @@ private const val NO_COUNT = "-"
 /**
  * Reads the output of `git diff --numstat -z`: the size of every changed file by its new path. A renamed file has an
  * empty path in its record, and the old and the new one follow. A record without its end, which a byte cap leaves
- * behind, and an unknown one are skipped. An unmerged file has several records; the largest counts. O(n) time and space.
+ * behind, and an unknown one are skipped. An unmerged file has several records; the largest counts. O(n) time and
+ * space.
  */
 public fun parseGitCounts(output: String): Map<String, ChangeSize> {
     val records = output.split('\u0000')
@@ -36,8 +37,11 @@ public fun parseGitCounts(output: String): Map<String, ChangeSize> {
 private fun sizeOf(fields: List<String>): ChangeSize? {
     if (fields.size < COUNT_FIELDS) return null
     val (added, removed) = fields
-    if (added == NO_COUNT && removed == NO_COUNT) return ChangeSize.Binary
-    return added.toIntOrNull()?.let { plus -> removed.toIntOrNull()?.let { ChangeSize.Lines(plus, it) } }
+    return if (added == NO_COUNT && removed == NO_COUNT) {
+        ChangeSize.Binary
+    } else {
+        added.toIntOrNull()?.let { plus -> removed.toIntOrNull()?.let { ChangeSize.Lines(plus, it) } }
+    }
 }
 
 private fun larger(known: ChangeSize?, size: ChangeSize): ChangeSize =
