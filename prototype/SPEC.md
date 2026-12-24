@@ -892,7 +892,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
       U+FFF9 to U+FFFB. **In prose, code, program output and their copies** the joiner and non-joiner (U+200D, U+200C) stay where they spell a word: between two letters
       of a cursive script (Arabic, Syriac, N'Ko, Mongolian, Adlam, Hanifi Rohingya), or beside a virama inside a word of an Indic script (UAX #31; Malayalam also at the end
       of a word); two in a row, or anywhere else, they are seen. In a card (a plan too), a tool input, a diff, an address, a path and a name they are always seen. The
-      others show as `<U+202E>`, or as `\u202E` in cards, tool input and the terminal's questions, whose title and options are one line each (a line feed in them shows as `\u000A`). A Windows line end counts as a line feed, but in a
+      others show as `<U+202E>`, or as `\u202E` in cards, tool input and the terminal's questions, whose title and options are one line each (a line feed in them shows as `\u000A`); there a wrapped title and the input go on behind a bar (`  │ `), so no line of them starts like an option. A Windows line end counts as a line feed, but in a
       card and a command its carriage return is shown too. An emoji keeps the joiners and selectors that make it. A lone carriage return in the output of a
       program starts a line. Copying a reply, a code block, a table or a diagram's source copies what is shown; copying a message **the person wrote** copies it as
       written, and a copied path stays exact.
@@ -2007,10 +2007,11 @@ the Markdown viewer's Preview.
   | size | 3,000 characters; 300 in one line; 50 lines, a `;` between two statements counting as a line |
   | links, in any spelling | 80 |
   | `&` signs (`a & b --> c & d` makes a link for every pair) | 8 |
+  | `$` signs (a formula needs four, `$$...$$`; its macros expand without a bound) | 3 |
   | `<br>` and `\n` in labels + | 50 |
   | words of a state or entity relationship chart, where a name on its own is a statement + | 400 |
   | settings and data | none: no `%%{...}%%` directive, no front matter, no `@`, no control or line separator character |
-  | `style`, `classDef`, `linkStyle` + | paint only: `fill`, `stroke`, `color`, their opacity, width and dashes, `opacity`, `font-weight`, `font-style`; any other property (`font-size`, `letter-spacing`) asks |
+  | `style`, `classDef`, `linkStyle` + | paint only: `fill`, `stroke`, `color`, their opacity, width and dashes, `opacity`, `font-weight`, `font-style`; any other property (`font-size`, `letter-spacing`) asks, and so does a `stroke-dasharray` that is not whole numbers of 1 or more (`5 5`, `5px 2px` and `5\,5` draw; `0`, `0.0005` and `50%` ask) |
   | kind + | a measured one: flow chart, sequence, class, state, entity relationship, mind map, timeline, journey, git graph, pie, quadrant, XY chart, sankey; gantt, packet, block and every other kind ask |
 
   Why a rule for what is drawn, not a list of what is not: Mermaid parses and lays out in one task that cannot be interrupted, and two rounds of weighing the source
@@ -2019,6 +2020,7 @@ the Markdown viewer's Preview.
   |---|---|
   | asks: `layout: swimlane`, 20 nodes and 30 links; a mind map of 8 long labels at 300 px; 20 gantt tasks to `9999-31-12` (YYYY-DD-MM) | 6.0 s; 14.7 s; over 25 s |
   | asks: 930 states on 10 lines, 2,900 characters | 3.1 s |
+  | asks: a formula of nested macros in a message; a dash of 0.0005 | 22 s; no frame for 7 s |
   | draws, at the limits: 400 words of an entity relationship chart with 76 links; 400 words of a state chart with 76 links | 1.9 s; 1.7 s |
   | draws, at the limits: 80 links of a flow chart, half of them across the chain; 48 pairs of participants | 0.8 s; 0.8 s |
   | draws, at the limits: every other kind; an ordinary diagram | 0.02 to 0.7 s; about 0.1 s |
@@ -2035,7 +2037,7 @@ the Markdown viewer's Preview.
   open it full screen, plus and minus to zoom"; Source is the text alternative.
 - Libraries `files-18` (`Fam.lib.files.mermaid`) and `system-10`; chat renders it from `renderMarkdown`, the viewer from its fence parser. Not in tool
   output or diff text. NOTICE.md 6 records the licence (MIT). Cost: 5.5 MiB loaded on the first diagram only.
-- Acceptance: F-062-M1..M4, PC-12, PC-28 (the rule, each kind and each limit), PC-31 (aliases) and RD-12 (hostile diagrams).
+- Acceptance: F-062-M1..M4, PC-12, PC-28 (the rule, each kind and each limit), PC-31 (aliases), PC-35 (formulas and dashes) and RD-12 (hostile diagrams).
 
 **SC-40 · Update available / What's new · Sh · M1 · proto-system**
 - Stories: US-073, US-075, US-076, US-077 (security release cannot be skipped), US-109 (M3).

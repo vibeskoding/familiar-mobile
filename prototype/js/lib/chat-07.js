@@ -606,6 +606,8 @@
 
   // A single question with numbered options, drawn on the main screen. Digits pick, arrows move, Enter confirms. The echoed answer carries no
   // check or cross glyph on any option (owner feedback 2026-12-22: Allow once and Deny are text only everywhere); the colour tells accepted from declined.
+  // The text of the question goes on behind a bar, so none of its lines starts where an option starts.
+  const GUTTER = '  │ ';
   function dialogProgram(api, dialog, onAnswered) {
     let index = 0;
     let answered = false;
@@ -614,7 +616,9 @@
     function draw() {
       const width = api.size().cols;
       const wrapped = (text, indent, code) => wrap(text, width - indent.length).map((l) => indent + (code ? paint(code, l) : l));
-      const lines = wrapped(dialog.title, '', COLOUR.bold).concat([].concat(...dialog.lines.map((l) => wrapped(l, '  ', COLOUR.dim))), ['']);
+      const quoted = (text, code) => wrapped(text, GUTTER, code);
+      const [head, ...rest] = wrap(dialog.title, width - GUTTER.length);
+      const lines = [paint(COLOUR.bold, head), ...rest.map((l) => GUTTER + paint(COLOUR.bold, l)), ...dialog.lines.flatMap((l) => quoted(l, COLOUR.dim)), ''];
       dialog.options.forEach((o, i) => {
         const number = (i + 1) + '. ';
         const mark = i === index ? '❯ ' : '  ';

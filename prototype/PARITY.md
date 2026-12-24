@@ -411,7 +411,7 @@ bundled unchanged (NOTICE.md 7). Checks `RD-01..RD-19` in `tools/acceptance/chec
 |---|---|---|---|
 | P-165 | Code box: language or file name, Copy, Wrap, Open in editor; every line shown; colours without a size limit, in pieces; paths and web addresses are links | The same; header stays in view; Open is the phone's code viewer | SPEC SC-15, SC-103, US-198, DEC-169, DEC-191 |
 | P-166 | Inline code own colour, never bold; a path is a link only when the host finds it; web links with their real target | The same; a tap checks again; web links open the "Open in browser?" dialog with the real host; long press: Open, Copy, Show in folder | US-199, DEC-168 |
-| P-167 | Mermaid 12.4.1, draw.io, Excalidraw, SVG, CSV and TSV in one Source / Preview box; no size limit; no PDF, Office or HTML | The same, no size limit; a Mermaid diagram that is not small and plain asks for a tap first, by the same rule (US-154) | US-201, US-202, DEC-170, DEC-171 |
+| P-167 | Mermaid 12.4.1, draw.io, Excalidraw, SVG, CSV and TSV in one Source / Preview box; no size limit; no PDF, Office or HTML | The same, no size limit; a Mermaid diagram that is not small and plain asks for a tap first, by the same rule (US-154), a formula (four `$`) included; ours also asks for a `stroke-dasharray` that is not whole numbers of 1 or more | US-201, US-202, DEC-170, DEC-171 |
 | P-168 | Math by Temml, ANSI colours, GitHub alerts | The same; ANSI bold shows as the bright colour (code is never bold) | US-203, US-204, DEC-172 |
 | P-169 | Tables wrap; headers centred; numbers right, short values centred, text left; a written alignment wins | The same (the same vendored rule); Copy as Markdown and TSV stay | US-201, DEC-191 |
 | P-170 | `>` lines in a sent message are quotes; quoting leaves no blank line | The same | US-204 |
@@ -531,7 +531,7 @@ F-114..F-116, F-119, F-130, F-150, F-151). Checks: `BC-*` in `tools/acceptance/c
 ## 21. Parity batch C (2026-12-24): visual walk, slash commands, limits, rewind
 
 Reference: familiar-vscode `release/2.0.0` at `6e048b3` (F-122, F-128, F-135, F-146, F-148; the slash commands, rewind, context pie, highlighting and Mermaid
-entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-34` in
+entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-36` in
 `tools/acceptance/checks/parity-c.js`.
 
 | Id | familiar-vscode | Mobile | Where |

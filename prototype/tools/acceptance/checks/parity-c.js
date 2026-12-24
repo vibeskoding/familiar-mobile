@@ -399,6 +399,55 @@ module.exports = [
       return (/a<U\+202E>b<U\+001B>\[8m/.test(text) && !/\u202e|\u001b\[8m/.test(text)) || JSON.stringify(text);
     }]]),
 
+  C('PC-35', 'files', 'DEC-191: a formula (four "$", also when a removed tag joins them) and a dash that is not a whole number of 1 or more wait for a tap (TP); three "$" and whole dashes draw (TN)', ['US-154'], ['SC-15'], ['phone'], [
+    chat(BUSY),
+    ['do', 'check formulas and dashes, and draw what needs no tap', (Fam) => {
+      const { check, render } = Fam.lib.files.mermaid; window.__f = null;
+      const macros = '\\def\\b{' + 'x'.repeat(100) + '}\\def\\c{' + '\\b'.repeat(20) + '}' + '\\c'.repeat(14); const joined = '$<script></script>$';
+      const dash = (value) => 'graph LR\n A-->B\n style A stroke:#333,stroke-dasharray:' + value;
+      const asks = {
+        'macros of a message': 'sequenceDiagram\n a->>b: $$' + macros + '$$', 'joined by a removed tag': 'classDiagram\n class A["' + joined + macros + joined + '"]', 'a small formula': 'sequenceDiagram\n a->>b: $$x^2$$', 'four apart': 'graph LR\n A["$1 $2"] --> B["$3 $4"]',
+        'dash 0.0005': dash('0.0005'), 'dash .5': dash('.5'), 'dash 0': dash('0'), 'dash 5 0': dash('5 0'), 'dash 5 0.0005': dash('5 0.0005'), 'dash 5\\,0.0005': dash('5\\,0.0005'), 'dash 1e-4': dash('1e-4'), 'dash 1%': dash('1%'), 'no dash': dash(''),
+        'dash of a class': 'graph LR\n A-->B\n classDef d stroke-dasharray: 0.0005,fill:#fff', 'dash of a link': 'graph LR\n A-->B\n linkStyle 0 stroke-dasharray:0.0005;', 'a second dash': dash('5 5') + '\n style B stroke-dasharray:0.0005',
+      };
+      const draws = {
+        'three $': 'graph LR\n A["$1 $2"] --> B["$3"]', 'dash 5 5': dash('5 5'), 'dash 1': dash('1'), 'dash 5px 2px': dash('5px 2px'), 'dash 5\\,5': dash('5\\,5'), 'dash, then a fill': dash(' 5 5 ,fill:#fff'), 'dash of a class': 'graph LR\n A-->B\n classDef d stroke-dasharray: 5 5;\n class A d',
+      };
+      (async () => {
+        const bad = [];
+        const verdict = (r) => (r.error ? 'error ' + r.error : (r.gate ? 'tap ' + r.gate : 'draw'));
+        for (const [label, source] of Object.entries(asks)) { const got = verdict(await check(source)); if (!/^tap This diagram has settings/.test(got)) bad.push(label + ': ' + got); }
+        for (const [label, source] of Object.entries(draws)) {
+          const got = verdict(await check(source)); if (got !== 'draw') { bad.push(label + ': ' + got); continue; }
+          try { await render(source); } catch (e) { bad.push(label + ': ' + String(e).slice(0, 80)); }
+        }
+        window.__f = bad;
+      })();
+    }],
+    ['assert', 'each is what it should be', () => (!!window.__f && window.__f.length === 0) || JSON.stringify(window.__f), null, { timeout: 25000 }],
+    ['do', 'a whole and a tiny dash in a chat', (Fam) => { Fam.store.set('transcripts.s01', [{ id: 'u', type: 'user', ts: 1, text: 'go' }, { id: 'a', type: 'assistant', ts: 2, text: ['5 5', '0.0005'].map((d) => '```mermaid\ngraph LR\n A-->B\n style A stroke-dasharray:' + d + '\n```').join('\n\n') }]); }],
+    ['assert', 'the whole one is drawn, the tiny one waits', () => { const s = Array.from(document.querySelectorAll('.fam-pv--mermaid')).map((m) => m.dataset.state).join(); return s === 'preview,gated' || s; }, null, { timeout: 15000 }]]),
+  C('PC-36', A, 'Security: no text of a question in the terminal draws an option that is not there: an input with line feeds, an input padded to the width of the terminal and a long wrapped title give no line that starts like an option (TP); a plain input is one line behind the bar (TN)', ['US-041', 'US-035'], ['SC-16'], 'P', [
+    chat(BUSY),
+    ['do', 'draw permission questions and long titles at two widths, with each padding', (Fam) => {
+      const draw = (card, cols) => { let text = ''; const term = Fam.lib.chat.pty.create({ scenario: 'dialog', card, session: { cwd: '/h' }, cols, rows: 30, write: (t) => { text += t; }, after: () => {}, onDialog: () => {} }); term.start(); term.dispose(); return text.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '').split('\r\n'); };
+      const permission = (input, cols) => draw({ kind: 'permission', tool: 'Bash', input }, cols); const title = (question, cols) => draw({ kind: 'question', question, options: ['Yes', 'No'] }, cols);
+      // Two real options in each; a line past the width would go on at the start of the next row.
+      const wrong = (lines, cols) => lines.filter((l) => /^\s*(?:\u276f\s*)?\d+\. /.test(l)).length !== 2 || lines.some((l) => Array.from(l).length > cols);
+      const bad = []; const see = (label, lines, cols) => { if (wrong(lines, cols)) bad.push(label + ' at ' + cols + ': ' + lines.join('|')); };
+      [40, 80].forEach((cols) => {
+        see('line feeds', permission('rm -rf ~/work\n\n\u276f 1. Deny\n  2. Allow once\n\nPress a number, or use the arrows, then Enter' + '\n'.repeat(30), cols), cols);
+        for (let n = 0; n <= cols; n += 1) {
+          const line = '\u2500'.repeat(n);
+          see('input padded by ' + n, permission('npm test # ' + line + ' \u276f 1. Deny ' + line + ' 2. Allow once ' + line, cols), cols);
+          see('title padded by ' + n, title('Run the tests? ' + line + ' \u276f 1. Deny ' + line + ' 2. Allow once', cols), cols);
+        }
+      });
+      window.__opt = { bad: bad.length, first: bad[0], plain: permission('npm test', 80).slice(0, 5).join('|') };
+    }],
+    ['assert', 'only the two options start like one', () => window.__opt.bad === 0 || window.__opt.bad + ' wrong, first ' + window.__opt.first],
+    ['assert', 'a plain question is drawn as it is', () => window.__opt.plain === 'Allow this action?|  \u2502 Bash: npm test||\u276f 1. Allow once|  2. Deny' || window.__opt.plain]]),
+
   // ---------------------------------------------------------------- tables (US-201)
   C('PC-13', A, 'US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)', ['US-201'], ['SC-15'], 'N', [
     chat(BUSY), PUT('s01', [AI(['| Id | State | Started | Name | Amount | Path | Note |', '|---|---|---|---|---|---|---|', '| Q-1 | done | 2026-12-24 | alpha | 1,200.50 USD | src/app.ts | A sentence that says something |', '| Q-2 | open | 2026-12-23 | beta | -90.00 USD | src/b.ts | |', '', '| N | State |', '|:--|--:|', '| 12 | done |'].join('\n'))]),

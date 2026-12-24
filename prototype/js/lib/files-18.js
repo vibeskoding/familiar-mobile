@@ -8,7 +8,7 @@
  * No diagram is refused for its size (DEC-191): Mermaid's own limits of 50,000 characters and 500 edges are lifted, and a tap draws anything.
  * The tap first is a technical safeguard: Mermaid parses and lays out in one task that cannot be interrupted, and no reading of the text predicts
  * how long it takes. So the rule names what is drawn, not what is not: a small, plain diagram of a kind measured here. It is the rule of
- * familiar-vscode, plus ours for sizes in styles, line breaks in labels, words of a state or entity relationship chart, and unknown kinds.
+ * familiar-vscode, plus ours for sizes and dashes in styles, line breaks in labels, words of a state or entity relationship chart, and unknown kinds.
  * Measured 2026-12-24 on the reference desktop, check and render:
  *   ask    20 nodes and 30 links under `layout: swimlane` 6.0 s; a mind map of 8 long labels at a font size of 300 px 14.7 s; 20 gantt tasks that end in
  *          9999-31-12 (YYYY-DD-MM) over 25 s; 19 labels of 195 `<br>` 4.3 s; 930 states on 10 lines 3.1 s
@@ -37,8 +37,13 @@
   const LABEL_BREAK = /<\s*br|\\n/gi;
   const STATEMENT_ON_LINE = /;(?=[^\r\n]*\S)/g;
   // What a plain diagram does not hold: directives; front matter; `@{...}` data (any `@`, since Mermaid rewrites lines and can join it to its `{`);
-  // control and line separator characters.
-  const NOT_PLAIN = [/%%\{/, /^\s*---/, /@/, /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]/];
+  // control and line separator characters; a formula; dashes of a style that are not whole numbers.
+  const NOT_PLAIN = [
+    /%%\{/, /^\s*---/, /@/,
+    /(?:\$[^$]*){4}/, // a formula needs four "$", also when a removed tag joins them; its macros expand without a bound (22 s)
+    /stroke-dasharray\s*:(?!\s*[1-9]\d*(?:px)?(?:(?:\s+|\s*\\,\s*)[1-9]\d*(?:px)?)*\s*(?:[,;\r\n]|$))/i, // whole dashes of 1 or more only (0.0005: no frame for 7 s)
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]/,
+  ];
   // The properties of a style that change no size. Any other one (font-size, letter-spacing, a name not known here) makes the source not plain.
   const STYLE = /\b(?:style|classDef|linkStyle)\s+(.*)/gi;
   const STYLE_PROPERTY = /[^\s,;:]+(?=\s*:)/g;

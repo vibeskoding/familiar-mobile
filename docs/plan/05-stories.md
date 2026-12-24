@@ -3895,7 +3895,7 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
 - US-154.2 Given a source that does not parse, then Source shows with the one-line "Diagram error: <message>" of at most
   140 characters and no preview (U, C).
 - US-154.3 Given a small, plain diagram of a measured kind (at most 50 lines or statements, 3,000 characters, 300 in one line, 80 links, 8 `&`, 50 line breaks in
-  labels, 400 words of a state or entity relationship chart; no directive, front matter, `@` or control character; styles that only paint), then it draws without a
+  labels, 400 words of a state or entity relationship chart; no directive, front matter, `@`, formula (four `$`) or control character; styles that only paint, with whole dashes), then it draws without a
   tap. Given any other source, a kind that is not measured (gantt, packet, block and every unknown one), or a source that took more than 500 ms to draw before
   (PP-26), then the block shows why with "Show preview", and it is neither parsed nor drawn until it is tapped (U: an ordinary diagram of each measured kind, limit
   ± 1, each setting that asks). No diagram is refused for its size: the renderer's own limits (50,000 characters, 500 links) are lifted (DEC-191; U, C: 600 links and
