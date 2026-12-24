@@ -33,7 +33,7 @@ internal class SessionsParts(
 /** The screens of the sessions feature; the ones that are not built yet say so. */
 internal class SessionsFeature(parts: () -> SessionsParts) : Feature {
     private val parts by lazy(parts)
-    private val pending = PendingFeature(setOf(Destination.Search::class, Destination.Agents::class))
+    private val pending = PendingFeature(setOf(Destination.Search::class))
 
     override fun owns(destination: Destination): Boolean =
         destination == Destination.Sessions || destination == Destination.NewSession || pending.owns(destination)
