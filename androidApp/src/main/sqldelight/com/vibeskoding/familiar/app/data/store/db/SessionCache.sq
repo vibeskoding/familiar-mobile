@@ -43,3 +43,8 @@ DELETE FROM session_cache WHERE computer_id = :computerId;
 -- bounded: whole-table purge for Clear cache on all computers
 deleteAllSessions:
 DELETE FROM session_cache;
+
+-- bounded: an aggregate is one row; it reads only the rows of one computer, by the primary key
+sessionBytesOf:
+SELECT total(length(CAST(session_id AS BLOB)) + length(CAST(title AS BLOB)) + length(CAST(folder AS BLOB))) FROM session_cache
+WHERE computer_id = :computerId;
