@@ -1,0 +1,69 @@
+package com.vibeskoding.familiar.host.connection
+
+import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.settings.BackgroundConnection
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.transformLatest
+
+/** What the background rule watches. */
+public class KeeperInputs(
+    /** Whether a screen of the app is visible. */
+    public val onScreen: Flow<Boolean>,
+    public val policy: Flow<BackgroundConnection>,
+    public val sessions: Flow<List<SessionEntry>>,
+)
+
+/**
+ * Lets the connections of [pool] go that nobody needs while the app is in the background, and brings them back with
+ * the screen (US-057, TE-95). [now] counts milliseconds, also while the phone sleeps, and never jumps.
+ */
+public class ConnectionKeeper(
+    private val pool: ConnectionPool,
+    private val inputs: KeeperInputs,
+    private val now: () -> Long,
+) {
+    private val mutableKept = MutableStateFlow<KeptConnections>(KeptConnections.All)
+
+    /** What stays open now; whoever keeps the process alive follows it. */
+    public val kept: StateFlow<KeptConnections> = mutableKept
+
+    /** Applies the rule until it is cancelled. */
+    public suspend fun run(): Unit = decisions().collect { decision ->
+        mutableKept.value = decision
+        when (decision) {
+            KeptConnections.All -> pool.wake()
+            is KeptConnections.Only -> pool.keepOnly(decision.computers.keys)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class) // reason: transformLatest is the operator for a rule that also ages
+    private fun decisions(): Flow<KeptConnections> = flow {
+        var holds = emptyMap<Long, Hold>()
+        // Starts without sessions: a list that never arrives must not keep every connection open.
+        val active = inputs.sessions.map(::activeByComputer).onStart { emit(emptyMap()) }.distinctUntilChanged()
+        combine(inputs.onScreen, inputs.policy, pool.states(), active, ::BackgroundSituation)
+            .map { situation ->
+                holds = holdsAfter(holds, situation, now())
+                situation to holds
+            }
+            .transformLatest { (situation, current) ->
+                do {
+                    val nowMs = now()
+                    emit(keptAt(situation, current, nowMs))
+                    val next = current.values.mapNotNull { it.untilMs }.filter { it > nowMs }.minOrNull()
+                    next?.let { delay(it - nowMs) }
+                } while (next != null)
+            }
+            .distinctUntilChanged()
+            .collect(::emit)
+    }
+}

@@ -1,6 +1,8 @@
 package com.vibeskoding.familiar.app.computers
 
 import android.os.Build
+import android.os.SystemClock
+import com.vibeskoding.familiar.app.adapter.lifecycle.ScreenWatch
 import com.vibeskoding.familiar.app.adapter.network.AndroidNetworkWatch
 import com.vibeskoding.familiar.app.adapter.ssh.KeystoreIdentity
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
@@ -8,11 +10,16 @@ import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
+import com.vibeskoding.familiar.core.settings.BackgroundConnection
+import com.vibeskoding.familiar.core.settings.Settings
+import com.vibeskoding.familiar.host.connection.ConnectionKeeper
 import com.vibeskoding.familiar.host.connection.ConnectionPool
 import com.vibeskoding.familiar.host.connection.ConnectionRuntime
 import com.vibeskoding.familiar.host.connection.HostConnections
+import com.vibeskoding.familiar.host.connection.KeeperInputs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
@@ -45,6 +52,20 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val runtime = ConnectionRuntime(platform.scope, platform.clock::nowMillis, Random.Default)
         val networks = AndroidNetworkWatch { platform.context }
         return ConnectionPool(connector, platform.computers, networks, runtime)
-            .also { started -> platform.scope.launch { started.run() } }
+            .also { started ->
+                platform.scope.launch { started.run() }
+                platform.scope.launch { keeperOf(started).run() }
+            }
+    }
+
+    /** The background rule of US-057. The clock also counts while the phone sleeps. */
+    private fun keeperOf(started: ConnectionPool): ConnectionKeeper {
+        val platform = services.platform
+        val inputs = KeeperInputs(
+            onScreen = ScreenWatch { platform.context }.onScreen(),
+            policy = platform.settings.observe(Settings.keepConnected).map(BackgroundConnection::of),
+            sessions = services.sessions.sessions(),
+        )
+        return ConnectionKeeper(started, inputs, SystemClock::elapsedRealtime)
     }
 }
