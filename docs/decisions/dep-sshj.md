@@ -51,7 +51,7 @@ The measured half of SPK-03: 30 minutes of 1 PTY, 4 exec and 1 SFTP channel, 100
 Ed25519 in the Keystore including the API 33 to 36 alias bug. The phone's key is therefore ECDSA P-256, the plan's fallback.
 
 ## Undo
-Everything that names sshj is in `androidApp/.../adapter/ssh`, behind `HostConnector` and `HostTransport` in `shared-host`.
+Everything that names sshj is in `feature-computers/.../adapter/ssh`, behind `HostConnector` and `HostTransport` in `shared-host`.
 
 ## Sources (read 2026-12-24)
 - https://repo1.maven.org/maven2/com/hierynomus/sshj/ (POM, sizes), https://github.com/hierynomus/sshj/security/advisories

@@ -113,4 +113,8 @@
     <string name="problem_command_failed">The %1$s command ended with an error (code %2$d): %3$s</string>
     <string name="problem_not_a_list">The %1$s command answered in a way this app does not understand. It may need an update on the computer.</string>
     <string name="problem_too_slow">The computer took too long to list its sessions. Trying again.</string>
+    <string name="system_back">Back</string>
+    <string name="system_cancel">Cancel</string>
+    <string name="system_close">Close</string>
+    <string name="system_more_actions">More actions</string>
 </resources>

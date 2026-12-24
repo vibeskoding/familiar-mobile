@@ -5,6 +5,11 @@ import com.vibeskoding.familiar.app.approvals.ApprovalsWiring
 import com.vibeskoding.familiar.app.chat.ChatWiring
 import com.vibeskoding.familiar.app.composer.ComposerWiring
 import com.vibeskoding.familiar.app.computers.ComputersWiring
+import com.vibeskoding.familiar.app.data.computer.SqlComputerRepository
+import com.vibeskoding.familiar.app.data.state.SqlPhoneState
+import com.vibeskoding.familiar.app.data.state.StoredSettings
+import com.vibeskoding.familiar.app.data.store.LocalStore
+import com.vibeskoding.familiar.app.data.store.StoreDatabase
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.ChatSlots
 import com.vibeskoding.familiar.app.feature.Feature
@@ -15,11 +20,10 @@ import com.vibeskoding.familiar.app.settings.SettingsWiring
 import com.vibeskoding.familiar.app.terminal.TerminalWiring
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
 import com.vibeskoding.familiar.host.composer.PromptDesk
+import com.vibeskoding.familiar.host.computer.ComputerRepository
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
-import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
-import com.vibeskoding.familiar.host.fake.InMemorySettings
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
@@ -30,13 +34,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-/** The phone itself: context, process scope, clock and the local store. */
-internal class AndroidPlatform(override val context: Context, dispatcher: CoroutineDispatcher = Dispatchers.Default) :
-    Platform {
+/** The phone itself: context, process scope, clock and the local store, which opens on its first use. */
+internal class AndroidPlatform(
+    override val context: Context,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    io: CoroutineDispatcher = Dispatchers.IO,
+) : Platform {
+    private val store = LocalStore(io) { StoreDatabase.open(context) }
+
     override val scope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher)
     override val clock: WallClock = WallClock(System::currentTimeMillis)
-    override val phoneState: PhoneState = InMemoryPhoneState()
-    override val settings: SettingsStore = InMemorySettings()
+    override val phoneState: PhoneState = SqlPhoneState(store)
+    override val settings: SettingsStore = StoredSettings(phoneState)
+    override val computers: ComputerRepository = SqlComputerRepository(store, clock::nowMillis)
 }
 
 /**

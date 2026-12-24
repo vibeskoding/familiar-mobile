@@ -22,6 +22,12 @@ internal object AndroidStoreDriver {
     /** File name of the database inside the app's private database directory. */
     const val DATABASE_NAME: String = "familiar.db"
 
+    /**
+     * The largest row that can be read back. Android's default of 2 MiB is less than one long draft or held message;
+     * the memory is only reserved, and used as far as a row fills it.
+     */
+    private const val ROW_WINDOW_BYTES = 64L * 1024 * 1024
+
     /** Opens, creates or migrates the database [name]; the caller owns an [StoreOpenResult.Opened] driver. */
     fun open(context: Context, name: String = DATABASE_NAME): StoreOpenResult {
         StoreVersionGuard.check(fileVersion(context, name), FamiliarDatabase.Schema.version)?.let { return it }
@@ -36,6 +42,7 @@ internal object AndroidStoreDriver {
                         db.setForeignKeyConstraintsEnabled(true)
                     }
                 },
+                windowSizeBytes = ROW_WINDOW_BYTES,
             ),
         )
     }
