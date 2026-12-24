@@ -85,8 +85,9 @@ internal fun ComposerBox(
             .fillMaxWidth()
             .background(palette.surface.surface.toColor(), shape)
             .border(width, edge.toColor(), shape)
+            // The buttons end as far from the bottom edge as from the sides (the owner's equal insets).
             .padding(horizontal = SpacingTokens.s3.toComposeDp())
-            .padding(bottom = SpacingTokens.s1.toComposeDp()),
+            .padding(bottom = SpacingTokens.s3.toComposeDp()),
     ) {
         shell?.let { ShellHead(it.computer, it.onLeave) }
         BoxField(input, fieldTexts(shell, outbox), actions, interaction) {
