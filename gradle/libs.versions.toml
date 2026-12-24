@@ -18,6 +18,10 @@ pmd = "7.30.0"
 konsist = "0.18.1"
 leakcanary = "2.14"
 sqldelight = "2.4.1"
+sshj = "0.50.0"
+bouncycastle = "1.87"
+minaSshd = "2.19.0"
+window = "1.5.0"
 junitJupiter = "6.1.3"
 androidxTestRunner = "1.7.0"
 androidxTestCore = "1.7.0"
@@ -35,6 +39,11 @@ sqldelight-gradle-plugin = { module = "app.cash.sqldelight:gradle-plugin", versi
 sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
 sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 
+# SSH client (docs/decisions/dep-sshj.md); the server is for tests on the JVM only
+sshj = { module = "com.hierynomus:sshj", version.ref = "sshj" }
+bouncycastle-provider = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+mina-sshd-core = { module = "org.apache.sshd:sshd-core", version.ref = "minaSshd" }
+
 # Shared code
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 # JSON tree reader only (`Json.parseToJsonElement`); no compiler plugin, no `@Serializable` classes. See docs/decisions/dep-kotlinx-serialization-json.md
@@ -46,6 +55,7 @@ compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-window = { module = "androidx.window:window", version.ref = "window" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 
 # Tests

@@ -37,6 +37,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    packaging {
+        // Build metadata of the Bouncy Castle and SLF4J jars: duplicate paths that nothing reads on Android.
+        resources.excludes += listOf("META-INF/versions/**", "META-INF/DEPENDENCIES")
+    }
+
     buildTypes {
         release {
             // Code and resource shrinking, obfuscation and optimisation (R8, AGP 9.3+ DSL). The release artifact is
@@ -59,11 +64,19 @@ dependencies {
 
     implementation(libs.sqldelight.android.driver)
 
+    implementation(libs.sshj)
+    // The full provider: Android's own "BC" provider lacks the algorithms SSH needs.
+    implementation(libs.bouncycastle.provider)
+    // Folding features only; the artifact is already on the classpath through Compose.
+    implementation(libs.androidx.window)
+
     debugImplementation(libs.leakcanary.android)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.sqldelight.sqlite.driver)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mina.sshd.core)
     testRuntimeOnly(platform(libs.junit.bom))
     testRuntimeOnly(libs.junit.platform.launcher)
 

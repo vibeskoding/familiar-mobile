@@ -9,7 +9,10 @@ import kotlin.time.Duration
 /** The one command the phone asks sshd to run; every script goes to its standard input (SR-21). */
 public const val REMOTE_SHELL: String = "/bin/sh -s"
 
-/** Runs `$script` as a process group; reads `$script`, `$seconds` and standard input. See [remoteScript]. */
+/**
+ * Runs `$script` as a process group; reads `$script`, `$seconds` and standard input. See [remoteScript]. `kill` gets no
+ * `--` before the group: dash and BusyBox read it as a process number and end nothing.
+ */
 private val GROUP_RUNNER = """
     export FAMILIAR_RUN
     exec 3<&0 </dev/null
@@ -19,13 +22,13 @@ private val GROUP_RUNNER = """
     }
     in_group "${'$'}script" 3<&-
     job=$!
-    end_job="kill -TERM -- -${'$'}job"
+    end_job="kill -TERM -${'$'}job"
     in_group "cat <&3 >/dev/null; ${'$'}end_job" >/dev/null 2>&1
     input=$!
     in_group "sleep ${'$'}seconds; ${'$'}end_job" >/dev/null 2>&1 3<&-
     clock=$!
     wait "${'$'}job"; code=$?
-    kill -TERM -- "-${'$'}job" "-${'$'}input" "-${'$'}clock" 2>/dev/null
+    kill -TERM "-${'$'}job" "-${'$'}input" "-${'$'}clock" 2>/dev/null
     exit "${'$'}code"
 """.trimIndent()
 
