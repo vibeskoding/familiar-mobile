@@ -21,6 +21,7 @@ import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
+import com.vibeskoding.familiar.host.composer.ComposerPlatform
 import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.PromptDesk
 import com.vibeskoding.familiar.host.data.PhoneState
@@ -193,11 +194,9 @@ internal fun entryOf(pid: Long?) = SessionEntry(
 
 /** The ports of the outbox, taken from the features a test plays. */
 internal fun TestServices.composerPorts() = ComposerPorts(
-    clock = platform.clock,
-    settings = platform.settings,
+    platform = ComposerPlatform(platform.clock, platform.settings) { problems },
     connections = { connections },
     terminal = { terminal },
     activity = { activity },
     sessions = { sessions },
-    problems = { problems },
 )

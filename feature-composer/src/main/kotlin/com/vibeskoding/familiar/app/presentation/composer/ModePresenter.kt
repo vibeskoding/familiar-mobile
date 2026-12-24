@@ -65,9 +65,9 @@ internal class ModePresenter(
 
     fun pick(target: SessionMode) {
         val current = (step.value as? ModeStep.Choosing)?.current ?: return
-        when (target) {
-            current -> go(ModeStep.Closed)
-            in ASKING_MODES -> switch(target, agreedToPass = null)
+        when {
+            target == current -> go(ModeStep.Closed)
+            target in ASKING_MODES -> switch(target, agreedToPass = null)
             else -> go(ModeStep.Confirming(target, passed = null))
         }
     }
@@ -90,13 +90,14 @@ internal class ModePresenter(
         scope.launch {
             when (val done = ports.terminal().perform(session, GuardedFlow.SwitchMode(target, agreedToPass))) {
                 is Outcome.Success -> go(ModeStep.Closed)
-
-                is Outcome.Failure -> when (val error = done.error) {
-                    is TypeError.PassesLooserMode -> go(ModeStep.Confirming(target, error.mode))
-                    else -> fail(error)
-                }
+                is Outcome.Failure -> refused(target, done.error)
             }
         }
+    }
+
+    /** A looser mode on the way is asked about; every other error ends the switch. */
+    private fun refused(target: SessionMode, error: TypeError) {
+        if (error is TypeError.PassesLooserMode) go(ModeStep.Confirming(target, error.mode)) else fail(error)
     }
 
     private fun go(next: ModeStep) {

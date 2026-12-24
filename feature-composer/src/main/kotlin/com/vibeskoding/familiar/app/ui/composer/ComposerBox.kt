@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,8 +89,7 @@ internal fun ComposerBox(
             .padding(bottom = SpacingTokens.s1.toComposeDp()),
     ) {
         shell?.let { ShellHead(it.computer, it.onLeave) }
-        // The field gives way when the keyboard leaves little height, so the buttons are never pushed out.
-        BoxField(input, fieldTexts(shell, outbox), actions, interaction, Modifier.weight(1f, fill = false)) {
+        BoxField(input, fieldTexts(shell, outbox), actions, interaction) {
             if (canSend) (if (ComposerControl.Send in controls) actions.onSend else actions.onQueue)()
         }
         Notice(shell?.let { shellNotices(outbox, field.text, it.computer) }.orEmpty() + notices)
@@ -106,12 +106,11 @@ internal fun ComposerBox(
 }
 
 @Composable
-private fun BoxField(
+private fun ColumnScope.BoxField(
     input: ComposerInput,
     texts: MessageFieldTexts,
     actions: ComposerActions,
     interaction: MutableInteractionSource,
-    modifier: Modifier,
     onEnter: () -> Unit,
 ) {
     val shell = input.shell
@@ -122,7 +121,8 @@ private fun BoxField(
         enterSends = input.enterSends,
         onSend = onEnter,
         interaction = interaction,
-        modifier = modifier.focusRequester(input.focus).then(keys),
+        // The field gives way when the keyboard leaves little height, so the buttons are never pushed out.
+        modifier = Modifier.weight(1f, fill = false).focusRequester(input.focus).then(keys),
         watch = remember(actions, shell == null) { if (shell == null) triggers(actions) else null },
     )
 }

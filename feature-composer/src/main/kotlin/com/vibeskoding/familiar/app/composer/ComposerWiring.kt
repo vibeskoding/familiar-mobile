@@ -12,6 +12,7 @@ import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.app.ui.composer.ComposerDock
 import com.vibeskoding.familiar.app.ui.composer.OutgoingList
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.host.composer.ComposerPlatform
 import com.vibeskoding.familiar.host.composer.ComposerPorts
 import com.vibeskoding.familiar.host.composer.MentionSource
 import com.vibeskoding.familiar.host.composer.PromptDesk
@@ -30,13 +31,11 @@ class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Disp
 
     private val ports by lazy {
         ComposerPorts(
-            clock = services.platform.clock,
-            settings = services.platform.settings,
+            platform = ComposerPlatform(services.platform.clock, services.platform.settings) { services.problems },
             connections = { services.connections },
             terminal = { services.terminal },
             activity = { services.activity },
             sessions = { services.sessions },
-            problems = { services.problems },
         )
     }
 
