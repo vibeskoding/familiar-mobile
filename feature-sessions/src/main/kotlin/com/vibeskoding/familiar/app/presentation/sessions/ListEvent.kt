@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.presentation.sessions
 
 import com.vibeskoding.familiar.core.organise.ListView
 import com.vibeskoding.familiar.core.organise.SessionGroup
+import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 
@@ -37,6 +38,22 @@ sealed interface ListEvent {
 
     data class RestoreGroup(val group: SessionGroup, val members: List<SessionRef>) : OnPhone
 
+    /** Makes [project] the current one of its computer. */
+    data class ChooseProject(val project: ProjectRef) : OnPhone
+
+    data class PinProject(val project: ProjectRef) : OnPhone
+
+    data class UnpinProject(val project: ProjectRef) : OnPhone
+
+    /** Calls [project] by a short name; an empty one gives it back its own. */
+    data class NameProject(val project: ProjectRef, val name: String) : OnPhone
+
+    /** Takes [session] off the background list when its time to be taken back is over (US-097.1). */
+    data class Dismiss(val session: SessionEntry) : OnPhone
+
+    /** Takes back the removal of [sessions]. */
+    data class TakeBack(val sessions: List<SessionRef>) : OnPhone
+
     data class Rename(val session: SessionEntry, val name: String) : OnComputer
 
     /** Ends the processes of [sessions]; their conversations stay. */
@@ -60,6 +77,9 @@ sealed interface ListNews {
     data class Stopped(val stopped: Int, val failed: Int) : ListNews
 
     data object Restarted : ListNews
+
+    /** The session is off the background list of its computer. */
+    data object Dismissed : ListNews
 
     data class Moved(val folder: String) : ListNews
 

@@ -11,6 +11,7 @@ import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.projects.ProjectSources
 import com.vibeskoding.familiar.app.presentation.sessions.ListChoices
 import com.vibeskoding.familiar.app.presentation.sessions.OrganiseSources
+import com.vibeskoding.familiar.app.presentation.sessions.OrganiserMemories
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListModel
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListSources
 import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
@@ -74,17 +75,20 @@ class SessionsWiring(val services: AppServices, private val compute: CoroutineDi
             lists = live.lists(),
             connections = services.connections.states(),
             labels = labels,
-            projects = memory.remembered().map { it.current },
+            projects = memory.remembered(),
         )
         val marks = SessionMemory(platform.phoneState, platform.clock)
         val groups = GroupMemory(marks, platform.phoneState, platform.clock)
         val choices = ListChoices()
+        val memories = OrganiserMemories(marks, groups, memory)
+        val organiser = SessionOrganiser(choices, memories, control, platform.clock, platform.scope)
         val changing = control.running.map { it.keys }
-        val organise = OrganiseSources(choices, marks.marks(), marks.view(), changing)
+        val organise = OrganiseSources(choices, marks.marks(), marks.view(), changing, organiser.removed)
         SessionsParts(
             projects = projectParts(memory),
-            state = SessionListModel(sources, organise, platform.clock).state.flowOn(compute),
-            organiser = SessionOrganiser(choices, marks, groups, control, platform.scope),
+            list = SessionListModel(sources, organise, platform.clock),
+            compute = compute,
+            organiser = organiser,
             clipboard = Clipboard(platform.context, platform.scope),
             onRefresh = { platform.scope.launch { refreshAll() } },
         )

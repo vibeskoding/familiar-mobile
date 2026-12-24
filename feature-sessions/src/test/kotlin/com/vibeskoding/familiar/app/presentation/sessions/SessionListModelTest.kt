@@ -4,9 +4,12 @@ import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.core.organise.ListView
 import com.vibeskoding.familiar.core.organise.SessionMarks
+import com.vibeskoding.familiar.core.project.RememberedProjects
 import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.session.ComputerSessions
+import com.vibeskoding.familiar.host.session.PendingRemoval
 import com.vibeskoding.familiar.host.session.SessionListError
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,11 +35,12 @@ class SessionListModelTest {
         lists = lists,
         connections = connections,
         labels = MutableStateFlow(mapOf(1L to "desk")),
-        projects = MutableStateFlow(emptyMap()),
+        projects = MutableStateFlow(RememberedProjects()),
     )
     private val choices = ListChoices()
+    private val removed = MutableStateFlow<Map<SessionRef, PendingRemoval>>(emptyMap())
     private val organise =
-        OrganiseSources(choices, flowOf(SessionMarks()), flowOf(ListView()), MutableStateFlow(emptySet()))
+        OrganiseSources(choices, flowOf(SessionMarks()), flowOf(ListView()), MutableStateFlow(emptySet()), removed)
 
     @Test
     fun aConnectedComputerWithItsListNeedsNoNotice() {

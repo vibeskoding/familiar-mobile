@@ -172,4 +172,25 @@
         <item quantity="one">Removed %1$d hidden character</item>
         <item quantity="other">Removed %1$d hidden characters</item>
     </plurals>
+    <string name="news_dismissed">Removed</string>
+    <string name="organise_dismiss">Dismiss background\u2026</string>
+    <string name="organise_stop_first">Stop it first</string>
+    <string name="removal_one">Removed \u201c%1$s\u201d. It will be deleted from the list in %2$d s.</string>
+    <string name="removal_restore">Restore</string>
+    <string name="removal_restore_all">Restore all</string>
+    <string name="section_this_folder">This folder</string>
+    <string name="section_open_on_computer">Open on the computer</string>
+    <string name="project_open">Open project</string>
+    <string name="project_alias">Short name</string>
+    <string name="project_alias_action">Short name\u2026</string>
+    <string name="project_pin">Pin</string>
+    <string name="project_unpin">Unpin</string>
+    <string name="project_set_current">Set as current project</string>
+    <string name="project_files">Files</string>
+    <string name="project_changes">Changes</string>
+    <string name="project_empty">No session in this folder yet.</string>
+    <plurals name="removal_many">
+        <item quantity="one">%1$d removal pending</item>
+        <item quantity="other">%1$d removals pending</item>
+    </plurals>
 </resources>

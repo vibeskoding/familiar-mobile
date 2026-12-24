@@ -30,6 +30,7 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.organise.ListSort
 import com.vibeskoding.familiar.core.organise.SessionGroup
 import com.vibeskoding.familiar.core.organise.nameOf
+import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.isBusy
@@ -63,6 +64,9 @@ internal sealed interface ListDialog {
 
     data class RenameGroup(val group: SessionGroup) : ListDialog
 
+    /** Asks for the short name of [project], which is called [name] now. */
+    data class NameProject(val project: ProjectRef, val name: String) : ListDialog
+
     /** Makes a group and puts [sessions] into it. */
     data class NewGroup(val sessions: List<SessionRef>) : ListDialog
 
@@ -95,6 +99,11 @@ internal fun ListDialogs(
                 onEvent(ListEvent.RenameGroup(dialog.group, it))
             }
 
+        is ListDialog.NameProject ->
+            NameDialog(stringResource(R.string.project_alias), dialog.name, close, isNeeded = false) {
+                onEvent(ListEvent.NameProject(dialog.project, it))
+            }
+
         is ListDialog.NewGroup -> NameDialog(stringResource(R.string.organise_new_group), "", close) {
             onEvent(ListEvent.NewGroup(it, dialog.sessions))
         }
@@ -111,15 +120,21 @@ internal fun ListDialogs(
     }
 }
 
-/** Asks for a name (SC-54). Any name is good that has a visible character. */
+/** Asks for a name (SC-54). Any name is good that has a visible character, and any at all when none [isNeeded]. */
 @Composable
-private fun NameDialog(title: String, name: String, onClose: () -> Unit, onName: (String) -> Unit) {
+private fun NameDialog(
+    title: String,
+    name: String,
+    onClose: () -> Unit,
+    isNeeded: Boolean = true,
+    onName: (String) -> Unit,
+) {
     val field = rememberTextFieldState(name)
     val focus = remember { FocusRequester() }
     var isRefused by remember { mutableStateOf(false) }
     val save = {
         val typed = field.text.toString()
-        isRefused = cleanName(typed).isEmpty()
+        isRefused = isNeeded && cleanName(typed).isEmpty()
         if (!isRefused) {
             onClose()
             onName(typed)

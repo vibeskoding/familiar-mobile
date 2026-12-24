@@ -10,25 +10,36 @@ import com.vibeskoding.familiar.core.organise.SessionGroup
 import com.vibeskoding.familiar.core.organise.SessionMarks
 import com.vibeskoding.familiar.core.organise.SessionSearch
 import com.vibeskoding.familiar.core.organise.overviewOf
+import com.vibeskoding.familiar.core.organise.projectOverviewOf
+import com.vibeskoding.familiar.core.project.ProjectRef
+import com.vibeskoding.familiar.core.project.RememberedProjects
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.session.ComputerSessions
+import com.vibeskoding.familiar.host.session.PendingRemoval
 import com.vibeskoding.familiar.host.session.SessionListError
 import com.vibeskoding.familiar.host.time.WallClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.transformLatest
 import java.text.Normalizer
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** How often the ages on screen move on. */
 private val AGE_TICK = 1.minutes
+
+/** How often the time that is left to take a removal back moves on. */
+private val COUNTDOWN_TICK = 1.seconds
 
 /** What one computer cannot do right now. */
 sealed interface ComputerTrouble {
@@ -61,6 +72,9 @@ data class ListControls(
     val groups: List<SessionGroup> = emptyList(),
     /** The current project folder of each computer. */
     val projects: Map<Long, String> = emptyMap(),
+    /** The short names the person gave to projects. */
+    val aliases: Map<ProjectRef, String> = emptyMap(),
+    val pinned: Set<ProjectRef> = emptySet(),
 ) {
     /** True when fewer sessions may be shown than there are. */
     val isNarrowed: Boolean get() = !query.isNullOrBlank() || computerId != null || view.isBackgroundOnly
@@ -92,7 +106,12 @@ class OrganiseSources(
     val marks: Flow<SessionMarks>,
     val view: Flow<ListView>,
     val changing: Flow<Set<SessionRef>>,
+    /** The sessions that leave the background list soon; no list shows them. */
+    val removed: StateFlow<Map<SessionRef, PendingRemoval>>,
 )
+
+/** The removals that can still be taken back; [secondsLeft] is the time of the first one. */
+data class RemovalsUi(val sessions: List<SessionEntry>, val secondsLeft: Long)
 
 /** What the list is made of; every flow emits at once. */
 class SessionListSources(
@@ -100,8 +119,8 @@ class SessionListSources(
     val lists: Flow<Map<Long, ComputerSessions>>,
     val connections: Flow<Map<Long, ConnectionState>>,
     val labels: Flow<Map<Long, String>>,
-    /** The current project folder of each computer; it gives the icons their shape and filters nothing (US-046.1). */
-    val projects: Flow<Map<Long, String>>,
+    /** The current project of a computer gives the icons their shape and filters nothing (US-046.1). */
+    val projects: Flow<RememberedProjects>,
 )
 
 /** The state of the session list, new after every change and every minute. It works only while it is collected. */
@@ -111,18 +130,53 @@ class SessionListModel(
     private val organise: OrganiseSources,
     private val clock: WallClock,
 ) {
-    val state: Flow<SessionListUi> =
-        combine(shown(), sources.lists, notices(), ages(), organise.changing) { shown, lists, notices, now, changing ->
-            val isKnown = lists.isEmpty() || lists.values.any { it.rows != null }
-            val sections = shown.sections.takeIf { isKnown }
-            SessionListUi(sections, notices, lists.size, now, shown.controls, changing, shown.search)
-        }.distinctUntilChanged()
+    /** The session list of every computer. */
+    val state: Flow<SessionListUi> = stateOf(shown())
+
+    /** The removals on their way, new every second while there is one; null without any. */
+    val removals: Flow<RemovalsUi?> = organise.removed.transformLatest { pending ->
+        val first = pending.values.minOfOrNull { it.endsAtMillis }
+        if (first == null) {
+            emit(null)
+        } else {
+            while (true) {
+                val left = (first - clock.nowMillis()).coerceAtLeast(0).milliseconds
+                emit(RemovalsUi(pending.values.map { it.session }, left.inWholeSeconds))
+                delay(COUNTDOWN_TICK)
+            }
+        }
+    }
+
+    /** The sessions of [project] by folder (US-044.4). */
+    fun stateOf(project: ProjectRef): Flow<SessionListUi> = stateOf(
+        combine(listed(), organise.marks, controls()) { entries, marks, controls ->
+            val plain = controls.copy(view = ListView(), query = null, computerId = null)
+            Shown(projectOverviewOf(entries, project, marks), plain, search = null)
+        },
+    )
+
+    /** Every session but the ones that are leaving. */
+    private fun listed(): Flow<List<SessionEntry>> = combine(sources.entries, organise.removed) { entries, removed ->
+        entries.filter { it.ref !in removed }
+    }
+
+    private fun stateOf(shown: Flow<Shown>): Flow<SessionListUi> = combine(
+        shown,
+        sources.lists,
+        notices(),
+        ages(),
+        organise.changing,
+    ) { now, lists, notices, nowMillis, changing ->
+        val isKnown = lists.isEmpty() || lists.values.any { it.rows != null }
+        val sections = now.sections.takeIf { isKnown }
+        SessionListUi(sections, notices, lists.size, nowMillis, now.controls, changing, now.search)
+    }.distinctUntilChanged()
 
     private class Shown(val sections: List<OverviewSection>, val controls: ListControls, val search: SessionSearch?)
 
     /** The newest choice wins: a list that is still being made for an older query is dropped. */
     private fun shown(): Flow<Shown> =
-        combine(sources.entries, organise.marks, controls()) { entries, marks, controls ->
+        combine(listed(), organise.marks, controls()) { entries, marks, controls ->
             Triple(entries, marks, controls)
         }.mapLatest { (entries, marks, controls) ->
             val search = controls.query?.let { SessionSearch(it, ::withoutAccents) }?.takeUnless { it.matchesAll }
@@ -134,7 +188,16 @@ class SessionListModel(
         val chosen = combine(organise.view, organise.choices.query, organise.choices.computerId, ::Triple)
         return combine(chosen, sources.labels, organise.marks, sources.projects) { choice, labels, marks, projects ->
             val (view, query, computerId) = choice
-            ListControls(view, query, computerId.takeIf { it in labels }, labels, marks.groups, projects)
+            ListControls(
+                view = view,
+                query = query,
+                computerId = computerId.takeIf { it in labels },
+                computers = labels,
+                groups = marks.groups,
+                projects = projects.current,
+                aliases = projects.aliases,
+                pinned = projects.pinned,
+            )
         }
     }
 

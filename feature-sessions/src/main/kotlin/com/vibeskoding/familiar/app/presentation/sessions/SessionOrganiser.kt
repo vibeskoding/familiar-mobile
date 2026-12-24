@@ -2,18 +2,24 @@ package com.vibeskoding.familiar.app.presentation.sessions
 
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.text.cleanName
+import com.vibeskoding.familiar.host.project.ProjectMemory
 import com.vibeskoding.familiar.host.session.ChangeError
 import com.vibeskoding.familiar.host.session.GroupMemory
+import com.vibeskoding.familiar.host.session.PendingRemoval
 import com.vibeskoding.familiar.host.session.SessionChange
 import com.vibeskoding.familiar.host.session.SessionControl
 import com.vibeskoding.familiar.host.session.SessionMemory
+import com.vibeskoding.familiar.host.session.SessionRemovals
+import com.vibeskoding.familiar.host.time.WallClock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -22,18 +28,32 @@ import kotlinx.coroutines.sync.withPermit
 /** How many sessions of a batch the computer works on at once, so that a large one does not slow it down. */
 private const val BATCH_WIDTH = 4
 
+/** What the phone keeps about sessions and projects. */
+class OrganiserMemories(val sessions: SessionMemory, val groups: GroupMemory, val projects: ProjectMemory)
+
 /**
  * Does what the person asks for on the list. The work belongs to [scope] and not to the screen; [news] waits until a
  * screen reads it, and each is read once.
  */
 class SessionOrganiser(
     private val filter: ListChoices,
-    private val memory: SessionMemory,
-    private val groups: GroupMemory,
+    private val memories: OrganiserMemories,
     private val control: SessionControl,
+    clock: WallClock,
     private val scope: CoroutineScope,
 ) {
     private val told = Channel<ListNews>(Channel.UNLIMITED)
+    private val removals = SessionRemovals(control, clock, scope) { ended ->
+        told.send(
+            when (ended) {
+                is Outcome.Success -> ListNews.Dismissed
+                is Outcome.Failure -> ListNews.Failed(problemOf(ended.error))
+            },
+        )
+    }
+
+    /** The sessions that leave the background list soon. */
+    val removed: StateFlow<Map<SessionRef, PendingRemoval>> get() = removals.pending
 
     val news: Flow<ListNews> = told.receiveAsFlow()
 
@@ -42,36 +62,49 @@ class SessionOrganiser(
         when (event) {
             is ListEvent.Search -> filter.query.value = event.query
             is ListEvent.OnlyComputer -> filter.computerId.value = event.computerId
+            is ListEvent.Dismiss -> removals.remove(event.session)
+            is ListEvent.TakeBack -> event.sessions.forEach(removals::restore)
             is ListEvent.OnPhone -> scope.launch { keep(event) }
             is ListEvent.OnComputer -> scope.launch { change(event) }
         }
     }
 
     private suspend fun keep(event: ListEvent.OnPhone) = when (event) {
-        is ListEvent.Search, is ListEvent.OnlyComputer -> Unit
+        is ListEvent.Search, is ListEvent.OnlyComputer, is ListEvent.Dismiss, is ListEvent.TakeBack -> Unit
 
-        is ListEvent.Show -> memory.show(event.view)
+        is ListEvent.Show -> memories.sessions.show(event.view)
 
         is ListEvent.Archive -> {
-            memory.archive(event.sessions)
+            memories.sessions.archive(event.sessions)
             told.send(ListNews.Archived(event.sessions))
         }
 
-        is ListEvent.Unarchive -> memory.unarchive(event.sessions)
+        is ListEvent.Unarchive -> memories.sessions.unarchive(event.sessions)
 
-        is ListEvent.Assign -> memory.assign(event.sessions, event.groupId)
+        is ListEvent.Assign -> memories.sessions.assign(event.sessions, event.groupId)
 
         is ListEvent.NewGroup -> {
-            val group = groups.create(event.name)
-            if (group != null && event.sessions.isNotEmpty()) memory.assign(event.sessions, group.id)
+            val group = memories.groups.create(event.name)
+            if (group != null && event.sessions.isNotEmpty()) memories.sessions.assign(event.sessions, group.id)
             Unit
         }
 
-        is ListEvent.RenameGroup -> groups.rename(event.group, event.name)
+        is ListEvent.RenameGroup -> memories.groups.rename(event.group, event.name)
 
-        is ListEvent.DeleteGroup -> told.send(ListNews.GroupDeleted(event.group, groups.delete(event.group)))
+        is ListEvent.DeleteGroup -> {
+            val members = memories.groups.delete(event.group)
+            told.send(ListNews.GroupDeleted(event.group, members))
+        }
 
-        is ListEvent.RestoreGroup -> groups.restore(event.group, event.members)
+        is ListEvent.RestoreGroup -> memories.groups.restore(event.group, event.members)
+
+        is ListEvent.ChooseProject -> memories.projects.choose(event.project)
+
+        is ListEvent.PinProject -> memories.projects.pin(event.project)
+
+        is ListEvent.UnpinProject -> memories.projects.unpin(event.project)
+
+        is ListEvent.NameProject -> memories.projects.rename(event.project, event.name)
     }
 
     private suspend fun change(event: ListEvent.OnComputer) {

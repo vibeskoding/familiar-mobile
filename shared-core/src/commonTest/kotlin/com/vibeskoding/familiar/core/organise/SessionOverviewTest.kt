@@ -119,6 +119,31 @@ class SessionOverviewTest {
     }
 
     @Test
+    fun aProjectShowsItsFoldersAndNothingBesideIt() {
+        val held = entry(1, "held", "done", 9).let { it.copy(row = it.row.copy(inPanel = true)) }
+        val archived = entry(1, "archived", "done", 9)
+        val entries = listOf(
+            entry(1, "deep", "done", 1, "/w/src/api"),
+            entry(1, "root", "done", 1, "/w/"),
+            entry(1, "besides", "done", 1, "/web"),
+            entry(2, "other", "done", 1),
+            held,
+            archived,
+        )
+        val marks = SessionMarks(archived = setOf(archived.ref))
+        val expected = listOf<Pair<ListHeading, List<String>>>(
+            ListHeading.OpenOnComputer to listOf("held"),
+            ListHeading.Folder("") to listOf("root"),
+            ListHeading.Folder("src/api") to listOf("deep"),
+            ListHeading.Archived to listOf("archived"),
+        )
+        assertEquals(expected, ids(projectOverviewOf(entries, ProjectRef(1, "/w"), marks)).toList())
+        val everything = ids(projectOverviewOf(entries, ProjectRef(1, "/")))
+        assertEquals(listOf("web"), everything.keys.filterIsInstance<ListHeading.Folder>().map { it.path }.takeLast(1))
+        assertEquals(emptyList(), projectOverviewOf(entries, ProjectRef(3, "/w")))
+    }
+
+    @Test
     fun filtersNarrowTheListTogether() {
         val saved = entry(1, "saved", "done", 9).let { it.copy(row = it.row.copy(kind = null, name = "Work, saved")) }
         val search = SessionSearch("WORK") { it }

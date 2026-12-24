@@ -26,7 +26,8 @@ internal fun ProjectPicker(
     val projects = ui.projects.orEmpty()
     val rows = projects.map { project ->
         val place = placeOf(project, ui.labels[project.ref.computerId]?.let(::cleanName))
-        PickerItem(keyOf(project.ref), nameOf(project.ref.folder), place, FamiliarIcon.Folder)
+        val icon = if (project.isPinned) FamiliarIcon.Keep else FamiliarIcon.Folder
+        PickerItem(keyOf(project.ref), cleanName(project.name), place, icon)
     }
     val browse = ui.labels.map { (id, label) ->
         val text = stringResource(R.string.projects_browse, cleanName(label))

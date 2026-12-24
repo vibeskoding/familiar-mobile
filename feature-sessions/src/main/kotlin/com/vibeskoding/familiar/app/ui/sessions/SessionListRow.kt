@@ -85,7 +85,7 @@ private fun RowText(card: OverviewCard, context: RowContext, modifier: Modifier)
             RowFacts(card, context)
         }
         val place = listOfNotNull(
-            folderOf(row.cwd),
+            context.nameOf(card.entry.ref.computerId, row.cwd),
             card.entry.computerLabel.takeIf { context.showsComputer },
         ).joinToString(" · ")
         MarkedText(place, context.search, Modifier.fillMaxWidth(), TextRole.Meta, muted, maxLines = 1)

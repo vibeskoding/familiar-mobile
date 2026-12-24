@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.organise.ListGrouping
 import com.vibeskoding.familiar.core.organise.ListView
 import com.vibeskoding.familiar.core.organise.SessionMarks
+import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionEntry
@@ -11,6 +12,7 @@ import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
+import com.vibeskoding.familiar.host.project.ProjectMemory
 import com.vibeskoding.familiar.host.session.ChangeError
 import com.vibeskoding.familiar.host.session.GroupMemory
 import com.vibeskoding.familiar.host.session.SessionChange
@@ -23,16 +25,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SessionOrganiserTest {
     private val phone = InMemoryPhoneState()
     private val clock = WallClock { 7 }
     private val memory = SessionMemory(phone, clock)
+    private val projects = ProjectMemory(phone, clock)
     private val choices = ListChoices()
     private val asked = mutableListOf<Pair<String, SessionChange>>()
     private var answers = mapOf<String, ChangeError>()
@@ -51,7 +56,8 @@ class SessionOrganiserTest {
         SessionEntry(SessionRef(1, checkNotNull(SessionId.parse(id).getOrNull())), "desk", SessionRow(sessionId = id))
 
     private fun TestScope.told(vararg events: ListEvent): List<ListNews> {
-        val organiser = SessionOrganiser(choices, memory, GroupMemory(memory, phone, clock), control, backgroundScope)
+        val memories = OrganiserMemories(memory, GroupMemory(memory, phone, clock), projects)
+        val organiser = SessionOrganiser(choices, memories, control, clock, backgroundScope)
         backgroundScope.launch { organiser.news.collect { news += it } }
         events.forEach { organiser.handle(it) }
         runCurrent()
@@ -91,6 +97,28 @@ class SessionOrganiserTest {
         assertEquals(listOf<ListNews>(ListNews.Renamed(hidden = 2)), told(event))
         assertEquals(listOf<ListNews>(ListNews.Renamed(hidden = 0)), told(ListEvent.Rename(entry("a"), "a  b")))
         assertEquals("a" to SessionChange.Rename(" a\u202Eb \u200B🙂 "), asked.first())
+    }
+
+    @Test
+    fun aDismissedSessionCanBeTakenBackUntilItsTimeIsOver() = runTest {
+        val (first, second) = entry("a") to entry("b")
+        answers = mapOf("b" to ChangeError.OwnWorktree)
+        val before = told(ListEvent.Dismiss(first), ListEvent.TakeBack(listOf(first.ref)), ListEvent.Dismiss(second))
+        assertEquals(emptyList(), before)
+        advanceTimeBy(61.seconds)
+        assertEquals(listOf<ListNews>(ListNews.Failed(ChangeProblem.OwnWorktree)), news)
+        assertEquals(listOf<Pair<String, SessionChange>>("b" to SessionChange.Dismiss), asked)
+    }
+
+    @Test
+    fun aProjectIsPinnedNamedAndChosenOnThePhone() = runTest {
+        val project = ProjectRef(1, "/w/app")
+        told(ListEvent.PinProject(project), ListEvent.NameProject(project, "Mine"), ListEvent.ChooseProject(project))
+        val kept = projects.remembered().first()
+        assertEquals(Triple(setOf(project), "Mine", project), Triple(kept.pinned, kept.aliases[project], kept.last))
+        told(ListEvent.UnpinProject(project), ListEvent.NameProject(project, ""))
+        assertEquals(emptySet(), projects.remembered().first().pinned)
+        assertEquals(emptyList(), asked)
     }
 
     @Test

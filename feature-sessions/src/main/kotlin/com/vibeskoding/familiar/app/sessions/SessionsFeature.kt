@@ -7,13 +7,15 @@ import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.feature.PendingFeature
-import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
+import com.vibeskoding.familiar.app.presentation.sessions.SessionListModel
 import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
-import kotlinx.coroutines.flow.Flow
+import com.vibeskoding.familiar.core.project.ProjectRef
+import kotlinx.coroutines.CoroutineDispatcher
 
 /** What the screens of this feature work with; read on first use, never while the app is wired. */
 internal class SessionsParts(
-    val state: Flow<SessionListUi>,
+    val list: SessionListModel,
+    val compute: CoroutineDispatcher,
     val organiser: SessionOrganiser,
     val projects: ProjectParts,
     val clipboard: Clipboard,
@@ -26,12 +28,16 @@ internal class SessionsFeature(parts: () -> SessionsParts) : Feature {
     private val pending = PendingFeature(setOf(Destination.Search::class))
 
     override fun owns(destination: Destination): Boolean =
-        destination == Destination.Sessions || destination == Destination.NewSession || pending.owns(destination)
+        destination == Destination.Sessions || destination == Destination.NewSession ||
+            destination is Destination.Project || pending.owns(destination)
 
     @Composable
     override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
         if (destination == Destination.Sessions) {
-            SessionListPlace(parts, navigator, modifier)
+            SessionListPlace(parts, navigator, project = null, modifier)
+        } else if (destination is Destination.Project) {
+            val project = ProjectRef(destination.computerId, destination.folder)
+            SessionListPlace(parts, navigator, project, modifier)
         } else if (destination == Destination.NewSession) {
             NewSessionPlace(parts.projects, navigator, modifier)
         } else {

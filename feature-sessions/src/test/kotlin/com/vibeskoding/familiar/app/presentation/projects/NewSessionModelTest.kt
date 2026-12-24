@@ -77,6 +77,16 @@ class NewSessionModelTest {
     }
 
     @Test
+    fun theProjectStaysWhileThePersonAnswersAboutTrust() = runTest(main) {
+        val model = model()
+        model.start("go", name = "")
+        runCurrent()
+        model.leaveForTrust(ProjectRef(1, "/w/b"))
+        runCurrent()
+        assertEquals(ProjectRef(1, "/w/b") to StartStage.Ready, model.state.value.let { it.target to it.start })
+    }
+
+    @Test
     fun everyErrorHasItsOwnProblem() {
         val problems = mapOf(
             StartError.NoPrompt to StartProblem.NoPrompt,

@@ -6,6 +6,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class KnownProjectsTest {
+    @Test
+    fun pinnedProjectsComeFirstUnderTheirShortNames() {
+        val (seen, empty) = ProjectRef(1, "/w/seen") to ProjectRef(1, "/w/empty")
+        val rows = mapOf(1L to listOf(SessionRow(cwd = "/w/new", lastActivity = 9), SessionRow(cwd = seen.folder)))
+        val remembered = RememberedProjects(
+            pinned = setOf(seen, empty, ProjectRef(2, "/gone")),
+            aliases = mapOf(seen to "Mine"),
+        )
+        val known = knownProjects(rows, remembered)
+        assertEquals(listOf("empty", "Mine", "new"), known.map { it.name }.sortedBy { it != "empty" })
+        assertEquals(listOf(true, true, false), known.map { it.isPinned })
+    }
+
     private val rows = mapOf(
         1L to listOf(SessionRow(cwd = "/w/a", lastActivity = 10), SessionRow(cwd = "/w/b", lastActivity = 20)),
         2L to listOf(SessionRow(cwd = "/w/a", lastActivity = 30)),

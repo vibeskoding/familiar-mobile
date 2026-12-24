@@ -29,7 +29,9 @@ import com.vibeskoding.familiar.core.design.BarTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.organise.ListHeading
 import com.vibeskoding.familiar.core.organise.OverviewSection
+import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.session.SessionSection
+import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.ui.system.component.EntryWeight
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -63,7 +65,8 @@ internal fun SessionSections(
         sections.forEach { section ->
             val name = keyOf(section.heading)
             stickyHeader(key = name, contentType = "header") {
-                SectionHead(section, open, sectionMenu(section, open, SectionTargets(context, actions, onDialog)))
+                val menu = sectionMenu(section, open, SectionTargets(context, actions, onDialog))
+                SectionHead(section, titleOf(section.heading, context), open, menu)
             }
             if (open.isOpen(section.heading)) {
                 items(
@@ -101,16 +104,17 @@ private fun List<String>.toggled(name: String): List<String> = if (name in this)
 private fun keyOf(heading: ListHeading): String = when (heading) {
     is ListHeading.State -> "state:${heading.section.name}"
     is ListHeading.Group -> "group:${heading.group.id}"
+    is ListHeading.Folder -> "folder:${heading.path}"
+    ListHeading.OpenOnComputer -> "open"
     is ListHeading.Project -> "project:${heading.project.computerId}:${heading.project.folder}"
     ListHeading.Archived -> "archived"
 }
 
 @Composable
-private fun SectionHead(section: OverviewSection, open: OpenParts, menu: List<MenuEntry>) {
+private fun SectionHead(section: OverviewSection, title: String, open: OpenParts, menu: List<MenuEntry>) {
     val palette = FamiliarTheme.palette
     val muted = palette.surface.foregroundMuted
     val isOpen = open.isOpen(section.heading)
-    val title = titleOf(section.heading)
     val state = stringResource(if (isOpen) R.string.sessions_section_open else R.string.sessions_section_closed)
     val ground = Modifier.fillMaxWidth().background(palette.surface.sidebar.toColor())
     Row(ground, verticalAlignment = Alignment.CenterVertically) {
@@ -148,11 +152,15 @@ private fun iconOf(heading: ListHeading): FamiliarIcon = when (heading) {
 
     is ListHeading.Project -> if (heading.isCurrent) FamiliarIcon.FolderOpen else FamiliarIcon.Folder
 
+    is ListHeading.Folder -> FamiliarIcon.Folder
+
+    ListHeading.OpenOnComputer -> FamiliarIcon.Computer
+
     ListHeading.Archived -> FamiliarIcon.Archive
 }
 
 @Composable
-private fun titleOf(heading: ListHeading): String = when (heading) {
+private fun titleOf(heading: ListHeading, context: RowContext): String = when (heading) {
     is ListHeading.State -> stringResource(
         when (heading.section) {
             SessionSection.NeedsYou -> SystemR.string.section_needs_you
@@ -163,7 +171,12 @@ private fun titleOf(heading: ListHeading): String = when (heading) {
 
     is ListHeading.Group -> heading.group.name
 
-    is ListHeading.Project -> folderOf(heading.project.folder) ?: stringResource(R.string.section_no_folder)
+    is ListHeading.Project ->
+        context.nameOf(heading.project.computerId, heading.project.folder) ?: stringResource(R.string.section_no_folder)
+
+    is ListHeading.Folder -> cleanName(heading.path).ifEmpty { stringResource(R.string.section_this_folder) }
+
+    ListHeading.OpenOnComputer -> stringResource(R.string.section_open_on_computer)
 
     ListHeading.Archived -> stringResource(R.string.section_archived)
 }
@@ -184,8 +197,17 @@ private fun sectionMenu(section: OverviewSection, open: OpenParts, targets: Sect
     if (targets.context.search != null) return folding
     val group = (section.heading as? ListHeading.Group)?.group
     val ofGroup = group?.let { groupActions(it, targets.actions.onEvent) { next -> next?.let(targets.onDialog) } }
-    return folding + ofGroup.orEmpty() + archiveEntry(section, targets) + stopEntries(section, targets)
+    val project = (section.heading as? ListHeading.Project)?.project?.takeIf { it.folder.isNotEmpty() }
+    val ofProject = project?.let { projectEntries(it, targets.actions) }
+    val ofAll = stopEntries(section, targets)
+    return ofProject.orEmpty() + folding + ofGroup.orEmpty() + archiveEntry(section, targets) + ofAll
 }
+
+@Composable
+private fun projectEntries(project: ProjectRef, actions: SessionListActions): List<MenuEntry> = listOf(
+    MenuEntry(UiAction.Open, stringResource(R.string.project_open), { actions.onProject(project) }),
+    MenuEntry(UiAction.NewSession, stringResource(R.string.section_new_session), { actions.onNewSessionIn(project) }),
+)
 
 @Composable
 private fun archiveEntry(section: OverviewSection, targets: SectionTargets): MenuEntry {

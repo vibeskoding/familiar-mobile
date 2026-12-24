@@ -52,6 +52,25 @@ private fun computerEntries(card: OverviewCard, context: RowContext, targets: Me
             onClick = { targets.actions.onMove(entry) },
             enabled = reason == null,
         ),
+        dismissEntry(card, context, targets),
+    )
+}
+
+/** Takes the session off the background list; the conversation stays, and for a while the session comes back. */
+@Composable
+private fun dismissEntry(card: OverviewCard, context: RowContext, targets: MenuTargets): MenuEntry? {
+    val row = card.entry.row
+    if (row.kind != SessionRow.KIND_BACKGROUND) return null
+    val reason = when {
+        card.entry.ref.computerId in context.offline -> stringResource(R.string.organise_needs_connection)
+        isBusy(row) -> stringResource(R.string.organise_stop_first)
+        else -> null
+    }
+    return MenuEntry(
+        action = UiAction.Close,
+        label = withReason(stringResource(R.string.organise_dismiss), reason),
+        onClick = { targets.actions.onEvent(ListEvent.Dismiss(card.entry)) },
+        enabled = reason == null,
     )
 }
 

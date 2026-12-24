@@ -6,10 +6,12 @@ import com.vibeskoding.familiar.core.session.ArchiveMark
 import com.vibeskoding.familiar.core.session.SessionActivity
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionIcon
+import com.vibeskoding.familiar.core.session.SessionPlace
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.SessionSection
 import com.vibeskoding.familiar.core.session.activityOf
 import com.vibeskoding.familiar.core.session.iconOf
+import com.vibeskoding.familiar.core.session.isHeldElsewhere
 import com.vibeskoding.familiar.core.session.sectionOf
 
 /** One session of the merged list: what it is, what its icon says, the word beside it, and the person's marks. */
@@ -31,6 +33,12 @@ public sealed interface ListHeading {
 
     /** The sessions the person put into [group]. */
     public data class Group(val group: SessionGroup) : ListHeading
+
+    /** The sessions of one project that a program on the computer holds (US-044.4). */
+    public data object OpenOnComputer : ListHeading
+
+    /** The sessions of one project in the folder [path] below it; an empty one is the project folder itself. */
+    public data class Folder(val path: String) : ListHeading
 
     /** The sessions the person archived; always the last part. */
     public data object Archived : ListHeading
@@ -60,8 +68,43 @@ public fun overviewOf(
     marks: SessionMarks = SessionMarks(),
     filter: ListFilter = ListFilter(),
 ): List<OverviewSection> {
+    val cards = cardsOf(entries.filter(filter::lets), projects, marks)
+    return cards.groupBy { headingOf(it, filter.view.grouping, projects) }
+        .map { (heading, inside) -> OverviewSection(heading, inside.sortedWith(orderOf(heading, filter.view))) }
+        .sortedWith(partOrder(marks.groups))
+}
+
+/**
+ * The sessions in the folder of [project] and below it, by folder (US-044.4): first the ones a program on the computer
+ * holds, then the folder itself and each folder below it by its path, and the archived ones last. O(n log n) time.
+ */
+public fun projectOverviewOf(
+    entries: List<SessionEntry>,
+    project: ProjectRef,
+    marks: SessionMarks = SessionMarks(),
+): List<OverviewSection> {
+    val inside = entries.filter { it.ref.computerId == project.computerId }
+    val cards = cardsOf(inside, mapOf(project.computerId to project.folder), marks)
+        .filter { it.icon.place != SessionPlace.Outside }
+    val root = tidyPath(project.folder)
+    return cards.groupBy { card ->
+        val folder = tidyPath(card.entry.row.cwd.orEmpty())
+        when {
+            card.mark == ArchiveMark.Archived && card.activity != SessionActivity.NeedsYou -> ListHeading.Archived
+            isHeldElsewhere(card.entry.row) -> ListHeading.OpenOnComputer
+            else -> ListHeading.Folder(folder.removePrefix(root).trimStart('/'))
+        }
+    }.map { (heading, own) -> OverviewSection(heading, own.sortedWith(orderOf(heading, ListView()))) }
+        .sortedWith(partOrder(marks.groups))
+}
+
+private fun cardsOf(
+    entries: List<SessionEntry>,
+    projects: Map<Long, String>,
+    marks: SessionMarks,
+): List<OverviewCard> {
     val groups = marks.groups.associateBy { it.id }
-    val cards = entries.filter(filter::lets).map { entry ->
+    return entries.map { entry ->
         val mark = marks.markOf(entry.ref)
         OverviewCard(
             entry = entry,
@@ -71,9 +114,6 @@ public fun overviewOf(
             group = marks.member[entry.ref]?.let(groups::get),
         )
     }
-    return cards.groupBy { headingOf(it, filter.view.grouping, projects) }
-        .map { (heading, inside) -> OverviewSection(heading, inside.sortedWith(orderOf(heading, filter.view))) }
-        .sortedWith(partOrder(marks.groups))
 }
 
 /** A session that needs the person is never hidden in the archive (US-094.1). */
@@ -99,15 +139,18 @@ private fun partOrder(groups: List<SessionGroup>): Comparator<OverviewSection> {
     return compareBy<OverviewSection> { rankOf(it.heading) }
         .thenBy { (it.heading as? ListHeading.State)?.section }
         .thenBy { part -> (part.heading as? ListHeading.Group)?.let { places[it.group.id] } }
+        .thenBy { (it.heading as? ListHeading.Folder)?.path }
         .thenByDescending { part -> part.cards.maxOf { it.entry.row.lastActiveAt ?: Long.MIN_VALUE } }
         .thenBy { (it.heading as? ListHeading.Project)?.project?.folder }
 }
 
 /** The kinds of parts, in the order they are shown. */
-private enum class PartRank { State, Group, CurrentProject, OtherProject, Archived }
+private enum class PartRank { OpenOnComputer, State, Folder, Group, CurrentProject, OtherProject, Archived }
 
 private fun rankOf(heading: ListHeading): PartRank = when (heading) {
+    ListHeading.OpenOnComputer -> PartRank.OpenOnComputer
     is ListHeading.State -> PartRank.State
+    is ListHeading.Folder -> PartRank.Folder
     is ListHeading.Group -> PartRank.Group
     is ListHeading.Project -> if (heading.isCurrent) PartRank.CurrentProject else PartRank.OtherProject
     ListHeading.Archived -> PartRank.Archived

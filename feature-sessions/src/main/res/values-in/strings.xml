@@ -163,4 +163,24 @@
     <plurals name="news_hidden">
         <item quantity="other">Menghapus %1$d karakter tersembunyi</item>
     </plurals>
+    <string name="news_dismissed">Dihapus</string>
+    <string name="organise_dismiss">Keluarkan dari latar belakang\u2026</string>
+    <string name="organise_stop_first">Hentikan dulu</string>
+    <string name="removal_one">\u201c%1$s\u201d dihapus. Akan hilang dari daftar dalam %2$d dtk.</string>
+    <string name="removal_restore">Pulihkan</string>
+    <string name="removal_restore_all">Pulihkan semua</string>
+    <string name="section_this_folder">Folder ini</string>
+    <string name="section_open_on_computer">Terbuka di komputer</string>
+    <string name="project_open">Buka proyek</string>
+    <string name="project_alias">Nama pendek</string>
+    <string name="project_alias_action">Nama pendek\u2026</string>
+    <string name="project_pin">Sematkan</string>
+    <string name="project_unpin">Lepas sematan</string>
+    <string name="project_set_current">Jadikan proyek saat ini</string>
+    <string name="project_files">Berkas</string>
+    <string name="project_changes">Perubahan</string>
+    <string name="project_empty">Belum ada sesi di folder ini.</string>
+    <plurals name="removal_many">
+        <item quantity="other">%1$d penghapusan menunggu</item>
+    </plurals>
 </resources>

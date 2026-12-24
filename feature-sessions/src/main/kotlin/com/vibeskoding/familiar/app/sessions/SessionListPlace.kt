@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.sessions
 
 import android.content.res.Resources
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,6 +23,9 @@ import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
 import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
 import com.vibeskoding.familiar.app.ui.projects.nameOf
 import com.vibeskoding.familiar.app.ui.sessions.CopiedText
+import com.vibeskoding.familiar.app.ui.sessions.ProjectScreen
+import com.vibeskoding.familiar.app.ui.sessions.ProjectTool
+import com.vibeskoding.familiar.app.ui.sessions.RemovalBar
 import com.vibeskoding.familiar.app.ui.sessions.SessionListActions
 import com.vibeskoding.familiar.app.ui.sessions.SessionListScreen
 import com.vibeskoding.familiar.app.ui.sessions.problemText
@@ -29,21 +33,41 @@ import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.ui.system.component.LocalMessages
 import com.vibeskoding.familiar.ui.system.component.NoticeAction
+import kotlinx.coroutines.flow.flowOn
 
 /** Before the first state: one computer is assumed, so the screen says that it loads and not that it is empty. */
 private val LOADING = SessionListUi(sections = null, notices = emptyList(), computerCount = 1, nowMillis = 0)
 
-/** The session list, and the folder picker in its place while the person looks for a new folder for a session. */
+/**
+ * The session list, or the page of one [project], and the folder picker in its place while the person looks for a new
+ * folder for a session.
+ */
 @Composable
-internal fun SessionListPlace(parts: SessionsParts, navigator: Navigator, modifier: Modifier = Modifier) {
-    val ui by parts.state.collectAsStateWithLifecycle(LOADING)
+internal fun SessionListPlace(
+    parts: SessionsParts,
+    navigator: Navigator,
+    project: ProjectRef?,
+    modifier: Modifier = Modifier,
+) {
+    val state = remember(parts, project) {
+        (project?.let(parts.list::stateOf) ?: parts.list.state).flowOn(parts.compute)
+    }
+    val ui by state.collectAsStateWithLifecycle(LOADING)
+    val removals by parts.list.removals.collectAsStateWithLifecycle(initialValue = null)
     var moving by remember { mutableStateOf<SessionEntry?>(null) }
     val actions = remember(parts, navigator) { actionsOf(parts, navigator) { moving = it } }
     OnShortcut(AppShortcut.NewSession, action = actions.onNewSession)
     TellNews(parts.organiser, navigator)
     val session = moving
     if (session == null) {
-        SessionListScreen(ui, CliAdapterCopy.commandName, actions, modifier)
+        Column(modifier) {
+            if (project == null) {
+                SessionListScreen(ui, CliAdapterCopy.commandName, actions, Modifier.weight(1f))
+            } else {
+                ProjectScreen(ui, project, actions, navigator::back, Modifier.weight(1f))
+            }
+            removals?.let { RemovalBar(it, actions.onEvent) }
+        }
     } else {
         FolderPlace(
             parts = parts.projects,
@@ -73,6 +97,19 @@ private fun actionsOf(parts: SessionsParts, navigator: Navigator, onMove: (Sessi
     onComputer = { navigator.open(Destination.ComputerDetails(it)) },
     onSettings = { navigator.open(Destination.Settings) },
     onMove = onMove,
+    onTool = { tool, session ->
+        navigator.open(
+            when (tool) {
+                ProjectTool.Files -> Destination.Files(session)
+                ProjectTool.Changes -> Destination.Changes(session)
+            },
+        )
+    },
+    onProject = { navigator.open(Destination.Project(it.computerId, it.folder)) },
+    onNewSessionIn = {
+        parts.organiser.handle(ListEvent.ChooseProject(it))
+        navigator.open(Destination.NewSession)
+    },
     onEvent = parts.organiser::handle,
 )
 
@@ -100,7 +137,7 @@ private fun undoOf(news: ListNews, resources: Resources, onEvent: (ListEvent) ->
         is ListNews.GroupDeleted -> ListEvent.RestoreGroup(news.group, news.members)
 
         is ListNews.AsksFirst, is ListNews.Failed, is ListNews.Moved, is ListNews.Renamed, is ListNews.Stopped,
-        ListNews.Restarted,
+        ListNews.Restarted, ListNews.Dismissed,
         -> null
     }
     return undo?.let { NoticeAction(resources.getString(R.string.news_undo)) { onEvent(it) } }
@@ -115,6 +152,7 @@ private fun textOf(news: ListNews, resources: Resources): String = when (news) {
     is ListNews.AsksFirst -> resources.getString(R.string.news_asks_first)
     is ListNews.Failed -> problemText(news.problem, resources)
     ListNews.Restarted -> resources.getString(R.string.news_restarted)
+    ListNews.Dismissed -> resources.getString(R.string.news_dismissed)
 }
 
 private fun Resources.countText(id: Int, count: Int): String = getQuantityString(id, count, count)
