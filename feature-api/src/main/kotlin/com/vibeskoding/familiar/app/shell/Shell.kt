@@ -75,6 +75,8 @@ fun Shell(
         CompositionLocalProvider(LocalNoticeRoom provides room) { Panes(model, features, onPlaces, window) }
         val navigator = remember(model) { ShellMoves(model, showDrawer = {}).fromSupport }
         val above = Modifier.align(Alignment.TopCenter).safeDrawingPadding().onSizeChanged { noticeHeight = it.height }
+            // Opaque, so that the line between two panes does not run through a message.
+            .background(FamiliarTheme.palette.surface.background.toColor())
         // The box stays when there is no message, so its height goes back to nothing.
         Box(above) { notices.Content(navigator, Modifier) }
         MessageHost(LocalMessages.current, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
