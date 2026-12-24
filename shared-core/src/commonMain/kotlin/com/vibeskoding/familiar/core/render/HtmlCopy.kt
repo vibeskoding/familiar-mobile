@@ -14,8 +14,8 @@ private fun StringBuilder.appendBlock(block: MarkdownBlock) {
     when (block) {
         is MarkdownBlock.Paragraph -> tag("p") { appendLine(block.line) }
         is MarkdownBlock.Heading -> tag("h${block.level.coerceIn(1, DEEPEST_HEADING)}") { appendLine(block.line) }
-        is MarkdownBlock.Code -> appendCode(block.text)
-        is MarkdownBlock.CodePart -> appendCode(block.text)
+        is MarkdownBlock.Code -> appendCode(spreadsheetSafe(block.language, block.text))
+        is MarkdownBlock.CodePart -> appendCode(spreadsheetSafe(block.whole.language, block.text))
         is MarkdownBlock.Quote -> tag("blockquote") { block.blocks.forEach { appendBlock(it) } }
         is MarkdownBlock.Items -> appendItems(block)
         is MarkdownBlock.Table -> appendTable(block)

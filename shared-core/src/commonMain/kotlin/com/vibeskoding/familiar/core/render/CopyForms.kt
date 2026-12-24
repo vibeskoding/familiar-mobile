@@ -37,9 +37,9 @@ private fun readable(block: MarkdownBlock): String = when (block) {
 
     is MarkdownBlock.Heading -> block.line.text
 
-    is MarkdownBlock.Code -> block.text.removeSuffix("\n")
+    is MarkdownBlock.Code -> spreadsheetSafe(block.language, block.text).removeSuffix("\n")
 
-    is MarkdownBlock.CodePart -> block.text.removeSuffix("\n")
+    is MarkdownBlock.CodePart -> spreadsheetSafe(block.whole.language, block.text).removeSuffix("\n")
 
     is MarkdownBlock.Quote -> readableText(block.blocks)
 

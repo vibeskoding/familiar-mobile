@@ -56,4 +56,9 @@
     <string name="render_copy_path">Copy path</string>
     <string name="render_copy_relative_path">Copy relative path</string>
     <string name="render_link_show_in_folder">Show in folder</string>
+    <string name="render_alert_note">Note</string>
+    <string name="render_alert_tip">Tip</string>
+    <string name="render_alert_important">Important</string>
+    <string name="render_alert_warning">Warning</string>
+    <string name="render_alert_caution">Caution</string>
 </resources>

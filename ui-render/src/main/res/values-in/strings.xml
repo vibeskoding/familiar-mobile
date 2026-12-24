@@ -50,4 +50,9 @@
     <string name="render_copy_path">Salin path</string>
     <string name="render_copy_relative_path">Salin path relatif</string>
     <string name="render_link_show_in_folder">Tampilkan di folder</string>
+    <string name="render_alert_note">Catatan</string>
+    <string name="render_alert_tip">Tips</string>
+    <string name="render_alert_important">Penting</string>
+    <string name="render_alert_warning">Peringatan</string>
+    <string name="render_alert_caution">Awas</string>
 </resources>

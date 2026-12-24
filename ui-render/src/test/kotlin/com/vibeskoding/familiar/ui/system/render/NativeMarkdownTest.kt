@@ -2,16 +2,20 @@
 
 package com.vibeskoding.familiar.ui.system.render
 
+import com.vibeskoding.familiar.core.render.AlertKind
 import com.vibeskoding.familiar.core.render.ColumnAlignment
 import com.vibeskoding.familiar.core.render.InlineSpan
 import com.vibeskoding.familiar.core.render.InlineStyle
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.core.render.htmlOf
 import com.vibeskoding.familiar.core.render.markdownCopy
-import org.junit.jupiter.api.Test
+import com.vibeskoding.familiar.core.render.readableText
+import com.vibeskoding.familiar.core.render.spreadsheetSafe
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import org.junit.jupiter.api.Test
 
 private const val DEEP = 1_000
 private const val MIB = 1024 * 1024
@@ -164,4 +168,47 @@ class NativeMarkdownTest {
         val closed = NativeMarkdown.parse("$TICKS\nnpm test\n $TICKS \t\nafter")
         assertEquals(2, closed.size)
     }
+
+    @Test
+    fun aQuoteThatStartsWithAMarkIsANote() {
+        val note = single<MarkdownBlock.Quote>("> [!NOTE]\n> read this")
+
+        assertEquals(AlertKind.Note, note.alert)
+        assertEquals(listOf(MarkdownBlock.Paragraph(RichLine("read this"))), note.blocks)
+        assertEquals(AlertKind.Caution, single<MarkdownBlock.Quote>("> [!caution]\n>\n> hot").alert)
+        assertEquals(1, single<MarkdownBlock.Quote>("> [!TIP]\n>\n> one").blocks.size)
+    }
+
+    @Test
+    fun aMarkAloneEscapedOrLaterStaysAQuote() {
+        val sources = listOf("> [!NOTE]", "> \\[!NOTE]\n> x", "> x\n> [!NOTE]", "> [!NOTE] same", "> [!NO]\n> x")
+        for (source in sources) {
+            val quote = single<MarkdownBlock.Quote>(source)
+            assertEquals(null, quote.alert, source)
+            assertTrue("[!" in quote.blocks.toString(), source)
+        }
+    }
+
+    @Test
+    fun brokenCsvBlocksAreReadAsCodeAndEveryCopyOfThemIsGuarded() {
+        val broken = listOf("a,\"open\n=1+1,b", "\"", "\"\"\",;=x", "=a\"b,\"c\n\n,,,\n\t@z", "")
+        for (language in listOf("csv", "TSV")) {
+            for (text in broken) {
+                val source = "```$language\n$text\n```"
+                val blocks = parse(source)
+                assertIs<MarkdownBlock.Code>(blocks.single())
+                val copies = listOf(
+                    spreadsheetSafe(language, text),
+                    readableText(blocks),
+                    htmlOf(blocks),
+                    markdownCopy(source, NativeMarkdown),
+                )
+                for (copy in copies) {
+                    assertTrue(copy.lines().none { it.startsWith("=1") || it.startsWith("=a") }, copy)
+                    assertTrue(",;=x" !in copy && "\t@z" !in copy, copy)
+                }
+            }
+        }
+    }
 }
+

@@ -10,18 +10,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import com.vibeskoding.familiar.app.chat.R
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.render.quoteRuns
 import com.vibeskoding.familiar.ui.system.render.LocalDocumentCards
 import com.vibeskoding.familiar.ui.system.render.MarkdownBlockView
 import com.vibeskoding.familiar.ui.system.render.PlainText
@@ -48,7 +54,28 @@ internal fun MessageView(row: ChatRow.Message) {
                     RoundedCornerShape(ShapeTokens.box.toComposeDp()),
                 )
                 .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s2.toComposeDp()),
-        ) { PlainText(row.text) }
+        ) { Typed(row.text) }
+    }
+}
+
+/** A message as typed, except that its lines that start with `>` stand as quotes (US-204.3). */
+@Composable
+private fun Typed(text: String) {
+    val runs = remember(text) { quoteRuns(text) }
+    val edge = FamiliarTheme.palette.surface.border.toColor()
+    Column {
+        runs.forEach { run ->
+            if (run.isQuoted) {
+                val width = SpacingTokens.s1.toComposeDp() / 2
+                val bar = Modifier.drawBehind {
+                    val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width.toPx()
+                    drawRect(edge, Offset(left, 0f), Size(width.toPx(), size.height))
+                }
+                PlainText(run.text, bar.padding(start = SpacingTokens.s2.toComposeDp()))
+            } else {
+                PlainText(run.text)
+            }
+        }
     }
 }
 

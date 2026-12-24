@@ -18,9 +18,13 @@ import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.codeParts
+import com.vibeskoding.familiar.core.render.spreadsheetSafe
+import com.vibeskoding.familiar.core.render.terminalText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
+
+private const val ANSI = "ansi"
 
 /**
  * All of [code] in one box. Its lines wrap and none is left out. A lazy list draws the parts of [codeParts] itself, so
@@ -38,10 +42,17 @@ internal fun CodePartView(part: MarkdownBlock.CodePart, modifier: Modifier = Mod
     Column(modifier.fillMaxWidth().boxPart(part)) {
         if (part.isFirst) {
             BlockHeader(part.whole.language) {
-                CopyAction(stringResource(R.string.render_copy_code)) { part.whole.text }
+                CopyAction(stringResource(R.string.render_copy_code)) {
+                    spreadsheetSafe(part.whole.language, part.whole.text)
+                }
             }
         }
-        CodeText(CodeInput(part.text, part.whole.language), Modifier.insetOf(part))
+        if (part.whole.language.equals(ANSI, ignoreCase = true)) {
+            // A block of terminal colours is shown in them; Copy still gives it as written (US-204.1).
+            OutputText(remember(part.text) { terminalText(part.text) }, Modifier.insetOf(part))
+        } else {
+            CodeText(CodeInput(part.text, part.whole.language), Modifier.insetOf(part))
+        }
     }
 }
 

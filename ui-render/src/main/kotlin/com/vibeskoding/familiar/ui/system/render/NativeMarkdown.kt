@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.ui.system.render
 
+import com.vibeskoding.familiar.core.render.AlertKind
 import com.vibeskoding.familiar.core.render.ColumnAlignment
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownItem
@@ -18,6 +19,7 @@ import org.commonmark.node.Block
 import org.commonmark.node.BlockQuote
 import org.commonmark.node.BulletList
 import org.commonmark.node.FencedCodeBlock
+import org.commonmark.node.HardLineBreak
 import org.commonmark.node.Heading
 import org.commonmark.node.HtmlBlock
 import org.commonmark.node.IndentedCodeBlock
@@ -26,6 +28,7 @@ import org.commonmark.node.ListItem
 import org.commonmark.node.Node
 import org.commonmark.node.OrderedList
 import org.commonmark.node.Paragraph
+import org.commonmark.node.SoftLineBreak
 import org.commonmark.node.ThematicBreak
 import org.commonmark.parser.IncludeSourceSpans
 import org.commonmark.parser.Parser
@@ -34,9 +37,11 @@ import org.commonmark.parser.Parser
  * Deepest list or quote that is drawn. A technical safeguard: each level narrows the text and costs stack, and past
  * this no phone has room for a word. Deeper text stays, as text of the last level.
  */
-private const val DEEPEST_LEVEL = 24
+private const val DEEPEST_LEVEL = 32
 
 private const val BULLET = "\u2022"
+
+private val ALERT_MARKS = AlertKind.entries.associateBy { "[!${it.name.uppercase()}]" }
 
 /**
  * The Markdown of GitHub (tables, task lists, struck text) through commonmark-java. The library looks at raw HTML
@@ -64,13 +69,29 @@ private class BlockReader(private val source: String) {
         is FencedCodeBlock -> MarkdownBlock.Code(languageOf(node.info), node.literal.removeSuffix("\n"))
         is IndentedCodeBlock -> MarkdownBlock.Code(language = null, node.literal.removeSuffix("\n"))
         is HtmlBlock -> MarkdownBlock.Source(node.literal)
-        is BlockQuote -> MarkdownBlock.Quote(blocksIn(node))
+        is BlockQuote -> quoteOf(node)
         is BulletList -> MarkdownBlock.Items(itemsOf(node) { BULLET })
         is OrderedList -> orderedItems(node)
         is ThematicBreak -> MarkdownBlock.Rule
         is TableBlock -> tableOf(node)
         is LinkReferenceDefinition -> null
         else -> (node as? Block)?.let { MarkdownBlock.Source(sourceOf(it)) }
+    }
+
+    /**
+     * A quote whose first line is nothing but a mark such as `[!NOTE]` and that says something after it is a note; the
+     * mark is judged as written, so an escaped one stays text (US-204.2).
+     */
+    private fun quoteOf(quote: BlockQuote): MarkdownBlock {
+        val opening = quote.firstChild as? Paragraph
+        val alert = opening?.let { ALERT_MARKS[sourceOf(it).substringBefore('\n').trim().uppercase()] }
+        if (opening == null || alert == null) return MarkdownBlock.Quote(blocksIn(quote))
+        val line = childrenOf(opening).firstOrNull { it is SoftLineBreak || it is HardLineBreak }
+        if (line == null && opening.next == null) return MarkdownBlock.Quote(blocksIn(quote))
+        val marked = childrenOf(opening).takeWhile { it !== line }.toList() + listOfNotNull(line)
+        marked.forEach(Node::unlink)
+        if (opening.firstChild == null) opening.unlink()
+        return MarkdownBlock.Quote(blocksIn(quote), alert)
     }
 
     private fun orderedItems(list: OrderedList): MarkdownBlock {

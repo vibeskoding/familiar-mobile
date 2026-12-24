@@ -2,7 +2,7 @@ package com.vibeskoding.familiar.core.render
 
 /** A spreadsheet may take a cell that starts like this, also after blanks or quotes, for a formula. */
 private val FORMULA_START = Regex("""^[\s\p{Z}\uFEFF"]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]""")
-private val PLAIN_NUMBER = Regex("""^[\s\p{Z}]*[+-]?\d+(?:[.,]\d+)*%?[\s\p{Z}]*$""")
+private val PLAIN_NUMBER = Regex("""^[\s\p{Z}]*+[+-]?\d++(?:[.,]\d++)*+%?[\s\p{Z}]*+$""")
 private val LONE_SIGN = Regex("""^[\s\p{Z}]*[=+\-@][\s\p{Z}]*$""")
 
 /** Put before a formula, it makes the cell plain text (US-230.3). */
@@ -70,4 +70,20 @@ private fun String.formulaPlace(from: Int, end: Int, marks: String): Int? {
     if (sign >= end || this[sign] !in FORMULA_SIGNS) return null
     val text = substring(sign, end).trimEnd { isBeforeASign(it) || it in marks }
     return start.takeIf { formulaSafe(text) != text }
+}
+
+/** The fence words whose lines a spreadsheet takes apart when they are pasted into it. */
+private val TABLE_LANGUAGES = setOf("csv", "tsv")
+
+internal fun isTableSource(language: String?): Boolean = language?.lowercase() in TABLE_LANGUAGES
+
+/**
+ * The [text] of a block of code as it is copied. That of a CSV or TSV block has every field made text (US-230.3), line
+ * by line and without reading it as a table, so an unclosed quote or any other fault changes nothing about it. Other
+ * code stays as written. O(length).
+ */
+public fun spreadsheetSafe(language: String?, text: String): String = if (isTableSource(language)) {
+    text.lineSequence().joinToString("\n") { safeFields(it, CELL_EDGES) }
+} else {
+    text
 }
