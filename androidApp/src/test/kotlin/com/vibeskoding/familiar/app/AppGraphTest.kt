@@ -42,6 +42,7 @@ class AppGraphTest {
         Destination.Agents(session),
         Destination.Terminal(session),
         Destination.AgentTerminal(1L),
+        Destination.FolderTerminal(1L, "/p"),
         Destination.Files(session),
         Destination.FileView(session, "/p/a.txt"),
         Destination.Changes(session),

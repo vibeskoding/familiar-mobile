@@ -18,6 +18,7 @@ internal object PlaceCodec {
         is Destination.Agents -> listOf("agents") + texts(place.session)
         is Destination.Terminal -> listOf("terminal") + texts(place.session)
         is Destination.AgentTerminal -> listOf("agent-terminal", place.computerId.toString())
+        is Destination.FolderTerminal -> listOf("folder-terminal", place.computerId.toString(), place.folder)
         is Destination.Files -> listOf("files") + texts(place.session) + place.path
         is Destination.FileView -> listOf("file") + texts(place.session) + place.path + place.line?.toString()
         is Destination.Changes -> listOf("changes") + texts(place.session)
@@ -49,8 +50,15 @@ internal object PlaceCodec {
             "decision" -> first?.let(Destination::Decision)
             "agent-terminal" -> first?.toLongOrNull()?.let(Destination::AgentTerminal)
             "computer" -> first?.toLongOrNull()?.let(Destination::ComputerDetails)
+            "folder-terminal" -> ofFolder(texts, Destination::FolderTerminal)
             else -> sessionOf(texts)?.let { ofSession(texts, it) }
         }
+    }
+
+    private fun ofFolder(texts: List<String?>, place: (Long, String) -> Destination): Destination? {
+        val computerId = texts.getOrNull(1)?.toLongOrNull()
+        val folder = texts.getOrNull(FOLDER)
+        return if (computerId != null && folder != null) place(computerId, folder) else null
     }
 
     private fun ofSession(texts: List<String?>, session: SessionRef): Destination? {
@@ -74,6 +82,7 @@ internal object PlaceCodec {
         return if (computerId != null && sessionId != null) SessionRef(computerId, sessionId) else null
     }
 
+    private const val FOLDER = 2
     private const val PATH = 3
     private const val LINE = 4
 }

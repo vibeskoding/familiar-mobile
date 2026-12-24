@@ -92,7 +92,7 @@ class PlaceStackTest {
             files, Destination.Files(session, "/پ 🚀"), Destination.FileView(session, ""),
             Destination.FileView(session, "/a", 7), Destination.Changes(session), Destination.Decision("d"),
             Destination.ApprovalHistory, Destination.Computers, Destination.AddComputer, Destination.ComputerDetails(9),
-            Destination.Settings, Destination.About,
+            Destination.FolderTerminal(9, "/پ 🚀/a b"), Destination.Settings, Destination.About,
         )
         assertEquals(all, all.map { PlaceCodec.decode(PlaceCodec.encode(it)) })
     }
@@ -116,6 +116,8 @@ class PlaceStackTest {
             listOf("chat", "1", ""),
             listOf("file", "1", "s"),
             listOf("computer", "x"),
+            listOf("folder-terminal", "1"),
+            listOf("folder-terminal", "x", "/a"),
             listOf("decision"),
         )
         assertEquals(emptyList(), broken.mapNotNull(PlaceCodec::decode))
