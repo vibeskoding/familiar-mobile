@@ -198,6 +198,16 @@ class OutboxTest {
     }
 
     @Test
+    fun aWaitingMessageCannotBeEditedIntoABareCommand() {
+        val rig = OutboxRig(TurnState.Working)
+        rig.send("a", "old")
+        rig.on(OutboxEvent.Edit("a", "/model"))
+        assertEquals("old", rig.state.items.single().text)
+        rig.on(OutboxEvent.Edit("a", "/model opus"))
+        assertEquals("/model opus", rig.state.items.single().text)
+    }
+
+    @Test
     fun anImpossibleTryLeavesNoTraceOfTyping() {
         val rig = OutboxRig()
         rig.send("a")

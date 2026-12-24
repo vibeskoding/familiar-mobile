@@ -65,7 +65,8 @@ public object Outbox {
             // The new text was never typed, so no record of the old one may take this message off the list.
             val edited = it.copy(text = event.text, typedAtMillis = null)
             val fixed = it.inFlight || it.kind == PromptKind.Compaction || event.text.isBlank()
-            if (fixed || it.text == event.text || edited.bar != null) it else edited
+            val refused = edited.bar != null || bareCommandOf(edited.typedText) != null
+            if (fixed || it.text == event.text || refused) it else edited
         }
 
         is OutboxEvent.Remove -> remove(state, event.id)

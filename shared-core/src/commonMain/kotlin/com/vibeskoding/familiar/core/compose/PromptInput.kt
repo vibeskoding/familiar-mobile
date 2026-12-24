@@ -45,6 +45,20 @@ public fun barOf(text: String): PromptBar? = when {
     else -> null
 }
 
+/** [text] without the characters nobody can see and without blank edges; blanks inside stay. O(n log r). */
+internal fun seenPart(text: String): String {
+    val seen = StringBuilder(text.length)
+    var index = 0
+    while (index < text.length) {
+        val codePoint = text.codePointAtUnit(index)
+        val units = unitsOf(codePoint)
+        val isBlank = units == 1 && text[index].isWhitespace()
+        if (isBlank || !isInvisible(codePoint)) seen.append(text, index, index + units)
+        index += units
+    }
+    return seen.toString().trim()
+}
+
 /** Where the first character a person can see begins, or the length of [text]. By code point. O(n log r). */
 private fun firstVisible(text: String): Int {
     var index = 0
