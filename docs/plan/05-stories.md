@@ -627,6 +627,9 @@ Out of scope: fake token animation (rejected).
   `[release]`.
 - US-023.3 Given the state changes to done, failed or needs you, then the line is replaced within 2 s (I, injected
   clock).
+- US-023.4 Given a turn that thinks or writes a call, then the token count is the one of the CLI's own status line, read every 0.5 s while the chat is on
+  screen and written as the CLI writes it, never below the exact sum of the transcript; while reply text streams the CLI shows none and the last figure holds; the
+  count goes with the turn (DEC-195; U: a status line with and without a count, a line of the reply that looks like one (TN); C: the figure moves, holds, goes).
 - CAC: A11Y, TIME.
 
 ### US-024 See compaction, subagents, the agents panel and unknown items
@@ -851,8 +854,9 @@ M1 | M | UX-43, SC-21 | SR-21, SR-19 | US-027, TE-45 (E-11, SFTP listing) | U, C
 As the owner, I want typing `@` to search project files, so that I reference files without typing paths.
 Out of scope: attachments (US-103, M3).
 - US-031.1 Given `@` typed in the composer or "Mention @" in its `+` menu, then a picker (a centred popup modal with a
-  pinned filter, one-line 32 dp rows, 40 dp on touch, file-type icons; DEC-94) lists the session folder's recent files
-  first and fuzzy-matches as I type; "No file matches" shows when nothing matches.
+  pinned filter, one-line 32 dp rows, 40 dp on touch, file-type icons; DEC-94) lists the files and folders of the session's own folder
+  and of the folders added to it, never the folders around them, the files opened on this phone first, and fuzzy-matches as I type (DEC-197; U: a session in a
+  subfolder, a worktree, an added folder, a link that leads out (TN)); "No file matches" shows when nothing matches.
 - US-031.2 Given a selection, then the relative path is inserted as text after `@`; a path with spaces is inserted quoted
   as the CLI expects (`@"my docs/a b.txt"`); a path that contains a double quote has no quoting and is inserted as the plain
   absolute path (familiar-vscode D-13, H-16; U: plain, space, tab, quote, already absolute, no folder; the bubble draws a
@@ -938,6 +942,9 @@ Out of scope: Allow from a notification (US-118, Later); session rules (US-119, 
   for the primary, danger for a destructive primary). The terminal prompt lists the CLI's options as plain numbered text
   and echoes the answer without a check or cross. A card with one action ("Open Terminal") is not a pair. Deny with
   reason and the other extra choices sit in the More menu (C: the pair's measured sizes are equal on every card type).
+- US-035.10 Given an answer, then the focus goes to the message box and never to another card, and on touch the on-screen keyboard stays closed until the box is
+  tapped. Given a held Enter, Space, Escape or digit, or the second tap of a double tap (the same place within 300 ms, nothing typed in between), then it presses nothing on any card, and a held Enter in the
+  message box sends nothing (DEC-194; C: TP on the same card and on the next one; TN: two separate taps, one key press).
 - CAC: A11Y, HOST, LOG, HUMAN.
 
 ### US-036 Answer the agent's question
@@ -998,6 +1005,9 @@ Out of scope: notification behaviour (E-13).
 - US-038.5 Given a reconnect while a card is pending, then after Ready the card shows its current host state: still
   pending, answered elsewhere, or expired.
 - US-038.6 Given the hook is uninstalled while a card is pending, then the card turns "Answer in Terminal".
+- US-038.7 Given a card that is over, then it leaves the chat: its call stays there as a tool row (refused or timed out: failed, with the reason), and its outcome is in
+  the Approvals popup behind a button of the composer (SC-108), newest first, with "Show details" for the whole input. The button counts what the popup has not shown
+  yet and is there only while the popup holds something; the outcome is announced once. Only cards to answer stand above the message box (DEC-194; C, TN).
 - CAC: A11Y, TIME.
 
 ### US-039 See which dialogs need the terminal
@@ -1084,6 +1094,8 @@ Out of scope: accessibility of terminal text (a documented exception, DEC-34).
   row (Paste, Page up, Page down, Larger text, Smaller text) are the first items of that ⋮ menu. The extra-keys row is
   29 dp high with a 48 dp hit area and is hidden while a hardware keyboard is attached (US-041.6). Test: the icon count
   is asserted per width class (C).
+- US-041.10 Given a question the app draws in the terminal, then every row of its title, the first one too, and of its input stands behind a bar, so no text of the
+  question can look like an option (S: titles that begin with "❯ 1.", "2." and long wrapped ones at 30 to 80 columns; only the real options start like one).
 - CAC: HOST.
 
 ### US-042 Type a password into the terminal safely
@@ -1223,10 +1235,16 @@ M1 | M | UX-34, PM-21 | SR-21 | US-027 | I, E
 As the owner, I want to send a message to a saved or stopped session, so that work started in Visual Studio Code or at
 the computer continues from my phone.
 Out of scope: continuing as a copy (rejected).
-- US-051.1 Given a saved session, when I send, then `claude --resume <id> --bg -- <message>` runs in its folder. The chat
+- US-051.1 Given a saved session, when I send, then `claude --resume <id> --bg [--name=<n>] -- <message>` runs in its folder (the name only as US-051.3 allows). The chat
   shows "Resumed on <computer>" as a system note, and the session id is unchanged (I: id before and after).
 - US-051.2 Given its folder no longer exists, then the send is refused with "Folder no longer exists" and "Move to
   folder…" (US-099, M2; until then, the Terminal).
+- US-051.3 Given a session the CLI keeps a job record of (listed as a background job, or its job file on disk), then it is continued with **no flag**: any flag starts
+  an empty copy under a new id. A session without a record gets `--name`. A job of the session that still runs is attached, not resumed (DEC-196; I: the id
+  before and after, the number of sessions unchanged; U: a record listed, on disk only, of another session (TN)).
+- US-051.4 Given the CLI starts a copy all the same, then nothing counts as sent: the message stays as "Not sent" with the reason, and no second try is made for that
+  session. The copy is removed only when this launch made it and it is empty: a new id, created after the launch, marked as copied from this session, no transcript and
+  no worktree; else it is kept and the chat says so (I, TN: a copy with a transcript is never removed).
 - CAC: A11Y, HOST, HUMAN.
 
 ### US-052 Leave a session without ever stopping it
@@ -2411,8 +2429,12 @@ Out of scope: listing models from an API.
   Model and Effort rows, or `/model`), when I pick a model or an effort in the model picker (a centred modal with two
   sections, Model and Effort (Low, Medium, High, Extra high), a check on each current choice; DEC-94), then
   `/model <name>` (and the effort command the CLI documents) is sent as a message, and the chip shows the choice once the
-  transcript confirms it. If no confirmation arrives within 10 s, the chip shows "Not confirmed". The chip shows the
+  transcript confirms it (an effort level at once, as pending: US-033.2). If no confirmation arrives within 10 s, the chip shows "Not confirmed". The chip shows the
   CLI-reported model name as data, never as our branding.
+- US-033.2 Given a chosen effort level, then it stays chosen and reads "<level>, applying…" in the picker, the chip and the command menu until the CLI took it,
+  whatever else changes meanwhile; "<level>, queued" while a card waits or the computer is not connected, and it is sent once that ends. During a turn the
+  CLI's own line on the screen confirms it and a row says "It applies from your next message; the running turn keeps the old level." A level that cannot be set goes
+  back with the reason (DEC-195; U: confirmed by a record, by the screen, by neither; C: applying, queued, an unrelated update in between).
 - CAC: A11Y, HUMAN.
 
 ### US-048 Pin a project and give it a short name
@@ -2689,6 +2711,7 @@ Out of scope: choosing the auto-compaction threshold (the CLI's own).
 - US-145.4 Given a send in a session at or above the threshold, then the phone sends it once and adds no compaction step
   of its own; the CLI compacts at turn start and the divider shows it (I: exactly one send, TN: no phone-side
   compaction; CAC-HUMAN: the send is the user's tap) (DEC-135).
+- US-145.5 Given a running turn, then the ring and the open popover follow its records within 0.5 s of the write, not a slower clock (DEC-195; C, I).
 - CAC: A11Y, STATES, HUMAN.
 
 ### US-147 Stop an agent, open its transcript, manage background tasks
@@ -3277,7 +3300,7 @@ As the owner, I want a stopped turn to say so, and a mode that never asks to say
 Out of scope: a Resume action on the row; changing what a mode does (US-102).
 - US-187.1 Given the interrupt marker of a stopped turn (a Stop in this app, or the transcript record "[Request interrupted by user]"), then one muted system row reads "You stopped this turn." at that place, with no action,
   and it is not repeated; a Stop in this app announces it once, politely (C; the wording is ours **[UNVERIFIED against VS Code]**).
-- US-187.2 Given a session whose mode asks for nothing (Auto, Bypass permissions) and no card of the session waits, then a muted line "No approvals needed in this mode" shows above the composer; it goes when a card arrives or the mode
+- US-187.2 Given a session whose mode asks for nothing (Auto, Bypass permissions), then the Approvals popup (US-038.7) reads "No approvals needed in this mode", and nothing shows above the composer (DEC-194); it goes when the mode
   changes, and modes that ask (Ask before edits, Edit automatically, Plan mode) show none (C, TN). VS Code also lists the accept-edits mode as prompt-less; mobile's own text for it says commands still ask, so it shows no line (DEC-157, open).
 - CAC: A11Y, STATES, TEXT.
 
@@ -3895,7 +3918,7 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
 - US-154.2 Given a source that does not parse, then Source shows with the one-line "Diagram error: <message>" of at most
   140 characters and no preview (U, C).
 - US-154.3 Given a small, plain diagram of a measured kind (at most 50 lines or statements, 3,000 characters, 300 in one line, 80 links, 8 `&`, 50 line breaks in
-  labels, 400 words of a state or entity relationship chart; no directive, front matter, `@`, formula (four `$`) or control character; styles that only paint, with whole dashes), then it draws without a
+  labels, 400 words of any kind, separated by spaces or punctuation; no directive, front matter, `@`, formula (four `$`) or control character; styles that only paint, with whole dashes), then it draws without a
   tap. Given any other source, a kind that is not measured (gantt, packet, block and every unknown one), or a source that took more than 500 ms to draw before
   (PP-26), then the block shows why with "Show preview", and it is neither parsed nor drawn until it is tapped (U: an ordinary diagram of each measured kind, limit
   ± 1, each setting that asks). No diagram is refused for its size: the renderer's own limits (50,000 characters, 500 links) are lifted (DEC-191; U, C: 600 links and
