@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.session.stateOf
 
 private const val STATUS_IDLE = "idle"
+private const val STATE_BLOCKED = "blocked"
 
 /** Whether a turn runs, as far as the transcript says; [Unsaid] when its last line can mean both. */
 public enum class TurnPhase { Unsaid, Running, Ended }
@@ -66,6 +67,7 @@ public fun turnStateOf(row: SessionRow?, progress: ConversationProgress?): TurnS
     if (row == null) return TurnState.Unknown
     val job = jobStateOf(row)
     return when {
+        awaitsNextMessage(row) -> idleOr(row, progress)
         job == SessionState.Waiting -> TurnState.WaitingForPerson
         isIdle(row, job) -> idleOr(row, progress)
         job == SessionState.Working -> TurnState.Working
@@ -77,6 +79,13 @@ public fun turnStateOf(row: SessionRow?, progress: ConversationProgress?): TurnS
 private fun jobStateOf(row: SessionRow): SessionState = stateOf(
     row.copy(kind = SessionRow.KIND_BACKGROUND, inPanel = false, inOtherWindow = false, continued = false),
 )
+
+/**
+ * The list calls a running session that only waits for its next message blocked and idle (seen on CLI 2.1.348).
+ * [stateOf] shows it as waiting, but no dialog is open: for one, the list names what it waits for or says waiting.
+ */
+private fun awaitsNextMessage(row: SessionRow): Boolean =
+    row.hasProcess && row.state == STATE_BLOCKED && row.status == STATUS_IDLE && row.waitingFor.isNullOrEmpty()
 
 /** A job that ended takes a message, which starts it again; a saved conversation without a process does not. */
 private fun isIdle(row: SessionRow, job: SessionState): Boolean = when {
