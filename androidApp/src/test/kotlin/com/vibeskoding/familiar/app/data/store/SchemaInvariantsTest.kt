@@ -45,7 +45,7 @@ class SchemaInvariantsTest {
         assertEquals(
             listOf(
                 "approval_log", "bookmark", "computer", "event_offset", "host_event", "host_key", "notification_log",
-                "session_cache", "transcript_offset",
+                "phone_state", "session_cache", "transcript_offset",
             ),
             tables(),
         )
@@ -76,8 +76,9 @@ class SchemaInvariantsTest {
     }
 
     @Test
-    fun everyTableOtherThanComputerReferencesAComputer() {
-        val withoutKey = tables().filter { it != "computer" }.filter {
+    fun everyTableOfAComputerReferencesIt() {
+        val aboutThePhone = setOf("computer", "phone_state")
+        val withoutKey = tables().filter { it !in aboutThePhone }.filter {
             TestStore.rows(driver, "PRAGMA foreign_key_list($it)", 8).isEmpty()
         }
         assertEquals(emptyList(), withoutKey)

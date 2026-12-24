@@ -1,0 +1,7 @@
+-- Version 2: the phone state of the features and the preferences.
+CREATE TABLE phone_state (
+    namespace TEXT NOT NULL CHECK (length(namespace) BETWEEN 1 AND 64),
+    key TEXT NOT NULL CHECK (length(key) >= 1),
+    value TEXT NOT NULL,
+    PRIMARY KEY (namespace, key)
+);

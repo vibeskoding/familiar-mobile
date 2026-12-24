@@ -111,6 +111,6 @@ class StoreDowngradeTest {
     }
 
     private companion object {
-        const val TABLE_COUNT = 9L
+        const val TABLE_COUNT = 10L
     }
 }
