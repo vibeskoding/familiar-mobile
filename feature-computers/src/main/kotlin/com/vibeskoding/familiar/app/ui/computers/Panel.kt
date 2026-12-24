@@ -1,4 +1,4 @@
-package com.vibeskoding.familiar.app.ui.home
+package com.vibeskoding.familiar.app.ui.computers
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +28,7 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
  * below it, so the main action stays in reach at every window size.
  */
 @Composable
-fun Panel(
+internal fun Panel(
     title: String,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},

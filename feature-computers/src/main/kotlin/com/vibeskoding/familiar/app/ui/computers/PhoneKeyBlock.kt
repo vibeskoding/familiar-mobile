@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,7 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
-import com.vibeskoding.familiar.app.ui.home.HomeActions
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.R
 import com.vibeskoding.familiar.ui.system.component.CodeBlock
@@ -26,7 +24,7 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 /** A text for the computer with Copy, and Share where the user has to carry it there. */
 @Composable
-fun CopyableBlock(
+internal fun CopyableBlock(
     text: String,
     copy: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -53,8 +51,7 @@ fun CopyableBlock(
 
 /** This phone's key, once it exists, as [text] picks it: the bare line or the command that installs it. */
 @Composable
-fun PhoneKeyBlock(key: PhoneKeyState, actions: HomeActions, text: (PhoneKeyState.Ready) -> String) {
-    LaunchedEffect(Unit) { actions.loadPhoneKey() }
+internal fun PhoneKeyBlock(key: PhoneKeyState, actions: TextActions, text: (PhoneKeyState.Ready) -> String) {
     when (key) {
         PhoneKeyState.Creating -> FamiliarText(stringResource(R.string.phone_key_creating))
 

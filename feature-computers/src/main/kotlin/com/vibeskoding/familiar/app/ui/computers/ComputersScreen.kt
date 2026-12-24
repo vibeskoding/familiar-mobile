@@ -19,10 +19,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.presentation.computers.ComputersState
-import com.vibeskoding.familiar.app.presentation.home.HomeUi
-import com.vibeskoding.familiar.app.ui.home.HomeActions
-import com.vibeskoding.familiar.app.ui.home.Panel
+import com.vibeskoding.familiar.app.presentation.computers.ComputersUi
 import com.vibeskoding.familiar.core.computer.Computer
+import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
@@ -41,37 +40,29 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 private const val NONE = 0L
 
-/** Every computer of this phone, and this phone's key (US-009, US-003). */
+/** Every computer of this phone with the state of its connection, and this phone's key (US-007, US-009, US-003). */
 @Composable
-fun ComputersScreen(
-    ui: HomeUi,
-    actions: HomeActions,
-    onAdd: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun ComputersScreen(ui: ComputersUi, actions: ComputersActions, modifier: Modifier = Modifier) {
     var removing by rememberSaveable { mutableLongStateOf(NONE) }
     Panel(
         title = stringResource(R.string.computers),
         modifier = modifier,
         actions = {
-            FamiliarButton(stringResource(R.string.back), onClose)
+            FamiliarButton(stringResource(R.string.back), actions.back)
             FamiliarButton(
                 label = stringResource(R.string.add_computer),
-                onClick = onAdd,
+                onClick = actions.add,
                 weight = ButtonWeight.Primary,
                 icon = FamiliarIcon.Add,
             )
         },
     ) {
+        if (ui.computers is ComputersState.Unavailable) FamiliarText(stringResource(R.string.store_unavailable))
         (ui.computers as? ComputersState.Loaded)?.computers.orEmpty().forEach { computer ->
             ComputerRow(
                 computer = computer,
-                onScreen = computer.id == ui.sessions?.computer?.id,
-                onOpen = {
-                    actions.select(computer)
-                    onClose()
-                },
+                state = ui.states[computer.id] ?: ConnectionState.Idle,
+                onOpen = { actions.open(computer) },
                 onRemove = { removing = computer.id },
             )
             if (removing == computer.id) {
@@ -83,12 +74,12 @@ fun ComputersScreen(
             text = stringResource(R.string.phone_key_explained),
             colour = FamiliarTheme.palette.surface.foregroundMuted,
         )
-        PhoneKeyBlock(ui.phoneKey, actions) { it.line }
+        PhoneKeyBlock(ui.phoneKey, actions.text) { it.line }
     }
 }
 
 @Composable
-private fun ComputerRow(computer: Computer, onScreen: Boolean, onOpen: () -> Unit, onRemove: () -> Unit) {
+private fun ComputerRow(computer: Computer, state: ConnectionState, onOpen: () -> Unit, onRemove: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             modifier = Modifier
@@ -107,7 +98,7 @@ private fun ComputerRow(computer: Computer, onScreen: Boolean, onOpen: () -> Uni
                     colour = FamiliarTheme.palette.surface.foregroundMuted,
                 )
             }
-            if (onScreen) FamiliarText(stringResource(R.string.computer_on_screen), role = TextRole.Meta)
+            FamiliarText(wordOf(state), role = TextRole.Meta)
         }
         IconAction(UiAction.Delete, stringResource(R.string.remove), onRemove)
     }
