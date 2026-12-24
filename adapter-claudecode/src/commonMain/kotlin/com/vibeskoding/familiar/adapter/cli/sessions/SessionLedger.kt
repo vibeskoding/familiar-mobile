@@ -1,7 +1,11 @@
 package com.vibeskoding.familiar.adapter.cli.sessions
 
+import com.vibeskoding.familiar.adapter.cli.agents.FACTS_MARK
+import com.vibeskoding.familiar.adapter.cli.agents.ROUND_MARK
+import com.vibeskoding.familiar.adapter.cli.backgroundRefusalIn
 import com.vibeskoding.familiar.adapter.cli.listedRows
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.session.SessionListError
 import com.vibeskoding.familiar.host.session.SessionReading
@@ -15,13 +19,16 @@ internal class SessionLedger(known: List<SessionRow>) {
     private val saved: MutableMap<String, SavedFacts> =
         known.mapNotNull(SavedFacts::of).associateByTo(mutableMapOf()) { it.sessionId }
     private var panels: Set<Long> = emptySet()
+    private var attached: Set<String> = emptySet()
     private var listed: Outcome<List<SessionRow>, SessionListError> = Outcome.Success(emptyList())
+    private var backgroundOff: BackgroundOff? = null
+    private val agents = AgentRoster()
 
     /** Takes one [line]; the result is a new reading, or `null` when the line completes none. O(line), or O(rows). */
     fun take(line: String): Outcome<SessionReading, SessionListError>? {
         val fields = line.split('\t')
         val mark = fields.first()
-        store(mark, fields.drop(1))
+        if (mark == FACTS_MARK || mark == ROUND_MARK) agents.take(line) else store(mark, fields.drop(1))
         return when (mark) {
             FeedMark.AGENTS -> reading(isComplete = false)
             FeedMark.ROUND -> reading(isComplete = true)
@@ -32,6 +39,7 @@ internal class SessionLedger(known: List<SessionRow>) {
     private fun store(mark: String, rest: List<String>) {
         when (mark) {
             FeedMark.PANELS -> panels = wordsOf(rest).mapNotNull(String::toLongOrNull).toSet()
+            FeedMark.ATTACHED -> attached = wordsOf(rest)
             FeedMark.NAMES -> saved.keys.retainAll(wordsOf(rest))
             FeedMark.SAVED -> SavedFacts.parse(rest)?.let { saved[it.sessionId] = it.completedBy(saved[it.sessionId]) }
             FeedMark.AGENTS -> listedFrom(rest)
@@ -43,15 +51,24 @@ internal class SessionLedger(known: List<SessionRow>) {
     private fun listedFrom(rest: List<String>) {
         val code = rest.firstOrNull()?.toIntOrNull()
         val text = rest.getOrNull(1)
-        listed = if (code == null || text == null) {
-            Outcome.Failure(SessionListError.UnexpectedOutput)
-        } else {
-            listedRows(ScriptOutput(code, text, stderr = ""))
+        backgroundOff = if (code == null || code == 0) null else backgroundRefusalIn(text.orEmpty())
+        listed = when {
+            // Nothing can run in the background there, which is no failure: the saved conversations are the list.
+            backgroundOff != null -> Outcome.Success(emptyList())
+
+            code == null || text == null -> Outcome.Failure(SessionListError.UnexpectedOutput)
+
+            else -> listedRows(ScriptOutput(code, text, stderr = ""))
         }
     }
 
     private fun reading(isComplete: Boolean): Outcome<SessionReading, SessionListError> = when (val now = listed) {
         is Outcome.Failure -> now
-        is Outcome.Success -> Outcome.Success(SessionReading(mergedRows(now.value, saved, panels), isComplete))
+
+        is Outcome.Success -> {
+            val jobs = now.value.map { it.copy(attachedElsewhere = it.id in attached) }
+            val rows = agents.counted(mergedRows(jobs, saved, panels))
+            Outcome.Success(SessionReading(rows, isComplete, backgroundOff))
+        }
     }
 }

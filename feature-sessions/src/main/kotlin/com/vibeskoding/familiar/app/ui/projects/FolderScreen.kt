@@ -63,7 +63,7 @@ internal fun FolderScreen(ui: FolderUi, computer: String, actions: FolderActions
     }
     val gap = SpacingTokens.padding.toComposeDp()
     Column(modifier.fillMaxSize()) {
-        AppBar(stringResource(R.string.folders_title), subtitle = cleanName(computer), onBack = actions.onBack)
+        AppBar(stringResource(R.string.sessions_folders_title), subtitle = cleanName(computer), onBack = actions.onBack)
         Steps(ui, open)
         PathField(text, ui, actions)
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
@@ -71,14 +71,14 @@ internal fun FolderScreen(ui: FolderUi, computer: String, actions: FolderActions
             folders(ui, open)
             item(key = "hidden") {
                 SwitchRow(
-                    texts = RowTexts(stringResource(R.string.folders_show_hidden)),
+                    texts = RowTexts(stringResource(R.string.sessions_folders_show_hidden)),
                     checked = ui.showsHidden,
                     onChange = { actions.onToggleHidden() },
                 )
             }
         }
         FamiliarButton(
-            label = stringResource(R.string.folders_use),
+            label = stringResource(R.string.sessions_folders_use),
             onClick = { ui.folder?.let(actions.onUse) },
             modifier = Modifier.fillMaxWidth().padding(gap),
             weight = ButtonWeight.Primary,
@@ -106,8 +106,8 @@ private fun Steps(ui: FolderUi, onOpen: (String) -> Unit) {
 private fun PathField(text: TextFieldState, ui: FolderUi, actions: FolderActions) = LabelledField(
     state = text,
     texts = FieldTexts(
-        label = stringResource(R.string.folders_filter),
-        hint = stringResource(R.string.folders_filter_hint),
+        label = stringResource(R.string.sessions_folders_filter),
+        hint = stringResource(R.string.sessions_folders_filter_hint),
         problem = ui.problem?.let { problemText(it) },
     ),
     modifier = Modifier.padding(horizontal = SpacingTokens.padding.toComposeDp()),
@@ -117,7 +117,7 @@ private fun PathField(text: TextFieldState, ui: FolderUi, actions: FolderActions
 
 private fun LazyListScope.projects(ui: FolderUi, onOpen: (String) -> Unit) {
     if (ui.projects.isEmpty()) return
-    item(key = "projects") { SectionHeader(stringResource(R.string.folders_projects)) }
+    item(key = "projects") { SectionHeader(stringResource(R.string.sessions_folders_projects)) }
     items(ui.projects, key = { "project ${it.ref.folder}" }) { project ->
         ActionRow(
             texts = RowTexts(nameOf(project.ref.folder), placeOf(project, computer = null), FamiliarIcon.Folder),
@@ -130,14 +130,16 @@ private fun LazyListScope.folders(ui: FolderUi, onOpen: (String) -> Unit) {
     val rows = ui.rows
     item(key = "folders") { SectionHeader(ui.folder?.let { nameOf(it) }.orEmpty()) }
     when {
-        rows == null -> if (ui.problem == null) item(key = "loading") { Note(stringResource(R.string.folders_loading)) }
+        rows == null -> if (ui.problem == null) {
+            item(key = "loading") { Note(stringResource(R.string.sessions_folders_loading)) }
+        }
 
         rows.none { it.kind != FolderRowKind.File } && ui.problem == null -> item(key = "none") {
             Note(
                 if (ui.query.isEmpty()) {
-                    stringResource(R.string.folders_empty)
+                    stringResource(R.string.sessions_folders_empty)
                 } else {
-                    stringResource(R.string.folders_no_match, ui.query)
+                    stringResource(R.string.sessions_folders_no_match, ui.query)
                 },
             )
         }
@@ -158,8 +160,12 @@ private fun Entry(row: FolderRow, onOpen: (String) -> Unit) {
     val name = cleanName(row.name)
     val texts = when (row.kind) {
         FolderRowKind.Folder -> RowTexts(name, icon = FamiliarIcon.Folder)
-        FolderRowKind.LinkedFolder -> RowTexts(name, stringResource(R.string.folders_link), FamiliarIcon.OpenInNew)
-        FolderRowKind.Locked -> RowTexts(name, stringResource(R.string.folders_not_allowed), FamiliarIcon.Lock)
+
+        FolderRowKind.LinkedFolder ->
+            RowTexts(name, stringResource(R.string.sessions_folders_link), FamiliarIcon.OpenInNew)
+
+        FolderRowKind.Locked -> RowTexts(name, stringResource(R.string.sessions_folders_not_allowed), FamiliarIcon.Lock)
+
         FolderRowKind.File -> RowTexts(name)
     }
     if (row.canOpen) {

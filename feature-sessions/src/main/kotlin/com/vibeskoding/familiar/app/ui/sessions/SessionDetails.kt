@@ -15,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.sessions.R
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.session.OverviewCard
+import com.vibeskoding.familiar.core.organise.OverviewCard
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.ui.system.component.ContentSheet
@@ -31,6 +31,10 @@ import java.time.format.DateTimeFormatter
 
 private val LOCAL_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm xxx")
 
+/** A moment as the person's own clock shows it, with its offset. */
+internal fun localTimeOf(millis: Long): String =
+    LOCAL_TIME.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+
 private data class Fact(val icon: FamiliarIcon, val name: String, val value: String)
 
 /** The facts of a session, read only (US-019.3); a fact that is not known is left out. */
@@ -38,7 +42,7 @@ private data class Fact(val icon: FamiliarIcon, val name: String, val value: Str
 internal fun SessionDetails(card: OverviewCard, nowMillis: Long, onDismiss: () -> Unit) {
     ContentSheet(titleOf(card.entry.row), onDismiss) {
         Column(
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(SpacingTokens.s4.toComposeDp()),
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(SpacingTokens.padding.toComposeDp()),
             verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
         ) {
             factsOf(card, nowMillis).forEach { FactRow(it) }
@@ -69,8 +73,7 @@ private fun factsOf(card: OverviewCard, nowMillis: Long): List<Fact> {
 /** The local time with its offset, and how long ago that was. */
 @Composable
 private fun activeText(row: SessionRow, nowMillis: Long): String? = row.lastActiveAt?.let {
-    val local = LOCAL_TIME.format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
-    "$local (${ageText(it, nowMillis)})"
+    "${localTimeOf(it)} (${ageText(it, nowMillis)})"
 }
 
 @Composable

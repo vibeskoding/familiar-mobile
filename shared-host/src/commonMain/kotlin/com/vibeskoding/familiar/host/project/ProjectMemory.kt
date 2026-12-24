@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.project.RememberedProjects
 import com.vibeskoding.familiar.core.project.tidyPath
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.time.WallClock
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +16,8 @@ private const val CURRENT = "current"
 private const val PICKED = "picked"
 private const val REMOVED = "removed"
 private const val LAST = "last"
+private const val PINNED = "pinned"
+private const val ALIAS = "alias"
 private const val SEPARATOR = ':'
 
 /**
@@ -44,26 +47,51 @@ public class ProjectMemory(private val phoneState: PhoneState, private val clock
         phoneState.write(NAMESPACE, changes)
     }
 
+    /** Keeps [project] at the top of every list of projects. */
+    public suspend fun pin(project: ProjectRef) {
+        phoneState.write(NAMESPACE, mapOf(keyOf(PINNED, project) to PINNED, keyOf(REMOVED, project) to null))
+    }
+
+    public suspend fun unpin(project: ProjectRef) {
+        phoneState.write(NAMESPACE, mapOf(keyOf(PINNED, project) to null))
+    }
+
+    /** Calls [project] by a short [name] of any length; one without a visible character gives it back its own name. */
+    public suspend fun rename(project: ProjectRef, name: String) {
+        phoneState.write(NAMESPACE, mapOf(keyOf(ALIAS, project) to cleanName(name).ifEmpty { null }))
+    }
+
     private fun keyOf(kind: String, project: ProjectRef) =
         "$kind$SEPARATOR${project.computerId}$SEPARATOR${project.folder}"
 }
 
+private data class Kept(val kind: String, val project: ProjectRef, val value: String)
+
 /** O(entries). A key that this version does not know is skipped. */
 private fun rememberedIn(entries: Map<String, String>): RememberedProjects {
-    val current = mutableMapOf<Long, String>()
-    val picked = mutableMapOf<ProjectRef, Long>()
-    val removed = mutableMapOf<ProjectRef, Long>()
-    entries.forEach { (key, value) ->
-        val parts = key.split(SEPARATOR, limit = 3)
-        val computer = parts.getOrNull(1)?.toLongOrNull()
-        val project = parts.getOrNull(2)?.let { folder -> computer?.let { ProjectRef(it, folder) } }
-        val time = value.toLongOrNull()
-        when (parts.first()) {
-            CURRENT -> computer?.let { current[it] = value }
-            PICKED -> if (project != null && time != null) picked[project] = time
-            REMOVED -> if (project != null && time != null) removed[project] = time
-        }
-    }
+    val current = entries.mapNotNull { (key, folder) -> computerIn(key)?.let { it to folder } }.toMap()
+    val kept = entries.mapNotNull { (key, value) -> keptIn(key, value) }.groupBy { it.kind }
     val last = entries[LAST]?.toLongOrNull()?.let { id -> current[id]?.let { ProjectRef(id, it) } }
-    return RememberedProjects(current, picked, removed, last)
+    return RememberedProjects(
+        current = current,
+        picked = timesIn(kept[PICKED]),
+        removed = timesIn(kept[REMOVED]),
+        last = last,
+        pinned = kept[PINNED].orEmpty().mapTo(mutableSetOf()) { it.project },
+        aliases = kept[ALIAS].orEmpty().associate { it.project to it.value },
+    )
 }
+
+/** The computer of a key that names its current project. */
+private fun computerIn(key: String): Long? =
+    key.takeIf { it.startsWith("$CURRENT$SEPARATOR") }?.substringAfter(SEPARATOR)?.toLongOrNull()
+
+private fun keptIn(key: String, value: String): Kept? {
+    val parts = key.split(SEPARATOR, limit = 3)
+    val computer = parts.getOrNull(1)?.toLongOrNull()
+    val folder = parts.getOrNull(2)
+    return if (computer != null && folder != null) Kept(parts.first(), ProjectRef(computer, folder), value) else null
+}
+
+private fun timesIn(kept: List<Kept>?): Map<ProjectRef, Long> =
+    kept.orEmpty().mapNotNull { entry -> entry.value.toLongOrNull()?.let { entry.project to it } }.toMap()

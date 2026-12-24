@@ -28,6 +28,7 @@ import com.vibeskoding.familiar.app.presentation.projects.StartStage
 import com.vibeskoding.familiar.app.ui.projects.FolderActions
 import com.vibeskoding.familiar.app.ui.projects.FolderScreen
 import com.vibeskoding.familiar.app.ui.projects.NewSessionActions
+import com.vibeskoding.familiar.app.ui.projects.NewSessionFields
 import com.vibeskoding.familiar.app.ui.projects.NewSessionScreen
 import com.vibeskoding.familiar.app.ui.projects.ProjectPicker
 import com.vibeskoding.familiar.app.ui.projects.nameOf
@@ -52,6 +53,7 @@ internal fun NewSessionPlace(parts: ProjectParts, navigator: Navigator, modifier
     val model = viewModel(key = "new-session") { parts.newSession() }
     val ui by model.state.collectAsStateWithLifecycle()
     val prompt = rememberTextFieldState()
+    val name = rememberTextFieldState()
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var browsing by rememberSaveable { mutableStateOf(NOT_BROWSING) }
     val choice = rememberProjectChoice(parts, model)
@@ -60,11 +62,11 @@ internal fun NewSessionPlace(parts: ProjectParts, navigator: Navigator, modifier
     if (browsing == NOT_BROWSING) {
         val actions = NewSessionActions(
             onProject = { isChoosing = true },
-            onStart = { model.start(prompt.text.toString()) },
+            onStart = { model.start(prompt.text.toString(), name.text.toString()) },
             onCancel = model::cancel,
             onBack = navigator::back,
         )
-        NewSessionScreen(ui, prompt, CliAdapterCopy.commandName, actions, modifier)
+        NewSessionScreen(ui, NewSessionFields(prompt, name), CliAdapterCopy.commandName, actions, modifier)
     } else {
         val computer = browsing
         FolderPlace(
@@ -98,9 +100,9 @@ internal fun NewSessionPlace(parts: ProjectParts, navigator: Navigator, modifier
 @Composable
 private fun GoneFolder(project: ProjectRef, onRemove: (ProjectRef) -> Unit, onClose: () -> Unit) = ConfirmDialog(
     texts = ConfirmTexts(
-        title = stringResource(R.string.projects_folder_gone),
-        body = stringResource(R.string.projects_folder_gone_body, cleanName(project.folder)),
-        confirm = stringResource(R.string.projects_remove),
+        title = stringResource(R.string.sessions_projects_folder_gone),
+        body = stringResource(R.string.sessions_projects_folder_gone_body, cleanName(project.folder)),
+        confirm = stringResource(R.string.sessions_projects_remove),
     ),
     onConfirm = {
         onRemove(project)
@@ -126,7 +128,7 @@ private fun rememberProjectChoice(parts: ProjectParts, model: NewSessionModel): 
                 scope.launch {
                     if (parts.exists(project)) {
                         model.choose(project)
-                        messages.show(resources.getString(R.string.projects_current, nameOf(project.folder)))
+                        messages.show(resources.getString(R.string.sessions_projects_current, nameOf(project.folder)))
                     } else {
                         gone.value = project
                     }
@@ -137,8 +139,9 @@ private fun rememberProjectChoice(parts: ProjectParts, model: NewSessionModel): 
     }
 }
 
+/** The folder picker of the computer in [start], opened at its folder. */
 @Composable
-private fun FolderPlace(
+internal fun FolderPlace(
     parts: ProjectParts,
     start: ProjectRef,
     label: String,
@@ -173,14 +176,20 @@ private fun KeepPrompt(prompt: TextFieldState, model: NewSessionModel) {
     }
 }
 
-/** Opens the chat of a session as soon as it runs. */
+/**
+ * Opens the chat of a session as soon as it runs. When the session asks something at once, a message says so. No
+ * terminal opens by itself: a key that was meant for the prompt could answer a question about trust unread.
+ */
 @Composable
 private fun OpenStarted(start: StartStage, model: NewSessionModel, navigator: Navigator) {
     val currentNavigator by rememberUpdatedState(navigator)
+    val messages = LocalMessages.current
+    val resources by rememberUpdatedState(LocalResources.current)
     LaunchedEffect(start, model) {
         if (start is StartStage.Started) {
             model.finish()
             currentNavigator.open(Destination.Chat(start.session))
+            if (start.asksFirst) messages.show(resources.getString(R.string.sessions_new_session_asks_first))
         }
     }
 }

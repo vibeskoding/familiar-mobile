@@ -8,6 +8,9 @@ internal object FeedMark {
     /** `P TAB process ids`: the listed processes an editor window started. */
     const val PANELS: String = "P"
 
+    /** `C TAB job ids`: the jobs a client of another connection or terminal is attached to, when the set changed. */
+    const val ATTACHED: String = "C"
+
     /** `N TAB conversation ids`: every saved conversation, when the set changed. */
     const val NAMES: String = "N"
 

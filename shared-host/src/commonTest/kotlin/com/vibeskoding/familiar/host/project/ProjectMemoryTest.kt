@@ -45,6 +45,18 @@ class ProjectMemoryTest {
     }
 
     @Test
+    fun aPinnedProjectAndItsShortNameAreKept() = runTest {
+        memory.remove(odd)
+        memory.pin(odd)
+        val long = "é".repeat(200)
+        memory.rename(odd, " $long\u202E ")
+        assertEquals(RememberedProjects(pinned = setOf(odd), aliases = mapOf(odd to long)), memory.remembered().first())
+        memory.unpin(odd)
+        memory.rename(odd, " \u200B")
+        assertEquals(RememberedProjects(), memory.remembered().first())
+    }
+
+    @Test
     fun entriesNobodyKnowsAreSkipped() = runTest {
         val unknown = mapOf("later:1:/x" to "1", "picked:x:/w" to "1", "picked:1:/w" to "soon", "last" to "7")
         phone.write("projects", unknown)

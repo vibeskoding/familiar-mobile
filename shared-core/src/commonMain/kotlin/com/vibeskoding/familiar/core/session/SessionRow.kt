@@ -30,10 +30,14 @@ public data class SessionRow(
      * `null`, 0, a negative number and a larger one do not.
      */
     val pid: Long? = null,
+    /** How many agents of the session run now; 0 for a session without a process. */
+    val runningAgents: Int = 0,
     /** The session is open in a chat panel of this window. */
     val inPanel: Boolean = false,
     /** The session is open in a chat panel of another window. */
     val inOtherWindow: Boolean = false,
+    /** A client of another connection or a terminal at the computer is attached to the background session (US-050). */
+    val attachedElsewhere: Boolean = false,
     /** How a saved conversation ended (`done`, `failed`, `waiting`, `interrupted`). */
     val endState: String? = null,
     /** Id of the conversation this one was rewound or forked into; non-empty marks the original as rewound. */

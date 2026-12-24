@@ -3,11 +3,13 @@ package com.vibeskoding.familiar.adapter.cli.sessions
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.errorOrNull
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.session.SessionListError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -47,6 +49,28 @@ class SessionLedgerTest {
         val rows = ledger.rowsAfter(fact("a", given = "Given", prompt = "P"), fact("b", prompt = "P"), fact("c"))
         val titles = rows.associate { it.sessionId.orEmpty() to it.title }
         assertEquals(mapOf("a" to "Given", "b" to "P", "c" to null), titles)
+    }
+
+    @Test
+    fun aComputerWithoutBackgroundSessionsStillListsTheSavedOnes() {
+        val setting = "'claude agents --json' is disabled by the 'disableAgentView' setting."
+        val expected = mapOf(
+            setting to BackgroundOff.Setting,
+            "'claude agents --json' is disabled by CLAUDE_CODE_DISABLE_AGENT_VIEW." to BackgroundOff.Environment,
+            "error: unknown option '--json'" to BackgroundOff.TooOld,
+            "'--bg' is not enabled. If this is unexpected, retry in a moment." to BackgroundOff.NotEnabled,
+        )
+        expected.forEach { (words, reason) ->
+            ledger.take("A\t1\t$words")
+            ledger.take(fact("s-1", given = "T"))
+            val reading = assertNotNull(ledger.take("E")?.getOrNull(), words)
+            assertEquals(reason to listOf("s-1"), reading.backgroundOff to reading.rows.map { it.sessionId })
+        }
+        assertNull(ledger.take("A\t0\t[]")?.getOrNull()?.backgroundOff)
+        listOf("error: unknown option '--model'", "disableAgentView", "'x' is not enabled").forEach { words ->
+            val failure = assertIs<Outcome.Failure<SessionListError>>(ledger.take("A\t1\t$words"), words)
+            assertEquals(SessionListError.CommandFailed(1, words), failure.error)
+        }
     }
 
     @Test

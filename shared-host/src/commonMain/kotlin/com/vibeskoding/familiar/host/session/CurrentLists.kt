@@ -33,7 +33,13 @@ internal class CurrentLists(private val cache: SessionListCache, private val clo
         } else {
             laidOver(shown, reading.rows)
         }
-        val list = ComputerSessions(computerId, rows, clock.nowMillis(), reading.isComplete)
+        val list = ComputerSessions(
+            computerId = computerId,
+            rows = rows,
+            readAtMillis = clock.nowMillis(),
+            isComplete = reading.isComplete,
+            backgroundOff = reading.backgroundOff,
+        )
         change(computerId) { list }
         if (reading.isComplete) cache.save(list)
     }
@@ -68,4 +74,5 @@ private fun SessionRow.asSaved(): SessionRow = copy(
     pid = null,
     inPanel = false,
     inOtherWindow = false,
+    attachedElsewhere = false,
 )

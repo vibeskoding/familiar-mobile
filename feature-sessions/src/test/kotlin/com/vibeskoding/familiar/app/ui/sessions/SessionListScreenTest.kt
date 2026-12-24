@@ -15,11 +15,11 @@ import com.vibeskoding.familiar.app.presentation.sessions.ListProblem
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.core.model.SessionId
+import com.vibeskoding.familiar.core.organise.overviewOf
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
-import com.vibeskoding.familiar.core.session.overviewOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,6 +101,13 @@ class SessionListScreenTest {
         compose.onNodeWithText("Copy session id").assertIsDisplayed()
         compose.onNodeWithText("Copy folder").performClick()
         assertEquals(listOf("${CopiedText.Sensitive("/w/app")}"), did)
+    }
+
+    @Test
+    fun aRowSaysHowManyAgentsRunAndNothingWithoutOne() {
+        show(ui(entry(waiting.copy(runningAgents = 2)), entry(saved)))
+        compose.onNodeWithText("2 agents", substring = true).assertExists()
+        compose.onNodeWithText("0 agent", substring = true).assertDoesNotExist()
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.host.session
 
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.core.session.SessionRow
 
 /**
@@ -12,6 +13,8 @@ public data class ComputerSessions(
     val readAtMillis: Long? = null,
     val isComplete: Boolean = false,
     val problem: SessionListError? = null,
+    /** Why the computer has no background sessions; null when it has them or nothing was read yet. */
+    val backgroundOff: BackgroundOff? = null,
 )
 
 /**

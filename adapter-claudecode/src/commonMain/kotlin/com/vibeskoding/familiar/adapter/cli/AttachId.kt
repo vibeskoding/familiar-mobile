@@ -14,3 +14,8 @@ private val ATTACH_ID = Regex("claude attach ([0-9a-f]{6,64})(?![A-Za-z0-9_])")
  * most 64 digits); space O(1).
  */
 public fun attachIdFrom(text: String?): String? = text?.let { ATTACH_ID.find(it)?.groupValues?.get(1) }
+
+private val JOB_ID = Regex("[0-9a-f]{6,64}")
+
+/** True for the short id of a background job; anything else never becomes a part of a script or a path. */
+internal fun isJobId(id: String?): Boolean = id != null && JOB_ID.matches(id)

@@ -35,6 +35,8 @@ import com.vibeskoding.familiar.ui.system.component.ButtonWeight
 import com.vibeskoding.familiar.ui.system.component.Chip
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.ui.system.component.FieldTexts
+import com.vibeskoding.familiar.ui.system.component.LabelledField
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
@@ -46,19 +48,27 @@ import com.vibeskoding.familiar.ui.system.R as SystemR
 @Composable
 internal fun NewSessionScreen(
     ui: NewSessionUi,
-    prompt: TextFieldState,
+    fields: NewSessionFields,
     commandName: String,
     actions: NewSessionActions,
     modifier: Modifier = Modifier,
 ) {
     val padding = SpacingTokens.padding.toComposeDp()
+    val prompt = fields.prompt
     Column(modifier.fillMaxSize()) {
-        AppBar(stringResource(R.string.new_session_title), onBack = actions.onBack)
+        AppBar(stringResource(R.string.sessions_new_session_title), onBack = actions.onBack)
         Column(
             modifier = Modifier.weight(1f).padding(horizontal = padding),
             verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
         ) {
             Chip(projectLabel(ui), actions.onProject, icon = FamiliarIcon.Folder)
+            LabelledField(
+                fields.name,
+                FieldTexts(
+                    label = stringResource(R.string.sessions_new_session_name),
+                    hint = stringResource(R.string.sessions_new_session_name_hint),
+                ),
+            )
             PromptBox(prompt, isReadOnly = ui.isBusy, Modifier.weight(1f))
             Progress(ui.start, commandName)
         }
@@ -70,7 +80,7 @@ internal fun NewSessionScreen(
                 FamiliarButton(stringResource(SystemR.string.cancel), actions.onCancel)
             }
             FamiliarButton(
-                label = stringResource(R.string.new_session_start),
+                label = stringResource(R.string.sessions_new_session_start),
                 onClick = actions.onStart,
                 weight = ButtonWeight.Primary,
                 enabled = !ui.isBusy && ui.target != null && prompt.text.isNotBlank(),
@@ -81,16 +91,18 @@ internal fun NewSessionScreen(
 
 @Composable
 private fun projectLabel(ui: NewSessionUi): String {
-    val target = ui.target ?: return stringResource(R.string.new_session_choose_project)
-    val place = listOfNotNull(nameOf(target.folder), ui.labels[target.computerId]?.let(::cleanName))
-    return stringResource(R.string.new_session_project, place.joinToString(" · "))
+    val target = ui.target ?: return stringResource(R.string.sessions_new_session_choose_project)
+    val known = ui.projects.orEmpty().find { it.ref == target }
+    val name = known?.let { cleanName(it.name) } ?: nameOf(target.folder)
+    val place = listOfNotNull(name, ui.labels[target.computerId]?.let(::cleanName))
+    return stringResource(R.string.sessions_new_session_project, place.joinToString(" · "))
 }
 
 @Composable
 private fun PromptBox(prompt: TextFieldState, isReadOnly: Boolean, modifier: Modifier) {
     val palette = FamiliarTheme.palette
     val focus = remember { FocusRequester() }
-    val label = stringResource(R.string.new_session_prompt)
+    val label = stringResource(R.string.sessions_new_session_prompt)
     LaunchedEffect(focus) { focus.requestFocus() }
     BasicTextField(
         state = prompt,
@@ -108,7 +120,7 @@ private fun PromptBox(prompt: TextFieldState, isReadOnly: Boolean, modifier: Mod
             ) {
                 if (prompt.text.isEmpty()) {
                     FamiliarText(
-                        text = stringResource(R.string.new_session_hint),
+                        text = stringResource(R.string.sessions_new_session_hint),
                         colour = palette.surface.foregroundMuted,
                     )
                 }
@@ -123,8 +135,8 @@ private fun Progress(start: StartStage, commandName: String) {
     val palette = FamiliarTheme.palette
     val text = when (start) {
         StartStage.Ready, is StartStage.Started -> null
-        StartStage.Waiting -> stringResource(R.string.new_session_waiting)
-        StartStage.Starting -> stringResource(R.string.new_session_starting)
+        StartStage.Waiting -> stringResource(R.string.sessions_new_session_waiting)
+        StartStage.Starting -> stringResource(R.string.sessions_new_session_starting)
         is StartStage.Failed -> startProblemText(start.problem, commandName)
     }
     Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {

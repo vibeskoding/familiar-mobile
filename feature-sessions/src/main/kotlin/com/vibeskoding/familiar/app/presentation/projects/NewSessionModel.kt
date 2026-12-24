@@ -70,9 +70,9 @@ class NewSessionModel(
     }
 
     /** A person's tap on Start. */
-    fun start(prompt: String) {
+    fun start(prompt: String, name: String) {
         val target = state.value.target ?: return
-        if (prompt.isNotBlank()) sessions.start(StartRequest(target.computerId, target.folder, prompt))
+        if (prompt.isNotBlank()) sessions.start(StartRequest(target.computerId, target.folder, prompt, name))
     }
 
     fun cancel() = sessions.cancel()

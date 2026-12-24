@@ -56,3 +56,12 @@ public fun renameArgs(sessionId: String?, name: String?): Outcome<List<String>, 
             Outcome.Success(listOf(FLAG_RESUME, id, FLAG_BACKGROUND, END_OF_OPTIONS, "/rename $clean"))
         }
     }
+
+/**
+ * The arguments that move a session to [folder] by sending `/cd <folder>` as its next prompt; the session keeps its id.
+ * The path is passed on as it is, so the caller refuses one with a line break in it. O(length).
+ */
+public fun moveArgs(sessionId: String?, folder: String): Outcome<List<String>, ArgvError> =
+    validSessionId(sessionId).flatMap { id ->
+        Outcome.Success(listOf(FLAG_RESUME, id, FLAG_BACKGROUND, END_OF_OPTIONS, "/cd $folder"))
+    }

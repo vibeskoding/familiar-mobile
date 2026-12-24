@@ -17,7 +17,6 @@ import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.ChatSlots
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
-import com.vibeskoding.familiar.app.feature.PendingFeature
 import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.app.feature.stacked
 import com.vibeskoding.familiar.app.files.FilesWiring
@@ -121,15 +120,6 @@ internal class AppGraph(override val platform: Platform) : AppServices {
             terminalView.feature,
             files.feature,
             settingsScreens.feature,
-            PendingFeature(pending),
-        )
-    }
-
-    /** Places whose feature does not draw them yet. */
-    private companion object {
-        val pending = setOf(
-            Destination.Project::class,
-            Destination.Agents::class,
         )
     }
 }

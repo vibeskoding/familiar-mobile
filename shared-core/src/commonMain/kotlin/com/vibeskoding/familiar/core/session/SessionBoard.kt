@@ -54,9 +54,3 @@ internal fun sectionOf(activity: SessionActivity): SessionSection = when (activi
     SessionActivity.Interrupted, SessionActivity.Rewound,
     -> SessionSection.Recent
 }
-
-/** Oldest first where the user is waited for; newest first elsewhere. A row without a time comes last. */
-internal fun orderOf(section: SessionSection): Comparator<SessionRow> = when (section) {
-    SessionSection.NeedsYou -> compareBy { it.lastActiveAt ?: Long.MAX_VALUE }
-    SessionSection.Working, SessionSection.Recent -> compareByDescending { it.lastActiveAt ?: Long.MIN_VALUE }
-}
