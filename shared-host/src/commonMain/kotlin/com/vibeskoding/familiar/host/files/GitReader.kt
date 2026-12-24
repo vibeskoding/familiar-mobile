@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** What git answered about a folder. */
 public sealed interface GitAnswer {
-    public data class Repository(val status: RepositoryStatus) : GitAnswer
+    public data class Known(val status: RepositoryStatus) : GitAnswer
 
     public data object NotARepository : GitAnswer
 
@@ -90,7 +90,7 @@ private fun answerOf(output: ScriptOutput): GitAnswer = when (output.exitCode) {
     0 -> {
         val top = output.stdout.substringBefore(END)
         val status = parseGitStatus(output.stdout.substringAfter(END, ""), MAX_CHANGED_PATHS)
-        GitAnswer.Repository(RepositoryStatus(top, status))
+        GitAnswer.Known(RepositoryStatus(top, status))
     }
 
     EXIT_NO_GIT -> GitAnswer.NoGit

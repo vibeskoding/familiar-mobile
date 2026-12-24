@@ -32,6 +32,15 @@ class FileTextsTest {
     }
 
     @Test
+    fun aLinkNamesAFileOrNothing() {
+        assertEquals("/p/docs/b.md", linkedPath("/p/docs/a.md", "b.md#part"))
+        assertEquals("/p/docs/../c.md", linkedPath("/p/docs/a.md", "../c.md"))
+        assertEquals("/etc/hosts", linkedPath("/p/a.md", "/etc/hosts"))
+        listOf("https://a.b", "javascript:alert(1)", "intent://x", "//a.b/c", "#part", "", "mailto:a@b.c")
+            .forEach { assertEquals(null, linkedPath("/p/a.md", it), it) }
+    }
+
+    @Test
     fun gitColoursAreReadable() {
         for (mark in GitMark.entries.minus(GitMark.Ignored)) {
             assertTrue(contrastRatio(GitColours.Light.of(mark), Themes.light.surface.background) >= 4.5, "$mark")

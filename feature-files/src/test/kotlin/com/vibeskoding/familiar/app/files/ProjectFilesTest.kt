@@ -179,7 +179,7 @@ class ProjectFilesTest {
         put("app/src/main.kt", "changed")
         put("app/\u4f60 \u597d.txt")
         put("app/out/x.bin")
-        val answer = assertIs<GitAnswer.Repository>(reader.status("$project/src").getOrNull()).status
+        val answer = assertIs<GitAnswer.Known>(reader.status("$project/src").getOrNull()).status
         assertEquals(project.toString(), answer.top)
         assertEquals("main", answer.status.branch.name)
         assertEquals(
@@ -199,7 +199,7 @@ class ProjectFilesTest {
     fun aRepositoryCannotStartAProgram() = runTest {
         git("init", "-q")
         git("config", "core.fsmonitor", "touch '$home/started'; false".replace("'", ""))
-        assertIs<GitAnswer.Repository>(GitReader(host).status(project.toString()).getOrNull())
+        assertIs<GitAnswer.Known>(GitReader(host).status(project.toString()).getOrNull())
         assertTrue(Files.notExists(home.resolve("started")))
     }
 

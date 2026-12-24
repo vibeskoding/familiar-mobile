@@ -13,28 +13,16 @@ import com.vibeskoding.familiar.host.files.FileError
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
-
-/** Several tool results in a row cause one refresh. */
-private val SETTLE: Duration = 500.milliseconds
-
-/** Changes from outside the session show after at most this long while the Explorer is in view. */
-private val REFRESH_EVERY: Duration = 10.seconds
 
 /** What the person did in the Explorer. */
 sealed interface ExplorerEvent {
@@ -62,8 +50,9 @@ class ExplorerModel(
     open: suspend () -> Outcome<OpenProject, FileError>,
     private val activity: Flow<Unit>,
     private val compute: CoroutineDispatcher,
+    private val consents: Consents,
 ) : ViewModel() {
-    private val source = ExplorerSource(open)
+    private val source = ExplorerSource(open, consents)
     private val current = MutableStateFlow(ExplorerState())
     val state: StateFlow<ExplorerState> = current.asStateFlow()
 
@@ -91,7 +80,7 @@ class ExplorerModel(
             is ExplorerEvent.ShowBranch -> showBranch(event.line)
 
             is ExplorerEvent.Follow -> {
-                source.agree(event.question.target)
+                consents.agree(event.question.target)
                 prompt(null)
                 viewModelScope.launch { follow(event.question.node) }
             }
@@ -103,18 +92,7 @@ class ExplorerModel(
     }
 
     /** Keeps the tree true for as long as it runs; the screen runs it while it is in view. */
-    suspend fun keepFresh(): Unit = coroutineScope {
-        launch {
-            activity.collectLatest {
-                delay(SETTLE)
-                load()
-            }
-        }
-        while (true) {
-            delay(REFRESH_EVERY)
-            load()
-        }
-    }
+    suspend fun keepFresh(): Unit = refreshAlong(activity, ::load)
 
     private fun load() {
         if (loading?.isActive != true) loading = viewModelScope.launch { refresh() }

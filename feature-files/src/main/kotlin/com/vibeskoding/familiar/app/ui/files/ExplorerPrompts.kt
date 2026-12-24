@@ -73,7 +73,7 @@ internal fun FactSheet(title: String, facts: List<Pair<String, String>>, onDismi
 }
 
 @Composable
-private fun nodeFacts(node: FileNode): List<Pair<String, String>> {
+internal fun nodeFacts(node: FileNode): List<Pair<String, String>> {
     val kind = when (node.kind) {
         NodeKind.File -> R.string.files_kind_file
         NodeKind.Folder -> R.string.files_kind_folder

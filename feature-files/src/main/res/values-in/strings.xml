@@ -6,7 +6,7 @@
     <string name="files_open">Buka</string>
     <string name="files_loading">Memuat\u2026</string>
     <string name="files_empty_folder">Folder kosong</string>
-    <string name="files_show_more">Tampilkan lagi (sisa %1$d)</string>
+    <string name="files_show_more">Tampilkan lagi (%1$d)</string>
     <string name="files_copy_path">Salin path</string>
     <string name="files_mention">Sebut di chat</string>
     <string name="files_details">Detail</string>
@@ -62,4 +62,27 @@
     <string name="files_size_mib">%1$s MiB</string>
     <string name="files_size_gib">%1$s GiB</string>
     <string name="files_size_tib">%1$s TiB</string>
+
+    <string name="files_cancel">Batal</string>
+    <string name="files_outside_note">Di luar proyek, hanya bisa dibaca</string>
+    <string name="files_old_file">Tidak terhubung ke komputer. File ini mungkin sudah lama.</string>
+    <string name="files_unreadable">Pipe, socket, atau perangkat. Familiar menampilkan detailnya dan tidak membacanya.</string>
+    <string name="files_empty_file">File kosong</string>
+    <string name="files_mode_preview">Pratinjau</string>
+    <string name="files_mode_source">Sumber</string>
+    <string name="files_mode_bytes">Hex</string>
+    <string name="files_view_as">Lihat sebagai\u2026</string>
+    <string name="files_encoding">Encoding</string>
+    <string name="files_encoding_with_mark">%1$s dengan byte order mark</string>
+    <string name="files_format_text">Teks</string>
+    <string name="files_format_binary">Biner (hex)</string>
+    <string name="files_fact_detected">Terdeteksi</string>
+    <string name="files_by_signature">%1$s, dari byte pertamanya</string>
+    <string name="files_by_content">%1$s, dari isinya</string>
+    <string name="files_by_name">%1$s, dari namanya</string>
+    <string name="files_part_shown">Menampilkan %1$s pertama dari %2$s</string>
+    <string name="files_load_more">Muat lagi</string>
+    <string name="files_no_colours">Tanpa warna atau pratinjau di atas %1$s</string>
+    <string name="files_link_title">Tautan</string>
+    <string name="files_link_copy">Salin tautan</string>
 </resources>

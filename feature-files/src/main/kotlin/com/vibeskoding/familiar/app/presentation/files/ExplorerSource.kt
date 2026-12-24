@@ -6,7 +6,6 @@ import com.vibeskoding.familiar.core.files.FolderProblem
 import com.vibeskoding.familiar.core.files.GitBranch
 import com.vibeskoding.familiar.core.files.PathRules
 import com.vibeskoding.familiar.core.files.RepositoryStatus
-import com.vibeskoding.familiar.core.files.below
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.fold
@@ -33,7 +32,7 @@ internal sealed interface Finding {
 internal class GitView(val status: RepositoryStatus?, val line: GitLine)
 
 private fun GitAnswer.toView(): GitView = when (this) {
-    is GitAnswer.Repository -> {
+    is GitAnswer.Known -> {
         val git = status.status
         GitView(status, GitLine.Branch(git.branch, git.changes.size.takeIf { git.complete }))
     }
@@ -44,17 +43,13 @@ private fun GitAnswer.toView(): GitView = when (this) {
 }
 
 /** Reads what the Explorer shows. It opens the project on the first use and again after the connection was lost. */
-internal class ExplorerSource(private val open: suspend () -> Outcome<OpenProject, FileError>) {
+internal class ExplorerSource(
+    private val open: suspend () -> Outcome<OpenProject, FileError>,
+    private val consents: Consents,
+) {
     private var project: OpenProject? = null
 
-    /** Folders and files outside the project the person agreed to; what is below one is not asked again. */
-    private val agreed = mutableSetOf<String>()
-
     suspend fun rules(): Outcome<PathRules, FolderProblem> = opened().map { it.files.rules }
-
-    fun agree(target: String) {
-        agreed += target
-    }
 
     private suspend fun opened(): Outcome<OpenProject, FolderProblem> {
         val known = project
@@ -97,7 +92,7 @@ internal class ExplorerSource(private val open: suspend () -> Outcome<OpenProjec
 
     private fun Located.allowed(): ReadableEntry? = when (this) {
         is Located.Readable -> entry
-        is Located.Outside -> agreed().takeIf { this@ExplorerSource.agreed.any { target.below(it) != null } }
+        is Located.Outside -> agreed().takeIf { consents.covers(target) }
         Located.Refused -> null
     }
 

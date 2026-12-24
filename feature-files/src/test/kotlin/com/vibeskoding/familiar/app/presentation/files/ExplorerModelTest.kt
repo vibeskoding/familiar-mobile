@@ -73,7 +73,7 @@ class ExplorerModelTest {
     private fun TestScope.model(cwd: String? = project.toString()): ExplorerModel {
         val directory = FakeSessionDirectory(listOf(SessionEntry(session, "PC", SessionRow(cwd = cwd))))
         val access = ProjectAccess(connections, directory, CliPlaces())
-        return ExplorerModel({ access.open(session) }, activity, dispatcher).also { runCurrent() }
+        return ExplorerModel({ access.open(session) }, activity, dispatcher, Consents()).also { runCurrent() }
     }
 
     private val ExplorerModel.names
