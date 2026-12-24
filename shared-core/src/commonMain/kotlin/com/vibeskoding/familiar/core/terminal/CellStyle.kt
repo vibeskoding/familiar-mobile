@@ -14,6 +14,7 @@ internal data class CellStyle(
     val foreground: CellColour = CellColour.Default,
     val background: CellColour = CellColour.Default,
     val isInverse: Boolean = false,
+    val isDim: Boolean = false,
     val isHidden: Boolean = false,
 ) {
     companion object {
@@ -21,8 +22,10 @@ internal data class CellStyle(
     }
 }
 
+private const val DIM_ON = 2
 private const val INVERSE_ON = 7
 private const val HIDDEN_ON = 8
+private const val DIM_OFF = 22
 private const val INVERSE_OFF = 27
 private const val HIDDEN_OFF = 28
 private const val FOREGROUND_FIRST = 30
@@ -71,6 +74,8 @@ internal fun CellStyle.after(parameters: String): CellStyle {
 
 private fun CellStyle.with(code: Int): CellStyle = when (code) {
     0 -> CellStyle.PLAIN
+    DIM_ON -> copy(isDim = true)
+    DIM_OFF -> copy(isDim = false)
     INVERSE_ON -> copy(isInverse = true)
     INVERSE_OFF -> copy(isInverse = false)
     HIDDEN_ON -> copy(isHidden = true)

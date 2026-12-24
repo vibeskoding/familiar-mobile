@@ -1,0 +1,99 @@
+package com.vibeskoding.familiar.adapter.cli.driver
+
+import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.terminal.ScreenEmulator
+import com.vibeskoding.familiar.core.terminal.TerminalScreen
+import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.terminal.TerminalChannel
+import com.vibeskoding.familiar.host.terminal.TerminalSize
+import com.vibeskoding.familiar.host.terminal.TypeError
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/** Ends a drive with [error]. It stays inside this package: [DrivenTerminal] turns it into a typed result. */
+internal class DriveStop(val error: TypeError, cause: Throwable? = null) : Exception(cause)
+
+internal fun stop(error: TypeError, cause: Throwable? = null): Nothing = throw DriveStop(error, cause)
+
+/** The keys the driver may press. A key that ends or detaches a session has no entry, so it cannot be sent. */
+internal enum class DriverKey(val bytes: String) {
+    Escape("\u001B"),
+    ClearLine("\u0015"),
+    Submit("\r"),
+    NextMode("\u001B[Z"),
+    Up("\u001B[A"),
+}
+
+/** Longest wait for the first frame: starting the CLI on a busy computer takes a few seconds. */
+private val FIRST_FRAME_LIMIT = 10.seconds
+
+/** Longest wait for the message box once something is drawn; a dialog in its place stays. */
+private val PROMPT_LIMIT = 2.seconds
+
+/** A screen must still be the same after this pause: the CLI loses keys that come before its first frame is done. */
+private val SETTLE = 100.milliseconds
+
+private class Frame(val screen: TerminalScreen?, val isEnded: Boolean)
+
+/** One attached session: reads its screen and presses keys on a screen that was just seen. */
+internal class AttachedSession(private val channel: TerminalChannel, size: TerminalSize) {
+    private val emulator = ScreenEmulator(size.columns, size.rows)
+    private val frames = MutableStateFlow(Frame(screen = null, isEnded = false))
+
+    /** Draws the output until the computer ends it. */
+    suspend fun read() {
+        try {
+            channel.output.collect { bytes ->
+                emulator.feed(bytes)
+                if (!emulator.isDrawing) frames.value = Frame(emulator.screen(), isEnded = false)
+            }
+        } finally {
+            frames.value = Frame(frames.value.screen, isEnded = true)
+        }
+    }
+
+    /** What [match] finds on the screen now, or null; never from a session that has ended. */
+    fun <T : Any> now(match: (TerminalScreen) -> T?): T? = found(frames.value, match)
+
+    private fun <T : Any> found(frame: Frame, match: (TerminalScreen) -> T?): T? =
+        frame.screen?.takeUnless { frame.isEnded }?.let(match)
+
+    /** The first thing [match] finds within [limit], or null. A lost session stops the drive. */
+    suspend fun <T : Any> await(limit: Duration, match: (TerminalScreen) -> T?): T? {
+        val frame = withTimeoutOrNull(limit) { frames.first { it.isEnded || found(it, match) != null } } ?: return null
+        return found(frame, match) ?: stop(TypeError.Host(HostError.NotConnected))
+    }
+
+    /** The message box, seen twice; stops the drive when there is none, because a key could then answer a dialog. */
+    suspend fun prompt(): PromptScreen {
+        await(FIRST_FRAME_LIMIT) { screen -> screen.takeIf { shown -> shown.rows.any { it.text.isNotEmpty() } } }
+            ?: stop(TypeError.Host(HostError.TimedOut))
+        await(PROMPT_LIMIT, ::promptScreenOf) ?: stop(TypeError.NotAtPrompt)
+        delay(SETTLE)
+        return now(::promptScreenOf) ?: stop(TypeError.NotAtPrompt)
+    }
+
+    /** Presses [key] when [isExpected] holds for the screen now; else it stops the drive and sends nothing. */
+    suspend fun press(key: DriverKey, isExpected: (TerminalScreen) -> Boolean) = press(key.bytes, isExpected)
+
+    /** Presses the number of a choice, which the caller has read from the screen that [isExpected] checks. */
+    suspend fun choose(number: Char, isExpected: (TerminalScreen) -> Boolean) = press(number.toString(), isExpected)
+
+    private suspend fun press(bytes: String, isExpected: (TerminalScreen) -> Boolean) {
+        now { screen -> isExpected(screen).takeIf { it } } ?: stop(TypeError.NotAtPrompt)
+        write(bytes)
+    }
+
+    /** Writes [text] as it is; only a piece of a cleaned paste may come here. */
+    suspend fun write(text: String) {
+        when (val written = channel.write(text.encodeToByteArray())) {
+            is Outcome.Success -> Unit
+            is Outcome.Failure -> stop(TypeError.Host(written.error))
+        }
+    }
+}

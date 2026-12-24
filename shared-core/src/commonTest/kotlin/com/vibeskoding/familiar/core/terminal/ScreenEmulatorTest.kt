@@ -97,6 +97,12 @@ class ScreenEmulatorTest {
     }
 
     @Test
+    fun dimTextIsSecondary() {
+        val row = emulator("a$E[2mb$E[22mc").screen().rows.first()
+        assertEquals(listOf(CellTone.Text, CellTone.Grey, CellTone.Text), (0..2).map(row::tone))
+    }
+
+    @Test
     fun hiddenTextIsNotRead() {
         assertEquals("a   b", lines("a$E[8mxyz$E[28mb").first())
     }

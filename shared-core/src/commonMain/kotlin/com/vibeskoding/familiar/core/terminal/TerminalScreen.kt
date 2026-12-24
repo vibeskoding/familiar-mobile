@@ -20,7 +20,10 @@ private const val MAX_GREY_SPREAD = 8
 private const val WHITE_FROM = 0xE0
 private const val BLACK_TO = 0x20
 
-internal fun toneOf(colour: CellColour): CellTone = when (colour) {
+/** Dimmed text is secondary text, whatever its colour. */
+internal fun toneOf(style: CellStyle): CellTone = if (style.isDim) CellTone.Grey else toneOf(style.foreground)
+
+private fun toneOf(colour: CellColour): CellTone = when (colour) {
     CellColour.Default -> CellTone.Text
 
     is CellColour.Palette -> when (colour.index) {
@@ -54,7 +57,7 @@ public class ScreenRow internal constructor(private val glyphs: Array<String>, p
     public fun text(from: Int, to: Int): String =
         (from until minOf(to, glyphs.size)).joinToString("") { glyphs[it] }.trimEnd()
 
-    public fun tone(column: Int): CellTone = toneOf(styles.getOrElse(column) { CellStyle.PLAIN }.foreground)
+    public fun tone(column: Int): CellTone = toneOf(styles.getOrElse(column) { CellStyle.PLAIN })
 
     /** True when [column] is drawn on another colour than the terminal's own. */
     public fun hasBackground(column: Int): Boolean =
