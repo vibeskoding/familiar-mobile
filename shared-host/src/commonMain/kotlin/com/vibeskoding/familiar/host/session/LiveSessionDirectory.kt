@@ -11,6 +11,7 @@ import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.time.WallClock
 import com.vibeskoding.familiar.host.transport.HostTimings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
@@ -71,12 +72,14 @@ public class LiveSessionDirectory(
     }
 
     private suspend fun ProducerScope<Map<Long, ComputerSessions>>.run() {
-        if (current.value.isEmpty()) current.value = ports.cache.load()
-        launch { current.collect { send(it) } }
+        // Starts with the first lists, so that nobody sees an empty map before the kept lists are read.
+        val output = launch(start = CoroutineStart.LAZY) { current.collect { send(it) } }
         val followers = mutableMapOf<Long, Job>()
         ports.connections.states().map { it.keys }.distinctUntilChanged().collect { saved ->
             (followers.keys - saved).forEach { id -> followers.remove(id)?.cancel() }
-            current.update { lists -> saved.associateWith { lists[it] ?: ComputerSessions(it) } }
+            val kept = saved.associateWith { current.value[it] ?: ports.cache.load(it) ?: ComputerSessions(it) }
+            current.update { lists -> kept + lists.filterKeys { it in saved } }
+            output.start()
             (saved - followers.keys).forEach { id -> followers[id] = launch { followAcrossRefreshes(id) } }
         }
     }
@@ -118,11 +121,14 @@ public class LiveSessionDirectory(
         }
     }
 
-    /** A partial reading replaces nothing that is on screen unless it was built on it. */
     private suspend fun take(computerId: Long, reading: SessionReading, known: List<SessionRow>) {
-        val isUsable = reading.isComplete || known.isNotEmpty() || current.value[computerId]?.rows == null
-        if (!isUsable) return
-        val list = ComputerSessions(computerId, reading.rows, clock.nowMillis(), reading.isComplete)
+        val shown = current.value[computerId]?.rows
+        val rows = if (reading.isComplete || known.isNotEmpty() || shown == null) {
+            reading.rows
+        } else {
+            laidOver(shown, reading.rows)
+        }
+        val list = ComputerSessions(computerId, rows, clock.nowMillis(), reading.isComplete)
         record(computerId) { list }
         if (reading.isComplete) ports.cache.save(list)
     }
@@ -139,3 +145,30 @@ private fun entriesOf(list: ComputerSessions, label: String): List<SessionEntry>
             ?.let { SessionEntry(SessionRef(list.computerId, it), label, row) }
     }
     .distinctBy { it.ref }
+
+/**
+ * The live rows of a partial reading over the [shown] ones: a conversation that is live now says so at once, one that
+ * is not listed any more is only a saved one, and none leaves before the reading is complete. O(shown + live).
+ */
+private fun laidOver(shown: List<SessionRow>, live: List<SessionRow>): List<SessionRow> {
+    val liveById = live.associateBy { it.sessionId }
+    val shownIds = shown.mapNotNullTo(mutableSetOf()) { it.sessionId }
+    val rest = live.filter { it.sessionId == null || it.sessionId !in shownIds }
+    return rest + shown.map { old -> liveById[old.sessionId]?.withFactsOf(old) ?: old.asSaved() }
+}
+
+private fun SessionRow.withFactsOf(old: SessionRow): SessionRow = copy(
+    title = title ?: old.title,
+    lastActivity = lastActivity ?: old.lastActivity,
+    forkedFrom = forkedFrom ?: old.forkedFrom,
+)
+
+private fun SessionRow.asSaved(): SessionRow = copy(
+    kind = null,
+    state = null,
+    status = null,
+    waitingFor = null,
+    pid = null,
+    inPanel = false,
+    inOtherWindow = false,
+)

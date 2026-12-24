@@ -62,7 +62,7 @@ internal fun Notice(ui: SessionsUi, commandName: String, onRefresh: () -> Unit) 
 
 /** The clock time in the user's own 12 or 24 hour format and time zone. */
 @Composable
-private fun updatedText(readAtMillis: Long): String =
+internal fun updatedText(readAtMillis: Long): String =
     stringResource(R.string.updated_at, DateFormat.getTimeFormat(LocalContext.current).format(Date(readAtMillis)))
 
 @StringRes
@@ -76,7 +76,7 @@ private fun reasonText(reason: RetryReason): Int = when (reason) {
 }
 
 @Composable
-private fun problemText(problem: ListProblem, commandName: String): String = when (problem) {
+internal fun problemText(problem: ListProblem, commandName: String): String = when (problem) {
     ListProblem.NoCommand -> stringResource(R.string.problem_no_command, commandName)
 
     is ListProblem.CommandFailed ->

@@ -91,7 +91,7 @@ class LiveSessionDirectoryTest {
     private class Cache(private val kept: Map<Long, ComputerSessions> = emptyMap()) : SessionListCache {
         val saved = mutableListOf<ComputerSessions>()
 
-        override suspend fun load(): Map<Long, ComputerSessions> = kept
+        override suspend fun load(computerId: Long): ComputerSessions? = kept[computerId]
 
         override suspend fun save(list: ComputerSessions) {
             saved += list
@@ -151,12 +151,28 @@ class LiveSessionDirectoryTest {
         directory.refresh()
         runCurrent()
         assertEquals(listOf(2, 0), feed.known.map { it.size })
-        feed.says(isComplete = false, "a")
+        feed.says(isComplete = false, "a", "new")
         runCurrent()
-        assertEquals(listOf("desk/a", "desk/b"), seen.last())
+        assertEquals(listOf("desk/new", "desk/a", "desk/b"), seen.last())
         feed.says(isComplete = true, "a")
         runCurrent()
         assertEquals(listOf("desk/a"), seen.last())
+    }
+
+    @Test
+    fun aKeptListThatIsOnlyForDisplayTakesTheLiveStatesAtOnce() = runTest {
+        val job = SessionRow(sessionId = "a", kind = SessionRow.KIND_BACKGROUND, state = "working", title = "A")
+        val kept = ComputerSessions(1, listOf(job, job.copy(sessionId = "b", title = "B", lastActivity = 5)))
+        val rows = mutableListOf<List<SessionRow>>()
+        val directory = directory(Cache(mapOf(1L to kept)))
+        backgroundScope.launch { directory.sessions().collect { all -> rows += all.map { it.row } } }
+        runCurrent()
+        assertEquals(listOf(emptyList()), feed.known)
+        val live = SessionRow(sessionId = "a", kind = SessionRow.KIND_BACKGROUND, state = "blocked")
+        feed.channel.trySend(Outcome.Success(SessionReading(listOf(live), isComplete = false)))
+        runCurrent()
+        val expected = listOf(live.copy(title = "A"), SessionRow(sessionId = "b", title = "B", lastActivity = 5))
+        assertEquals(expected, rows.last())
     }
 
     @Test

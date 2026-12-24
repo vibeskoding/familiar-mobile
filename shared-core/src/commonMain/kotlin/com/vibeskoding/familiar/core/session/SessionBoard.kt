@@ -45,7 +45,7 @@ private fun liveActivityOf(row: SessionRow): SessionActivity = when {
     else -> SessionActivity.OpenOnComputer
 }
 
-private fun sectionOf(activity: SessionActivity): SessionSection = when (activity) {
+internal fun sectionOf(activity: SessionActivity): SessionSection = when (activity) {
     SessionActivity.NeedsYou -> SessionSection.NeedsYou
 
     SessionActivity.Working -> SessionSection.Working
@@ -56,9 +56,9 @@ private fun sectionOf(activity: SessionActivity): SessionSection = when (activit
 }
 
 /** Oldest first where the user is waited for; newest first elsewhere. A row without a time comes last. */
-private fun orderOf(section: SessionSection): Comparator<SessionCard> = when (section) {
-    SessionSection.NeedsYou -> compareBy { it.row.lastActiveAt ?: Long.MAX_VALUE }
-    SessionSection.Working, SessionSection.Recent -> compareByDescending { it.row.lastActiveAt ?: Long.MIN_VALUE }
+internal fun orderOf(section: SessionSection): Comparator<SessionRow> = when (section) {
+    SessionSection.NeedsYou -> compareBy { it.lastActiveAt ?: Long.MAX_VALUE }
+    SessionSection.Working, SessionSection.Recent -> compareByDescending { it.lastActiveAt ?: Long.MIN_VALUE }
 }
 
 /**
@@ -79,6 +79,8 @@ private fun cardsOf(rows: List<SessionRow>): List<SessionCard> {
 public fun sessionBoard(rows: List<SessionRow>): List<BoardSection> {
     val bySection = cardsOf(rows).groupBy { sectionOf(it.activity) }
     return SessionSection.entries.mapNotNull { section ->
-        bySection[section]?.let { BoardSection(section, it.sortedWith(orderOf(section))) }
+        bySection[section]?.let {
+            BoardSection(section, it.sortedWith(compareBy(orderOf(section)) { card -> card.row }))
+        }
     }
 }

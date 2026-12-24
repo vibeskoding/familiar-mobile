@@ -19,8 +19,8 @@ public data class ComputerSessions(
  * message (US-018.2). A list that cannot be read back is left out.
  */
 public interface SessionListCache {
-    /** The complete list of each computer, by its id. */
-    public suspend fun load(): Map<Long, ComputerSessions>
+    /** The list kept for [computerId], or null when there is none. It says whether a new reading may build on it. */
+    public suspend fun load(computerId: Long): ComputerSessions?
 
     /** Keeps [list] instead of the one before. */
     public suspend fun save(list: ComputerSessions)
