@@ -99,9 +99,13 @@ data class FileState(
     val picture: PictureView = PictureView.Loading,
     /** The line a link asked for; the source scrolls to it once. */
     val line: Int? = null,
+    val copy: CopyState = CopyState.None,
     /** The connection is gone; what is shown may be old. */
     val stale: Boolean = false,
 ) {
+    /** The content of the open file is text. */
+    val isText: Boolean get() = phase == FilePhase.Open && detected?.encoding != null
+
     /** A preview needs the whole file and a size it can draw. */
     val canPreview: Boolean get() = text.complete && (node?.size ?: 0L) <= PREVIEW_BYTES
 

@@ -9,6 +9,7 @@ import com.vibeskoding.familiar.core.files.PathRules
 import com.vibeskoding.familiar.core.files.displayOrder
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
+import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
@@ -67,7 +68,12 @@ private suspend fun <T> inTime(read: suspend () -> Outcome<T, FileError>): Outco
  * The files of one project behind the access rules (pattern: proxy). Every path is resolved on the computer first, and
  * the rules judge the real path, so a link, `..` or another spelling cannot lead around them.
  */
-public class ProjectFiles private constructor(private val files: RemoteFiles, public val rules: PathRules) {
+public class ProjectFiles private constructor(
+    private val files: RemoteFiles,
+    public val rules: PathRules,
+    /** Writes files that were found here. */
+    public val saves: FileSaves,
+) {
     /** Finds [path] and what may be done with it. A secret name is refused before the computer hears of it. */
     public suspend fun locate(path: String): Outcome<Located, FileError> {
         if (path.split('/').any(rules::isSecret)) return Outcome.Success(Located.Refused)
@@ -124,6 +130,28 @@ public class ProjectFiles private constructor(private val files: RemoteFiles, pu
         }
     }
 
+    /**
+     * Every byte of [file] as it is now. The flow ends with [FileError.Changed] when the file changed while it was
+     * read, so a mix of two versions never passes for the file.
+     */
+    public fun wholeOf(file: ReadableEntry): Flow<Outcome<ByteArray, FileError>> = flow {
+        when (val before = inTime { files.stat(file.node.path) }) {
+            is Outcome.Failure -> emit(before)
+
+            is Outcome.Success -> {
+                var read = 0L
+                var failed = false
+                windows(file, 0L, before.value.size).collect { window ->
+                    read += window.getOrNull()?.size ?: 0
+                    failed = window is Outcome.Failure
+                    emit(window)
+                }
+                val same = read == before.value.size && inTime { files.stat(file.node.path) } == before
+                if (!failed && !same) emit(Outcome.Failure(FileError.Changed))
+            }
+        }
+    }
+
     public companion object {
         /** Opens the files of [project] over [link]. Without the places of the agent nothing opens (fail closed). */
         public suspend fun open(
@@ -131,7 +159,10 @@ public class ProjectFiles private constructor(private val files: RemoteFiles, pu
             project: String,
             places: AgentPlacesSource,
         ): Outcome<ProjectFiles, FileError> = places.find(link).flatMap { agent ->
-            inTime { link.files.resolve(project) }.map { real -> ProjectFiles(link.files, PathRules(real, agent)) }
+            inTime { link.files.resolve(project) }.map { real ->
+                val rules = PathRules(real, agent)
+                ProjectFiles(link.files, rules, FileSaves(link, rules))
+            }
         }
     }
 }

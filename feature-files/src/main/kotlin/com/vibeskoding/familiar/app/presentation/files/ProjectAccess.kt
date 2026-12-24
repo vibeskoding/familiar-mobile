@@ -1,11 +1,14 @@
 package com.vibeskoding.familiar.app.presentation.files
 
 import com.vibeskoding.familiar.core.files.FolderProblem
+import com.vibeskoding.familiar.core.files.below
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.core.result.mapError
+import com.vibeskoding.familiar.core.session.SessionActivity
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.session.activityOf
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
@@ -32,6 +35,13 @@ class ProjectAccess(
         val folder = sessions.session(session).first()?.row?.cwd
             ?: return Outcome.Failure(FileError.NotFound)
         return connections.link(session.computerId).mapError(FileError::Host).flatMap { link -> open(link, folder) }
+    }
+
+    /** Whether any session works in the folder of [session] or below it now, so that its files may change. */
+    suspend fun isAgentWorking(session: SessionRef): Boolean {
+        val rows = sessions.sessions().first().filter { it.ref.computerId == session.computerId }.map { it.row }
+        val folder = sessions.session(session).first()?.row?.cwd ?: return false
+        return rows.any { it.cwd?.below(folder) != null && activityOf(it) == SessionActivity.Working }
     }
 
     private suspend fun open(link: HostLink, folder: String): Outcome<OpenProject, FileError> =

@@ -11,6 +11,10 @@ data class FileActions(
     val onBack: () -> Unit,
     val onCopy: (String) -> Unit,
     val onMention: (FileNode) -> Unit,
+    /** Opens the editor; it says itself when the file must stay read-only. */
+    val onEdit: () -> Unit,
+    /** Asks for a place on the phone for a copy of the file. */
+    val onSaveCopy: (FileNode) -> Unit,
     /** A link of a document was tapped; the target is as written there. */
     val onLink: (String) -> Unit,
     /** Draws a decoded picture with a label for a screen reader; only the wiring knows its pixels. */
