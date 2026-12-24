@@ -99,17 +99,20 @@ internal class SessionTrashing(private val ports: TrashPorts, private val scope:
                 beforeEach(session)
                 ports.control.change(session, SessionChange.Delete(plan, nameOf(session.row)))
             }
-            ports.tell(newsOf(outcomes, question.elsewhere, question.unread))
+            ports.tell(newsOf(outcomes, question))
         }
     }
 
-    private fun newsOf(outcomes: List<Outcome<Unit, ChangeError>>, elsewhere: Int, unread: Int): ListNews {
+    /** [outcomes] are in the order of the sessions the question showed. */
+    private fun newsOf(outcomes: List<Outcome<Unit, ChangeError>>, question: DeleteQuestion.Ready): ListNews {
         val failures = outcomes.mapNotNull { (it as? Outcome.Failure)?.error }
         val deleted = outcomes.size - failures.size
         return if (deleted == 0 && outcomes.size == 1) {
             ListNews.Failed(problemOf(failures.single()))
         } else {
-            ListNews.Deleted(deleted, elsewhere, failures.size + unread)
+            val jobsLeft = question.ready.zip(outcomes)
+                .sumOf { (planned, outcome) -> if (outcome is Outcome.Success) planned.plan.jobsLeft.size else 0 }
+            ListNews.Deleted(deleted, question.elsewhere, failures.size + question.unread, jobsLeft)
         }
     }
 

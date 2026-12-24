@@ -253,6 +253,12 @@
     <plurals name="sessions_trash_not_deleted">
         <item quantity="other">%1$d tidak dihapus</item>
     </plurals>
+    <plurals name="sessions_trash_jobs_stay">
+        <item quantity="other">%1$d job latar belakang tidak bisa dibaca, jadi tidak dipindahkan dan tetap di komputer.</item>
+    </plurals>
+    <plurals name="sessions_trash_jobs_not_moved">
+        <item quantity="other">%1$d job latar belakang tidak dipindahkan</item>
+    </plurals>
     <string name="sessions_trash_restored">“%1$s” dipulihkan</string>
     <string name="sessions_trash_nothing">Tidak ada yang bisa dihapus dari sesi ini</string>
     <string name="sessions_trash_grew">Sesi menulis lagi saat dihentikan, jadi tidak ada yang dihapus. Hapus lagi untuk melihat isinya sekarang.</string>

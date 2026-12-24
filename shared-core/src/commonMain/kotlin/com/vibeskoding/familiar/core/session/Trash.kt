@@ -22,13 +22,19 @@ public data class PlannedItem(val item: TrashItem, val files: Long, val bytes: L
 /**
  * What deleting a session would move, and the config folder [root] of the computer it lies in. [running] are the ids of
  * the background jobs of the session that ran when this was read: the question says that the delete stops them, so only
- * these may be stopped.
+ * these may be stopped. [jobsLeft] are the listed jobs of the session whose folder is not among [items], because their
+ * record is missing or cannot be read: they stay on the computer, and the person is told.
  */
-public data class DeletePlan(val root: String, val items: List<PlannedItem>, val running: Set<String> = emptySet()) {
-    /** True when this plan holds something that [confirmed] did not show the person. */
+public data class DeletePlan(
+    val root: String,
+    val items: List<PlannedItem>,
+    val running: Set<String> = emptySet(),
+    val jobsLeft: Set<String> = emptySet(),
+) {
+    /** True when this plan moves something, or leaves a job behind, that [confirmed] did not say to the person. */
     public fun grewFrom(confirmed: DeletePlan): Boolean {
         val shown = confirmed.items.mapTo(mutableSetOf()) { it.item }
-        return items.any { it.item !in shown }
+        return items.any { it.item !in shown } || !confirmed.jobsLeft.containsAll(jobsLeft)
     }
 }
 

@@ -274,6 +274,14 @@
         <item quantity="one">%1$d not deleted</item>
         <item quantity="other">%1$d not deleted</item>
     </plurals>
+    <plurals name="sessions_trash_jobs_stay">
+        <item quantity="one">%1$d background job cannot be read, so it is not moved and stays on the computer.</item>
+        <item quantity="other">%1$d background jobs cannot be read, so they are not moved and stay on the computer.</item>
+    </plurals>
+    <plurals name="sessions_trash_jobs_not_moved">
+        <item quantity="one">%1$d background job was not moved</item>
+        <item quantity="other">%1$d background jobs were not moved</item>
+    </plurals>
     <string name="sessions_trash_restored">Restored “%1$s”</string>
     <string name="sessions_trash_nothing">There is nothing of this session to delete</string>
     <string name="sessions_trash_grew">The session wrote more while it was stopped, so nothing was deleted. Delete it again to see what it holds now.</string>

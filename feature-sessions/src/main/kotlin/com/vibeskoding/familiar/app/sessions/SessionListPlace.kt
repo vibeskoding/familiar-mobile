@@ -188,13 +188,14 @@ private fun renamedText(hidden: Int, resources: Resources): String = listOfNotNu
 
 /** One session says where to find it again; several are counted, and the ones left out are named. */
 private fun deletedText(news: ListNews.Deleted, resources: Resources): String {
-    if (news.deleted == 1 && news.elsewhere == 0 && news.failed == 0) {
+    if (news == ListNews.Deleted(deleted = 1, elsewhere = 0, failed = 0)) {
         return resources.getString(R.string.sessions_trash_deleted_one)
     }
     return listOfNotNull(
         resources.countText(R.plurals.sessions_trash_deleted, news.deleted),
         news.elsewhere.takeIf { it > 0 }?.let { resources.countText(R.plurals.sessions_trash_skipped_open, it) },
         news.failed.takeIf { it > 0 }?.let { resources.countText(R.plurals.sessions_trash_not_deleted, it) },
+        news.jobsLeft.takeIf { it > 0 }?.let { resources.countText(R.plurals.sessions_trash_jobs_not_moved, it) },
     ).joinToString(" · ")
 }
 

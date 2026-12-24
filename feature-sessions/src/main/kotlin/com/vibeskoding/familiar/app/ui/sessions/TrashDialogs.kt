@@ -70,6 +70,7 @@ private fun deleteTexts(question: DeleteQuestion.Ready): ConfirmTexts {
         single?.let { stringResource(R.string.sessions_trash_where, it.plan.root) },
         leftText(R.plurals.sessions_trash_open_stays, question.elsewhere),
         leftText(R.plurals.sessions_trash_unread_stays, question.unread),
+        leftText(R.plurals.sessions_trash_jobs_stay, question.ready.sumOf { it.plan.jobsLeft.size }),
         stringResource(R.string.sessions_trash_note),
     )
     val confirm = if (running.isEmpty()) {

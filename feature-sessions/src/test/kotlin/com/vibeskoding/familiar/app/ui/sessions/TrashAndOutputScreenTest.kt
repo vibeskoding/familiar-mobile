@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.sessions.DeleteQuestion
+import com.vibeskoding.familiar.app.presentation.sessions.DismissQuestion
 import com.vibeskoding.familiar.app.presentation.sessions.ListEvent
 import com.vibeskoding.familiar.app.presentation.sessions.OutputPage
 import com.vibeskoding.familiar.app.presentation.sessions.OutputState
@@ -66,6 +67,26 @@ class TrashAndOutputScreenTest {
         compose.onNodeWithText("Your shared prompt history is not edited", substring = true).assertExists()
         compose.onNodeWithText("Stop and Delete").performClick()
         assertEquals(listOf<Any>(ListEvent.ConfirmDelete), did)
+    }
+
+    @Test
+    fun aJobThatStaysIsSaidBeforeTheDelete() {
+        val plan = DeletePlan("/home/x/.claude", listOf(PlannedItem(item, 1, 10)), jobsLeft = setOf("0a1b2c3d"))
+        val question = DeleteQuestion.Ready(listOf(PlannedDelete(session, plan)), elsewhere = 0, unread = 0)
+        compose.setContent { DeleteDialog(question) { did += it } }
+
+        compose.onNodeWithText("1 background job cannot be read", substring = true).assertExists()
+    }
+
+    @Test
+    fun aDismissThatErasesFilesSaysHowManyAndAsks() {
+        compose.setContent { DismissDialog(DismissQuestion(session, 3)) { did += it } }
+
+        compose.onNodeWithText("Dismiss “Old talk 😀”?").assertIsDisplayed()
+        compose.onNodeWithText("3 files in the scratch folder", substring = true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Dismiss and erase").performClick()
+        assertEquals(listOf<Any>(ListEvent.DropDismiss, ListEvent.ConfirmDismiss), did)
     }
 
     @Test

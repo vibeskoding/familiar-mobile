@@ -121,8 +121,11 @@ sealed interface ListNews {
 
     data class Moved(val folder: String) : ListNews
 
-    /** [deleted] are in the trash; [elsewhere] run in an editor or a terminal and [failed] could not be deleted. */
-    data class Deleted(val deleted: Int, val elsewhere: Int, val failed: Int) : ListNews
+    /**
+     * [deleted] are in the trash; [elsewhere] run in an editor or a terminal and [failed] could not be deleted.
+     * [jobsLeft] background jobs of the deleted ones were not moved.
+     */
+    data class Deleted(val deleted: Int, val elsewhere: Int, val failed: Int, val jobsLeft: Int = 0) : ListNews
 
     /** The session called [title] is back. */
     data class Restored(val title: String) : ListNews

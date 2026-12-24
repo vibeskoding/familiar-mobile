@@ -56,11 +56,18 @@ public object CliSessionTrash : SessionTrash {
         val sessionId = row.sessionId?.takeIf(::isSessionUuid)
             ?: return Outcome.Failure(ChangeError.Host(HostError.Rejected("not a session id")))
         return SessionJobs(link, sessionId).rows().flatMap { rows ->
-            val running = rows.filter { it.isJob && it.hasProcess }.mapNotNullTo(mutableSetOf()) { it.id }
+            val jobs = rows.filter { it.isJob }
+            val running = jobs.filter { it.hasProcess }.mapNotNullTo(mutableSetOf()) { it.id }
             linesFrom(link, planTrashScript(sessionId), READ_TIMEOUT)
                 .flatMap { planOf(it, sessionId) }
-                .map { it.copy(running = running) }
+                .map { plan -> plan.copy(running = running, jobsLeft = leftBy(plan, jobs)) }
         }
+    }
+
+    /** The ids of the listed [jobs] whose folder [plan] does not move. */
+    private fun leftBy(plan: DeletePlan, jobs: List<SessionRow>): Set<String> {
+        val planned = plan.items.mapTo(mutableSetOf()) { it.item.path }
+        return jobs.mapNotNull { it.id }.filterTo(mutableSetOf()) { "jobs/$it" !in planned }
     }
 
     override suspend fun entries(link: HostLink): Outcome<List<TrashEntry>, ChangeError> =

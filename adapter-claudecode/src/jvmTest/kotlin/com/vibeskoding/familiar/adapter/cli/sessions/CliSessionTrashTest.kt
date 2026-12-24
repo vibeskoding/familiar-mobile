@@ -23,6 +23,9 @@ private const val SESSION = "0a1b2c3d-0000-4000-8000-000000000001"
 private const val OTHER = "0a1b2c3d-0000-4000-8000-000000000002"
 private const val JOB = "0a1b2c3d"
 
+/** The most of a job record that is read. */
+private const val RECORD_LIMIT = 262_144
+
 /** Quotes, a line break and an emoji, none of which may break the manifest. */
 private val TITLE = """
     Fix "the" parser
@@ -102,6 +105,26 @@ class CliSessionTrashTest {
     private fun write(path: String, text: String) = File(config, path).apply {
         parentFile.mkdirs()
         writeText(text)
+    }
+
+    /** A listed job whose record names no session that can be read stays where it is, so the plan has to say so. */
+    @Test
+    fun aListedJobWhoseRecordCannotBeReadIsNamedAsLeftBehind() = runTest {
+        list(jobRow(JOB, SESSION))
+        val confirmed = planned()
+        assertEquals(emptySet(), confirmed.jobsLeft)
+        val tooLarge = """{"sessionId":"$SESSION","note":"${"x".repeat(RECORD_LIMIT)}"}"""
+        listOf(tooLarge, "not json", null).forEach { record ->
+            val file = File(config, "jobs/$JOB/state.json")
+            if (record == null) file.delete() else file.writeText(record)
+            assertEquals(setOf(JOB), planned().jobsLeft)
+            // The question said nothing of it, so nothing is moved before the person saw that.
+            assertEquals(failure(ChangeError.PlanGrew), delete(confirmed))
+        }
+        assertEquals(Outcome.Success(Unit), delete(planned()))
+        assertEquals(true, File(config, "jobs/$JOB/tmp/scratch").exists())
+        assertEquals(false, File(config, "projects/-w-app/$SESSION.jsonl").exists())
+        assertEquals(emptyList(), calls())
     }
 
     private fun contents(): Map<String, String?> =
