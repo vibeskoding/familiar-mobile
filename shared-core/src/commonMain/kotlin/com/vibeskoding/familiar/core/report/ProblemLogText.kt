@@ -55,6 +55,4 @@ public object ProblemLogText {
 
     /** Stands for a field that is no number; no count and no time is ever negative. */
     private const val UNREADABLE = -1L
-
-    private fun <V : CatalogueValue> List<V>.withKey(key: String): V? = firstOrNull { it.key == key }
 }

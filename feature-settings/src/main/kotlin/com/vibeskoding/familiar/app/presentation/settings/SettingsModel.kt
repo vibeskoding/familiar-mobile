@@ -6,9 +6,9 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.DensityChoice
-import com.vibeskoding.familiar.core.settings.LineHeightChoice
 import com.vibeskoding.familiar.core.settings.LockGrace
 import com.vibeskoding.familiar.core.settings.Setting
+import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.core.settings.StoredChoice
 import com.vibeskoding.familiar.core.settings.ThemeChoice
 import com.vibeskoding.familiar.host.computer.ComputerRepository
@@ -36,17 +36,24 @@ class SettingsModel(
     /** Counts the clears, so that the sizes are read again after each. */
     private val clears = MutableStateFlow(0)
     private val preferences: List<PreferenceItem> =
-        listOf(SwitchItem.entries, ChoiceItem.entries).flatten().filter { it.setting in wired }
+        listOf(SwitchItem.entries, ChoiceItem.entries, SliderItem.entries).flatten().filter { it.setting in wired }
+
+    /** A problem can be reported while the record of problems is on (US-211.1). */
+    val canReport: Flow<Boolean> = store.observe(Settings.problemReports)
 
     val ui: Flow<SettingsUi> =
-        combine(values(), clearRows(computers), updates, failure) { rows, clear, update, failed ->
-            SettingsUi(sectionsOf(rows, clear, update), failed)
+        combine(values(), clearRows(computers), updates, failure, canReport) { rows, clear, update, failed, reports ->
+            SettingsUi(sectionsOf(rows, clear, update), failed, reports)
         }
 
     suspend fun switch(item: SwitchItem, on: Boolean) = report(store.set(item.setting, on), SettingsFailure.NotSaved)
 
     suspend fun choose(item: ChoiceItem, choice: StoredChoice) =
         report(store.set(item.setting, choice.key), SettingsFailure.NotSaved)
+
+    /** [value] is one that [item] offers, or the empty text to follow again. */
+    suspend fun slide(item: SliderItem, value: String) =
+        report(store.set(item.setting, value), SettingsFailure.NotSaved)
 
     /** Clears the cache of [computer], or of every computer when it is null; computers, keys and settings stay. */
     suspend fun clear(computer: Computer?) {
@@ -76,6 +83,7 @@ class SettingsModel(
     private fun valueOf(item: PreferenceItem): Flow<Pair<PreferenceItem, SettingsRow>> = when (item) {
         is SwitchItem -> store.observe(item.setting).map { item to SettingsRow.Switch(item, it) }
         is ChoiceItem -> store.observe(item.setting).map { item to SettingsRow.Choice(item, item.read(it).key) }
+        is SliderItem -> store.observe(item.setting).map { item to SettingsRow.Slider(item, it) }
     }
 
     private fun sectionsOf(
@@ -112,7 +120,6 @@ class SettingsModel(
 private fun ChoiceItem.read(text: String): StoredChoice = when (this) {
     ChoiceItem.Theme -> ThemeChoice.of(text)
     ChoiceItem.Density -> DensityChoice.of(text)
-    ChoiceItem.ChatLine -> LineHeightChoice.of(text)
     ChoiceItem.Background -> BackgroundConnection.of(text)
     ChoiceItem.LockDelay -> LockGrace.of(text)
 }

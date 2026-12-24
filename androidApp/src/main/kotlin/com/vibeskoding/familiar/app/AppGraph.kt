@@ -76,7 +76,7 @@ internal class AppGraph(override val platform: Platform) : AppServices {
     private val composer by lazy { ComposerWiring(this) }
     private val terminalView by lazy { TerminalWiring(this) }
     private val files by lazy { FilesWiring(this) }
-    private val settingsScreens by lazy { SettingsWiring(this) }
+    private val settingsScreens by lazy { SettingsWiring(this, chatTexts = null) }
 
     override val connections: HostConnections get() = computers.connections
     override val sessions: SessionDirectory get() = sessionList.directory
@@ -129,7 +129,6 @@ internal class AppGraph(override val platform: Platform) : AppServices {
             Destination.ComputerCards::class,
             Destination.Project::class,
             Destination.Agents::class,
-            Destination.Report::class,
         )
     }
 }

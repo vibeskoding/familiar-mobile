@@ -51,7 +51,10 @@ class SettingsModelTest {
         }
     }
     private val every: Set<Setting<*>> =
-        (SwitchItem.entries.map { it.setting } + ChoiceItem.entries.map { it.setting }).toSet()
+        (
+            SwitchItem.entries.map { it.setting } + ChoiceItem.entries.map { it.setting } +
+                SliderItem.entries.map { it.setting }
+            ).toSet()
 
     private fun model(wired: Set<Setting<*>> = every, store: SettingsStore = this.store) =
         SettingsModel(store, FakeComputers(desk), flowOf(updates), cache, wired)
@@ -67,7 +70,7 @@ class SettingsModelTest {
             listOf(
                 SettingsRow.Choice(ChoiceItem.Theme, "system"),
                 SettingsRow.Choice(ChoiceItem.Density, "normal"),
-                SettingsRow.Choice(ChoiceItem.ChatLine, "1.5"),
+                SettingsRow.Slider(SliderItem.ChatLine, ""),
             ),
             model.rows(SettingsSection.Appearance),
         )
@@ -108,12 +111,12 @@ class SettingsModelTest {
         model.switch(SwitchItem.EnterSends, false)
         model.choose(ChoiceItem.Background, BackgroundConnection.Always)
         model.choose(ChoiceItem.Density, DensityChoice.Compact)
-        model.choose(ChoiceItem.ChatLine, LineHeightChoice.Loose)
+        model.slide(SliderItem.ChatLine, LineHeightChoice.Loose.key)
         assertEquals("1.8", store.observe(Settings.chatLineHeight).first())
         assertEquals(
             listOf(
                 SettingsRow.Choice(ChoiceItem.Density, "compact"),
-                SettingsRow.Choice(ChoiceItem.ChatLine, "1.8"),
+                SettingsRow.Slider(SliderItem.ChatLine, "1.8"),
             ),
             model.rows(SettingsSection.Appearance).takeLast(2),
         )

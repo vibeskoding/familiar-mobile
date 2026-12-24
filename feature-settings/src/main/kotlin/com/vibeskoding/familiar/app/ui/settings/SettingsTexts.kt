@@ -4,11 +4,11 @@ import androidx.annotation.StringRes
 import com.vibeskoding.familiar.app.presentation.settings.ChoiceItem
 import com.vibeskoding.familiar.app.presentation.settings.PlaceItem
 import com.vibeskoding.familiar.app.presentation.settings.SettingsSection
+import com.vibeskoding.familiar.app.presentation.settings.SliderItem
 import com.vibeskoding.familiar.app.presentation.settings.SwitchItem
 import com.vibeskoding.familiar.app.settings.R
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.DensityChoice
-import com.vibeskoding.familiar.core.settings.LineHeightChoice
 import com.vibeskoding.familiar.core.settings.LockGrace
 import com.vibeskoding.familiar.core.settings.StoredChoice
 import com.vibeskoding.familiar.core.settings.ThemeChoice
@@ -46,6 +46,9 @@ internal fun textsOf(section: SettingsSection): ItemTexts = when (section) {
 }
 
 internal fun textsOf(item: SwitchItem): ItemTexts = when (item) {
+    SwitchItem.LiveReply ->
+        texts(R.string.settings_live_reply, R.string.settings_live_reply_help, UiAction.Details)
+
     SwitchItem.AutoCompact ->
         texts(R.string.settings_auto_compact, R.string.settings_auto_compact_help, UiAction.Command)
 
@@ -72,10 +75,13 @@ internal fun textsOf(item: SwitchItem): ItemTexts = when (item) {
 
 internal fun textsOf(item: ChoiceItem): ItemTexts = when (item) {
     ChoiceItem.Theme -> texts(R.string.settings_theme, null, UiAction.Theme)
-    ChoiceItem.Density -> texts(R.string.settings_density, null, UiAction.GroupBy)
-    ChoiceItem.ChatLine -> texts(R.string.settings_chat_line, null, UiAction.Sort)
+    ChoiceItem.Density -> texts(R.string.settings_density, null, UiAction.Density)
     ChoiceItem.Background -> texts(R.string.settings_background_keep, null, UiAction.BackgroundConnection)
     ChoiceItem.LockDelay -> texts(R.string.settings_lock_delay, null, UiAction.LockNow)
+}
+
+internal fun textsOf(item: SliderItem): ItemTexts = when (item) {
+    SliderItem.ChatLine -> texts(R.string.settings_chat_line, R.string.settings_chat_line_help, UiAction.Sort)
 }
 
 internal fun textsOf(item: PlaceItem): ItemTexts = when (item) {
@@ -88,7 +94,6 @@ internal fun textsOf(item: PlaceItem): ItemTexts = when (item) {
 internal fun textsOf(choice: StoredChoice): ChoiceTexts = when (choice) {
     is ThemeChoice -> themeTexts(choice)
     is DensityChoice -> densityTexts(choice)
-    is LineHeightChoice -> lineTexts(choice)
     is BackgroundConnection -> backgroundTexts(choice)
     is LockGrace -> graceTexts(choice)
     else -> error("no words for ${choice.key}")
@@ -103,19 +108,6 @@ private fun themeTexts(choice: ThemeChoice) = when (choice) {
 private fun densityTexts(choice: DensityChoice) = when (choice) {
     DensityChoice.Normal -> ChoiceTexts(R.string.settings_density_normal, R.string.settings_density_normal_help)
     DensityChoice.Compact -> ChoiceTexts(R.string.settings_density_compact, R.string.settings_density_compact_help)
-}
-
-private fun lineTexts(choice: LineHeightChoice): ChoiceTexts {
-    val label = when (choice) {
-        LineHeightChoice.Tight -> R.string.settings_chat_line_12
-        LineHeightChoice.Snug -> R.string.settings_chat_line_13
-        LineHeightChoice.Close -> R.string.settings_chat_line_14
-        LineHeightChoice.Standard -> R.string.settings_chat_line_15
-        LineHeightChoice.Relaxed -> R.string.settings_chat_line_16
-        LineHeightChoice.Open -> R.string.settings_chat_line_17
-        LineHeightChoice.Loose -> R.string.settings_chat_line_18
-    }
-    return ChoiceTexts(label, R.string.settings_chat_line_help)
 }
 
 private fun backgroundTexts(choice: BackgroundConnection) = when (choice) {

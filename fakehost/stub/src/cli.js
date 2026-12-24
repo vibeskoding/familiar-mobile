@@ -178,7 +178,7 @@ async function interactive(ctx, streams) {
   }
   const started = await startWorker(ctx, record, undefined, false);
   try {
-    await attach(ctx.config, started.id, terminalIo(streams.stdin, streams.stdout));
+    await attach(ctx.config, started.id, terminalIo(streams.stdin, streams.stdout), { owns: true });
   } finally {
     await stop({ ...ctx, out: { write: () => {} } }, started.id);
   }

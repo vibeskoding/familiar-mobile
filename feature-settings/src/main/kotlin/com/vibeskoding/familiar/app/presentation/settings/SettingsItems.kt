@@ -2,7 +2,6 @@ package com.vibeskoding.familiar.app.presentation.settings
 
 import com.vibeskoding.familiar.core.settings.BackgroundConnection
 import com.vibeskoding.familiar.core.settings.DensityChoice
-import com.vibeskoding.familiar.core.settings.LineHeightChoice
 import com.vibeskoding.familiar.core.settings.LockGrace
 import com.vibeskoding.familiar.core.settings.Setting
 import com.vibeskoding.familiar.core.settings.Settings
@@ -32,6 +31,7 @@ enum class SwitchItem(
     override val setting: SwitchSetting,
     override val parent: SwitchItem? = null,
 ) : PreferenceItem {
+    LiveReply(SettingsSection.Chat, Settings.showLiveReply),
     AutoCompact(SettingsSection.Chat, Settings.autoCompact),
     LockScreenDetails(SettingsSection.Notifications, Settings.lockScreenDetails),
     AppLock(SettingsSection.Security, Settings.appLock),
@@ -52,9 +52,17 @@ enum class ChoiceItem(
 ) : PreferenceItem {
     Theme(SettingsSection.Appearance, Settings.theme, ThemeChoice.entries),
     Density(SettingsSection.Appearance, Settings.density, DensityChoice.entries),
-    ChatLine(SettingsSection.Appearance, Settings.chatLineHeight, LineHeightChoice.entries),
     Background(SettingsSection.Background, Settings.keepConnected, BackgroundConnection.entries),
     LockDelay(SettingsSection.Security, Settings.lockGrace, LockGrace.entries, SwitchItem.AppLock),
+}
+
+/** A row with a slider, for a setting that follows something else until the person moves it. */
+enum class SliderItem(
+    override val section: SettingsSection,
+    override val setting: TextSetting,
+    override val parent: SwitchItem? = null,
+) : PreferenceItem {
+    ChatLine(SettingsSection.Appearance, Settings.chatLineHeight),
 }
 
 /** A row that opens another place. */

@@ -9,4 +9,15 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Says that a verified update waits for its install (US-075.1). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- Builds the connections again after an update (TE-78). Only Android can send this broadcast. -->
+        <receiver
+            android:name="com.vibeskoding.familiar.app.settings.AfterUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
 </manifest>

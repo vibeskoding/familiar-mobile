@@ -7,4 +7,9 @@ public object CliAdapterCopy : AdapterCopy {
     override val worksWithLabel: String = "Works with Claude Code"
 
     override val commandName: String = "claude"
+
+    override val agentName: String = "Claude Code"
+
+    override val publicFiles: List<String> =
+        listOf("/.claude/settings.json", "/.claude/settings.local.json", "/.claude/CLAUDE.md")
 }

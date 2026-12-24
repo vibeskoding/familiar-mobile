@@ -39,6 +39,8 @@ class DailyCheckTest {
         assertTrue(background.awaitTermination(TIMEOUT_SECONDS, TimeUnit.SECONDS))
     }
 
+    // reason: this get waits for a future; it looks nothing up
+    @Suppress("ExplicitCollectionElementAccessMethod")
     private fun planned() = WorkManager.getInstance(context).getWorkInfosForUniqueWork(DailyCheck.NAME)
         .get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
 

@@ -26,6 +26,7 @@ import com.vibeskoding.familiar.app.presentation.settings.SettingsFailure
 import com.vibeskoding.familiar.app.presentation.settings.SettingsRow
 import com.vibeskoding.familiar.app.presentation.settings.SettingsSection
 import com.vibeskoding.familiar.app.presentation.settings.SettingsUi
+import com.vibeskoding.familiar.app.presentation.settings.SliderItem
 import com.vibeskoding.familiar.app.presentation.settings.SwitchItem
 import com.vibeskoding.familiar.app.ui.update.UpdateActions
 import com.vibeskoding.familiar.core.computer.Computer
@@ -49,9 +50,15 @@ class SettingsScreenTest {
 
     private val events = mutableListOf<String>()
     private val actions = SettingsActions(
-        moves = SettingsMoves({ events += "back" }, { events += "open $it" }, { events += "about" }),
+        moves = SettingsMoves(
+            { events += "back" },
+            { events += "open $it" },
+            { events += "about" },
+            { events += "report" },
+        ),
         switch = { item, on -> events += "$item $on" },
         choose = { item, choice -> events += "$item ${choice.key}" },
+        slide = { item, value -> events += "$item $value" },
         clear = { events += "clear ${it?.label}" },
         updates = UpdateActions({}, {}, {}, {}, {}),
     )
@@ -165,7 +172,8 @@ class SettingsScreenTest {
     fun everyItemAndChoiceHasWordsInBothLanguages() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val texts = SettingsSection.entries.map(::textsOf) + SwitchItem.entries.map(::textsOf) +
-            ChoiceItem.entries.map(::textsOf) + PlaceItem.entries.map(::textsOf)
+            ChoiceItem.entries.map(::textsOf) + PlaceItem.entries.map(::textsOf) +
+            SliderItem.entries.map(::textsOf)
         val choices = ChoiceItem.entries.flatMap { it.choices }.map(::textsOf)
         val ids = texts.flatMap { listOfNotNull(it.title, it.help) } + choices.flatMap { listOf(it.label, it.meaning) }
         assertTrue(ids.all { context.getString(it).isNotBlank() })

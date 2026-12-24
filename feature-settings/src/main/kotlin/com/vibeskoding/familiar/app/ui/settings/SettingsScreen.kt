@@ -37,6 +37,7 @@ import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.RowTexts
 import com.vibeskoding.familiar.ui.system.component.currentWidthClass
 import com.vibeskoding.familiar.ui.system.icons.ActionIcons
+import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -118,6 +119,13 @@ private fun Categories(
                 selected = item.section == chosen?.section,
             )
         }
+        if (ui.canReport) {
+            item(key = "report") {
+                val help = stringResource(R.string.settings_report_help)
+                val texts = RowTexts(stringResource(R.string.settings_report), help, FamiliarIcon.BugReport)
+                ActionRow(texts, actions.moves.report)
+            }
+        }
         item(key = "about") {
             val help = stringResource(R.string.settings_about_help)
             val icon = ActionIcons.of(UiAction.Details)
@@ -136,6 +144,7 @@ private fun Rows(section: SectionUi, actions: SettingsActions, ask: (Question) -
 private fun keyOf(row: SettingsRow): String = when (row) {
     is SettingsRow.Switch -> "switch ${row.item.name}"
     is SettingsRow.Choice -> "choice ${row.item.name}"
+    is SettingsRow.Slider -> "slider ${row.item.name}"
     is SettingsRow.Place -> "place ${row.item.name}"
     is SettingsRow.Updates -> "updates"
     is SettingsRow.Clear -> "clear ${row.computer?.id}"
