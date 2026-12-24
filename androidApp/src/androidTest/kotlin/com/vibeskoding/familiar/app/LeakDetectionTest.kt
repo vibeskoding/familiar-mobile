@@ -2,8 +2,11 @@ package com.vibeskoding.familiar.app
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import leakcanary.LeakAssertions
+import org.junit.After
 import org.junit.Assert.assertThrows
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -13,6 +16,17 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LeakDetectionTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    /** Our own launch path has to stay clean: here a violation ends the run. */
+    @Before
+    fun endTheRunOnAViolation() = instrumentation.runOnMainSync { DebugGuards.install(GuardReaction.Crash) }
+
+    @After
+    fun restoreTheGuardsOfTheApp() = instrumentation.runOnMainSync {
+        (instrumentation.targetContext.applicationContext as FamiliarApplication).installGuards()
+    }
+
     @Test
     fun aSeededActivityLeakFailsTheTest() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

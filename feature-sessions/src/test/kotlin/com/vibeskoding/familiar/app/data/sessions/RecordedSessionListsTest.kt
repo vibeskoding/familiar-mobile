@@ -1,8 +1,8 @@
 package com.vibeskoding.familiar.app.data.sessions
 
-import com.vibeskoding.familiar.app.feature.records.CachedSession
-import com.vibeskoding.familiar.app.feature.records.SessionCache
-import com.vibeskoding.familiar.app.feature.records.SessionCursor
+import com.vibeskoding.familiar.host.records.CachedSession
+import com.vibeskoding.familiar.host.records.SessionCache
+import com.vibeskoding.familiar.host.records.SessionCursor
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.SessionState

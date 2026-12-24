@@ -15,11 +15,16 @@ private const val HEAD_BYTES = 65_536
 /** How much of the end is read: the latest titles and how the last turn ended. */
 private const val TAIL_BYTES = 262_144
 
-/** `agents`: prints the agent list and the processes an editor window started, when the answer changed. */
+/**
+ * `agents`: prints the agent list and the processes an editor window started, when the answer changed. `limited` keeps
+ * the command in the process group of the script, so that it ends with the channel; GNU `timeout` does so only with
+ * `--foreground`, and BusyBox, which has no such option, always does.
+ */
 private val AGENTS_PART = $$"""
     limited() {
-      if command -v timeout >/dev/null 2>&1; then timeout $$LIST_SECONDS "$@"
+      if timeout --foreground 1 true 2>/dev/null; then timeout --foreground $$LIST_SECONDS "$@"
       elif command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec @ARGV' $$LIST_SECONDS "$@"
+      elif command -v timeout >/dev/null 2>&1; then timeout $$LIST_SECONDS "$@"
       else "$@"; fi
     }
     one_line() { tr '\r\n\t' '   '; }

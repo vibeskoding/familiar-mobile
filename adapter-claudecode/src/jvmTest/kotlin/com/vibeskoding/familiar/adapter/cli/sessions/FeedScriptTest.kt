@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.adapter.cli.sessions
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.session.SessionReading
+import com.vibeskoding.familiar.host.transport.remoteScript
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File
 import java.nio.file.Files
@@ -13,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /** Runs the real script with a stub command in an empty home folder, as the computer would. */
 class FeedScriptTest {
@@ -198,7 +200,40 @@ class FeedScriptTest {
         assertEquals(expected, rows.map { Triple(it.sessionId.orEmpty(), it.title, it.endState) }.toSet())
     }
 
+    @Test
+    fun aListCommandThatHangsEndsWhenThePhoneGoes() {
+        val pidFile = File(home, "pid")
+        command.writeText(
+            "#!/bin/sh\necho $$ > '${pidFile.path}.new'; mv '${pidFile.path}.new' '${pidFile.path}'; exec sleep 300\n",
+        )
+        command.setExecutable(true)
+        val wrapped = checkNotNull(remoteScript(feedScript(0), runId = 1, timeout = 1.minutes).getOrNull())
+        val process = ProcessBuilder("/bin/sh", "-s").apply {
+            environment().clear()
+            environment() += mapOf("HOME" to home.path, "PATH" to "${command.parent}:/usr/bin:/bin")
+        }.start()
+        try {
+            val input = process.outputStream
+            input.write(wrapped.toByteArray())
+            input.flush()
+            assertTrue(waitFor { pidFile.exists() }, "the list command never started")
+            val listing = ProcessHandle.of(pidFile.readText().trim().toLong())
+            input.close()
+            assertTrue(waitFor { listing.isEmpty || !listing.get().isAlive }, "the list command outlived the phone")
+        } finally {
+            process.end()
+        }
+    }
+
+    /** Polls because the process belongs to the script, not to this test; it gives up after [END_SECONDS]. */
+    private fun waitFor(condition: () -> Boolean): Boolean {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(END_SECONDS)
+        while (!condition() && System.nanoTime() < end) Thread.sleep(POLL_MILLIS)
+        return condition()
+    }
+
     private companion object {
         const val END_SECONDS = 5L
+        const val POLL_MILLIS = 20L
     }
 }

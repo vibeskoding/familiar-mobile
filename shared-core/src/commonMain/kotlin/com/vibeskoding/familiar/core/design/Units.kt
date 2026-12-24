@@ -9,6 +9,8 @@ public value class Dp(public val value: Float) : Comparable<Dp> {
 
     public operator fun minus(other: Dp): Dp = Dp(value - other.value)
 
+    public operator fun times(share: Float): Dp = Dp(value * share)
+
     public operator fun div(parts: Float): Dp = Dp(value / parts)
 
     override fun compareTo(other: Dp): Int = value.compareTo(other.value)

@@ -35,6 +35,7 @@ class SessionListModelTest {
     fun aConnectedComputerWithItsListNeedsNoNotice() {
         assertNull(troubleOf(online, null))
         assertNull(troubleOf(online, SessionListError.Transport(HostError.NotConnected)))
+        assertNull(troubleOf(online, SessionListError.Transport(HostError.Rejected("channel limit reached"))))
     }
 
     @Test
