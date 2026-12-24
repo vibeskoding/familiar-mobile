@@ -2,7 +2,7 @@
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
 - Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (217 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **699 checks**, **1330 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Size: **701 checks**, **1332 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -4206,6 +4206,12 @@ line two" into field "field:Message"
 6. Assert: the closed row of the call and its label hide nothing either
 7. Assert: the one-line form of a call (Agents panel, working line) hides nothing either
 8. Assert: the outputs: red stays red, and a mark stands for each run of dropped codes
+9. Do: the same characters in a path, a written file, an edit, a tool name and a sub-agent
+10. Advance the simulated clock 100 ms
+11. Assert: nothing hides: not in a text, a label or a tooltip of the group
+12. Assert: the written file is two lines, its hidden characters where they stand
+13. Assert: the terminal question, the card and the one-line forms escape the tool, the title, the subject and every option
+14. Assert: a second line is counted, never dropped in silence; one line and a closing line feed have no mark (TN)
 
 ### PC-30 Security: a reply fence that names a language shows escape codes as text, also in its copy and after its first screen (TP); an `ansi` fence and one with no language that starts with colours are drawn as program output (TN)
 
@@ -4215,6 +4221,22 @@ line two" into field "field:Message"
 3. Assert: sh is text, the other two are coloured
 4. Do: copy the first block
 5. Assert: the copy holds what is shown
+6. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+7. Do: put 2 entries in the transcript of s05
+8. Advance the simulated clock 100 ms
+9. Assert: lone carriage returns, separators, fillers, tags and stray selectors are seen in a fence, inline code, a blocked link and a table; an emoji keeps its parts (TN)
+10. Assert: what is copied hides nothing either: the reply, the table, the block
+11. Assert: an export names the tool in full, and its hidden characters
+12. Do: copy a message the person wrote
+13. Advance the simulated clock 50 ms
+14. Assert: it is copied as it was written (TN)
+
+### PC-32 DEC-191: one very long line of terminal output takes linear time: 1,400,000 characters of colours and dropped codes are drawn within 3 s (they took 9.9 s), whole, in a fence and in a tool row (TP); a selection over it copies the line without added line feeds, and a short line is not cut (TN)
+
+- Stories: US-198, US-022 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: draw them
+3. Assert: all are whole and quick
 
 ### PC-13 US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)
 
@@ -4533,6 +4555,7 @@ line two" into field "field:Message"
 16. Expect visible: "Not saved in it."
 17. Press key Escape
 18. Assert: a folder that needs no question is open to ask
+19. Assert: only a folder known to be trusted is: an empty, unknown, nested or differently written path is not (TP); the known one with a slash more is (TN)
 
 ### PC-27 DEC-193: a reply or a message with nothing to show draws nothing (the corpus case a-blank-reply-text-draws-nothing) (TP); a reply being written, a message with a picture and a reply after a blank one are drawn (TN)
 
@@ -6612,6 +6635,17 @@ line two" into field "field:Message"
 5. Assert: two drawn, the packet asks, the last is an error
 6. Do: press Show preview on the packet
 7. Assert: it draws
+
+### PC-31 DEC-191: work that neither the lines nor the nodes of a diagram show is weighed too: the participants of a sequence, the days `excludes` tests, links side by side over many rows, and labels in a narrow width ask for a tap (TP), and are free to draw at the limit (TN); aliases of aliases in the settings or in `@{...}` data are neither read nor drawn as aliases
+
+- Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: weigh them
+3. Assert: each is what it should be, and nothing that needs no tap takes 4 s (they took 4 s to over 40 s)
+4. Do: a sequence past the limit in a chat
+5. Expect visible: "Large diagram (102 participants)"
+6. Tap "Show preview"
+7. Assert: after the tap it draws
 
 ### RD-30 B3 file viewer: hostile Markdown is drawn and the file type is read within 500 ms each; links, code spans, emphasis, headings and ragged tables still read as written (TP and TN)
 
@@ -9519,9 +9553,9 @@ and it failed" into field "field:What happened?"
 17. Expect NOT visible: "Code theme"
 
 
-## Latest results (merged 2026-12-24T06:31:41.157Z)
+## Latest results (merged 2026-12-24T08:07:57.452Z)
 
-- Runs: 1330, pass 1330, fail 0. Stories all green: 197 of 197 with a run.
+- Runs: 1332, pass 1332, fail 0. Stories all green: 197 of 197 with a run.
 - Checks with no run in any report: 0 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
@@ -9892,6 +9926,8 @@ and it failed" into field "field:What happened?"
 | PC-28 | pass | phone |  |
 | PC-29 | pass | phone, tablet-landscape |  |
 | PC-30 | pass | phone |  |
+| PC-31 | pass | phone |  |
+| PC-32 | pass | phone |  |
 | PC-13 | pass | phone, tablet-landscape |  |
 | PC-14 | pass | phone, tablet-landscape |  |
 | PC-15 | pass | phone, tablet-landscape |  |
