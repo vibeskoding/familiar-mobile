@@ -15,22 +15,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.vibeskoding.familiar.app.sessions.R
 import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.session.OverviewCard
-import com.vibeskoding.familiar.core.session.SessionEntry
+import com.vibeskoding.familiar.core.organise.OverviewCard
+import com.vibeskoding.familiar.core.organise.nameOf
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.SessionStatus
 import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.component.FamiliarMenu
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
-import com.vibeskoding.familiar.ui.system.component.MenuEntry
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
-import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -42,6 +41,7 @@ internal fun SessionListRow(
     card: OverviewCard,
     context: RowContext,
     actions: SessionListActions,
+    onDialog: (ListDialog) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
@@ -65,41 +65,33 @@ internal fun SessionListRow(
             RowText(card, context, Modifier.weight(1f))
         }
         if (isMenuOpen) {
-            FamiliarMenu(menuOf(card.entry, actions) { areDetailsOpen = true }) { isMenuOpen = false }
+            val targets = MenuTargets(actions, onDialog) { areDetailsOpen = true }
+            FamiliarMenu(menuOf(card, context, targets)) { isMenuOpen = false }
         }
     }
     if (areDetailsOpen) SessionDetails(card, context.nowMillis) { areDetailsOpen = false }
 }
 
+/** The title with the small facts beside it, then the place, then what the session waits for. */
 @Composable
 private fun RowText(card: OverviewCard, context: RowContext, modifier: Modifier) {
     val row = card.entry.row
-    val palette = FamiliarTheme.palette
-    val muted = palette.surface.foregroundMuted
+    val muted = FamiliarTheme.palette.surface.foregroundMuted
     Column(modifier) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FamiliarText(titleOf(row), Modifier.weight(1f), TextRole.Row, maxLines = 2)
-            if (row.kind == SessionRow.KIND_BACKGROUND) {
-                FamiliarIconImage(
-                    FamiliarIcon.Layers,
-                    stringResource(SystemR.string.background_session),
-                    colour = muted,
-                )
-            }
-            row.lastActiveAt?.let { FamiliarText(ageText(it, context.nowMillis), role = TextRole.Meta, colour = muted) }
+            MarkedText(titleOf(row), context.search, Modifier.weight(1f), TextRole.Row, maxLines = 2)
+            RowFacts(card, context)
         }
+        val place = listOfNotNull(
+            context.nameOf(card.entry.ref.computerId, row.cwd),
+            card.entry.computerLabel.takeIf { context.showsComputer },
+        ).joinToString(" · ")
         Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
-            val needsYou = card.icon.status == SessionStatus.NeedsYou
-            val colour = if (needsYou) palette.state.waitingText else muted
-            FamiliarText(stringResource(wordOf(card.activity)), role = TextRole.Meta, colour = colour)
-            val place = listOfNotNull(
-                folderOf(row.cwd),
-                card.entry.computerLabel.takeIf { context.showsComputer },
-            ).joinToString(" · ")
-            FamiliarText(place, Modifier.weight(1f), TextRole.Meta, muted, maxLines = 1)
+            MarkedText(place, context.search, Modifier.weight(1f), TextRole.Meta, muted, maxLines = 1)
+            RunningAgents(row.runningAgents)
         }
         cleanName(row.waitingFor).takeIf { it.isNotEmpty() }?.let {
             FamiliarText(stringResource(SystemR.string.waiting_for, it), role = TextRole.Meta, maxLines = 2)
@@ -107,34 +99,31 @@ private fun RowText(card: OverviewCard, context: RowContext, modifier: Modifier)
     }
 }
 
+/** "2 agents" while agents of the session run; nothing else (US-017.1, DEC-78). */
+@Composable
+private fun RunningAgents(count: Int) {
+    if (count <= 0) return
+    val text = pluralStringResource(R.plurals.sessions_agents_running, count, count)
+    val muted = FamiliarTheme.palette.surface.foregroundMuted
+    FamiliarText(text, role = TextRole.Meta, colour = muted, maxLines = 1)
+}
+
+/** What the session does, whether it runs in the background, and how long ago it was active. */
+@Composable
+private fun RowFacts(card: OverviewCard, context: RowContext) {
+    val palette = FamiliarTheme.palette
+    val muted = palette.surface.foregroundMuted
+    val row = card.entry.row
+    val needsYou = card.icon.status == SessionStatus.NeedsYou
+    val word = if (card.entry.ref in context.changing) R.string.sessions_organise_changing else wordOf(card.activity)
+    val colour = if (needsYou) palette.state.waitingText else muted
+    FamiliarText(stringResource(word), role = TextRole.Meta, colour = colour, maxLines = 1)
+    if (row.kind == SessionRow.KIND_BACKGROUND) {
+        FamiliarIconImage(FamiliarIcon.Layers, stringResource(SystemR.string.background_session), colour = muted)
+    }
+    row.lastActiveAt?.let { FamiliarText(ageText(it, context.nowMillis), role = TextRole.Meta, colour = muted) }
+}
+
 /** The name the person or the agent gave it, else its id; one clean line. */
 @Composable
-internal fun titleOf(row: SessionRow): String = cleanName(row.name)
-    .ifEmpty { cleanName(row.title) }
-    .ifEmpty { stringResource(SystemR.string.untitled_session) }
-
-@Composable
-private fun menuOf(entry: SessionEntry, actions: SessionListActions, onDetails: () -> Unit): List<MenuEntry> {
-    val title = titleOf(entry.row)
-    val folder = entry.row.cwd
-    return listOfNotNull(
-        MenuEntry(
-            UiAction.Copy,
-            stringResource(R.string.sessions_copy_title),
-            { actions.onCopy(CopiedText.Plain(title)) },
-        ),
-        folder?.let {
-            MenuEntry(
-                UiAction.Copy,
-                stringResource(R.string.sessions_copy_folder),
-                { actions.onCopy(CopiedText.Sensitive(it)) },
-            )
-        },
-        MenuEntry(
-            UiAction.Copy,
-            stringResource(R.string.sessions_copy_id),
-            { actions.onCopy(CopiedText.Plain(entry.ref.sessionId.value)) },
-        ),
-        MenuEntry(UiAction.Details, stringResource(R.string.sessions_details), onDetails),
-    )
-}
+internal fun titleOf(row: SessionRow): String = nameOf(row).ifEmpty { stringResource(SystemR.string.untitled_session) }
