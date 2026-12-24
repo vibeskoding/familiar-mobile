@@ -263,7 +263,8 @@ class ComputersScreensTest {
     @Test
     fun theFormSaysWhatIsWrongAndOpensWhatItSaved() {
         var answer: SaveResult = SaveResult.Invalid(mapOf(ComputerField.Port to FieldProblem.NotAPort))
-        show({ AddComputerScreen(save = { answer }, onSaved = { events += "saved ${it.label}" }, onCancel = {}) }) {
+        val form = AddComputerActions(save = { answer }, saved = { events += "saved ${it.label}" }, cancel = {})
+        show({ AddComputerScreen(form) }) {
             button("Save and connect")
         }
         compose.onNodeWithText("Save and connect").performClick()

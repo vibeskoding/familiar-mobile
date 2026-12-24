@@ -4,11 +4,13 @@ import android.os.Build
 import android.os.SystemClock
 import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
 import com.vibeskoding.familiar.app.adapter.background.AndroidProcessEnds
+import com.vibeskoding.familiar.app.adapter.background.NoticeButton
 import com.vibeskoding.familiar.app.adapter.lifecycle.ScreenWatch
 import com.vibeskoding.familiar.app.adapter.network.AndroidNetworkWatch
 import com.vibeskoding.familiar.app.adapter.ssh.KeystoreIdentity
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
 import com.vibeskoding.familiar.app.feature.AppServices
+import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
@@ -42,8 +44,7 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
     private val identity = KeystoreIdentity(io, device = { Build.MODEL })
     private val pool by lazy(::startPool)
 
-    /** When the background connection was ended for the app (US-057.5); its unread notice may show elsewhere too. */
-    val health: BackgroundHealth by lazy {
+    private val health: BackgroundHealth by lazy {
         val platform = services.platform
         val ends = AndroidProcessEnds(platform.clock, io) { platform.context }
         BackgroundHealth(platform.phoneState, ends, platform.clock)
@@ -54,6 +55,9 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
 
     /** The screens of this feature. */
     val feature: Feature = ComputersFeature(::ports)
+
+    /** Above every screen: that Android ended the background connection, until the person has read it (US-057.5). */
+    val notices: AppSlot = AppSlot { _, modifier -> UnreadStop(health, services.platform.scope, modifier) }
 
     private fun ports(): ComputersPorts {
         val repository = services.platform.computers
@@ -88,7 +92,14 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         launch { keeper.run() }
         launch { control.run(notice) }
         launch { health.run(control.state) }
-        launch { service.disconnects().collect { keeper.endBackground() } }
+        launch {
+            service.answerButtons { button ->
+                when (button) {
+                    NoticeButton.Disconnect -> keeper.endBackground()
+                    NoticeButton.LockNow -> services.appLocker.lockNow()
+                }
+            }
+        }
     }
 
     /** The background rule of US-057. The clock also counts while the phone sleeps. */

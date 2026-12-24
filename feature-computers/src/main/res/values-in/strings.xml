@@ -11,6 +11,7 @@
     <string name="computers_connected_explained">Ponsel ini dan komputer sudah saling percaya. Sesi Anda tampil di daftar.</string>
     <string name="computers_done">Selesai</string>
     <string name="computers_disconnect">Putuskan</string>
+    <string name="computers_lock_now">Kunci sekarang</string>
     <string name="computers_background_channel">Sambungan latar belakang</string>
     <string name="computers_background_channel_explained">Tampil selama aplikasi menjaga sambungan di latar belakang</string>
     <string name="computers_notice_connected">Tersambung ke %1$s</string>

@@ -13,8 +13,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.adapter.background.AndroidKeepAlive
 import com.vibeskoding.familiar.app.adapter.background.BACKGROUND_NOTICE_ID
 import com.vibeskoding.familiar.app.adapter.background.KeepAliveForegroundService
+import com.vibeskoding.familiar.app.adapter.background.NoticeButton
 import com.vibeskoding.familiar.host.connection.ActiveSessions
 import com.vibeskoding.familiar.host.connection.BackgroundNotice
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -71,7 +73,7 @@ class BackgroundNotificationTest {
         assertTrue(KeepAliveForegroundService.running.value)
         val shown = shadowOf(up).lastForegroundNotification
         assertEquals("Connected to Desk · 1 working · 1 needs you", textOf(shown))
-        assertEquals(listOf("Disconnect"), shown.actions.map { it.title.toString() })
+        assertEquals(listOf("Disconnect", "Lock now"), shown.actions.map { it.title.toString() })
         assertEquals(Notification.VISIBILITY_SECRET, shown.visibility)
         val channel = notifications.getNotificationChannel(shown.channelId)
         assertEquals(NotificationManager.IMPORTANCE_MIN, channel.importance)
@@ -102,21 +104,46 @@ class BackgroundNotificationTest {
         assertEquals(KeepAliveForegroundService::class.java.name, stopped.component?.className)
     }
 
+    /** Presses the button [label] of the notification the service shows. */
+    private fun press(up: KeepAliveForegroundService, label: String) {
+        val actions = shadowOf(up).lastForegroundNotification.actions
+        actions.single { it.title.toString() == label }.actionIntent.send()
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
     @Test
-    fun disconnectIsHeardOnlyWhileTheServiceIsUp() {
-        var presses = 0
+    fun buttonsAreHeardOnlyWhileTheServiceIsUp() {
+        val pressed = mutableListOf<NoticeButton>()
         val before = shadow.registeredReceivers.size
-        scope.launch { keepAlive.disconnects().collect { presses++ } }
+        scope.launch { keepAlive.answerButtons { pressed += it } }
         assertEquals(before, shadow.registeredReceivers.size)
 
         keepAlive.start(notice())
         val up = comeUp(assertNotNull(shadow.nextStartedService))
-        shadowOf(up).lastForegroundNotification.actions.single().actionIntent.send()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(1, presses)
+        press(up, "Disconnect")
+        press(up, "Lock now")
+        assertEquals(listOf(NoticeButton.Disconnect, NoticeButton.LockNow), pressed)
 
         service?.destroy()
         assertEquals(before, shadow.registeredReceivers.size)
+    }
+
+    @Test
+    fun anAnswerIsFinishedAlsoWhenTheServiceEndsMeanwhile() {
+        val stored = CompletableDeferred<Unit>()
+        var locked = false
+        scope.launch {
+            keepAlive.answerButtons {
+                stored.await()
+                locked = true
+            }
+        }
+        keepAlive.start(notice())
+        press(comeUp(assertNotNull(shadow.nextStartedService)), "Lock now")
+        service?.destroy()
+        assertFalse(locked)
+        stored.complete(Unit)
+        assertTrue(locked)
     }
 
     @Test

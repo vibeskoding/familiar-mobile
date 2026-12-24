@@ -9,19 +9,28 @@ import android.content.Intent
 import android.content.IntentFilter
 import com.vibeskoding.familiar.host.connection.BackgroundNotice
 import com.vibeskoding.familiar.host.connection.KeepAliveService
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 /** The one notification of the background connection. */
 internal const val BACKGROUND_NOTICE_ID = 1
 
-/** Sent by the Disconnect button; only this app may send and receive it. */
-internal fun disconnectIntent(context: Context): Intent =
-    Intent("${context.packageName}.DISCONNECT").setPackage(context.packageName)
+/** What the notification offers. */
+internal enum class NoticeButton(private val action: String) {
+    /** Lets every background connection go. */
+    Disconnect("DISCONNECT"),
+
+    /** The next open asks for the app lock at once. */
+    LockNow("LOCK_NOW"),
+    ;
+
+    /** Sent by the button; only this app may send and receive it. */
+    fun intent(context: Context): Intent = Intent("${context.packageName}.$action").setPackage(context.packageName)
+}
 
 /**
  * Keeps the process alive with a foreground service, whose notification [draw] makes. [context] is asked for only when
@@ -56,19 +65,37 @@ internal class AndroidKeepAlive(
         context.stopService(KeepAliveForegroundService.intent(context))
     }
 
-    /** Every press on Disconnect. It listens only while there is such a button. */
-    @OptIn(ExperimentalCoroutinesApi::class) // reason: flatMapLatest is the operator for a source that comes and goes
-    fun disconnects(): Flow<Unit> = running.flatMapLatest { if (it) presses() else emptyFlow() }
+    /**
+     * Gives every pressed button to [answer] until it is cancelled. It listens only while there are buttons. Android
+     * keeps the process alive until an answer is done, also when the service ends meanwhile.
+     */
+    suspend fun answerButtons(answer: suspend (NoticeButton) -> Unit): Unit = coroutineScope {
+        val answers = this
+        running.collectLatest { up -> if (up) listen(answers, answer) }
+    }
 
-    private fun presses(): Flow<Unit> = callbackFlow {
+    private suspend fun listen(answers: CoroutineScope, answer: suspend (NoticeButton) -> Unit) {
         val context = context()
+        val buttons = NoticeButton.entries.associateBy { it.intent(context).action }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                trySend(Unit)
+                val button = buttons[intent.action] ?: return
+                val hold = goAsync()
+                answers.launch {
+                    try {
+                        answer(button)
+                    } finally {
+                        hold.finish()
+                    }
+                }
             }
         }
-        val filter = IntentFilter(disconnectIntent(context).action)
+        val filter = IntentFilter().apply { buttons.keys.forEach(::addAction) }
         context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        awaitClose { context.unregisterReceiver(receiver) }
+        try {
+            awaitCancellation()
+        } finally {
+            context.unregisterReceiver(receiver)
+        }
     }
 }

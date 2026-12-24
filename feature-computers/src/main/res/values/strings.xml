@@ -11,6 +11,7 @@
     <string name="computers_connected_explained">This phone and the computer trust each other. Your sessions show in the list.</string>
     <string name="computers_done">Done</string>
     <string name="computers_disconnect">Disconnect</string>
+    <string name="computers_lock_now">Lock now</string>
     <string name="computers_background_channel">Background connection</string>
     <string name="computers_background_channel_explained">Shows while the app keeps a connection open in the background</string>
     <string name="computers_notice_connected">Connected to %1$s</string>
