@@ -14,8 +14,9 @@ public object Settings {
     /** Block screenshots of the chat, the terminal and previews (DEC-05: off). Approval cards always block them. */
     public val blockScreenshots: SwitchSetting = SwitchSetting("security.block_screenshots", default = false)
 
-    /** Keep the connection of watched sessions while the app is in the background. */
-    public val keepConnected: SwitchSetting = SwitchSetting("connection.keep_connected", default = false)
+    /** What happens to the connections in the background; read it with [BackgroundConnection.of]. */
+    public val keepConnected: TextSetting =
+        TextSetting("connection.keep_connected", default = BackgroundConnection.WhileWorking.key)
 
     /** The Enter key of a hardware keyboard sends; off makes it write a new line. */
     public val enterSends: SwitchSetting = SwitchSetting("composer.enter_sends", default = true)
