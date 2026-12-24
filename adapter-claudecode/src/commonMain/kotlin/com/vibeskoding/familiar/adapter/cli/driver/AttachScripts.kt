@@ -29,8 +29,16 @@ internal class AttachTarget private constructor(val jobId: String, val pid: Long
 internal object AttachScripts {
     val VERSION: String = FIND_COMMAND + "\n" + """exec "${'$'}cli" --version""" + "\n"
 
-    fun attach(target: AttachTarget): String =
-        FIND_COMMAND + "\n" + """TERM=xterm-256color exec "${'$'}cli" attach ${target.jobId}""" + "\n"
+    /** Succeeds on every computer that answers. */
+    const val NOTHING: String = "exit 0\n"
+
+    /** The CLI's own list of the background sessions of the user. */
+    val AGENT_VIEW: String = onScreen("agents")
+
+    fun attach(target: AttachTarget): String = onScreen("attach ${target.jobId}")
+
+    private fun onScreen(arguments: String): String =
+        FIND_COMMAND + "\n" + """TERM=xterm-256color exec "${'$'}cli" """ + arguments + "\n"
 
     /**
      * Prints the size of the terminal the session runs in, rows first. All clients share that size and the last one
