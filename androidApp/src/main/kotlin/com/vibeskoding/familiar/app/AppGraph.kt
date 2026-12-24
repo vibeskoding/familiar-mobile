@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.app.approvals.ApprovalsWiring
 import com.vibeskoding.familiar.app.chat.ChatWiring
 import com.vibeskoding.familiar.app.composer.ComposerWiring
 import com.vibeskoding.familiar.app.computers.ComputersWiring
+import com.vibeskoding.familiar.app.data.state.SqlPhoneRecords
 import com.vibeskoding.familiar.app.data.state.SqlPhoneState
 import com.vibeskoding.familiar.app.data.state.StoredSettings
 import com.vibeskoding.familiar.app.data.store.LocalStore
@@ -13,6 +14,7 @@ import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.ChatSlots
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Platform
+import com.vibeskoding.familiar.app.feature.records.PhoneRecords
 import com.vibeskoding.familiar.app.files.FilesWiring
 import com.vibeskoding.familiar.app.sessions.SessionsWiring
 import com.vibeskoding.familiar.app.settings.SettingsWiring
@@ -44,6 +46,7 @@ internal class AndroidPlatform(
     override val clock: WallClock = WallClock(System::currentTimeMillis)
     override val phoneState: PhoneState = SqlPhoneState(store)
     override val settings: SettingsStore = StoredSettings(phoneState)
+    override val records: PhoneRecords = SqlPhoneRecords(store, clock)
 }
 
 /**

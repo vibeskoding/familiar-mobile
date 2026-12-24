@@ -2,6 +2,12 @@ package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.support.Fixtures
 import com.vibeskoding.familiar.app.data.store.support.TestStore
+import com.vibeskoding.familiar.app.feature.records.ApprovalDecision
+import com.vibeskoding.familiar.app.feature.records.ApprovalEntry
+import com.vibeskoding.familiar.app.feature.records.ApprovalOutcome
+import com.vibeskoding.familiar.app.feature.records.AuthMethod
+import com.vibeskoding.familiar.app.feature.records.CachedSession
+import com.vibeskoding.familiar.app.feature.records.NotificationKind
 import com.vibeskoding.familiar.core.session.SessionState
 import kotlin.test.AfterTest
 import kotlin.test.Test

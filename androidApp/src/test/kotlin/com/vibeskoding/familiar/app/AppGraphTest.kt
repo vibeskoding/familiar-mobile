@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app
 import android.content.Context
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Platform
+import com.vibeskoding.familiar.app.feature.records.PhoneRecords
 import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
@@ -24,6 +25,7 @@ class AppGraphTest {
         override val clock: WallClock = WallClock { 0L }
         override val phoneState: PhoneState = InMemoryPhoneState()
         override val settings: SettingsStore = InMemorySettings()
+        override val records: PhoneRecords get() = error("no feature may read a table while the graph is built")
     }
 
     private val session = SessionRef(1L, assertNotNull(SessionId.parse("s-1").getOrNull()))
