@@ -12,6 +12,7 @@ import com.vibeskoding.familiar.app.adapter.ssh.SshCrypto
 import com.vibeskoding.familiar.app.adapter.ssh.SshjConnector
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
+import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.computers.ComputersModel
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionsModel
@@ -29,6 +30,7 @@ import com.vibeskoding.familiar.host.connection.noticeOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -59,6 +61,16 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
 
     /** Above every screen: that Android ended the background connection, until the person has read it (US-057.5). */
     val notices: AppSlot = AppSlot { _, modifier -> UnreadStop(health, services.platform.scope, modifier) }
+
+    private val places = MutableStateFlow(emptyList<Destination>())
+
+    /**
+     * The shell says which places its panes draw now, after every change; none when it draws no pane. A session on
+     * screen gets no notification (US-054.6). Being drawn is enough: whether the app itself is visible is known here.
+     */
+    fun placesOnScreen(places: List<Destination>) {
+        this.places.value = places
+    }
 
     private fun ports(): ComputersPorts {
         val repository = services.platform.computers
