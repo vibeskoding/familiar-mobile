@@ -33,6 +33,7 @@ import kotlin.test.assertIs
 
 internal const val TEST_USER = "tester"
 private const val WAIT_SECONDS = 20L
+private const val LOOK_AGAIN_MILLIS = 100L
 
 internal fun ecKey(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
 
@@ -89,14 +90,41 @@ internal class TestComputer(
         return seenWindows[count - 1]
     }
 
-    /** Waits until the process [pid] of a script and its children are gone. */
-    fun assertGone(pid: Long) {
-        ProcessHandle.of(pid).ifPresent { it.onExit().get(WAIT_SECONDS, TimeUnit.SECONDS) }
-        val children = ProcessHandle.allProcesses().filter { it.parent().map(ProcessHandle::pid).orElse(-1L) == pid }
-        assertEquals(0L, children.count())
+    /**
+     * Waits until no process this computer started is left. Every one carries [home] in its environment, so a watcher
+     * in a session or a group of its own is found too, not only the children of a script.
+     */
+    fun assertNothingRuns() {
+        val latest = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS)
+        var left = processesOf(home)
+        while (left.isNotEmpty() && System.nanoTime() < latest) {
+            left.first().onExit().completeOnTimeout(null, LOOK_AGAIN_MILLIS, TimeUnit.MILLISECONDS).join()
+            left = processesOf(home)
+        }
+        val commands = left.map { "${it.pid()} ${it.info().commandLine().orElse("?")}" }
+        left.forEach(ProcessHandle::destroyForcibly)
+        assertEquals(emptyList(), commands, "still running on the computer")
     }
 
-    override fun close() = server.stop(true)
+    /** Ends every connection as a lost network does; nothing a test started may outlive it. */
+    override fun close() {
+        server.stop(true)
+        assertNothingRuns()
+    }
+}
+
+/** Every living process whose `HOME` is [home]. Reads `/proc`, so these tests need Linux. O(processes). */
+private fun processesOf(home: Path): List<ProcessHandle> {
+    check(Files.isReadable(Path.of("/proc/self/environ"))) { "these tests look for leftovers in /proc" }
+    return ProcessHandle.allProcesses().filter { it.isAlive && "HOME=$home" in environmentOf(it) }.toList()
+}
+
+/** Empty for a process of another user and for one that has just ended. */
+@Suppress("SwallowedException") // reason: neither can be a process of a test that still runs
+private fun environmentOf(process: ProcessHandle): List<String> = try {
+    Files.readAllBytes(Path.of("/proc/${process.pid()}/environ")).decodeToString().split('\u0000')
+} catch (_: IOException) {
+    emptyList()
 }
 
 /** Runs [work] with a computer whose home folder is [home] and one link to it; closes both. */
@@ -177,7 +205,7 @@ private class ShellCommand(command: String, private val home: Path, private val 
     }
 
     override fun destroy(channel: ChannelSession?) {
-        quietly { process?.outputStream?.close() }
+        process?.run { listOf(outputStream, inputStream, errorStream) }?.forEach { quietly(it::close) }
         super.destroy(channel)
     }
 }
