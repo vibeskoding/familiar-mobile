@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.host.transcript
 
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.ConversationProgress
+import com.vibeskoding.familiar.core.transcript.LineLink
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.host.agent.HostError
 
@@ -24,6 +25,7 @@ public sealed interface LiveConversation {
         val opening: Long,
         val entries: List<ConversationEntry>,
         val results: Map<String, ToolResult>,
+        val links: List<LineLink>,
         val earlier: PageCursor?,
         val progress: ConversationProgress,
         val mark: TailMark,
@@ -54,6 +56,7 @@ public fun LiveConversation.after(update: ConversationUpdate, opening: () -> Lon
 private fun LiveConversation.Open.grown(update: ConversationUpdate.Grown) = copy(
     entries = if (update.lines.entries.isEmpty()) entries else entries + update.lines.entries,
     results = if (update.lines.results.isEmpty()) results else results + update.lines.results,
+    links = if (update.lines.links.isEmpty()) links else links + update.lines.links,
     progress = progress.after(update.lines.signals),
     mark = update.mark,
     isCurrent = update.isCurrent,
@@ -65,6 +68,7 @@ private fun opened(update: ConversationUpdate.Opened, before: LiveConversation.O
         opening = opening,
         entries = update.page.lines.entries,
         results = update.page.lines.results,
+        links = update.page.lines.links,
         earlier = update.page.earlier,
         progress = ConversationProgress().after(update.page.lines.signals),
         mark = update.mark,

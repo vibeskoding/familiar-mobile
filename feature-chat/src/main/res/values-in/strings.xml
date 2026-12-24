@@ -46,6 +46,10 @@
     <string name="chat_point_compacted">Percakapan dipadatkan</string>
     <string name="chat_point_interrupted">Anda menghentikan giliran ini</string>
     <string name="chat_point_unsupported">Pesan yang tidak dapat ditampilkan aplikasi ini</string>
+    <string name="chat_point_rewound_end">Akhir pesan yang diputar balik</string>
+    <plurals name="chat_rewound">
+        <item quantity="other">Diputar balik: %1$d pesan keluar dari percakapan</item>
+    </plurals>
     <string name="chat_large_item">Item besar (%1$s)</string>
     <string name="chat_failure_empty">Giliran ini gagal</string>
 </resources>

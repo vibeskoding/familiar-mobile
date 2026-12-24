@@ -48,6 +48,11 @@
     <string name="chat_point_compacted">Conversation compacted</string>
     <string name="chat_point_interrupted">You stopped the turn</string>
     <string name="chat_point_unsupported">A message this app cannot show</string>
+    <string name="chat_point_rewound_end">End of the rewound messages</string>
+    <plurals name="chat_rewound">
+        <item quantity="one">Rewound: %1$d message left the conversation</item>
+        <item quantity="other">Rewound: %1$d messages left the conversation</item>
+    </plurals>
     <string name="chat_large_item">Large item (%1$s)</string>
     <string name="chat_failure_empty">The turn failed</string>
 </resources>

@@ -112,6 +112,7 @@ internal fun PointView(row: ChatRow.Point) {
         PointKind.Compacted -> R.string.chat_point_compacted
         PointKind.Interrupted -> R.string.chat_point_interrupted
         PointKind.Unsupported -> R.string.chat_point_unsupported
+        PointKind.RewoundEnd -> R.string.chat_point_rewound_end
     }
     Notice(stringResource(text))
 }

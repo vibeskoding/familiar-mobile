@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 
 /** A point in the conversation that says nothing by itself. */
-enum class PointKind { Compacted, Interrupted, Unsupported }
+enum class PointKind { Compacted, Interrupted, Unsupported, RewoundEnd }
 
 /** What a step row stands for; a tool carries its own name. */
 enum class StepKind { Tool, Thinking, Task, Command, CommandOutput, ShellInput, ShellOutput }
@@ -54,6 +54,9 @@ sealed interface ChatRow {
 
     /** A piece of what a failed turn said. */
     data class Failure(override val key: String, val text: String) : ChatRow
+
+    /** Stands for [messages] messages a rewind took out of the conversation; open, they follow until its end mark. */
+    data class Rewound(override val key: String, val messages: Int, val expansion: Expansion) : ChatRow
 
     data class Point(override val key: String, val kind: PointKind) : ChatRow
 

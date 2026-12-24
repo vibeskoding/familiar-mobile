@@ -23,7 +23,8 @@ class LineSignalsTest {
 
     @Test
     fun aMessageStartsATurnAndTheProgramsOwnLinesDoNot() {
-        assertEquals(listOf<ConversationSignal>(ConversationSignal.Prompted(AT)), signals(user("\"go\"")))
+        val newTurn = listOf(ConversationSignal.Ended(AT), ConversationSignal.Prompted(AT))
+        assertEquals(newTurn, signals(user("\"go\"")))
         assertEquals(emptyList(), signals(user("\"go\"", ""","isMeta":true""")))
         assertEquals(emptyList(), signals(user("\"go\"", ""","isSidechain":true""")))
         assertEquals(emptyList(), signals(user("\"<command-name>/model</command-name>\"")))

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -37,7 +38,10 @@ private const val HEADLINE_SHARE = 2f
 internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
     val muted = FamiliarTheme.palette.surface.foregroundMuted
     Row(
-        modifier = Modifier.fillMaxWidth().openable(row, onToggle).heightIn(ControlTokens.hitTouch.toComposeDp()),
+        modifier = Modifier
+            .fillMaxWidth()
+            .openable(row.key, row.expansion, onToggle)
+            .heightIn(ControlTokens.hitTouch.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -47,23 +51,47 @@ internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
         FamiliarText(name, Modifier.weight(1f, fill = false), TextRole.Meta, muted, maxLines = 1)
         FamiliarText(row.headline, Modifier.weight(HEADLINE_SHARE), TextRole.Code, maxLines = 1)
         row.outcome?.let { FamiliarText(outcomeName(it), role = TextRole.Meta, colour = muted, maxLines = 1) }
-        when (row.expansion) {
-            Expansion.Nothing -> Unit
-            Expansion.Closed -> FamiliarIconImage(FamiliarIcon.ChevronRight, label = null, colour = muted)
-            Expansion.Open -> FamiliarIconImage(FamiliarIcon.KeyboardArrowDown, label = null, colour = muted)
-        }
+        ExpansionMark(row.expansion)
+    }
+}
+
+/** Says that a rewind took messages out of the conversation, and opens them. */
+@Composable
+internal fun RewoundView(row: ChatRow.Rewound, onToggle: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .openable(row.key, row.expansion, onToggle)
+            .heightIn(ControlTokens.hitTouch.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusMark(StatusShape.Disc, FamiliarTheme.palette.state.rewound)
+        val text = pluralStringResource(R.plurals.chat_rewound, row.messages, row.messages)
+        FamiliarText(text, Modifier.weight(1f), TextRole.Meta, FamiliarTheme.palette.surface.foregroundMuted)
+        ExpansionMark(row.expansion)
     }
 }
 
 @Composable
-private fun Modifier.openable(row: ChatRow.Step, onToggle: (String) -> Unit): Modifier {
-    val (action, state) = when (row.expansion) {
+private fun ExpansionMark(expansion: Expansion) {
+    val muted = FamiliarTheme.palette.surface.foregroundMuted
+    when (expansion) {
+        Expansion.Nothing -> Unit
+        Expansion.Closed -> FamiliarIconImage(FamiliarIcon.ChevronRight, label = null, colour = muted)
+        Expansion.Open -> FamiliarIconImage(FamiliarIcon.KeyboardArrowDown, label = null, colour = muted)
+    }
+}
+
+@Composable
+private fun Modifier.openable(key: String, expansion: Expansion, onToggle: (String) -> Unit): Modifier {
+    val (action, state) = when (expansion) {
         Expansion.Nothing -> return this
         Expansion.Closed -> R.string.chat_open_step to R.string.chat_closed
         Expansion.Open -> R.string.chat_close_step to R.string.chat_opened
     }
     val stateText = stringResource(state)
-    return clickable(onClickLabel = stringResource(action), role = Role.Button) { onToggle(row.key) }
+    return clickable(onClickLabel = stringResource(action), role = Role.Button) { onToggle(key) }
         .semantics { stateDescription = stateText }
 }
 

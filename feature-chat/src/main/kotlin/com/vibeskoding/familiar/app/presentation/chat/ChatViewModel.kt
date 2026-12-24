@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
+import com.vibeskoding.familiar.core.transcript.LineLink
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.transcript.ConversationPage
@@ -31,6 +32,7 @@ private data class OlderPages(
     val opening: Long? = null,
     val entries: List<ConversationEntry> = emptyList(),
     val results: Map<String, ToolResult> = emptyMap(),
+    val links: List<LineLink> = emptyList(),
     val cursor: PageCursor? = null,
     val reading: Older = Older.More,
 )
@@ -99,6 +101,7 @@ class ChatViewModel(
             pages?.entries.orEmpty() + conversation.entries,
             pages?.results.orEmpty() + conversation.results,
             open,
+            pages?.links.orEmpty() + conversation.links,
         )
         val problem = conversation.problem?.let(::problemOf)
         val isEmpty = rows.isEmpty() && older == Older.None && problem == null
@@ -110,6 +113,7 @@ class ChatViewModel(
     private fun OlderPages.with(page: ConversationPage) = copy(
         entries = page.lines.entries + entries,
         results = page.lines.results + results,
+        links = page.lines.links + links,
         cursor = page.earlier,
         reading = Older.More,
     )

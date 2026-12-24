@@ -125,6 +125,7 @@ private fun ChatRowView(row: ChatRow, actions: ChatActions, onLink: (String) -> 
         is ChatRow.Detail -> DetailView(row)
         is ChatRow.ResultNote -> ResultNoteView(row)
         is ChatRow.Failure -> FailureView(row)
+        is ChatRow.Rewound -> RewoundView(row, actions.onToggle)
         is ChatRow.Point -> PointView(row)
         is ChatRow.Large -> LargeView(row)
     }

@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.core.render.richPieces
 import com.vibeskoding.familiar.core.render.textPieces
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
+import com.vibeskoding.familiar.core.transcript.LineLink
 import com.vibeskoding.familiar.core.transcript.NoticeVariant
 import com.vibeskoding.familiar.core.transcript.ShellStream
 import com.vibeskoding.familiar.core.transcript.ToolResult
@@ -44,12 +45,18 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
     )
 
     private var lines: Map<Long, Line> = emptyMap()
+    private val branches = Branches()
 
     /**
-     * The rows of [entries], oldest first. [results] holds the tool results by the id of their call. O(characters of
-     * the lines that are new or changed) plus one look at every line.
+     * The rows of [entries], oldest first. [results] holds the tool results by the id of their call and [links] say
+     * which lines a rewind left behind. O(characters of the lines that are new or changed) plus one look at every line.
      */
-    fun rows(entries: List<ConversationEntry>, results: Map<String, ToolResult>, open: OpenSteps): List<ChatRow> {
+    fun rows(
+        entries: List<ConversationEntry>,
+        results: Map<String, ToolResult>,
+        open: OpenSteps,
+        links: List<LineLink> = emptyList(),
+    ): List<ChatRow> {
         val next = LinkedHashMap<Long, Line>(entries.size)
         var start = 0
         while (start < entries.size) {
@@ -60,7 +67,9 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
             start = end
         }
         lines = next
-        return next.values.flatMap { it.rows }
+        val rewound = branches.rewoundIn(links)
+        val all = next.mapValues { it.value.rows }
+        return if (rewound.isEmpty()) all.values.flatten() else withRewound(all, rewound, open)
     }
 
     private fun lineOf(

@@ -230,4 +230,11 @@ open class ChatScreenTest {
         compose.onNodeWithContentDescription("Done").assertExists()
         compose.onNodeWithContentDescription("Copy code").assertHasClickAction()
     }
+
+    @Test
+    fun rewoundMessagesAreNamedAndOpen() {
+        show(content(ChatRow.Rewound("4/rewound", 2, Expansion.Closed), reply("9", "after")))
+        compose.onNodeWithText("Rewound: 2 messages left the conversation").performClick()
+        assertEquals(listOf("toggle 4/rewound"), events)
+    }
 }
