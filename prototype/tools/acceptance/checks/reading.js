@@ -59,7 +59,7 @@ const TIMED = (names) => ['do', 'time the renderers on 200 KB hostile inputs: ' 
     drawioLabel: draw('drawio', xml('<mxCell id="2" style="html=1" value="' + fill('&lt;') + '" vertex="1" parent="1"><mxGeometry width="80" height="40" as="geometry"/></mxCell>')), drawioBroken: draw('drawio', '<mxGraphModel>' + fill('<!--')),
     excalidraw: draw('excalidraw', JSON.stringify({ type: 'excalidraw', elements: [{ type: 'freedraw', x: 0, y: 0, width: 1, height: 1, points: Array.from({ length: 16000 }, (_, i) => [i, i % 7]) }] })),
     svg: draw('svg', '<svg' + ' '.repeat(N)), cleanCss: svgStyle(fill('url( ')), cleanImport: svgStyle(fill('@import url(')),
-    mermaid: () => Fam.lib.files.mermaid.analyse('graph LR\n A' + ' '.repeat(N) + 'x'), estimate: () => Fam.lib.files.mermaid.estimateNodes('A' + ' '.repeat(N) + 'x'),
+    mermaid: () => Fam.lib.files.mermaid.check('graph LR\n A' + ' '.repeat(N) + 'x'),
   };
   window.__times = null;
   (async () => {
@@ -188,17 +188,13 @@ module.exports = [
     }, ITEM('rd01')],
     ['do', 'stub the clipboard and press Copy', (Fam, a) => { window.__copied = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied = t; return Promise.resolve(); } } }); document.querySelectorAll(a + ' [aria-label="Copy code"]')[1].click(); }, ITEM('rd01')],
     ['assert', 'the clipboard holds the source only', () => window.__copied === 'print(1)' || JSON.stringify(window.__copied)]]),
-  C('RD-02', A, 'B3 code blocks: 20 lines have no fold, 21 fold behind "Show more" and "Show less"; the header stays in view while the block scrolls; code is never bold or larger than the text', ['US-198'], ['SC-15'], BOTH, [
-    CHAT, SAY('rd02a', fold(20)), SAY('rd02b', fold(21)),
-    ['assert', '20 lines: all shown, no button (boundary)', (Fam, a) => (document.querySelectorAll(a + ' .fam-tx-line').length === 20 && document.querySelector(a + ' .fam-cb__more').hidden) || 'lines ' + document.querySelectorAll(a + ' .fam-tx-line').length, ITEM('rd02a')],
-    ['assert', '21 lines: 20 shown and Show more; it opens to 21 and Show less folds back', (Fam, a) => {
-      const root = document.querySelector(a); const more = root.querySelector('.fam-cb__more'); const count = () => root.querySelectorAll('.fam-tx-line').length;
-      const before = count(); const label = more.textContent; const exp = more.getAttribute('aria-expanded');
-      more.click(); const open = count(); const less = more.textContent; more.click();
-      return (before === 20 && label === 'Show more' && exp === 'false' && open === 21 && less === 'Show less' && count() === 20) || [before, label, open, less, count()].join(' ');
-    }, ITEM('rd02b')],
+  C('RD-02', A, 'B3 code blocks, DEC-191: every line shows, 21 and 130 lines as 20, with no "Show more"; the header stays in view while the block scrolls; code is never bold or larger than the text', ['US-198'], ['SC-15'], BOTH, [
+    CHAT, SAY('rd02a', fold(21)), SAY('rd02b', fold(130)),
+    ['assert', 'all lines are there and nothing folds', (Fam, a) => {
+      const of = (key) => document.querySelector('.fam-tx-item[data-key="' + key + '"] .fam-cb'); const count = (key) => of(key).querySelector('code').textContent.split('\n').length;
+      return (count('rd02a') === 21 && count('rd02b') === 130 && ![of('rd02a'), of('rd02b')].some((f) => /Show (more|less|all)/.test(f.innerText))) || [count('rd02a'), count('rd02b')].join();
+    }],
     SAY('rd02c', ['## Heading with `code` and **bold `code`**', ''].concat(CODE_30, ...Array.from({ length: 60 }, (_, i) => ['', 'Paragraph ' + (i + 1) + ' after the block.']))),
-    ['do', 'open the whole block', (Fam, a) => { document.querySelector(a + ' .fam-cb__more').click(); }, ITEM('rd02c')],
     ['do', 'scroll into the middle of it', (Fam, a) => {
       const root = document.querySelector(a); const sc = root.closest('.fam-body'); const fig = root.querySelector('.fam-cb');
       sc.scrollTop += fig.getBoundingClientRect().top - Fam.lib.chat.overlays.band(sc).top + 300 * Fam.device.scale();
@@ -289,11 +285,12 @@ module.exports = [
     }], ['tap', 'Close']]),
 
   // ---------------------------------------------------------------- tables, CSV
-  C('RD-09', A, 'B3 tables: cells wrap instead of scrolling; numbers and amounts align right without the Markdown saying so; text, dates and versions do not; Copy as Markdown stays', ['US-201'], ['SC-15'], ['phone'], [
+  C('RD-09', A, 'B3 tables, DEC-191: cells wrap instead of scrolling; without the Markdown saying so numbers and amounts align right, dates and versions are centred and text is left; Copy as Markdown stays', ['US-201'], ['SC-15'], ['phone'], [
     CHAT, SAY('rd09', ['| Item | Price | Total | Released | Version | Note |', '|---|---|---|---|---|---|', '| Alpha | $1,200.50 | 3 | 2026-12-22 | 1.2.3 | a short note that has to wrap somewhere |', '| Beta | Rp 10.000 | 12 % | 2026-11-01 | 2.0.1 | - |', '', '| A | B | C |', '|---|---|---|', '| one two three four five six seven eight nine | 12 | ok |']),
-    ['assert', 'Price and Total are right; Item, Released, Version and Note are not', (Fam, a) => {
-      const t = document.querySelector(a + ' table'); const right = Array.from(t.querySelectorAll('thead th')).map((th) => th.dataset.align === 'right');
-      return JSON.stringify(right) === JSON.stringify([false, true, true, false, false, false]) || JSON.stringify(right);
+    ['assert', 'Price and Total are right, the dates and versions centred, names and notes left; every header is centred', (Fam, a) => {
+      const t = document.querySelector(a + ' table'); const of = (cells) => Array.from(cells).map((c) => c.dataset.align || 'left').join();
+      const body = of(t.querySelectorAll('tbody tr:first-child td')); const head = of(t.querySelectorAll('thead th'));
+      return (body === 'left,right,right,center,center,left' && head === Array(6).fill('center').join()) || head + ' / ' + body;
     }, ITEM('rd09')],
     ['assert', 'every column is at least 6 characters wide, so short words stay whole', (Fam, a) => {
       const narrow = Array.from(document.querySelectorAll(a + ' .fam-tx-cell')).filter((c) => { const probe = document.createElement('div'); probe.style.width = '6ch'; c.append(probe); const min = probe.offsetWidth; probe.remove(); return c.offsetWidth < min - 1; });
@@ -313,7 +310,7 @@ module.exports = [
     ['assert', 'the CSV table has 3 rows with the quoted comma, the two lines, plain markup and a right-aligned price', (Fam, a) => {
       const t = document.querySelectorAll(a + ' table')[0]; const cells = Array.from(t.querySelectorAll('tbody td')).map((c) => c.textContent);
       return (cells.length === 9 && cells[0] === 'Apple, red' && cells[1] === 'line one\nline two' && cells[3] === 'say "hi"' && /^\*\*bold\*\* <img/.test(cells[4]) && cells[6] === 'café 🍎'
-        && !t.querySelector('strong, img, a, button') && t.querySelector('thead th:last-child').dataset.align === 'right') || JSON.stringify(cells);
+        && !t.querySelector('strong, img, a, button') && t.querySelector('tbody td:last-child').dataset.align === 'right' && t.querySelector('thead th:last-child').dataset.align === 'center') || JSON.stringify(cells);
     }, ITEM('rd10')],
     ['assert', 'the TSV is a table, the unclosed quote shows the source with a table error', (Fam, a) => {
       const boxes = document.querySelectorAll(a + ' .fam-pv');
@@ -391,6 +388,9 @@ module.exports = [
       '```mermaid', 'graph LR', '  A["<img src=https://evil.example.test/m.png onerror=window.__pwned=10>"] --> B["<script>window.__pwned=11</script>"]', '  click A "javascript:window.__pwned=12"', '```',
       '```mermaid', '%%{init: {"securityLevel":"loose","htmlLabels":true,"themeCSS":"@import url(https://evil.example.test/c.css); rect { fill: url(https://evil.example.test/f.svg#a) }"}}%%', 'graph LR', '  C --> D', '```']),
     settled('rd12'), ['adv', 1000],
+    ['assert', 'the one with settings of its own waits for a tap', (Fam, a) => document.querySelectorAll(a + ' .fam-pv--mermaid')[1].dataset.state === 'gated' || document.querySelectorAll(a + ' .fam-pv--mermaid')[1].dataset.state, ITEM('rd12')],
+    ['do', 'draw it', (Fam, a) => { document.querySelector(a + ' .fam-pv__gate button').click(); }, ITEM('rd12')],
+    ['assert', 'it is drawn', (Fam, a) => document.querySelectorAll(a + ' .fam-pv--mermaid')[1].dataset.state === 'preview' || document.querySelectorAll(a + ' .fam-pv--mermaid')[1].dataset.state, ITEM('rd12'), { timeout: 15000 }], ['adv', 1000],
     UNHARMED.concat(ITEM('rd12')),
     ['assert', 'no live svg keeps a remote url() or @import', (Fam, a) => !/url\(\s*["']?https?:|@import/i.test(Array.from(document.querySelectorAll(a + ' svg style, ' + a + ' svg [style]')).map((e) => (e.localName === 'style' ? e.textContent : e.getAttribute('style'))).join(' ')) || 'remote css left', ITEM('rd12')]]),
   C('RD-13', A, 'B3 huge input: a compressed draw.io page that inflates past the limit and an Excalidraw scene past the drawing budget show their source with a reason; the page stays responsive', ['US-202'], ['SC-15'], ['phone'], [
@@ -429,11 +429,11 @@ module.exports = [
     UNHARMED.concat(ITEM('rd14h'))]),
   C('RD-15', A, 'B3 ANSI: terminal colours in output and ansi fences; bold is a bright colour, never weight; every colour reads at 4.5:1 on every code theme', ['US-204'], ['SC-15'], ['phone'], [
     CHAT, SAY('rd15', ['```ansi', '\u001b[31mred\u001b[0m \u001b[1;32mbold green\u001b[0m \u001b[38;5;208morange\u001b[0m \u001b[2J\u001b[Hcleared', '```']),
-    ['assert', 'spans carry the colours, cursor codes are gone, nothing is bold', (Fam, a) => {
+    ['assert', 'spans carry the colours, one mark stands for the cursor codes, nothing is bold', (Fam, a) => {
       const pre = document.querySelector(a + ' pre');
       const weights = Array.from(pre.querySelectorAll('*')).map((e) => getComputedStyle(e).fontWeight);
       return (pre.querySelector('.fam-ansi-fg-red').textContent === 'red' && pre.querySelector('.fam-ansi-fg-bright-green').textContent === 'bold green' && !!pre.querySelector('.fam-ansi-fg-rgb')
-        && pre.textContent === 'red bold green orange cleared' && weights.every((w) => w === '400')) || pre.textContent;
+        && pre.textContent === 'red bold green orange \u241bcleared' && weights.every((w) => w === '400')) || pre.textContent;
     }, ITEM('rd15')],
     ['assert', 'all 16 colours of every theme variant are at least 4.5:1 on that theme\'s code background; inline code too on the app surfaces', (Fam) => {
       const ct = Fam.lib.system.codeTheme; const bad = [];
@@ -473,7 +473,7 @@ module.exports = [
   C('RD-20', A, 'B3 hostile input, 200 KB each: the Markdown parser, quotes, alerts, math and code highlighting stay linear', ['US-200'], ['SC-15'], ['phone'], [
     CHAT, TIMED(['emphasis', 'brackets', 'links', 'backticks', 'autolinkParens', 'hardBreak', 'heading', 'tableRule', 'fence', 'list', 'mathDollar', 'mathBlocks', 'mathBrackets', 'quotes', 'alerts', 'userQuotes', 'html', 'shell']), IN_TIME]),
   C('RD-21', A, 'B3 hostile input, 200 KB each: terminal colours, path detection, CSV, TSV, formulas, draw.io, Excalidraw, SVG, the SVG cleaner and the Mermaid checks stay linear', ['US-201', 'US-202'], ['SC-15'], ['phone'], [
-    CHAT, TIMED(['ansi', 'ansiOpen', 'paths', 'pathsDeep', 'pathsDistinct', 'csv', 'csvWide', 'tsv', 'formula', 'braces', 'drawioLabel', 'drawioBroken', 'excalidraw', 'svg', 'cleanCss', 'cleanImport', 'mermaid', 'estimate']), IN_TIME]),
+    CHAT, TIMED(['ansi', 'ansiOpen', 'paths', 'pathsDeep', 'pathsDistinct', 'csv', 'csvWide', 'tsv', 'formula', 'braces', 'drawioLabel', 'drawioBroken', 'excalidraw', 'svg', 'cleanCss', 'cleanImport', 'mermaid']), IN_TIME]),
   C('RD-22', A, 'B3 trailing punctuation: 200,000 closing brackets after an address are trimmed in under 50 ms; balanced brackets stay, extra ones go (true and false)', ['US-199'], ['SC-15'], ['phone'], [
     CHAT, ['assert', 'the link finder and the parser answer in under 50 ms each and end the address before the brackets', (Fam) => {
       const text = 'https://a.example/' + ')'.repeat(200000);
@@ -641,17 +641,17 @@ module.exports = [
     }, null, { timeout: 8000 }],
     ALONE('a table whose header spends the budget', () => ({ text: '|' + '$a$ '.repeat(500) + '|h|\n|-|-|\n|$b$|c|' }), 0),
     ['assert', 'the body cell after it shows its source', () => { const cell = document.querySelector('.fam-tx-table tbody td'); return (cell.textContent === '$b$' && !cell.querySelector('.fam-math')) || cell.innerHTML.slice(0, 80); }]]),
-  C('RD-29', A, 'B3 a long code block: each "Show more" appends its lines as a page of its own, the earlier lines are not drawn again, and every line is there', ['US-198', 'US-200'], ['SC-15'], ['phone'], [
-    CHAT, ALONE('30,000 code lines', () => ({ text: '```js\n' + Array.from({ length: 30000 }, (_, i) => 'a' + i).join('\n') + '\n```' }), 0),
-    ['assert', 'eight presses add eight pages, each within 250 ms, and keep the first line element', () => {
-      const code = document.querySelector('.fam-cb code'); const first = code.querySelector('.fam-tx-line');
-      const times = [];
-      for (let i = 0; i < 8; i += 1) { const t0 = performance.now(); document.querySelector('.fam-cb__more').click(); document.body.offsetHeight; times.push(Math.round(performance.now() - t0)); }
-      const lines = code.querySelectorAll('.fam-tx-line').length;
-      const text = code.textContent.split('\n');
-      return (code.querySelectorAll('.fam-cb__page').length === 8 && code.querySelector('.fam-tx-line') === first && Math.max(...times) < 250 && text.length === lines && text[lines - 1] === 'a' + (lines - 1))
-        || [code.querySelectorAll('.fam-cb__page').length, Math.max(...times), lines, text.length].join(' ');
-    }]]),
+  C('RD-29', A, 'B3 a long code block, DEC-191: 30,000 lines are drawn within 250 ms as pieces of their own; colouring the ones that come into view leaves the earlier lines alone, and every line is there', ['US-198', 'US-200'], ['SC-15'], ['phone'], [
+    CHAT, ['do', '30,000 code lines, timed', (Fam) => { const text = '```js\n' + Array.from({ length: 30000 }, (_, i) => 'a' + i).join('\n') + '\n```'; const t0 = performance.now(); Fam.store.set('transcripts.s01', [{ id: 'p', type: 'assistant', ts: 1, text }]); document.body.offsetHeight; window.__ms = Math.round(performance.now() - t0); }],
+    ['assert', 'in time, in pieces, whole', () => {
+      const code = document.querySelector('.fam-cb code'); window.__first = code.querySelector('.fam-tx-line'); const text = code.textContent.split('\n');
+      return (window.__ms < 250 && code.querySelectorAll('.fam-cb__piece').length === 299 && text.length === 30000 && text[29999] === 'a29999') || [window.__ms, code.querySelectorAll('.fam-cb__piece').length, text.length].join(' ');
+    }],
+    ['do', 'scroll to the end', () => { const s = document.querySelector('[data-screen="SC-15"] > .fam-body'); s.scrollTop = s.scrollHeight; }],
+    ['assert', 'the last piece is coloured, the first line is the same element, few pieces were touched', () => {
+      const code = document.querySelector('.fam-cb code'); const pieces = Array.from(code.querySelectorAll('.fam-cb__piece')); const done = pieces.filter((p) => p.querySelector('.fam-tx-line')).length;
+      return (!!pieces[298].querySelector('.fam-tx-tok-var') && code.querySelector('.fam-tx-line') === window.__first && done < 30 && code.textContent.split('\n').length === 30000) || done + ' pieces';
+    }, null, { timeout: 6000 }]]),
   C('RD-30', 'files', 'B3 file viewer: hostile Markdown is drawn and the file type is read within 500 ms each; links, code spans, emphasis, headings and ragged tables still read as written (TP and TN)', [], ['SC-31'], ['phone'], [
     CHAT, ['assert', 'each pattern is linear', (Fam) => {
       const render = Fam.lib.files.markdown.render;

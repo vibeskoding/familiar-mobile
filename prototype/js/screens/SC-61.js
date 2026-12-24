@@ -37,7 +37,7 @@
   function describe(entry) {
     const session = sessionOf(entry.sessionId);
     const view = viewOf(entry);
-    const line = cards.escapeText(cards.firstLine(entry.input || ''));
+    const line = cards.headLine(entry.input || '');
     const tool = cards.escapeText(entry.tool || '');
     const place = [session ? cards.escapeText(session.name || session.title || '') : '', computerNameOf(session)].filter(Boolean).join(' · ');
     const via = entry.via === cards.VIA.NOTIFICATION ? ' · From the notification' : '';

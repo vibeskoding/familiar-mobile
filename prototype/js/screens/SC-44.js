@@ -22,7 +22,7 @@
   function bodyText(card) {
     if (card.kind !== 'permission') return NON_COMMAND_TEXT[card.kind] || FALLBACK_TEXT;
     const verb = card.tool === 'Bash' ? 'run' : 'use ' + Fam.text.safe(card.tool) + ' on';
-    return 'Wants to ' + verb + ': ' + shade().ellipsize(cards().firstLine(card.input), COMMAND_PREVIEW_CHARS);
+    return 'Wants to ' + verb + ': ' + cards().headLine(card.input || '', COMMAND_PREVIEW_CHARS);
   }
 
   function actionsFor(card, openAction) {

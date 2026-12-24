@@ -7,8 +7,10 @@
  * overlay shows the newest 5 earlier ones and a "Show N older" button for the rest, and the answer can be copied as raw Markdown.
  *
  *   sideQuestion.parse(text)             -> null | {question}   "/btw" or "/btw <question>" (case-insensitive, must start the text)
- *   sideQuestion.availability(sessionId) -> {ok, kind: null | 'offline' | 'readonly' | 'gone', reason}
- *   sideQuestion.ask(sessionId, text)    -> {ok: true, id} | {ok: false, reason: 'empty' | 'busy' | 'offline' | 'readonly' | 'gone'}
+ *   sideQuestion.availability(sessionId) -> {ok, kind: null | 'offline' | 'readonly' | 'untrusted' | 'gone', reason}
+ *                                           untrusted: the question runs the CLI in the session's folder without its trust question, and that
+ *                                           would start the folder's own hooks and MCP servers, so nothing starts in a folder not known to be trusted
+ *   sideQuestion.ask(sessionId, text)    -> {ok: true, id} | {ok: false, reason: 'empty' | 'busy' | 'offline' | 'readonly' | 'untrusted' | 'gone'}
  *   sideQuestion.retry(sessionId, id)    asks the same question again (an exchange in the error state)
  *   sideQuestion.list(sessionId)         -> exchanges, oldest first: {id, question, answer, status: 'asking' | 'answered' | 'error', error, askedAt, answeredAt}
  *   sideQuestion.clear(sessionId)        -> the removed exchanges; sideQuestion.restore(sessionId, exchanges) puts them back
@@ -30,6 +32,7 @@
     empty: 'Type a question first.',
     busy: 'A side question is already being answered.',
     readonly: 'This session is read-only here, so it cannot take a side question.',
+    untrusted: 'Side questions need a trusted folder. Earlier answers stay readable.',
     gone: 'This session no longer exists.',
   });
   const FACT_LINES = 3;
@@ -55,6 +58,7 @@
     if (forced() === 'offline' || !info.writable) {
       return { ok: false, kind: 'offline', reason: (info.reason || 'Not connected to this computer') + '. Side questions run on the computer, so they need a connection.' };
     }
+    if (!Fam.lib.sessions.folderTrusted(session.computerId, session.cwd)) return { ok: false, kind: 'untrusted', reason: REASON.untrusted };
     return { ok: true, kind: null, reason: '' };
   }
 

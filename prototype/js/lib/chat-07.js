@@ -35,7 +35,7 @@
   const paint = (code, text) => ESC + '[' + code + 'm' + text + RESET;
   const at = (row, col) => ESC + '[' + row + ';' + col + 'H';
   const clearScreen = ESC + '[H' + ESC + '[2J' + ESC + '[3J';
-  const safe = (text) => (Fam.text && Fam.text.safe ? Fam.text.safe(text) : String(text));
+  const safe = (text) => Fam.text.safe(text);
   const pad2 = (n) => String(n).padStart(2, '0');
 
   // ---- what the phone sends (encoding) ---------------------------------------------------------------------------
@@ -196,7 +196,7 @@
     const cwd = (session && session.cwd) || '/home/' + user;
     const home = '/home/' + user;
     const shown = cwd === home ? '~' : cwd.indexOf(home + '/') === 0 ? '~' + cwd.slice(home.length) : cwd;
-    return { user, name, cwd: shown, fullCwd: cwd };
+    return { user: safe(user), name: safe(name), cwd: safe(shown), fullCwd: cwd };
   }
 
   function seedLog(session) {
@@ -212,11 +212,22 @@
   }
 
   // The questions a terminal-only dialog can ask. Card shapes are read defensively: {kind, tool, input, ...}.
+  // Everything a card says reaches the terminal with its hidden characters escaped, so no part can restyle, hide or move another.
+  // The title and each option are one line: a line feed in them is written as \u000A, so it cannot start a line that reads as another option.
   function dialogFor(kind, card, host, path) {
-    const c = card || {};
+    const dialog = questionOf(kind, card || {}, host, path);
+    const { escapeText } = Fam.lib.chat.cards;
+    const oneLine = (text) => escapeText(text).replace(/\n/g, '\\u000A');
+    return {
+      kind: dialog.kind, title: oneLine(dialog.title), lines: dialog.lines.flatMap((text) => escapeText(text).split('\n')),
+      options: dialog.options.map((o) => ({ label: oneLine(o.label), accept: o.accept })),
+    };
+  }
+
+  function questionOf(kind, c, host, path) {
     const options = (labels, accepts) => labels.map((label, i) => ({ label, accept: accepts[i] }));
     if (kind === 'confirm') {
-      return { kind, title: safe(c.title), lines: [safe(c.subject)], options: options(c.all.map(safe), c.all.map(() => true)) };
+      return { kind, title: c.title, lines: [c.subject], options: options(c.all, c.all.map(() => true)) };
     }
     if (kind === 'trust') {
       return {
@@ -225,19 +236,21 @@
       };
     }
     if (kind === 'permission') {
-      const detail = [(c.tool ? c.tool + ': ' : '') + safe(c.input || c.command || 'a command')];
-      return { kind, title: 'Allow this action?', lines: detail, options: options(['Allow once', 'Deny'], [true, false]) };
+      return {
+        kind, title: 'Allow this action?', lines: [(c.tool ? c.tool + ': ' : '') + (c.input || c.command || 'a command')],
+        options: options(['Allow once', 'Deny'], [true, false]),
+      };
     }
     if (kind === 'question') {
       const labels = (c.options || []).map((o) => (typeof o === 'string' ? o : o.label)).filter(Boolean);
       const list = labels.length ? labels : ['Option 1', 'Option 2'];
-      return { kind, title: safe(c.question || c.title || 'Choose an option'), lines: [], options: options(list, list.map(() => true)) };
+      return { kind, title: c.question || c.title || 'Choose an option', lines: [], options: options(list, list.map(() => true)) };
     }
     if (kind === 'plan') {
-      return { kind, title: 'Approve this plan?', lines: [safe(c.title || 'The plan is ready')], options: options(['Approve', 'Keep planning'], [true, false]) };
+      return { kind, title: 'Approve this plan?', lines: [c.title || 'The plan is ready'], options: options(['Approve', 'Keep planning'], [true, false]) };
     }
     return {
-      kind: 'signin', title: safe(c.title || 'A tool server asks you to sign in'), lines: [],
+      kind: 'signin', title: c.title || 'A tool server asks you to sign in', lines: [],
       options: options(['Sign in', 'Skip'], [true, false]),
     };
   }
@@ -311,7 +324,7 @@
       const [cmd, ...rest] = line.trim().split(/\s+/);
       if (!cmd) { showPrompt(); return; }
       if (cmd === 'help') out(SHELL_COMMANDS.map((c) => '  ' + c).join('\r\n') + '\r\n');
-      else if (cmd === 'pwd') out(host.fullCwd + '\r\n');
+      else if (cmd === 'pwd') out(safe(host.fullCwd) + '\r\n');
       else if (cmd === 'ls') out(lsLine() + '\r\n');
       else if (cmd === 'echo') out(safe(rest.join(' ')) + '\r\n');
       else if (cmd === 'clear') out(clearScreen);
@@ -412,7 +425,7 @@
 
     function entryLines(entry, textWidth) {
       const label = { you: paint(COLOUR.green, 'you   '), agent: paint(COLOUR.blue, 'agent '), tool: paint(COLOUR.dim, 'tool  '), note: '      ', cont: '      ' }[entry.tag];
-      return wrap(entry.text, textWidth).map((text, i) => {
+      return wrap(safe(entry.text), textWidth).map((text, i) => {
         const styled = entry.warn ? paint(COLOUR.yellow, text) : entry.tag === 'tool' ? paint(COLOUR.dim, text) : text;
         return (i === 0 ? label : '      ') + styled;
       });
@@ -593,6 +606,8 @@
 
   // A single question with numbered options, drawn on the main screen. Digits pick, arrows move, Enter confirms. The echoed answer carries no
   // check or cross glyph on any option (owner feedback 2026-12-22: Allow once and Deny are text only everywhere); the colour tells accepted from declined.
+  // The text of the question goes on behind a bar, so none of its lines starts where an option starts.
+  const GUTTER = '  │ ';
   function dialogProgram(api, dialog, onAnswered) {
     let index = 0;
     let answered = false;
@@ -601,11 +616,17 @@
     function draw() {
       const width = api.size().cols;
       const wrapped = (text, indent, code) => wrap(text, width - indent.length).map((l) => indent + (code ? paint(code, l) : l));
-      const lines = wrapped(dialog.title, '', COLOUR.bold).concat([].concat(...dialog.lines.map((l) => wrapped(l, '  ', COLOUR.dim))), ['']);
+      const quoted = (text, code) => wrapped(text, GUTTER, code);
+      const [head, ...rest] = wrap(dialog.title, width - GUTTER.length);
+      const lines = [paint(COLOUR.bold, head), ...rest.map((l) => GUTTER + paint(COLOUR.bold, l)), ...dialog.lines.flatMap((l) => quoted(l, COLOUR.dim)), ''];
       dialog.options.forEach((o, i) => {
-        const text = (i + 1) + '. ' + o.label;
-        const mark = i === index ? paint(COLOUR.cyan, '❯ ') : '  ';
-        lines.push(mark + (i === index ? paint(COLOUR.cyan, text) : text));
+        const number = (i + 1) + '. ';
+        const mark = i === index ? '❯ ' : '  ';
+        // A long label goes on under itself, indented: a line of it never starts where an option starts.
+        wrap(o.label, width - mark.length - number.length).forEach((part, n) => {
+          const text = (n ? ' '.repeat(mark.length + number.length) : mark + number) + part;
+          lines.push(i === index ? paint(COLOUR.cyan, text) : text);
+        });
       });
       lines.push('', ...wrapped('Press a number, or use the arrows, then Enter', '', COLOUR.dim));
       out(clearScreen + lines.join('\r\n'));

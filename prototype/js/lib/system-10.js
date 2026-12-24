@@ -131,7 +131,7 @@
 
   async function drawMermaid(source, o) {
     const out = await Fam.lib.files.mermaid.render(source, o);
-    return { node: out.svg, width: out.width, height: out.height };
+    return { node: out.svg, width: out.width, height: out.height, type: out.type };
   }
 
   const SEPARATOR = Object.freeze({ csv: [',', true], tsv: ['\t', false] });
@@ -180,7 +180,7 @@
     const button = h('button', { type: 'button', class: 'fam-tx-iconbtn fam-pv__copy', title: label, aria: { label } }, Fam.icon('copy', { size: ICON_PX }));
     const reset = () => { button.setAttribute('aria-label', label); Fam.clear(button).append(Fam.icon('copy', { size: ICON_PX })); };
     button.addEventListener('click', () => {
-      Fam.lib.files.fileOps.copyText(source).then((ok) => {
+      Fam.lib.files.fileOps.copyText(Fam.text.prose(source)).then((ok) => {
         if (!ok) { Fam.ui.toast({ text: 'Could not copy' }); return; }
         button.setAttribute('aria-label', 'Copied');
         Fam.clear(button).append(Fam.icon('check', { size: ICON_PX }));
@@ -215,7 +215,7 @@
     const env = o.env || null;
     const budget = env ? env.formulaBudget : undefined; // the budget of the drawing this box is part of
     const key = o.key || Fam.id('fam-pv');
-    const text = String(source).replace(/\n+$/, '');
+    const text = Fam.text.trimEndLines(source);
     const state = { mode: env && env.state.isOpen(key + ':source') ? 'source' : 'preview', phase: 'loading', error: '', drawnMode: '', type: '' };
     const viewHost = h('div', { class: 'fam-pv__preview' });
     const errorLine = h('p', { class: 'fam-pv__error', role: 'status', hidden: true });
@@ -260,7 +260,7 @@
 
     function place(out) {
       if (!format.zoom) { say(out.node); return; }
-      const label = format.noun.charAt(0).toUpperCase() + format.noun.slice(1) + ', ' + (state.type || kind) + '. Press Enter to open it full screen, plus and minus to zoom.';
+      const label = format.noun.charAt(0).toUpperCase() + format.noun.slice(1) + ', ' + (state.type || out.type || kind) + '. Press Enter to open it full screen, plus and minus to zoom.';
       const view = zoomBox(out, label, viewHost.clientWidth, openFull);
       say(view.box);
       if (out.pages && out.pages.length > 1) viewHost.prepend(pageSelect(out, (page) => show(page)));

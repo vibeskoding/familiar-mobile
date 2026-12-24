@@ -84,6 +84,8 @@
  *   Fam.lib.chat.renderCode(text, {lang, bare?, maxLines?, env?, key?}) -> Node   // a reply's code block (system-09), or `bare` for tool rows
  *   Fam.lib.chat.tableView(block, env, key) -> Node     // the chat table for CSV and TSV rows: cells are plain text
  *   Fam.lib.chat.highlight(text, lang) -> [[{cls, text}]]   // pure: tokens per line; cls in kw|str|num|com|fn|var|op|''
+ *   Fam.lib.chat.highlighter(text, lang) -> {text, start, take(state, to) -> {lines, next}}   // the same a piece at a time: `lines` are the
+ *                                              tokens per line from `state` up to the offset `to` of its own `text`; `next` goes on from there
  *   Fam.lib.chat.renderDiff(unifiedText, {path, split, wrap = true, allowSplit, onOpenFile}) -> Node
  *   Fam.lib.chat.parseDiff(unifiedText) -> {hunks:[{header, oldStart, newStart, lines:[{kind, text, oldNo, newNo}]}], added, removed}
  *   Fam.lib.chat.makeUnifiedDiff(oldText, newText) -> string   // line diff with common prefix/suffix trimmed
@@ -117,7 +119,6 @@
   const SUMMARY_PAGE_LINES = 500;       // a compaction summary likewise
   const MENTION_CHIPS = 200;            // a message naming more files keeps the later ones as text
   const QUOTE_BLOCKS = 500;             // a message with more quote blocks keeps the later ones as text, ">" marks and all
-  const HIGHLIGHT_MAX_CHARS = 100000;   // above this code is shown unhighlighted
   const COMMAND_PREVIEW_CHARS = 80;
   const ANNOUNCE_PREVIEW_CHARS = 120;
   const ANNOUNCE_BATCH_MAX = 3;         // more new messages than this are announced as a count
@@ -128,7 +129,8 @@
 
   const isString = (v) => typeof v === 'string';
   const str = (v) => (v === null || v === undefined ? '' : String(v));
-  const splitLines = (text) => str(text).replace(/\r\n?/g, '\n').split('\n');
+  const splitLines = (text) => str(text).replace(/\r\n/g, '\n').split('\n'); // a lone carriage return stays, to be shown
+  const outputLines = (text) => str(text).replace(/\r\n?/g, '\n').split('\n'); // of a program: it redraws a line with one, and each drawing is a line here
   const stripAnsi = (text) => str(text).replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\u001b\][^\u0007\u001b]*\u0007/g, '');
   const oneLine = (text) => str(text).replace(/\s+/g, ' ').trim();
   const clip = (text, max) => Fam.text.truncate(oneLine(text), max);
@@ -564,20 +566,31 @@
     return null;
   }
 
-  function tokenize(text, spec) {
+  /**
+   * The tokens of `text` from `state` up to the offset `to`. A token that runs past `to` is cut there and its class and end go into the next
+   * state, so a piece costs its own length however long a comment or string around it is. O(to - state.pos).
+   */
+  function tokenize(text, spec, state, to) {
     const tokens = [];
-    let plain = '';
-    const push = (cls, value) => {
+    const push = (cls, from, end) => {
       const last = tokens[tokens.length - 1];
-      if (last && last.cls === cls) last.text += value; else tokens.push({ cls, text: value });
+      if (last && last.cls === cls) last.text += text.slice(from, end); else if (end > from) tokens.push({ cls, text: text.slice(from, end) });
     };
-    let i = 0;
-    while (i < text.length) {
-      const tok = nextToken(text, i, spec);
-      if (tok) { if (plain) { push('', plain); plain = ''; } push(tok.cls, text.slice(i, tok.end)); i = tok.end; } else { plain += text[i]; i += 1; }
+    let { pos, cls, end } = state;
+    if (end > pos) { push(cls, pos, Math.min(end, to)); pos = Math.min(end, to); }
+    let plainFrom = pos;
+    while (pos < to) {
+      const tok = spec ? nextToken(text, pos, spec) : { cls: '', end: to };
+      if (tok) {
+        push('', plainFrom, pos);
+        push(tok.cls, pos, Math.min(tok.end, to));
+        ({ cls, end } = tok);
+        pos = Math.min(tok.end, to);
+        plainFrom = pos;
+      } else pos += 1;
     }
-    if (plain) push('', plain);
-    return tokens;
+    push('', plainFrom, pos);
+    return { tokens, next: { pos, cls, end: Math.max(end, pos) } };
   }
 
   function splitTokensIntoLines(tokens) {
@@ -592,13 +605,24 @@
     return lines;
   }
 
-  // Pure: text, language -> array of lines, each an array of {cls, text}. Unknown language: plain tokens.
-  // Single pass, O(length); texts above HIGHLIGHT_MAX_CHARS are not highlighted.
-  function highlight(text, lang) {
+  // Pure, no size limit: whoever draws a long text takes it a piece at a time (system-09). Unknown language: plain tokens.
+  function highlighter(text, lang) {
     const source = str(text).replace(/\r\n?/g, '\n').replace(/\t/g, TAB_SPACES);
     const spec = LANGS[langOf(lang)];
-    if (!spec || source.length > HIGHLIGHT_MAX_CHARS) return source.split('\n').map((line) => (line ? [{ cls: '', text: line }] : []));
-    return splitTokensIntoLines(tokenize(source, spec));
+    return {
+      text: source,
+      start: { pos: 0, cls: '', end: 0 },
+      take(state, to) {
+        const { tokens, next } = tokenize(source, spec, state, to);
+        return { lines: splitTokensIntoLines(tokens), next };
+      },
+    };
+  }
+
+  // Pure: text, language -> array of lines, each an array of {cls, text}. Single pass, O(length).
+  function highlight(text, lang) {
+    const reader = highlighter(text, lang);
+    return reader.take(reader.start, reader.text.length).lines;
   }
 
   chat.safeUrl = safeUrl;
@@ -607,12 +631,13 @@
   chat.headingText = headingText;
   chat.isTableRule = isTableRule;
   chat.highlight = highlight;
+  chat.highlighter = highlighter;
   chat.trimUrlEnd = trimUrlEnd;
 
   // ===== Diff (pure) =============================================================================================
   const RE_HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@\s*(.*)$/;
   const RE_FILE_HEADER = /^(diff --git |index |--- |\+\+\+ |new file mode|deleted file mode|similarity index|rename (from|to) )/;
-  const WORD_TOKEN = /\s+|\w+|[^\w\s]/g;
+  const WORD_TOKEN = /\s+|\w+|[^\w\s]/gu;
   const WORD_CHANGE_MAX_SHARE = 0.8;    // above this share of changed characters the whole line is changed anyway
 
   function newHunk(header, oldStart, newStart, oldCount, newCount) {
@@ -714,6 +739,28 @@
   const isFailed = (entry) => entry.status === 'failed' || entry.status === 'error';
 
   const isCall = (entry) => entry.type === 'tool' || entry.type === 'subagent';
+
+  /** A reply or a message with nothing to show draws nothing (transcriptView, conformance/FORMAT.md); one being written shows its caret. */
+  const saysNothing = (entry) => !str(entry.text).trim() && !entry.streaming && !entry.error
+    && (entry.type === 'assistant' || (entry.type === 'user' && !(entry.attachments || []).length && !(entry.images || []).length));
+
+  const waitsForPerson = (sessionId) => {
+    const session = ((Fam.store && Fam.store.get('sessions')) || []).find((s) => s.id === sessionId);
+    return Boolean(session) && Fam.model.stateOf(session) === 'waiting';
+  };
+
+  /**
+   * The calls that wait for the person, by id: those of the last turn without a result while the session waits (familiar-vscode F-128). A call
+   * sent to the background goes on by itself, and a sub-agent runs its own calls. O(entries of the last turn).
+   */
+  function heldCalls(entries) {
+    const held = new Set();
+    for (let i = entries.length - 1; i >= 0 && entries[i].type !== 'user'; i -= 1) {
+      const e = entries[i];
+      if (e.type === 'tool' && isRunning(e) && !e.background) held.add(e.id);
+    }
+    return held;
+  }
 
   // Pure: entries -> display items. Every run of consecutive tool calls and agents becomes one {kind:'steps'} item
   // keyed `grp:<firstId>` (S1/S5); a lone call is a group of one.
@@ -823,6 +870,12 @@
     return (p.verb + ' ' + object).trim() + '\u2026';
   }
 
+  // A group with `waiting` calls that wait for the person: what is done so far and how many wait, else the waiting ones alone.
+  function heldHeader(done, waiting) {
+    if (!done.length) return { title: 'Waiting to run ' + Fam.format.count(waiting, 'call'), meta: '', stat: { added: 0, removed: 0 } };
+    return { title: groupSummary(done), meta: '\u00b7 ' + waiting + ' waiting', stat: groupStat(done) };
+  }
+
   // Pure: the group header parts {title, meta, stat}. While anything runs: the present phrase of the running call(s) +
   // "N tool calls" (+ "\u00b7 1 running" while agents run); when done: past-tense summary + diff stat.
   function groupHeader(entries) {
@@ -893,12 +946,17 @@
     return input.query ? '"' + str(input.query) + '"' : '';
   }
 
-  // Pure: {verb, target, detail} for a tool entry: "Read" + "src/app.ts", "Ran" + "npm test", ...
+  // Pure: {verb, target, detail} for a tool entry: "Read" + "src/app.ts", "Ran" + "npm test", ... Nothing in the target is hidden (verbatim).
   function toolParts(entry) {
+    const parts = rawToolParts(entry);
+    return Object.assign(parts, { verb: verbatim(parts.verb), target: parts.max ? clip(verbatim(parts.target), parts.max) : verbatim(parts.target) });
+  }
+
+  function rawToolParts(entry) {
     const input = toolInput(entry);
     const verb = toolName(entry);
     const kind = kindOf(entry);
-    if (kind === 'Bash') return { verb, target: clip(input.description || input.command, COMMAND_PREVIEW_CHARS), path: '', detail: '' };
+    if (kind === 'Bash') return { verb, target: str(input.description || input.command), max: COMMAND_PREVIEW_CHARS, path: '', detail: '' };
     if (kind === 'Read') return { verb, target: str(input.path), path: str(input.path), detail: input.line ? ':' + input.line : '' };
     if (kind === 'Edit' || kind === 'Write') {
       const c = editCounts(entry);
@@ -911,7 +969,7 @@
       return { verb, target: '"' + str(input.pattern || input.glob) + '"' + (where && input.pattern ? ' in ' + where : ''), path: '', detail: found };
     }
     if (kind === 'Web') return { verb, target: webTarget(input), path: '', detail: '' };
-    return { verb, target: clip(JSON.stringify(input), COMMAND_PREVIEW_CHARS), path: '', detail: '' };
+    return { verb, target: JSON.stringify(input), max: COMMAND_PREVIEW_CHARS, path: '', detail: '' };
   }
 
   // Pure: the muted right side of a call row: elapsed time while it runs, +/- counts for edits, the output size
@@ -923,7 +981,7 @@
     const output = str(entry.output);
     if (output.trim()) {
       if (RE_SIZE_TEXT.test(output.trim())) return output.trim();
-      return Fam.format.count(splitLines(stripAnsi(output).replace(/\n+$/, '')).length, 'line');
+      return Fam.format.count(outputLines(Fam.text.trimEndLines(stripAnsi(output))).length, 'line');
     }
     const d = durationOf(entry);
     return d === null ? '' : formatDuration(d);
@@ -1051,6 +1109,7 @@
       state: o.state || memoryState(),
       splitDiff: Boolean(o.splitDiff),
       focus: false,
+      held: new Set(), // the ids of the calls that wait for the person (createTranscript)
     };
   }
 
@@ -1089,7 +1148,7 @@
 
   // An expandable row. `parts`: {cls, lead: Node[] (inside the toggle), after: Node[] (siblings of the toggle),
   // label (accessible name), build: (close) => Node|null (called once, on first open; `close` collapses the row),
-  // bare (timeline style, no `.fam-tx-row`), toggleCls, forceOpen (open and persisted while true)}.
+  // bare (timeline style, no `.fam-tx-row`), toggleCls, forceOpen (open and persisted while true), startOpen (open in this drawing only)}.
   // State lives in env.state under key.
   function collapsible(env, key, parts) {
     const bodyId = Fam.id('fam-tx-body');
@@ -1097,8 +1156,8 @@
     const toggle = h('button', {
       type: 'button',
       class: parts.toggleCls || 'fam-tx-toggle',
-      title: parts.title,
-      aria: { expanded: 'false', controls: bodyId, label: parts.label },
+      title: parts.title === undefined ? undefined : Fam.text.safe(parts.title),
+      aria: { expanded: 'false', controls: bodyId, label: Fam.text.safe(parts.label) },
     }, parts.lead, h('span', { class: 'fam-tx-chev' }, Fam.icon('chevron-right')));
     let built = false;
     const setOpen = (open) => {
@@ -1113,7 +1172,7 @@
       env.state.setOpen(key, open);
     });
     if (parts.forceOpen && !env.state.isOpen(key)) env.state.setOpen(key, true);
-    setOpen(env.state.isOpen(key));
+    setOpen(env.state.isOpen(key) || Boolean(parts.startOpen));
     return h('div', { class: rowClass(parts.cls, parts.bare), dataset: parts.dataset }, h('div', { class: 'fam-tx-head' }, toggle, parts.after), body);
   }
 
@@ -1169,49 +1228,30 @@
   }
 
   // ===== Code ====================================================================================================
-  const tokenNode = (tok) => (tok.cls ? h('span', { class: 'fam-tx-tok-' + tok.cls }, tok.text) : tok.text);
-
-  function codeLines(lines, limit) {
-    const frag = document.createDocumentFragment();
-    lines.slice(0, limit).forEach((tokens, i) => {
-      if (i > 0) frag.append('\n');
-      const nodes = tokens.length > Fam.lib.system.renderCost.LINE_MAX_TOKENS ? tokens.map((tok) => tok.text).join('') : tokens.map(tokenNode);
-      frag.append(h('span', { class: 'fam-tx-line' }, nodes));
-    });
-    return frag;
-  }
-
-  // A code block. A reply's block is system-09's (header, wrap, fold, links); `bare` is the block inside a tool row or a preview.
+  // A code block. A reply's block is system-09's (header, wrap, links, every line); `bare` is the block inside a tool row or a preview.
   // Hidden/bidi characters are made visible. opts: {lang, bare, maxLines, env, key}. `key` (with env.state) persists "Show all".
   function renderCode(text, opts) {
     const o = opts || {};
     const env = o.env || makeEnv();
     if (!o.bare) return Fam.lib.system.codeBlock.render(str(text), { info: o.info || o.lang, env, key: o.key });
-    const visible = Fam.text.safe(text);
-    const lines = highlight(visible, o.lang);
+    const lines = splitLines(Fam.text.prose(str(text)));
     const lang = str(o.lang);
-    const pre = h('pre', { class: 'fam-tx-pre', tabindex: '0', role: 'group', aria: { label: 'Code' + (lang ? ', ' + lang : '') } });
-    const code = h('code', { class: lang ? 'language-' + lang.replace(/[^\w+#.-]/g, '') : null });
-    pre.append(code);
-    const body = truncated(env, o.key || Fam.id('fam-tx-code'), lines.length, o.maxLines || CODE_MAX_LINES, (limit) => {
-      Fam.clear(code).append(codeLines(lines, limit));
-      return pre;
-    });
+    // Only the shown lines are read; the whole of a long text is coloured as it comes into view (system-09).
+    const body = truncated(env, o.key || Fam.id('fam-tx-code'), lines.length, o.maxLines || CODE_MAX_LINES,
+      (limit) => Fam.lib.system.codeBlock.pre(lines.slice(0, limit).join('\n'), { lang, label: 'Code' + (lang ? ', ' + lang : '') }));
     return h('figure', { class: 'fam-tx-code fam-tx-code-bare' }, body);
   }
 
-  // Tool output: terminal colours are drawn (system-09), other escape sequences removed, hidden characters visible, cut at
+  // Tool output: terminal colours are drawn (system-09), a mark stands for any other escape sequence, hidden characters visible, cut at
   // TOOL_OUTPUT_MAX_LINES with "Show all".
   function renderOutput(text, env, key) {
-    const ansi = Fam.lib.system.ansi;
+    const { ansi, codeBlock: block } = Fam.lib.system;
     const coloured = ansi.has(str(text));
-    const lines = coloured ? ansi.lines(str(text)) : splitLines(Fam.text.safe(stripAnsi(text)));
+    const lines = coloured ? ansi.lines(str(text)) : outputLines(ansi.plain(str(text))).map(Fam.text.prose);
     const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Output' } });
     return truncated(env, key, lines.length, TOOL_OUTPUT_MAX_LINES, (limit) => {
       const shown = lines.slice(0, limit);
-      if (!coloured) pre.textContent = shown.join('\n');
-      else Fam.clear(pre).append(...shown.flatMap((runs, i) => (i ? ['\n'] : []).concat(runs.map(ansi.node))));
-      return pre;
+      return block.fillLines(pre, shown, coloured ? block.ansiLine : block.textLine);
     });
   }
 
@@ -1345,11 +1385,11 @@
     if (!url.ok) {
       // `[x](docs/a.md)` is a path, not an address: a link when the file is there.
       const local = existing(Fam.vendor.paths.linkPathOf(node.url), env);
-      if (local) return replyPath(local, env, label && label !== node.url ? Fam.text.safe(label) : '');
-      return h('span', { class: 'fam-tx-unsafe' }, (label ? Fam.text.safe(label) + ' ' : '') + '(' + url.display + ', link blocked)');
+      if (local) return replyPath(local, env, label && label !== node.url ? Fam.text.prose(label) : '');
+      return h('span', { class: 'fam-tx-unsafe' }, (label ? Fam.text.prose(label) + ' ' : '') + '(' + url.display + ', link blocked)');
     }
     const sameAsTarget = !label || label.trim() === node.url.trim() || label.trim() === url.href;
-    const text = sameAsTarget ? url.display : Fam.text.safe(label) + ' (' + url.display + ')';
+    const text = sameAsTarget ? url.display : Fam.text.prose(label) + ' (' + url.display + ')';
     const button = h('button', { type: 'button', class: 'fam-tx-link fam-rl', aria: { label: 'Link: ' + text }, on: { click: () => env.handlers.openLink(url.href, node.url) } }, text);
     return h('span', { class: 'fam-tx-linkwrap' },
       Fam.lib.system.replyLinks.bind(button, { type: 'web', url: url.href }),
@@ -1358,7 +1398,7 @@
 
   /** A run of prose: hidden characters visible, each existing path in it a link. */
   function textNodes(value, env) {
-    const text = Fam.text.safe(value);
+    const text = Fam.text.prose(value);
     const links = Fam.lib.system.replyLinks;
     const found = env.paths ? links.hits(text, env.paths) : [];
     return found.length ? links.weave([{ text, node: (part) => document.createTextNode(part) }], found, env) : text;
@@ -1373,11 +1413,11 @@
         case 'em': return h('em', null, inlineNodes(n.c, env));
         case 'del': return h('del', null, inlineNodes(n.c, env));
         case 'link': return linkNode(n, env);
-        case 'image': return h('span', { class: 'fam-tx-imgtext' }, '[image: ' + Fam.text.safe(n.alt) + '] ' + safeUrl(n.url).display);
+        case 'image': return h('span', { class: 'fam-tx-imgtext' }, '[image: ' + Fam.text.prose(n.alt) + '] ' + safeUrl(n.url).display);
         case 'math': return Fam.lib.system.reply.math(n.v, n.display, env.formulaBudget);
         case 'code': {
           const hit = existing(env.paths && Fam.vendor.paths.codePathOf(n.v), env);
-          return hit ? replyPath(hit, env) : h('code', { class: 'fam-tx-ic' }, Fam.text.safe(n.v));
+          return hit ? replyPath(hit, env) : h('code', { class: 'fam-tx-ic' }, Fam.text.prose(n.v));
         }
         default: return '';
       }
@@ -1406,7 +1446,7 @@
         spent += cost.inline(nodes);
         if (spent <= cost.TABLE_DRAW_WEIGHT) return inlineNodes(nodes, drawing);
       }
-      return Fam.text.safe(text);
+      return Fam.text.prose(text);
     };
     return chat.tables.render(b, env, {
       key, paged, copy: copyText, begin, inline: cell, plain: (text) => plainText(parseInline(text)),
@@ -1415,7 +1455,7 @@
 
   // The rows of a CSV or TSV block: the same table, its cells never read as Markdown.
   function tableView(block, env, key) {
-    return chat.tables.render(block, env || makeEnv(), { key, paged, copy: copyText, inline: (text) => Fam.text.safe(text), plain: (text) => text });
+    return chat.tables.render(block, env || makeEnv(), { key, paged, copy: copyText, inline: (text) => Fam.text.prose(text), plain: (text) => text });
   }
 
   // A piece of a block that renderCost cut: it joins the piece above (no gap, no second mark or title).
@@ -1578,7 +1618,7 @@
   const TOO_LONG = /^prompt is too long\b/i;
 
   function errorNodes(text, env) {
-    const nodes = [Fam.icon('error'), h('span', null, Fam.text.safe(text))];
+    const nodes = [Fam.icon('error'), h('span', null, Fam.text.prose(text))];
     if (TOO_LONG.test(text)) nodes.push(textButton('Compact now', () => env.handlers.compactNow()));
     return nodes;
   }
@@ -1589,7 +1629,7 @@
     const root = h('div', { class: ['fam-tx-assistant', failed ? 'fam-tx-error' : null], aria: { busy: entry.streaming ? 'true' : null } }, sr(failed ? 'Error: ' : 'Assistant: '));
     if (failed) root.append(...errorNodes(text, env));
     // While it is written a reply is its lines as they are; the finished one is formatted once (O(length) per step).
-    else if (entry.streaming) root.append(h('div', { class: 'fam-tx-streaming' }, Fam.text.safe(text)));
+    else if (entry.streaming) root.append(h('div', { class: 'fam-tx-streaming' }, Fam.text.prose(text)));
     else {
       // The decision digest (system-17/18): the fence of a main-thread reply becomes rows; the text around it stays Markdown.
       const digest = Fam.lib.system && Fam.lib.system.digestUi ? Fam.lib.system.digestUi.parts(entry, env) : null;
@@ -1621,7 +1661,7 @@
       cls: ['fam-tx-thinking-row', 'fam-tx-line'],
       lead: [Fam.icon('lightbulb'), h('span', { class: 'fam-tx-verb' }, 'Thinking')],
       label: 'Thinking',
-      build: () => h('p', { class: 'fam-tx-thinking' }, Fam.text.safe(str(entry.text))),
+      build: () => h('p', { class: 'fam-tx-thinking' }, Fam.text.prose(str(entry.text))),
     });
   }
 
@@ -1634,8 +1674,11 @@
     return '';
   };
 
+  const ANSWER_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
   const isDiffTool = (entry) => kindOf(entry) === 'Edit' || kindOf(entry) === 'Write';
   const STATUS_LABEL = { running: 'running', failed: 'failed', ok: 'done' };
+  // What a held call waits for: its question or its plan, else a permission.
+  const heldText = (entry) => (ANSWER_TOOLS.has(entry.tool) ? 'Waiting for your answer' : 'Waiting for permission');
 
   // 'running' | 'failed' | 'ok' (a missing status counts as ok).
   const statusOf = (entry) => (isRunning(entry) ? 'running' : (isFailed(entry) ? 'failed' : 'ok'));
@@ -1655,7 +1698,10 @@
     build: () => h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0' }, Fam.text.safe(text)),
   });
 
-  const monoText = (text) => h('code', { class: 'fam-tx-ic fam-tx-wrapmono' }, Fam.text.safe(str(text)));
+  // What a call was asked to do, character for character: the escapes of the approval cards (chat-03), joiners too, so a control, bidi, tag or carriage
+  // return character is seen and nothing restyles or hides a part of a command.
+  const verbatim = (text) => chat.cards.escapeText(str(text));
+  const monoText = (text) => h('code', { class: 'fam-tx-ic fam-tx-wrapmono' }, verbatim(text));
 
   // The verbatim input of a call, as labelled fields (labels are read by screen readers only).
   function inputFields(entry, env, key) {
@@ -1663,7 +1709,7 @@
     const kind = kindOf(entry);
     const fields = [];
     if (input.path) fields.push(labelled('File', pathButton(str(input.path), env, { line: input.line, source: isDiffTool(entry) ? 'diff' : 'tool' })));
-    if (kind === 'Bash' && input.command) fields.push(labelled('Command', renderCode(str(input.command), { lang: 'sh', env, key: key + ':cmd', maxLines: TOOL_OUTPUT_MAX_LINES, bare: true })));
+    if (kind === 'Bash' && input.command) fields.push(labelled('Command', renderCode(verbatim(input.command), { lang: 'sh', env, key: key + ':cmd', maxLines: TOOL_OUTPUT_MAX_LINES, bare: true })));
     else if (kind === 'Grep') {
       if (input.pattern) fields.push(labelled('Pattern', monoText(input.pattern)));
       if (input.glob) fields.push(labelled('Glob', monoText(input.glob)));
@@ -1671,7 +1717,7 @@
       if (input.url) fields.push(labelled('Address', linkNode({ label: null, url: input.url }, env)));
       if (input.query) fields.push(labelled('Query', monoText(input.query)));
     } else if (!TOOL_ICON[kind] && Object.keys(input).length) {
-      fields.push(labelled('Input', renderCode(JSON.stringify(input, null, 2), { lang: 'json', env, key: key + ':in', maxLines: TOOL_OUTPUT_MAX_LINES, bare: true })));
+      fields.push(labelled('Input', renderCode(verbatim(JSON.stringify(input, null, 2)), { lang: 'json', env, key: key + ':in', maxLines: TOOL_OUTPUT_MAX_LINES, bare: true })));
     }
     return fields;
   }
@@ -1702,15 +1748,16 @@
   // One call: dot, muted tool name, one-line description, result size or duration, chevron. Tap expands the input.
   function renderTool(entry, env) {
     const p = toolParts(entry);
-    const status = statusOf(entry);
-    const result = resultText(entry);
+    const held = env.held.has(entry.id);
+    const status = held ? 'waiting' : statusOf(entry);
+    const result = held ? heldText(entry) : resultText(entry);
     const fileIcon = p.path ? Fam.icons.file(Fam.path.basename(p.path), { size: CHIP_ICON_SIZE }) : null;
     const lead = [dotNode(status, false), textSpan('fam-tx-tname', p.verb), fileIcon, textSpan('fam-tx-tdesc', p.target), resultSpan(result)];
     const cls = ['fam-tx-trow', 'fam-tx-tool', 'fam-tx-tool-' + str(kindOf(entry)).toLowerCase().replace(/[^a-z]/g, '')];
     const dataset = { status };
     const body = toolBody(entry, env);
     if (!body) return staticRow(cls, lead, null, dataset, true);
-    const label = [p.verb, p.target, STATUS_LABEL[status]].concat(result ? [result] : []).join(', ');
+    const label = [p.verb, p.target, STATUS_LABEL[status], result].filter(Boolean).join(', ');
     return collapsible(env, entryKey(entry), { cls, lead, after: null, dataset, label, bare: true, toggleCls: 'fam-tx-tbtn', build: () => body });
   }
 
@@ -1741,19 +1788,22 @@
   // A run of calls and agents as a timeline group: header "Read a file, ran 9 commands +12" (present tense while
   // something runs), a thin rule through the dots, and a "Collapse" row. It stays open while a call runs.
   function renderSteps(entries, env, key) {
-    const running = entries.some(isRunning);
+    const others = entries.filter((e) => !env.held.has(e.id));
+    const waiting = entries.length - others.length;
+    const running = others.some(isRunning);
     const failed = entries.some(isFailed);
-    const header = groupHeader(entries);
+    const status = running ? 'running' : (waiting ? 'waiting' : (failed ? 'failed' : 'ok'));
+    const header = running || !waiting ? groupHeader(others) : heldHeader(others, waiting);
     const label = header.title + (header.meta ? ', ' + header.meta : '');
     return collapsible(env, viewKey(env, key), {
-      cls: 'fam-tx-grp', bare: true, toggleCls: 'fam-tx-grphead', forceOpen: running && !env.focus, title: label,
-      dataset: { status: running ? 'running' : (failed ? 'failed' : 'ok') },
-      lead: [h('span', { class: 'fam-tx-dot fam-tx-dot-ring', dataset: { status: failed ? 'failed' : 'idle' }, 'aria-hidden': 'true' }),
-        h('span', { class: 'fam-tx-gtitle' }, h('span', { class: 'fam-tx-gmain' }, header.title), statNode(header.stat), header.meta ? h('span', { class: 'fam-tx-gmeta' }, header.meta) : null)],
+      cls: 'fam-tx-grp', bare: true, toggleCls: 'fam-tx-grphead', forceOpen: running && !env.focus, startOpen: waiting > 0 && !env.focus, title: label,
+      dataset: { status },
+      lead: [h('span', { class: 'fam-tx-dot fam-tx-dot-ring', dataset: { status: waiting ? 'waiting' : (failed ? 'failed' : 'idle') }, 'aria-hidden': 'true' }),
+        h('span', { class: 'fam-tx-gtitle' }, textSpan('fam-tx-gmain', header.title), statNode(header.stat), header.meta ? textSpan('fam-tx-gmeta', header.meta) : null)],
       label: label + (failed ? ', some failed' : ''),
       build: (close) => h('div', { class: 'fam-tx-tl' },
         h('ul', { class: 'fam-tx-tlist' }, entries.map((e) => h('li', { dataset: { key: entryKey(e) } }, e.type === 'subagent' ? renderSubagent(e, env) : renderTool(e, env)))),
-        h('button', { type: 'button', class: 'fam-tx-collapse', on: { click: close } }, 'Collapse', Fam.icon('chevron-up'))),
+        waiting ? null : h('button', { type: 'button', class: 'fam-tx-collapse', on: { click: close } }, 'Collapse', Fam.icon('chevron-up'))),
     });
   }
 
@@ -1806,11 +1856,12 @@
   }
 
   // One 24 px row under the last block of a finished response: copy, bookmark (when the lib exists), time on the right.
-  // `getText` returns the response text at click time (the whole turn's assistant text).
+  // `getText` returns the response text at click time (the whole turn's assistant text). It was not written by the person who copies it, so its
+  // hidden characters are made visible (a joiner that spells a word stays); the copy of a person's own message (chat-11) is left as it is.
   function responseActions(entry, env, getText) {
     const copy = h('button', { type: 'button', class: 'fam-tx-ract', aria: { label: 'Copy response' } }, Fam.icon('copy'));
     copy.addEventListener('click', () => {
-      copyText(getText()).then((ok) => { toast(ok ? 'Copied' : 'Could not copy'); if (ok) announce(COPIED_ANNOUNCE); });
+      copyText(Fam.text.prose(getText())).then((ok) => { toast(ok ? 'Copied' : 'Could not copy'); if (ok) announce(COPIED_ANNOUNCE); });
     });
     const api = bookmarksApi();
     return h('div', { class: 'fam-tx-resp' }, copy, api ? bookmarkButton(entry, env, api) : null,
@@ -1909,7 +1960,7 @@
       build: () => paged(env, entryKey(entry) + ':summary', h('div', { class: 'fam-tx-cmpsummary' }), {
         total: lines.length, unit: 'line',
         end: (from) => Math.min(lines.length, from + SUMMARY_PAGE_LINES),
-        draw: (from, to) => lines.slice(from, to).map((line) => h('p', null, Fam.text.safe(line))),
+        draw: (from, to) => lines.slice(from, to).map((line) => h('p', null, Fam.text.prose(line))),
       }),
     });
   }
@@ -1932,11 +1983,11 @@
   const SHELL_ORIGIN = { phone: 'from phone', computer: 'from computer' };
 
   function shellPart(label, text, tone, env, key) {
-    const lines = splitLines(Fam.text.safe(str(text).replace(/\n+$/, '')));
+    const lines = outputLines(Fam.text.trimEndLines(str(text))).map(Fam.text.prose);
     const paint = (limit) => {
       const pre = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: label } });
-      pre.textContent = lines.slice(0, limit).join('\n');
-      return pre;
+      const block = Fam.lib.system.codeBlock;
+      return block.fillLines(pre, lines.slice(0, limit), block.textLine);
     };
     return h('div', { class: 'fam-tx-shell__part', dataset: { tone } }, h('span', { class: 'fam-tx-shell__label' }, label),
       truncated(env, key, lines.length, SHELL_FOLD_LINES, paint));
@@ -2031,6 +2082,8 @@
     el.append(earlier);
 
     let entries = [];
+    let drawn = []; // the entries that have something to show
+    let waits = waitsForPerson(o.sessionId);
     let items = [];
     let firstKey = null;
     let rendered = new Map();
@@ -2074,7 +2127,7 @@
 
     function announceNew() {
       const fresh = [];
-      entries.forEach((e) => {
+      drawn.forEach((e) => {
         if (!isAnswer(e) || e.streaming || announced.has(e.id)) return;
         announced.add(e.id);
         fresh.push(e);
@@ -2119,7 +2172,7 @@
         if (last && !busy && !(live && isLastTurn)) targets.set(last.id, texts.join('\n\n'));
         texts = []; last = null; busy = false;
       };
-      entries.forEach((e) => {
+      drawn.forEach((e) => {
         if (TURN_BREAKS.has(e.type)) { close(false); return; }
         if (e.streaming || isRunning(e)) busy = true;
         if (e.type === 'assistant' && !e.error) { last = e; texts.push(str(e.text)); }
@@ -2144,7 +2197,9 @@
     function digestStale() { let any = false; rendered.forEach((rec) => { if (rec.digest) { rec.ref = null; any = true; } }); return any; }
 
     function render() {
-      items = groupSteps(entries);
+      drawn = entries.filter((e) => !saysNothing(e));
+      env.held = waits ? heldCalls(drawn) : new Set();
+      items = groupSteps(drawn);
       const start = startIndex();
       firstKey = items.length ? items[start].key : null;
       reconcile(items.slice(start));
@@ -2224,12 +2279,20 @@
       destroy() {
         offs.forEach((off) => off());
         offs.length = 0;
-        entries = []; items = []; rendered = new Map(); announced.clear(); firstKey = null;
+        entries = []; drawn = []; items = []; rendered = new Map(); announced.clear(); firstKey = null;
         Fam.clear(el);
       },
     };
     earlierButton.addEventListener('click', () => view.loadEarlier());
     if (Fam.store && Fam.store.subscribe) {
+      // A question came up or was answered: the calls without a result read "Waiting for permission" or run again.
+      offs.push(Fam.store.subscribe('sessions', () => {
+        const next = waitsForPerson(o.sessionId);
+        if (next === waits) return;
+        waits = next;
+        rendered.forEach((rec) => { if ([].concat(rec.ref).some((e) => e && e.type === 'tool' && isRunning(e))) rec.ref = null; });
+        render();
+      }));
       offs.push(Fam.store.subscribe('ui.focusView', (value) => view.setFocusView(Boolean(value))));
       offs.push(Fam.store.subscribe('workflows.' + o.sessionId, () => { rendered.forEach((rec) => { if (rec.ref && rec.ref.type === 'workflow') rec.ref = null; }); render(); }));
       // A reply's digest card shows the state of its items, which later messages change (an answer, a newer reply, Seen): redraw the cards then.

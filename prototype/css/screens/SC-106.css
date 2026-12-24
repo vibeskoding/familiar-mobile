@@ -8,3 +8,5 @@
 [data-screen="SC-106"] .sc106-none { color: var(--fam-fg-muted); }
 [data-screen="SC-106"] .sc106-note { font-size: var(--fam-text-sm); color: var(--fam-fg-muted); }
 [data-screen="SC-106"] .sc106-stale { color: var(--fam-warning); }
+/* A button with no fill starts at the text column: its padding hangs out. */
+[data-screen="SC-106"] .sc106 > .fam-btn { margin-inline-start: calc(-1 * var(--fam-pad)); }

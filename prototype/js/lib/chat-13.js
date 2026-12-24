@@ -7,17 +7,18 @@
   //                                            seeded for s01, s02, s05, s14, a stable 20-60 % derived from the id otherwise; `limit` is the
   //                                            session's model window (1M tokens on the seeded models, SPK-43), never a fixed 95 % rule
   //   set(sessionId, used)                     writes the store (subscribers of `context.<sessionId>` redraw)
-  //   thresholds                               {WARN: 80, DANGER: 95} whole percent (ring tones only: the CLI compacts at turn start, the phone never does)
-  //   toneOf(share) -> 'ok' | 'warn' | 'danger' on the percent the name says, so "80 %" is orange
+  //   thresholds                               {FILLING: 80, FULL: 95} whole percent (words only: the CLI compacts at turn start, the phone never does)
+  //   noteOf(share) -> '' | "The context is filling up" | "The context is almost full", on the percent the name says
   //   pieShare(share) -> percent of the drawn wedge: exact at 0 and 1, else kept within 4 to 96 so 1 % and 97 % can be told from empty and full
-  //   percent(share) -> whole percent; format(tokens) -> "124k" or "1M"; describe(info) -> "Context 62 % used"
+  //   percent(share) -> whole percent; format(tokens) -> "124k" or "1M"; describe(info) -> "Context 62 % used", with the note after it
   //   ring(info) -> {el, update(info)}         the 16 px SVG pie (DEC-167): a 2 px ring and a translucent wedge clockwise from 12 o'clock, at every
-  //                                            level; colour = tone; styled in chat-13.css
+  //                                            level; one colour at every level (DEC-190); styled in chat-13.css
   const SVG_NS = 'http://www.w3.org/2000/svg';
   Fam.lib.chat = Fam.lib.chat || {};
 
   const CONTEXT_LIMIT = 1000000; // window of the seeded models
-  const THRESHOLDS = Object.freeze({ WARN: 80, DANGER: 95 });
+  const THRESHOLDS = Object.freeze({ FILLING: 80, FULL: 95 });
+  const NOTES = Object.freeze({ filling: 'The context is filling up', full: 'The context is almost full' });
   const SEED_USED = Object.freeze({ s01: 620000, s14: 880000, s05: 310000, s02: 960000 });
   const DERIVED_MIN_SHARE = 0.2;
   const DERIVED_SPAN = 0.4;
@@ -65,9 +66,9 @@
 
   const percent = (share) => Math.round(share * PERCENT);
 
-  function toneOf(share) {
-    if (percent(share) >= THRESHOLDS.DANGER) return 'danger';
-    return percent(share) >= THRESHOLDS.WARN ? 'warn' : 'ok';
+  function noteOf(share) {
+    if (percent(share) >= THRESHOLDS.FULL) return NOTES.full;
+    return percent(share) >= THRESHOLDS.FILLING ? NOTES.filling : '';
   }
 
   function pieShare(share) {
@@ -84,7 +85,7 @@
     return (k >= 10 ? String(Math.round(k)) : String(Math.round(k * 10) / 10)) + 'k';
   }
 
-  const describe = (info) => 'Context ' + percent(info.share) + ' % used';
+  const describe = (info) => ['Context ' + percent(info.share) + ' % used', noteOf(info.share)].filter(Boolean).join('. ');
 
   const svgEl = (name, attrs) => {
     const el = document.createElementNS(SVG_NS, name);
@@ -106,11 +107,10 @@
       wedge.setAttribute('stroke-dashoffset', String(PERCENT - drawn));
       // A dash of length 0 can still leave a hairline at 12 o'clock: an empty pie hides the wedge.
       wedge.setAttribute('visibility', drawn > 0 ? 'visible' : 'hidden');
-      el.dataset.tone = toneOf(next.share);
     }
     update(info);
     return { el, update };
   }
 
-  Fam.lib.chat.context = { get, set, thresholds: THRESHOLDS, toneOf, pieShare, percent, format, describe, ring, LIMIT: CONTEXT_LIMIT };
+  Fam.lib.chat.context = { get, set, thresholds: THRESHOLDS, noteOf, pieShare, percent, format, describe, ring, LIMIT: CONTEXT_LIMIT };
 }(window.Fam = window.Fam || {}));

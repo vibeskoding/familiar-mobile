@@ -158,7 +158,7 @@ module.exports = [
       return (c.parentElement === sc && cs.position === 'sticky' && c.offsetHeight === 0) || cs.position + ' ' + c.offsetHeight + ' ' + (c.parentElement === sc);
     }],
     ['assert', 'the strip sits at the top edge of the scroller and does not extend past the column', (Fam) => {
-      const bar = document.querySelector('.chat19__bar').getBoundingClientRect(); const body = document.querySelector('.fam-tx-list').closest('.fam-body'); const sc = body.getBoundingClientRect(); const top = Fam.lib.chat.overlays.band(body).top; // flush under the floating header stack (DEC-151)
+      const bar = document.querySelector('.chat19__bar').getBoundingClientRect(); const body = document.querySelector('.fam-tx-list').closest('.fam-body'); const sc = body.getBoundingClientRect(); const fade = parseFloat(getComputedStyle(body.parentElement.querySelector(':scope > .sc15-top')).paddingBottom) * Fam.device.scale(); const top = Fam.lib.chat.overlays.band(body).top - fade; // against the solid edge of the floating header stack (DEC-151, DEC-190)
       return (Math.abs(bar.top - top) < 2 && bar.left >= sc.left - 1 && bar.right <= sc.right + 1) || JSON.stringify([bar.top, top, bar.left, bar.right, sc.left, sc.right]);
     }],
     ['assert', 'no second vertical scroller inside the strip or the transcript column', (Fam) => {
@@ -182,13 +182,13 @@ module.exports = [
     chat(ROUTER), SCROLL_TO('e-tbl-a3', -150),
     ['assert', 'collapsed: at most 2 lines (1 at compact height) and clipped when the prompt is longer', (Fam) => {
       const t = document.querySelector('.chat19__text'); const lh = parseFloat(getComputedStyle(t).lineHeight); const compact = Fam.layout.get().heightClass === 'compact'; const h = t.getBoundingClientRect().height;
-      const clipped = t.scrollHeight > t.clientHeight + 1; window.__collapsed = h;
+      const w = t.querySelector('.chat19__words'); const clipped = w.scrollHeight > w.clientHeight + 1; window.__collapsed = h;
       return (h <= Math.max(32, lh * (compact ? 1 : 2) + 8) + 1 && (clipped || (!compact && t.clientWidth >= 400))) || 'height ' + h + ' clipped ' + clipped;
     }],
     ['tap', 'Expand message'], ['assert', 'expanded: the whole prompt is shown, within 6 lines (3 at compact height)', (Fam) => {
       const t = document.querySelector('.chat19__text'); const lh = parseFloat(getComputedStyle(t).lineHeight); const compact = Fam.layout.get().heightClass === 'compact';
       const h = t.getBoundingClientRect().height; const c = document.querySelector('.chat19__chev');
-      return (c.getAttribute('aria-expanded') === 'true' && t.scrollHeight <= t.clientHeight + 1 && h >= window.__collapsed && h <= lh * (compact ? 3 : 6) + 14 && /mention the deep links/.test(t.innerText.replace(/\s+/g, ' '))) || 'h ' + h + ' collapsed ' + window.__collapsed + ' scroll ' + t.scrollHeight + '/' + t.clientHeight;
+      const w = t.querySelector('.chat19__words'); return (c.getAttribute('aria-expanded') === 'true' && w.scrollHeight <= w.clientHeight + 1 && h >= window.__collapsed && h <= lh * (compact ? 3 : 6) + 14 && /mention the deep links/.test(t.innerText.replace(/\s+/g, ' '))) || 'h ' + h + ' collapsed ' + window.__collapsed + ' scroll ' + t.scrollHeight + '/' + t.clientHeight;
     }],
     ['tap', 'Collapse message'], ['assert', 'collapsed again', (Fam) => document.querySelector('.chat19__chev').getAttribute('aria-expanded') === 'false' || 'still expanded'],
     ['longpress', 'Go to your message: So which one'], ['assert', 'a long press (right-click or touch hold) expands the strip', (Fam) => document.querySelector('.chat19__chev').getAttribute('aria-expanded') === 'true' || 'not expanded by hold']]),

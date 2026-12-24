@@ -396,7 +396,7 @@
     const expanded = new Set();
     let drawn = '';
 
-    const previewOf = (text) => Fam.text.truncate(Fam.text.safe(text.replace(/\s+/g, ' ')), QUEUE_PREVIEW_CHARS);
+    const previewOf = (text) => Fam.text.truncate(Fam.text.prose(text).replace(/\s+/g, ' '), QUEUE_PREVIEW_CHARS);
 
     /** Why Send now is off: the same reasons that keep the queue from flushing. Null while a send may happen (a working turn is not a reason). */
     function gateReason() {
@@ -429,7 +429,7 @@
         if (disabled && reason) button.title = reason;
         return button;
       };
-      const text = h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + Fam.text.safe(item.text));
+      const text = h('span', { class: 'chat02-queue__text' }, (item.shell ? SHELL_QUEUE_PREFIX : '') + Fam.text.prose(item.text));
       const more = h('button', { type: 'button', class: 'chat02-queue__more' }, expanded.has(item.id) ? 'Show less' : 'Show more');
       more.hidden = true;
       more.addEventListener('click', () => {
@@ -440,15 +440,18 @@
       // A held compaction has no text to edit and cannot run before the turn ends: it can only be taken back. What a takeover
       // kept (`manual`) goes only on "Send now", a compaction too.
       const waiting = item.manual ? HELD_TEXT : (item.compact ? Fam.lib.chat.turns.compactLaterText(cfg.sessionId) : null);
-      const tag = waiting || (cfg.isOffline() ? 'Will send when connected' : 'Queued');
+      // One line says what the message waits for; offline adds which computer.
+      const plain = cfg.isOffline() ? 'Will send when connected' : reason || 'Queued';
+      const tag = waiting || plain;
+      const why = reason && tag !== reason && (!item.compact || item.manual) ? reason : null;
       const li = h('li', { class: 'chat02-queue__item', dataset: { id: item.id, shell: item.shell ? 'true' : null } },
         h('div', { class: 'chat02-queue__bubble' }, h('span', { class: 'fam-sr-only' }, 'Queued ' + kind + ' ' + (index + 1) + ' of ' + total + ': '), text, more),
-        h('span', { class: 'chat02-queue__tag' }, tag),
-        h('div', { class: 'chat02-queue__actions' },
-          item.compact && !item.manual ? null : act('Send now', () => sendNow(item), Boolean(reason)),
-          item.compact ? null : act('Edit', () => openQueueEdit(cfg, item, () => focusAction(item.id, 'Edit'))),
-          act('Remove', () => { Fam.store.removeById(cfg.path, item.id); ctx.announce('Queued ' + kind + ' removed.', 'polite'); cfg.focusField(); })),
-        reason && (!item.compact || item.manual) ? h('span', { class: 'chat02-queue__why' }, reason) : null);
+        h('div', { class: 'chat02-queue__foot' }, h('span', { class: 'chat02-queue__tag' }, tag),
+          h('div', { class: 'chat02-queue__actions' },
+            item.compact && !item.manual ? null : act('Send now', () => sendNow(item), Boolean(reason)),
+            item.compact ? null : act('Edit', () => openQueueEdit(cfg, item, () => focusAction(item.id, 'Edit'))),
+            act('Remove', () => { Fam.store.removeById(cfg.path, item.id); ctx.announce('Queued ' + kind + ' removed.', 'polite'); cfg.focusField(); }))),
+        why ? h('span', { class: 'chat02-queue__why' }, why) : null);
       return { li, text };
     }
 
@@ -765,8 +768,8 @@
 
     const isTypedSlash = (index) => index !== null && field.value[index] === '/';
 
-    async function openPicker(kind, triggerIndex) {
-      const result = await pick(kind === '@' ? 'SC-21' : 'SC-22', root);
+    async function openPicker(kind, triggerIndex, params) {
+      const result = await pick(kind === '@' ? 'SC-21' : 'SC-22', root, params);
       if (scope.disposed) return;
       if (result && kind === '/' && result.shell) {
         if (isTypedSlash(triggerIndex)) editor.replaceRange(triggerIndex, triggerIndex + 1, '');
@@ -777,6 +780,20 @@
       else if (result && result.handled && isTypedSlash(triggerIndex)) editor.replaceRange(triggerIndex, triggerIndex + 1, '');
       else field.focus();
     }
+
+    /** A bare command that has a view on the phone, or a reason to stay in the terminal, opens it and is not sent (files-17). */
+    function openCommand(name) {
+      field.value = '';
+      commitField();
+      return Fam.lib.chat.commands.open(name, sessionId, async (screen, params) => {
+        if (screen === 'SC-22') { await openPicker('/', null, params); return; }
+        await pick(screen, screen === 'SC-88' ? anchorFor(view.ring) : root, params);
+        if (!scope.disposed) field.focus();
+      });
+    }
+
+    /** The command to open instead of sending, or '': never with a file or a picture, which make it a message. */
+    const commandToOpen = () => (attachments().length || images().pending(sessionId, field.value).length ? '' : Fam.lib.chat.commands.bare(messageText()));
 
     /** SC-72 (US-190, H-04): the photo becomes the token `[Image #N]` in the text and a chip with its thumbnail; there is no cap on the number or the size. */
     async function openAttach() {
@@ -1093,6 +1110,8 @@
         openSideQuestion(side.question);
         return;
       }
+      const command = commandToOpen();
+      if (command) { openCommand(command); return; }
       const text = takeMessage();
       // Send goes out at once, also into a running turn. A "/compact" typed then runs after the turn, as in the CLI.
       if (hold() || (isWorking() && Fam.lib.chat.turns.isCompactCommand(text))) queue.enqueue(text);
@@ -1103,6 +1122,8 @@
     /** The Queue button: hold the message until the turn ends. */
     function holdMessage() {
       if (view.queueBtn.hidden) return;
+      const command = commandToOpen();
+      if (command) { openCommand(command); return; }
       const text = takeMessage();
       queue.enqueue(text);
       field.focus();

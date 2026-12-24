@@ -309,12 +309,15 @@
     { id: 't-03', sessionId: 's92', title: 'Corrupt entry', computerId: 'c-studio', folder: '/home/dev/work', deletedAt: Date.parse('2026-12-01T10:00:00+07:00'), items: 0, manifest: 'unreadable', plan: [] },
   ];
 
+  // The folders the CLI reported as trusted on their computer. Kite CLI is left out: its session asks first.
+  const trustedFolders = Object.fromEntries(projects.filter((p) => p.id !== 'p-kite').map((p) => [p.computerId + ':' + p.path, true]));
+
   const seed = {
     app: { onboarded: true, locked: false, appLock: true, lockAfterMin: 5, notificationsAllowed: true, installPermission: false, backgroundPolicy: 'whileRunning', enterSends: true, streamReplies: true, lockScreenDetails: false, language: 'en' },
     workspace: { folders: [] },
     models: [{ id: 'opus', label: 'Opus 5.5' }, { id: 'sonnet', label: 'Sonnet 5.5' }, { id: 'haiku', label: 'Haiku 5.5' }],
     efforts: ['Low', 'Medium', 'High', 'Extra high'],
-    computers, projects, sessions, groups, cards, approvals, transcripts, files, changes, trash,
+    computers, projects, sessions, groups, cards, approvals, transcripts, files, changes, trash, trust: { folders: trustedFolders },
     outbox: [{ id: 'ob-1', sessionId: 's10', text: 'Also draft the empty state copy', status: 'queued-offline', at: T('-5m') }],
     store: { assign: { s02: 'g-release', s05: 'g-release', s06: 'g-chores', s11: 'g-chores' }, archived: { s18: T('-2d'), s24: T('-1d'), s32: T('-3d') }, unarchivedAt: {}, alias: Object.fromEntries(projects.filter((p) => p.alias).map((p) => [p.path, p.alias])) },
     settings: { theme: 'system', groupBy: 'folder', sortBy: 'statusAsc', archiveAfterDays: 14, askBeforeMoveRunning: true, otherFolderOpen: 'ask',

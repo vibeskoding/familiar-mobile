@@ -3,7 +3,7 @@
 /* Floating layout (owner requirement 2026-12-22, DEC-151): the transcript (.fam-body, the one scroller) runs the full height of the
    screen; the header stack (app bar, sub-bar, banner line) floats over its top and the dock (the "Needs you" bar and the composer
    with its toolbar and status rows) over its bottom. Nothing reserves layout space: the scroller's padding is the bars' overlap,
-   set in the frame of any resize by Fam.lib.chat.overlays.floatInsets. Semi-opaque bars with a short gradient fade, no backdrop-filter. */
+   set in the frame of any resize by Fam.lib.chat.overlays.floatInsets. Opaque bars with a short gradient fade, no backdrop-filter. */
 [data-screen="SC-15"] {
   position: relative;
   --sc15-bar: color-mix(in srgb, var(--fam-bg) var(--fam-float-alpha), transparent);
@@ -18,6 +18,8 @@
   position: absolute; inset: 0 0 auto 0; z-index: var(--fam-z-sticky); box-sizing: border-box; padding-bottom: var(--sc15-fade);
   background: linear-gradient(to bottom, var(--sc15-bar) calc(100% - var(--sc15-fade)), transparent);
 }
+/* The pinned prompt (chat-19) sits against the bar's solid edge, so nothing shows between the two: no fade over it. */
+[data-screen="SC-15"][data-pinned="true"] > .sc15-top { background: linear-gradient(var(--sc15-bar), var(--sc15-bar)) top / 100% calc(100% - var(--sc15-fade)) no-repeat; }
 [data-screen="SC-15"] > .sc15-top .fam-appbar { background: none; }
 [data-screen="SC-15"] > .fam-dock {
   position: absolute; inset: auto 0 0 0; z-index: var(--fam-z-sticky); box-sizing: border-box; padding-top: var(--sc15-fade);

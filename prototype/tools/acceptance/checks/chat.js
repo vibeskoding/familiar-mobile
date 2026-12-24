@@ -240,11 +240,11 @@ module.exports = [
     ['assert', 'the original session is still there under its own title', (Fam, a, X) => !!X.sess('Fix flaky login test') || 'original missing'],
     ['see', 'Fork of Fix flaky login test']]),
   C('C-142-2', A, 'S3: Rewind to here confirms first (Cancel has focus); Cancel changes nothing; Rewind marks later entries rewound and pre-fills the composer', ['US-020', 'US-139'], ['SC-15'], 'N', [
-    chat('Fix flaky login test'), ...msgMenu('Rewind to here'), ['see', 'The conversation goes back to this message. Later messages stay in the history as rewound.'], ['focus', 'Cancel'],
-    ['tap', '=Cancel'], ['notsee', 'The conversation goes back to this message'], COMPOSER_HAS('Cancel left the composer empty', '^$'),
+    chat('Update README badges'), ...msgMenu('Rewind to here'), ['see', 'This message and everything after it leave the conversation'], ['see', 'They stay in the history as rewound'], ['focus', 'Cancel'],
+    ['tap', '=Cancel'], ['notsee', 'This message and everything after it leave the conversation'], COMPOSER_HAS('Cancel left the composer empty', '^$'),
     ['assert', 'Cancel marked nothing rewound', () => !document.querySelector('#fam-app .fam-tx-list [class*="rewound"],#fam-app .fam-tx-list [data-rewound],#fam-app .fam-tx-list [data-state="rewound"]') || 'rewound marker present after Cancel'],
-    ...msgMenu('Rewind to here'), ['tap', '=Rewind'],
-    COMPOSER_HAS('the composer is pre-filled with the rewound message', 'The login test fails 1 in 5 runs'),
+    ...msgMenu('Rewind to here'), ['tap', '=Rewind'], ['adv', 700],
+    COMPOSER_HAS('the composer is pre-filled with the rewound message', 'Update the README badges|Looks good'),
     ['assert', 'later entries are marked rewound', () => !!document.querySelector('#fam-app .fam-tx-list [class*="rewound"],#fam-app .fam-tx-list [data-rewound],#fam-app .fam-tx-list [data-state="rewound"]') || 'no rewound marker in the transcript']]),
   C('C-142-3', A, 'S3: the message menu lists Copy, Edit and resend, Fork from here, Rewind to here, each with an icon', ['US-020', 'US-139'], ['SC-15'], 'P', [
     chat('Fix flaky login test'), ['tap', 'Message actions'], V('Copy'), V('Edit and resend'), V('Fork from here'), V('Rewind to here'),

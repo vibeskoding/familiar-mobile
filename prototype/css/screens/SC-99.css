@@ -48,3 +48,6 @@
 }
 [data-screen="SC-99"] .sc99__input:focus { outline: none; border-color: var(--fam-accent); }
 [data-screen="SC-99"] .sc99__input:disabled { background: var(--fam-surface); color: var(--fam-fg-muted); }
+
+/* A folder that is not trusted yet: the reason, then the way to the computer's own question. */
+[data-screen="SC-99"] .sc99__gate { display: flex; flex-direction: column; align-items: center; gap: var(--fam-space-1); }

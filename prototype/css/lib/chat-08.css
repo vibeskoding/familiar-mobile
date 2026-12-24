@@ -7,7 +7,7 @@
 .chat08-activity:hover { background: var(--fam-surface-2); }
 .chat08-activity[hidden] { display: none; }
 .chat08-activity > .fam-icon:last-child { margin-inline-start: auto; padding-inline-start: var(--fam-space-2); color: var(--fam-fg-muted); }
-.chat08-activity__text { margin-inline-start: var(--fam-space-1); flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fam-fg-muted); }
+.chat08-activity__text { margin-inline-start: var(--fam-space-1); flex: none; white-space: nowrap; color: var(--fam-fg-muted); font-size: var(--fam-text-sm); }
 
 /* Zero-height sticky anchor so the buttons float above the end of the scrolling transcript without taking space. */
 .chat08-fab-anchor { position: sticky; bottom: var(--fam-space-3); height: 0; z-index: var(--fam-z-pane); display: flex; justify-content: flex-end; overflow: visible; }

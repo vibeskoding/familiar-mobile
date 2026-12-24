@@ -22,7 +22,6 @@
 
   const RE_WEB = /\bhttps?:\/\/[^\s<>"'`]+/gi;
   const PATH_MAX = 4096; // no path longer than this exists on the computer, and a stat costs O(length x segments)
-  const HIDDEN = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/;
 
   const toast = (text) => Fam.ui.toast({ text });
   const chat = () => Fam.lib.chat;
@@ -138,7 +137,7 @@
     const body = h('div', { class: 'fam-web' },
       mail ? null : fact('Host', Fam.text.safe(url.host), 'fam-web__host'),
       fact('Address', url.display, 'fam-web__address'),
-      raw && HIDDEN.test(raw) ? fact('Written as', Fam.text.safe(raw), 'fam-web__address') : null,
+      raw && Fam.text.safe(raw) !== raw ? fact('Written as', Fam.text.safe(raw), 'fam-web__address') : null,
       url.idn ? h('p', { class: 'fam-web__warning' }, Fam.icon('warning'), 'Internationalised domain name, shown in its ASCII form.') : null,
       user ? h('p', { class: 'fam-web__warning' }, Fam.icon('warning'), 'The address holds a user name before the host.') : null);
     Fam.ui.dialog({

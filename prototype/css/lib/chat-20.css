@@ -12,7 +12,7 @@
 .fam-tx-table-wrap:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: 2px; }
 
 /* Clean lines: no vertical rules, no zebra, no fill. The table is as wide as the pane: cells wrap first, down to --fam-tx-cell-min, and only
-   a table whose minimums do not fit scrolls sideways. A number never breaks. */
+   a table whose minimums do not fit scrolls sideways. A number, an id, a date or a status never breaks. */
 .fam-tx-table { border-collapse: collapse; border-spacing: 0; width: 100%; font-size: var(--fam-text-md); line-height: 1.4; }
 .fam-tx-table th, .fam-tx-table td { padding: var(--fam-space-1) var(--fam-space-2); text-align: start; vertical-align: top; overflow-wrap: anywhere; border: 0; }
 .fam-tx-cell { min-width: var(--fam-tx-cell-min); }
@@ -22,6 +22,6 @@
 .fam-tx-table tbody tr + tr td { border-top: 1px solid var(--fam-border); }
 .fam-tx-table [data-align="center"] { text-align: center; }
 .fam-tx-table [data-align="right"] { text-align: end; font-variant-numeric: tabular-nums; }
-.fam-tx-table [data-numeric] { white-space: nowrap; overflow-wrap: normal; }
+.fam-tx-table [data-whole] { white-space: nowrap; overflow-wrap: normal; }
 .fam-tx-tbl .fam-tx-trunc > .fam-btn, .fam-tx-tbl .fam-tx-trunc > button, .fam-tx-tbl__cols { margin-top: var(--fam-space-1); }
 .fam-tx-tbl__cols[hidden] { display: none; }

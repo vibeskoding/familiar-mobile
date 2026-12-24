@@ -76,9 +76,9 @@
   --fam-dur-slow: 320ms;
   --fam-ease: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Floating bars over the full-height transcript (owner requirement 2026-12-22, DEC-151): share of --fam-bg that is opaque, and the
-     height of the gradient fade at the free edge. No backdrop-filter. */
-  --fam-float-alpha: 90%;
+  /* Floating bars over the full-height transcript (owner requirement 2026-12-22, DEC-151): share of --fam-bg that is opaque (all of it:
+     at 90 % the text behind the title could be read, DEC-190), and the height of the gradient fade at the free edge. No backdrop-filter. */
+  --fam-float-alpha: 100%;
   --fam-float-fade: 12px;
 
   --fam-z-pane: 1;
@@ -180,8 +180,6 @@
   --fam-tag-pr-closed: var(--fam-status-killed);
   /* Context pie (DEC-167): the idle purple; orange from 80 %, red from 95 %. */
   --fam-ctx-pie: var(--fam-status-idle);
-  --fam-ctx-warn: var(--fam-status-running);
-  --fam-ctx-danger: var(--fam-status-killed);
   --fam-brand: #e86a00; /* familiar-vscode brand moon-amber; the mark is not a state indicator */
   --fam-computer-teal: #00796b;
   --fam-computer-pink: #ad1457;

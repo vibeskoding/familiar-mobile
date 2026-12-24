@@ -13,7 +13,7 @@
 
   // "Run: npm test": the tool's verb (or its name) and a short target. Hidden characters are made visible.
   const titleOf = (card) => (TOOL_VERB[card.tool] || cards.escapeText(card.tool || 'Tool')) + ': '
-    + Fam.text.truncate(cards.escapeText(cards.firstLine(card.input || '')), TARGET_MAX_CHARS);
+    + cards.headLine(card.input || '', TARGET_MAX_CHARS);
 
   function diffNode(card) {
     const text = Array.isArray(card.diff) ? card.diff.join('\n') : String(card.diff);
@@ -23,7 +23,7 @@
 
   function hintsNode(hints) {
     return h('ul', { class: 'fam-card__chips', 'aria-label': 'Risks' },
-      hints.map((hint) => h('li', { class: 'fam-card__chip' }, Fam.icon('warning', { size: 12 }), hint)));
+      hints.map((hint) => h('li', { class: 'fam-card__chip' }, Fam.icon('warning', { size: 12 }), cards.visible(hint))));
   }
 
   function body(card, api) {

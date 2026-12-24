@@ -8,7 +8,7 @@
  * shows its Output (live tail on the simulated clock) and "Stop". Data comes from Fam.lib.chat.agents (chat-17).
  *
  *   activity.mount(ctx, container, {sessionId, agentId?, section?, embedded?}) -> {destroy()}
- *       agentId opens that agent's drill-down; section 'workflows' scrolls to the Workflows section. `embedded` drops the
+ *       agentId opens that agent's drill-down; section 'workflows' or 'tasks' scrolls to that section. `embedded` drops the
  *       panel's own scroller (SC-15 tabletop dock, where the dock half scrolls).
  *   activity.counts(sessionId) -> {total, running}      same as Fam.lib.chat.agents.counts
  * Drill-down state lives in the store (ui.SC-85.view.<sessionId>), so a repaint or a resize keeps the place.
@@ -26,7 +26,6 @@
   const TAIL_MS = 2000;
   const TOOLS_SHOWN = 5;
   const OUTPUT_TAIL_LINES = 12;
-  const PROMPT_PREVIEW_LINES = 12;
   const STATUS_WORD = { running: 'Running', finished: 'Done', stopped: 'Stopped', failed: 'Failed', queued: 'Queued', unknown: 'No result' };
   const TASK_WORD = { running: 'Running', finished: 'Done', stopped: 'Stopped' };
   // An agent state as a status of the session matrix (DEC-165): the word beside it says which of "Stopped" and "Failed" it is.
@@ -94,7 +93,7 @@
     return line({
       dataset: { task: task.id, status: task.status }, mark: dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
       icon: h('span', { class: 'chat10-shell', role: 'img', aria: { label: 'Shell' } }, Fam.icon('terminal-bash', { size: 14 })),
-      name: Fam.text.safe(task.command), mono: true, state, words: [state, Fam.text.safe(task.command)], time: elapsedNode(task), onClick: () => open({ task: task.id }),
+      name: Fam.lib.chat.cards.escapeText(task.command || ''), mono: true, state, words: [state, Fam.lib.chat.cards.escapeText(task.command || '')], time: elapsedNode(task), onClick: () => open({ task: task.id }),
     });
   }
 
@@ -132,7 +131,7 @@
     }
     nodes.push(mainRow(sessionId), h('ul', { class: 'chat10-tree' }, tree));
     const tasks = api.tasks(sessionId);
-    if (tasks.length) nodes.push(section('terminal', 'Background tasks', h('ul', { class: 'chat10-list' }, tasks.map((t) => taskRow(sessionId, t, open)))));
+    if (tasks.length) nodes.push(h('div', { class: 'chat10-anchor', dataset: { section: 'tasks' } }, section('terminal', 'Background tasks', h('ul', { class: 'chat10-list' }, tasks.map((t) => taskRow(sessionId, t, open))))));
     if (!all.length && !tasks.length && !runs.length) nodes.push(h('p', { class: 'chat10-empty' }, 'No agents in this session yet.'));
     return nodes;
   }
@@ -162,11 +161,11 @@
     const promptOpen = Boolean(Fam.store.get('ui.SC-85.prompt.' + agentId));
     const status = h('p', { class: 'chat10-status' }, dot(sessionId, agent.status), h('span', null, STATUS_WORD[agent.status] + ' \u00b7 '), elapsedNode(agent),
       h('span', null, ' \u00b7 ' + tokensText(agent.tokens)));
-    const meta = [agent.type, agent.model, agent.background ? 'background' : null].filter(Boolean).join(' \u00b7 ');
+    const meta = Fam.text.safe([agent.type, agent.model, agent.background ? 'background' : null].filter(Boolean).join(' \u00b7 '));
     const prompt = !agent.prompt ? null : h('div', { class: 'chat10-prompt' },
       h('button', { type: 'button', class: 'chat10-disclosure', aria: { expanded: String(promptOpen) }, on: { click: () => Fam.store.set('ui.SC-85.prompt.' + agentId, !promptOpen) } },
         Fam.icon(promptOpen ? 'chevron-down' : 'chevron-right', { size: 14 }), h('span', null, 'Prompt')),
-      promptOpen ? h('pre', { class: 'chat10-pre' }, Fam.text.safe(agent.prompt).split('\n').slice(0, PROMPT_PREVIEW_LINES).join('\n')) : null);
+      promptOpen ? h('pre', { class: 'chat10-pre' }, Fam.text.safe(agent.prompt)) : null);
     const toolsNode = h('div', { class: 'chat10-tools' },
       h('h4', { class: 'chat10-subtitle' }, 'Tool calls (' + tools.length + ' of ' + agent.tools.length + ')'),
       h('ul', { class: 'chat10-list' }, tools.map((tool) => toolRow(sessionId, tool))),
@@ -200,7 +199,7 @@
     if (!task) return [h('p', { class: 'chat10-empty' }, 'This task is no longer listed.')];
     const status = h('p', { class: 'chat10-status' }, dot(sessionId, task.status === 'running' ? 'running' : task.status === 'stopped' ? 'stopped' : 'finished'),
       h('span', { class: 'chat10-shell', role: 'img', aria: { label: 'Shell' } }, Fam.icon('terminal-bash', { size: 14 })), h('span', null, TASK_WORD[task.status] + ' \u00b7 '), elapsedNode(task));
-    return [h('h3', { class: 'chat10-agent-title chat10-mono' }, Fam.text.safe(task.command)), status,
+    return [h('h3', { class: 'chat10-agent-title chat10-mono' }, Fam.lib.chat.cards.escapeText(task.command || '')), status,
       h('h4', { class: 'chat10-subtitle' }, 'Output'), h('pre', { class: 'chat10-pre chat10-output' }, Fam.text.safe(task.output.slice(-OUTPUT_TAIL_LINES).join('\n'))),
       h('div', { class: 'chat10-actions' }, task.status === 'running' ? button('Stop', 'danger', async () => {
         if (await confirmStop('Stop this task?', 'The shell command is ended and marked Stopped.', 'Stop')) agentsApi().stopTask(sessionId, taskId);
@@ -252,7 +251,7 @@
       if (!runningTask && tail) { tail.cancel(); tail = null; }
       const again = focused && root.querySelector('[data-agent="' + CSS.escape(focused) + '"], [data-task="' + CSS.escape(focused) + '"]');
       if (again) again.focus({ preventScroll: true });
-      if (opts.section === 'workflows') { const anchor = scroll.querySelector('[data-section="workflows"]'); if (anchor) anchor.scrollIntoView({ block: 'start' }); }
+      if (opts.section) { const anchor = scroll.querySelector('[data-section="' + opts.section + '"]'); if (anchor) anchor.scrollIntoView({ block: 'start' }); }
     }
 
     ['transcripts.' + sessionId, 'agents.' + sessionId, 'workflows.' + sessionId, 'ui.SC-85', 'sessions', 'computers'].forEach((path) => offs.push(ctx.subscribe(path, paint)));

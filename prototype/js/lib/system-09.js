@@ -5,11 +5,17 @@
  *     info   the fence's info string: "ts", "ts src/app.ts", "ts title=x.ts", "ts:src/app.ts" or a file name alone
  *     env    the renderer's environment {sessionId, handlers, state, paths}; paths and web addresses in the code become links
  *     bare   no header: the source view of a preview box
- *     A header (file name or language, Copy, Wrap, Open) stays in view while the block scrolls by. More than FOLD_LINES lines fold behind
- *     "Show more"; an opened block grows a page at a time (PAGE_LINES lines or PAGE_TOKENS tokens). A line with very many tokens or links is
- *     plain text. Nothing is executed or written to disk. O(length); DOM: O(shown lines).
+ *     A header (file name or language, Copy, Wrap, Open) stays in view while the block scrolls by. Every line is in the page from the start
+ *     and none is folded (DEC-191): the first piece (PIECE_LINES lines or PIECE_CHARS characters) is coloured at once, each further piece is
+ *     plain text until it comes near the view, so the length of a block has no limit and costs no frame. A line with very many tokens or
+ *     links stays plain. Nothing is executed or written to disk. O(length) in all; O(piece) at a time.
+ *   codeBlock.pre(text, {lang, label, env}) -> <pre>   the lines alone, for a tool row. Never read as terminal output, whatever it holds: a
+ *                                            command must show every character it has, escape codes as <U+001B>
  *   codeBlock.parseInfo(info) -> {lang, file}
- *   ansi.has(text) -> bool; ansi.lines(text) -> [[{text, style}]]; ansi.node(run) -> Node   SGR colours only; other sequences are dropped
+ *   codeBlock.fillLines(host, lines, draw)   lines without a block of their own; draw = textLine (plain text) or ansiLine (styled runs). A very long
+ *                                            line is cut into boxes
+ *   ansi.has(text) -> bool; ansi.lines(text) -> [[{text, style}]]; ansi.node(run) -> Node; ansi.plain(text) -> string   for the output of a
+ *                                            program only: SGR colours are drawn, any other sequence is dropped and DROPPED stands in its place
  */
 (function (Fam) {
   'use strict';
@@ -17,14 +23,19 @@
   Fam.lib = Fam.lib || {};
   Fam.lib.system = Fam.lib.system || {};
 
-  const FOLD_LINES = 20;
-  const PAGE_LINES = 2000;
-  const PAGE_TOKENS = 6000;        // a page of an opened block also ends here: each token is an element (about 60 ms)
+  const PIECE_LINES = 100;
+  const PIECE_CHARS = 4000;        // renderCost counts one piece of a block: what is drawn before anything scrolls
+  const BOX_CHARS = 2000;          // a longer line is laid out in boxes of this length: the browser takes quadratic time to break one long line
+  const SLICE_MS = 8;              // reading ahead to a piece far down the text gives way to the frame after this long
+  const NEAR = '600px';            // how far outside the view a piece is already coloured
   const LINE_MAX_LINKS = 100;      // a line naming more paths and addresses is drawn without links
   const VIEWER_SCREEN = 'SC-103';
   const COPIED = 'Code copied';
-  // Every escape sequence that is not a colour: cursor moves, line clears, window titles.
-  const NON_SGR = /\u001b\[[0-9;:?]*[ -/]*[@-ln-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g;
+  // Runs of escape sequences that are not a colour: cursor moves, line clears, window titles. One mark stands for a run, so nothing is
+  // left out in silence.
+  const NON_SGR = /(?:\u001b\[[0-9;:?]*[ -/]*[@-ln-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\))+/g;
+  const DROPPED = '\u241b';
+  const HEAD_CHARS = 512;          // what the shared format detector reads
   const INFO_ATTR = /(?:^|\s)(?:title|file|filename)=(?:"([^"]*)"|'([^']*)'|(\S+))/i;
   const INFO_PAIR = /^([A-Za-z0-9_+#.-]{1,24}):(.+)$/;
 
@@ -36,10 +47,12 @@
 
   const hasSgr = (text) => text.indexOf('\u001b[') >= 0 && vendor().sgr.hasSgr(text);
 
+  const ansiPlain = (text) => String(text).replace(NON_SGR, DROPPED);
+
   /** Styled runs split at line ends. O(length). */
   function ansiLines(text) {
     const lines = [[]];
-    vendor().sgr.runs(String(text).replace(NON_SGR, '')).forEach((run) => {
+    vendor().sgr.runs(ansiPlain(text)).forEach((run) => {
       run.text.replace(/\r\n?/g, '\n').split('\n').forEach((part, i) => {
         if (i > 0) lines.push([]);
         if (part) lines[lines.length - 1].push({ text: part, style: run.style });
@@ -91,82 +104,159 @@
 
   const tokenNode = (cls) => (part) => (cls ? h('span', { class: 'fam-tx-tok-' + cls }, part) : document.createTextNode(part));
 
-  /** Every line as pieces {text, node(part)}, the shape replyLinks.weave takes. */
-  function piecesOf(text, lang) {
-    if (lang === 'ansi' || hasSgr(text)) {
-      return ansiLines(text).map((runs) => runs.map((run) => ({ text: Fam.text.safe(run.text), node: (part) => ansiNode({ text: part, style: run.style }) })));
+  const ansiPieces = (runs) => runs.map((run) => ({ text: Fam.text.prose(run.text), node: (part) => ansiNode({ text: part, style: run.style }) }));
+  const tokenPieces = (tokens) => tokens.map((tok) => ({ text: tok.text, node: tokenNode(tok.cls) }));
+
+  // What a block draws: {lines, reader?, styled(from, to)}; `lines` are its lines as plain text. The lines of a piece are lists of
+  // {text, node(part)}, the shape replyLinks.weave takes.
+
+  /** Program output: its colours are read at once, in one pass. */
+  function terminalSource(text) {
+    const runs = ansiLines(text);
+    return { lines: runs.map((line) => line.map((run) => Fam.text.prose(run.text)).join('')), styled: (from, to) => runs.slice(from, to).map(ansiPieces) };
+  }
+
+  /** Any other text: every hidden character visible, read by `reader` a piece at a time. */
+  function codeSource(text, lang) {
+    const reader = chat().highlighter(Fam.text.prose(text), lang);
+    return { lines: reader.text.split('\n'), reader };
+  }
+
+  /** A fence is program output when it says `ansi`, or names no language and holds colours (the shared detector: a named language decides). */
+  const isTerminal = (text, lang) => vendor().formats.detect({ lang, head: text.slice(0, HEAD_CHARS) }).kind === 'ansi';
+
+  /** Cuts lines into pieces {from, to, end}: `end` is the offset in the text where the piece's last line ends. At least one line each. O(lines). */
+  function piecesOf(lines) {
+    const pieces = [];
+    let offset = 0;
+    for (let from = 0; from < lines.length;) {
+      const limit = offset + PIECE_CHARS;
+      let to = from;
+      while (to < lines.length && to - from < PIECE_LINES && (to === from || offset + lines[to].length <= limit)) { offset += lines[to].length + 1; to += 1; }
+      pieces.push({ from, to, end: offset - 1 });
+      from = to;
     }
-    return chat().highlight(Fam.text.safe(text), lang).map((tokens) => tokens.map((tok) => ({ text: tok.text, node: tokenNode(tok.cls) })));
+    return pieces;
   }
 
   const maxTokens = () => Fam.lib.system.renderCost.LINE_MAX_TOKENS;
+
+  const lengthOf = (pieces) => pieces.reduce((sum, p) => sum + p.text.length, 0);
+  const isLowSurrogate = (code) => code >= 0xDC00 && code <= 0xDFFF;
+
+  /** Pieces of at most BOX_CHARS characters (one more where a pair would be cut). O(length). */
+  function cutPieces(pieces) {
+    return pieces.flatMap((piece) => {
+      const parts = [];
+      for (let from = 0; from < piece.text.length;) {
+        let to = Math.min(piece.text.length, from + BOX_CHARS);
+        if (isLowSurrogate(piece.text.charCodeAt(to))) to += 1;
+        parts.push({ text: piece.text.slice(from, to), node: piece.node });
+        from = to;
+      }
+      return parts;
+    });
+  }
+
+  /** The nodes of a very long line in boxes of about BOX_CHARS characters, each laid out by itself. O(length). */
+  function boxed(nodes) {
+    const boxes = [];
+    let room = 0;
+    nodes.forEach((node) => {
+      if (room <= 0) { boxes.push(h('span', { class: 'fam-tx-box' })); room = BOX_CHARS; }
+      boxes[boxes.length - 1].append(node);
+      room -= node.textContent.length;
+    });
+    return boxes;
+  }
+
+  /** `draw` turns the pieces of one line into its nodes; a line past BOX_CHARS is cut and boxed around it. */
+  const fitLine = (pieces, draw) => (lengthOf(pieces) > BOX_CHARS ? boxed(draw(cutPieces(pieces))) : draw(pieces));
+  const drawPieces = (pieces) => pieces.map((p) => p.node(p.text));
+  const plainPiece = (text) => ({ text, node: (part) => document.createTextNode(part) });
+  const textLine = (text) => fitLine([plainPiece(text)], drawPieces);
+  const ansiLine = (runs) => fitLine(ansiPieces(runs), drawPieces);
+  /** Shows `lines` in `host`, each drawn by `draw` (textLine or ansiLine). O(length). */
+  function fillLines(host, lines, draw) {
+    const all = document.createDocumentFragment();
+    let text = [];
+    const flush = () => { if (text.length) all.append(text.join('')); text = []; };
+    lines.forEach((line, i) => {
+      if (i) text.push('\n');
+      draw(line).forEach((node) => { if (node.nodeType === Node.TEXT_NODE) text.push(node.data); else { flush(); all.append(node); } });
+    });
+    flush();
+    host.replaceChildren(all);
+    return host;
+  }
+  const joinLines = (lines) => lines.flatMap((nodes, i) => (i ? ['\n'] : []).concat(nodes));
 
   function lineNode(pieces, env) {
     const links = Fam.lib.system.replyLinks;
     const plain = pieces.length > maxTokens();
     const text = plain || env ? pieces.map((p) => p.text).join('') : '';
     const found = env ? links.hits(text, env.paths) : [];
-    const shown = plain ? [{ text, node: (part) => document.createTextNode(part) }] : pieces;
-    const nodes = found.length && found.length <= LINE_MAX_LINKS ? links.weave(shown, found, env) : shown.map((p) => p.node(p.text));
-    return h('span', { class: 'fam-tx-line' }, nodes);
-  }
-
-  /** Where the page that starts at line `from` ends: PAGE_LINES lines or PAGE_TOKENS tokens, at least one line. O(page). */
-  function pageEnd(lines, from) {
-    let tokens = 0;
-    let end = from;
-    while (end < lines.length && end - from < PAGE_LINES && tokens < PAGE_TOKENS) {
-      tokens += Math.min(lines[end].length, maxTokens());
-      end += 1;
-    }
-    return end;
+    const linked = found.length > 0 && found.length <= LINE_MAX_LINKS;
+    return h('span', { class: 'fam-tx-line' }, fitLine(plain ? [plainPiece(text)] : pieces, (shown) => (linked ? links.weave(shown, found, env) : drawPieces(shown))));
   }
 
   // ---- the block -----------------------------------------------------------------------------------------------------
 
-  /** The `pre` with its fold: the first FOLD_LINES lines, then "Show more" (PAGE_LINES at a time) and "Show less". */
-  function body(lines, o, label) {
+  // Pieces that are still plain text: element -> draw(). An element that leaves the page leaves with its entry.
+  const waiting = new WeakMap();
+  const nearView = typeof IntersectionObserver === 'function' ? new IntersectionObserver((entries) => entries.forEach((entry) => {
+    const draw = entry.isIntersecting ? waiting.get(entry.target) : null;
+    if (!draw) return;
+    waiting.delete(entry.target);
+    nearView.unobserve(entry.target);
+    draw();
+  }), { rootMargin: NEAR, scrollMargin: NEAR }) : null;
+
+  const lineNodes = (styled, env) => joinLines(styled.map((line) => [lineNode(line, env)]));
+
+  /** The `pre` with every line of `source`: the first piece coloured, the others as they come near the view. */
+  function linesOf(source, o) {
+    const pieces = piecesOf(source.lines);
+    const states = source.reader ? [source.reader.start] : null; // states[k]: where the reader stands at the start of piece k
     const code = h('code', { class: o.lang ? 'language-' + o.lang.replace(/[^\w+#.-]/g, '') : null });
-    const pre = h('pre', { class: 'fam-tx-pre', tabindex: '0', role: 'group', aria: { label } }, code);
-    const more = h('button', { type: 'button', class: 'fam-cb__more' });
-    const state = o.env && o.env.state;
-    const key = o.key + ':more';
-    let drawn = 0;
-    let tail = code; // where the last drawn line sits: the code element, then one block per further page
-    const folded = Math.min(lines.length, FOLD_LINES);
-    const opened = () => Math.max(folded, pageEnd(lines, 0));
-    let shown = state && state.isOpen(key) ? opened() : folded;
 
-    // A further page is a block of its own: the lines above, off screen, are not laid out again when it is added.
-    function append(to) {
-      const page = drawn ? h('span', { class: 'fam-cb__page' }) : code;
-      if (drawn && to > drawn) { tail.append('\n'); code.append(page); tail = page; }
-      for (let i = 0; drawn < to; drawn += 1, i += 1) {
-        if (i) tail.append('\n');
-        tail.append(lineNode(lines[drawn], o.env));
+    /** The lines of piece k with their colours; the reader must have reached it. */
+    function styled(k) {
+      const { from, to, end } = pieces[k];
+      if (!states) return source.styled(from, to);
+      const { lines, next } = source.reader.take(states[k], end);
+      states[k + 1] = after(next);
+      return lines.map(tokenPieces);
+    }
+
+    // The line feed between two pieces belongs to neither.
+    const after = (state) => ({ pos: state.pos + 1, cls: state.cls, end: Math.max(state.end, state.pos + 1) });
+
+    /** Colours piece k in `el`. A jump far down reads the text up to there first, a slice at a time, while the plain lines stay. */
+    function colour(el, k) {
+      const until = performance.now() + SLICE_MS;
+      while (states && states.length <= k) {
+        const at = states.length - 1;
+        states.push(after(source.reader.take(states[at], pieces[at].end).next));
+        if (states.length <= k && performance.now() > until) { setTimeout(() => { if (el.isConnected) colour(el, k); }, 0); return; }
       }
+      el.replaceChildren(...lineNodes(styled(k), o.env), ...(k < pieces.length - 1 ? ['\n'] : []));
     }
 
-    function paint() {
-      if (shown < drawn) { Fam.clear(code); drawn = 0; tail = code; }
-      if (!drawn) { append(folded); }
-      if (shown > drawn) append(shown);
-      const rest = lines.length - shown;
-      more.hidden = lines.length <= FOLD_LINES;
-      more.textContent = rest > 0 ? 'Show more' : 'Show less';
-      more.setAttribute('aria-expanded', String(shown > FOLD_LINES));
-      more.setAttribute('aria-label', rest > 0 ? 'Show more: ' + Fam.format.count(rest, 'more line') : 'Show less');
+    function piece(k) {
+      const { from, to } = pieces[k];
+      const el = h('span', { class: 'fam-cb__piece' }, joinLines(source.lines.slice(from, to).map(textLine)), k < pieces.length - 1 ? '\n' : null);
+      el.style.setProperty('--fam-cb-lines', String(to - from));
+      if (nearView) { waiting.set(el, () => colour(el, k)); nearView.observe(el); }
+      return el;
     }
 
-    more.addEventListener('click', () => {
-      shown = shown >= lines.length ? folded : pageEnd(lines, shown);
-      if (state) state.setOpen(key, shown > FOLD_LINES);
-      paint();
-      if (shown === FOLD_LINES) more.scrollIntoView({ block: 'nearest' });
-    });
-    paint();
-    return [pre, more];
+    code.append(...lineNodes(styled(0), o.env));
+    if (pieces.length > 1) code.append('\n', ...pieces.slice(1).map((_, i) => piece(i + 1)));
+    return h('pre', { class: 'fam-tx-pre', tabindex: '0', role: 'group', aria: { label: o.label } }, code);
   }
+
+  const pre = (text, o) => linesOf(codeSource(String(text === undefined || text === null ? '' : text), o.lang), o);
 
   function copyButton(text) {
     const button = h('button', { type: 'button', class: 'fam-cb__btn', title: 'Copy code', aria: { label: 'Copy code' } }, Fam.icon('copy', { size: 16 }));
@@ -213,7 +303,7 @@
   }
 
   /** What Copy and Open hand on: hidden characters made visible, terminal colour codes left out. */
-  const plainOf = (text) => Fam.text.safe(hasSgr(text) ? ansiLines(text).map((runs) => runs.map((r) => r.text).join('')).join('\n') : text);
+  const plainOf = (text, terminal) => (terminal ? terminalSource(text).lines.join('\n') : Fam.text.prose(text));
 
   function render(text, opts) {
     const source = String(text === undefined || text === null ? '' : text);
@@ -221,18 +311,19 @@
     if (!o.key) o.key = Fam.id('fam-cb');
     const info = parseInfo(o.info);
     const label = 'Code' + (info.lang ? ', ' + info.lang : '');
-    const parts = body(piecesOf(source, info.lang), Object.assign({}, o, { lang: info.lang }), label);
-    if (o.bare) return h('figure', { class: 'fam-tx-code fam-tx-code-bare fam-cb', dataset: { wrap: 'on' } }, parts);
+    const terminal = isTerminal(source, info.lang);
+    const body = linesOf(terminal ? terminalSource(source) : codeSource(source, info.lang), { lang: info.lang, label, env: o.env });
+    if (o.bare) return h('figure', { class: 'fam-tx-code fam-tx-code-bare fam-cb', dataset: { wrap: 'on' } }, body);
     const figure = h('figure', { class: 'fam-tx-code fam-cb' });
-    const plain = plainOf(source);
+    const plain = plainOf(source, terminal);
     const head = h('figcaption', { class: 'fam-cb__head' },
       h('span', { class: 'fam-cb__name' }, nameNode(info, o.env)),
       copyButton(plain), wrapButton(figure, o),
       h('button', { type: 'button', class: 'fam-cb__btn', title: 'Open in code viewer', aria: { label: 'Open in code viewer' }, on: { click: () => openViewer(plain, info, o.env) } }, Fam.icon('go-to-file', { size: 16 })));
-    figure.append(head, ...parts);
+    figure.append(head, body);
     return figure;
   }
 
-  Fam.lib.system.ansi = { has: hasSgr, lines: ansiLines, node: ansiNode };
-  Fam.lib.system.codeBlock = { FOLD_LINES, PAGE_LINES, render, parseInfo };
+  Fam.lib.system.ansi = { has: hasSgr, lines: ansiLines, node: ansiNode, plain: ansiPlain, DROPPED };
+  Fam.lib.system.codeBlock = { PIECE_LINES, PIECE_CHARS, BOX_CHARS, render, pre, parseInfo, fillLines, textLine, ansiLine };
 }(window.Fam = window.Fam || {}));

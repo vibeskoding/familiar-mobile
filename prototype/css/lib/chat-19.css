@@ -10,15 +10,16 @@
 }
 .chat19__text {
   flex: 1 1 auto; min-width: 0; min-height: 2rem; margin: 0; padding: var(--fam-space-1) 0; background: none; border: 0; color: var(--fam-fg);
-  font: inherit; font-size: var(--fam-text-md); line-height: 1.35; text-align: start; cursor: pointer; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; touch-action: manipulation; user-select: none;
+  font: inherit; font-size: var(--fam-text-md); line-height: 1.35; text-align: start; cursor: pointer; overflow-wrap: anywhere; touch-action: manipulation; user-select: none;
 }
+/* The clamp is on the words, not on the padded button: a cut line would show through the padding. */
+.chat19__words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .chat19__chev {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; position: relative; width: 2rem; min-height: 2rem; padding: 0; background: none; border: 0;
   color: var(--fam-fg-muted); cursor: pointer; border-radius: var(--fam-radius-sm);
 }
 .chat19__chev::after { content: ""; position: absolute; inset: -0.25rem -0.25rem; }
 .chat19__text:focus-visible, .chat19__chev:focus-visible { outline: 2px solid var(--fam-focus); outline-offset: -2px; }
-.chat19[data-expanded="true"] .chat19__text { -webkit-line-clamp: 6; line-clamp: 6; white-space: pre-line; }
-.fam-app[data-height="compact"] .chat19__text { -webkit-line-clamp: 1; line-clamp: 1; }
-.fam-app[data-height="compact"] .chat19[data-expanded="true"] .chat19__text { -webkit-line-clamp: 3; line-clamp: 3; }
+.chat19[data-expanded="true"] .chat19__words { -webkit-line-clamp: 6; line-clamp: 6; white-space: pre-line; }
+.fam-app[data-height="compact"] .chat19__words { -webkit-line-clamp: 1; line-clamp: 1; }
+.fam-app[data-height="compact"] .chat19[data-expanded="true"] .chat19__words { -webkit-line-clamp: 3; line-clamp: 3; }

@@ -187,7 +187,7 @@
   "US-195": {"title":"See a session's state and place in one status icon","ms":"M1"},
   "US-196": {"title":"See the folder, worktree, branch, changes and pull request under the title","ms":"M2"},
   "US-197": {"title":"See the context share as a pie at every level","ms":"M2"},
-  "US-198": {"title":"Read code blocks with their name, wrap, fold and viewer","ms":"M2"},
+  "US-198": {"title":"Read code blocks with their name, wrap and viewer","ms":"M2"},
   "US-199": {"title":"Tell inline code, file paths and web addresses apart, and open them safely","ms":"M2"},
   "US-200": {"title":"Read very long replies and large items on the phone","ms":"M2"},
   "US-201": {"title":"Read tables, CSV and TSV","ms":"M2"},
@@ -214,5 +214,6 @@
   "US-222": {"title":"Read a reply while it is written","ms":"M2"},
   "US-223": {"title":"See in the open chat what was done elsewhere","ms":"M2"},
   "US-224": {"title":"Trust that a queued message is sent once","ms":"M2"},
-  "US-225": {"title":"Stop, move and read without being tricked or stuck","ms":"M2"}
+  "US-225": {"title":"Stop, move and read without being tricked or stuck","ms":"M2"},
+  "US-226": {"title":"Get an answer to a slash command on the phone","ms":"M2"}
 }

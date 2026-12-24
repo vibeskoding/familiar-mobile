@@ -10,7 +10,7 @@
   `src/vscode/removal.js`, `src/vscode/deletion.js`, `docs/concepts.md`, `README.md:82-129` (bullet legend, actions).
 - Deliberate phone differences come from the plan (`docs/plan/05-stories.md` US-017.2, DEC-68) and `prototype/SPEC.md`
   §0.4, §A.2, §C. A row in §9 is **not** a defect; anything else that differs from §1-§8 is.
-- Item ids (`P-nn`) are used in defect reports. **Total: 164 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14, P-153..P-161 in §15, P-162..P-164 in §16 and P-177..P-182 in §19) + **32 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
+- Item ids (`P-nn`) are used in defect reports. **Total: 175 parity items** (§1-§8, plus P-129..P-137 in §12, P-138..P-141 in §13, P-142..P-152 in §14, P-153..P-161 in §15, P-162..P-164 in §16, P-177..P-182 in §19 and P-193..P-203 in §21) + **32 deliberate differences** (§9, D-01..D-19, DD-R1 with addenda B, D and G, DD-J, DD-I, DD-R1E; D-20..D-22 in §13; D-23..D-30 in §14; D-31 in §15)
   + **16 layout rules** (§10).
 
 ---
@@ -395,7 +395,7 @@ Source: familiar-vscode `docs/status-icons.md` (owner matrix, final 2026-12-22),
 |---|---|---|---|
 | P-162 | Status bullet matrix: colour = state (idle purple, running orange, needs input yellow, done green, killed red, archived grey), shape = place (root, inside, outside), forks with gaps, one arc while running; blue only on the panel tab | The whole matrix; "open folders" = the current project of the session's computer; names say status, state word, place and fork; no blue mark (no editor tab, D-23); an archived session is grey also when it needs you, and stays listed under Needs you (US-094.1); the phone's own raw state `waiting` (not a CLI state) reads needs you, where familiar-vscode goes by the process; rows keep their state word (DEC-68). Used in rows, the header, Agents (with their session's place and fork) and the Needs you section; a waiting card keeps its card-type icon in the needs-you colour; the decision digest shows no session status | SPEC §D.2, `status-icon.js`, DEC-165, US-195 |
 | P-163 | Header: left folder, "wtree", branch, diff, pull request with status glyph and colour; right task list, decisions, bookmark, history, approvals, new chat, menu; no context figure; narrow drops the pull request, then "wtree" | Line under the title with the same order and drop order; right group in the bar's ⋮ (Decisions, Bookmarks, Approval history, New session here; approvals state in Details); no context figure | SPEC SC-15, DEC-166, US-196 |
-| P-164 | Context pie: 2 px purple ring, 40 % wedge at every level, 80 % orange, 95 % red, wedge 4..96 % | The same in the composer footer | SPEC composer, `chat-13`, DEC-167, US-197 |
+| P-164 | Context pie: 2 px purple ring, 40 % wedge at every level, one colour at every level; from 80 % and 95 % the tooltip and the popover say so in words; wedge 4..96 % | The same in the composer footer; the words are in the accessible name and SC-88 | SPEC composer, `chat-13`, DEC-167, DEC-190, US-197 |
 
 | Id | familiar-vscode | Mobile difference | Why |
 |---|---|---|---|
@@ -409,11 +409,11 @@ bundled unchanged (NOTICE.md 7). Checks `RD-01..RD-19` in `tools/acceptance/chec
 
 | Id | familiar-vscode | Mobile | Where |
 |---|---|---|---|
-| P-165 | Code box: language or file name, Copy, Wrap, Open in editor, "Show more" | The same; folds at 20 lines (familiar-vscode: 10); header stays in view; Open is the phone's code viewer | SPEC SC-15, SC-103, US-198, DEC-169 |
+| P-165 | Code box: language or file name, Copy, Wrap, Open in editor; every line shown; colours without a size limit, in pieces; paths and web addresses are links | The same; header stays in view; Open is the phone's code viewer | SPEC SC-15, SC-103, US-198, DEC-169, DEC-191 |
 | P-166 | Inline code own colour, never bold; a path is a link only when the host finds it; web links with their real target | The same; a tap checks again; web links open the "Open in browser?" dialog with the real host; long press: Open, Copy, Show in folder | US-199, DEC-168 |
-| P-167 | Mermaid 12.4.1, draw.io, Excalidraw, SVG, CSV and TSV in one Source / Preview box; no PDF, Office or HTML | The same; Mermaid keeps the phone's 200-node gate (US-154) | US-201, US-202, DEC-170, DEC-171 |
+| P-167 | Mermaid 12.4.1, draw.io, Excalidraw, SVG, CSV and TSV in one Source / Preview box; no size limit; no PDF, Office or HTML | The same, no size limit; a Mermaid diagram that is not small and plain asks for a tap first, by the same rule (US-154), a formula (four `$`) included; ours also asks for a `stroke-dasharray` that is not whole numbers of 1 or more | US-201, US-202, DEC-170, DEC-171 |
 | P-168 | Math by Temml, ANSI colours, GitHub alerts | The same; ANSI bold shows as the bright colour (code is never bold) | US-203, US-204, DEC-172 |
-| P-169 | Tables wrap; numbers right | The same, by content; Copy as Markdown and TSV stay | US-201 |
+| P-169 | Tables wrap; headers centred; numbers right, short values centred, text left; a written alignment wins | The same (the same vendored rule); Copy as Markdown and TSV stay | US-201, DEC-191 |
 | P-170 | `>` lines in a sent message are quotes; quoting leaves no blank line | The same | US-204 |
 
 | Id | familiar-vscode | Mobile difference | Why |
@@ -456,8 +456,7 @@ Checks `AP-1..AP-24` in `tools/acceptance/checks/approvals.js`.
 
 | Item | Size | Why not now | Next step |
 |---|---|---|---|
-| Tool row "Waiting for permission" while a call is blocked; edit folder under `~`, middle-cut (F-128) | S | Not in the brief of this batch | Batch B6 |
-| Slash-command notes (F-148), side-question trusted-workspace gate (F-122) | S, S | Not in the brief of this batch | Batch B6 |
+| Edit folder under `~`, middle-cut (part of F-128; the waiting row was built in batch C, P-201) | S | Not in the brief of this batch | Open |
 | `/add-dir` asked by the agent itself | S | Phone-started add-directory already has its route (US-152) | With the guarded driver (TE-176) |
 
 ## 19. Problem reports (2026-12-23): "Report Issue" of familiar-vscode 2.0
@@ -528,3 +527,41 @@ F-114..F-116, F-119, F-130, F-150, F-151). Checks: `BC-*` in `tools/acceptance/c
 | A terminal attach: US-159.2 says "Continue here" attaches beside it | Needs SPK-50; the sheet shows today | With US-159 |
 | F-095, F-098, F-125 and the sub-agent part of F-119 | Host rules, nothing to show in a prototype | US-224, US-225 |
 | Writing `promptCacheTtl` | A new write to a user settings file | TE-214 with a security review (RK-37) |
+
+## 21. Parity batch C (2026-12-24): visual walk, slash commands, limits, rewind
+
+Reference: familiar-vscode `release/2.0.0` at `6e048b3` (F-122, F-128, F-135, F-146, F-148; the slash commands, rewind, context pie, highlighting and Mermaid
+entries of its CHANGELOG 2.0.0); input: the parity re-check of 2026-12-23 (114 rows) and a walk of 48 screenshots. Checks: `PC-01..PC-36` in
+`tools/acceptance/checks/parity-c.js`.
+
+| Id | familiar-vscode | Mobile | Where |
+|---|---|---|---|
+| P-193 | Opaque header; the pinned prompt flush under it | The same; the header still floats over the transcript | SPEC §0 "Sticky versus floating", DEC-190, US-176 |
+| P-194 | Header tags and change figures without edges | The same; the figures still open Changes | SPEC SC-15, DEC-190, US-196 |
+| P-195 | A bare slash command that only the terminal has a screen for is answered in the panel; a terminal-only one says why before Open terminal; nothing is refused | The same table; its own screens where the phone has them (rules, MCP servers, hooks, memory, usage, status), else SC-107 | SPEC SC-22, SC-107, US-226, DEC-192 |
+| P-196 | `/autocompact` shows the window and saves a size on a click | The same sizes, with "Saving...", "Saved", "Could not save." | SPEC SC-107, US-226 |
+| P-197 | `/config`, `/hooks`, `/mcp`, `/permissions` read only; a value that can hold a secret is named, not shown | `/config` the same; the MCP servers sheet keeps its switches (US-150), the hooks sheet its commands (D-51) | SPEC SC-107, SC-89, SC-91, SC-94 |
+| P-198 | Highlighting and code blocks without a size limit, in pieces while on screen | The same | DEC-191, US-198 |
+| P-199 | The Rewind list holds every prompt | The same, 50 at a time, searchable | SPEC SC-22, US-139 |
+| P-200 | Rewind asks: conversation, code and conversation, code; refusals stay in the dialog with Open in Terminal | The same words and order, "Conversation only" first | SPEC SC-15, US-160 |
+| P-201 | A call with no result while nothing works waits: its own mark, "Waiting to run 1 call", "1 waiting" | The same, and the row says "Waiting for permission" or "Waiting for your answer" | SPEC SC-15, DEC-193, US-022 |
+| P-202 | A side question needs a trusted folder: "Side questions need a trusted folder. Earlier answers stay readable." | The same words, and Open Terminal leads to the computer's own question | SPEC SC-99, DEC-193, US-151 |
+| P-203 | A blank reply draws nothing | The same, one corpus case for both (`transcriptView`) | conformance FORMAT.md, DEC-189 |
+
+| Id | familiar-vscode | Mobile difference | Why |
+|---|---|---|---|
+| D-50 | A small, plain diagram draws by itself (50 lines, 3,000 characters, no settings or data; not a gantt, packet or block); every other one waits for a click | The same rule and limits, and three more that ask: a text size in a style, more than 50 line breaks in labels or 400 words of a state or entity chart, and any kind that was not measured | A state chart of 930 names on 10 lines passes the shared rule and takes 3.1 s on a desktop; a phone is slower |
+| D-51 | The hooks view names events and matchers, never what a hook runs | The phone's sheet shows the command of a project hook and only the program of a user hook | US-143.1, DEC-128 |
+| D-52 | **Close screen** for a CLI screen left open in the terminal | Open Terminal only | P-157: the app sends no key to a page it does not recognise (US-192) |
+| D-53 | The group of waiting calls stands alone; the card docks above the message box | The card with the whole command stands right under the group | Cards are inline on the phone (US-034) |
+
+### 21.1 Kept open
+
+| Item | Size | Why | Next step |
+|---|---|---|---|
+| F-084 auto-compact by the app | M | An owner decision is pending | Owner |
+| Notebook, JSON tree, pictures in replies and tool results, document cards (F-142, F-143, F-144, N-03) | M, M, M, M | Out of the scope of this batch | Batch B7, each library with a `dependency-evaluation` |
+| Permission-mode menu refuses a switch that passes a looser mode while a turn runs; Copy of your message keeps its pictures (N-06, part of N-04) | S, S | Not in the brief of this batch | Next batch |
+| "Cannot continue this session" line with one action (N-12) | S | Not in the brief of this batch | Next batch |
+| A Markdown link target over 600 characters is text (F-125) | S | As in §17.1 | The same parser task |
+| A reply of only no-break spaces | S | The corpus rule and the phone draw nothing; familiar-vscode's reader draws the empty reply. No case pins it | Tell familiar-vscode |

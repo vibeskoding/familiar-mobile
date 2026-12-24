@@ -4,7 +4,9 @@
  *
  *   tables.MAX_ROWS                        50: a table with more body rows shows the first 50 and a "Show all N rows" button; more than
  *                                          PAGE_ROWS further rows come PAGE_ROWS at a time ("Show 500 more rows").
- *   tables.alignment(block, i, plain)      column i: 'right' when every filled body cell is a number or an amount, else the Markdown's own.
+ *   tables.alignment(block, i, plain)      column i: {align, head, whole (its values never break)}. An alignment written in the Markdown holds for the whole column;
+ *                                          else the header is centred and the body follows its cells (familiar-vscode's own rule, vendored:
+ *                                          numbers and amounts right; short values such as a status, an id or a date centred; text left).
  *   tables.PAGE_COLS                       50: a wider table shows 50 columns and "Show 50 more columns". Rows are not padded to a wide
  *                                          header: a row holds its own cells (plus empty ones when at most PAD_CELLS are missing), so a
  *                                          wide header over short rows costs the cells that exist, not rows x columns.
@@ -29,9 +31,6 @@
   const PAGE_COLS = 50;
   const PAD_CELLS = 3; // a row missing at most this many cells is padded; a shorter row is left as it is
   const MAX_POSITIONS = 1000000; // shown rows x shown columns the table's layout can take (about 0.15 s); past it the table shows its source
-  // A number, an amount or a quantity: sign, a currency mark or code, grouped or plain digits, decimals, a unit. Not a date, not "1.2.3".
-  const RE_NUMERIC = /^\(?[+\-\u2212]?\s?(?:(?:[$\u20ac\u00a3\u00a5\u20b9]|Rp\.?|[A-Z]{3})\s?)?[+\-\u2212]?(?:\d{1,3}(?:[.,\u00a0 ]\d{3})+|\d+)(?:[.,]\d+)?\s?(?:%|[$\u20ac\u00a3\u00a5\u20b9]|[A-Z]{3}|[kKMGT]i?B|B|ms|s|x|k|M)?\)?$/;
-  const BLANK_CELLS = new Set(['', '-', '\u2013', '\u2014', 'n/a', 'N/A']);
   const RULE = { left: ':---', center: ':---:', right: '---:' };
   const RULE_PLAIN = '---';
   const COPY_FORMATS = Object.freeze([
@@ -51,34 +50,30 @@
   // does not become rows x columns of text.
   const rowCells = (block, cells) => cells.slice(0, block.head.length);
 
+  /** The table as it was written, hidden characters made visible: its copy and its source view. */
   function toMarkdown(block) {
     const line = (cells) => '| ' + rowCells(block, cells).map(escapePipe).join(' | ') + ' |';
     const rule = '| ' + block.head.map((_, i) => RULE[block.align[i]] || RULE_PLAIN).join(' | ') + ' |';
-    return [line(block.head), rule].concat(block.rows.map(line)).join('\n') + '\n';
+    return Fam.text.prose([line(block.head), rule].concat(block.rows.map(line)).join('\n') + '\n');
   }
 
   function toTsv(block, plain) {
-    const clean = (text) => (plain ? plain(cellText(text)) : cellText(text)).replace(/[\t\r\n]+/g, ' ').trim();
+    const clean = (text) => Fam.text.prose(plain ? plain(cellText(text)) : cellText(text)).replace(/[\t\r\n]+/g, ' ').trim();
     const line = (cells) => rowCells(block, cells).map(clean).join('\t');
     return [line(block.head)].concat(block.rows.map(line)).join('\n') + '\n';
   }
 
-  // Over every row, so the alignment does not change when more rows are shown. O(rows) for one column.
+  // Over every row, so the alignment does not change when more rows are shown. O(characters of one column).
   function alignment(block, i, plain) {
-    let numbers = 0;
-    const numeric = block.rows.every((row) => {
-      const source = cellText(row[i]);
-      const text = (plain && source ? plain(source) : source).trim();
-      if (BLANK_CELLS.has(text)) return true;
-      numbers += 1;
-      return RE_NUMERIC.test(text);
-    });
-    return numeric && numbers > 0 ? { align: 'right', numeric: true } : { align: block.align[i] || null, numeric: false };
+    const textOf = (cell) => { const source = cellText(cell); return plain && source ? plain(source) : source; };
+    const own = Fam.vendor.tableColumns.columnAlignment(textOf(block.head[i]), block.rows.map((row) => textOf(row[i])));
+    const written = block.align[i];
+    return { align: written || own || null, head: written || 'center', whole: own !== '' };
   }
 
   function cellNode(tag, text, column, kit) {
     // The inner block carries the column's minimum width: a table cell ignores min-width of its own.
-    return h(tag, { dataset: { align: column.align, numeric: column.numeric ? '' : null }, scope: tag === 'th' ? 'col' : null }, h('div', { class: 'fam-tx-cell' }, kit.inline(text)));
+    return h(tag, { dataset: { align: tag === 'th' ? column.head : column.align, whole: tag === 'td' && column.whole ? '' : null }, scope: tag === 'th' ? 'col' : null }, h('div', { class: 'fam-tx-cell' }, kit.inline(text)));
   }
 
   function copyMenu(anchor, block, env, kit) {
@@ -161,7 +156,7 @@
     };
     // Too large to lay out as a table: every row and column is in the source.
     const showSource = () => {
-      const source = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Table source, ' + summary(block) } }, Fam.text.safe(toMarkdown(block)));
+      const source = h('pre', { class: 'fam-tx-pre fam-tx-out', tabindex: '0', role: 'group', aria: { label: 'Table source, ' + summary(block) } }, toMarkdown(block));
       const note = h('p', { class: 'fam-tx-tbl__meta', role: 'status' }, 'Too large to show as a table. This is its source.');
       body.replaceWith(note, source);
       more.hidden = true;

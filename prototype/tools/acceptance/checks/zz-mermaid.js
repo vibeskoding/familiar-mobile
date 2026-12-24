@@ -39,21 +39,21 @@ module.exports = [
       const js = document.querySelector('#mmd-host > .fam-tx-code:not(.fam-tx-code-bare)');
       return ((labels === 'End,Start' || labels === 'Start,End') && !!js && !js.closest('.fam-pv--mermaid')) || labels + ' js:' + !!js;
     }]]),
-  C('F-062-M3', A, 'Mermaid gate: more than 200 nodes, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 200 nodes is not gated', ['US-062'], ['SC-31'], 'P', [
-    ['do', 'mount a 250-node, a 200-node and a known-slow block', (Fam) => {
+  C('F-062-M3', A, 'Mermaid asks before a long drawing: more than 50 lines, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 50 lines are not gated', ['US-062'], ['SC-31'], 'P', [
+    ['do', 'mount a 51-line, a 50-line and a known-slow block', (Fam) => {
       const chain = (n) => 'graph LR\n' + Array.from({ length: n - 1 }, (_, i) => '  N' + i + ' --> N' + (i + 1)).join('\n');
       const host = document.createElement('div'); host.id = 'mmd-gate'; host.style.cssText = 'position:fixed;top:60px;left:0;width:340px;z-index:5;background:var(--fam-surface)';
       const slow = 'graph LR\n  S1 --> S2';
       Fam.lib.files.mermaid.markSlow(slow);
-      host.append(Fam.lib.files.mermaid.block(chain(250)), Fam.lib.files.mermaid.block(chain(200)), Fam.lib.files.mermaid.block(slow));
+      host.append(Fam.lib.files.mermaid.block(chain(51)), Fam.lib.files.mermaid.block(chain(50)), Fam.lib.files.mermaid.block(slow));
       document.querySelector('.fam-app').append(host);
     }],
-    ['assert', '250 nodes and the slow source are gated with a Show preview button and no svg; the 200-node block is not gated (boundary)', () => {
+    ['assert', '51 lines and the slow source are gated with a Show preview button and no svg; the 50-line block is not gated (boundary)', () => {
       const [big, edge, slow] = Array.from(document.querySelectorAll('#mmd-gate .fam-pv--mermaid'));
       const gated = (m) => m.dataset.state === 'gated' && !!m.querySelector('.fam-pv__gate button') && !m.querySelector('.fam-pv__box svg') && /Show preview/.test(m.querySelector('.fam-pv__gate').textContent);
       if (!gated(big)) return 'big: ' + big.dataset.state;
       if (!gated(slow)) return 'slow: ' + slow.dataset.state;
-      return (edge.dataset.state !== 'gated' && edge.dataset.state !== 'error') || 'the 200-node block was gated: ' + edge.dataset.state;
+      return (edge.dataset.state !== 'gated' && edge.dataset.state !== 'error') || 'the 50-line block was gated: ' + edge.dataset.state;
     }],
     ['do', 'press Show preview on the slow block', () => { const slow = Array.from(document.querySelectorAll('#mmd-gate .fam-pv--mermaid'))[2]; slow.querySelector('.fam-pv__gate button').click(); }],
     ['assert', 'the slow block now draws', () => { const slow = Array.from(document.querySelectorAll('#mmd-gate .fam-pv--mermaid'))[2]; return (slow.dataset.state === 'preview' && !!slow.querySelector('.fam-pv__box svg')) || slow.dataset.state; }]]),

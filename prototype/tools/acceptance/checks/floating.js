@@ -114,11 +114,11 @@ module.exports = [
     ['assert', 'the "Needs you" bar shows below 840 dp (from 840 dp the sidebar carries it)', () => Fam.layout.get().width >= Fam.config.breakpoints.expanded || !!document.querySelector('.chat08-needs:not([hidden])') || 'no bar'],
     LAST_OK('the last line is fully visible with the bar in the dock'), PAD_EQUALS,
     ['do', 'scroll into the middle of the transcript', () => window.__fl.after(() => { const s = window.__fl.body(); s.scrollTop = s.scrollHeight / 2; })],
-    ['assert', 'a pinned prompt shows, its top edge is flush with the bottom of the header stack (within 2 px) and the header does not cover it', () => {
+    ['assert', 'a pinned prompt shows, its top edge is flush with the solid edge of the header stack (within 2 px) and the header does not cover it', () => {
       const bar = document.querySelector('.chat19:not([hidden]) .chat19__bar');
       if (!bar) return 'no pinned prompt';
       const scr = window.__fl.body().parentElement; const top = scr.querySelector(':scope > .sc15-top');
-      const solid = top.getBoundingClientRect().bottom;
+      const solid = top.getBoundingClientRect().bottom - parseFloat(getComputedStyle(top).paddingBottom) * Fam.device.scale(); // without the fade
       const r = bar.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 12));
       return (Math.abs(r.top - solid) <= 2 && hit && bar.contains(hit)) || JSON.stringify({ gap: r.top - solid, covered: !(hit && bar.contains(hit)) });
@@ -140,7 +140,7 @@ module.exports = [
     ['do', 'force the top padding to 0 and scroll to the start', () => window.__fl.after(() => { const s = window.__fl.body(); s.style.setProperty('--sc15-top-h', '0px'); window.__fl.topEdge(); })],
     ['assert', 'the probe reports the first line hidden under the header', () => { const m = window.__fl.m; return m.firstGap < -window.__fl.TOL || JSON.stringify(m); }],
     ['assert', 'the padding assertion also fails when the padding is wrong', () => { const m = window.__fl.m; const k = m.scale; return !(Math.abs(m.padTop - m.overlapTop / k) <= 1.5) || 'the padding check passed with a wrong padding'; }]]),
-  C('FL-8', A, 'Owner requirement 2026-12-22 (DEC-151) R4: no backdrop-filter anywhere (the measured allowance is none: the bars are semi-opaque with a gradient fade); the bars are positioned over the transcript, not in its flow', US, SC, ['phone', 'fold-book', 'tablet-landscape', 'fold-tabletop'], [
+  C('FL-8', A, 'Owner requirement 2026-12-22 (DEC-151) R4: no backdrop-filter anywhere (the measured allowance is none: the bars are opaque with a gradient fade); the bars are positioned over the transcript, not in its flow', US, SC, ['phone', 'fold-book', 'tablet-landscape', 'fold-tabletop'], [
     chat(LONG), INSTALL,
     ['assert', 'no element of the app has a backdrop-filter', () => {
       const bad = Array.from(document.querySelectorAll('#fam-app *')).filter((e) => { const s = getComputedStyle(e); return (s.backdropFilter && s.backdropFilter !== 'none') || (s.webkitBackdropFilter && s.webkitBackdropFilter !== 'none'); });
