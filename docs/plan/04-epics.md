@@ -1,6 +1,6 @@
 # 04 Epic catalogue: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-215, DEC-138..DEC-193; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: E-44, TE-179..TE-215, DEC-138..DEC-197; round 8: real-CLI spike results applied, DEC-120..DEC-137). Status: plan, phase 2. User stories (US-nnn) and
 their acceptance criteria live in `05-stories.md` (owner `plan-pm`), grouped by the epic IDs below. Milestones,
 their scope, demo tests and dates: `03-milestones.md`. Architecture and
 the single budget table: `02-architecture.md` §12. Spikes and RAID: `06-spikes-raid.md` (SPK-nn). Decisions and the
@@ -459,7 +459,7 @@ QA-09, LS-13, LS-14, LS-16, LS-17, AR-53. Stories: US-049 … US-053, US-136 (co
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
 | TE-55 | Owned-elsewhere detection: `agents --json` + host `ps` table | Panel-owned session ⇒ read-only; 0 attach calls | I | M | US-049, US-050 |
-| TE-56 | Continue saved/stopped via `--resume <id> --bg`; read-without-attach | 20 continue cycles: 0 unexpected new session ids | I | M | US-051 |
+| TE-56 | Continue saved/stopped via `--resume <id> --bg`, with no flag when the CLI has a job record (DEC-196); read-without-attach | 20 continue cycles: 0 unexpected new session ids | I | M | US-051 |
 
 ### E-13 Local notifications and foreground service (M1, order 13, 4.5 – 10 d)
 Goal: the phone tells the user when a session needs them, without a server. Aspects: AR-36..AR-38, AR-42, SEC-14,

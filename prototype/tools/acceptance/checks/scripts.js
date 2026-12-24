@@ -20,11 +20,11 @@ module.exports = [
   C('IS-02b', A, 'IS-02 card shows hidden bidi characters as visible escapes', ['US-034'], ['IS-02', 'SC-24'], 'P', [
     chat('Fix flaky login test'), ['script', 'IS-02'], ['adv', 400], ['scrollto', '\\u202E'], ['see', 'Uses the network']]),
   C('IS-02c', A, 'IS-02 negative paths: Cancel keeps it pending; Answer on computer; Expire', ['US-038'], ['IS-02', 'SC-24'], 'P', [
-    chat('Fix flaky login test'), ['script', 'IS-02'], ['adv', 400], ['panel', 'Expire'], ['see', 'Timed out. Answer it in the Terminal.']]),
+    chat('Fix flaky login test'), ['script', 'IS-02'], ['adv', 400], ['panel', 'Expire'], ['adv', 100], ['tap', 'button:Approvals'], ['see', 'Timed out. Answer it in the Terminal.']]),
   C('IS-02d', A, 'IS-02 on the locked phone: public notification, Open needs keyguard then app lock', ['US-054', 'US-071'], ['SC-84', 'SC-43'], 'P', [
     ['toggle', 'Phone locked (keyguard)', true], ['script', 'IS-02'], ['adv', 400], ['see', 'A session needs you'], ['assert', 'the lock screen shows no command text', (Fam, a, X) => { const k = document.querySelector('[data-screen="SC-84"],[class*=keyguard],[class*=lockscreen]'); return !!k && !/curl/.test(k.innerText) || (k ? 'command text on the lock screen' : 'no lock screen element'); }], ['tap', 'Unlock phone'], ['see', 'Familiar is locked']]),
   C('IS-03', A, 'IS-03 Question then plan review', ['US-036', 'US-037', 'US-038'], ['IS-03', 'SC-26', 'SC-27', 'SC-73'], 'N', [
-    ['script', 'IS-03'], ['adv', 100], ['see', 'Which strategy for the invoices migration?'], ['tap', 'Create a new table and backfill'], ['tap', '=Submit'], ...bio(), ['see', 'Answered here'],
+    ['script', 'IS-03'], ['adv', 100], ['see', 'Which strategy for the invoices migration?'], ['tap', 'Create a new table and backfill'], ['tap', '=Submit'], ...bio(), ['tap', 'button:Approvals'], ['see', 'Answered here'], ['press', 'Escape'],
     ['adv', 2000], ['see', 'Creating invoices_v2'], ['adv', 4000], stateOf('Migrate invoices table', 'done'), ['script', 'IS-3-next'], ['see', 'Plan ready: 6 steps'], ['tap', 'Open plan'],
     ['type', 'field:General note', 'Skip the docs step'], ['tap', '=Send feedback'], ...bio(), ['see', 'Feedback sent'], ['adv', 3000], ['see', 'Plan ready: 5 steps']]),
   C('IS-04', A, 'IS-04 Connection lost, reconnecting, restored, catch-up', ['US-007', 'US-058', 'US-100'], ['IS-04', 'SC-66', 'SC-46', 'SC-77'], 'CORE', [
