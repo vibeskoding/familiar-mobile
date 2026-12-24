@@ -15,6 +15,7 @@ import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.UpdateSettings
+import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.data.StoredProblems
 import com.vibeskoding.familiar.host.update.AppUpdates
 import kotlinx.coroutines.flow.first
@@ -78,7 +79,7 @@ class SettingsWiring(
                 val updates = updates ?: return@UpdatesPorts
                 updateNotification(platform.context).putAway()
                 val daily = DailyCheck(platform.context, UpdateCheckWorker::class.java)
-                LaunchCheck(platform.computers, updates, daily::plan).start()
+                LaunchCheck(SetupProgress(platform.phoneState).isDone, updates, daily::plan).start()
             },
             scope = platform.scope,
         )
