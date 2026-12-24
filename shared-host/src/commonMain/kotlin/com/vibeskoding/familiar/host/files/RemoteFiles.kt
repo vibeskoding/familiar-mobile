@@ -36,6 +36,18 @@ public sealed interface FileError {
  */
 public data class Saved(val otherVersion: String? = null)
 
+/** One file held open: every read is of the file that was opened, wherever its path leads later. */
+public interface OpenedFile {
+    /** The real path of the file, after every link and `..`. Check the access rules on it before the first read. */
+    public val realPath: String
+
+    /** Facts about the open file now; another size or time than before means that its content changed. */
+    public suspend fun stat(): Outcome<RemoteEntry, FileError>
+
+    /** Up to [length] bytes from [offset]; shorter at the end of the file. */
+    public suspend fun read(offset: Long, length: Int): Outcome<ByteArray, FileError>
+}
+
 /** The computer's files. A whole file is never loaded by accident: every read names its range. */
 public interface RemoteFiles {
     /** Facts about [path], following a link. */
@@ -51,6 +63,23 @@ public interface RemoteFiles {
 
     /** Up to [length] bytes of [path] from [offset]; shorter at the end of the file. */
     public suspend fun read(path: String, offset: Long, length: Int): Outcome<ByteArray, FileError>
+
+    /**
+     * Opens [path] once for [use], in the caller's context, and closes it after. [FileError.Changed] when the path led
+     * elsewhere while it was opened, and [FileError.NotAllowed] for anything but a plain file.
+     *
+     * SFTP does not name the file behind a handle, so the kind, size, time, owner and mode of the open file are
+     * compared with those at [OpenedFile.realPath]. Another file that agrees in all of them is not told apart.
+     *
+     * An implementation that cannot hold a file open refuses.
+     */
+    public suspend fun <T> withFile(
+        path: String,
+        use: suspend (OpenedFile) -> Outcome<T, FileError>,
+    ): Outcome<T, FileError> = Outcome.Failure(FileError.NotAllowed)
+
+    /** Removes the file [path]. A link goes itself, never the file it leads to; a folder stays and is a failure. */
+    public suspend fun delete(path: String): Outcome<Unit, FileError> = Outcome.Failure(FileError.NotAllowed)
 
     /**
      * Replaces [path] through a temporary file and a rename, and keeps its mode. [expectedSha256] is the digest
