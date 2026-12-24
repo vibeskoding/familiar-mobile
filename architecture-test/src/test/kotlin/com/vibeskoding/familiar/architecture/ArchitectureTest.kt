@@ -62,6 +62,9 @@ class ArchitectureTest {
     fun visualValuesComeOnlyFromTheThemePackage() = assertNone(DesignRules.noVisualValuesOutsideTheme(scope))
 
     @Test
+    fun sizesAreReadFromTheTheme() = assertNone(DesignRules.sizesComeThroughTheTheme(scope))
+
+    @Test
     fun everyMenuRowHasAnIcon() = assertNone(DesignRules.menuRowsHaveIcons(scope))
 
     @Test

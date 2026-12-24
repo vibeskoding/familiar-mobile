@@ -25,6 +25,12 @@ internal object DesignRules {
         """\b(tween|spring|keyframes|snap)\(|\.(milliseconds|seconds)\b""" +
             """|\b(durationMillis|delayMillis|delay)\s*[=(]\s*[1-9]""",
     )
+    /** One of the two values of a size, picked by hand instead of through the theme. */
+    private val densityPick = Regex("""\.(compact|normal)\b""")
+
+    /** The modules that hold the size tables and turn them into what is drawn. */
+    private val densityOwners = setOf("shared-core", "ui-system")
+
     private val menuLike = Regex(".*(MenuItem|SettingsRow|OptionRow|SheetAction)$")
     private const val FORBIDDEN_BRAND_HEX = "d97757"
 
@@ -69,6 +75,18 @@ internal object DesignRules {
         scan(scope, colourValue, "colour value outside the theme package") +
             scan(scope, lengthValue, "length or text size outside the theme package") +
             scan(scope, durationValue, "duration or animation outside the theme package")
+
+    /** A screen never picks a density itself: it reads a token, and the theme gives the size of the person's choice. */
+    fun sizesComeThroughTheTheme(scope: KoScope): List<Violation> = scope.files
+        .filter { ProjectSources.moduleOf(it.path) !in densityOwners }
+        .flatMap { file ->
+            val code = KotlinLexer.lex(file.text).code
+            densityPick.findAll(code).map { match ->
+                val line = code.substring(0, match.range.first).count { it == '\n' } + 1
+                val place = "${ProjectSources.relative(file.path)}:$line"
+                Violation("tokens", place, "size read outside the theme: '${match.value}'")
+            }.toList()
+        }
 
     /** A menu item, settings row, option row or sheet action takes a non-null `icon` (or an action that has one). */
     fun menuRowsHaveIcons(scope: KoScope): List<Violation> =
