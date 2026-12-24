@@ -1,9 +1,6 @@
 package com.vibeskoding.familiar.core.compose
 
-/**
- * Stored form of an [OutgoingPrompt]: its fields in a fixed order, each written as `length:text`, so any text is kept
- * byte for byte without escapes. [decode] gives null for anything [encode] did not write. O(length) both ways.
- */
+/** Stores an [OutgoingPrompt] as a [TextList] of its fields. [decode] gives null for what [encode] did not write. */
 public object OutgoingPromptCodec {
     /** [prompt] as text. */
     public fun encode(prompt: OutgoingPrompt): String {
@@ -18,14 +15,12 @@ public object OutgoingPromptCodec {
             prompt.createdAtMillis.toString(),
             prompt.typedAtMillis?.toString().orEmpty(),
         )
-        return buildString {
-            (head + prompt.attachmentPaths).forEach { append(it.length).append(MARK).append(it) }
-        }
+        return TextList.encode(head + prompt.attachmentPaths)
     }
 
     /** The message stored as [stored], or null when it cannot be read. */
     public fun decode(stored: String): OutgoingPrompt? {
-        val fields = fieldsOf(stored)?.takeIf { it.size >= HEAD_FIELDS && it.first() == VERSION } ?: return null
+        val fields = TextList.decode(stored)?.takeIf { it.size >= HEAD_FIELDS && it.first() == VERSION } ?: return null
         val rest = fields.drop(1).iterator()
         val id = rest.next()
         val text = rest.next()
@@ -53,22 +48,8 @@ public object OutgoingPromptCodec {
         }
     }
 
-    private fun fieldsOf(stored: String): List<String>? {
-        val fields = mutableListOf<String>()
-        var at = 0
-        while (at < stored.length) {
-            val mark = stored.indexOf(MARK, at)
-            val length = if (mark < 0) null else stored.substring(at, mark).toIntOrNull()
-            if (length == null || length < 0 || length > stored.length - mark - 1) return null
-            fields += stored.substring(mark + 1, mark + 1 + length)
-            at = mark + 1 + length
-        }
-        return fields
-    }
-
     private inline fun <reified E : Enum<E>> named(name: String): E? = enumValues<E>().find { it.name == name }
 
     private const val VERSION = "1"
-    private const val MARK = ':'
     private const val HEAD_FIELDS = 9
 }
