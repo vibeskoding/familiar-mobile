@@ -15,7 +15,7 @@ import com.vibeskoding.familiar.core.transcript.ToolTally
 enum class PointKind { Interrupted, Unsupported, RewoundEnd }
 
 /** What a step row stands for; a tool carries its own name. */
-enum class StepKind { Tool, Thinking, Summary, Task, Command, CommandOutput, ShellInput, ShellOutput }
+enum class StepKind { Tool, Thinking, Summary, Task, Command, CommandOutput, ShellInput, ShellOutput, SystemNote }
 
 /** What became of a tool call, as far as it is proven; without proof a call without a result is [NoResult]. */
 enum class StepOutcome {

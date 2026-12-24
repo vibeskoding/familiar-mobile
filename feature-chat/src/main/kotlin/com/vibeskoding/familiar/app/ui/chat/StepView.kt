@@ -180,6 +180,7 @@ private fun kindName(kind: StepKind): String = stringResource(
         StepKind.CommandOutput -> R.string.chat_step_command_output
         StepKind.ShellInput -> R.string.chat_step_shell_input
         StepKind.ShellOutput -> R.string.chat_step_shell_output
+        StepKind.SystemNote -> R.string.chat_step_system_note
     },
 )
 

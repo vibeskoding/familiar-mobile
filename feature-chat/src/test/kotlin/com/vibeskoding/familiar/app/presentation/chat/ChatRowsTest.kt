@@ -133,10 +133,15 @@ class ChatRowsTest {
     }
 
     @Test
+    fun aThoughtWithoutTextTakesNoRow() {
+        assertEquals(emptyList(), rowsOf(said(0L, TranscriptItem.Thinking(0))))
+        assertEquals(emptyList(), rowsOf(said(0L, TranscriptItem.Thinking(0), " \n ")))
+    }
+
+    @Test
     fun aStepWithNothingInItCannotBeOpened() {
         assertEquals(Expansion.Nothing, stepOf(call()).expansion)
         assertEquals(Expansion.Closed, stepOf(call(), mapOf("t" to ToolResult("a"))).expansion)
-        assertEquals(Expansion.Nothing, stepOf(said(0L, TranscriptItem.Thinking(0))).expansion)
         assertEquals(Expansion.Closed, stepOf(said(0L, TranscriptItem.Thinking(0), "why")).expansion)
     }
 

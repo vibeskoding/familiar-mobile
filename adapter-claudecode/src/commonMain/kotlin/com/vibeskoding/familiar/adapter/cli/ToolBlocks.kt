@@ -60,5 +60,8 @@ private fun resultOf(block: JsonObject): ToolResult {
         is JsonArray -> parts.filterNot { it.isBlock("image") }.joinToString("\n") { it.blockText() ?: it.toString() }
         is JsonObject, is JsonPrimitive -> content.asWritten()
     }
-    return ToolResult(text, parts.count { it.isBlock("image") }, block["is_error"].isTrue())
+    // A hidden block is never dropped from a result: it is shown apart from the output (US-189.3).
+    val split = splitHidden(text)
+    val note = split.blocks.joinToString("\n\n").takeIf { split.blocks.isNotEmpty() }
+    return ToolResult(split.kept, parts.count { it.isBlock("image") }, block["is_error"].isTrue(), note = note)
 }

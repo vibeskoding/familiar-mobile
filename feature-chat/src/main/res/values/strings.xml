@@ -26,8 +26,8 @@
     <string name="chat_from_you">Your message</string>
     <string name="chat_step_tool">Tool</string>
     <string name="chat_step_thinking">Thought</string>
-    <string name="chat_step_task">Task update</string>
-    <string name="chat_step_command">Command</string>
+    <string name="chat_step_task">Background task</string>
+    <string name="chat_step_command">Ran</string>
     <string name="chat_step_command_output">Command output</string>
     <string name="chat_step_shell_input">Shell</string>
     <string name="chat_step_shell_output">Shell output</string>
@@ -195,4 +195,5 @@
     <string name="chat_pinned_collapse">Collapse message</string>
     <string name="chat_path_gone">File not found on %1$s.</string>
     <string name="chat_path_unreachable">Cannot reach %1$s.</string>
+    <string name="chat_step_system_note">System note</string>
 </resources>

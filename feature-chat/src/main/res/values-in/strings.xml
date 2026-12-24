@@ -25,8 +25,8 @@
     <string name="chat_from_you">Pesan Anda</string>
     <string name="chat_step_tool">Alat</string>
     <string name="chat_step_thinking">Pemikiran</string>
-    <string name="chat_step_task">Kabar tugas</string>
-    <string name="chat_step_command">Perintah</string>
+    <string name="chat_step_task">Tugas latar</string>
+    <string name="chat_step_command">Dijalankan</string>
     <string name="chat_step_command_output">Keluaran perintah</string>
     <string name="chat_step_shell_input">Shell</string>
     <string name="chat_step_shell_output">Keluaran shell</string>
@@ -173,4 +173,5 @@
     <string name="chat_pinned_collapse">Ciutkan pesan</string>
     <string name="chat_path_gone">File tidak ditemukan di %1$s.</string>
     <string name="chat_path_unreachable">Tidak bisa menghubungi %1$s.</string>
+    <string name="chat_step_system_note">Catatan sistem</string>
 </resources>

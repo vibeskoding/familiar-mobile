@@ -71,7 +71,9 @@ private fun entriesOf(
 private fun bodyOf(item: TranscriptItem, record: JsonObject): String? = when (item) {
     is TranscriptItem.Thinking -> thinkingOf(record)
 
-    is TranscriptItem.Notice -> record.messageContent().let { it.string() ?: (it as? JsonArray)?.texts() }
+    is TranscriptItem.Notice -> record.messageContent()
+        .let { it.string() ?: (it as? JsonArray)?.texts() }
+        ?.let { noticeText(item.variant, it) }
 
     is TranscriptItem.Shell -> shellBody(item.stream, record)
 

@@ -94,7 +94,7 @@ class ConversationViewTest {
             "out\nerr",
             said(viewOf(user("\"<bash-stdout>out</bash-stdout><bash-stderr>err</bash-stderr>\""))).body,
         )
-        assertEquals("<command-name>/x</command-name>", said(viewOf(user("\"<command-name>/x</command-name>\""))).body)
+        assertEquals("/x", said(viewOf(user("\"<command-name>/x</command-name>\""))).body)
         assertEquals("why", said(viewOf(assistant("""{"type":"thinking","thinking":"why"}"""))).body)
         assertEquals(null, said(viewOf(assistant("""{"type":"thinking","thinking":""}"""))).body)
     }

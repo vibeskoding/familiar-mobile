@@ -145,7 +145,9 @@ private class LineRows(
             // Its steps are its rows.
             is TranscriptItem.ToolCall -> Unit
 
-            is TranscriptItem.Thinking -> addBody(key, StepKind.Thinking, entry.body)
+            // Empty or hidden thinking has nothing to open, so it takes no row (US-168.1).
+            is TranscriptItem.Thinking ->
+                entry.body?.takeIf { it.isNotBlank() }?.let { addBody(key, StepKind.Thinking, it) }
 
             is TranscriptItem.Notice -> addBody(key, noticeKind(item.variant), entry.body)
 
