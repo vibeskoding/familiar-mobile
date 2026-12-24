@@ -15,18 +15,11 @@ import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.SessionLauncher
 import com.vibeskoding.familiar.host.session.SessionListError
 import com.vibeskoding.familiar.host.session.WakeError
-import com.vibeskoding.familiar.host.transport.ScriptOutput
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** Longest wait for the command to start a session: it loads the whole conversation first. */
-private val LAUNCH_TIMEOUT: Duration = 60.seconds
-
 /** Longest wait for a small read. */
 private val READ_TIMEOUT: Duration = 20.seconds
-
-/** How much of the command's own error text is kept. */
-private const val MAX_REASON_CHARS = 200
 
 /** The command names a session's own job after the first characters of the session id. */
 private const val OWN_JOB_ID_LENGTH = 8
@@ -95,7 +88,7 @@ public object CliSessionLauncher : SessionLauncher {
         val text = exit.getOrNull(1).orEmpty()
         val job = attachIdFrom(text)
         return when {
-            exit.firstOrNull() != "0" -> failed(HostError.Failed(cleanName(text.take(MAX_REASON_CHARS))))
+            exit.firstOrNull() != "0" -> failed(HostError.Failed(reasonIn(text)))
             job == null || job == sessionId.take(OWN_JOB_ID_LENGTH) -> Outcome.Success(Unit)
             else -> checkedForCopy(link, sessionId, LaunchedJob(job, before.any { it.id == job }, sinceOf(lines)))
         }
@@ -119,10 +112,6 @@ public object CliSessionLauncher : SessionLauncher {
             ?.let { LaunchMark.REMOVED in linesOf(it) } == true
 
     private fun failed(cause: HostError): Launch = Outcome.Failure(WakeError.Host(cause))
-
-    /** The fields of each line by its mark. */
-    private fun linesOf(output: ScriptOutput): Map<String, List<String>> =
-        output.stdout.lines().map { it.split('\t') }.associate { it.first() to it.drop(1) }
 
     private fun wakeErrorOf(error: SessionListError): WakeError = WakeError.Host(
         when (error) {
