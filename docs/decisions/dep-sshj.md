@@ -9,7 +9,7 @@ dates and licences were read from the live source on 2026-12-24.
 | | **sshj 0.50.0** | ConnectBot sshlib (`org.connectbot.sshlib`; the older line is `org.connectbot:sshlib` 2.2.53) | JSch, maintained fork (`com.github.mwiede:jsch` 2.28.10) |
 |---|---|---|---|
 | Released | 2026-12-09 | repository pushed 2026-12-24; 2.2.53 on 2026-12-01 | 2026-12-23 |
-| Licence | Apache-2.0; one bundled ISC class, see below | Apache-2.0 and BSD-3-Clause, but it needs KStateMachine: **BSL-1.0, not on the allow list** (OB-05) | Revised BSD, plus bundled ISC code (jBCrypt) |
+| Licence | Apache-2.0; one bundled ISC class (allowed since 2026-12-24, see below) | Apache-2.0 and BSD-3-Clause, but it needs KStateMachine: **BSL-1.0, not on the allow list** (OB-05) | Revised BSD, plus bundled ISC code (jBCrypt) |
 | Runtime dependencies | Bouncy Castle 1.87 (MIT text), ASN-One 0.8.0 (Apache-2.0), SLF4J API 2.0.17 (MIT) | Tink, jbcrypt, kyber, simplesocks (2.2.53); KStateMachine (new line) | none required; Bouncy Castle for Ed25519 where the platform lacks it |
 | Jar sizes | 636,028 B, and 7,337,657 + 1,381,169 + 804,361 B for Bouncy Castle before shrinking | 403,863 B, and 2,976,935 B for Tink | 719,619 B |
 | Host key check | The verifier decides alone; the known key type is asked for first (`findExistingAlgorithms`) | Verifier callback (from its README, not tried) | `HostKeyRepository`; the option `StrictHostKeyChecking` can turn the check off |
@@ -35,16 +35,17 @@ used or not offered here: certificates, group exchange, SCP, compression and `kn
 - Versions are pinned in `gradle/libs.versions.toml` and verified by checksum. Apache MINA SSHD 2.19.0 (Apache-2.0) is the
   server of the JVM tests and does not ship.
 
-## Open: one ISC class
+## The one ISC class
 sshj contains `BCrypt.java` (ISC licence, copyright 2006 Damien Miller), used only to read encrypted private key files. The app
 reads no key files, and `KeystoreOnlyConfig` leaves those readers out, so the shrinker drops the class: it is absent from the
 release `mapping.txt` of 2026-12-24. The debug build is not shrunk and still contains it.
 
-| Option | Trade-off |
-|---|---|
-| **A. Add ISC to the allow list (recommended)** | Same obligations as MIT (keep the notice); covers the debug build too |
-| B. Ship only shrunk builds | No licence change; every distributed build must be checked for the class |
-| C. Remove the class from the jar at build time | No licence change; a build step to maintain, and the jar no longer matches its checksum |
+**Decided 2026-12-24 by the owner: ISC is on the list of licences that may ship** (`CLAUDE.md` section 7). Its obligations are
+those of MIT: keep the notice, which ships as `licenses/ISC-bcrypt.txt`. This covers the debug build too. The decision adds ISC only; BSL-1.0 and every other licence
+still need the owner. The licence gate records sshj as `Apache-2.0 AND ISC` (`legal/shipped-libraries.tsv`).
+
+Not chosen: shipping only shrunk builds (every distributed build would have to be checked for the class), and removing the class
+from the jar at build time (a build step to maintain, and the jar would no longer match its checksum).
 
 ## Not covered by this record
 The measured half of SPK-03: 30 minutes of 1 PTY, 4 exec and 1 SFTP channel, 100 random cuts, `posix-rename` and `fsync`, and
