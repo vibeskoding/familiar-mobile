@@ -1,3 +1,5 @@
+@file:Suppress("StringShouldBeRawString") // reason: the breaks and control characters are the data under test
+
 package com.vibeskoding.familiar.app.presentation.chat
 
 import com.vibeskoding.familiar.core.render.MarkdownBlock
@@ -53,7 +55,7 @@ class ChatRowsTest {
             listOf(
                 ChatRow.Message("0", HOSTILE),
                 ChatRow.Attached("0/attached", 1, listOf("a\\u200B")),
-                ChatRow.Reply("9", MarkdownBlock.Paragraph(RichLine("hi"))),
+                ChatRow.Reply("9", MarkdownBlock.Paragraph(RichLine("hi")), source = "hi"),
             ),
             ChatRowBuilder(NativeMarkdown).rows(entries, CallFacts(), emptyMap()),
         )
@@ -131,10 +133,15 @@ class ChatRowsTest {
     }
 
     @Test
+    fun aThoughtWithoutTextTakesNoRow() {
+        assertEquals(emptyList(), rowsOf(said(0L, TranscriptItem.Thinking(0))))
+        assertEquals(emptyList(), rowsOf(said(0L, TranscriptItem.Thinking(0), " \n ")))
+    }
+
+    @Test
     fun aStepWithNothingInItCannotBeOpened() {
         assertEquals(Expansion.Nothing, stepOf(call()).expansion)
         assertEquals(Expansion.Closed, stepOf(call(), mapOf("t" to ToolResult("a"))).expansion)
-        assertEquals(Expansion.Nothing, stepOf(said(0L, TranscriptItem.Thinking(0))).expansion)
         assertEquals(Expansion.Closed, stepOf(said(0L, TranscriptItem.Thinking(0), "why")).expansion)
     }
 
@@ -226,5 +233,30 @@ class ChatRowsTest {
         assertEquals(ChatRow.ShowAll("7/tool0/out/all", 13), more)
         val all = outputOf(13, setOf("7/tool0", "7/tool0/out/all"))
         assertEquals(13, assertIs<ChatRow.Output>(all.single()).output.text.lines().size)
+    }
+
+    @Test
+    fun onlyThePiecesOfOneTextJoin() {
+        val code = MarkdownBlock.Code(null, "a")
+        fun part(isFirst: Boolean) = ChatRow.Reply("1", MarkdownBlock.CodePart(code, "a", isFirst, isLast = false))
+        fun detail(heading: DetailHeading) = ChatRow.Detail("1", heading, "", "a")
+        val step = ChatRow.Point("0", PointKind.Interrupted)
+        assertEquals(listOf(false, true), listOf(part(true), part(false)).map { it.continues(part(true)) })
+        assertEquals(true, detail(DetailHeading.None).continues(detail(DetailHeading.Field)))
+        assertEquals(false, detail(DetailHeading.Field).continues(detail(DetailHeading.None)))
+        assertEquals(false, detail(DetailHeading.None).continues(step))
+        assertEquals(false, step.continues(null))
+    }
+
+    @Test
+    fun aDocumentIsOneRowAndOnlyTheLastRowOfAReplyCopiesIt() {
+        val letter = "Dear Ana,\n\nThank you for the notes you sent to me yesterday."
+        val source = "first\n\n```letter\n$letter\n```"
+
+        val rows = NativeMarkdown.replyRows("9", source)
+
+        assertEquals(listOf(null, source), rows.map { it.source })
+        val card = assertIs<MarkdownBlock.Code>(rows.last().block)
+        assertEquals("letter" to letter, card.language to card.text.removeSuffix("\n"))
     }
 }

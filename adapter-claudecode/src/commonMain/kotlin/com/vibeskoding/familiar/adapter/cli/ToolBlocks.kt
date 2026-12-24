@@ -43,7 +43,9 @@ internal fun toolResults(line: JsonObject): Map<String, ToolResult> {
         .filter { it.isBlock(TOOL_RESULT) }
     val results = blocks.mapNotNull { block -> block["tool_use_id"].string()?.let { it to resultOf(block) } }.toMap()
     return if (blocks.size == 1) {
-        results.mapValues { (_, result) -> result.copy(patch = patchOf(line), agent = agentTallyOf(line)) }
+        results.mapValues { (_, result) ->
+            result.copy(patch = patchOf(line), agent = agentTallyOf(line), isLaunch = startedAgent(line))
+        }
     } else {
         results
     }
@@ -58,5 +60,8 @@ private fun resultOf(block: JsonObject): ToolResult {
         is JsonArray -> parts.filterNot { it.isBlock("image") }.joinToString("\n") { it.blockText() ?: it.toString() }
         is JsonObject, is JsonPrimitive -> content.asWritten()
     }
-    return ToolResult(text, parts.count { it.isBlock("image") }, block["is_error"].isTrue())
+    // A hidden block is never dropped from a result: it is shown apart from the output (US-189.3).
+    val split = splitHidden(text)
+    val note = split.blocks.joinToString("\n\n").takeIf { split.blocks.isNotEmpty() }
+    return ToolResult(split.kept, parts.count { it.isBlock("image") }, block["is_error"].isTrue(), note = note)
 }

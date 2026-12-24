@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="render_copy_code">Salin kode</string>
+    <string name="render_copied">Tersalin</string>
     <string name="render_copy_table">Salin tabel</string>
     <string name="render_copy_markdown">Salin sebagai Markdown</string>
-    <string name="render_copy_tsv">Salin sebagai TSV</string>
+    <string name="render_copy_plain">Salin sebagai teks biasa</string>
+    <string name="render_copy_csv">Salin sebagai CSV</string>
+    <string name="render_copy_failed">Gagal menyalin</string>
+    <string name="render_copy_reply">Salin balasan</string>
+    <string name="render_copy_document">Salin teks</string>
+    <string name="render_show_source">Tampilkan sumber</string>
+    <string name="render_show_preview">Tampilkan pratinjau</string>
+    <string name="render_document_email">Email</string>
+    <string name="render_document_letter">Surat</string>
+    <string name="render_document_markdown">Markdown</string>
+    <string name="render_document_text">Teks</string>
     <plurals name="render_columns">
         <item quantity="other">%1$d kolom</item>
     </plurals>
@@ -13,9 +24,6 @@
     <string name="render_table_size">%1$s, %2$s</string>
     <string name="render_table_name">Tabel, %1$s</string>
     <plurals name="render_all_rows">
-        <item quantity="other">Tampilkan semua %1$d baris</item>
-    </plurals>
-    <plurals name="render_all_lines">
         <item quantity="other">Tampilkan semua %1$d baris</item>
     </plurals>
     <string name="render_task_done">Selesai</string>
@@ -36,4 +44,15 @@
         <item quantity="other">Tampilkan %1$d baris lagi</item>
     </plurals>
     <string name="render_outside_project">di luar proyek</string>
+    <string name="render_link_options">Opsi tautan</string>
+    <string name="render_link_open">Buka</string>
+    <string name="render_copy_link">Salin tautan</string>
+    <string name="render_copy_path">Salin path</string>
+    <string name="render_copy_relative_path">Salin path relatif</string>
+    <string name="render_link_show_in_folder">Tampilkan di folder</string>
+    <string name="render_alert_note">Catatan</string>
+    <string name="render_alert_tip">Tips</string>
+    <string name="render_alert_important">Penting</string>
+    <string name="render_alert_warning">Peringatan</string>
+    <string name="render_alert_caution">Awas</string>
 </resources>

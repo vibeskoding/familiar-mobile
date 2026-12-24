@@ -2,6 +2,8 @@ package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.compose.runtime.Immutable
 import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.core.transcript.AgentRun
+import com.vibeskoding.familiar.core.transcript.AgentState
 import com.vibeskoding.familiar.core.transcript.ConversationProgress
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.host.agent.HostError
@@ -43,14 +45,22 @@ sealed interface ChatState {
 }
 
 /** Nothing works unless the session is proven to, so a turn that waits or was lost never looks busy (US-023.3). */
-internal fun workingOf(progress: ConversationProgress, turn: TurnState): Working? {
+internal fun workingOf(
+    progress: ConversationProgress,
+    turn: TurnState,
+    agents: Map<String, AgentRun> = emptyMap(),
+): Working? {
     if (turn != TurnState.Working) return null
     val kinds = progress.openCalls.values
     return Working(
         startedAtMillis = progress.turn?.startedAtMillis,
         tokens = progress.turn?.tokens ?: 0L,
         doing = kinds.lastOrNull(),
-        agents = kinds.count { it == ToolKind.Agent },
+        // An agent that works beside the conversation has no open call, and a call just made has no agent yet.
+        agents = maxOf(
+            kinds.count { it == ToolKind.Agent },
+            agents.values.count { it.state == AgentState.Running },
+        ),
     )
 }
 

@@ -36,24 +36,43 @@ public data class MarkdownItem(val marker: String, val isDone: Boolean?, val blo
  * A block of Markdown as plain data, so it can be parsed away from the screen and drawn by any screen. No block ever
  * names something to fetch: a picture is a link with its text, and raw HTML is text (SR-23).
  */
+public enum class AlertKind { Note, Tip, Important, Warning, Caution }
+
 public sealed interface MarkdownBlock {
     public data class Paragraph(val line: RichLine) : MarkdownBlock
 
     public data class Heading(val level: Int, val line: RichLine) : MarkdownBlock
 
-    /** Code exactly as written; [language] is the first word after the fence. */
-    public data class Code(val language: String?, val text: String) : MarkdownBlock
+    /**
+     * Code exactly as written; [language] is the first word after the fence. [source] is its Markdown with the fences,
+     * which begins at [sourceStart] of the parsed text; empty and negative when that is not known.
+     */
+    public data class Code(
+        val language: String?,
+        val text: String,
+        val source: String = "",
+        val sourceStart: Int = -1,
+    ) : MarkdownBlock
 
-    public data class Quote(val blocks: List<MarkdownBlock>) : MarkdownBlock
+    /** The piece [text] of the code [whole], for a list that draws only what is on the screen ([codeParts]). */
+    public data class CodePart(val whole: Code, val text: String, val isFirst: Boolean, val isLast: Boolean) :
+        MarkdownBlock
+
+    /** A quote; one that starts with `[!NOTE]` or such is a note of that [alert] (US-204.2). */
+    public data class Quote(val blocks: List<MarkdownBlock>, val alert: AlertKind? = null) : MarkdownBlock
 
     public data class Items(val items: List<MarkdownItem>) : MarkdownBlock
 
-    /** A table with as many [alignments] as [header] cells; a row may have fewer. [source] is its Markdown. */
+    /**
+     * A table with as many [alignments] as [header] cells; a row may have fewer. [source] is its Markdown, which begins
+     * at [sourceStart] of the parsed text; negative when that is not known.
+     */
     public data class Table(
         val header: List<RichLine>,
         val alignments: List<ColumnAlignment>,
         val rows: List<List<RichLine>>,
         val source: String,
+        val sourceStart: Int = -1,
     ) : MarkdownBlock
 
     public data object Rule : MarkdownBlock

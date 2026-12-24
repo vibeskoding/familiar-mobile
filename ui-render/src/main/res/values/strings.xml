@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="render_copy_code">Copy code</string>
+    <string name="render_copied">Copied</string>
     <string name="render_copy_table">Copy table</string>
     <string name="render_copy_markdown">Copy as Markdown</string>
-    <string name="render_copy_tsv">Copy as TSV</string>
+    <string name="render_copy_plain">Copy as plain text</string>
+    <string name="render_copy_csv">Copy as CSV</string>
+    <string name="render_copy_failed">Copying failed</string>
+    <string name="render_copy_reply">Copy reply</string>
+    <string name="render_copy_document">Copy text</string>
+    <string name="render_show_source">Show source</string>
+    <string name="render_show_preview">Show preview</string>
+    <string name="render_document_email">Email</string>
+    <string name="render_document_letter">Letter</string>
+    <string name="render_document_markdown">Markdown</string>
+    <string name="render_document_text">Text</string>
     <plurals name="render_columns">
         <item quantity="one">%1$d column</item>
         <item quantity="other">%1$d columns</item>
@@ -17,10 +28,6 @@
     <plurals name="render_all_rows">
         <item quantity="one">Show all %1$d row</item>
         <item quantity="other">Show all %1$d rows</item>
-    </plurals>
-    <plurals name="render_all_lines">
-        <item quantity="one">Show all %1$d line</item>
-        <item quantity="other">Show all %1$d lines</item>
     </plurals>
     <string name="render_task_done">Done</string>
     <string name="render_task_open">Not done</string>
@@ -43,4 +50,15 @@
         <item quantity="other">Show %1$d more lines</item>
     </plurals>
     <string name="render_outside_project">outside project</string>
+    <string name="render_link_options">Link options</string>
+    <string name="render_link_open">Open</string>
+    <string name="render_copy_link">Copy link</string>
+    <string name="render_copy_path">Copy path</string>
+    <string name="render_copy_relative_path">Copy relative path</string>
+    <string name="render_link_show_in_folder">Show in folder</string>
+    <string name="render_alert_note">Note</string>
+    <string name="render_alert_tip">Tip</string>
+    <string name="render_alert_important">Important</string>
+    <string name="render_alert_warning">Warning</string>
+    <string name="render_alert_caution">Caution</string>
 </resources>

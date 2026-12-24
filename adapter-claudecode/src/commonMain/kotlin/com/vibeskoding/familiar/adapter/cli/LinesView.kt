@@ -8,15 +8,22 @@ import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.host.transcript.ConversationLines
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
 /**
  * The view of [lines]. What each line is drawn as is the rule of [transcriptView]; this adds the text and the tool
- * calls behind it. A line that is not JSON draws nothing. Time and space O(total characters).
+ * calls behind it. [prepare] changes a line after it was parsed. A line that is not JSON draws nothing. Time and space
+ * O(total characters).
  */
-internal fun conversationView(lines: List<TranscriptLine>): ConversationLines {
-    val records = lines.map { (it as? TranscriptLine.Whole)?.let { whole -> jsonTree(whole.text) } ?: JsonNull }
+internal fun conversationView(
+    lines: List<TranscriptLine>,
+    prepare: (JsonElement) -> JsonElement = { it },
+): ConversationLines {
+    val records = lines.map {
+        (it as? TranscriptLine.Whole)?.let { whole -> jsonTree(whole.text) }?.let(prepare) ?: JsonNull
+    }
     val items = transcriptView(records).groupBy { it.record }
     val entries = mutableListOf<ConversationEntry>()
     val results = mutableMapOf<String, ToolResult>()
@@ -64,7 +71,9 @@ private fun entriesOf(
 private fun bodyOf(item: TranscriptItem, record: JsonObject): String? = when (item) {
     is TranscriptItem.Thinking -> thinkingOf(record)
 
-    is TranscriptItem.Notice -> record.messageContent().let { it.string() ?: (it as? JsonArray)?.texts() }
+    is TranscriptItem.Notice -> record.messageContent()
+        .let { it.string() ?: (it as? JsonArray)?.texts() }
+        ?.let { noticeText(item.variant, it) }
 
     is TranscriptItem.Shell -> shellBody(item.stream, record)
 

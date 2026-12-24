@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -19,13 +20,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.render.AlertKind
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownItem
+import com.vibeskoding.familiar.core.render.documentCard
 import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -38,7 +42,7 @@ internal fun hairline(): Dp = ShapeTokens.line.toComposeDp()
 /** [blocks], one below the other. */
 @Composable
 internal fun MarkdownBlocks(blocks: List<MarkdownBlock>, onLink: (String) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier, Arrangement.spacedBy(SpacingTokens.gapBlock.toComposeDp())) {
+    Column(modifier, Arrangement.spacedBy(chatGap())) {
         blocks.forEach { MarkdownBlockView(it, onLink) }
     }
 }
@@ -52,7 +56,9 @@ fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, modifier: 
         is MarkdownBlock.Heading ->
             RichLineText(block.line, onLink, modifier.semantics { heading() }, headingStyle(block.level))
 
-        is MarkdownBlock.Code -> CodeBlockView(CodeInput(block.text, block.language), modifier)
+        is MarkdownBlock.Code -> CodeOrCard(block, onLink, modifier)
+
+        is MarkdownBlock.CodePart -> CodePartView(block, modifier)
 
         is MarkdownBlock.Quote -> QuoteView(block, onLink, modifier)
 
@@ -74,6 +80,12 @@ fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, modifier: 
 }
 
 @Composable
+private fun CodeOrCard(code: MarkdownBlock.Code, onLink: (String) -> Unit, modifier: Modifier) {
+    val kind = if (LocalDocumentCards.current) remember(code) { documentCard(code) } else null
+    if (kind == null) CodeBlockView(code, modifier) else DocumentCard(code, kind, onLink, modifier)
+}
+
+@Composable
 private fun headingStyle(level: Int): TextStyle {
     val role = when (level) {
         1 -> TextRole.HeadingLarge
@@ -91,7 +103,32 @@ private fun QuoteView(quote: MarkdownBlock.Quote, onLink: (String) -> Unit, modi
         val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - edge.toPx()
         drawRect(colour, Offset(left, 0f), Size(edge.toPx(), size.height))
     }
-    MarkdownBlocks(quote.blocks, onLink, modifier.then(line).padding(start = SpacingTokens.s3.toComposeDp()))
+    val inside = modifier.then(line).padding(start = SpacingTokens.s3.toComposeDp())
+    val alert = quote.alert
+    if (alert == null) {
+        MarkdownBlocks(quote.blocks, onLink, inside)
+    } else {
+        // The icon and the word say what kind of note it is, so colour is never the only sign.
+        Column(inside, Arrangement.spacedBy(SpacingTokens.s1.toComposeDp())) {
+            AlertHead(alert)
+            MarkdownBlocks(quote.blocks, onLink)
+        }
+    }
+}
+
+@Composable
+private fun AlertHead(alert: AlertKind) {
+    val (icon, name) = when (alert) {
+        AlertKind.Note -> FamiliarIcon.Info to R.string.render_alert_note
+        AlertKind.Tip -> FamiliarIcon.Lightbulb to R.string.render_alert_tip
+        AlertKind.Important -> FamiliarIcon.Keep to R.string.render_alert_important
+        AlertKind.Warning -> FamiliarIcon.Warning to R.string.render_alert_warning
+        AlertKind.Caution -> FamiliarIcon.Error to R.string.render_alert_caution
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s1.toComposeDp())) {
+        FamiliarIconImage(icon = icon, label = null, size = IconTokens.row)
+        BasicText(stringResource(name), style = bodyStyle().copy(fontWeight = FontWeight.SemiBold))
+    }
 }
 
 @Composable

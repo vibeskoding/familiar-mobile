@@ -9,22 +9,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import com.vibeskoding.familiar.app.chat.R
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.render.visibleText
-import com.vibeskoding.familiar.ui.system.component.FamiliarText
+import com.vibeskoding.familiar.core.render.quoteRuns
+import com.vibeskoding.familiar.ui.system.render.LocalDocumentCards
 import com.vibeskoding.familiar.ui.system.render.MarkdownBlockView
 import com.vibeskoding.familiar.ui.system.render.PlainText
+import com.vibeskoding.familiar.ui.system.render.ReplyCopies
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
@@ -47,14 +54,40 @@ internal fun MessageView(row: ChatRow.Message) {
                     RoundedCornerShape(ShapeTokens.box.toComposeDp()),
                 )
                 .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.rowPad.toComposeDp()),
-        ) { PlainText(row.text) }
+        ) { Typed(row.text) }
+    }
+}
+
+/** A message as typed, except that its lines that start with `>` stand as quotes (US-204.3). */
+@Composable
+private fun Typed(text: String) {
+    val runs = remember(text) { quoteRuns(text) }
+    val edge = FamiliarTheme.palette.surface.border.toColor()
+    Column {
+        runs.forEach { run ->
+            if (run.isQuoted) {
+                val width = SpacingTokens.s1.toComposeDp() / 2
+                val bar = Modifier.drawBehind {
+                    val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width.toPx()
+                    drawRect(edge, Offset(left, 0f), Size(width.toPx(), size.height))
+                }
+                PlainText(run.text, bar.padding(start = SpacingTokens.s2.toComposeDp()))
+            } else {
+                PlainText(run.text)
+            }
+        }
     }
 }
 
 /** What the agent wrote stands without a box. */
 @Composable
 internal fun ReplyView(row: ChatRow.Reply, onLink: (String) -> Unit) {
-    SelectionContainer { MarkdownBlockView(row.block, onLink, Modifier.fillMaxWidth()) }
+    Column(Modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalDocumentCards provides true) {
+            SelectionContainer { MarkdownBlockView(row.block, onLink, Modifier.fillMaxWidth()) }
+        }
+        row.source?.let { ReplyCopies(it) }
+    }
 }
 
 @Composable
@@ -72,10 +105,8 @@ internal fun picturesText(count: Int): String = pluralStringResource(R.plurals.c
 internal fun sizeText(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes)
 
 @Composable
-internal fun FailureView(row: ChatRow.Failure) {
-    val text = row.text.ifEmpty { stringResource(R.string.chat_failure_empty) }
-    SelectionContainer { FamiliarText(visibleText(text).text, colour = FamiliarTheme.palette.accent.danger) }
-}
+internal fun FailureView(row: ChatRow.Failure) =
+    NoticeLine(row.text.ifBlank { stringResource(R.string.chat_failure_empty) }, NoticeTone.Error)
 
 @Composable
 internal fun PointView(row: ChatRow.Point) {
@@ -84,7 +115,7 @@ internal fun PointView(row: ChatRow.Point) {
         PointKind.Unsupported -> R.string.chat_point_unsupported
         PointKind.RewoundEnd -> R.string.chat_point_rewound_end
     }
-    Notice(stringResource(text))
+    NoticeLine(stringResource(text), NoticeTone.Info)
 }
 
 @Composable

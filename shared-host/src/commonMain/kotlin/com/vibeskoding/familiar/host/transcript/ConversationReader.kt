@@ -62,4 +62,7 @@ public interface ConversationReader {
 
     /** The page just before [cursor]. */
     public suspend fun earlier(session: SessionRef, cursor: PageCursor): Outcome<ConversationPage, HostError>
+
+    /** The first lines of the conversation, as many as one read holds, up to [cursor]. */
+    public suspend fun beginning(session: SessionRef, cursor: PageCursor): Outcome<ConversationLines, HostError>
 }

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private val PATCH = listOf(DiffHunk(1, 1, listOf(" a", "-b", "+c", "+d")))
 
@@ -47,6 +48,30 @@ class ToolRowsTest {
         assertEquals(StepOutcome.Failed, outcomeOf("Bash", refused))
         val inBackground = facts.copy(results = mapOf("t" to ToolResult("started")))
         assertEquals(StepOutcome.Done, outcomeOf("Bash", inBackground))
+    }
+
+    @Test
+    fun withSeveralOpenCallsNoneIsSaidToBeTheOneThatAsks() {
+        val facts = CallFacts(open = setOf("t", "u"), turn = TurnState.WaitingForPerson)
+
+        assertEquals(StepOutcome.MayWaitForPermission, outcomeOf("Bash", facts))
+        val answered = facts.copy(results = mapOf("u" to ToolResult("", failed = false)))
+        assertEquals(StepOutcome.WaitingForPermission, outcomeOf("Bash", answered))
+        assertEquals(StepOutcome.WaitingForPermission, outcomeOf("Bash", facts.copy(askers = setOf("t"))))
+    }
+
+    @Test
+    fun whatAResultHeldForTheModelIsOneLineThatOpens() {
+        val step = ToolStep("t", "Bash", emptyList())
+        val result = ToolResult("out", note = "<system-reminder>be kind</system-reminder>")
+
+        val closed = rowsOf(step, result, setOf("7/tool0"))
+        val note = closed.filterIsInstance<ChatRow.Step>().single { it.kind == StepKind.SystemNote }
+        assertEquals(Expansion.Closed, note.expansion)
+
+        val opened = rowsOf(step, result, setOf("7/tool0", note.key))
+        assertEquals(result.note, assertIs<ChatRow.Detail>(opened.last()).text)
+        assertTrue(rowsOf(step, ToolResult("out"), setOf("7/tool0")).none { it.key == note.key })
     }
 
     private fun rowsOf(step: ToolStep, result: ToolResult?, open: Set<String> = emptySet()): List<ChatRow> =

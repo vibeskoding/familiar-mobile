@@ -12,6 +12,7 @@ import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.FakeSessionDirectory
+import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.transcript.LiveConversation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -60,6 +61,10 @@ class LiveConversationsTest {
 
     private fun textOf(item: TranscriptItem) =
         (item as? TranscriptItem.Prompt)?.text ?: assertIs<TranscriptItem.Reply>(item).text
+
+    /** What [conversations] and the list [directory] prove; nothing here asks for agents. */
+    private fun activityOf(conversations: LiveConversations, directory: SessionDirectory) =
+        ConversationActivity(conversations, agents = { error("not read") }, sessions = { directory })
 
     @Test
     fun newLinesArriveByThemselves() = runTest {
@@ -199,7 +204,7 @@ class LiveConversationsTest {
         computer.connect()
         computer.write(prompt("a"))
         val conversations = conversations()
-        val activity = ConversationActivity(conversations) { FakeSessionDirectory() }
+        val activity = activityOf(conversations, FakeSessionDirectory())
         val seen = collected(conversations.of(computer.session))
         val items = collected(activity.newItems(computer.session))
         computer.append(*Array(5) { prompt("x".repeat(MIB - 100)) }, prompt("last"))
@@ -221,7 +226,7 @@ class LiveConversationsTest {
         first.cancelAndJoin()
         advanceTimeBy(1.minutes)
         computer.append(prompt("old too"))
-        val items = collected(ConversationActivity(conversations) { FakeSessionDirectory() }.newItems(computer.session))
+        val items = collected(activityOf(conversations, FakeSessionDirectory()).newItems(computer.session))
         assertEquals(emptyList(), items)
         computer.append(prompt("new"), reply("yes"))
         computer.cut()
@@ -238,7 +243,7 @@ class LiveConversationsTest {
         val row = SessionRow(sessionId = "s1", status = "idle", pid = 5L)
         val directory = FakeSessionDirectory(listOf(SessionEntry(computer.session, "pc", row)))
         val conversations = conversations()
-        val turns = collected(ConversationActivity(conversations) { directory }.turn(computer.session))
+        val turns = collected(activityOf(conversations, directory).turn(computer.session))
         assertEquals(TurnState.Idle, turns.last())
         assertEquals(0, computer.following, "asking for the turn follows nothing")
         val reader = backgroundScope.launch { conversations.of(computer.session).collect { } }
@@ -260,7 +265,7 @@ class LiveConversationsTest {
         computer.connect()
         computer.write(prompt("old"), reply("done"))
         computer.reading.value = false
-        val activity = ConversationActivity(conversations()) { idleSession() }
+        val activity = activityOf(conversations(), idleSession())
         val items = collected(activity.newItems(computer.session))
         val turns = collected(activity.turn(computer.session))
         assertEquals(listOf(TurnState.Unknown), turns)
@@ -279,7 +284,7 @@ class LiveConversationsTest {
     @Test
     fun theFirstMessageOfANewSessionIsNew() = runTest {
         computer.connect()
-        val activity = ConversationActivity(conversations()) { idleSession() }
+        val activity = activityOf(conversations(), idleSession())
         val items = collected(activity.newItems(computer.session))
         val turns = collected(activity.turn(computer.session))
         assertEquals(TurnState.Idle, turns.last())
@@ -292,9 +297,26 @@ class LiveConversationsTest {
     fun theContextIsTheOneOfTheNewestReply() = runTest {
         computer.connect()
         computer.write(prompt("go"))
-        val uses = collected(ConversationActivity(conversations()) { FakeSessionDirectory() }.context(computer.session))
+        val uses = collected(activityOf(conversations(), FakeSessionDirectory()).context(computer.session))
         computer.append("""{"type":"assistant","message":{"content":[],"usage":{"input_tokens":7}}}""")
         runCurrent()
         assertEquals(listOf(null, ContextUse(7L, 200_000L)), uses)
+    }
+
+    @Test
+    fun theTextsOfAnOpenConversationAreThereForAReport() = runTest {
+        computer.connect()
+        val call = """{"type":"tool_use","id":"t","name":"Bash","input":{"command":"ls -la"}}"""
+        val block = """{"type":"tool_result","tool_use_id":"t","content":"total 8"}"""
+        computer.write(
+            prompt("asked"),
+            reply("answered"),
+            """{"type":"assistant","message":{"content":[$call]}}""",
+            """{"type":"user","message":{"content":[$block]}}""",
+        )
+        val conversations = conversations()
+        assertEquals(emptyList(), conversations.texts().toList())
+        collected(conversations.of(computer.session))
+        assertEquals(listOf("asked", "answered", "ls -la", "total 8"), conversations.texts().toList())
     }
 }

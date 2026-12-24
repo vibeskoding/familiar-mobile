@@ -30,12 +30,14 @@ import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.render.ColumnAlignment
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.core.render.commaSeparated
+import com.vibeskoding.familiar.core.render.htmlOf
 import com.vibeskoding.familiar.core.render.tabSeparated
+import com.vibeskoding.familiar.core.render.tableMarkdown
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
-import com.vibeskoding.familiar.ui.system.component.MenuButton
 import com.vibeskoding.familiar.ui.system.component.MenuEntry
-import com.vibeskoding.familiar.ui.system.component.rememberCopy
+import com.vibeskoding.familiar.ui.system.component.MoreActions
 import com.vibeskoding.familiar.ui.system.icons.UiAction
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
@@ -54,7 +56,7 @@ private const val TABULAR_NUMERALS = "tnum"
 /** A table under a line that says its size and copies it. Only the table itself scrolls sideways. */
 @Composable
 internal fun TableView(table: MarkdownBlock.Table, onLink: (String) -> Unit, modifier: Modifier = Modifier) {
-    val copy = rememberCopy()
+    val copier = rememberCopier()
     var isWhole by rememberSaveable { mutableStateOf(false) }
     val rows = if (isWhole) table.rows else table.rows.take(FIRST_ROWS)
     val size = stringResource(
@@ -67,12 +69,26 @@ internal fun TableView(table: MarkdownBlock.Table, onLink: (String) -> Unit, mod
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val muted = FamiliarTheme.palette.surface.foregroundMuted
             FamiliarText(size, Modifier.weight(1f), TextRole.Meta, muted, maxLines = 1)
-            MenuButton(
-                UiAction.Copy,
-                stringResource(R.string.render_copy_table),
+            CopyButton(copier, stringResource(R.string.render_copy_table)) {
+                Copied(tabSeparated(table), htmlOf(listOf(table)))
+            }
+            MoreActions(
                 listOf(
-                    MenuEntry(UiAction.Copy, stringResource(R.string.render_copy_markdown), { copy(table.source) }),
-                    MenuEntry(UiAction.Copy, stringResource(R.string.render_copy_tsv), { copy(tabSeparated(table)) }),
+                    MenuEntry(
+                        UiAction.Copy,
+                        stringResource(R.string.render_copy_markdown),
+                        { copier.copy(Copied(tableMarkdown(table))) },
+                    ),
+                    MenuEntry(
+                        UiAction.Copy,
+                        stringResource(R.string.render_copy_plain),
+                        { copier.copy(Copied(tabSeparated(table))) },
+                    ),
+                    MenuEntry(
+                        UiAction.Copy,
+                        stringResource(R.string.render_copy_csv),
+                        { copier.copy(Copied(commaSeparated(table))) },
+                    ),
                 ),
             )
         }

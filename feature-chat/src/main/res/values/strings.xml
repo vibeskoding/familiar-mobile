@@ -26,8 +26,8 @@
     <string name="chat_from_you">Your message</string>
     <string name="chat_step_tool">Tool</string>
     <string name="chat_step_thinking">Thought</string>
-    <string name="chat_step_task">Task update</string>
-    <string name="chat_step_command">Command</string>
+    <string name="chat_step_task">Background task</string>
+    <string name="chat_step_command">Ran</string>
     <string name="chat_step_command_output">Command output</string>
     <string name="chat_step_shell_input">Shell</string>
     <string name="chat_step_shell_output">Shell output</string>
@@ -99,6 +99,7 @@
     <string name="chat_failure_empty">The turn failed</string>
     <string name="chat_outcome_running">Running</string>
     <string name="chat_outcome_waiting_permission">Waiting for permission</string>
+    <string name="chat_outcome_may_wait_permission">May be waiting for permission</string>
     <string name="chat_outcome_waiting_answer">Waiting for your answer</string>
     <string name="chat_does_read">Reading a file…</string>
     <string name="chat_does_search">Searching…</string>
@@ -167,4 +168,32 @@
         <item quantity="one">%1$d tool call</item>
         <item quantity="other">%1$d tool calls</item>
     </plurals>
+    <string name="chat_agent_prompt">Prompt</string>
+    <string name="chat_agent_report_pending">Still working</string>
+    <string name="chat_agent_report_none">Ended without a report</string>
+    <string name="chat_agents_title">Agents</string>
+    <string name="chat_agents_open">Show agents</string>
+    <string name="chat_agents_none">No agents yet</string>
+    <string name="chat_agents_loading">Reading the agents…</string>
+    <string name="chat_agents_main_idle">Not working</string>
+    <plurals name="chat_agents_earlier">
+        <item quantity="one">%1$d earlier agent</item>
+        <item quantity="other">%1$d earlier agents</item>
+    </plurals>
+    <string name="chat_agent_open">Show agent</string>
+    <string name="chat_agent_untitled">Agent without a name</string>
+    <string name="chat_agent_finished">Finished</string>
+    <string name="chat_agent_stopped">Stopped</string>
+    <string name="chat_agent_calls">Tool calls (%1$d of %2$d)</string>
+    <string name="chat_agent_calls_all">Show all</string>
+    <string name="chat_agent_report">Report</string>
+    <string name="chat_error_mark">Error</string>
+    <string name="chat_previous_turn">Previous turn</string>
+    <string name="chat_pinned_region">Your message for this turn</string>
+    <string name="chat_pinned_go">Go to your message</string>
+    <string name="chat_pinned_expand">Expand message</string>
+    <string name="chat_pinned_collapse">Collapse message</string>
+    <string name="chat_path_gone">File not found on %1$s.</string>
+    <string name="chat_path_unreachable">Cannot reach %1$s.</string>
+    <string name="chat_step_system_note">System note</string>
 </resources>

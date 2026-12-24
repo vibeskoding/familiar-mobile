@@ -57,6 +57,8 @@ public data class ToolField(val name: String, val value: String)
 /**
  * What a tool gave back. [omittedBytes] is the size of a result too large to be read, else `null`. [patch] is what it
  * changed in its file, empty when it changed none or does not say. [agent] is what an agent used that is done.
+ * [isLaunch] when the call only started an agent that works on beside the conversation. [note] holds the blocks that
+ * were written for the model and are not a part of [text].
  */
 public data class ToolResult(
     val text: String,
@@ -65,4 +67,6 @@ public data class ToolResult(
     val omittedBytes: Long? = null,
     val patch: List<DiffHunk> = emptyList(),
     val agent: AgentTally? = null,
+    val isLaunch: Boolean = false,
+    val note: String? = null,
 )

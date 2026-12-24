@@ -40,7 +40,16 @@ internal class DetailRows(private val open: Set<String>) {
     fun ofResult(key: String, result: ToolResult): List<ChatRow> {
         val hasMore = result.pictures > 0 || result.omittedBytes != null
         val note = ChatRow.ResultNote("$key/note", result.pictures, result.omittedBytes).takeIf { hasMore }
-        return ofOutput(key, DetailHeading.Result, result.text) + listOfNotNull(note)
+        val hidden = result.note?.let { ofHidden("$key/system", it) }.orEmpty()
+        return ofOutput(key, DetailHeading.Result, result.text) + listOfNotNull(note) + hidden
+    }
+
+    /** What a result held for the model: one closed line that opens to all of it, as plain text (US-189.3). */
+    private fun ofHidden(key: String, text: String): List<ChatRow> {
+        val expansion = expansionOf(key, isEmpty = false, open)
+        val row = ChatRow.Step(key, StepKind.SystemNote, "", "", outcome = null, expansion)
+        val body = if (expansion == Expansion.Open) ofText("$key/body", DetailHeading.None, "", text) else emptyList()
+        return listOf(row) + body
     }
 
     private fun rest(key: String, text: String, end: Int): List<ChatRow> =

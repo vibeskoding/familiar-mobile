@@ -84,4 +84,9 @@ class LinkTargetTest {
         /** 253 characters, the most a host may have. */
         val LONGEST = List(3) { "a".repeat(63) }.joinToString(".") + "." + "b".repeat(61)
     }
+
+    @Test
+    fun whatIsOnlyCopiedIsOneLine() {
+        assertEquals("intent://a\\u000Arm\\u0009x", linkTarget("intent://a\nrm\tx").shown)
+    }
 }

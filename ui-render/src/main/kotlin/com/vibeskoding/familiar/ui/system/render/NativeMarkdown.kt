@@ -1,5 +1,6 @@
 package com.vibeskoding.familiar.ui.system.render
 
+import com.vibeskoding.familiar.core.render.AlertKind
 import com.vibeskoding.familiar.core.render.ColumnAlignment
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.MarkdownItem
@@ -18,6 +19,7 @@ import org.commonmark.node.Block
 import org.commonmark.node.BlockQuote
 import org.commonmark.node.BulletList
 import org.commonmark.node.FencedCodeBlock
+import org.commonmark.node.HardLineBreak
 import org.commonmark.node.Heading
 import org.commonmark.node.HtmlBlock
 import org.commonmark.node.IndentedCodeBlock
@@ -26,6 +28,7 @@ import org.commonmark.node.ListItem
 import org.commonmark.node.Node
 import org.commonmark.node.OrderedList
 import org.commonmark.node.Paragraph
+import org.commonmark.node.SoftLineBreak
 import org.commonmark.node.ThematicBreak
 import org.commonmark.parser.IncludeSourceSpans
 import org.commonmark.parser.Parser
@@ -34,9 +37,11 @@ import org.commonmark.parser.Parser
  * Deepest list or quote that is drawn. A technical safeguard: each level narrows the text and costs stack, and past
  * this no phone has room for a word. Deeper text stays, as text of the last level.
  */
-private const val DEEPEST_LEVEL = 24
+private const val DEEPEST_LEVEL = 32
 
 private const val BULLET = "\u2022"
+
+private val ALERT_MARKS = AlertKind.entries.associateBy { "[!${it.name.uppercase()}]" }
 
 /**
  * The Markdown of GitHub (tables, task lists, struck text) through commonmark-java. The library looks at raw HTML
@@ -61,10 +66,10 @@ private class BlockReader(private val source: String) {
     private fun blockOf(node: Node): MarkdownBlock? = when (node) {
         is Paragraph -> MarkdownBlock.Paragraph(richLine(node))
         is Heading -> MarkdownBlock.Heading(node.level, richLine(node))
-        is FencedCodeBlock -> MarkdownBlock.Code(languageOf(node.info), node.literal.removeSuffix("\n"))
+        is FencedCodeBlock -> fencedOf(node)
         is IndentedCodeBlock -> MarkdownBlock.Code(language = null, node.literal.removeSuffix("\n"))
         is HtmlBlock -> MarkdownBlock.Source(node.literal)
-        is BlockQuote -> MarkdownBlock.Quote(blocksIn(node))
+        is BlockQuote -> quoteOf(node)
         is BulletList -> MarkdownBlock.Items(itemsOf(node) { BULLET })
         is OrderedList -> orderedItems(node)
         is ThematicBreak -> MarkdownBlock.Rule
@@ -72,6 +77,33 @@ private class BlockReader(private val source: String) {
         is LinkReferenceDefinition -> null
         else -> (node as? Block)?.let { MarkdownBlock.Source(sourceOf(it)) }
     }
+
+    /**
+     * A quote whose first line is nothing but a mark such as `[!NOTE]` and that says something after it is a note; the
+     * mark is judged as written, so an escaped one stays text (US-204.2).
+     */
+    private fun quoteOf(quote: BlockQuote): MarkdownBlock {
+        val alert = (quote.firstChild as? Paragraph)?.let(::cutMark)
+        return MarkdownBlock.Quote(blocksIn(quote), alert)
+    }
+
+    /** Takes the mark out of [opening] and says which note it names; `null`, and nothing taken, without one. */
+    private fun cutMark(opening: Paragraph): AlertKind? {
+        val alert = ALERT_MARKS[sourceOf(opening).substringBefore('\n').trim().uppercase()]
+        val end = childrenOf(opening).firstOrNull { it is SoftLineBreak || it is HardLineBreak }
+        return alert?.takeIf { end != null || opening.next != null }?.also {
+            val mark = childrenOf(opening).takeWhile { node -> node !== end }.toList() + listOfNotNull(end)
+            mark.forEach(Node::unlink)
+            if (opening.firstChild == null) opening.unlink()
+        }
+    }
+
+    private fun fencedOf(fence: FencedCodeBlock) = MarkdownBlock.Code(
+        language = languageOf(fence.info),
+        text = fence.literal.removeSuffix("\n"),
+        source = sourceOf(fence),
+        sourceStart = fence.sourceSpans.firstOrNull()?.inputIndex ?: -1,
+    )
 
     private fun orderedItems(list: OrderedList): MarkdownBlock {
         val first = list.markerStartNumber ?: 1
@@ -95,6 +127,7 @@ private class BlockReader(private val source: String) {
             // The rows are read before the header is known to be wider or narrower: a cell without a column is cut.
             rows = rows.map { row -> cellsOf(row).take(header.size).map(::richLine) }.toList(),
             source = sourceOf(table),
+            sourceStart = table.sourceSpans.firstOrNull()?.inputIndex ?: -1,
         )
     }
 
@@ -112,7 +145,7 @@ internal fun childrenOf(node: Node): Sequence<Node> = generateSequence(node.firs
 
 private fun richLine(node: Node): RichLine = InlineReader().read(node).withPaths()
 
-private fun languageOf(info: String?): String? = info?.trim()?.substringBefore(' ')?.ifEmpty { null }
+private fun languageOf(info: String?): String? = info?.trim()?.takeWhile { !it.isWhitespace() }?.ifEmpty { null }
 
 private fun alignmentOf(alignment: TableCell.Alignment?): ColumnAlignment = when (alignment) {
     TableCell.Alignment.CENTER -> ColumnAlignment.Centre

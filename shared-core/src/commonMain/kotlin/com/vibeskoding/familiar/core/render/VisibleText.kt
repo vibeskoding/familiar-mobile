@@ -109,7 +109,7 @@ private fun Emoji.after(codePoint: Int): Emoji = when {
     else -> Emoji.None
 }
 
-private fun escapeOf(codePoint: Int): String {
+internal fun escapeOf(codePoint: Int): String {
     val hex = codePoint.toString(HEX_RADIX).uppercase().padStart(SHORT_ESCAPE_DIGITS, '0')
     return if (codePoint > LAST_SHORT_ESCAPE) "\\u{$hex}" else "\\u$hex"
 }

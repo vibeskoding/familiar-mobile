@@ -8,6 +8,9 @@ public object Settings {
      */
     public val autoCompact: SwitchSetting = SwitchSetting("composer.auto_compact", default = true)
 
+    /** Show a reply line by line while it is written; off shows it when it is complete (US-222: on). */
+    public val showLiveReply: SwitchSetting = SwitchSetting("chat.show_live_reply", default = true)
+
     /** Unlock the app with the fingerprint, face or screen lock (DEC-24: on). */
     public val appLock: SwitchSetting = SwitchSetting("security.app_lock", default = true)
 
