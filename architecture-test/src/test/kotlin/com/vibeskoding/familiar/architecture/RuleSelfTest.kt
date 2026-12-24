@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.architecture.rules.IdentifierRules
 import com.vibeskoding.familiar.architecture.rules.Layer
 import com.vibeskoding.familiar.architecture.rules.LayerRules
 import com.vibeskoding.familiar.architecture.rules.PatternRules
+import com.vibeskoding.familiar.architecture.rules.SettingsRules
 import com.vibeskoding.familiar.architecture.support.KotlinLexer
 import com.vibeskoding.familiar.architecture.support.ProjectSources
 import com.vibeskoding.familiar.architecture.support.StarShapeDetector
@@ -281,5 +282,28 @@ class RuleSelfTest {
     fun theRealScopeCoversEveryModule() {
         val modulesWithFiles = ProjectSources.production().files.map { ProjectSources.moduleOf(it.path) }.toSet()
         assertEquals(ProjectSources.modules.toSet(), modulesWithFiles)
+    }
+
+    private fun settingsScope(shown: String, reader: String): KoScope {
+        val base = ProjectSources.root.resolve("architecture-test/build/self-test").also(Files::createDirectories)
+        val root = Files.createTempDirectory(base, "settings")
+        val head = listOf("package a", "", "import com.vibeskoding.familiar.core.settings.Settings", "")
+        listOf("feature-settings/WiredSettings.kt" to shown, "feature-chat/Reader.kt" to reader).forEach { (at, code) ->
+            val file = root.resolve(at).also { Files.createDirectories(it.parent) }
+            Files.writeString(file, (head + code).joinToString("\n", postfix = "\n"))
+        }
+        return ProjectSources.scopeOf(listOf(root.resolve("feature-settings"), root.resolve("feature-chat")))
+    }
+
+    @Test
+    fun aPreferenceWithoutAReaderAndAReaderWithoutASwitchAreFound() {
+        val both = SettingsRules.shownExactlyWhenRead(
+            settingsScope(shown = "val wired = setOf(Settings.theme)", reader = "val a = Settings.appLock"),
+        )
+        assertEquals(2, both.size, both.toString())
+        val same = settingsScope(shown = "val wired = setOf(Settings.theme)", reader = "val a = Settings.theme")
+        assertEquals(emptyList(), SettingsRules.shownExactlyWhenRead(same))
+        val onlyDocumented = settingsScope(shown = "val wired = 0", reader = "/** See [Settings.theme]. */")
+        assertEquals(emptyList(), SettingsRules.shownExactlyWhenRead(onlyDocumented))
     }
 }

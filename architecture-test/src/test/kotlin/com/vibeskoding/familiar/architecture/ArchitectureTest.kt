@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.architecture.rules.HygieneRules
 import com.vibeskoding.familiar.architecture.rules.IdentifierRules
 import com.vibeskoding.familiar.architecture.rules.LayerRules
 import com.vibeskoding.familiar.architecture.rules.PatternRules
+import com.vibeskoding.familiar.architecture.rules.SettingsRules
 import com.vibeskoding.familiar.architecture.support.ProjectSources
 import com.vibeskoding.familiar.architecture.support.Violation
 import kotlin.test.Test
@@ -65,4 +66,7 @@ class ArchitectureTest {
     @Test
     fun brandGuardRejectsTerracottaAndSparkles() =
         assertNone(DesignRules.brandGuard(scope, ProjectSources.resourceFiles(), ProjectSources.iconLists()))
+
+    @Test
+    fun aPreferenceIsShownExactlyWhenSomethingReadsIt() = assertNone(SettingsRules.shownExactlyWhenRead(scope))
 }
