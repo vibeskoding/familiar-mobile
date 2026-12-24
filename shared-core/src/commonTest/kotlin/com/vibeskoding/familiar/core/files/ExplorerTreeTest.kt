@@ -16,7 +16,8 @@ private fun folder(path: String) = FileNode(path, path.substringAfterLast('/'), 
 private fun file(path: String) = FileNode(path, path.substringAfterLast('/'), NodeKind.File)
 
 class ExplorerTreeTest {
-    private val output = "# branch.oid 1234$END# branch.head main$END# branch.upstream origin/main$END# branch.ab +2 -1$END" +
+    private val output = "# branch.oid 1234$END# branch.head main$END# branch.upstream origin/main$END" +
+        "# branch.ab +2 -1$END" +
         changed(".M", "src/deep/a b.kt") +
         changed("A.", "src/new.kt") +
         changed(".D", "src/gone.kt") +
@@ -76,8 +77,9 @@ class ExplorerTreeTest {
     }
 
     private val root = "/p"
+    private val rules = PathRules(root, AgentPlaces(setOf("/home/me/.agent"), ".agent.json"))
     private val tree = ExplorerTree(
-        root = root,
+        rules = rules,
         contents = mapOf(
             root to FolderContent.Entries(displayOrder(listOf(file("/p/b.kt"), file("/p/.env"), folder("/p/src")))),
             "/p/src" to FolderContent.Entries(listOf(folder("/p/src/deep"), file("/p/src/new.kt"))),
@@ -108,18 +110,37 @@ class ExplorerTreeTest {
     fun aFolderWithoutEntriesSaysWhy() {
         val opened = tree.toggled("/p/src").toggled("/p/src/deep")
         assertEquals(FolderNote.Empty, opened.rows().filterIsInstance<TreeRow.Note>().single().note)
-        assertEquals(FolderNote.Loading, (ExplorerTree(root).rows().single() as TreeRow.Note).note)
-        val broken = ExplorerTree(root, mapOf(root to FolderContent.Broken(FolderProblem.NotAllowed)))
+        assertEquals(FolderNote.Loading, (ExplorerTree(rules).rows().single() as TreeRow.Note).note)
+        val broken = ExplorerTree(rules, mapOf(root to FolderContent.Broken(FolderProblem.NotAllowed)))
         assertEquals(FolderNote.Problem(FolderProblem.NotAllowed), (broken.rows().single() as TreeRow.Note).note)
     }
 
     @Test
     fun aHugeFolderComesInPages() {
-        fun of(count: Int) = ExplorerTree(root, mapOf(root to FolderContent.Entries(List(count) { file("/p/$it") })))
+        fun of(count: Int) = ExplorerTree(rules, mapOf(root to FolderContent.Entries(List(count) { file("/p/$it") })))
         assertEquals(FOLDER_PAGE, of(FOLDER_PAGE).rows().size)
         val rows = of(FOLDER_PAGE + 1).rows()
         assertEquals(FolderNote.More(1), (rows.last() as TreeRow.Note).note)
         assertEquals(FOLDER_PAGE + 1, of(FOLDER_PAGE + 1).withMore(root).nodes().size)
+    }
+
+    @Test
+    fun twoLinksToOneFolderKeepTheirOwnRows() {
+        fun link(path: String) = FileNode(path, path.substringAfterLast('/'), NodeKind.Link)
+        val target = FolderContent.Entries(listOf(file("/other/x")))
+        val linked = ExplorerTree(
+            rules,
+            mapOf(
+                root to FolderContent.Entries(listOf(link("/p/a"), link("/p/b"))),
+                "/p/a" to target,
+                "/p/b" to target,
+            ),
+            expanded = setOf("/p/a", "/p/b"),
+        )
+        val rows = linked.rows()
+        assertEquals(listOf("/a", "/a/x", "/b", "/b/x"), rows.map { it.key })
+        val unopened = linked.copy(contents = linked.contents - "/p/a" - "/p/b")
+        assertEquals(listOf(false, false), unopened.nodes().map { it.isFolder })
     }
 
     @Test
@@ -142,7 +163,7 @@ class ExplorerTreeTest {
         val contents = (listOf(root) + paths).zip(paths + "/p/1/2/3/4/f").associate { (parent, child) ->
             parent to FolderContent.Entries(listOf(if (child.endsWith("f")) file(child) else folder(child)))
         }
-        val rows = ExplorerTree(root, contents, expanded = paths.toSet()).rows()
+        val rows = ExplorerTree(rules, contents, expanded = paths.toSet()).rows()
         assertEquals(listOf(0, 1, 2), rows.pinnedAbove(4))
     }
 }

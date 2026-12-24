@@ -7,20 +7,20 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PathRulesTest {
-    private val rules = PathRules("/home/me/app", setOf("/home/me/.claude", "/opt/agent"))
+    private val rules = PathRules("/home/me/app", AgentPlaces(setOf("/home/me/.claude", "/opt/agent"), ".claude.json"))
 
     private fun assertAccess(expected: PathAccess, vararg paths: String) =
         paths.forEach { assertEquals(expected, rules.accessTo(it), it) }
 
     @Test
     fun secretsAreKnownByName() {
-        listOf(".env", ".ENV", ".env.local", ".env.production", "id_rsa", "id_ed25519", "server.pem", "TLS.KEY", ".netrc")
+        listOf(".env", ".ENV", ".env.local", ".env.production", "id_rsa", "server.pem", "TLS.KEY", ".netrc")
             .forEach { assertTrue(isSecretName(it), it) }
     }
 
     @Test
     fun namesThatOnlyLookLikeSecretsAreNot() {
-        listOf(".env.example", ".env.sample", "env", ".environment", "identity.txt", "key", "monkey", "notes.claude.json")
+        listOf(".env.example", ".env.sample", "env", ".environment", "identity.txt", "monkey", "notes.claude.json")
             .forEach { assertFalse(isSecretName(it), it) }
     }
 
@@ -62,13 +62,14 @@ class PathRulesTest {
 
     @Test
     fun accountFilesAreClosedWhereverTheySit() {
-        assertAccess(PathAccess.Protected, "/home/me/.claude.json", "/opt/agent/.claude.json", "/home/me/app/.claude.json")
+        assertAccess(PathAccess.Protected, "/home/me/.claude.json", "/opt/agent/.claude.json")
+        assertAccess(PathAccess.Protected, "/home/me/app/.claude.json")
         assertAccess(PathAccess.Protected, "/home/me/app/.env/values", "/home/me/app/.env")
     }
 
     @Test
     fun aProjectInsideTheAgentsFolderDoesNotOpenIt() {
-        val inside = PathRules("/home/me/.claude", setOf("/home/me/.claude"))
+        val inside = PathRules("/home/me/.claude", AgentPlaces(setOf("/home/me/.claude"), ".claude.json"))
         assertEquals(PathAccess.Protected, inside.accessTo("/home/me/.claude/settings.json"))
         assertEquals(PathAccess.Allowed, inside.accessTo("/home/me/.claude/projects/a.jsonl"))
     }

@@ -84,8 +84,4 @@ public enum class Confidence {
 }
 
 /** The result of the detection; [encoding] is null when the content is not text. */
-public data class DetectedFile(
-    val format: FileFormat,
-    val confidence: Confidence,
-    val encoding: TextEncoding? = null,
-)
+public data class DetectedFile(val format: FileFormat, val confidence: Confidence, val encoding: TextEncoding? = null)

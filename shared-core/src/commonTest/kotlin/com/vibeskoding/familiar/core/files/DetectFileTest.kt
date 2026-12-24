@@ -99,8 +99,8 @@ class DetectFileTest {
         val whole = "ab\ud83d\ude00".encodeToByteArray()
         for (cut in 1..3) {
             assertEquals(2, wholeUtf8(whole.copyOf(whole.size - cut)), "cut $cut")
-            val head = ("a".repeat(DETECTION_BYTES - 4 + cut) + "\ud83d\ude00").encodeToByteArray().copyOf(DETECTION_BYTES)
-            assertEquals(TextEncoding.Utf8, encodingOf(head), "cut $cut")
+            val long = "a".repeat(DETECTION_BYTES - 4 + cut) + "\ud83d\ude00"
+            assertEquals(TextEncoding.Utf8, encodingOf(long.encodeToByteArray().copyOf(DETECTION_BYTES)), "cut $cut")
         }
         assertEquals(whole.size, wholeUtf8(whole))
         assertEquals(0, wholeUtf8(ByteArray(0)))

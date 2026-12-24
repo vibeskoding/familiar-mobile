@@ -42,7 +42,7 @@ public sealed interface TreeRow {
     public val level: Int
     public val parent: Int?
 
-    /** Stays the same while the row exists, for a lazy list. */
+    /** The row's place in the tree. It is unique although a link can show the same file twice. */
     public val key: String
 
     public data class Node(
@@ -54,19 +54,18 @@ public sealed interface TreeRow {
         /** The most urgent change inside a folder. */
         val inside: GitMark?,
         val locked: Boolean,
-    ) : TreeRow {
-        override val key: String get() = node.path
-        val isFolder: Boolean get() = node.kind == NodeKind.Folder
-    }
+        /** A folder, or a link that turned out to lead to one. */
+        val isFolder: Boolean,
+        override val key: String,
+    ) : TreeRow
 
     public data class Note(
         val folder: String,
         val note: FolderNote,
         override val level: Int,
         override val parent: Int?,
-    ) : TreeRow {
-        override val key: String get() = "$folder/\u0000"
-    }
+        override val key: String,
+    ) : TreeRow
 }
 
 /** Folders first, then files, each in natural name order. O(n log n). */
@@ -76,15 +75,21 @@ public fun displayOrder(nodes: List<FileNode>): List<FileNode> =
 /** Entries of one folder that show before the person asks for more; it keeps a huge folder quick to open. */
 public const val FOLDER_PAGE: Int = 500
 
-/** Everything the tree is drawn from. [contents] and [shown] are by folder path, [expanded] holds the open folders. */
+/**
+ * Everything the tree is drawn from. [contents] and [shown] are by folder path, [expanded] holds the open folders. A
+ * link gets a content of its own once the person opened it and it leads to a folder.
+ */
 public data class ExplorerTree(
-    val root: String,
+    val rules: PathRules,
     val contents: Map<String, FolderContent> = emptyMap(),
     val expanded: Set<String> = emptySet(),
     val shown: Map<String, Int> = emptyMap(),
     /** The repository's top folder and its status, or null without one. */
     val git: RepositoryStatus? = null,
 ) {
+    /** The project folder, the top of the tree. */
+    val root: String get() = rules.project
+
     /** The rows from top to bottom. O(rows + changes in open folders) time and space. */
     public fun rows(): List<TreeRow> = RowBuilder(this).build()
 
@@ -111,23 +116,27 @@ public class RepositoryStatus(public val top: String, public val status: GitStat
     private fun path(folder: String): List<String> = folder.below(top)?.let(status::deletedIn).orEmpty()
 }
 
+/** Where the rows of one folder go: below the row [parent], with keys that start with [key]. */
+private class Place(val level: Int, val parent: Int?, val key: String)
+
 private class RowBuilder(private val tree: ExplorerTree) {
     private val rows = ArrayList<TreeRow>()
 
     fun build(): List<TreeRow> {
-        addFolder(tree.root, level = 0, parent = null)
+        addFolder(tree.root, Place(level = 0, parent = null, key = ""))
         return rows
     }
 
-    private fun addFolder(path: String, level: Int, parent: Int?) {
+    private fun addFolder(path: String, place: Place) {
         when (val content = tree.contents[path] ?: FolderContent.Loading) {
-            FolderContent.Loading -> rows += TreeRow.Note(path, FolderNote.Loading, level, parent)
-
-            is FolderContent.Broken ->
-                rows += TreeRow.Note(path, FolderNote.Problem(content.problem), level, parent)
-
-            is FolderContent.Entries -> addEntries(path, withDeleted(path, content.nodes), level, parent)
+            FolderContent.Loading -> addNote(path, FolderNote.Loading, place)
+            is FolderContent.Broken -> addNote(path, FolderNote.Problem(content.problem), place)
+            is FolderContent.Entries -> addEntries(path, withDeleted(path, content.nodes), place)
         }
+    }
+
+    private fun addNote(folder: String, note: FolderNote, place: Place) {
+        rows += TreeRow.Note(folder, note, place.level, place.parent, "${place.key}/")
     }
 
     private fun withDeleted(folder: String, nodes: List<FileNode>): List<FileNode> {
@@ -137,27 +146,31 @@ private class RowBuilder(private val tree: ExplorerTree) {
         return displayOrder(nodes + deleted.filter { it.name !in present })
     }
 
-    private fun addEntries(folder: String, nodes: List<FileNode>, level: Int, parent: Int?) {
+    private fun addEntries(folder: String, nodes: List<FileNode>, place: Place) {
         val visible = tree.shown[folder] ?: FOLDER_PAGE
-        for (node in nodes.take(visible)) addNode(node, level, parent)
+        for (node in nodes.take(visible)) addNode(node, place)
         when {
-            nodes.isEmpty() -> rows += TreeRow.Note(folder, FolderNote.Empty, level, parent)
-            nodes.size > visible -> rows += TreeRow.Note(folder, FolderNote.More(nodes.size - visible), level, parent)
+            nodes.isEmpty() -> addNote(folder, FolderNote.Empty, place)
+            nodes.size > visible -> addNote(folder, FolderNote.More(nodes.size - visible), place)
         }
     }
 
-    private fun addNode(node: FileNode, level: Int, parent: Int?) {
-        val open = node.path in tree.expanded && node.kind == NodeKind.Folder
+    private fun addNode(node: FileNode, place: Place) {
+        val isFolder = node.kind == NodeKind.Folder || (node.kind == NodeKind.Link && node.path in tree.contents)
+        val open = isFolder && node.path in tree.expanded
+        val key = "${place.key}/${node.name}"
         rows += TreeRow.Node(
             node = node,
-            level = level,
-            parent = parent,
+            level = place.level,
+            parent = place.parent,
             expanded = open,
             mark = tree.git?.markOf(node.path),
             inside = tree.git?.worstIn(node.path),
-            locked = isSecretName(node.name),
+            locked = tree.rules.accessTo(node.path) == PathAccess.Protected,
+            isFolder = isFolder,
+            key = key,
         )
-        if (open) addFolder(node.path, level + 1, rows.lastIndex)
+        if (open) addFolder(node.path, Place(place.level + 1, rows.lastIndex, key))
     }
 }
 

@@ -58,7 +58,6 @@ private val SIGNATURES: List<Signature> = listOf(
 )
 
 /** The format whose signature starts [head]; [readsAsText] rules out a signature of plain letters. O(1). */
-internal fun signatureOf(head: ByteArray, readsAsText: Boolean): FileFormat? =
-    SIGNATURES.firstOrNull { signature ->
-        !(readsAsText && signature.spelled) && signature.marks.all { it.matches(head) }
-    }?.format
+internal fun signatureOf(head: ByteArray, readsAsText: Boolean): FileFormat? = SIGNATURES.firstOrNull { signature ->
+    !(readsAsText && signature.spelled) && signature.marks.all { it.matches(head) }
+}?.format
