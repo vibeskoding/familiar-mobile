@@ -22,6 +22,7 @@
     <string name="sessions_open_computer">Open computer</string>
     <string name="sessions_not_connected">Not connected</string>
     <string name="sessions_unreachable">The computer does not answer</string>
+    <string name="sessions_no_network">This phone has no network</string>
     <string name="sessions_sign_in_refused">The computer refused this phone\u2019s key</string>
     <string name="sessions_identity">The computer\u2019s identity is not confirmed</string>
     <string name="sessions_incompatible">This SSH server cannot be used</string>
