@@ -781,6 +781,10 @@ and the relation rows of §C.4 and §D.1 are superseded.
     cursor… · Whisker-twitching… · Tail-flicking… · Stretching… · Circling… · Tiptoeing… · Perching… · Eyeing it… · Nudging… ·
     Pacing… · Untangling yarn… · Sharpening claws…. Never the extension's words. From 840 dp with a hardware keyboard "Esc to
     stop" shows on the right. During compaction the verb is "Compacting conversation" with the token count falling.
+    **The count is live** (US-023.4, DEC-195): it is the count of the CLI's own status line, read every 0.5 s while the chat is on screen, and never below what the
+    transcript recorded. The CLI shows none while reply text streams, so the last figure holds then. Between two seconds only the number is
+    redrawn. On compact the count comes before the phase and
+    the agents, which give way first (the agents are in the composer too).
   - **Timeline** (§24 S6): one timeline per turn: assistant text lines between groups sit on the same vertical rule with a
     grey 6 px dot, so a turn reads group → text → group → working line. **Group header while running**: the present tense of
     the current call ("Running a command…") then muted "3 tool calls ›" plus "· 1 running" while agents run. **When done**: the
@@ -892,7 +896,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
       U+FFF9 to U+FFFB. **In prose, code, program output and their copies** the joiner and non-joiner (U+200D, U+200C) stay where they spell a word: between two letters
       of a cursive script (Arabic, Syriac, N'Ko, Mongolian, Adlam, Hanifi Rohingya), or beside a virama inside a word of an Indic script (UAX #31; Malayalam also at the end
       of a word); two in a row, or anywhere else, they are seen. In a card (a plan too), a tool input, a diff, an address, a path and a name they are always seen. The
-      others show as `<U+202E>`, or as `\u202E` in cards, tool input and the terminal's questions, whose title and options are one line each (a line feed in them shows as `\u000A`); there a wrapped title and the input go on behind a bar (`  │ `), so no line of them starts like an option. A Windows line end counts as a line feed, but in a
+      others show as `<U+202E>`, or as `\u202E` in cards, tool input and the terminal's questions, whose title and options are one line each (a line feed in them shows as `\u000A`); there every row of the title, the first one too, and the input stand behind a bar (`  │ `), so no text of the question can look like an option. A Windows line end counts as a line feed, but in a
       card and a command its carriage return is shown too. An emoji keeps the joiners and selectors that make it. A lone carriage return in the output of a
       program starts a line. Copying a reply, a code block, a table or a diagram's source copies what is shown; copying a message **the person wrote** copies it as
       written, and a copied path stays exact.
@@ -1106,9 +1110,19 @@ and the relation rows of §C.4 and §D.1 are superseded.
   touch, shows the selection menu next to the selection (H-11): **Copy**, **Quote** (`format_quote`) and **Ask about this**. Quote inserts the
   selection into the composer as a Markdown quote (`> line` per line, the caret on the next line, no blank line) on its own line and focuses the composer
   (`composer.insertQuote(text)`); Ask about this opens SC-99 with the quote in its input.
-- **"No approvals needed in this mode"** (H-13, US-187, DEC-157): a muted 13 sp line in the dock, above the composer, while the session's mode asks for
-  nothing (Auto, Bypass permissions) and no card of the session waits; it goes when a card arrives or the mode changes. Modes that ask (Ask before edits,
-  Edit automatically, Plan mode) show nothing.
+- **Nothing but a card to answer stands above the composer** (US-038.7, US-187.2, DEC-194): a request that is over (answered here or on the computer, timed
+  out, no longer needed) leaves the chat, its call stays there as a tool row (allowed here: "Ran a command", done; refused: "Denied a command", red, "Denied" and the reason; answered on the
+  computer or no longer needed: "Asked to run a command", a grey ring, "No result" or "Not needed"; timed out: the same words, red, "Timed out"), and its outcome is in
+  the **Approvals** popup (SC-108), as is "No approvals needed in this mode". The outcome is announced once, politely. After an answer the focus goes to the
+  message box, never to another card, and on touch the on-screen keyboard stays closed until the box is tapped. **Presses that answer nothing**
+  (US-035.10; allow, deny, an option, submit): one that begins less than **500 ms** after a card arrived, moved or left, and the second tap of a double tap (the
+  same place within 300 ms, or the system's double click with a mouse; nothing typed or chosen in between). A dropped press starts the 500 ms again, so steady
+  tapping never answers a second card. A held Enter, Space, Escape or digit presses nothing on a card and types nothing into the message box until it is released; an
+  Enter within 500 ms of an answered card leaves the draft in the box; a held Enter in the box sends nothing. The 500 ms also start when a screen opens, so a slow
+  double tap on an inbox row does not answer the card that opens under the finger. A dropped press shows "Tap ignored: too quick. Check the card." for 4 s
+  on the app bar of the card's screen (announced politely; taps go through it; no Snackbar, which would cover the answers of the lowest card). Acceptance: PD-05, PD-14, PD-15, PD-16, PD-22, PD-25.
+- **`/compact` during a launch** (US-051.5): sent, or asked for in a menu, while a stopped session is being started, it is held as a queued compaction and runs after
+  the turn; it never reaches the process as a message. Acceptance: PD-24.
 - "Needs you" bar (US-135, LS-09; it floats with the dock, DEC-151, and counts in the bottom padding): when a pending card is off-screen, a 32 dp bar above the composer "Needs you:
   Allow `npm run build`?" + **Review** (scrolls to the card and focuses its first button). With a support pane open it stays
   in main. A **digest question never counts here**: it blocks nothing, so it is not a "Needs you" item, has no bar, no bell and no notification (§SC-15 Decision digest); while a card is pending the digest refuses taps and says so.
@@ -1126,28 +1140,29 @@ and the relation rows of §C.4 and §D.1 are superseded.
   48 dp (one body-size line + 12 dp top and bottom padding), grows with content to 40 % of the view, then scrolls (the only
   scroller in the box); footer 36 dp; box side padding 12 dp; about 55 % text / 45 % footer when empty; the same on every
   size, and a phone with the keyboard open keeps it. **Footer order (§25 T4)**: `+` `/` context ring, agents, model · effort
-  … clock, mode, Stop / Send:
+  … Approvals, clock, mode, Stop / Send:
   ```
   ╭─────────────────────────────────────────────────────────────────╮
   │ Queue a message…                                                  │
-  │ [+] [/] [·•· 2 agents] [Model · Effort]   [⏱ 4m] [🛡 Mode] [■] [⏲] [➤] │
+  │ [+] [/] [·•· 2 agents] [Model · Effort] [✓2] [⏱ 4m] [🛡 Mode] [■] [⏲] [➤] │
   ╰─────────────────────────────────────────────────────────────────╯
   ```
   | Item | Behaviour |
   |---|---|
   | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21), then after a separator **Previous prompts** (SC-104 in recall form, off in Shell state), **Side question** (SC-99, OF2) and **Shell command** (enters Shell state, §SC-15 Shell mode; disabled with its reason where Send is refused) |
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
-  | context ring | A 16 px **pie** at every level (DEC-167): a 2 px ring and the same colour at 40 % clockwise from 12 o'clock for the share of the context window used; purple (`#8B6CF0` dark, `#6A45D9` light) at every level (DEC-190); from 80 % and from 95 % its name adds "The context is filling up" and "The context is almost full"; between 0 and 100 % the drawn wedge stays within 4 to 96 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
+  | context ring | A 16 px **pie** at every level (DEC-167): a 2 px ring and the same colour at 40 % clockwise from 12 o'clock for the share of the context window used; purple (`#8B6CF0` dark, `#6A45D9` light) at every level (DEC-190); from 80 % and from 95 % its name adds "The context is filling up" and "The context is almost full"; between 0 and 100 % the drawn wedge stays within 4 to 96 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2); it follows the records of a running turn within 0.5 s (US-145.5). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
   | agents chip | agent glyph + number on a phone (the running agents and background tasks while any runs, else all agents), from 840 dp "{n} agents, {m} running", or "{live} running" while a background task runs; accessible name "{n} agents, {m} running, {k} background task(s)" (H-10: the main agent is not counted; Running only on evidence, see SC-85); brand colour while any runs, muted otherwise, hidden when no agent ever ran and no task runs; opens SC-85; the **last item to overflow** (§30 #53) |
   | decisions chip | checklist glyph + count ("3"; `99+`; the word "waiting" from 840 dp) after the agents chip, visible only while a digest question waits (quiet "decided" while only unseen decisions stand, hidden at 0 and 0); a 7 px warning dot; opens SC-102 (owner request 2026-12-22, DEC-153; §SC-15 Decision digest) |
-  | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
+  | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23. A chosen effort level that the CLI has not taken yet reads "High, applying…", or "High, queued" while a card waits, the computer is not connected or no process runs the session (US-033.2, DEC-195) |
+  | Approvals | `pass` glyph with the number of closed requests the popup has not shown yet; name "Approvals" or "Approvals, 2 new"; there only while the popup holds something (a closed request or the sentence of the mode); opens SC-108; the last item to move into the ⋮ (DEC-194) |
   | clock | **The prompt-cache clock** (H-02, US-164, DEC-146, DEC-156; sessions-16, demos s01, s05, s06, s09, s10, s15, s17); it replaces the elapsed run clock (the elapsed time stays in the working line). Chip: clock glyph and "4m"; cooling is emphasised; cold shows the glyph `circle-slash` and no number; accessible name "Prompt cache: 4 minutes left" / "Prompt cache: cold"; it is a button (description "Change the cache lifetime") that opens SC-105, also from the ⋮ when it has overflowed; it is the first item to overflow. While a turn works it shows the full lifetime of the last real reply's TTL ("60m" or "5m"; five minutes when unknown), warm, never cooling or cold; after the turn ends it counts down from the timestamp of the last real reply (an error reply of a failed or stopped turn does not count: the last real reply before it does); between turns as before; hidden when there is nothing to show (no counting reply, no cache tokens, a compaction, only error replies); cooling in the last fifth of the TTL, cold at 0. Entries carry `cache: {ttl: '1h'|'5m', tokens}` on real replies; a reply from a simulated turn gets a 5-minute one; error replies carry `error: true` and never count; the minutes refresh once a simulated minute and on every transcript change. |
   | mode | icon, plus the mode name only from 840 dp (#59); opens SC-64; Shift+Tab cycles the session's modes |
   | Send / Stop | Send is ghost and muted when disabled, filled accent when the draft has text; Stop is a filled danger square glyph in a ghost 32 dp button while working with an empty draft; with text, **Stop**, **Queue** and **Send** show. **Send** (and hardware Enter) writes into the running turn at once (DEC-164); **Queue** (outline button, clock glyph, name "Queue message", never in the ⋮; while it shows, `/` is the first item to overflow) holds the message and no key does. When nothing may be written into the session (a card waits, the session is starting, a compaction runs) Send is replaced by Queue and Enter holds |
   | box border | danger colour in bypass, accent colour in acceptEdits or auto, neutral otherwise |
   - Overflow (brief §25 T4, owner: the ⋮ "ada di textarea input user toolbar"): from 600 dp every item shows (values fit;
     labels only from 840 dp). When something does not fit, priority overflow moves, lowest priority first, **clock → model ·
-    effort → ring → (mode word shortens) → decisions chip → `/`** into a **vertical ⋮ inside the composer toolbar** (the same ⋮ glyph as the rest of the app, name
+    effort → ring → (mode word shortens) → decisions chip → `/` → Approvals** into a **vertical ⋮ inside the composer toolbar** (the same ⋮ glyph as the rest of the app, name
     "More actions"); the **agents chip never overflows**. Always visible: `+`, the agents chip (when present), mode (icon
     only when short), Send / Stop. The ⋮ menu lists the moved items with icons and their live values and appears only when
     something overflowed. The app-bar ⋮ is unrelated. Measured on mount and on resize (O(n), no per-frame work).
@@ -1301,8 +1316,10 @@ and the relation rows of §C.4 and §D.1 are superseded.
 
 **SC-21 · Mention a file (@) · Picker · M1 · proto-chat**
 - Brief §16 L, §27. A **picker** (`Fam.ui.picker`, §0.6): a centred popup modal at every size with a pinned filter field.
-  Typing `@` or **Mention @** in the composer's `+` menu opens a fuzzy file search over the session's folder (recent first);
-  selecting inserts `@src/app.ts ` as text; a path with a space or tab is inserted quoted as `@"my docs/a b.txt"` (the CLI reads it as one mention), a path
+  Typing `@` or **Mention @** in the composer's `+` menu opens a fuzzy file search over the **session's own folder** and the folders added to it, never the
+  folders around them (US-031.1, DEC-197): each row has its file or folder icon, the name and the muted folder path relative to that root. Files opened on this
+  phone come first, the last one on top; then what is near, folders before files, by name; dot files last. Never listed: a parent folder, a path on the deny
+  list, dependencies, version control, build output and caches. A link is listed with its own icon and never entered. An added folder's file is shown under that folder's name and written with its full path. Selecting inserts `@src/app.ts ` as text; a path with a space or tab is inserted quoted as `@"my docs/a b.txt"` (the CLI reads it as one mention), a path
   that contains a double quote cannot be quoted and is inserted as the plain absolute path (session folder + path) (H-16, US-031.2); a sent bubble draws `@"…"` as one path button. One-line 32 / 40 dp rows with Material Icon Theme icons.
   Arrows + Enter, Esc closes. States: loading "Listing files…", empty "No file matches".
 
@@ -1347,12 +1364,22 @@ and the relation rows of §C.4 and §D.1 are superseded.
 - **/copy**: where the copy buttons are. **A command of the terminal** (/theme, /login, /plugin, ...): one sentence why, then **Open Terminal**; it offers no sign-in.
 - Before the session has started: "This chat has not started yet. Use it again once it has." (/agents, /tasks, /diff, /export, /add-dir).
 
+**SC-108 · Approvals · Popover · M1 · frontend (parity batch D1; US-038, US-187, DEC-194)**
+- Opened from the Approvals button of the composer (or its row in the ⋮). An anchored popover at every size, title "Approvals". It holds what needs no answer:
+  the sentence "No approvals needed in this mode" with an info glyph, only in the modes that ask for nothing (Auto, Bypass permissions; Ask before edits, Edit
+  automatically and Plan mode have none), then every closed request of the session, the newest first: the title of the card, the outcome ("Allowed by you at
+  14:03", "Answered on Studio desktop", "Timed out. Answer it in the Terminal." with **Open Terminal**, "No longer needed. The agent moved on.") and **Show
+  details** (the whole input, hidden characters written out). Empty: "No answered requests yet". Opening it marks all as seen; it follows the session while
+  open. Esc, a tap outside and Back close it and give the focus back to the button. SC-61 stays the history across sessions.
+
 **SC-23 · Model and effort picker · Picker · M2 · proto-chat**
 - Brief §16 L, §25 T1, §27. Opened from the composer's model · effort item, from the Command menu's Model row, or `/model`. A
   **picker** (centred popup modal, one-line rows, a check on the current choice) with two sections: **Model** (seed "Opus
   5.5" / "Sonnet 5.5" / "Haiku 5.5") and **Effort** (Low / Medium / High / Extra high; the Command menu also has a 5-step
   slider); the picker lists only these. The names are the CLI-reported model names, data and not our branding. Sends
-  `/model <name>` as a system row "Model set to Sonnet 5.5". Icon on every row (`memory` for model, `speed` for effort).
+  `/model <name>` as a system row "Model set to Sonnet 5.5". **Effort** (US-033.2, DEC-195): the chosen level stays under the thumb and reads "High, applying…"
+  (or "High, queued") here, in the composer and in the Command menu until the CLI took it, whatever else changes meanwhile; then the row "Effort set to High",
+  during a turn with "It applies from your next message; the running turn keeps the old level." Icon on every row (`memory` for model, `speed` for effort).
 
 **SC-64 · Permission mode · Sh / menu · M2 · proto-chat**
 - Brief §8, §9 (owner decision, 2026-12-21: "tergantung sesi itu, mobile ini kan remote version. jngan ada batasan"), §10,
@@ -1400,7 +1427,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
   preview toggle. No swipe-to-approve. Tab + Enter only.
 - Lifecycle states (US-038): Pending · Sending ("Sending your answer…") · Answered here ("Allowed by you at 14:03") ·
   Answered on computer ("Answered on Studio desktop") · Expired ("Timed out. Answer it in the Terminal." + **Open
-  Terminal**) · Failed to send ("Not sent" + **Retry**). Answered cards collapse to one line.
+  Terminal**) · Failed to send ("Not sent" + **Retry**). A card that is over leaves the chat for the Approvals popup (SC-108), one block with its outcome and
+  **Show details**; in the full detail (S) it stays as it is until the pane is closed.
 - Full detail: C full screen; M side sheet; E/L S pane; TT buttons in the lower half, never on the fold.
 - Keyboard: initial focus on the command block (scrollable, focusable); Tab → Deny → Allow once.
 
@@ -1999,7 +2027,7 @@ the Markdown viewer's Preview.
 - **Default = Preview when the source parses.** A source that does not parse opens **Source** with one inline line above it, "Diagram error: <first line of
   the parser's message>" (at most 140 characters); Preview shows the same line instead of a picture.
 - **A tap first, never a refusal** (DEC-191): **only a small, plain diagram draws on its own**; every other one shows the reason ("Large diagram (52 lines).",
-  "This diagram has settings, data or text sizes of its own.", "This kind of diagram does not say how large it is.", "This diagram took long to draw before.") with
+  "This diagram has settings, data or text sizes of its own.", "This diagram has characters written as references.", "This kind of diagram does not say how large it is.", "This diagram took long to draw before.") with
   "The preview may be slow." and a **Show preview** button, and the tap draws it. The rule is familiar-vscode's (`auto-draw.js`), so a diagram behaves the same in
   both; the rows marked + are ours. A diagram is small and plain when all of these hold:
   | What | At most |
@@ -2008,9 +2036,10 @@ the Markdown viewer's Preview.
   | links, in any spelling | 80 |
   | `&` signs (`a & b --> c & d` makes a link for every pair) | 8 |
   | `$` signs (a formula needs four, `$$...$$`; its macros expand without a bound) | 3 |
-  | `<br>` and `\n` in labels + | 50 |
-  | words of a state or entity relationship chart, where a name on its own is a statement + | 400 |
+  | words of any kind of diagram, separated by spaces or by punctuation, whichever is more (US-154.3) | 400 |
+  | `<br>`, any other tag and `\n` in labels | 10 |
   | settings and data | none: no `%%{...}%%` directive, no front matter, no `@`, no control or line separator character |
+  | characters written as references | none: no `&` followed by a letter or `#` (`&dollar;`, `&#36;`, also `R&D`), no `#36;` (a colour that ends a style statement, `fill:#fff;`, is none) |
   | `style`, `classDef`, `linkStyle` + | paint only: `fill`, `stroke`, `color`, their opacity, width and dashes, `opacity`, `font-weight`, `font-style`; any other property (`font-size`, `letter-spacing`) asks, and so does a `stroke-dasharray` that is not whole numbers of 1 or more (`5 5`, `5px 2px` and `5\,5` draw; `0`, `0.0005` and `50%` ask) |
   | kind + | a measured one: flow chart, sequence, class, state, entity relationship, mind map, timeline, journey, git graph, pie, quadrant, XY chart, sankey; gantt, packet, block and every other kind ask |
 
@@ -2148,8 +2177,8 @@ the Markdown viewer's Preview.
 | SC-99 | 1 | new in R3 (owner feedback 2026-12-22, OF2): Side question |
 | SC-100..SC-101 | 2 | **new 2026-12-22**: SC-100 Diagram viewer (Mermaid), SC-101 Code theme picker (owner feedback; slots recorded in LIB-CLAIMS; SC-99 belongs to proto-chat) |
 | SC-102 | 1 | **new 2026-12-22**: Decisions (the decision digest sheet; owner request via familiar-vscode; libs system-17, system-18) |
-| SC-103..SC-107 | 5 | **new 2026-12-23 and 2026-12-24**: Code viewer, Chat history, Cache lifetime, Manage directory, Command view (parity batches B3, B4 and C) |
-| **Total** | **107** | IDs are final; new screens take SC-108+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
+| SC-103..SC-108 | 6 | **new 2026-12-23 and 2026-12-24**: Code viewer, Chat history, Cache lifetime, Manage directory, Command view, Approvals popup (parity batches B3, B4, C and D1) |
+| **Total** | **108** | IDs are final; new screens take SC-109+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
 
 Redirects and folded screens (R1): **SC-10** Projects, **SC-49** Background and **SC-50** Archived are redirects to SC-09
 (brief §1); **SC-51** Search is the inline field of SC-09. **SC-01..SC-08** are the steps of one wizard (brief §13). SC-16
@@ -2791,6 +2820,10 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 - Add rate limiter: the call of the open card is a row of its own above it, "Waiting to run 1 call" and "Waiting for permission"; Allow once turns it into a finished
   call, Deny into a failed one with the reason.
 
+**IS-30 · The CLI copies a session instead of continuing it** (SC-15) (US-051)
+- Opens Old spike: GraphQL (a background job, no process). A message to it reads "Not sent", with the row "The CLI started an empty copy instead of continuing
+  this chat, so Familiar removed the copy and sent nothing."; **Retry** starts nothing more.
+
 **IS-19 · The computer ran /clear** and **IS-20 · The computer ran /cd** (SC-15, SC-09) (H-05, US-191)
 - Acts on the session on screen, or Fix flaky login test. IS-19: a new CLI session id, one muted row "Moved to the new session", the draft, queue and route stay.
   IS-20: the session moves to another folder of its computer (a project is added when none has it): one row "Now in {folder}", the sidebar row changes group.
@@ -3048,11 +3081,11 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 | Module | SC IDs | Count |
 |---|---|---|
 | **proto-sessions** | SC-09, SC-10, SC-11, SC-12, SC-14, SC-19, SC-20, SC-37, SC-49, SC-50, SC-51, SC-52, SC-53, SC-54, SC-55, SC-56, SC-57, SC-58, SC-59, SC-76, SC-78, SC-106 | 22 |
-| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99, SC-102, SC-104, SC-105, SC-107 | 26 |
+| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99, SC-102, SC-104, SC-105, SC-107, SC-108 | 27 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
 | **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79, SC-100 | 16 |
 | **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-101 | 33 |
-| **Total** | | **106** |
+| **Total** | | **107** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin
@@ -3091,7 +3124,7 @@ behaviour); those parts are listed in H.4.
 | US-024 | SC-15, SC-85 (drill-down now in scope, brief §15) | US-134 | SC-09, SC-15 | US-027 | SC-15 |
 | US-028 | SC-15 | US-029 | SC-15, SC-58 | US-030 | SC-14 |
 | US-031 | SC-21 | US-034 | SC-24 | US-035 | SC-24, SC-73 |
-| US-036 | SC-26 | US-037 | SC-27 | US-038 | SC-24, SC-26, SC-27 |
+| US-036 | SC-26 | US-037 | SC-27 | US-038 | SC-24, SC-26, SC-27, SC-108 |
 | US-039 | SC-28 | US-040 | SC-61 | US-129 | SC-15 (mode chip) |
 | US-135 | SC-15 (sticky bar), SC-24 | US-041 | SC-16 | US-042 | SC-16 (password mode) |
 | US-043 | SC-13, SC-16 | US-044 | SC-10, SC-12 | US-045 | SC-12 |

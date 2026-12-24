@@ -4,8 +4,11 @@ import com.lemonappdev.konsist.api.container.KoScope
 import com.vibeskoding.familiar.architecture.rules.DesignRules
 import com.vibeskoding.familiar.architecture.rules.HygieneRules
 import com.vibeskoding.familiar.architecture.rules.IdentifierRules
+import com.vibeskoding.familiar.architecture.rules.Layer
 import com.vibeskoding.familiar.architecture.rules.LayerRules
 import com.vibeskoding.familiar.architecture.rules.PatternRules
+import com.vibeskoding.familiar.architecture.rules.ReportRules
+import com.vibeskoding.familiar.architecture.rules.SettingsRules
 import com.vibeskoding.familiar.architecture.support.KotlinLexer
 import com.vibeskoding.familiar.architecture.support.ProjectSources
 import com.vibeskoding.familiar.architecture.support.StarShapeDetector
@@ -15,6 +18,7 @@ import java.nio.file.Path
 import kotlin.io.path.name
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -52,6 +56,24 @@ class RuleSelfTest {
         LayerRules.check(seed("layer-inversion")),
         "Domain must not import DesignSystem",
     )
+
+    @Test
+    fun aScreenMayImportOnlyTheResourcesOfItsOwnFeature() {
+        val app = "com.vibeskoding.familiar.app"
+        assertTrue(LayerRules.mayImport(Layer.Ui, "feature-chat", "$app.chat.R"))
+        val refused = listOf(
+            Triple(Layer.Ui, "feature-chat", "$app.files.R"),
+            Triple(Layer.Ui, "feature-chat", "$app.chat.ChatWiring"),
+            Triple(Layer.Ui, "feature-chat", "$app.chat.Rows"),
+            Triple(Layer.Ui, "feature-chat", "$app.chat.R.string"),
+            Triple(Layer.Ui, "androidApp", "$app.androidApp.R"),
+            Triple(Layer.Presentation, "feature-chat", "$app.chat.R"),
+            Triple(Layer.Data, "feature-chat", "$app.chat.R"),
+        )
+        refused.forEach { (own, module, target) ->
+            assertFalse(LayerRules.mayImport(own, module, target), "$own of $module imports $target")
+        }
+    }
 
     @Test
     fun platformImportsAreFound() {
@@ -261,5 +283,38 @@ class RuleSelfTest {
     fun theRealScopeCoversEveryModule() {
         val modulesWithFiles = ProjectSources.production().files.map { ProjectSources.moduleOf(it.path) }.toSet()
         assertEquals(ProjectSources.modules.toSet(), modulesWithFiles)
+    }
+
+    private fun settingsScope(shown: String, reader: String): KoScope {
+        val base = ProjectSources.root.resolve("architecture-test/build/self-test").also(Files::createDirectories)
+        val root = Files.createTempDirectory(base, "settings")
+        val head = listOf("package a", "", "import com.vibeskoding.familiar.core.settings.Settings", "")
+        listOf("feature-settings/WiredSettings.kt" to shown, "feature-chat/Reader.kt" to reader).forEach { (at, code) ->
+            val file = root.resolve(at).also { Files.createDirectories(it.parent) }
+            Files.writeString(file, (head + code).joinToString("\n", postfix = "\n"))
+        }
+        return ProjectSources.scopeOf(listOf(root.resolve("feature-settings"), root.resolve("feature-chat")))
+    }
+
+    @Test
+    fun aPreferenceWithoutAReaderAndAReaderWithoutASwitchAreFound() {
+        val both = SettingsRules.shownExactlyWhenRead(
+            settingsScope(shown = "val wired = setOf(Settings.theme)", reader = "val a = Settings.appLock"),
+        )
+        assertEquals(2, both.size, both.toString())
+        val same = settingsScope(shown = "val wired = setOf(Settings.theme)", reader = "val a = Settings.theme")
+        assertEquals(emptyList(), SettingsRules.shownExactlyWhenRead(same))
+        val onlyDocumented = settingsScope(shown = "val wired = 0", reader = "/** See [Settings.theme]. */")
+        assertEquals(emptyList(), SettingsRules.shownExactlyWhenRead(onlyDocumented))
+    }
+
+    @Test
+    fun aRecorderThatTakesTextIsFound() {
+        fun check(parameter: String) = ReportRules.recorderTakesCatalogueValuesOnly(
+            ProjectSources.scopeOf(listOf(seedFile("interface ProblemRecorder { fun problem($parameter) }"))),
+        ).size
+        assertEquals(0, check("code: ProblemCode, state: ProblemState? = null"))
+        assertEquals(1, check("code: ProblemCode, detail: String"))
+        assertEquals(1, check("cause: Throwable?"))
     }
 }

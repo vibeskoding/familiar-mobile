@@ -20,7 +20,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -70,31 +69,23 @@ class SshjTransportTest {
     }
 
     @Test
-    fun aLateScriptIsEndedOnTheComputer() {
-        assertEquals(HostError.TimedOut, run("echo \$\$ > pid; sleep 300", 1.seconds).errorOrNull())
-        assertGone()
+    fun aLateScriptIsEndedOnTheComputer() = connected { computer, transport ->
+        assertEquals(HostError.TimedOut, transport.run("sleep 300 & sleep 300", 1.seconds).errorOrNull())
+        computer.assertNothingRuns()
     }
 
     @Test
-    fun leavingEndsTheScriptOnTheComputer() = connected { _, transport ->
+    fun leavingEndsTheScriptOnTheComputer() = connected { computer, transport ->
         coroutineScope {
-            val job = launch { transport.run("echo \$\$ > part; mv part pid; sleep 300 & sleep 300", 5.minutes) }
-            awaitFile("pid")
+            val job = launch { transport.run("echo > started; sleep 300 & sleep 300", 5.minutes) }
+            awaitFile("started")
             job.cancelAndJoin()
         }
-        assertGone()
+        computer.assertNothingRuns()
     }
 
     private suspend fun awaitFile(name: String) =
         withTimeout(20.seconds) { while (!Files.exists(home.resolve(name))) delay(20) }
-
-    /** The script wrote its own process id; neither it nor a child of it is left. */
-    private fun assertGone() {
-        val pid = Files.readString(home.resolve("pid")).trim().toLong()
-        ProcessHandle.of(pid).ifPresent { it.onExit().get(20, TimeUnit.SECONDS) }
-        val children = ProcessHandle.allProcesses().filter { it.parent().map(ProcessHandle::pid).orElse(-1L) == pid }
-        assertEquals(0L, children.count())
-    }
 
     @Test
     fun outputWithoutEndIsRefused() {

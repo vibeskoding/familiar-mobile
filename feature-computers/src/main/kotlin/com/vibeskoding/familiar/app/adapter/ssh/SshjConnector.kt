@@ -4,11 +4,12 @@ import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
 import com.vibeskoding.familiar.core.result.mapError
+import com.vibeskoding.familiar.host.connection.LinkConnector
+import com.vibeskoding.familiar.host.connection.OwnedLink
 import com.vibeskoding.familiar.host.transport.ConnectError
 import com.vibeskoding.familiar.host.transport.HostConnector
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.host.transport.HostTimings
-import com.vibeskoding.familiar.host.transport.HostTransport
 import com.vibeskoding.familiar.host.transport.PhoneKeyError
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -35,8 +36,10 @@ internal class SshjConnector(
     private val identity: DeviceIdentity,
     private val io: CoroutineDispatcher,
     private val limits: ConnectLimits = ConnectLimits(),
-) : HostConnector {
-    override suspend fun connect(address: SshAddress, pinned: HostKey?): Outcome<HostTransport, ConnectError> {
+    private val linkOf: (SSHClient, CoroutineDispatcher) -> OwnedLink = ::SshjLink,
+) : HostConnector,
+    LinkConnector {
+    override suspend fun connect(address: SshAddress, pinned: HostKey?): Outcome<OwnedLink, ConnectError> {
         val client = withContext(io) { newClient() }
         var kept = false
         try {
@@ -67,7 +70,7 @@ internal class SshjConnector(
         client: SSHClient,
         address: SshAddress,
         pinned: HostKey?,
-    ): Outcome<HostTransport, ConnectError> = reach(client, address, pinned)
+    ): Outcome<OwnedLink, ConnectError> = reach(client, address, pinned)
         .flatMap { identity.keyPair().mapError { ConnectError.PhoneKeyUnavailable } }
         .flatMap { signIn(client, address.username, it) }
 
@@ -86,9 +89,9 @@ internal class SshjConnector(
         )
     }
 
-    private fun signIn(client: SSHClient, username: String, key: KeyPair): Outcome<HostTransport, ConnectError> =
+    private fun signIn(client: SSHClient, username: String, key: KeyPair): Outcome<OwnedLink, ConnectError> =
         when (val failure = failureOf { client.authPublickey(username, KeyPairWrapper(key)) }) {
-            null -> Outcome.Success(SshjTransport(client, io))
+            null -> Outcome.Success(linkOf(client, io))
             else -> Outcome.Failure(SshFailures.ofSigningIn(failure))
         }
 

@@ -58,6 +58,6 @@ public sealed interface TranscriptItem {
     /** The person stopped the turn. */
     public data class Interrupted(override val record: Int) : TranscriptItem
 
-    /** A turn that failed. */
-    public data class Failure(override val record: Int) : TranscriptItem
+    /** A turn that failed. [text] is the message as written, empty when the line holds none; it is untrusted. */
+    public data class Failure(override val record: Int, val text: String) : TranscriptItem
 }

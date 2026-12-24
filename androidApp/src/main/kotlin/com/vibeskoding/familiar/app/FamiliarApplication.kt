@@ -16,8 +16,14 @@ class FamiliarApplication :
 
     override fun onCreate() {
         super.onCreate()
-        DebugGuards.install(GuardReaction.Crash)
+        installGuards()
         graph.startQueue()
         platform.scope.launch { platform.records.purgeExpired() }
     }
+
+    /**
+     * The app only logs a violation: a phone's own framework raises some while it draws a window, and ending the
+     * process for those closed the app on the owner's phone (2026-12-24). A test that wants more installs it itself.
+     */
+    internal fun installGuards() = DebugGuards.install(GuardReaction.Log)
 }

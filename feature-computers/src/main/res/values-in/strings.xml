@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="computers_state_paused">Tidak tersambung</string>
+    <string name="computers_state_no_network">Tidak ada jaringan</string>
+    <string name="computers_state_unreachable">Tidak terjangkau</string>
+    <string name="computers_state_sign_in_failed">Gagal masuk</string>
+    <string name="computers_state_identity">Periksa identitas</string>
+    <string name="computers_state_too_old">SSH terlalu lama</string>
+    <string name="computers_no_network_explained">Ponsel ini tidak punya jaringan. Sambungan kembali sendiri begitu ada jaringan.</string>
+    <string name="computers_vpn_hint">Apakah VPN Anda aktif?</string>
+    <string name="computers_connected_explained">Ponsel ini dan komputer sudah saling percaya. Sesi Anda tampil di daftar.</string>
+    <string name="computers_done">Selesai</string>
+</resources>

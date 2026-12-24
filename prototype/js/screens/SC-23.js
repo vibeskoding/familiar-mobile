@@ -2,7 +2,8 @@
   'use strict';
   // SC-23 Model and effort, a compact picker modal opened from the model chip in the composer footer: one-line model rows (check on the
   // current one), then one effort row (a stepped slider). Lists only the CLI-reported models and efforts of the seed (`models`, `efforts`).
-  // A model tap applies at once, updates the chip, adds a system row and closes; an effort step does the same and keeps the modal open.
+  // A model tap applies at once, updates the chip, adds a system row and closes; an effort step keeps the modal open and reads
+  // "High, applying…" until the CLI took it (composer.setEffort).
   const h = Fam.h;
   const MODEL_ICON = 'memory';
   const EFFORT_ICON = 'speed';
@@ -25,28 +26,34 @@
       el.removeAttribute('aria-labelledby');
       el.setAttribute('aria-label', 'Model and effort');
 
-      function choose(key, value, rowText, current) {
-        if (value === current) return;
-        lib.setComposerMeta(sessionId, { [key]: value });
-        lib.postSystemRow(sessionId, rowText + value);
-        ctx.announce(rowText + value, 'polite');
+      function chooseModel(value) {
+        if (value === lib.modelOf(sessionId)) return;
+        lib.setComposerMeta(sessionId, { model: value });
+        lib.postSystemRow(sessionId, 'Model set to ' + value);
+        ctx.announce('Model set to ' + value, 'polite');
       }
 
       // The effort row: a native range over the efforts, the name of the step beside it. The value is committed on change, not while dragging.
       function effortRow() {
         const index = Math.max(0, efforts.indexOf(lib.effortOf(sessionId)));
-        const name = h('span', { class: 'sc23-effort__name' }, efforts[index] || '');
+        const name = h('span', { class: 'sc23-effort__name' });
         const range = h('input', { type: 'range', class: 'sc23-effort__range', min: 0, max: Math.max(0, efforts.length - 1), step: 1, value: index, 'aria-label': 'Effort' });
-        const sync = () => { name.textContent = efforts[Number(range.value)]; range.setAttribute('aria-valuetext', name.textContent); };
+        // The level under the thumb; the chosen one says that it is being applied or waits, until the CLI took it.
+        const sync = () => {
+          const level = efforts[Number(range.value)] || '';
+          name.textContent = level === lib.effortOf(sessionId) ? lib.effortText(sessionId) : level;
+          range.setAttribute('aria-valuetext', name.textContent);
+        };
         sync();
+        ctx.subscribe('ui.composer.' + sessionId, sync);
         range.addEventListener('input', sync);
-        range.addEventListener('change', () => choose('effort', efforts[Number(range.value)], 'Effort set to ', lib.effortOf(sessionId)));
+        range.addEventListener('change', () => { if (lib.setEffort(sessionId, efforts[Number(range.value)])) ctx.announce('Effort ' + lib.effortText(sessionId), 'polite'); });
         return { range, node: h('div', { class: 'sc23-effort' }, Fam.icon(EFFORT_ICON, { size: 16 }), h('span', { class: 'sc23-effort__label' }, 'Effort'), range, name) };
       }
 
       const effort = effortRow();
       const items = models.map((name) => ({
-        label: name, icon: MODEL_ICON, checked: name === lib.modelOf(sessionId), onClick: () => choose('model', name, 'Model set to ', lib.modelOf(sessionId)),
+        label: name, icon: MODEL_ICON, checked: name === lib.modelOf(sessionId), onClick: () => chooseModel(name),
       })).concat(efforts.length ? [{ separator: true }, { type: 'custom', node: effort.node }] : []);
       const body = Fam.ui.pickerBody({ title: 'Model and effort', icon: MODEL_ICON, items, onPick: () => ctx.close() });
       ctx.body.append(body.el);

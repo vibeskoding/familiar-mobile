@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.host.transport
 
 import kotlin.random.Random
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 /** Every time budget of a connection, in one place (architecture section 6.1). */
@@ -21,6 +22,15 @@ public object HostTimings {
 
     /** The computer ends a late script itself; the phone waits this much longer before it gives up. */
     public val scriptGrace: Duration = 5.seconds
+
+    /** After a change of network, how long an open connection has to prove that it still works (NFR-A2). */
+    public val probe: Duration = 2.seconds
+
+    /**
+     * A followed script ends itself after this time, so that nothing stays on a computer for ever even if the end of
+     * its channel went unnoticed there. The reader follows again from its offset.
+     */
+    public val longestFollow: Duration = 24.hours
 
     /** Pause between two reads of the session list while the list is on screen. */
     public val refresh: Duration = 5.seconds

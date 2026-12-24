@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="computers_state_paused">Not connected</string>
+    <string name="computers_state_no_network">No network</string>
+    <string name="computers_state_unreachable">Unreachable</string>
+    <string name="computers_state_sign_in_failed">Sign-in failed</string>
+    <string name="computers_state_identity">Check identity</string>
+    <string name="computers_state_too_old">SSH too old</string>
+    <string name="computers_no_network_explained">This phone has no network. It connects again as soon as there is one.</string>
+    <string name="computers_vpn_hint">Is your VPN on?</string>
+    <string name="computers_connected_explained">This phone and the computer trust each other. Your sessions show in the list.</string>
+    <string name="computers_done">Done</string>
+</resources>

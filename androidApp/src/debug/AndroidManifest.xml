@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name=".CrashReporter"
+            android:authorities="${applicationId}.crash"
+            android:exported="false" />
+        <!-- A second launcher icon: it shows the last crash even when the app cannot start. -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="true"
+            android:label="Familiar crash log"
+            android:process=":crash"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

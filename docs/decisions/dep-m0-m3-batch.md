@@ -17,6 +17,12 @@ the artifact metadata on Maven Central and Google Maven, activity from the GitHu
 No library, on purpose: biometric prompt, Ed25519, PDF, pictures, media and archives use the platform (minSdk 33);
 navigation is a small back stack in `androidApp`; injection is manual.
 
-Not checked here: known vulnerabilities, R8 size and memory. P9 checks them with the APK size gate (TE-74) and adds the
-artifacts of this table to `NOTICE.md` and `legal/licenses/` (slice 1 brings the texts for sshj, Bouncy Castle and slf4j;
-the BSD-2 text of commonmark is missing).
+Known vulnerabilities, checked by P9 on 2026-12-24 with `tools/security/osv_check.py` (source: osv.dev): the 158
+libraries of the release class path have **0 advisories**. The whole build, tools and tests included (799 components of
+`gradle/verification-metadata.xml`), has 20, all on older versions that other tools bring along and that do not ship:
+bcprov and bcpkix 1.80.2, guava 33.3.1-jre and 33.4.0-jre, jose4j 0.9.5, jdom2 2.0.6, lz4-java 1.7.1, okio 2.2.2,
+commons-lang3 3.16.0, httpclient 4.5.6, opentelemetry-api 1.41.0. Run the check again before every release.
+
+The artifacts of this table are in `NOTICE.md`, `legal/licenses/` and `legal/shipped-libraries.tsv` since 2026-12-24.
+
+Not checked here: R8 size and memory (APK size gate, TE-74).

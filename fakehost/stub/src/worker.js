@@ -17,6 +17,7 @@ const { createSessionIo } = require('./session-io');
 const { createStore } = require('./store');
 const { createTranscript, transcriptPath } = require('./transcript');
 const { isFolderTrusted } = require('./trust');
+const { createTerminalState } = require('./terminal-state');
 
 const MAX_PROMPT_BYTES = 1024 * 1024;
 const SESSION_END_TIMEOUT_S = 1.5;
@@ -49,14 +50,16 @@ function createJobHooks({ config, id, session, env }) {
   });
 }
 
-/** Serves attached terminals: the screen on connect, `submit` into the inbox, `answer` into the dialog. */
-function serve({ io, dialogs, inbox, id }) {
+/** Serves attached terminals: the screen on connect, `submit` into the inbox, `answer` into the dialog, `mode` and `rewind` into the terminal state. */
+function serve({ io, dialogs, inbox, id, terminal }) {
   return (connection) => {
     io.addClient(connection);
-    connection.send({ t: 'screen', id, state: io.session().state, dialog: dialogs.pending(), recent: io.recent });
+    connection.send({ t: 'screen', id, state: io.session().state, dialog: dialogs.pending(), recent: io.recent, ui: terminal.view() });
     connection.onMessage((message) => {
       if (message.t === 'submit' && typeof message.text === 'string' && Buffer.byteLength(message.text) <= MAX_PROMPT_BYTES) inbox.push(message.text);
       else if (message.t === 'answer' && typeof message.dialogId === 'string') dialogs.answer(message.dialogId, { behavior: message.behavior, answers: message.answers });
+      else if (message.t === 'mode') terminal.setMode(message.mode);
+      else if (message.t === 'rewind') terminal.rewind(message);
     });
   };
 }
@@ -87,6 +90,7 @@ async function runWorker(config, id, env = process.env) {
     recordReceived: io.receive,
   });
   const commands = createLocalCommands({ config, env, store, source, io, transcript: { get: () => transcript, set: (t) => { transcript = t; } } });
+  const terminal = createTerminalState({ io, transcript: () => transcript });
   const lifecyclePayload = (event, fields) => buildPayload(event, io.session(), transcript.file, undefined, fields);
   let stopping = null;
 
@@ -94,7 +98,10 @@ async function runWorker(config, id, env = process.env) {
     io.setState('working');
     try {
       if (text.startsWith('/')) commands.run(text);
-      else await engine.runTurn(loadScenario(chooseScenarioName(config), config.scenarioDir), text);
+      else {
+        terminal.remember(text);
+        await engine.runTurn(loadScenario(chooseScenarioName(config), config.scenarioDir), text);
+      }
     } catch (err) {
       if (err instanceof Stopped) throw err;
       io.emit(`stub error: ${err.message}`);
@@ -112,7 +119,7 @@ async function runWorker(config, id, env = process.env) {
     inbox.close();
   }
 
-  const server = await ipc.listen(socketEndpointOf(config, id), serve({ io, dialogs, inbox, id }));
+  const server = await ipc.listen(socketEndpointOf(config, id), serve({ io, dialogs, inbox, id, terminal }));
   const lifetime = setTimeout(() => shutdown('lifetime'), config.maxLifetimeMs);
   for (const signal of STOP_SIGNALS) process.on(signal, () => shutdown('stop'));
 

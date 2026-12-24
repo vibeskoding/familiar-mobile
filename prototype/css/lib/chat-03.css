@@ -148,3 +148,10 @@
 }
 .fam-decision .fam-btn--outline { background: transparent; color: var(--fam-fg); border-color: var(--fam-border); }
 .fam-decision .fam-btn--outline:hover:not([disabled]) { background: var(--fam-surface-2); filter: none; }
+
+/* ---- A press that answered nothing: one line on the app bar of the card's screen, never over an answer; taps go through it. ---- */
+.fam-press-note {
+  position: absolute; inset: 0 0 auto; z-index: var(--fam-z-snackbar); display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-height: var(--fam-appbar-h); margin: 0; padding: 0 var(--fam-space-3); background: var(--fam-surface-2); color: var(--fam-fg);
+  border-bottom: 1px solid var(--fam-border); font-size: var(--fam-fs-meta); text-align: center; pointer-events: none;
+}

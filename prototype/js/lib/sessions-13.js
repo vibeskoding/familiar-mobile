@@ -13,9 +13,11 @@
    *   approvals.setUp(sessionId)   opens SC-08 for the session's computer.
    *   approvals.warns(sessionId)   -> boolean; the dot on the session's ⋮ shows only when not watching (never for unknown).
    *   approvals.noPrompts(sessionId) -> boolean; the session's mode asks for nothing (auto, bypass), so no card will come.
-   *   approvals.note(ctx, sessionId) -> Node   the muted line "No approvals needed in this mode", shown while the mode asks for nothing and no
-   *       card of the session waits; it keeps itself current through ctx.
-   * Complexity: O(computers + cards of the session) per call.
+   *   approvals.log(sessionId) -> {note, done, fresh}   what the Approvals popup (SC-108) holds: the sentence of a mode that asks for nothing ('' in any
+   *       other), the closed requests, the newest first, and how many of them the popup has not shown yet (store `ui.approvalsSeen.<sessionId>`).
+   *   approvals.paths(sessionId) -> [path]   the store paths the popup and its button follow
+   *   approvals.markSeen(sessionId)   the popup shows them all now
+   * Complexity: O(computers + cards) per call.
    */
   const h = Fam.h;
   Fam.lib = Fam.lib || {};
@@ -68,17 +70,21 @@
     return NO_PROMPT_MODES.includes(mode);
   }
 
-  function note(ctx, sessionId) {
-    const root = h('p', { class: 'sess13-note', hidden: true }, NOTE_TEXT);
-    const pending = () => {
-      const cards = Fam.lib.chat && Fam.lib.chat.cards;
-      return cards ? cards.pending(sessionId).length : 0;
-    };
-    const refresh = () => { root.hidden = !(noPrompts(sessionId) && pending() === 0); };
-    ['sessions', 'cards', 'ui.composer.' + sessionId].forEach((path) => ctx.subscribe(path, refresh));
-    refresh();
-    return root;
+  const seenPath = (sessionId) => 'ui.approvalsSeen.' + sessionId;
+
+  function log(sessionId) {
+    const cards = Fam.lib.chat && Fam.lib.chat.cards;
+    const done = cards ? cards.closed(sessionId) : [];
+    const seen = new Set(Fam.store.get(seenPath(sessionId)) || []);
+    return { note: noPrompts(sessionId) ? NOTE_TEXT : '', done, fresh: done.filter((card) => !seen.has(card.id)).length };
   }
 
-  Fam.lib.sessions.approvals = { watch, detailRow, setUp, warns, noPrompts, note, NOTE_TEXT };
+  const paths = (sessionId) => ['sessions', 'cards', 'ui.composer.' + sessionId, seenPath(sessionId)];
+
+  function markSeen(sessionId) {
+    const info = log(sessionId);
+    if (info.fresh) Fam.store.set(seenPath(sessionId), info.done.map((card) => card.id));
+  }
+
+  Fam.lib.sessions.approvals = { watch, detailRow, setUp, warns, noPrompts, log, paths, markSeen };
 }(window.Fam = window.Fam || {}));

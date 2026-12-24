@@ -2,7 +2,8 @@ package com.vibeskoding.familiar.core.session
 
 /**
  * One row of the session list: the fields of an entry of the agent list the host prints as JSON, plus the annotations
- * the app adds ([inPanel], [inOtherWindow], [endState], [rewoundTo], [continued]).
+ * the app adds ([inPanel], [inOtherWindow], [endState], [rewoundTo], [continued]) and the facts of the saved
+ * conversation ([title], [lastActivity], [forkedFrom], [olderJobs]).
  *
  * Every text field is untrusted data from the host and is kept as received: an unknown value is not an error, it falls
  * through to a default in [stateOf]. A field that is absent is `null`.
@@ -43,7 +44,18 @@ public data class SessionRow(
      * [SessionState.Rewound] in [stateOf].
      */
     val continued: Boolean = false,
+    /** Title of the saved conversation: the person's own, else the agent's, else the first prompt. */
+    val title: String? = null,
+    /** Last write to the conversation, milliseconds since the epoch. */
+    val lastActivity: Long? = null,
+    /** Id of the conversation this one was forked from. */
+    val forkedFrom: String? = null,
+    /** How many older background jobs of the same conversation this row stands for. */
+    val olderJobs: Int = 0,
 ) {
+    /** The last activity, else the start: what the list sorts and dates a row by. */
+    public val lastActiveAt: Long? get() = lastActivity ?: startedAt
+
     /** True when the row names a process. */
     public val hasProcess: Boolean get() = pid != null && pid in FIRST_PID..MAX_SAFE_PID
 

@@ -1,0 +1,130 @@
+package com.vibeskoding.familiar.ui.system.render
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import com.vibeskoding.familiar.core.design.IconTokens
+import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.design.TypeTokens
+import com.vibeskoding.familiar.core.render.MarkdownBlock
+import com.vibeskoding.familiar.core.render.MarkdownItem
+import com.vibeskoding.familiar.ui.system.component.FamiliarIconImage
+import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
+import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import com.vibeskoding.familiar.ui.system.theme.toColor
+import com.vibeskoding.familiar.ui.system.theme.toComposeDp
+import com.vibeskoding.familiar.ui.system.theme.toTextUnit
+
+/** The line of a rule, a table and a code block is this part of the smallest space. */
+private const val LINE_SHARE = 0.25f
+
+internal fun hairline(): Dp = SpacingTokens.s1.toComposeDp() * LINE_SHARE
+
+/** [blocks], one below the other. */
+@Composable
+internal fun MarkdownBlocks(blocks: List<MarkdownBlock>, onLink: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, Arrangement.spacedBy(SpacingTokens.gapBlock.toComposeDp())) {
+        blocks.forEach { MarkdownBlockView(it, onLink) }
+    }
+}
+
+/** One block of Markdown as native text. [onLink] gets the target of a tapped link as written. */
+@Composable
+fun MarkdownBlockView(block: MarkdownBlock, onLink: (String) -> Unit, modifier: Modifier = Modifier) {
+    when (block) {
+        is MarkdownBlock.Paragraph -> RichLineText(block.line, onLink, modifier)
+
+        is MarkdownBlock.Heading ->
+            RichLineText(block.line, onLink, modifier.semantics { heading() }, headingStyle(block.level))
+
+        is MarkdownBlock.Code -> CodeBlockView(CodeInput(block.text, block.language), modifier)
+
+        is MarkdownBlock.Quote -> QuoteView(block, onLink, modifier)
+
+        is MarkdownBlock.Items -> Column(modifier, Arrangement.spacedBy(SpacingTokens.s1.toComposeDp())) {
+            block.items.forEach { ItemView(it, onLink) }
+        }
+
+        is MarkdownBlock.Table -> TableView(block, onLink, modifier)
+
+        MarkdownBlock.Rule -> Box(
+            modifier
+                .fillMaxWidth()
+                .height(hairline())
+                .background(FamiliarTheme.palette.surface.border.toColor()),
+        )
+
+        is MarkdownBlock.Source -> BasicText(visible(block.text), modifier, style = codeStyle())
+    }
+}
+
+@Composable
+private fun headingStyle(level: Int): TextStyle {
+    val size = when (level) {
+        1 -> TypeTokens.extraLarge
+        2 -> TypeTokens.large
+        else -> TypeTokens.chat
+    }.toTextUnit()
+    return bodyStyle().copy(fontSize = size, lineHeight = size * TypeTokens.LEADING, fontWeight = FontWeight.SemiBold)
+}
+
+@Composable
+private fun QuoteView(quote: MarkdownBlock.Quote, onLink: (String) -> Unit, modifier: Modifier) {
+    val colour = FamiliarTheme.palette.surface.border.toColor()
+    val edge = SpacingTokens.s1.toComposeDp() / 2
+    val line = Modifier.drawBehind {
+        val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - edge.toPx()
+        drawRect(colour, Offset(left, 0f), Size(edge.toPx(), size.height))
+    }
+    MarkdownBlocks(quote.blocks, onLink, modifier.then(line).padding(start = SpacingTokens.s3.toComposeDp()))
+}
+
+@Composable
+private fun ItemView(item: MarkdownItem, onLink: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(SpacingTokens.s2.toComposeDp())) {
+        val isDone = item.isDone
+        if (isDone == null) {
+            val muted = FamiliarTheme.palette.surface.foregroundMuted.toColor()
+            BasicText(
+                item.marker,
+                Modifier.widthIn(min = SpacingTokens.s3.toComposeDp()),
+                style = bodyStyle().copy(color = muted),
+            )
+        } else {
+            TaskMark(isDone)
+        }
+        MarkdownBlocks(item.blocks, onLink, Modifier.weight(1f))
+    }
+}
+
+/** A task is told by its icon and by its words, never by colour alone. */
+@Composable
+private fun TaskMark(isDone: Boolean) {
+    val palette = FamiliarTheme.palette
+    FamiliarIconImage(
+        icon = if (isDone) FamiliarIcon.Check else FamiliarIcon.Block,
+        label = stringResource(if (isDone) R.string.render_task_done else R.string.render_task_open),
+        modifier = Modifier.padding(top = SpacingTokens.s1.toComposeDp()),
+        colour = if (isDone) palette.accent.success else palette.surface.foregroundMuted,
+        size = IconTokens.row,
+    )
+}
