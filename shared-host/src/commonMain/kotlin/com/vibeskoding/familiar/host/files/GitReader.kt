@@ -1,10 +1,14 @@
 package com.vibeskoding.familiar.host.files
 
+import com.vibeskoding.familiar.core.files.ChangeSize
+import com.vibeskoding.familiar.core.files.GitChange
 import com.vibeskoding.familiar.core.files.RepositoryStatus
+import com.vibeskoding.familiar.core.files.parseGitCounts
 import com.vibeskoding.familiar.core.files.parseGitStatus
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.flatMap
-import com.vibeskoding.familiar.core.result.mapError
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.result.map
 import com.vibeskoding.familiar.core.text.shellQuote
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.transport.HostTransport
@@ -28,43 +32,19 @@ public sealed interface GitAnswer {
 /** The last commit of a branch. */
 public data class LastCommit(val subject: String, val atSeconds: Long)
 
-private const val EXIT_NO_FOLDER = 3
-private const val EXIT_NO_GIT = 4
-private const val EXIT_NO_REPOSITORY = 5
-
 /** `git status` runs after every change of a file, so it may not cost more than this. */
 private val STATUS_TIMEOUT: Duration = 5.seconds
 
-/** Caps of one answer: they bound the memory of the phone, and the line says when one was reached. */
-private const val MAX_CHANGED_PATHS = 10_000
-private const val MAX_STATUS_BYTES = 2 * 1024 * 1024
+/** The person waits for a diff, also for that of a large file. */
+private val DIFF_TIMEOUT: Duration = 20.seconds
 
 private const val END = '\u0000'
-
-/**
- * Enters `$1` and finds the repository. Git never waits for a lock the agent holds, never starts a program that the
- * repository names, and never asks for a password.
- */
-private val ENTER_REPOSITORY = """
-    cd -- "${'$'}1" || exit $EXIT_NO_FOLDER
-    command -v git >/dev/null 2>&1 || exit $EXIT_NO_GIT
-    export LC_ALL=C GIT_OPTIONAL_LOCKS=0 GIT_TERMINAL_PROMPT=0
-    git() { command git -c core.fsmonitor=false -c core.quotePath=false --no-pager "${'$'}@"; }
-    top=$(git rev-parse --show-toplevel 2>/dev/null) || exit $EXIT_NO_REPOSITORY
-""".trimIndent()
-
-private val STATUS_SCRIPT = """
-    printf '%s\0' "${'$'}top"
-    git status --porcelain=v2 -z --branch --ignored | head -c $MAX_STATUS_BYTES
-""".trimIndent()
-
-private const val LAST_COMMIT_SCRIPT = "git log -1 --format='%ct %s'"
 
 /** Reads the state of a repository on the computer; it never changes one. */
 public class GitReader(private val transport: HostTransport) {
     /** The changes of the repository around the folder [project]. */
     public suspend fun status(project: String): Outcome<GitAnswer, HostError> =
-        when (val answer = run(project, STATUS_SCRIPT)) {
+        when (val answer = run(STATUS_SCRIPT, STATUS_TIMEOUT, project)) {
             is Outcome.Success -> Outcome.Success(answerOf(answer.value))
 
             is Outcome.Failure ->
@@ -73,18 +53,32 @@ public class GitReader(private val transport: HostTransport) {
 
     /** The last commit of the branch, or null when it has none. */
     public suspend fun lastCommit(project: String): Outcome<LastCommit?, HostError> =
-        when (val answer = run(project, LAST_COMMIT_SCRIPT)) {
-            is Outcome.Success -> Outcome.Success(commitOf(answer.value))
-            is Outcome.Failure -> answer
-        }
+        run(LAST_COMMIT_SCRIPT, STATUS_TIMEOUT, project).map(::commitOf)
 
-    private suspend fun run(project: String, script: String): Outcome<ScriptOutput, HostError> = shellQuote(project)
-        .mapError { HostError.Rejected("the folder name holds a zero character") }
-        .flatMap { folder ->
-            val lines = listOf("set -- $folder", ENTER_REPOSITORY, script)
-            transport.run(lines.joinToString("\n"), STATUS_TIMEOUT)
+    /** How many lines changed in each file since the last commit, by path. */
+    public suspend fun counts(project: String): Outcome<Map<String, ChangeSize>, HostError> =
+        run(COUNTS_SCRIPT, DIFF_TIMEOUT, project).map { parseGitCounts(it.stdout) }
+
+    /** What changed in one file since the last commit. Only [ProjectChanges] asks, after the rules allowed it. */
+    internal suspend fun diff(project: String, change: GitChange): Outcome<ChangeDiff, HostError> =
+        run(DIFF_SCRIPT, DIFF_TIMEOUT, project, change.path, change.oldPath ?: change.path).flatMap(::diffOf)
+
+    /** Runs [script] in the repository of the first of the [arguments]. */
+    private suspend fun run(
+        script: String,
+        timeout: Duration,
+        vararg arguments: String,
+    ): Outcome<ScriptOutput, HostError> {
+        val words = arguments.map { shellQuote(it).getOrNull() ?: return Outcome.Failure(ZERO_IN_NAME) }
+        val lines = listOf("set -- ${words.joinToString(" ")}", ENTER_REPOSITORY, script)
+        return transport.run(lines.joinToString("\n"), timeout).flatMap { output ->
+            if (output.exitCode == EXIT_STARTS_PROGRAM) Outcome.Failure(STARTS_PROGRAM) else Outcome.Success(output)
         }
+    }
 }
+
+private val ZERO_IN_NAME = HostError.Rejected("a file or folder name holds a zero character")
+private val STARTS_PROGRAM = HostError.Rejected("this git is too old to keep programs of the repository from running")
 
 private fun answerOf(output: ScriptOutput): GitAnswer = when (output.exitCode) {
     0 -> {
@@ -106,3 +100,29 @@ private fun commitOf(output: ScriptOutput): LastCommit? {
         null
     }
 }
+
+private const val DIFF_FIELDS = 3
+
+/** Each line of a content starts with its mark, so these two can only come from git itself. */
+private const val HUNK = "\n@@"
+private const val BINARY = "\nBinary files "
+
+private fun diffOf(output: ScriptOutput): Outcome<ChangeDiff, HostError> {
+    val fields = output.stdout.split(END, limit = DIFF_FIELDS)
+    if (output.exitCode != 0 || fields.size < DIFF_FIELDS) return Outcome.Failure(NO_DIFF)
+    val (before, after, answer) = fields
+    val ending = answer.substringAfterLast(END, "")
+    val complete = ending == DIFF_DONE
+    if (!complete && ending.startsWith("exit ")) return Outcome.Failure(NO_DIFF)
+    // The last line of a diff that was cut may be half a line.
+    val diff = if (complete) answer.substringBeforeLast(END) else answer.substringBeforeLast('\n') + "\n"
+    return Outcome.Success(
+        when {
+            HUNK in diff -> ChangeDiff.Text(diff, complete)
+            BINARY in diff -> ChangeDiff.Binary(before.trim().toLongOrNull(), after.trim().toLongOrNull())
+            else -> ChangeDiff.NoLines
+        },
+    )
+}
+
+private val NO_DIFF = HostError.Failed("git did not compare the file")
