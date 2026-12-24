@@ -28,6 +28,12 @@ public sealed interface TypeError {
     /** The session does not offer this choice, for example a mode it was not started with. */
     public data object NotOffered : TypeError
 
+    /**
+     * The switch can pass [mode], which lets more run than the mode before and the one asked for, and the person did
+     * not agree to it. No key was pressed.
+     */
+    public data class PassesLooserMode(val mode: SessionMode) : TypeError
+
     /** The text is empty once the characters a terminal must not receive are removed. */
     public data object NothingToType : TypeError
 
@@ -55,8 +61,12 @@ public sealed interface GuardedFlow {
     /** The kind, as [SessionTerminal.offered] lists it. */
     public val action: GuardedAction
 
-    /** Switch to [mode]; [TypeError.NotOffered] when the session does not have it. */
-    public data class SwitchMode(val mode: SessionMode) : GuardedFlow {
+    /**
+     * Switch to [mode]; [TypeError.NotOffered] when the session does not have it. The program steps through its modes,
+     * so a switch can pass a looser one. It is refused with [TypeError.PassesLooserMode] until [agreedToPass] is the
+     * mode that error names, which the person confirmed by its name.
+     */
+    public data class SwitchMode(val mode: SessionMode, val agreedToPass: SessionMode? = null) : GuardedFlow {
         override val action: GuardedAction get() = GuardedAction.SwitchMode
     }
 
