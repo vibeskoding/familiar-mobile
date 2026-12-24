@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="system_back">Back</string>
+    <string name="system_cancel">Cancel</string>
+    <string name="system_close">Close</string>
+    <string name="system_more_actions">More actions</string>
+</resources>
