@@ -18,6 +18,8 @@
     <string name="composer_sends_when_connected">Akan dikirim saat tersambung</string>
     <string name="composer_sends_after_compaction">Dikirim setelah percakapan dipadatkan</string>
     <string name="composer_answer_first">Jawab kartunya dulu.</string>
+    <string name="composer_starting_session">Memulai sesi…</string>
+    <string name="composer_not_started">Tidak terkirim: sesi tidak dapat dimulai.</string>
     <string name="composer_compacts_after_turn">Dipadatkan saat giliran ini selesai.</string>
     <string name="composer_compacts_after_queue">Dipadatkan setelah pesan dalam antrean terkirim atau dihapus.</string>
     <string name="composer_compaction">Padatkan percakapan</string>
@@ -49,6 +51,11 @@
     <string name="composer_typed_elsewhere">Ada draf yang diketik di komputer. Pesan menunggu sampai kotaknya kosong.</string>
     <string name="composer_nothing_to_type">Pesan tidak memiliki teks yang dapat diterima komputer.</string>
     <string name="composer_host_failed">Komputer belum menerima pesan. Pesan tetap di antrean dan akan dicoba lagi.</string>
+    <string name="composer_folder_gone">Folder sesi ini sudah tidak ada.</string>
+    <string name="composer_runs_elsewhere">Program lain di komputer menjalankan sesi ini. Tutup di sana, lalu kirim lagi.</string>
+    <string name="composer_copy_removed">Komputer memulai salinan, bukan sesi ini. Salinan itu kosong dan sudah dihapus. Lanjutkan sesi ini di komputer.</string>
+    <string name="composer_copy_kept">Komputer memulai salinan, bukan sesi ini, dan salinan itu dibiarkan. Lanjutkan sesi ini di komputer.</string>
+    <string name="composer_start_failed">Komputer tidak dapat memulai sesi ini. Coba lagi, atau buka di komputer.</string>
     <string name="composer_add">Tambahkan ke pesan</string>
     <string name="composer_mention">Sebut berkas</string>
     <string name="composer_mention_title">Sebut berkas atau folder</string>

@@ -46,7 +46,7 @@ internal fun release(state: OutboxState, now: Long): OutboxState {
 internal fun releaseAt(state: OutboxState): Long? =
     state.freeSinceMillis?.let { maxOf(it + PromptLimits.SETTLE_MILLIS, state.pausedUntilMillis) }
 
-internal fun wakeAt(state: OutboxState): Long? {
+internal fun tickAt(state: OutboxState): Long? {
     val items = state.items.mapNotNull { item ->
         if (item.delivery == PromptDelivery.Held) {
             item.createdAtMillis + PromptLimits.HOLD_MILLIS + 1

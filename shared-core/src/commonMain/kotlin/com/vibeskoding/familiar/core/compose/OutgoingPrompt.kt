@@ -31,6 +31,9 @@ public enum class PromptHold {
     /** The session takes a message. */
     Turn,
 
+    /** As [Turn], after the session was started for it; it starts the session no second time. */
+    Start,
+
     /** The compaction that must make room for it ends. */
     Compaction,
 
@@ -48,6 +51,9 @@ public enum class NotSentReason {
 
     /** The compaction that had to make room for it failed. */
     CompactionFailed,
+
+    /** No process runs the session, and starting one did not work. */
+    NotStarted,
 }
 
 /** A message the person wrote. [attachmentPaths] are absolute paths on the computer. */

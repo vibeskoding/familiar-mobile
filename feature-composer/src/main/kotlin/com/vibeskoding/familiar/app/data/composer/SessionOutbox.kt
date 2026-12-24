@@ -10,6 +10,7 @@ import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.host.composer.OutboxView
 import com.vibeskoding.familiar.host.composer.SendProblem
+import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TypeError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -93,13 +94,35 @@ internal class SessionOutbox(
             if (saved) stored = step.state
             step.type?.let { if (saved) toType.send(it to before.unanswered) else notStored(it) }
             timer?.cancel()
-            timer = step.wakeAtMillis?.let(::tickAt)
+            timer = step.tickAtMillis?.let(::tickAt)
+            if (step.startsSession) if (saved) scope.launch { startSession() } else notStarted(SendProblem.NotStored)
         }
     }
 
     private fun tickAt(millis: Long): Job = scope.launch {
         delay(millis - ports.clock.nowMillis())
         events.send(OutboxEvent.Tick)
+    }
+
+    /** Starts a process for the session and says how it ended. The launch goes on when nobody waits for it any more. */
+    private suspend fun startSession() {
+        shown.update { it.copy(problem = null) }
+        when (val woken = ports.sessions().wake(session)) {
+            is Outcome.Failure -> notStarted(SendProblem.NotStarted(woken.error))
+
+            // Another session is a copy, and a message never goes to a conversation the person did not choose.
+            is Outcome.Success ->
+                if (woken.value == session) {
+                    post(OutboxEvent.Woken)
+                } else {
+                    notStarted(SendProblem.NotStarted(WakeError.Copied(isRemoved = false)))
+                }
+        }
+    }
+
+    private fun notStarted(problem: SendProblem) {
+        shown.update { it.copy(problem = problem) }
+        post(OutboxEvent.NotWoken)
     }
 
     private fun notStored(prompt: OutgoingPrompt) {
@@ -136,6 +159,7 @@ internal class SessionOutbox(
         launch(start = CoroutineStart.UNDISPATCHED) {
             ports.activity().newItems(session).collect { events.send(OutboxEvent.Seen(it)) }
         }
+        launch { ports.asleep(session).collect { events.send(OutboxEvent.Asleep(it)) } }
         launch { ports.connected(session.computerId).collect { events.send(OutboxEvent.Connected(it)) } }
         launch { ports.autoCompact.collect { events.send(OutboxEvent.AutoCompact(it)) } }
         launch { ports.activity().turn(session).collect { events.send(OutboxEvent.Turn(it)) } }
@@ -145,6 +169,7 @@ internal class SessionOutbox(
     private suspend fun forgetSession() {
         events.send(OutboxEvent.Turn(TurnState.Unknown))
         events.send(OutboxEvent.Connected(false))
+        events.send(OutboxEvent.Asleep(false))
     }
 }
 

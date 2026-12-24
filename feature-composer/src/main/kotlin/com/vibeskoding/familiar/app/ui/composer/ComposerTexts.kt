@@ -40,6 +40,7 @@ private fun waitingText(prompt: OutgoingPrompt, outbox: OutboxState): Int = when
     prompt.kind == PromptKind.Compaction && prompt != outbox.next -> R.string.composer_compacts_after_queue
     prompt.hold == PromptHold.Compaction -> R.string.composer_sends_after_compaction
     outbox.typingBlock == QueueBlock.Offline -> R.string.composer_sends_when_connected
+    outbox.typingBlock == QueueBlock.Asleep -> R.string.composer_starting_session
     outbox.typingBlock == QueueBlock.Card -> R.string.composer_answer_first
     outbox.typingBlock == QueueBlock.Compacting -> R.string.composer_sends_after_compaction
     prompt.kind == PromptKind.Compaction -> R.string.composer_compacts_after_turn
@@ -51,6 +52,7 @@ private fun notSentText(reason: NotSentReason?): Int = when (reason) {
     NotSentReason.Unconfirmed, null -> R.string.composer_unconfirmed
     NotSentReason.Expired -> R.string.composer_expired
     NotSentReason.CompactionFailed -> R.string.composer_not_sent_compaction
+    NotSentReason.NotStarted -> R.string.composer_not_started
 }
 
 @StringRes
@@ -87,6 +89,11 @@ internal fun textOf(trouble: SendTrouble): Int = when (trouble) {
     SendTrouble.TypedElsewhere -> R.string.composer_typed_elsewhere
     SendTrouble.NothingToType -> R.string.composer_nothing_to_type
     SendTrouble.HostFailed -> R.string.composer_host_failed
+    SendTrouble.FolderGone -> R.string.composer_folder_gone
+    SendTrouble.RunsElsewhere -> R.string.composer_runs_elsewhere
+    SendTrouble.CopyRemoved -> R.string.composer_copy_removed
+    SendTrouble.CopyKept -> R.string.composer_copy_kept
+    SendTrouble.StartFailed -> R.string.composer_start_failed
 }
 
 private const val PERCENT = 100

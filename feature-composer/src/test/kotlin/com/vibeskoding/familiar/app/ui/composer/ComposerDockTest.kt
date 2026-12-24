@@ -18,6 +18,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.composer.TestServices
+import com.vibeskoding.familiar.app.composer.entryOf
 import com.vibeskoding.familiar.app.composer.outboxPorts
 import com.vibeskoding.familiar.app.composer.testSession
 import com.vibeskoding.familiar.app.data.composer.Drafts
@@ -28,10 +29,14 @@ import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
 import com.vibeskoding.familiar.core.compose.PromptLimits
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.composer.MentionSource
 import com.vibeskoding.familiar.host.fake.FakeLink
+import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TypeError
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -41,7 +46,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import kotlin.test.assertEquals
 
 /** The box and the messages on their way, joined to the real outbox; only the computer is played by the test. */
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
@@ -151,6 +155,48 @@ class ComposerDockTest {
         settle()
         settle()
         assertEquals(listOf("wait"), services.terminal.typed)
+    }
+
+    @Test
+    fun aSessionWithoutAProcessStartsForTheMessage() {
+        val launch = CompletableDeferred<Unit>()
+        services.sessions.current.value = listOf(entryOf(pid = null))
+        services.sessions.launch = launch
+        show(TurnState.Unknown)
+        compose.onNodeWithText("Message…").assertIsDisplayed()
+        type("wake up")
+        tap("Send")
+        compose.onNodeWithText("Starting the session…").assertIsDisplayed()
+        services.feed.turnState.value = TurnState.Idle
+        launch.complete(Unit)
+        settle()
+        assertEquals(listOf("wake up"), services.terminal.typed)
+    }
+
+    @Test
+    fun aSessionThatCannotStartSaysWhyAndKeepsTheText() {
+        val reasons = mapOf(
+            WakeError.FolderGone to "The folder of this session no longer exists.",
+            WakeError.HeldElsewhere to
+                "Another program on the computer runs this session. Close it there, then send again.",
+            WakeError.Copied(isRemoved = true) to "The computer started a copy instead of this session. " +
+                "The copy was empty and is removed. Continue this session on the computer.",
+            WakeError.Copied(isRemoved = false) to "The computer started a copy instead of this session, " +
+                "and the copy is kept. Continue this session on the computer.",
+            WakeError.Host(HostError.NotConnected) to
+                "The computer could not start this session. Try again, or open it on the computer.",
+        )
+        services.sessions.current.value = listOf(entryOf(pid = null))
+        show(TurnState.Unknown)
+        type("wake up")
+        for ((error, reason) in reasons) {
+            services.sessions.wakeAnswer = { Outcome.Failure(error) }
+            tap(if (services.sessions.woken.isEmpty()) "Send" else "Retry: wake up")
+            compose.onNodeWithText("Not sent: the session could not be started.").assertIsDisplayed()
+            compose.onNodeWithText(reason).assertIsDisplayed()
+        }
+        assertEquals(reasons.size, services.sessions.woken.size)
+        assertEquals(emptyList(), services.terminal.typed)
     }
 
     @Test

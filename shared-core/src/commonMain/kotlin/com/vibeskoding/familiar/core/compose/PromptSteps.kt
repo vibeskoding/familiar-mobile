@@ -13,7 +13,7 @@ internal fun OutgoingPrompt.held(now: Long): OutgoingPrompt = copy(
 
 internal fun OutgoingPrompt.sending(now: Long): OutgoingPrompt = copy(
     delivery = PromptDelivery.Sending,
-    hold = PromptHold.Turn,
+    hold = if (hold == PromptHold.Start) hold else PromptHold.Turn,
     notSent = null,
     typedAtMillis = now,
 )

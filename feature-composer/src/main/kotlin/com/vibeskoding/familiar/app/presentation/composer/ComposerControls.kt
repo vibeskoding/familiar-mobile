@@ -14,8 +14,8 @@ internal enum class ComposerControl { Stop, Queue, Send }
 internal fun composerControls(outbox: OutboxState, hasText: Boolean): Set<ComposerControl> {
     val working = outbox.connected && outbox.turn == TurnState.Working
     return when (outbox.typingBlock) {
-        // Without a connection a sent message waits by itself, so there is nothing to choose.
-        null, QueueBlock.Offline -> when {
+        // A sent message waits by itself for a connection and for the start of the session: there is nothing to choose.
+        null, QueueBlock.Offline, QueueBlock.Asleep -> when {
             working && hasText -> setOf(ComposerControl.Stop, ComposerControl.Queue, ComposerControl.Send)
             working -> setOf(ComposerControl.Stop)
             else -> setOf(ComposerControl.Send)
@@ -43,5 +43,10 @@ internal fun promptActions(prompt: OutgoingPrompt, writing: Boolean): List<Promp
 
     PromptDelivery.Sent -> emptyList()
 
-    PromptDelivery.NotSent -> listOf(PromptAction.Retry, PromptAction.Edit, PromptAction.Remove)
+    PromptDelivery.NotSent ->
+        if (prompt.kind == PromptKind.Compaction) {
+            listOf(PromptAction.Retry, PromptAction.Remove)
+        } else {
+            listOf(PromptAction.Retry, PromptAction.Edit, PromptAction.Remove)
+        }
 }

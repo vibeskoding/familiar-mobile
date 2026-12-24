@@ -36,6 +36,7 @@ class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Disp
             connections = { services.connections },
             terminal = { services.terminal },
             activity = { services.activity },
+            sessions = { services.sessions },
         )
         OutboxDesk(ports, platform.scope, OutboxStore(platform.phoneState), drafts).also(OutboxDesk::start)
     }

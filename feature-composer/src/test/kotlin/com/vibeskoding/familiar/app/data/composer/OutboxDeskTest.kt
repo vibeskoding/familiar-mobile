@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.data.composer
 
 import com.vibeskoding.familiar.app.composer.TestServices
+import com.vibeskoding.familiar.app.composer.entryOf
 import com.vibeskoding.familiar.app.composer.outboxPorts
 import com.vibeskoding.familiar.app.composer.testSession
 import com.vibeskoding.familiar.core.compose.NotSentReason
@@ -8,14 +9,20 @@ import com.vibeskoding.familiar.core.compose.OutboxEvent
 import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.compose.PromptDelivery
 import com.vibeskoding.familiar.core.compose.PromptLimits
+import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.host.composer.SendProblem
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.repository.RepositoryError
+import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TypeError
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -31,8 +38,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OutboxDeskTest {
@@ -259,6 +264,57 @@ class OutboxDeskTest {
         val field = Drafts(first.phone, backgroundScope, dispatcher).of(testSession)
         assertEquals("one\ntwo", field.text.toString())
         assertEquals(emptyList(), first.typed, "a draft is never sent")
+    }
+
+    @Test
+    fun aMessageToASessionWithoutAProcessStartsItOnceAndGoesToIt() = runTest {
+        val app = App(this)
+        val sessions = app.services.sessions
+        val launched = CompletableDeferred<Unit>()
+        sessions.current.value = listOf(entryOf(pid = null))
+        sessions.launch = launched
+        app.send("one")
+        app.send("two")
+        app.pass(PromptLimits.CONFIRM_MILLIS)
+        assertEquals(emptyList(), app.typed)
+        launched.complete(Unit)
+        app.pass(PromptLimits.SETTLE_MILLIS)
+        assertEquals(listOf("one"), app.typed)
+        app.services.feed.prompt("one")
+        app.pass(PromptLimits.SETTLE_MILLIS)
+        assertEquals(listOf("one", "two"), app.typed)
+        assertEquals(listOf(testSession), sessions.woken)
+    }
+
+    @Test
+    fun aFailedStartKeepsTheMessageAndSaysWhy() = runTest {
+        val copy = checkNotNull(SessionId.parse("s-2").getOrNull())
+        val answers = mapOf(
+            Outcome.Failure(WakeError.FolderGone) to WakeError.FolderGone,
+            Outcome.Success(testSession.copy(sessionId = copy)) to WakeError.Copied(isRemoved = false),
+        )
+        for ((answer, error) in answers) {
+            val app = App(this)
+            app.services.sessions.current.value = listOf(entryOf(pid = null))
+            app.services.sessions.wakeAnswer = { answer }
+            app.sendSettled("hello")
+            app.pass(PromptLimits.HOLD_MILLIS)
+            assertEquals(emptyList(), app.typed)
+            assertEquals(NotSentReason.NotStarted, app.items().single().notSent)
+            assertEquals(SendProblem.NotStarted(error), app.desk.view(testSession).first().problem)
+            assertEquals(listOf(testSession), app.services.sessions.woken)
+            app.stop()
+        }
+    }
+
+    @Test
+    fun nothingIsStartedForAMessageThatCannotBeStored() = runTest {
+        val app = App(this, FullPhone())
+        app.services.sessions.current.value = listOf(entryOf(pid = null))
+        app.sendSettled("hello")
+        assertEquals(emptyList(), app.services.sessions.woken)
+        assertEquals(SendProblem.NotStored, app.desk.view(testSession).first().problem)
+        assertEquals("hello", app.items().single().text)
     }
 
     /** Reads, but has no room for a write. */

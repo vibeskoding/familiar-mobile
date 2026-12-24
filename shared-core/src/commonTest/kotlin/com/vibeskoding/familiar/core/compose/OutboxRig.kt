@@ -13,6 +13,10 @@ internal class OutboxRig(turn: TurnState = TurnState.Idle, connected: Boolean = 
     private var wake: Long? = null
     private var record = 0
 
+    /** How often a process was started for the session. */
+    var starts = 0
+        private set
+
     init {
         on(OutboxEvent.Connected(connected))
         on(OutboxEvent.Turn(turn))
@@ -21,7 +25,8 @@ internal class OutboxRig(turn: TurnState = TurnState.Idle, connected: Boolean = 
     fun on(event: OutboxEvent) {
         val step = Outbox.step(state, event, now)
         state = step.state
-        wake = step.wakeAtMillis
+        wake = step.tickAtMillis
+        if (step.startsSession) starts++
         step.type?.let { typed += it }
     }
 

@@ -6,6 +6,9 @@ import com.vibeskoding.familiar.core.session.TurnState
 public enum class QueueBlock {
     Offline,
 
+    /** No process runs the session; the next message starts one. */
+    Asleep,
+
     /** It is not known what the session does. */
     Unknown,
     Working,
@@ -27,6 +30,10 @@ public data class OutboxState(
     val items: List<OutgoingPrompt> = emptyList(),
     val turn: TurnState = TurnState.Unknown,
     val connected: Boolean = false,
+    /** True when it is known that no process runs the session. */
+    val asleep: Boolean = false,
+    /** A process is being started for the session. */
+    val starting: Boolean = false,
     val autoCompact: Boolean = true,
     val compaction: CompactionWatch = CompactionWatch(),
     /** The last compaction that failed, until the next message is typed. */
@@ -51,6 +58,8 @@ public data class OutboxState(
         get() = when {
             !connected -> QueueBlock.Offline
 
+            asleep || starting -> QueueBlock.Asleep
+
             compaction.state is CompactionState.Running -> QueueBlock.Compacting
 
             else -> when (turn) {
@@ -64,7 +73,7 @@ public data class OutboxState(
     /** True when a compaction is about to run: other messages wait behind it. A running turn still reads them. */
     internal val compactsNext: Boolean
         get() = items.any { item ->
-            val goesNext = item.delivery == PromptDelivery.Held && item.hold == PromptHold.Turn
+            val goesNext = item.delivery == PromptDelivery.Held && item.waitsForSession
             item.kind == PromptKind.Compaction && (item.inFlight || (goesNext && turn != TurnState.Working))
         }
 

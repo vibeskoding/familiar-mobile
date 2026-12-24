@@ -8,7 +8,10 @@ private const val MAX_DOUBLINGS = 5
 internal fun add(state: OutboxState, prompt: OutgoingPrompt): OutboxState {
     val empty = prompt.kind != PromptKind.Compaction && prompt.typedText.isBlank()
     val compactsAlready = prompt.kind == PromptKind.Compaction &&
-        (state.compaction.state is CompactionState.Running || state.items.any { it.kind == prompt.kind })
+        (
+            state.compaction.state is CompactionState.Running ||
+                state.items.any { it.kind == prompt.kind && it.delivery != PromptDelivery.NotSent }
+            )
     val known = state.items.any { it.id == prompt.id }
     return if (empty || compactsAlready || known) state else state.copy(items = state.items + prompt)
 }
@@ -41,7 +44,7 @@ internal fun typed(state: OutboxState, id: String, now: Long): OutboxState {
 internal fun refused(state: OutboxState, id: String, now: Long): OutboxState {
     val pause = (PromptLimits.RETRY_FIRST_MILLIS shl state.refusals.coerceAtMost(MAX_DOUBLINGS))
         .coerceAtMost(PromptLimits.RETRY_MAX_MILLIS)
-    return state.change(id) { if (it.inFlight) it.held(now) else it }
+    return state.change(id) { if (it.inFlight) it.held(now).copy(hold = it.hold) else it }
         .copy(refusals = state.refusals + 1, pausedUntilMillis = now + pause)
 }
 

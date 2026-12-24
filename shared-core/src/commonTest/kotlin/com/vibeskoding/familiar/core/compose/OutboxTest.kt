@@ -249,7 +249,7 @@ class OutboxTest {
         assertEquals(false, rig.state.atRest, "its turn may fail and need a compaction")
         rig.pass(PromptLimits.CONFIRM_MILLIS)
         assertTrue(rig.state.atRest)
-        assertNull(Outbox.step(rig.state, OutboxEvent.Tick, rig.now).wakeAtMillis)
+        assertNull(Outbox.step(rig.state, OutboxEvent.Tick, rig.now).tickAtMillis)
     }
 
     @Test

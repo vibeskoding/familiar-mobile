@@ -16,9 +16,15 @@ public object Outbox {
         val told = apply(state, event, nowMillis)
         val sentByPerson = told.items.sendingSince(state)
         val settled = settle(told, nowMillis)
-        if (sentByPerson != null) return OutboxStep(settled, sentByPerson, wakeAt(settled))
-        val released = release(settled, nowMillis)
-        return OutboxStep(released, released.items.sendingSince(settled), wakeAt(released))
+        if (sentByPerson != null) return OutboxStep(settled, sentByPerson, tickAt(settled))
+        val woken = wake(settled)
+        val released = release(woken, nowMillis)
+        return OutboxStep(
+            state = released,
+            type = released.items.sendingSince(woken),
+            tickAtMillis = tickAt(released),
+            startsSession = released.starting && !settled.starting,
+        )
     }
 
     /**
@@ -32,6 +38,10 @@ public object Outbox {
                 item.kind == PromptKind.Compaction && item.delivery != PromptDelivery.Held -> null
                 item.inFlight -> item.unsent(NotSentReason.Unconfirmed)
                 item.hold == PromptHold.Compaction && !compactionWaits -> item.unsent(NotSentReason.CompactionFailed)
+
+                // The start may have been cut short with the app; a session that runs is not started twice.
+                item.hold == PromptHold.Start -> item.copy(hold = PromptHold.Turn)
+
                 else -> item
             }
         }
@@ -66,6 +76,12 @@ public object Outbox {
 
         is OutboxEvent.Connected ->
             state.copy(connected = event.connected).unpausedUnless(state.connected == event.connected)
+
+        is OutboxEvent.Asleep -> state.copy(asleep = event.asleep)
+
+        OutboxEvent.Woken -> state.copy(starting = false, asleep = false)
+
+        OutboxEvent.NotWoken -> notWoken(state)
 
         is OutboxEvent.AutoCompact -> state.copy(autoCompact = event.enabled)
 

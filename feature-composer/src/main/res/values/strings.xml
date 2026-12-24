@@ -18,6 +18,8 @@
     <string name="composer_sends_when_connected">Will send when connected</string>
     <string name="composer_sends_after_compaction">Sends after the conversation is compacted</string>
     <string name="composer_answer_first">Answer the card first.</string>
+    <string name="composer_starting_session">Starting the session…</string>
+    <string name="composer_not_started">Not sent: the session could not be started.</string>
     <string name="composer_compacts_after_turn">Compacts when this turn ends.</string>
     <string name="composer_compacts_after_queue">Compacts after the queued messages are sent or removed.</string>
     <string name="composer_compaction">Compact the conversation</string>
@@ -50,6 +52,11 @@
     <string name="composer_typed_elsewhere">Someone typed a draft on the computer. The message waits until that box is empty.</string>
     <string name="composer_nothing_to_type">The message has no text the computer can take.</string>
     <string name="composer_host_failed">The computer did not take the message. It stays in the queue and is tried again.</string>
+    <string name="composer_folder_gone">The folder of this session no longer exists.</string>
+    <string name="composer_runs_elsewhere">Another program on the computer runs this session. Close it there, then send again.</string>
+    <string name="composer_copy_removed">The computer started a copy instead of this session. The copy was empty and is removed. Continue this session on the computer.</string>
+    <string name="composer_copy_kept">The computer started a copy instead of this session, and the copy is kept. Continue this session on the computer.</string>
+    <string name="composer_start_failed">The computer could not start this session. Try again, or open it on the computer.</string>
     <string name="composer_add">Add to message</string>
     <string name="composer_mention">Mention a file</string>
     <string name="composer_mention_title">Mention a file or folder</string>

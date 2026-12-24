@@ -124,6 +124,7 @@ private fun AddMenu(actions: ComposerActions) {
 private fun placeholder(outbox: OutboxState): String = stringResource(
     when {
         outbox.typingBlock == QueueBlock.Offline -> R.string.composer_hint_offline
+        outbox.typingBlock == QueueBlock.Asleep -> R.string.composer_hint
         outbox.typingBlock != null || outbox.turn == TurnState.Working -> R.string.composer_hint_queue
         else -> R.string.composer_hint
     },

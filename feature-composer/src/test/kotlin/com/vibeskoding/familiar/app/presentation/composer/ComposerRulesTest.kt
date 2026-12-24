@@ -27,6 +27,7 @@ class ComposerRulesTest {
         for (turn in TurnState.entries) {
             assertEquals(setOf(Send), controls(turn, hasText = true, connected = false), "offline, $turn")
         }
+        assertEquals(setOf(Send), composerControls(OutboxState(connected = true, asleep = true), hasText = true))
     }
 
     @Test
@@ -44,6 +45,10 @@ class ComposerRulesTest {
         assertEquals(
             listOf(PromptAction.Retry, PromptAction.Edit, PromptAction.Remove),
             actions(PromptDelivery.NotSent),
+        )
+        assertEquals(
+            listOf(PromptAction.Retry, PromptAction.Remove),
+            actions(PromptDelivery.NotSent, kind = PromptKind.Compaction),
         )
     }
 
