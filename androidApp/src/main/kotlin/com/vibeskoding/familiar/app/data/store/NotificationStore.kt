@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.app.data.store
 
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
-import com.vibeskoding.familiar.app.feature.records.PostedNotification
+import com.vibeskoding.familiar.host.records.PostedNotification
 
 /** What was announced for each session, so that the same state is not announced twice. */
 internal class NotificationStore(database: FamiliarDatabase) {

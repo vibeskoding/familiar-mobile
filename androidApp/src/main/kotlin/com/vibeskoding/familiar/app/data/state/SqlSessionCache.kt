@@ -2,10 +2,10 @@ package com.vibeskoding.familiar.app.data.state
 
 import com.vibeskoding.familiar.app.data.store.LocalStore
 import com.vibeskoding.familiar.app.data.store.SessionCacheStore
-import com.vibeskoding.familiar.app.feature.records.CachedSession
-import com.vibeskoding.familiar.app.feature.records.SessionCache
-import com.vibeskoding.familiar.app.feature.records.SessionCursor
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.host.records.CachedSession
+import com.vibeskoding.familiar.host.records.SessionCache
+import com.vibeskoding.familiar.host.records.SessionCursor
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.time.WallClock
 

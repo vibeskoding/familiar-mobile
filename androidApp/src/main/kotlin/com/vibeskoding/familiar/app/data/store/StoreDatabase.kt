@@ -6,11 +6,11 @@ import com.vibeskoding.familiar.app.data.store.db.Approval_log
 import com.vibeskoding.familiar.app.data.store.db.FamiliarDatabase
 import com.vibeskoding.familiar.app.data.store.db.Notification_log
 import com.vibeskoding.familiar.app.data.store.db.Session_cache
-import com.vibeskoding.familiar.app.feature.records.ApprovalDecision
-import com.vibeskoding.familiar.app.feature.records.AuthMethod
-import com.vibeskoding.familiar.app.feature.records.NotificationKind
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionState
+import com.vibeskoding.familiar.host.records.ApprovalDecision
+import com.vibeskoding.familiar.host.records.AuthMethod
+import com.vibeskoding.familiar.host.records.NotificationKind
 import com.vibeskoding.familiar.host.repository.RepositoryError
 
 /** The one way to build the database object: it wires the adapters of the closed-set columns. */

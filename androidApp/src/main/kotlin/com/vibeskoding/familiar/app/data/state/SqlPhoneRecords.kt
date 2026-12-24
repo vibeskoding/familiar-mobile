@@ -2,12 +2,12 @@ package com.vibeskoding.familiar.app.data.state
 
 import com.vibeskoding.familiar.app.data.store.CacheEraser
 import com.vibeskoding.familiar.app.data.store.LocalStore
-import com.vibeskoding.familiar.app.feature.records.ApprovalLog
-import com.vibeskoding.familiar.app.feature.records.Bookmarks
-import com.vibeskoding.familiar.app.feature.records.EventLedger
-import com.vibeskoding.familiar.app.feature.records.PhoneRecords
-import com.vibeskoding.familiar.app.feature.records.SessionCache
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.host.records.ApprovalLog
+import com.vibeskoding.familiar.host.records.Bookmarks
+import com.vibeskoding.familiar.host.records.EventLedger
+import com.vibeskoding.familiar.host.records.PhoneRecords
+import com.vibeskoding.familiar.host.records.SessionCache
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.time.WallClock
 

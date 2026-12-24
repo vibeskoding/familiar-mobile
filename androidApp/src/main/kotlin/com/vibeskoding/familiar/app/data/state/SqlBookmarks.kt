@@ -2,12 +2,12 @@ package com.vibeskoding.familiar.app.data.state
 
 import com.vibeskoding.familiar.app.data.store.BookmarkStore
 import com.vibeskoding.familiar.app.data.store.LocalStore
-import com.vibeskoding.familiar.app.feature.records.Bookmark
-import com.vibeskoding.familiar.app.feature.records.Bookmarks
 import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.host.records.Bookmark
+import com.vibeskoding.familiar.host.records.Bookmarks
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.time.WallClock
 import kotlinx.coroutines.flow.Flow
