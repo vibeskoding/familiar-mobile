@@ -57,6 +57,7 @@ internal object LayerRules {
     )
 
     private const val FAMILIAR = "com.vibeskoding.familiar"
+    private const val FEATURE_PREFIX = "feature-"
 
     /** The layer of a package or imported name; the longest matching prefix wins. */
     fun layerOf(name: String): Layer? = Layer.entries
@@ -81,19 +82,28 @@ internal object LayerRules {
                 listOf(Violation("layers", where, "layer $own does not belong in module $module"))
 
             else -> file.imports.map { it.name }.filter { it.startsWith("$FAMILIAR.") }.mapNotNull { target ->
-                val layer = layerOf(target)
-                if (layer == null || layer in allowed.getValue(own)) {
+                if (mayImport(own, module, target)) {
                     null
                 } else {
-                    Violation(
-                        "layers",
-                        where,
-                        "$own must not import $layer ($target)",
-                    )
+                    Violation("layers", where, "$own must not import ${layerOf(target)} ($target)")
                 }
             }
         }
     }
+
+    /**
+     * Whether a file of layer [own] in [module] may import [target]. Android puts the `R` class of a feature into the
+     * package of its wiring, so a screen may import that one class of its own module and nothing else from there.
+     */
+    fun mayImport(own: Layer, module: String, target: String): Boolean {
+        val layer = layerOf(target)
+        return layer == null || layer in allowed.getValue(own) || (own == Layer.Ui && target == ownResources(module))
+    }
+
+    /** The `R` class of a feature module, or null for a module that is not a feature. */
+    private fun ownResources(module: String): String? = module.removePrefix(FEATURE_PREFIX)
+        .takeIf { it != module }
+        ?.let { "${Layer.Root.prefix}.$it.R" }
 
     private val platformPrefixes = listOf("java.", "javax.", "android.", "androidx.", "dalvik.", "sun.")
     private val sharedModules = setOf("shared-core", "shared-host", "shared-fakes", "adapter-claudecode")
