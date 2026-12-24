@@ -37,13 +37,11 @@ import com.vibeskoding.familiar.app.presentation.composer.EnterPress
 import com.vibeskoding.familiar.app.presentation.composer.sends
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.design.TypeTokens
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
-import com.vibeskoding.familiar.ui.system.theme.toTextUnit
 
 /**
  * A text box of many lines that grows to 40 % of the window. Enter on a hardware keyboard calls [onSend] when the
@@ -70,11 +68,7 @@ internal fun MessageField(
                 .onPreviewKeyEvent { event -> sendOnEnter(event, state, enterSends, onSend) }
                 .semantics { contentDescription = texts.label },
             inputTransformation = watch,
-            textStyle = TextRole.Body.style.copy(
-                color = palette.surface.foreground.toColor(),
-                fontSize = TypeTokens.chat.toTextUnit(),
-                lineHeight = TypeTokens.chat.toTextUnit() * TypeTokens.LEADING,
-            ),
+            textStyle = TextRole.Message.style.copy(color = palette.surface.foreground.toColor()),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             lineLimits = TextFieldLineLimits.MultiLine(),
             interactionSource = interaction,

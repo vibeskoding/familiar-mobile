@@ -34,7 +34,11 @@ import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
-/** A row that opens something. [trailing] holds a value, a mark or a "More actions" button. */
+/**
+ * A row that opens something. [selected] fills the row, for a list that stays beside what it opens; a list of choices
+ * marks the current one with a check in [trailing] instead, never both. [trailing] holds a value, a mark or a "More
+ * actions" button.
+ */
 @Composable
 fun ActionRow(
     texts: RowTexts,
@@ -88,7 +92,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .heightIn(min = OverlayTokens.menuSection.toComposeDp())
             .wrapContentHeight(Alignment.CenterVertically)
-            .padding(horizontal = SpacingTokens.padding.toComposeDp())
+            .padding(horizontal = SpacingTokens.edge.toComposeDp())
             .semantics { heading() },
         role = TextRole.Section,
         colour = FamiliarTheme.palette.surface.foregroundMuted,
@@ -125,8 +129,8 @@ private fun RowFrame(texts: RowTexts, modifier: Modifier, trailing: @Composable 
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = height.toComposeDp())
-            .padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s1.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp()),
+            .padding(SpacingTokens.edge.toComposeDp(), SpacingTokens.tight.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.rowIcon.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         texts.icon?.let { FamiliarIconImage(it, label = null, colour = palette.surface.foregroundMuted) }

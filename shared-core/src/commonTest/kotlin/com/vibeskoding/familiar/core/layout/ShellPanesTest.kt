@@ -128,6 +128,6 @@ class ShellPanesTest {
     @Test
     fun theBarIsLowerUpToAHeightOf480() {
         val heights = mapOf(479 to 40, 480 to 40, 481 to 48, 800 to 48)
-        assertEquals(heights.mapValues { Dp.of(it.value) }, heights.mapValues { flat(800, it.key).appBar })
+        assertEquals(heights.mapValues { Dp.of(it.value) }, heights.mapValues { flat(800, it.key).appBar.compact })
     }
 }

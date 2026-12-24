@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,8 +48,8 @@ fun Chip(
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .defaultMinSize(minHeight = ControlTokens.chip.toComposeDp())
-            .padding(horizontal = SpacingTokens.s2.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s1.toComposeDp()),
+            .padding(horizontal = SpacingTokens.chipPad.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.tight.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon?.let { FamiliarIconImage(it, label = null, colour = colour) }
@@ -62,7 +61,7 @@ fun Chip(
 @Immutable
 data class Segment(val key: String, val label: String)
 
-/** Two to about five choices side by side, one of them chosen; it scrolls sideways when they do not fit. */
+/** Two to about five choices side by side, the chosen one with a check; it scrolls sideways when they do not fit. */
 @Composable
 fun SegmentedRow(segments: List<Segment>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val palette = FamiliarTheme.palette
@@ -71,25 +70,25 @@ fun SegmentedRow(segments: List<Segment>, selected: String, onSelect: (String) -
             .background(palette.surface.surface.toColor(), boxShape)
             .horizontalScroll(rememberScrollState())
             .selectableGroup()
-            .padding(SpacingTokens.s1.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s1.toComposeDp()),
+            .padding(SpacingTokens.tight.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.tight.toComposeDp()),
     ) {
         segments.forEach { segment ->
             val chosen = segment.key == selected
             val interaction = remember(segment.key) { MutableInteractionSource() }
             Row(
                 modifier = Modifier
-                    .background(if (chosen) palette.surface.background.toColor() else Color.Transparent, boxShape)
                     .focusEdge(interaction)
                     .selectable(chosen, interaction, indication = null, role = Role.RadioButton) {
                         onSelect(segment.key)
                     }
                     .defaultMinSize(minHeight = RowTokens.cardOption.toComposeDp())
-                    .padding(horizontal = SpacingTokens.s2.toComposeDp()),
+                    .padding(horizontal = SpacingTokens.chipPad.toComposeDp()),
+                horizontalArrangement = Arrangement.spacedBy(SpacingTokens.inline.toComposeDp()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val colour = if (chosen) palette.accent.accent else palette.surface.foreground
-                FamiliarText(segment.label, role = TextRole.Body, colour = colour, maxLines = 1)
+                if (chosen) FamiliarIconImage(FamiliarIcon.Check, label = null, colour = palette.accent.accent)
+                FamiliarText(segment.label, role = TextRole.Body, maxLines = 1)
             }
         }
     }

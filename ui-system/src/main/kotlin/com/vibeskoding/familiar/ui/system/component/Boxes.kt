@@ -42,7 +42,7 @@ fun CodeBlock(text: String, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .background(code.background.toColor(), boxShape)
                 .border(Dp.Hairline, code.border.toColor(), boxShape)
-                .padding(SpacingTokens.padding.toComposeDp()),
+                .padding(SpacingTokens.edge.toComposeDp()),
             role = TextRole.Code,
         )
     }
@@ -53,7 +53,7 @@ fun CodeBlock(text: String, modifier: Modifier = Modifier) {
 fun PaneBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = currentWindowShape().appBar.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s1.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.tight.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

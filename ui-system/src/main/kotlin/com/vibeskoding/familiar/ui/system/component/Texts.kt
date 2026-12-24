@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.vibeskoding.familiar.core.design.Argb
-import com.vibeskoding.familiar.core.design.Dp
+import com.vibeskoding.familiar.core.design.DensityDp
 import com.vibeskoding.familiar.core.design.IconTokens
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -42,7 +42,7 @@ fun FamiliarIconImage(
     label: String?,
     modifier: Modifier = Modifier,
     colour: Argb = FamiliarTheme.palette.surface.foreground,
-    size: Dp = IconTokens.row,
+    size: DensityDp = IconTokens.row,
 ) {
     Image(
         painter = painterResource(icon.resId),

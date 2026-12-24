@@ -61,8 +61,8 @@ private fun BannerRow(banner: Banner, maxLines: Int, onTap: () -> Unit, hidden: 
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = OverlayTokens.banner.toComposeDp())
-            .padding(horizontal = SpacingTokens.padding.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+            .padding(horizontal = SpacingTokens.edge.toComposeDp()),
+        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.inline.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FamiliarIconImage(icon, label = null, colour = colour)

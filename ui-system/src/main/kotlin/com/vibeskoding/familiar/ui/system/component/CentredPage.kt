@@ -25,7 +25,7 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 fun CentredPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val surface = FamiliarTheme.palette.surface.background.toColor()
     Box(modifier.fillMaxSize().background(surface).safeDrawingPadding(), Alignment.Center) {
-        val gap = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp())
+        val gap = Arrangement.spacedBy(SpacingTokens.section.toComposeDp())
         val scroll = Modifier.widthIn(max = CapTokens.content.toComposeDp()).verticalScroll(rememberScrollState())
         Column(scroll.padding(SpacingTokens.s6.toComposeDp()), gap, Alignment.CenterHorizontally, content)
     }

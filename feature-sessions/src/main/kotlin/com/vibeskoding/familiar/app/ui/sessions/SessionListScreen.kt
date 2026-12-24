@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
 import com.vibeskoding.familiar.app.sessions.R
-import com.vibeskoding.familiar.core.design.BarTokens
+import com.vibeskoding.familiar.core.design.RowTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.core.session.OverviewSection
 import com.vibeskoding.familiar.core.session.SessionSection
@@ -129,7 +129,7 @@ private fun SectionToggle(section: OverviewSection, isOpen: Boolean, onToggle: (
             .fillMaxWidth()
             .background(palette.surface.sidebar.toColor())
             .clickable(role = Role.Button, onClick = onToggle)
-            .heightIn(min = BarTokens.appBar.toComposeDp())
+            .heightIn(min = RowTokens.sectionHeader.toComposeDp())
             .padding(horizontal = SpacingTokens.s4.toComposeDp())
             .semantics(mergeDescendants = true) {
                 heading()

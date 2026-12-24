@@ -27,7 +27,7 @@ fun AppBar(
 ) {
     PaneBar(modifier) {
         onBack?.let { BackAction(it) }
-        val start = if (onBack == null) SpacingTokens.padding else SpacingTokens.s1
+        val start = if (onBack == null) SpacingTokens.edge else SpacingTokens.tight
         Column(Modifier.weight(1f).padding(start = start.toComposeDp())) {
             FamiliarText(title, Modifier.semantics { heading() }, TextRole.Row, maxLines = 1)
             val muted = FamiliarTheme.palette.surface.foregroundMuted

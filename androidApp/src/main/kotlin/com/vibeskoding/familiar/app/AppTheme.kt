@@ -2,9 +2,12 @@ package com.vibeskoding.familiar.app
 
 import android.app.UiModeManager
 import android.content.Context
+import com.vibeskoding.familiar.core.design.DisplayDensity
+import com.vibeskoding.familiar.core.settings.DensityChoice
 import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.core.settings.ThemeChoice
 import com.vibeskoding.familiar.host.data.SettingsStore
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -17,6 +20,15 @@ internal suspend fun followThemeChoice(context: Context, settings: SettingsStore
     settings.observe(Settings.theme).map(ThemeChoice::of).distinctUntilChanged().collect { choice ->
         system.setApplicationNightMode(nightModeOf(choice))
     }
+}
+
+/** How much room the person gives the content, now and after every change. */
+internal fun densities(settings: SettingsStore): Flow<DisplayDensity> =
+    settings.observe(Settings.density).map { densityOf(DensityChoice.of(it)) }.distinctUntilChanged()
+
+internal fun densityOf(choice: DensityChoice): DisplayDensity = when (choice) {
+    DensityChoice.Normal -> DisplayDensity.Normal
+    DensityChoice.Compact -> DisplayDensity.Compact
 }
 
 /** For one app, the automatic mode means that the app has no mode of its own and follows the phone. */
