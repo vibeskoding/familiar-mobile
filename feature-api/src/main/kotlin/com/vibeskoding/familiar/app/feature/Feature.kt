@@ -8,6 +8,12 @@ import com.vibeskoding.familiar.core.session.SessionRef
 interface Feature {
     fun owns(destination: Destination): Boolean
 
+    /**
+     * Whether [destination] is drawn with a `DockedColumn`. On a phone that stands half folded on a table such a place
+     * gets both halves; every other place stays above the fold (US-130.2).
+     */
+    fun hasDock(destination: Destination): Boolean = false
+
     /** Draws [destination], one that this feature [owns]. It fills the pane the shell gives it. */
     @Composable
     fun Content(destination: Destination, navigator: Navigator, modifier: Modifier)

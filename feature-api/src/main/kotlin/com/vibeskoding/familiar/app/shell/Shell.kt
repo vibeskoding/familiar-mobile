@@ -106,7 +106,7 @@ private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShap
     ) {
         placed(panes, stack, moves).forEach { (entry, at, navigator) ->
             key(entry.id) {
-                Pane(at, panes.down, window) {
+                Pane(at, heightOf(entry.place, features, panes, window), window) {
                     EntryScope(entry, model, states) { Draw(features, entry.place, navigator) }
                 }
             }
@@ -125,9 +125,15 @@ private fun Panes(model: ShellModel, features: List<Feature>, window: WindowShap
 
 @Composable
 private fun Draw(features: List<Feature>, place: Destination, navigator: Navigator) {
-    val owner = remember(features, place) { features.first { it.owns(place) } }
+    val owner = remember(features, place) { ownerOf(features, place) }
     owner.Content(place, navigator, Modifier.fillMaxSize())
 }
+
+/** On a table a place with a dock reaches below the fold; the others stay above it. */
+private fun heightOf(place: Destination, features: List<Feature>, panes: ShellPanes, window: WindowShape): Span =
+    if (ownerOf(features, place).hasDock(place)) window.area.down else panes.down
+
+private fun ownerOf(features: List<Feature>, place: Destination): Feature = features.first { it.owns(place) }
 
 private fun placed(panes: ShellPanes, stack: PlaceStack, moves: ShellMoves): List<PlacedEntry> = listOfNotNull(
     panes.list?.let { PlacedEntry(stack.home, it, moves.fromList) },

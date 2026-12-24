@@ -63,8 +63,12 @@ class ShellTest {
     private var width by mutableIntStateOf(1280)
     private var fold: Fold? by mutableStateOf(null)
 
+    private var isChatDocked = false
+
     private val everything = object : Feature {
         override fun owns(destination: Destination) = true
+
+        override fun hasDock(destination: Destination) = destination is Destination.Chat && isChatDocked
 
         @Composable
         override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
@@ -175,6 +179,18 @@ class ShellTest {
         compose.onNodeWithTag("Chat").assertLeftPositionInRootIsEqualTo(610.dp).assertWidthIsEqualTo(590.dp)
         fold = Fold(FoldAxis.Horizontal, Span(Dp.of(340), Dp.of(360)))
         compose.onNodeWithTag("Chat").assertHeightIsEqualTo(340.dp)
+        compose.onNodeWithTag("Sessions").assertHeightIsEqualTo(340.dp)
+    }
+
+    @Test
+    fun aPlaceWithADockGetsBothHalvesOnATableAndTheOthersOnlyTheUpperOne() {
+        isChatDocked = true
+        fold = Fold(FoldAxis.Horizontal, Span(Dp.of(340), Dp.of(360)))
+        show(at = 1280)
+        tap("Sessions to chat")
+        tap("Chat to files")
+        compose.onNodeWithTag("Chat").assertHeightIsEqualTo(700.dp)
+        compose.onNodeWithTag("Files").assertHeightIsEqualTo(340.dp)
         compose.onNodeWithTag("Sessions").assertHeightIsEqualTo(340.dp)
     }
 
