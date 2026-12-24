@@ -24,4 +24,22 @@
     </plurals>
     <string name="render_task_done">Done</string>
     <string name="render_task_open">Not done</string>
+    <string name="render_wrap">Wrap long lines</string>
+    <string name="render_wrap_on">On</string>
+    <string name="render_wrap_off">Off</string>
+    <string name="render_diff_added">Added</string>
+    <string name="render_diff_removed">Removed</string>
+    <string name="render_diff_line">line %1$d</string>
+    <plurals name="render_added">
+        <item quantity="one">%1$d line added</item>
+        <item quantity="other">%1$d lines added</item>
+    </plurals>
+    <plurals name="render_removed">
+        <item quantity="one">%1$d line removed</item>
+        <item quantity="other">%1$d lines removed</item>
+    </plurals>
+    <plurals name="render_more_lines">
+        <item quantity="one">Show %1$d more line</item>
+        <item quantity="other">Show %1$d more lines</item>
+    </plurals>
 </resources>

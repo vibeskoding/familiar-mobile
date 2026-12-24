@@ -20,4 +20,19 @@
     </plurals>
     <string name="render_task_done">Selesai</string>
     <string name="render_task_open">Belum selesai</string>
+    <string name="render_wrap">Lipat baris panjang</string>
+    <string name="render_wrap_on">Aktif</string>
+    <string name="render_wrap_off">Nonaktif</string>
+    <string name="render_diff_added">Ditambah</string>
+    <string name="render_diff_removed">Dihapus</string>
+    <string name="render_diff_line">baris %1$d</string>
+    <plurals name="render_added">
+        <item quantity="other">%1$d baris ditambah</item>
+    </plurals>
+    <plurals name="render_removed">
+        <item quantity="other">%1$d baris dihapus</item>
+    </plurals>
+    <plurals name="render_more_lines">
+        <item quantity="other">Tampilkan %1$d baris lagi</item>
+    </plurals>
 </resources>
