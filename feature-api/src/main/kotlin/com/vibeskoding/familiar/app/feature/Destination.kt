@@ -47,6 +47,9 @@ sealed interface Destination {
 
     data class ComputerDetails(val computerId: Long) : Destination
 
+    /** The approval cards of a computer: consent, state, reinstall and removal (US-013 to US-015). */
+    data class ComputerCards(val computerId: Long) : Destination
+
     data object Settings : Destination
 
     data object About : Destination

@@ -78,6 +78,17 @@ class PlaceStackTest {
     }
 
     @Test
+    fun aLinkPutsItsPlacesAboveTheListAndClosesWhatWasOpen() {
+        val card = Destination.Decision("d")
+        val linked = start.open(Destination.Settings).openAll(listOf(chat, card))
+        assertEquals(listOf(Destination.Sessions, chat, card), places(linked))
+        assertEquals(chat, linked.back().current.place)
+        val opened = start.open(chat)
+        assertEquals(opened.current, opened.open(files).openAll(listOf(chat)).current, "the open chat stays as it is")
+        assertEquals(opened, opened.openAll(emptyList()))
+    }
+
+    @Test
     fun everyVisitHasAnIdOfItsOwn() {
         val first = start.open(chat)
         assertNotEquals(first.current.id, first.back().open(chat).current.id)
@@ -92,7 +103,7 @@ class PlaceStackTest {
             files, Destination.Files(session, "/پ 🚀"), Destination.FileView(session, ""),
             Destination.FileView(session, "/a", 7), Destination.Changes(session), Destination.Decision("d"),
             Destination.ApprovalHistory, Destination.Computers, Destination.AddComputer, Destination.ComputerDetails(9),
-            Destination.Settings, Destination.About,
+            Destination.ComputerCards(9), Destination.Settings, Destination.About,
         )
         assertEquals(all, all.map { PlaceCodec.decode(PlaceCodec.encode(it)) })
     }
@@ -116,6 +127,7 @@ class PlaceStackTest {
             listOf("chat", "1", ""),
             listOf("file", "1", "s"),
             listOf("computer", "x"),
+            listOf("computer-cards"),
             listOf("decision"),
         )
         assertEquals(emptyList(), broken.mapNotNull(PlaceCodec::decode))
