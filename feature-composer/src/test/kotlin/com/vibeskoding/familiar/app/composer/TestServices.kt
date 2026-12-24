@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.composer
 
 import android.content.Context
+import com.vibeskoding.familiar.app.data.composer.OutboxPorts
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.core.connection.ConnectionState
@@ -9,7 +10,9 @@ import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.ContextUse
+import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
@@ -34,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onStart
 
 internal val testSession = SessionRef(1, checkNotNull(SessionId.parse("s-1").getOrNull()))
 
@@ -44,7 +48,12 @@ internal class TestFeed : SessionActivityFeed {
     val use = MutableStateFlow<ContextUse?>(null)
     private var record = 0
 
-    override fun turn(session: SessionRef): Flow<TurnState> = turnState
+    /** Whether somebody already followed the items each time the turn was asked for. */
+    val followedBeforeTurn = mutableListOf<Boolean>()
+
+    override fun turn(session: SessionRef): Flow<TurnState> = turnState.onStart {
+        followedBeforeTurn += items.subscriptionCount.value > 0
+    }
 
     override fun context(session: SessionRef): Flow<ContextUse?> = use
 
@@ -88,7 +97,8 @@ internal class TestServices(
     val feed = TestFeed()
     override val terminal = TestTerminal()
     override val connections = FakeConnections().apply { current.value = mapOf(1L to ConnectionState.Online(0)) }
-    override val sessions: SessionDirectory = FakeSessionDirectory()
+    override val sessions: SessionDirectory =
+        FakeSessionDirectory(listOf(SessionEntry(testSession, "Desk", SessionRow(cwd = "/home/me/app"))))
     override val activity: SessionActivityFeed get() = feed
     override val prompts: PromptDesk = FakePromptDesk()
     override val approvals: ApprovalDesk = FakeApprovalDesk()
@@ -99,9 +109,15 @@ internal class TestServices(
         override val clock = WallClock(now)
         override val phoneState = phone
         override val settings: SettingsStore = InMemorySettings()
+        override val records get() = error("the composer keeps no records")
+        override val computers get() = error("the composer reads no saved computer")
     }
 
     fun connect(online: Boolean) {
         connections.current.value = mapOf(1L to if (online) ConnectionState.Online(0) else ConnectionState.Idle)
     }
 }
+
+/** The ports of the outbox, taken from the features a test plays. */
+internal fun TestServices.outboxPorts() =
+    OutboxPorts(platform.clock, platform.settings, { connections }, { terminal }, { activity })

@@ -22,6 +22,12 @@ class PromptInputTest {
     }
 
     @Test
+    fun knowsATextTheComputerWouldRun() {
+        for (text in listOf("!ls", "  !ls", "!")) assertTrue(readsAsShellCommand(text), text)
+        for (text in listOf("", "ls!", "say !ls", "/run", "[!ls]")) assertFalse(readsAsShellCommand(text), text)
+    }
+
+    @Test
     fun onlyTheBareCommandsDetach() {
         assertTrue(isDetachCommand("/exit"))
         assertTrue(isDetachCommand("/quit"))

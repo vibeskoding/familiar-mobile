@@ -2,17 +2,20 @@ package com.vibeskoding.familiar.app.composer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.vibeskoding.familiar.app.composer.data.Drafts
-import com.vibeskoding.familiar.app.composer.data.OutboxDesk
-import com.vibeskoding.familiar.app.composer.data.OutboxPorts
-import com.vibeskoding.familiar.app.composer.data.OutboxStore
-import com.vibeskoding.familiar.app.composer.presentation.ComposerPresenter
-import com.vibeskoding.familiar.app.composer.ui.ComposerDock
-import com.vibeskoding.familiar.app.composer.ui.OutgoingList
+import com.vibeskoding.familiar.app.data.composer.Drafts
+import com.vibeskoding.familiar.app.data.composer.OutboxDesk
+import com.vibeskoding.familiar.app.data.composer.OutboxPorts
+import com.vibeskoding.familiar.app.data.composer.OutboxStore
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.SessionSlot
+import com.vibeskoding.familiar.app.presentation.composer.ComposerPresenter
+import com.vibeskoding.familiar.app.presentation.composer.MentionPresenter
+import com.vibeskoding.familiar.app.ui.composer.ComposerDock
+import com.vibeskoding.familiar.app.ui.composer.OutgoingList
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.host.composer.MentionSource
 import com.vibeskoding.familiar.host.composer.PromptDesk
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
 /**
@@ -20,14 +23,21 @@ import kotlinx.coroutines.Dispatchers
  *
  * Package P6 of docs/build/parallel-plan.md. It must not read a port of [services] while it is built.
  */
-class ComposerWiring(val services: AppServices) {
+class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Dispatchers.Default) {
     private val drafts by lazy {
         Drafts(services.platform.phoneState, services.platform.scope, Dispatchers.Main)
     }
 
     private val desk by lazy {
-        OutboxDesk(OutboxPorts(services), services.platform.scope, OutboxStore(services.platform.phoneState), drafts)
-            .also(OutboxDesk::start)
+        val platform = services.platform
+        val ports = OutboxPorts(
+            clock = platform.clock,
+            settings = platform.settings,
+            connections = { services.connections },
+            terminal = { services.terminal },
+            activity = { services.activity },
+        )
+        OutboxDesk(ports, platform.scope, OutboxStore(platform.phoneState), drafts).also(OutboxDesk::start)
     }
 
     /** The messages on their way to the computer. */
@@ -35,7 +45,11 @@ class ComposerWiring(val services: AppServices) {
 
     /** Message box, queue, chips and pickers of a session. */
     val composer: SessionSlot = SessionSlot { session, _, modifier ->
-        ComposerDock(presenterOf(session), { drafts.of(session) }, modifier)
+        val mentions = remember(session) {
+            val source = { MentionSource(services.connections) }
+            MentionPresenter(session, source, { services.sessions }, work)
+        }
+        ComposerDock(presenterOf(session), mentions, { drafts.of(session) }, modifier)
     }
 
     /** Messages on their way to the computer, drawn by the chat as the last item of its list (US-194). */

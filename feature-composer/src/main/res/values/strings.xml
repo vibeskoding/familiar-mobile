@@ -50,4 +50,12 @@
     <string name="composer_typed_elsewhere">Someone typed a draft on the computer. The message waits until that box is empty.</string>
     <string name="composer_nothing_to_type">The message has no text the computer can take.</string>
     <string name="composer_host_failed">The computer did not take the message. It stays in the queue and is tried again.</string>
+    <string name="composer_add">Add to message</string>
+    <string name="composer_mention">Mention a file</string>
+    <string name="composer_mention_title">Mention a file or folder</string>
+    <string name="composer_mention_filter">File name</string>
+    <string name="composer_mention_loading">Looking for files…</string>
+    <string name="composer_mention_none">No file matches.</string>
+    <string name="composer_mention_failed">The files could not be listed.</string>
+    <string name="composer_shell_mark">A message cannot start with \"!\": the computer would run it as a command.</string>
 </resources>

@@ -83,7 +83,7 @@ public data class OutgoingPrompt(
         /** The command that compacts a conversation. */
         public const val COMPACT_COMMAND: String = "/compact"
 
-        private const val SHELL_LEAD = "!"
+        internal const val SHELL_LEAD: String = "!"
 
         /** The kind of a message typed as [text]: only the bare compact command is a [PromptKind.Compaction]. */
         public fun kindOf(text: String): PromptKind =

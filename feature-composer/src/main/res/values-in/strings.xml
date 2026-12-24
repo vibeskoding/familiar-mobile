@@ -49,4 +49,12 @@
     <string name="composer_typed_elsewhere">Ada draf yang diketik di komputer. Pesan menunggu sampai kotaknya kosong.</string>
     <string name="composer_nothing_to_type">Pesan tidak memiliki teks yang dapat diterima komputer.</string>
     <string name="composer_host_failed">Komputer belum menerima pesan. Pesan tetap di antrean dan akan dicoba lagi.</string>
+    <string name="composer_add">Tambahkan ke pesan</string>
+    <string name="composer_mention">Sebut berkas</string>
+    <string name="composer_mention_title">Sebut berkas atau folder</string>
+    <string name="composer_mention_filter">Nama berkas</string>
+    <string name="composer_mention_loading">Mencari berkas…</string>
+    <string name="composer_mention_none">Tidak ada berkas yang cocok.</string>
+    <string name="composer_mention_failed">Berkas tidak dapat didaftar.</string>
+    <string name="composer_shell_mark">Pesan tidak boleh diawali \"!\": komputer akan menjalankannya sebagai perintah.</string>
 </resources>

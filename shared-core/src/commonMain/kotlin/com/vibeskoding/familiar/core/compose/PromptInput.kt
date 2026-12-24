@@ -13,5 +13,11 @@ private val detachCommands = setOf("/exit", "/quit")
  */
 public fun promptText(typed: CharSequence): String = typed.replace(lineBreaks, "\n").replace(hiddenControls, "").trim()
 
+/**
+ * True for a text the computer would run as a shell command instead of reading it (US-174). Only [PromptKind.Shell] may
+ * be typed with this mark, so such a text is never sent as a message.
+ */
+public fun readsAsShellCommand(text: String): Boolean = text.trimStart().startsWith(OutgoingPrompt.SHELL_LEAD)
+
 /** `/exit` and `/quit` leave the session running (US-175); any other text, also `/exit now`, is a message. */
 public fun isDetachCommand(text: String): Boolean = text in detachCommands
