@@ -3,7 +3,6 @@ package com.vibeskoding.familiar.app.shell
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.core.layout.OpenPanes
 import com.vibeskoding.familiar.core.layout.SupportKind
-import com.vibeskoding.familiar.core.session.SessionRef
 
 /** One visit of a [place]. The [id] names its state (view models, scroll, text) for as long as it is in the stack. */
 internal data class Entry(val id: Long, val place: Destination)
@@ -31,9 +30,18 @@ internal data class PlaceStack(
     val open: OpenPanes
         get() = if (main == null) OpenPanes.ListOnly else OpenPanes.Main(support?.let { kindOf(it.place) })
 
-    /** Goes to [place]; staying where one is adds nothing. */
-    fun open(place: Destination): PlaceStack =
-        if (place == current.place) this else copy(entries = entries + Entry(nextId, place), nextId = nextId + 1)
+    /**
+     * Goes to [place]; staying where one is adds nothing. A chat that is open below comes back as it was left, and what
+     * lay above it is closed, so one conversation is never open twice.
+     */
+    fun open(place: Destination): PlaceStack {
+        val below = if (place is Destination.Chat) entries.indexOfLast { it.place == place } else entries.lastIndex
+        return if (below >= 0 && entries[below].place == place) {
+            copy(entries = entries.take(below + 1))
+        } else {
+            copy(entries = entries + Entry(nextId, place), nextId = nextId + 1)
+        }
+    }
 
     /** Goes to [place] from the list: what was open before is closed, so Back leads to the list. */
     fun openFromHome(place: Destination): PlaceStack {
@@ -60,7 +68,7 @@ internal data class PlaceStack(
 
     /** The chat that the newest entries belong to: only tools of the same session lie above it. O(depth). */
     private fun chatBelow(): Entry? {
-        val session = sessionOf(current.place) ?: return null
+        val session = (current.place as? Destination.InSession)?.session ?: return null
         val below = entries.lastOrNull { kindOf(it.place) == null }
         return below?.takeIf { it.place == Destination.Chat(session) }
     }
@@ -83,24 +91,6 @@ internal data class PlaceStack(
         fun of(entries: List<Entry>): PlaceStack {
             val opened = entries.filter { it.place != Destination.Sessions }.distinctBy { it.id }
             return PlaceStack(PlaceStack().entries + opened, nextId = (opened.maxOfOrNull { it.id } ?: 0) + 1)
-        }
-
-        private fun sessionOf(place: Destination): SessionRef? = when (place) {
-            is Destination.Chat -> place.session
-
-            is Destination.Terminal -> place.session
-
-            is Destination.Files -> place.session
-
-            is Destination.FileView -> place.session
-
-            is Destination.Changes -> place.session
-
-            is Destination.Agents, is Destination.Decision, is Destination.ComputerDetails,
-            is Destination.AgentTerminal,
-            Destination.Sessions, Destination.Search, Destination.NewSession, Destination.ApprovalHistory,
-            Destination.Computers, Destination.AddComputer, Destination.Settings, Destination.About,
-            -> null
         }
     }
 }

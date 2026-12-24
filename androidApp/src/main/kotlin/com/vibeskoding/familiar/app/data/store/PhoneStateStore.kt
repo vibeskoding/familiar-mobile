@@ -8,7 +8,7 @@ internal class PhoneStateStore(private val database: FamiliarDatabase) {
 
     /** Every entry of [namespace] as of one moment, read in pages; O(n) in its entries. */
     fun entries(namespace: String): Map<String, String> = database.transactionWithResult {
-        allPages({ it.key }) { queries.entriesAfter(namespace, it, PAGE_SIZE) }.associate { it.key to it.value_ }
+        allPages("", { it.key }) { queries.entriesAfter(namespace, it, PAGE_SIZE) }.associate { it.key to it.value_ }
     }
 
     /** Applies [changes] in one transaction; a null value removes the key. */

@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app
 
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,6 +24,7 @@ import com.vibeskoding.familiar.app.shell.ShellModel
 import com.vibeskoding.familiar.core.layout.Fold
 import com.vibeskoding.familiar.ui.system.component.LocalFold
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /** The single activity. It handles every change of size, fold and keyboard itself, so nothing is built again. */
 class MainActivity : ComponentActivity() {
@@ -33,12 +35,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val features = (application as FamiliarApplication).graph.features
+        val graph = (application as FamiliarApplication).graph
         setContent {
             CompositionLocalProvider(LocalFold provides currentFold()) {
-                FamiliarTheme { Shell(shell, features) }
+                FamiliarTheme { Shell(shell, graph.features, graph.notices) }
             }
         }
+    }
+
+    /** A shortcut comes first; Esc closes the support pane only when nothing on the screen used it. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val isEscape = event.keyCode == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_DOWN
+        return shell.shortcuts.handle(ComposeKeyEvent(event)) ||
+            super.dispatchKeyEvent(event) ||
+            (isEscape && shell.closeTool())
     }
 
     @Composable

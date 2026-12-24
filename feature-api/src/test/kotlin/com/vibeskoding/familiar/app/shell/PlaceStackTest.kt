@@ -59,6 +59,16 @@ class PlaceStackTest {
     }
 
     @Test
+    fun aChatThatIsOpenBelowComesBackInsteadOfOpeningTwice() {
+        val opened = start.open(chat)
+        assertEquals(opened.current, opened.open(terminal).open(chat).current)
+        assertEquals(opened.entries, opened.open(files).open(Destination.FileView(session, "/a")).open(chat).entries)
+        assertEquals(listOf(Destination.Sessions, terminal, chat), places(start.open(terminal).open(chat)))
+        val twoChats = listOf(Destination.Sessions, chat, Destination.Chat(other))
+        assertEquals(twoChats, places(opened.open(Destination.Chat(other))))
+    }
+
+    @Test
     fun choosingFromTheListClosesWhatWasOpenAndKeepsAnOpenChat() {
         val stack = start.open(chat).openTool(files)
         val next = stack.openFromHome(Destination.Chat(other))
