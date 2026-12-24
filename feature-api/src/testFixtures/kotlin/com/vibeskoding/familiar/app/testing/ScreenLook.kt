@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.vibeskoding.familiar.core.design.DisplayDensity
 import com.vibeskoding.familiar.core.design.Palette
 import com.vibeskoding.familiar.core.design.Themes
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
@@ -41,16 +42,18 @@ enum class ScreenLook(
     internal val fontScale: Float = 1f,
     internal val direction: LayoutDirection = LayoutDirection.Ltr,
     internal val palette: Palette = Themes.light,
+    internal val density: DisplayDensity = DisplayDensity.Normal,
 ) {
     Plain,
     LargeText(fontScale = 1.3f),
     LargestText(fontScale = 2f),
     RightToLeft(direction = LayoutDirection.Rtl),
     Dark(palette = Themes.dark),
+    Compact(density = DisplayDensity.Compact),
 }
 
-/** One width of each window class: a small phone, a half-open foldable, a tablet. */
-val everyWidth: List<Int> = listOf(320, 700, 1280)
+/** One width of each window class: the narrowest split window, a half-open foldable, a tablet. */
+val everyWidth: List<Int> = listOf(300, 700, 1280)
 
 private const val SCREEN = "screen-under-test"
 private const val SCREEN_HEIGHT = 700
@@ -79,7 +82,7 @@ fun ComposeContentTestRule.assertEveryLookHolds(widths: List<Int> = everyWidth, 
             DeviceConfigurationOverride.LayoutDirection(look.direction) then
             DeviceConfigurationOverride.ForcedSize(DpSize(width.dp, SCREEN_HEIGHT.dp))
         DeviceConfigurationOverride(override) {
-            FamiliarTheme(look.palette) { Box(Modifier.fillMaxSize().testTag(SCREEN)) { content() } }
+            FamiliarTheme(look.palette, look.density) { Box(Modifier.fillMaxSize().testTag(SCREEN)) { content() } }
         }
     }
     val problems = widths.flatMap { wide ->
