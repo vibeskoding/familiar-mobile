@@ -9,11 +9,11 @@ import com.vibeskoding.familiar.app.presentation.sessions.Blocker
 import com.vibeskoding.familiar.app.presentation.sessions.ConnectionUi
 import com.vibeskoding.familiar.app.presentation.sessions.SessionPorts
 import com.vibeskoding.familiar.app.presentation.sessions.SessionWatcher
-import com.vibeskoding.familiar.app.presentation.support.FakeComputers
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.ComputerForm
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.transport.ConnectError
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.host.transport.PhonePublicKey

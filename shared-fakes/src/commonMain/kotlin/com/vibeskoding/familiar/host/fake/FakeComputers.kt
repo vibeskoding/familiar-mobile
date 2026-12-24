@@ -1,4 +1,4 @@
-package com.vibeskoding.familiar.app.presentation.support
+package com.vibeskoding.familiar.host.fake
 
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.NewComputer
@@ -11,10 +11,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The computers in memory; [addError] is the answer to every [add] while it is set. */
-internal class FakeComputers(vararg computers: Computer, private val addError: AddComputerError? = null) :
+public class FakeComputers(vararg computers: Computer, private val addError: AddComputerError? = null) :
     ComputerRepository {
-    val stored = MutableStateFlow<Outcome<List<Computer>, RepositoryError>>(Outcome.Success(computers.toList()))
-    val pinned = mutableMapOf<Long, HostKey>()
+    /** What [computers] emits. */
+    public val stored: MutableStateFlow<Outcome<List<Computer>, RepositoryError>> =
+        MutableStateFlow<Outcome<List<Computer>, RepositoryError>>(Outcome.Success(computers.toList()))
+
+    /** The pinned key of each computer by its id. */
+    public val pinned: MutableMap<Long, HostKey> = mutableMapOf<Long, HostKey>()
 
     private fun current(): List<Computer> = (stored.value as? Outcome.Success)?.value.orEmpty()
 

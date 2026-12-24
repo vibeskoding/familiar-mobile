@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.app.presentation.computers
 
-import com.vibeskoding.familiar.app.presentation.support.FakeComputers
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.ComputerField
 import com.vibeskoding.familiar.core.computer.ComputerForm
@@ -8,6 +7,7 @@ import com.vibeskoding.familiar.core.computer.FieldProblem
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.host.computer.AddComputerError
+import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.repository.RepositoryError
 import com.vibeskoding.familiar.host.transport.PhoneKeyError
 import com.vibeskoding.familiar.host.transport.PhoneKeys
