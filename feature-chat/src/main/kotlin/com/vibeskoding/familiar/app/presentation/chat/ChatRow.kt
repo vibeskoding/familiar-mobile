@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.compose.runtime.Immutable
 import com.vibeskoding.familiar.core.render.MarkdownBlock
+import com.vibeskoding.familiar.core.transcript.ToolTally
 
 /** A point in the conversation that says nothing by itself. */
 enum class PointKind { Compacted, Interrupted, Unsupported, RewoundEnd }
@@ -44,6 +45,19 @@ sealed interface ChatRow {
         val outcome: StepOutcome?,
         val expansion: Expansion,
     ) : ChatRow
+
+    /** Stands for [calls] tool calls in a row, of which [failed] failed and [open] have no result yet. */
+    data class Group(
+        override val key: String,
+        val tally: List<ToolTally>,
+        val calls: Int,
+        val failed: Int,
+        val open: Int,
+        val expansion: Expansion,
+    ) : ChatRow
+
+    /** Asks for the rest of a text of [lines] lines, of which the first are shown. */
+    data class ShowAll(override val key: String, val lines: Int) : ChatRow
 
     /** A piece of what an open step holds, untrusted and as written. [name] is the field's, safe to show. */
     data class Detail(override val key: String, val heading: DetailHeading, val name: String, val text: String) :

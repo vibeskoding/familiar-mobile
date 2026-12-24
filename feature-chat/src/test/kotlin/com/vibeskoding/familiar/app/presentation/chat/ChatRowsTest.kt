@@ -6,8 +6,10 @@ import com.vibeskoding.familiar.core.render.plainText
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.NoticeVariant
 import com.vibeskoding.familiar.core.transcript.ToolField
+import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.core.transcript.ToolStep
+import com.vibeskoding.familiar.core.transcript.ToolTally
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import org.junit.jupiter.api.Test
@@ -157,5 +159,57 @@ class ChatRowsTest {
         val once = emptyMap<Long, Set<String>>().toggled("12/tool0")
         assertEquals(setOf("12/tool0"), once[12L])
         assertEquals(emptySet(), once.toggled("12/tool0")[12L])
+    }
+
+    private fun calls(count: Int, from: Long = 0L) = List(count) {
+        val call = ToolStep("t$it", "Bash", listOf(ToolField("command", "ls $it")))
+        ConversationEntry.Said(from + it, TranscriptItem.ToolCall(it), steps = listOf(call))
+    }
+
+    private fun results(count: Int) = List(count) { "t$it" to ToolResult("ok", failed = it == 0) }.toMap()
+
+    private fun rows(entries: List<ConversationEntry>, results: Map<String, ToolResult>, open: OpenSteps = emptyMap()) =
+        ChatRowBuilder(NativeMarkdown).rows(entries, results, open)
+
+    @Test
+    fun threeCallsInARowAreOneGroupAndTwoAreNot() {
+        assertEquals(2, rows(calls(2), results(2)).filterIsInstance<ChatRow.Step>().size)
+        val group = assertIs<ChatRow.Group>(rows(calls(3), results(3)).single())
+        assertEquals(listOf(ToolTally(ToolKind.Run, 3)), group.tally)
+        assertEquals(listOf(3, 1, 0), listOf(group.calls, group.failed, group.open))
+        assertEquals(Expansion.Closed, group.expansion)
+    }
+
+    @Test
+    fun aGroupOpensOnATapAndIsOpenByItselfWhileACallHasNoResult() {
+        val opened = rows(calls(3), results(3), emptyMap<Long, Set<String>>().toggled("0/group"))
+        assertEquals(4, opened.size)
+        val running = rows(calls(3), results(2))
+        assertEquals(1, assertIs<ChatRow.Group>(running.first()).open)
+        assertEquals(4, running.size)
+        assertEquals(1, rows(calls(3), results(2), emptyMap<Long, Set<String>>().toggled("0/group")).size)
+    }
+
+    @Test
+    fun aReplyEndsTheGroup() {
+        val reply = ConversationEntry.Said(50L, TranscriptItem.Reply(9, "hi"))
+        val rows = rows(calls(3) + reply + calls(2, from = 60L), results(3))
+        assertIs<ChatRow.Group>(rows.first())
+        assertIs<ChatRow.Reply>(rows[1])
+        assertEquals(2, rows.drop(2).filterIsInstance<ChatRow.Step>().size)
+    }
+
+    @Test
+    fun aTextOfTwelveLinesIsWholeAndOneMoreIsAskedFor() {
+        fun outputOf(lines: Int, open: Set<String> = setOf("7/tool0")): List<ChatRow> {
+            val text = List(lines) { "$it" }.joinToString("\n")
+            return rowsOf(call(), mapOf("t" to ToolResult(text)), open).drop(1)
+        }
+        assertEquals(1, outputOf(12).size)
+        val (shown, more) = outputOf(13)
+        assertEquals(12, assertIs<ChatRow.Detail>(shown).text.lines().size)
+        assertEquals(ChatRow.ShowAll("7/tool0/out/all", 13), more)
+        val all = outputOf(13, setOf("7/tool0", "7/tool0/out/all"))
+        assertEquals(13, assertIs<ChatRow.Detail>(all.single()).text.lines().size)
     }
 }

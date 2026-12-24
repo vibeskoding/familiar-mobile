@@ -17,6 +17,9 @@ import com.vibeskoding.familiar.core.transcript.TranscriptItem
 private val TELLING_FIELDS =
     listOf("command", "file_path", "notebook_path", "path", "pattern", "query", "url", "description", "prompt")
 
+/** An open input or output shows this many lines and the rest when asked (US-022.2). */
+private const val FIRST_LINES = 12
+
 /** A headline is one line on the screen; more characters would only cost layout time. The open step has them all. */
 private const val HEADLINE_CHARS = 200
 private const val MORE = " …"
@@ -41,7 +44,7 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
         val entries: List<ConversationEntry>,
         val results: List<ToolResult?>,
         val open: Set<String>,
-        val rows: List<ChatRow>,
+        val drawn: LineOfRows,
     )
 
     private var lines: Map<Long, Line> = emptyMap()
@@ -68,7 +71,7 @@ internal class ChatRowBuilder(private val markdown: MarkdownParser) {
         }
         lines = next
         val rewound = branches.rewoundIn(links)
-        val all = next.mapValues { it.value.rows }
+        val all = grouped(next.mapValues { it.value.drawn }, open)
         return if (rewound.isEmpty()) all.values.flatten() else withRewound(all, rewound, open)
     }
 
@@ -101,9 +104,10 @@ private class LineRows(
 ) {
     private val rows = mutableListOf<ChatRow>()
 
-    fun of(entries: List<ConversationEntry>): List<ChatRow> {
+    fun of(entries: List<ConversationEntry>): LineOfRows {
         entries.forEach(::add)
-        return rows
+        val isOnlyCalls = entries.all { it is ConversationEntry.Said && it.item is TranscriptItem.ToolCall }
+        return LineOfRows(rows, if (isOnlyCalls) entries.flatMap { it.steps() } else emptyList())
     }
 
     private fun add(entry: ConversationEntry) {
@@ -194,7 +198,12 @@ private class LineRows(
 
     private fun addDetail(key: String, heading: DetailHeading, name: String, text: String) {
         var next = heading
-        addPieces(key, text) { at, piece -> ChatRow.Detail(at, next, name, piece).also { next = DetailHeading.None } }
+        val all = "$key/all"
+        val end = if (all in open) text.length else endOfLine(text, FIRST_LINES)
+        addPieces(key, text.substring(0, end)) { at, piece ->
+            ChatRow.Detail(at, next, name, piece).also { next = DetailHeading.None }
+        }
+        if (end < text.length) rows += ChatRow.ShowAll(all, text.count { it == '\n' } + 1)
     }
 
     private inline fun addPieces(key: String, text: String, row: (String, String) -> ChatRow) {
@@ -213,6 +222,16 @@ private fun partKey(key: String, index: Int): String = if (index == 0) key else 
 
 private fun rowsOf(block: MarkdownBlock): List<MarkdownBlock> =
     if (block is MarkdownBlock.Paragraph) richPieces(block.line).map(MarkdownBlock::Paragraph) else listOf(block)
+
+/** Where line number [count] of [text] ends, or its end when it has no more lines. A last line feed ends a line. */
+private fun endOfLine(text: String, count: Int): Int {
+    var end = -1
+    repeat(count) {
+        end = text.indexOf('\n', end + 1)
+        if (end < 0) return text.length
+    }
+    return if (end == text.lastIndex) text.length else end
+}
 
 private fun outcomeOf(result: ToolResult?): StepOutcome = when {
     result == null -> StepOutcome.NoResult

@@ -122,6 +122,8 @@ private fun ChatRowView(row: ChatRow, actions: ChatActions, onLink: (String) -> 
         is ChatRow.Reply -> ReplyView(row, onLink)
         is ChatRow.Attached -> AttachedView(row)
         is ChatRow.Step -> StepView(row, actions.onToggle)
+        is ChatRow.Group -> GroupView(row, actions.onToggle)
+        is ChatRow.ShowAll -> ShowAllView(row, actions.onToggle)
         is ChatRow.Detail -> DetailView(row)
         is ChatRow.ResultNote -> ResultNoteView(row)
         is ChatRow.Failure -> FailureView(row)

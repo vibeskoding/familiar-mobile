@@ -52,6 +52,50 @@
         <item quantity="one">Rewound: %1$d message left the conversation</item>
         <item quantity="other">Rewound: %1$d messages left the conversation</item>
     </plurals>
+    <plurals name="chat_show_all">
+        <item quantity="one">Show all %1$d line</item>
+        <item quantity="other">Show all %1$d lines</item>
+    </plurals>
+    <plurals name="chat_group_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
+    <plurals name="chat_group_open">
+        <item quantity="one">%1$d without a result</item>
+        <item quantity="other">%1$d without a result</item>
+    </plurals>
+    <plurals name="chat_did_read">
+        <item quantity="one">Read %1$d file</item>
+        <item quantity="other">Read %1$d files</item>
+    </plurals>
+    <plurals name="chat_did_search">
+        <item quantity="one">Searched %1$d time</item>
+        <item quantity="other">Searched %1$d times</item>
+    </plurals>
+    <plurals name="chat_did_fetch">
+        <item quantity="one">Fetched %1$d page</item>
+        <item quantity="other">Fetched %1$d pages</item>
+    </plurals>
+    <plurals name="chat_did_run">
+        <item quantity="one">Ran %1$d command</item>
+        <item quantity="other">Ran %1$d commands</item>
+    </plurals>
+    <plurals name="chat_did_agent">
+        <item quantity="one">Ran %1$d agent</item>
+        <item quantity="other">Ran %1$d agents</item>
+    </plurals>
+    <plurals name="chat_did_other">
+        <item quantity="one">Used %1$d other tool</item>
+        <item quantity="other">Used %1$d other tools</item>
+    </plurals>
+    <plurals name="chat_did_create">
+        <item quantity="one">Created %1$d file</item>
+        <item quantity="other">Created %1$d files</item>
+    </plurals>
+    <plurals name="chat_did_edit">
+        <item quantity="one">Edited %1$d file</item>
+        <item quantity="other">Edited %1$d files</item>
+    </plurals>
     <string name="chat_large_item">Large item (%1$s)</string>
     <string name="chat_failure_empty">The turn failed</string>
 </resources>

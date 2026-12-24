@@ -49,6 +49,39 @@
     <plurals name="chat_rewound">
         <item quantity="other">Diputar balik: %1$d pesan keluar dari percakapan</item>
     </plurals>
+    <plurals name="chat_show_all">
+        <item quantity="other">Tampilkan semua %1$d baris</item>
+    </plurals>
+    <plurals name="chat_group_failed">
+        <item quantity="other">%1$d gagal</item>
+    </plurals>
+    <plurals name="chat_group_open">
+        <item quantity="other">%1$d belum ada hasil</item>
+    </plurals>
+    <plurals name="chat_did_read">
+        <item quantity="other">Membaca %1$d file</item>
+    </plurals>
+    <plurals name="chat_did_search">
+        <item quantity="other">Mencari %1$d kali</item>
+    </plurals>
+    <plurals name="chat_did_fetch">
+        <item quantity="other">Mengambil %1$d halaman</item>
+    </plurals>
+    <plurals name="chat_did_run">
+        <item quantity="other">Menjalankan %1$d perintah</item>
+    </plurals>
+    <plurals name="chat_did_agent">
+        <item quantity="other">Menjalankan %1$d agen</item>
+    </plurals>
+    <plurals name="chat_did_other">
+        <item quantity="other">Memakai %1$d alat lain</item>
+    </plurals>
+    <plurals name="chat_did_create">
+        <item quantity="other">Membuat %1$d file</item>
+    </plurals>
+    <plurals name="chat_did_edit">
+        <item quantity="other">Mengubah %1$d file</item>
+    </plurals>
     <string name="chat_large_item">Item besar (%1$s)</string>
     <string name="chat_failure_empty">Giliran ini gagal</string>
 </resources>

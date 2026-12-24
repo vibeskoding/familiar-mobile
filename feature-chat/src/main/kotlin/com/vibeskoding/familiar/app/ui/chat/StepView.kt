@@ -74,7 +74,7 @@ internal fun RewoundView(row: ChatRow.Rewound, onToggle: (String) -> Unit) {
 }
 
 @Composable
-private fun ExpansionMark(expansion: Expansion) {
+internal fun ExpansionMark(expansion: Expansion) {
     val muted = FamiliarTheme.palette.surface.foregroundMuted
     when (expansion) {
         Expansion.Nothing -> Unit
@@ -84,7 +84,7 @@ private fun ExpansionMark(expansion: Expansion) {
 }
 
 @Composable
-private fun Modifier.openable(key: String, expansion: Expansion, onToggle: (String) -> Unit): Modifier {
+internal fun Modifier.openable(key: String, expansion: Expansion, onToggle: (String) -> Unit): Modifier {
     val (action, state) = when (expansion) {
         Expansion.Nothing -> return this
         Expansion.Closed -> R.string.chat_open_step to R.string.chat_closed

@@ -25,6 +25,8 @@ import com.vibeskoding.familiar.app.presentation.chat.StepKind
 import com.vibeskoding.familiar.app.presentation.chat.StepOutcome
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.core.transcript.ToolKind
+import com.vibeskoding.familiar.core.transcript.ToolTally
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
@@ -255,5 +257,15 @@ open class ChatScreenTest {
         show(content(ChatRow.Rewound("4/rewound", 2, Expansion.Closed), reply("9", "after")))
         compose.onNodeWithText("Rewound: 2 messages left the conversation").performClick()
         assertEquals(listOf("toggle 4/rewound"), events)
+    }
+
+    @Test
+    fun aGroupSaysWhatItsCallsDidAndOpens() {
+        val tally = listOf(ToolTally(ToolKind.Read, 1), ToolTally(ToolKind.Run, 9))
+        val group = ChatRow.Group("4/group", tally, calls = 10, failed = 1, open = 0, Expansion.Closed)
+        show(content(group, ChatRow.ShowAll("4/tool0/out/all", 13)))
+        compose.onNodeWithText("Read 1 file \u00b7 Ran 9 commands \u00b7 1 failed").performClick()
+        compose.onNodeWithText("Show all 13 lines").performClick()
+        assertEquals(listOf("toggle 4/group", "toggle 4/tool0/out/all"), events)
     }
 }
