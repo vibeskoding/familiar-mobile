@@ -49,6 +49,10 @@ internal data class PlaceStack(
         return copy(entries = listOfNotNull(home, kept)).open(place)
     }
 
+    /** Goes to [places], one above the other on the list, so Back leads through them to the list (US-054.7). */
+    fun openAll(places: List<Destination>): PlaceStack =
+        places.drop(1).fold(places.firstOrNull()?.let(::openFromHome) ?: this, PlaceStack::open)
+
     /**
      * Opens a tool of the chat in the support pane, in place of the tool that is there. Opening the tool that is there
      * closes it, also when a file was opened from it, so one button of the chat's bar does both.
@@ -81,7 +85,7 @@ internal data class PlaceStack(
             is Destination.Files, is Destination.FileView, is Destination.Changes -> SupportKind.Files
 
             is Destination.Chat, is Destination.Agents, is Destination.Decision, is Destination.ComputerDetails,
-            is Destination.AgentTerminal,
+            is Destination.AgentTerminal, is Destination.ComputerCards,
             Destination.Sessions, Destination.Search, Destination.NewSession, Destination.ApprovalHistory,
             Destination.Computers, Destination.AddComputer, Destination.Settings, Destination.About,
             -> null

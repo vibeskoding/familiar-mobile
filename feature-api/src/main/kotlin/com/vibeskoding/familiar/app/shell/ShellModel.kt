@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
+import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Shortcuts
 import com.vibeskoding.familiar.core.layout.SidebarMode
 
@@ -33,6 +34,11 @@ class ShellModel(private val saved: SavedStateHandle) : ViewModel() {
         stack = change(stack)
         saved[PLACES] = ArrayList(stack.entries.map(::texts))
         stores.keys.filter { it !in shown }.forEach(::releaseIfGone)
+    }
+
+    /** Goes where a notification leads; what was open before is closed. No places change nothing. */
+    fun openLink(places: List<Destination>) {
+        if (places.isNotEmpty()) move { it.openAll(places) }
     }
 
     /** Esc, when nothing else used it, closes the support pane (US-126.1); false when there is none. */

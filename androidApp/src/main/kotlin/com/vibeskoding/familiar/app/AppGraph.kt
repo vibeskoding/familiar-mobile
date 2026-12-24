@@ -15,7 +15,9 @@ import com.vibeskoding.familiar.app.data.store.StoreDatabase
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.ChatSlots
+import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
+import com.vibeskoding.familiar.app.feature.PendingFeature
 import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.app.files.FilesWiring
 import com.vibeskoding.familiar.app.sessions.SessionsWiring
@@ -103,6 +105,7 @@ internal class AppGraph(override val platform: Platform) : AppServices {
             terminalView.feature,
             files.feature,
             settingsScreens.feature,
+            PendingFeature(setOf(Destination.ComputerCards::class)),
         )
     }
 }
