@@ -11,6 +11,7 @@ import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.connection.FollowUse
 import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.files.RemoteFiles
@@ -335,7 +336,7 @@ class DrivenTerminalTest {
         override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> =
             Outcome.Success(ScriptOutput(0, if (script == AttachScripts.VERSION) version else size, ""))
 
-        override fun follow(script: String): Flow<Outcome<String, HostError>> = emptyFlow()
+        override fun follow(script: String, use: FollowUse): Flow<Outcome<String, HostError>> = emptyFlow()
 
         override suspend fun openTerminal(command: String, size: TerminalSize): Outcome<TerminalChannel, HostError> {
             opened += command to size
