@@ -2,8 +2,10 @@ package com.vibeskoding.familiar.app.chat
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -71,16 +73,37 @@ class ChatWiring(
 
     /** The screens of this feature. */
     val feature: Feature = object : Feature {
-        override fun owns(destination: Destination): Boolean = destination is Destination.Chat
+        override fun owns(destination: Destination): Boolean =
+            destination is Destination.Chat || destination is Destination.Agents
 
         @Composable
         override fun Content(destination: Destination, navigator: Navigator, modifier: Modifier) {
             if (destination is Destination.Chat) Chat(destination.session, navigator, modifier)
+            if (destination is Destination.Agents) AgentsPlace(destination.session, navigator, modifier)
         }
     }
 
+    /** The agents as a place of their own, for whoever is not in the chat: the panel over it, and back when it closes. */
     @Composable
-    private fun Chat(session: SessionRef, navigator: Navigator, modifier: Modifier) {
+    private fun AgentsPlace(session: SessionRef, navigator: Navigator, modifier: Modifier) {
+        val panel = panelOf(session)
+        LaunchedEffect(panel) { panel.openList() }
+        Chat(session, navigator, modifier, onPanelClosed = navigator::back)
+    }
+
+    @Composable
+    private fun panelOf(session: SessionRef): AgentsModel =
+        viewModel(key = "agents-${session.computerId}-${session.sessionId}") {
+            AgentsModel(agents.of(session), { agent -> conversationOf(session, agent) }, NativeMarkdown, work)
+        }
+
+    @Composable
+    private fun Chat(
+        session: SessionRef,
+        navigator: Navigator,
+        modifier: Modifier,
+        onPanelClosed: () -> Unit = {},
+    ) {
         val holder = viewModel(key = "chat-${session.computerId}-${session.sessionId}") {
             ChatViewModel(
                 live = conversations.of(session),
@@ -92,9 +115,7 @@ class ChatWiring(
                 work = work,
             )
         }
-        val panel = viewModel(key = "agents-${session.computerId}-${session.sessionId}") {
-            AgentsModel(agents.of(session), { agent -> conversationOf(session, agent) }, NativeMarkdown, work)
-        }
+        val panel = panelOf(session)
         val state by holder.state.collectAsStateWithLifecycle()
         val entry by remember(session) { services.sessions.session(session) }.collectAsStateWithLifecycle(null)
         val context = LocalContext.current
@@ -127,18 +148,28 @@ class ChatWiring(
         val shown = state.ofSession(entry?.row?.hasProcess == true)
         CompositionLocalProvider(LocalProjectFolder provides entry?.row?.cwd) {
             ChatScreen(title, shown, actions, parts, modifier)
-            Panel(panel, MainAgent(title.orEmpty(), (shown as? ChatState.Content)?.working), actions, parts.now)
+            Panel(panel, MainAgent(title.orEmpty(), (shown as? ChatState.Content)?.working), actions, parts.now, onPanelClosed)
         }
     }
 
     @Composable
-    private fun Panel(model: AgentsModel, main: MainAgent, chat: ChatActions, now: () -> Long) {
+    private fun Panel(
+        model: AgentsModel,
+        main: MainAgent,
+        chat: ChatActions,
+        now: () -> Long,
+        onClosed: () -> Unit,
+    ) {
         val place by model.place.collectAsStateWithLifecycle()
         if (place == AgentPlace.Closed) return
         val state by model.state.collectAsStateWithLifecycle()
+        val close by rememberUpdatedState(onClosed)
         val actions = remember(model, chat) {
             AgentsActions(
-                onClose = model::close,
+                onClose = {
+                    model.close()
+                    close()
+                },
                 onList = model::openList,
                 onOpen = model::open,
                 onToggle = model::toggle,
