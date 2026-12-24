@@ -20,17 +20,24 @@ private val GIVE_UP_LIMIT = 2.seconds
 private val STOP_LIMIT = 2500.milliseconds
 
 /** What the CLI draws in place of a long paste, flattened to one line. */
-private val PASTE_MARK = Regex("""\[Pasted text #\d+(?: \+\d+ lines)?]""")
+private val PASTE_MARK = Regex("""\[Pasted text #\d+(?: \+(\d+) lines)?]""")
 
 /**
  * What the box may hold that is only the phone's. Another person can be attached to the same session and type at any
  * moment, and the session list cannot show it, so only the screen decides what is sent or cleared.
  */
 private class OurPaste(paste: PasteText) {
-    private val text = withoutBlanks(paste.pieces().toList().let { it.subList(1, it.lastIndex) }.joinToString(""))
+    private val pasted = paste.pieces().toList().let { it.subList(1, it.lastIndex) }.joinToString("")
+    private val text = withoutBlanks(pasted)
+    private val lines = pasted.count { it == '\n' || it == '\r' } + 1
 
-    /** The box holds the whole message, or the mark of a long paste, and nothing else. */
-    fun isAll(draft: String): Boolean = withoutBlanks(draft) == text || PASTE_MARK.matches(draft)
+    /** The box holds the whole message, or a mark of a long paste that can be its own, and nothing else. */
+    fun isAll(draft: String): Boolean = withoutBlanks(draft) == text || isMark(draft)
+
+    private fun isMark(draft: String): Boolean {
+        val mark = PASTE_MARK.matchEntire(draft) ?: return false
+        return (mark.groupValues[1].toIntOrNull() ?: 0) <= lines
+    }
 
     /** As [isAll], or the start of the message, which is what a paste that was given up half way leaves. */
     fun isPart(draft: String): Boolean = isAll(draft) || text.startsWith(withoutBlanks(draft))
@@ -39,6 +46,9 @@ private class OurPaste(paste: PasteText) {
 /** Types messages into the message box of [session] and stops turns. */
 internal class MessageDrive(private val session: AttachedSession) {
     private var isPasting = false
+
+    /** The box as it was drawn when it held our text alone; from then on nothing else is taken for ours. */
+    private var pinned: String? = null
 
     /**
      * Sends [paste]. [ours] are the texts the phone or the program may have left in the box; any other draft is kept.
@@ -99,8 +109,9 @@ internal class MessageDrive(private val session: AttachedSession) {
             onProgress(written.toFloat() / paste.length)
         }
         isPasting = false
-        return session.await(EFFECT_LIMIT) { screen -> promptScreenOf(screen)?.draft?.takeIf(our::isAll) }
+        val shown = session.await(EFFECT_LIMIT) { screen -> promptScreenOf(screen)?.draft?.takeIf(our::isAll) }
             ?: stop(TypeError.Uncertain)
+        return shown.also { pinned = it }
     }
 
     /** Ends the drive with [error] when the text is out of the box again, else with [TypeError.Uncertain]. */
@@ -108,15 +119,21 @@ internal class MessageDrive(private val session: AttachedSession) {
         stop(if (takeBack(our)) error else TypeError.Uncertain, cause)
 
     /**
-     * Takes the text out of the box, which was empty before; true when it was seen there and is seen gone. A box that
-     * holds anything else as well is left as it is. Only for a text whose submit key was never written: behind that key
-     * an empty box would prove nothing.
+     * Takes the text out of the box, which was empty before; true when it was seen there and is seen gone. Ours is the
+     * box as it was seen holding our text alone, or, for a paste given up half way, a part of the text; anything else
+     * is left as it is. Only for a text whose submit key was never written: behind that key an empty box would prove
+     * nothing.
      */
     private suspend fun takeBack(our: OurPaste): Boolean = withTimeoutOrNull(GIVE_UP_LIMIT) {
         try {
             val isCut = isPasting
             if (isCut) session.write(PasteText.END)
-            val isOurs: (String) -> Boolean = if (isCut) our::isPart else our::isAll
+            val seen = pinned
+            val isOurs: (String) -> Boolean = when {
+                seen != null -> { draft -> draft == seen }
+                isCut -> our::isPart
+                else -> return@withTimeoutOrNull false
+            }
             val draft = session.await(GIVE_UP_LIMIT) { screen ->
                 promptScreenOf(screen)?.draft?.takeIf { it.isNotEmpty() && isOurs(it) }
             }

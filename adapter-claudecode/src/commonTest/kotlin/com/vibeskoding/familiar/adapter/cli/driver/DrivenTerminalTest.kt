@@ -612,6 +612,25 @@ class DrivenTerminalTest {
     }
 
     @Test
+    fun aPasteMarkThatCameAfterOurTextIsNotCleared() = runTest {
+        val idle = row
+        val theirs = "[Pasted text #2 +40 lines]"
+        listed = listOf(idle)
+        onList = {
+            if (cli.draft == "hello") {
+                cli.sent += cli.draft
+                cli.draft = theirs
+                cli.draw()
+                listed = listOf(idle.copy(state = "working", status = "busy"))
+                // The new frame reaches the phone before the list does.
+                yield()
+            }
+        }
+        assertLeftAlone(cli, theirs, terminal.submit(ref, "hello"))
+        assertDetached()
+    }
+
+    @Test
     fun aCancelledPasteWithOtherTextInTheBoxClearsNothing() = runTest {
         val sending = launch(start = CoroutineStart.LAZY) { terminal.submit(ref, "hello") }
         cli.onceThePasteIsIn {
