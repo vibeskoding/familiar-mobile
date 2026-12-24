@@ -1,0 +1,191 @@
+package com.vibeskoding.familiar.app.presentation.terminal
+
+import com.vibeskoding.familiar.core.connection.ConnectionState
+import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.terminal.OutputFilter
+import com.vibeskoding.familiar.host.agent.HostError
+import com.vibeskoding.familiar.host.connection.HostConnections
+import com.vibeskoding.familiar.host.terminal.DisplayEvents
+import com.vibeskoding.familiar.host.terminal.OpenError
+import com.vibeskoding.familiar.host.terminal.PlaceTerminal
+import com.vibeskoding.familiar.host.terminal.TerminalDisplay
+import com.vibeskoding.familiar.host.terminal.TerminalOpener
+import com.vibeskoding.familiar.host.terminal.TerminalPlace
+import com.vibeskoding.familiar.host.terminal.TerminalSize
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/** A size counts once the view kept it this long: a turning phone or a moving divider passes many (US-041.5). */
+internal val RESIZE_QUIET = 150.milliseconds
+
+/** Pause before a terminal is opened again, while a broken connection may still be listed as live. */
+internal val REOPEN_PAUSE = 1.seconds
+
+/**
+ * Puts the leftovers of the last program aside before the next one draws: the normal screen, then the soft reset that
+ * restores every mode. The scrollback stays.
+ */
+private const val SOFT_RESET = "\u001B[?1049l\u001B[!p"
+
+/** The ports of a [TerminalModel]. */
+class TerminalPorts(val opener: TerminalOpener, val connections: HostConnections, val phone: PhoneActions)
+
+/**
+ * One open terminal view (pattern: unidirectional state holder). [run] attaches to [place], pumps bytes both ways and
+ * attaches again after a broken connection. What the program sends passes the [OutputFilter] before it is drawn. A key
+ * is written only while the program's screen is shown; one that is pressed at another time is dropped, never kept for
+ * a screen the person has not seen.
+ */
+class TerminalModel(
+    private val place: TerminalPlace,
+    private val ports: TerminalPorts,
+    newDisplay: (DisplayEvents) -> TerminalDisplay,
+) : DisplayEvents {
+    private val shown = MutableStateFlow(TerminalUi())
+    private val size = MutableStateFlow<TerminalSize?>(null)
+    private val again = Channel<Unit>(Channel.CONFLATED)
+
+    /** Where typed bytes go while the terminal is live. */
+    private val keyboard = MutableStateFlow<Channel<ByteArray>?>(null)
+
+    /** Draws the terminal of this view. */
+    val display: TerminalDisplay = newDisplay(this)
+
+    val ui: StateFlow<TerminalUi> = shown.asStateFlow()
+
+    /** What only the person may allow. */
+    val questions = TerminalQuestions(shown, ports.phone)
+
+    override fun typed(bytes: ByteArray) {
+        keyboard.value?.trySend(bytes)
+    }
+
+    override fun resized(size: TerminalSize) {
+        this.size.value = size
+    }
+
+    /** The person wants the terminal back: after its end, a refusal, or without a connection. */
+    fun attachAgain() {
+        again.trySend(Unit)
+    }
+
+    /** The person asked to insert the clipboard of the phone. */
+    fun paste() {
+        ports.phone.clipboardText()?.let(display::paste)
+    }
+
+    private fun show(phase: TerminalPhase) = shown.update { it.copy(phase = phase) }
+
+    /** Shows the terminal until the caller is cancelled; that detaches it. */
+    suspend fun run() {
+        while (true) {
+            val phase = attachOnce()
+            if (phase == TerminalPhase.Reconnecting) {
+                awaitConnection()
+            } else {
+                show(phase)
+                again.tryReceive() // a tap from before this phase was meant for something else
+                again.receive()
+                show(TerminalPhase.Attaching)
+            }
+        }
+    }
+
+    /** One terminal from its start to its end; returns how it ended. */
+    private suspend fun attachOnce(): TerminalPhase {
+        val room = size.filterNotNull().first()
+        return when (val opened = ports.opener.open(place, room)) {
+            is Outcome.Failure -> opened.error.asPhase()
+
+            is Outcome.Success -> try {
+                pump(opened.value, room)
+                if (opened.value.hasEnded()) TerminalPhase.Ended else TerminalPhase.Reconnecting
+            } finally {
+                withContext(NonCancellable) { opened.value.close() }
+            }
+        }
+    }
+
+    private suspend fun pump(terminal: PlaceTerminal, openedWith: TerminalSize) = coroutineScope {
+        val typed = Channel<ByteArray>(Channel.UNLIMITED)
+        val writer = launch { for (bytes in typed) terminal.write(bytes) }
+        val sizes = launch { follow(terminal, openedWith) }
+        val filter = OutputFilter(questions::copyRequested)
+        display.draw(SOFT_RESET.encodeToByteArray())
+        try {
+            terminal.output.collect { bytes ->
+                display.draw(filter.filter(bytes))
+                keyboard.value = typed
+                if (shown.value.phase != TerminalPhase.Live) show(TerminalPhase.Live)
+            }
+        } finally {
+            keyboard.value = null
+            writer.cancel()
+            sizes.cancel()
+        }
+    }
+
+    /** Tells the computer the size of the view once it rests and only when it is another one than before. */
+    private suspend fun follow(terminal: PlaceTerminal, openedWith: TerminalSize) {
+        var told = openedWith
+        size.filterNotNull().collectLatest { wanted ->
+            delay(RESIZE_QUIET)
+            if (wanted != told) {
+                told = wanted
+                terminal.resize(wanted)
+            }
+        }
+    }
+
+    /** Waits until opening makes sense again. Without automatic tries it is the person who starts one. */
+    private suspend fun awaitConnection() {
+        show(TerminalPhase.Reconnecting)
+        delay(REOPEN_PAUSE)
+        coroutineScope {
+            val retries = launch {
+                while (true) {
+                    again.receive()
+                    ports.connections.retry(place.computerId)
+                }
+            }
+            ports.connections.states().map { it[place.computerId] }.first { state ->
+                show(if (state is ConnectionState.Offline) TerminalPhase.Offline else TerminalPhase.Reconnecting)
+                state.canOpen()
+            }
+            retries.cancel()
+        }
+    }
+}
+
+/** Opening dials by itself unless an attempt already runs or automatic tries stopped. */
+private fun ConnectionState?.canOpen(): Boolean = when (this) {
+    null, ConnectionState.Idle, ConnectionState.Suspended, is ConnectionState.Online -> true
+    ConnectionState.Connecting, is ConnectionState.Reconnecting, is ConnectionState.Offline -> false
+}
+
+private fun OpenError.asPhase(): TerminalPhase = when (this) {
+    OpenError.HeldElsewhere -> TerminalPhase.Refused(TerminalProblem.HeldElsewhere)
+
+    OpenError.NotRunning -> TerminalPhase.Refused(TerminalProblem.NotRunning)
+
+    is OpenError.Host ->
+        if (cause == HostError.NotConnected) {
+            TerminalPhase.Reconnecting
+        } else {
+            TerminalPhase.Refused(TerminalProblem.Failed)
+        }
+}

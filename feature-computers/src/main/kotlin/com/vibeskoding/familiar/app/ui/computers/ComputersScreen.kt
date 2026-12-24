@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.presentation.computers.ComputersState
 import com.vibeskoding.familiar.app.presentation.computers.ComputersUi
+import com.vibeskoding.familiar.app.presentation.computers.HealthUi
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.design.IconTokens
@@ -40,9 +41,9 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
 private const val NONE = 0L
 
-/** Every computer of this phone with the state of its connection, and this phone's key (US-007, US-009, US-003). */
+/** Every computer with the state of its connection, this phone's key, and the log of US-057.5. */
 @Composable
-fun ComputersScreen(ui: ComputersUi, actions: ComputersActions, modifier: Modifier = Modifier) {
+fun ComputersScreen(ui: ComputersUi, health: HealthUi, actions: ComputersActions, modifier: Modifier = Modifier) {
     var removing by rememberSaveable { mutableLongStateOf(NONE) }
     Panel(
         title = stringResource(R.string.computers),
@@ -57,6 +58,7 @@ fun ComputersScreen(ui: ComputersUi, actions: ComputersActions, modifier: Modifi
             )
         },
     ) {
+        health.unseen?.let { BackgroundStopNotice(it, actions.putStopAway) }
         if (ui.computers is ComputersState.Unavailable) FamiliarText(stringResource(R.string.store_unavailable))
         (ui.computers as? ComputersState.Loaded)?.computers.orEmpty().forEach { computer ->
             ComputerRow(
@@ -75,6 +77,7 @@ fun ComputersScreen(ui: ComputersUi, actions: ComputersActions, modifier: Modifi
             colour = FamiliarTheme.palette.surface.foregroundMuted,
         )
         PhoneKeyBlock(ui.phoneKey, actions.text) { it.line }
+        ConnectionHealth(health.stops)
     }
 }
 
