@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.journey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.adapter.cli.driver.CliTerminals
+import com.vibeskoding.familiar.adapter.cli.driver.SessionLocks
 import com.vibeskoding.familiar.app.AndroidPlatform
 import com.vibeskoding.familiar.app.AppGraph
 import com.vibeskoding.familiar.app.presentation.terminal.PhoneActions
@@ -97,7 +98,7 @@ class TrustQuestionFakeHostTest {
             val session = askingSession()
             refusesEveryKeyOfTheApp(session)
 
-            val opener = CliTerminals(app.connections, app.sessions)
+            val opener = CliTerminals(app.connections, app.sessions, SessionLocks())
             val ports = TerminalPorts(opener, app.connections, app.sessions, NoPhone)
             val model = TerminalModel(TerminalPlace.Session(session), ports, ::BlindDisplay)
             phone.scope.launch { model.run() }

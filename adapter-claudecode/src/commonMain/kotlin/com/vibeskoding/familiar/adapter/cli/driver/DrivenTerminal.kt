@@ -42,9 +42,12 @@ private val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
  * Types into sessions of the CLI through `attach` (pattern: ports and adapters). It attaches for one action with the
  * size the session has, reads the screen before every key, and detaches in every case.
  */
-public class DrivenTerminal(private val connections: HostConnections, sessions: SessionDirectory) :
-    SessionTerminal {
-    private val attacher = SessionAttacher(connections, sessions)
+public class DrivenTerminal(
+    private val connections: HostConnections,
+    sessions: SessionDirectory,
+    locks: SessionLocks = SessionLocks(),
+) : SessionTerminal {
+    private val attacher = SessionAttacher(connections, sessions, locks)
     private val seen = MutableStateFlow<Map<SessionRef, SeenMode>>(emptyMap())
 
     override fun offered(session: SessionRef): Flow<Set<GuardedAction>> = flow {
