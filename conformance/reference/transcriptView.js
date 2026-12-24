@@ -222,18 +222,21 @@ function userItems(record, line) {
   return variant ? [{ kind: 'notice', record, variant }] : promptItems(record, content);
 }
 
+/** A text reply, or undefined when its text is blank: like a blank prompt, it draws nothing. */
+const replyOf = (record, text) => (text.trim() ? { kind: 'assistant', record, block: 'text', text } : undefined);
+
 function assistantItem(record, line) {
   if (line.isApiErrorMessage === true) return { kind: 'error', record };
   const content = isObject(line.message) ? line.message.content : undefined;
-  if (typeof content === 'string') return { kind: 'assistant', record, block: 'text', text: content };
+  if (typeof content === 'string') return replyOf(record, content);
   if (!Array.isArray(content)) return { kind: 'unsupported', record };
   if (content.length === 0) return undefined;
   const first = content[0];
   const block = isObject(first) ? BLOCKS.get(first.type) : undefined;
   if (!block) return { kind: 'unsupported', record };
   if (block !== 'text') return { kind: 'assistant', record, block };
-  const text = content.filter((b) => isBlock(b, 'text')).map((b) => (typeof b.text === 'string' ? b.text : '')).join('\n\n');
-  return { kind: 'assistant', record, block, text };
+  if (!isTextBlock(first)) return { kind: 'unsupported', record };
+  return replyOf(record, content.filter((b) => isBlock(b, 'text')).map((b) => (typeof b.text === 'string' ? b.text : '')).join('\n\n'));
 }
 
 /** A message a person sent while a turn ran: the CLI records it as an attachment, not as a user record. */

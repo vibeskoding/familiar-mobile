@@ -101,3 +101,10 @@ test('mutant: the outer tag of a notice not read is caught', () => {
     'transcriptView/a-local-command-output-is-a-notice',
   ]);
 });
+
+test('mutant: a blank reply drawn as an empty reply is caught', () => {
+  const blankText = (r) => r.type === 'assistant' && JSON.stringify(reference.transcriptView([r])) === '[]' && Boolean(r.message);
+  const drawn = (records) => records.flatMap((r, record) => (r !== null && typeof r === 'object' && blankText(r)
+    ? [{ kind: 'assistant', record, block: 'text', text: '' }] : reference.transcriptView([r]).map((item) => ({ ...item, record }))));
+  caughtAll({ transcriptView: drawn }, ['transcriptView/a-blank-reply-text-draws-nothing']);
+});

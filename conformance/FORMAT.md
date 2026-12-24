@@ -385,20 +385,17 @@ skipped records, the function never emits one.
 **Assistant records**: `isApiErrorMessage` is `error`. A string content is a text reply. Content that is neither a string nor an
 array is `unsupported`. An array: no block is nothing; else the **first block decides**: `text` (the text of every text block,
 joined with a blank line, not cleaned), `thinking` and `redacted_thinking`, `tool_use`, `server_tool_use` and `mcp_tool_use`
-(`tool`); any other first block, one without a string `type` included, is `unsupported`.
+(`tool`); any other first block, one without a string `type` or a text block without a string `text` included, is `unsupported`.
+A text reply with nothing to show (blank text, white space of "Strings and numbers") draws nothing, like a blank prompt (agreed
+with familiar-vscode, 2026-12-24).
 
 **Mid-turn**: an `attachment` record whose `attachment` has `type` `queued_command`, `commandMode` `prompt` and no `origin` object
 or `origin.kind` `human` is a prompt made from `attachment.prompt` (rules 1 to 5 do not apply); a prompt that is neither a string
 nor an array is `unsupported`.
 
-**Where familiar-vscode differs today** (its own code on the cases, 2026-12-23; to align when it maps the area): it draws an
-empty bubble for unreadable or empty user content and skips an unreadable reply or a first block without a type; it drops a
-block that is neither text nor picture sent with text; its Copy cuts hidden blocks too; it rounds a token number above 2^53; its page splits the attachment lines a second time, which can drop one more line; its `viewText` is
-quadratic on a long run of blank lines (40,000 take 5 s), so a port must scan instead.
-
 **Not pinned**: which lines form the conversation after a rewind; grouping of consecutive thinking and tool items; pairing a
 shell input with its output; the text of notice, error and compaction rows; a tool result's content and its hidden blocks;
-a record too large for a reader to parse; blocks tagged `ide_diagnostics` and hidden tags written with attributes (familiar-vscode
+a record too large for a reader to parse; a blank text block followed by a block that is no text; blocks tagged `ide_diagnostics` and hidden tags written with attributes (familiar-vscode
 and this rule keep both; the mobile prototype cuts them).
 
 ## Runner policy outside the corpus
