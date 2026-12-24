@@ -4,6 +4,11 @@ import com.vibeskoding.familiar.core.session.SessionRef
 
 /** Every place the app can show. One feature owns each; the shell decides in which pane it is drawn. */
 sealed interface Destination {
+    /** A place that belongs to one session. */
+    sealed interface InSession : Destination {
+        val session: SessionRef
+    }
+
     /** The one session list, home on a phone and the sidebar on a wide window. */
     data object Sessions : Destination
 
@@ -13,23 +18,23 @@ sealed interface Destination {
     data object NewSession : Destination
 
     /** The conversation of [session]. */
-    data class Chat(val session: SessionRef) : Destination
+    data class Chat(override val session: SessionRef) : InSession
 
     /** The agents of [session]. */
-    data class Agents(val session: SessionRef) : Destination
+    data class Agents(override val session: SessionRef) : InSession
 
-    data class Terminal(val session: SessionRef) : Destination
+    data class Terminal(override val session: SessionRef) : InSession
 
     /** The command line's own view of every agent on a computer, in the terminal (US-041.8). */
     data class AgentTerminal(val computerId: Long) : Destination
 
     /** Files of the project of [session], opened at [path] or at the project folder. */
-    data class Files(val session: SessionRef, val path: String? = null) : Destination
+    data class Files(override val session: SessionRef, val path: String? = null) : InSession
 
     /** One file, at [line] when the link named one. */
-    data class FileView(val session: SessionRef, val path: String, val line: Int? = null) : Destination
+    data class FileView(override val session: SessionRef, val path: String, val line: Int? = null) : InSession
 
-    data class Changes(val session: SessionRef) : Destination
+    data class Changes(override val session: SessionRef) : InSession
 
     /** The full card of one request. */
     data class Decision(val id: String) : Destination

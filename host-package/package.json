@@ -1,0 +1,11 @@
+{
+  "name": "familiar-host-package",
+  "private": true,
+  "description": "What Familiar for Mobile installs on a computer after consent: the approval hook. The tests run it only in scratch folders.",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 \"test/*.test.js\""
+  }
+}
