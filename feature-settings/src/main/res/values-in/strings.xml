@@ -248,4 +248,19 @@
     </plurals>
     <string name="settings_report_unsafe">Nama komputer Anda tidak bisa dibaca, jadi laporan tidak bisa dibuat tanpa menampilkannya. Tutup lembar ini lalu coba lagi.</string>
     <string name="settings_report_chat_unknown">Chat yang ditempel belum dikenali. Periksa pratinjau untuk isi percakapan.</string>
+    <string name="settings_usage">Pemakaian</string>
+    <string name="settings_usage_week">Hari dipakai dalam 7 hari terakhir: %1$d</string>
+    <string name="settings_usage_days">Hari dipakai: %1$d</string>
+    <string name="settings_usage_crash_free">Hari tanpa crash: %1$d dari %2$d</string>
+    <string name="settings_usage_messages">Pesan terkirim: %1$d</string>
+    <string name="settings_usage_cards">Kartu dijawab: %1$d</string>
+    <string name="settings_usage_sessions">Sesi dibuka: %1$d</string>
+    <string name="settings_usage_reset">Atur ulang hitungan</string>
+    <string name="settings_usage_stays">Angka ini tetap di ponsel ini.</string>
+    <string name="settings_usage_reset_title">Atur ulang hitungan?</string>
+    <string name="settings_usage_reset_body">Semua angka di halaman ini kembali ke nol.</string>
+    <string name="settings_diagnostics">Diagnostik</string>
+    <string name="settings_export">Ekspor diagnostik</string>
+    <string name="settings_export_help">Menyimpan file tanpa nama, teks, atau alamat.</string>
+    <string name="settings_export_failed">File tidak dapat disimpan.</string>
 </resources>

@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
+import com.vibeskoding.familiar.app.presentation.about.UsageUi
 import com.vibeskoding.familiar.app.presentation.settings.ChoiceItem
 import com.vibeskoding.familiar.app.presentation.settings.PlaceItem
 import com.vibeskoding.familiar.app.presentation.settings.SectionUi
@@ -23,6 +24,7 @@ import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.app.presentation.update.sampleOffer
 import com.vibeskoding.familiar.app.testing.assertEveryLookHolds
 import com.vibeskoding.familiar.app.ui.about.AboutScreen
+import com.vibeskoding.familiar.app.ui.about.AboutTools
 import com.vibeskoding.familiar.app.ui.settings.SettingsActions
 import com.vibeskoding.familiar.app.ui.settings.SettingsMoves
 import com.vibeskoding.familiar.app.ui.settings.SettingsRowView
@@ -93,6 +95,8 @@ class SettingsLooksTest {
         licences = listOf(LicenceText("NOTICE.md", listOf("# Notices"))),
     )
 
+    private val tools = AboutTools(UsageUi(3, 12, 11, 1_000_000, 5, 6), exportFailed = true, {}, {})
+
     private fun hold(density: DisplayDensity, content: @Composable () -> Unit) =
         compose.assertEveryLookHolds { FamiliarTheme(density = density, content = content) }
 
@@ -106,7 +110,9 @@ class SettingsLooksTest {
         }
     }
 
-    private fun aboutPage(density: DisplayDensity) = hold(density) { AboutScreen(about, back = {}, browse = { true }) }
+    private fun aboutPage(density: DisplayDensity) = hold(density) {
+        AboutScreen(about, back = {}, browse = { true }, tools = tools)
+    }
 
     private fun notices(density: DisplayDensity) = hold(density) {
         Column(Modifier.verticalScroll(rememberScrollState())) {

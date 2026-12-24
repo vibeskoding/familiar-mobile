@@ -267,4 +267,19 @@
     </plurals>
     <string name="settings_report_unsafe">The names of your computers could not be read, so no report can be made without showing them. Close the sheet and try again.</string>
     <string name="settings_report_chat_unknown">Pasted chat is not recognised yet. Look through the preview for anything from a conversation.</string>
+    <string name="settings_usage">Usage</string>
+    <string name="settings_usage_week">Days used in the last 7 days: %1$d</string>
+    <string name="settings_usage_days">Days used: %1$d</string>
+    <string name="settings_usage_crash_free">Days without a crash: %1$d of %2$d</string>
+    <string name="settings_usage_messages">Messages sent: %1$d</string>
+    <string name="settings_usage_cards">Cards answered: %1$d</string>
+    <string name="settings_usage_sessions">Sessions opened: %1$d</string>
+    <string name="settings_usage_reset">Reset counters</string>
+    <string name="settings_usage_stays">These numbers stay on this phone.</string>
+    <string name="settings_usage_reset_title">Reset the counters?</string>
+    <string name="settings_usage_reset_body">Every number on this page goes back to zero.</string>
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_export">Export diagnostics</string>
+    <string name="settings_export_help">Saves a file without names, texts or addresses.</string>
+    <string name="settings_export_failed">The file could not be saved.</string>
 </resources>

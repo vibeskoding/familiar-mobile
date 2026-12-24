@@ -27,7 +27,10 @@ internal class UpdateNotices(
     @Composable
     override fun Content(navigator: Navigator, modifier: Modifier) {
         val built by produceState<SettingsPorts?>(initialValue = null) { value = withContext(build) { ports() } }
-        built?.let { ready -> ready.updates.model?.let { Notice(ready, it, modifier) } }
+        built?.let { ready ->
+            LaunchedEffect(ready) { ready.about.tools.opened() }
+            ready.updates.model?.let { Notice(ready, it, modifier) }
+        }
     }
 }
 

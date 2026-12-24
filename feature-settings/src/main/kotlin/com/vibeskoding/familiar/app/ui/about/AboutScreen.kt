@@ -46,6 +46,7 @@ fun AboutScreen(
     browse: (AboutLink) -> Boolean,
     modifier: Modifier = Modifier,
     report: (() -> Unit)? = null,
+    tools: AboutTools? = null,
 ) {
     var reading by rememberSaveable { mutableStateOf<String?>(null) }
     var notOpened by rememberSaveable { mutableStateOf<AboutLink?>(null) }
@@ -57,7 +58,7 @@ fun AboutScreen(
             onBack = { if (licence == null) back() else reading = null },
         )
         if (licence == null) {
-            AboutPage(ui, notOpened, AboutRows({ reading = it.name }, report)) { link ->
+            AboutPage(ui, notOpened, AboutRows({ reading = it.name }, report, tools)) { link ->
                 notOpened = link.takeUnless(browse)
             }
         } else {
@@ -67,7 +68,7 @@ fun AboutScreen(
 }
 
 /** What the rows of the page that are no links do. */
-private class AboutRows(val read: (LicenceText) -> Unit, val report: (() -> Unit)?)
+private class AboutRows(val read: (LicenceText) -> Unit, val report: (() -> Unit)?, val tools: AboutTools?)
 
 @Composable
 private fun AboutPage(ui: AboutUi, notOpened: AboutLink?, rows: AboutRows, onBrowse: (AboutLink) -> Unit) {
@@ -94,6 +95,7 @@ private fun AboutPage(ui: AboutUi, notOpened: AboutLink?, rows: AboutRows, onBro
                 ActionRow(texts, report)
             }
         }
+        rows.tools?.let { usageAndDiagnostics(it) }
         header(R.string.settings_links)
         items(AboutLink.entries, key = { it.name }) { link ->
             LinkRow(link) { onBrowse(link) }
@@ -134,7 +136,7 @@ private fun LinkRow(link: AboutLink, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Paragraph(text: String, modifier: Modifier = Modifier, role: TextRole = TextRole.Body) {
+internal fun Paragraph(text: String, modifier: Modifier = Modifier, role: TextRole = TextRole.Body) {
     val padding = Modifier.padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s1.toComposeDp())
     FamiliarText(text, modifier.then(padding), role)
 }

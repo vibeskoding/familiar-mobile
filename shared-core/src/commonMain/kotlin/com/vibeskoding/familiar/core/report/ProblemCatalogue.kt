@@ -6,6 +6,9 @@ public interface CatalogueValue {
     public val key: String
 }
 
+/** The value written as [key], or null for a word this version does not know. */
+internal fun <V : CatalogueValue> List<V>.withKey(key: String): V? = firstOrNull { it.key == key }
+
 public enum class ProblemSeverity { Warning, Error }
 
 /** What went wrong. */

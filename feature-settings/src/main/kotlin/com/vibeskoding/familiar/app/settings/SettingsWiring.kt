@@ -3,11 +3,14 @@ package com.vibeskoding.familiar.app.settings
 import com.vibeskoding.familiar.app.adapter.about.PhonePages
 import com.vibeskoding.familiar.app.adapter.about.ShippedLicences
 import com.vibeskoding.familiar.app.adapter.report.PastExits
+import com.vibeskoding.familiar.app.adapter.report.PhoneFacts
+import com.vibeskoding.familiar.app.adapter.report.ReportFiles
 import com.vibeskoding.familiar.app.adapter.update.DailyCheck
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.AppSlot
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
+import com.vibeskoding.familiar.app.presentation.about.DiagnosticsSource
 import com.vibeskoding.familiar.app.presentation.settings.RecordedCache
 import com.vibeskoding.familiar.app.presentation.settings.SettingsModel
 import com.vibeskoding.familiar.app.presentation.update.LaunchCheck
@@ -16,12 +19,16 @@ import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.UpdateSettings
 import com.vibeskoding.familiar.host.computer.SetupProgress
+import com.vibeskoding.familiar.host.connection.BackgroundHealth
+import com.vibeskoding.familiar.host.data.ActivityJournal
 import com.vibeskoding.familiar.host.data.StoredProblems
 import com.vibeskoding.familiar.host.update.AppUpdates
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Settings, diagnostics, reports and updates.
@@ -50,13 +57,38 @@ class SettingsWiring(
     val updates: AppUpdates? get() = updating.updates
 
     /** Where every feature says that something went wrong (US-210); the first use also looks how the app last ended. */
-    val problems: ProblemRecorder get() = record
+    val problems: ProblemRecorder get() = journal
 
     private val record: StoredProblems by lazy {
         val platform = services.platform
-        StoredProblems(platform.phoneState, platform.settings, platform.clock, platform.scope).also { record ->
-            platform.scope.launch { PastExits(platform.context, platform.phoneState).recordNew(record) }
+        StoredProblems(platform.phoneState, platform.settings, platform.clock, platform.scope)
+    }
+
+    private val journal: ActivityJournal by lazy {
+        val platform = services.platform
+        ActivityJournal(platform.phoneState, platform.clock, ::today, platform.scope, record).also { journal ->
+            platform.scope.launch { PastExits(platform.context, platform.phoneState).recordNew(journal) }
         }
+    }
+
+    /** The day in the phone's time zone, counted since the epoch. */
+    private fun today(): Long = Instant.ofEpochMilli(services.platform.clock.nowMillis())
+        .atZone(ZoneId.systemDefault())
+        .toLocalDate()
+        .toEpochDay()
+
+    private fun aboutPorts(version: AppVersion): AboutPorts {
+        val platform = services.platform
+        val phone = PhoneFacts(platform.context)
+        val diagnostics = DiagnosticsSource(
+            environment = { phone.environment(version) },
+            computers = platform.computers,
+            // Only the recorded stops are read here; the connections own the record and write it.
+            stops = BackgroundHealth(platform.phoneState, { null }, platform.clock).stops,
+            problems = record.problems,
+            log = journal::lines,
+        )
+        return AboutPorts(journal, ::today, diagnostics, ReportFiles(platform.context), platform.scope)
     }
 
     private fun buildPorts(): SettingsPorts {
@@ -72,7 +104,7 @@ class SettingsWiring(
                 cache = RecordedCache(platform.records),
                 wired = if (model == null) wiredSettings else wiredSettings + updateSettings,
             ),
-            about = { aboutUi(version, licences, isUpdaterOn = model != null) },
+            about = AboutSide({ aboutUi(version, licences, isUpdaterOn = model != null) }, aboutPorts(version)),
             pages = pages,
             report = { reportPorts(services, record.problems, pages, version, chatTexts) },
             updates = UpdatesPorts(model, updating.phone) {
