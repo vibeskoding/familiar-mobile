@@ -239,4 +239,42 @@ class AutoCompactTest {
         rig.pass(60_000)
         assertEquals(emptyList(), rig.typedTexts)
     }
+
+    @Test
+    fun aMessageNeverOvertakesACompactionThatIsAboutToRun() {
+        val rig = OutboxRig(TurnState.Unknown)
+        rig.send("c", "/compact")
+        rig.turn(TurnState.Idle)
+        rig.send("early")
+        assertEquals(emptyList(), rig.typedTexts, "the session just woke up for the compaction")
+        rig.pass(settle)
+        rig.send("while typing")
+        assertEquals(listOf("/compact"), rig.typedTexts)
+        rig.arrives()
+        rig.send("while running")
+        rig.turn(TurnState.Working)
+        rig.pass(60_000)
+        assertEquals(listOf("/compact"), rig.typedTexts)
+        rig.shows(TranscriptItem::Compaction)
+        rig.turn(TurnState.Idle)
+        rig.pass(settle)
+        assertEquals(listOf("/compact", "text early"), rig.typedTexts)
+    }
+
+    @Test
+    fun aRunningTurnStillReadsAMessageWhileACompactionIsQueued() {
+        val rig = OutboxRig(TurnState.Working)
+        rig.send("c", "/compact")
+        rig.send("now")
+        assertEquals(listOf("text now"), rig.typedTexts)
+    }
+
+    @Test
+    fun aCompactionThatWaitsForThePersonHoldsNothingBack() {
+        val rig = OutboxRig()
+        rig.send("c", "/compact")
+        rig.on(OutboxEvent.Impossible("c"))
+        rig.send("a")
+        assertEquals(listOf("/compact", "text a"), rig.typedTexts)
+    }
 }

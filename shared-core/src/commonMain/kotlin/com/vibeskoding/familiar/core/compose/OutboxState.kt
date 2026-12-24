@@ -61,6 +61,13 @@ public data class OutboxState(
             }
         }
 
+    /** True when a compaction is about to run: other messages wait behind it. A running turn still reads them. */
+    internal val compactsNext: Boolean
+        get() = items.any { item ->
+            val goesNext = item.delivery == PromptDelivery.Held && item.hold == PromptHold.Turn
+            item.kind == PromptKind.Compaction && (item.inFlight || (goesNext && turn != TurnState.Working))
+        }
+
     /** Why [next] does not go by itself, or null when it does. */
     public val queueBlock: QueueBlock?
         get() = typingBlock ?: when {

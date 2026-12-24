@@ -16,9 +16,9 @@ internal fun add(state: OutboxState, prompt: OutgoingPrompt): OutboxState {
 /** What cannot go now goes back to the queue, so a tap is never lost. */
 internal fun sendNow(state: OutboxState, id: String, now: Long): OutboxState {
     val item = state.items.find { it.id == id && !it.inFlight } ?: return state
-    val waitsForTurn = item.kind == PromptKind.Compaction && state.turn == TurnState.Working
+    val waits = if (item.kind == PromptKind.Compaction) state.turn == TurnState.Working else state.compactsNext
     return state.change(id) {
-        if (state.typingBlock != null || waitsForTurn) it.held(now) else it.sending(now)
+        if (state.typingBlock != null || waits) it.held(now) else it.sending(now)
     }
 }
 
