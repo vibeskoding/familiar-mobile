@@ -25,4 +25,6 @@ data class ChatSlots(
     val composer: SessionSlot,
     /** The open requests of the session, above the message box. */
     val decisions: SessionSlot,
+    /** Messages on their way to the computer: the last item of the message list, never part of the dock (US-194). */
+    val outgoing: SessionSlot,
 )
