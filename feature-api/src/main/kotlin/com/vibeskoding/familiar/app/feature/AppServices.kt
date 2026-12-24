@@ -9,6 +9,7 @@ import com.vibeskoding.familiar.host.connection.HostConnections
 import com.vibeskoding.familiar.host.data.PhoneState
 import com.vibeskoding.familiar.host.data.SettingsStore
 import com.vibeskoding.familiar.host.records.PhoneRecords
+import com.vibeskoding.familiar.host.security.AppLocker
 import com.vibeskoding.familiar.host.security.PersonCheck
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.terminal.SessionTerminal
@@ -41,6 +42,7 @@ interface AppServices {
     val prompts: PromptDesk
     val approvals: ApprovalDesk
     val personCheck: PersonCheck
+    val appLocker: AppLocker
     val problems: ProblemRecorder
 
     /** The one update engine of the process; null in a build without signing keys. */

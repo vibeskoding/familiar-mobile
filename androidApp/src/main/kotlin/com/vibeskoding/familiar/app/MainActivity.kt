@@ -37,7 +37,9 @@ class MainActivity : ComponentActivity() {
         val graph = (application as FamiliarApplication).graph
         setContent {
             CompositionLocalProvider(LocalFold provides currentFold()) {
-                FamiliarTheme { Shell(shell, graph.features, graph.notices) }
+                FamiliarTheme {
+                    graph.Locked { Shell(shell, graph.features, graph.notices) }
+                }
             }
         }
     }
