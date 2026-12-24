@@ -1,5 +1,8 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
+import com.vibeskoding.familiar.core.render.MarkdownBlock
+import com.vibeskoding.familiar.core.render.MarkdownParser
+import com.vibeskoding.familiar.core.render.richPieces
 import com.vibeskoding.familiar.core.render.textPieces
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
@@ -31,7 +34,7 @@ internal fun OpenSteps.toggled(key: String): OpenSteps {
  * Builds the rows of a conversation and keeps those of every line that did not change, so a new line costs its own
  * text and not that of the whole window (pattern: memoisation). It belongs to one conversation and one coroutine.
  */
-internal class ChatRowBuilder {
+internal class ChatRowBuilder(private val markdown: MarkdownParser) {
     /** The rows of one line and everything they were built from. */
     private class Line(
         val entries: List<ConversationEntry>,
@@ -69,7 +72,7 @@ internal class ChatRowBuilder {
         val own = entries.flatMap { it.steps() }.map { results[it.id] }
         val isSame = before != null && before.open == open &&
             before.entries.isSameAs(entries) && before.results.isSameAs(own)
-        return if (isSame) before else Line(entries.toList(), own, open, LineRows(results, open).of(entries))
+        return if (isSame) before else Line(entries.toList(), own, open, LineRows(markdown, results, open).of(entries))
     }
 }
 
@@ -82,7 +85,11 @@ private fun ConversationEntry.steps(): List<ToolStep> = when (this) {
 private fun <T> List<T>.isSameAs(other: List<T>): Boolean = size == other.size && indices.all { this[it] === other[it] }
 
 /** The rows of one line. */
-private class LineRows(private val results: Map<String, ToolResult>, private val open: Set<String>) {
+private class LineRows(
+    private val markdown: MarkdownParser,
+    private val results: Map<String, ToolResult>,
+    private val open: Set<String>,
+) {
     private val rows = mutableListOf<ChatRow>()
 
     fun of(entries: List<ConversationEntry>): List<ChatRow> {
@@ -106,7 +113,7 @@ private class LineRows(private val results: Map<String, ToolResult>, private val
         when (val item = entry.item) {
             is TranscriptItem.Prompt -> addPrompt(key, item)
 
-            is TranscriptItem.Reply -> addMessage(key, Speaker.Agent, item.text)
+            is TranscriptItem.Reply -> addReply(key, item.text)
 
             is TranscriptItem.Failure -> addPieces(key, item.text) { at, text -> ChatRow.Failure(at, text) }
 
@@ -129,14 +136,17 @@ private class LineRows(private val results: Map<String, ToolResult>, private val
     }
 
     private fun addPrompt(key: String, prompt: TranscriptItem.Prompt) {
-        if (prompt.text.isNotEmpty()) addMessage(key, Speaker.Person, prompt.text)
+        if (prompt.text.isNotEmpty()) addPieces(key, prompt.text) { at, piece -> ChatRow.Message(at, piece) }
         if (prompt.images > 0 || prompt.files.isNotEmpty()) {
             rows += ChatRow.Attached("$key/attached", prompt.images, prompt.files.map { visibleText(it).text })
         }
     }
 
-    private fun addMessage(key: String, speaker: Speaker, text: String) =
-        addPieces(key, text) { at, piece -> ChatRow.Message(at, speaker, piece) }
+    /** Every block is a row, so a long reply is laid out only where it is on the screen. */
+    private fun addReply(key: String, text: String) {
+        val blocks = markdown.parse(text).ifEmpty { listOf(MarkdownBlock.Source(text)) }
+        blocks.flatMap(::rowsOf).forEachIndexed { index, block -> rows += ChatRow.Reply(partKey(key, index), block) }
+    }
 
     /** A step that holds one text. */
     private fun addBody(key: String, kind: StepKind, body: String?) {
@@ -179,7 +189,7 @@ private class LineRows(private val results: Map<String, ToolResult>, private val
     }
 
     private inline fun addPieces(key: String, text: String, row: (String, String) -> ChatRow) {
-        textPieces(text).forEachIndexed { index, piece -> rows += row(if (index == 0) key else "$key/$index", piece) }
+        textPieces(text).forEachIndexed { index, piece -> rows += row(partKey(key, index), piece) }
     }
 
     private fun expansionOf(key: String, isEmpty: Boolean): Expansion = when {
@@ -188,6 +198,12 @@ private class LineRows(private val results: Map<String, ToolResult>, private val
         else -> Expansion.Closed
     }
 }
+
+/** Only the first part of a message has the plain key of its line. */
+private fun partKey(key: String, index: Int): String = if (index == 0) key else "$key/$index"
+
+private fun rowsOf(block: MarkdownBlock): List<MarkdownBlock> =
+    if (block is MarkdownBlock.Paragraph) richPieces(block.line).map(MarkdownBlock::Paragraph) else listOf(block)
 
 private fun outcomeOf(result: ToolResult?): StepOutcome = when {
     result == null -> StepOutcome.NoResult

@@ -7,12 +7,11 @@ internal fun lineOf(key: String): Long? = key.substringBefore('/').toLongOrNull(
 internal fun List<ChatRow>.newestLine(): Long? = lastOrNull()?.let { lineOf(it.key) }
 
 /** The messages of the lines after [line], newest first; a long message counts once. O(rows after [line]). */
-internal fun List<ChatRow>.messagesAfter(line: Long?): List<ChatRow.Message> {
+internal fun List<ChatRow>.messagesAfter(line: Long?): List<ChatRow> {
     if (line == null) return emptyList()
     return asReversed().asSequence()
         .takeWhile { row -> lineOf(row.key)?.let { it > line } == true }
-        .filterIsInstance<ChatRow.Message>()
-        .filter { '/' !in it.key }
+        .filter { (it is ChatRow.Message || it is ChatRow.Reply) && '/' !in it.key }
         .toList()
 }
 

@@ -4,9 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibeskoding.familiar.adapter.cli.CliConversationReader
+import com.vibeskoding.familiar.app.adapter.chat.WebPages
 import com.vibeskoding.familiar.app.data.chat.ConversationActivity
 import com.vibeskoding.familiar.app.data.chat.LiveConversations
 import com.vibeskoding.familiar.app.feature.AppServices
@@ -24,6 +26,7 @@ import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.transcript.ConversationReader
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -61,14 +64,15 @@ class ChatWiring(
                 live = conversations.of(session),
                 earlier = { reader.earlier(session, it) },
                 reconnect = { services.connections.retry(session.computerId) },
+                markdown = NativeMarkdown,
                 work = work,
             )
         }
         val state by holder.state.collectAsStateWithLifecycle()
         val entry by remember(session) { services.sessions.session(session) }.collectAsStateWithLifecycle(null)
-        val actions = remember(holder, navigator) {
-            // A link is only shown until its real target can be confirmed before it opens (US-021.3).
-            ChatActions(navigator::back, holder::retry, holder::loadOlder, holder::toggle, onLink = {})
+        val context = LocalContext.current
+        val actions = remember(holder, navigator, context) {
+            ChatActions(navigator::back, holder::retry, holder::loadOlder, holder::toggle, WebPages(context)::open)
         }
         val parts = remember(session, navigator) {
             ChatParts(

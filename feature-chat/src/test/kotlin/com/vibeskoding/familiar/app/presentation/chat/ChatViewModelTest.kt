@@ -4,6 +4,8 @@ import com.vibeskoding.familiar.adapter.cli.CliConversationReader
 import com.vibeskoding.familiar.app.data.chat.LiveConversations
 import com.vibeskoding.familiar.app.support.TestComputer
 import com.vibeskoding.familiar.app.support.TestComputer.Companion.prompt
+import com.vibeskoding.familiar.core.render.plainText
+import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,10 +46,18 @@ class ChatViewModelTest {
     private fun open(): ChatViewModel {
         val reader = CliConversationReader(computer.connections)
         val live = LiveConversations({ reader }, scope, dispatcher).of(computer.session)
-        val holder = ChatViewModel(live, { reader.earlier(computer.session, it) }, { retries++ }, dispatcher)
+        val holder = ChatViewModel(
+            live = live,
+            earlier = { reader.earlier(computer.session, it) },
+            reconnect = { retries++ },
+            markdown = NativeMarkdown,
+            work = dispatcher,
+        )
         scope.launch { holder.state.collect { } }
         return holder
     }
+
+    private fun textOf(row: ChatRow) = (row as? ChatRow.Message)?.text ?: plainText(assertIs<ChatRow.Reply>(row).block)
 
     private fun content(holder: ChatViewModel) = assertIs<ChatState.Content>(holder.state.value)
 
@@ -56,7 +66,7 @@ class ChatViewModelTest {
         computer.connect()
         computer.write(prompt("hello"), """{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}""")
         val state = content(open())
-        assertEquals(listOf("hello", "hi"), state.rows.map { (it as ChatRow.Message).text })
+        assertEquals(listOf("hello", "hi"), state.rows.map(::textOf))
         assertEquals(Older.None, state.older)
     }
 

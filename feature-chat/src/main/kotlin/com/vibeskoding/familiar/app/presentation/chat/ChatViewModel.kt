@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.ToolResult
@@ -43,11 +44,12 @@ class ChatViewModel(
     live: Flow<LiveConversation>,
     private val earlier: suspend (PageCursor) -> Outcome<ConversationPage, HostError>,
     private val reconnect: suspend () -> Unit,
+    markdown: MarkdownParser,
     work: CoroutineDispatcher,
 ) : ViewModel() {
     private val pages = MutableStateFlow(OlderPages())
     private val open = MutableStateFlow<OpenSteps>(emptyMap())
-    private val builder = ChatRowBuilder()
+    private val builder = ChatRowBuilder(markdown)
 
     /** Where the live part starts now; set by the same flow the screen shows. */
     private val liveStart = MutableStateFlow<LiveConversation.Open?>(null)

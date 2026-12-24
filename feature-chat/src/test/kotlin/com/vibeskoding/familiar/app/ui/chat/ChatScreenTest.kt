@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.chat.ChatProblem
@@ -20,9 +21,11 @@ import com.vibeskoding.familiar.app.presentation.chat.DetailHeading
 import com.vibeskoding.familiar.app.presentation.chat.Expansion
 import com.vibeskoding.familiar.app.presentation.chat.Older
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
-import com.vibeskoding.familiar.app.presentation.chat.Speaker
 import com.vibeskoding.familiar.app.presentation.chat.StepKind
 import com.vibeskoding.familiar.app.presentation.chat.StepOutcome
+import com.vibeskoding.familiar.core.render.MarkdownBlock
+import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
 import org.junit.Test
@@ -31,6 +34,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 private const val MANY = 100
+private const val TABLE_ROWS = 51
 
 /** Every state of the screen on a phone; [ChatScreenWideTest] runs the same on a wide window. */
 @RunWith(AndroidJUnit4::class)
@@ -46,7 +50,7 @@ open class ChatScreenTest {
         onRetry = { events += "retry" },
         onLoadOlder = { events += "older" },
         onToggle = { events += "toggle $it" },
-        onLink = {},
+        onOpenLink = { events += "open $it" },
     )
 
     private fun show(state: ChatState, parts: ChatParts = ChatParts()) = compose.setContent {
@@ -54,6 +58,8 @@ open class ChatScreenTest {
     }
 
     private fun content(vararg rows: ChatRow) = ChatState.Content(rows.toList(), Older.None)
+
+    private fun reply(key: String, text: String) = ChatRow.Reply(key, MarkdownBlock.Paragraph(RichLine(text)))
 
     private fun step(outcome: StepOutcome, expansion: Expansion) =
         ChatRow.Step("s", StepKind.Tool, "Bash", "ls -a", outcome, expansion)
@@ -85,9 +91,9 @@ open class ChatScreenTest {
     fun messagesAreShownWithHiddenCharactersVisible() {
         show(
             content(
-                ChatRow.Message("0", Speaker.Person, "do it\u202e"),
+                ChatRow.Message("0", "do it\u202e"),
                 ChatRow.Attached("0/attached", 2, listOf("notes.txt")),
-                ChatRow.Message("1", Speaker.Agent, "done"),
+                reply("1", "done"),
                 ChatRow.Point("2", PointKind.Interrupted),
                 ChatRow.Failure("3", "Prompt is too long"),
             ),
@@ -127,7 +133,7 @@ open class ChatScreenTest {
 
     @Test
     fun theListOpensAtTheNewestMessageAndAsksForOlderOnesNearTheTop() {
-        val rows = List(MANY) { ChatRow.Message("$it", Speaker.Agent, "message $it") }
+        val rows = List(MANY) { reply("$it", "message $it") }
         show(ChatState.Content(rows, Older.More))
         compose.onNodeWithText("message ${MANY - 1}").assertIsDisplayed()
         assertEquals(emptyList(), events)
@@ -138,7 +144,7 @@ open class ChatScreenTest {
 
     @Test
     fun aFailedOlderPageWaitsForThePerson() {
-        show(ChatState.Content(listOf(ChatRow.Message("0", Speaker.Agent, "a")), Older.Failed))
+        show(ChatState.Content(listOf(reply("0", "a")), Older.Failed))
         assertEquals(emptyList(), events)
         compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf("older"), events)
@@ -146,14 +152,14 @@ open class ChatScreenTest {
 
     @Test
     fun aConversationThatIsNotLiveKeepsItsTextAndSaysWhy() {
-        show(content(ChatRow.Message("1", Speaker.Agent, "read before")).copy(problem = ChatProblem.NotConnected))
+        show(content(reply("1", "read before")).copy(problem = ChatProblem.NotConnected))
         compose.onNodeWithText("read before").assertIsDisplayed()
         compose.onNodeWithText("The computer is not connected.").assertIsDisplayed()
     }
 
     @Test
     fun messagesThatComeWhileReadingFurtherUpAreCountedAndOneTapAway() {
-        val rows = List(MANY) { ChatRow.Message("$it", Speaker.Agent, "message $it") }
+        val rows = List(MANY) { reply("$it", "message $it") }
         var state by mutableStateOf(content(*rows.take(MANY - 2).toTypedArray()))
         compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions) } }
         compose.onNodeWithText("Jump to latest").assertDoesNotExist()
@@ -168,12 +174,60 @@ open class ChatScreenTest {
 
     @Test
     fun aNewReplyAtTheEndIsShownAndSaidOnce() {
-        val rows = List(MANY) { ChatRow.Message("$it", Speaker.Agent, "message $it") }
+        val rows = List(MANY) { reply("$it", "message $it") }
         var state by mutableStateOf(content(*rows.dropLast(1).toTypedArray()))
         compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions) } }
         compose.onNodeWithContentDescription("New message", substring = true).assertDoesNotExist()
         state = content(*rows.toTypedArray())
         compose.onNodeWithText("message ${MANY - 1}").assertIsDisplayed()
         compose.onNodeWithContentDescription("New message: message ${MANY - 1}").assertExists()
+    }
+
+    private fun shown(vararg lines: String) {
+        val blocks = NativeMarkdown.parse(lines.joinToString("\n"))
+        show(content(*blocks.mapIndexed { index, block -> ChatRow.Reply("$index", block) }.toTypedArray()))
+    }
+
+    @Test
+    fun aLinkOpensOnlyAfterItsRealTargetWasShown() {
+        shown("[good.com](https://good.com@\u0435vil.com/a)")
+        compose.onNodeWithText("good.com").performFirstLinkClick()
+        assertEquals(emptyList(), events)
+        compose.onNodeWithText("xn--vil-qdd.com", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Open this link?").assertDoesNotExist()
+        compose.onNodeWithText("good.com").performFirstLinkClick()
+        compose.onNodeWithText("Open link").performClick()
+        assertEquals(listOf("open https://good.com@xn--vil-qdd.com/a"), events)
+    }
+
+    @Test
+    fun aLinkThatIsNoWebPageIsNeverOpened() {
+        shown("[docs](intent://x#Intent;end)")
+        compose.onNodeWithText("docs").performFirstLinkClick()
+        compose.onNodeWithText("intent://x#Intent;end").assertIsDisplayed()
+        compose.onNodeWithText("Open link").assertDoesNotExist()
+        compose.onNodeWithText("Copy link").performClick()
+        assertEquals(emptyList(), events)
+    }
+
+    @Test
+    fun aTableHasASizeANameAndAllItsRowsOnRequest() {
+        val rows = List(TABLE_ROWS) { "| r$it | $it |" }
+        shown("| a | b |", "|---|--:|", *rows.toTypedArray())
+        compose.onNodeWithText("2 columns, $TABLE_ROWS rows").assertExists()
+        compose.onNodeWithContentDescription("Table, 2 columns, $TABLE_ROWS rows").assertExists()
+        compose.onNodeWithContentDescription("Copy table").assertHasClickAction()
+        compose.onNodeWithText("r${TABLE_ROWS - 1}").assertDoesNotExist()
+        compose.onNodeWithText("Show all $TABLE_ROWS rows").performClick()
+        compose.onNodeWithText("r${TABLE_ROWS - 1}").assertExists()
+    }
+
+    @Test
+    fun codeAHeadingAListAndHtmlAreShownAsWhatTheyAre() {
+        shown("# Title", "- [x] first", "", "```sh", "ls -a", "```", "", "<b>raw</b>")
+        for (text in listOf("Title", "first", "ls -a", "sh", "<b>raw</b>")) compose.onNodeWithText(text).assertExists()
+        compose.onNodeWithContentDescription("Done").assertExists()
+        compose.onNodeWithContentDescription("Copy code").assertHasClickAction()
     }
 }

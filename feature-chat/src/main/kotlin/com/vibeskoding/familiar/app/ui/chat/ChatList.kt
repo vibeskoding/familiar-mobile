@@ -14,7 +14,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +26,7 @@ import com.vibeskoding.familiar.app.chat.R
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
 import com.vibeskoding.familiar.app.presentation.chat.ChatState
 import com.vibeskoding.familiar.app.presentation.chat.Older
+import com.vibeskoding.familiar.app.presentation.chat.linkTarget
 import com.vibeskoding.familiar.core.design.CapTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
@@ -60,6 +64,8 @@ private fun Rows(
     outgoing: @Composable () -> Unit,
 ) {
     val rows = content.rows
+    var asked by rememberSaveable { mutableStateOf<String?>(null) }
+    asked?.let { target -> LinkDialog(linkTarget(target), actions.onOpenLink, onDone = { asked = null }) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = list,
@@ -72,7 +78,7 @@ private fun Rows(
             count = rows.size,
             key = { rows[rows.lastIndex - it].key },
             contentType = { rows[rows.lastIndex - it]::class },
-        ) { ChatRowView(rows[rows.lastIndex - it], actions) }
+        ) { ChatRowView(rows[rows.lastIndex - it], actions, onLink = { target -> asked = target }) }
         item(OLDER_KEY) { OlderRow(content.older, actions.onLoadOlder) }
     }
 }
@@ -110,9 +116,10 @@ private fun OlderRow(older: Older, onLoadOlder: () -> Unit) {
 }
 
 @Composable
-private fun ChatRowView(row: ChatRow, actions: ChatActions) {
+private fun ChatRowView(row: ChatRow, actions: ChatActions, onLink: (String) -> Unit) {
     when (row) {
-        is ChatRow.Message -> MessageView(row, actions.onLink)
+        is ChatRow.Message -> MessageView(row)
+        is ChatRow.Reply -> ReplyView(row, onLink)
         is ChatRow.Attached -> AttachedView(row)
         is ChatRow.Step -> StepView(row, actions.onToggle)
         is ChatRow.Detail -> DetailView(row)
