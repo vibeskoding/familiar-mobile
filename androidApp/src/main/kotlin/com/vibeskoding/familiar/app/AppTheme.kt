@@ -2,12 +2,15 @@ package com.vibeskoding.familiar.app
 
 import android.app.UiModeManager
 import android.content.Context
+import com.vibeskoding.familiar.core.design.ChatLines
 import com.vibeskoding.familiar.core.design.DisplayDensity
+import com.vibeskoding.familiar.core.settings.ChatLineHeight
 import com.vibeskoding.familiar.core.settings.DensityChoice
 import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.core.settings.ThemeChoice
 import com.vibeskoding.familiar.host.data.SettingsStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -22,9 +25,14 @@ internal suspend fun followThemeChoice(context: Context, settings: SettingsStore
     }
 }
 
-/** How much room the person gives the content, now and after every change. */
-internal fun densities(settings: SettingsStore): Flow<DisplayDensity> =
-    settings.observe(Settings.density).map { densityOf(DensityChoice.of(it)) }.distinctUntilChanged()
+/** How the person wants the app to look: the room for the content, and how far apart the lines of the chat stand. */
+internal data class Appearance(val density: DisplayDensity, val chatLineHeight: Float)
+
+/** The choices now and after every change. */
+internal fun appearances(settings: SettingsStore): Flow<Appearance> =
+    combine(settings.observe(Settings.density), settings.observe(Settings.chatLineHeight)) { density, lines ->
+        Appearance(densityOf(DensityChoice.of(density)), ChatLineHeight.of(lines) ?: ChatLines.DEFAULT)
+    }.distinctUntilChanged()
 
 internal fun densityOf(choice: DensityChoice): DisplayDensity = when (choice) {
     DensityChoice.Normal -> DisplayDensity.Normal

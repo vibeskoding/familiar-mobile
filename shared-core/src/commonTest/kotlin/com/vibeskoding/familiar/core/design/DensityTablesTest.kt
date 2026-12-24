@@ -122,9 +122,9 @@ class DensityTablesTest {
             ChatLines.chat(density, height).line.value to ChatLines.code(density, height).line.value
         assertEquals(24f to 19f, lines(DisplayDensity.Normal, ChatLines.DEFAULT))
         assertEquals(22.5f to TypeTokens.chatCode.compact.line.value, lines(DisplayDensity.Compact, ChatLines.DEFAULT))
-        val (chat, code) = lines(DisplayDensity.Normal, ChatLines.MAX)
+        val (chat, code) = lines(DisplayDensity.Normal, 1.8f)
         assertEquals(28.8f, chat, absoluteTolerance = 0.01f)
         assertEquals(22.8f, code, absoluteTolerance = 0.01f)
-        assertEquals(14f * 1.2f, lines(DisplayDensity.Normal, ChatLines.MIN).second, "the letters do not touch")
+        assertEquals(14f * 1.2f, lines(DisplayDensity.Normal, 1.2f).second, "the letters do not touch")
     }
 }

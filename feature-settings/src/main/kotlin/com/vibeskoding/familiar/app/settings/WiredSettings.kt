@@ -12,6 +12,7 @@ internal val wiredSettings: Set<Setting<*>> =
     setOf(
         Settings.appLock,
         Settings.autoCompact,
+        Settings.chatLineHeight,
         Settings.density,
         Settings.enterSends,
         Settings.keepConnected,

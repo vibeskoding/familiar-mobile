@@ -58,8 +58,6 @@ public object TypeTokens {
 /** How far apart the lines of the chat stand; the person chooses it (US-227), and code follows in proportion. */
 public object ChatLines {
     public const val DEFAULT: Float = 1.5f
-    public const val MIN: Float = 1.2f
-    public const val MAX: Float = 1.8f
 
     /** Below this the letters of two lines of code would touch. */
     private const val CODE_MIN = 1.2f

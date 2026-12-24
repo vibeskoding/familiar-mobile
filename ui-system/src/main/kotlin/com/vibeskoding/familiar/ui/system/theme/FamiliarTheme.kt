@@ -19,8 +19,9 @@ private val LocalTextStyles = staticCompositionLocalOf { TextRole.styles(Display
 
 /**
  * Provides the Familiar theme to [content]. The [palette] is the measured token data from `shared-core`; this function
- * only binds it to Compose. [density] decides how much room lengths and texts take, and [chatLineHeight] how far apart
- * the lines of the chat stand. Screens read colours through [FamiliarTheme.palette] and never define a value of their own.
+ * only binds it to Compose. [density] decides how much room lengths and texts take, and [chatLineHeight] how far
+ * apart the lines of the chat stand. Screens read colours through [FamiliarTheme.palette] and never define a value of
+ * their own.
  */
 @Composable
 fun FamiliarTheme(
