@@ -18,6 +18,7 @@ import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.ChangeError
+import com.vibeskoding.familiar.host.session.ScratchReader
 import com.vibeskoding.familiar.host.session.SessionChange
 import com.vibeskoding.familiar.host.session.SessionChanger
 
@@ -39,7 +40,7 @@ public object CliSessionChanger : SessionChanger {
         return when (change) {
             SessionChange.Stop -> stop(jobs)
             SessionChange.Restart -> restart(jobs)
-            SessionChange.Dismiss -> dismiss(jobs)
+            is SessionChange.Dismiss -> dismiss(jobs, change.confirmedFiles)
             is SessionChange.Rename -> SessionTelling(link, jobs, row).rename(change.name)
             is SessionChange.Move -> SessionTelling(link, jobs, row).move(change.folder)
             is SessionChange.Delete -> SessionDeleting(link, jobs, row).delete(change)
@@ -55,8 +56,11 @@ public object CliSessionChanger : SessionChanger {
         if (job == null) Outcome.Failure(ChangeError.NotRunning) else jobs.run(JobCommand.Restart, job.id.orEmpty())
     }
 
-    /** A session that has no job on the list any more is dismissed already. */
-    private suspend fun dismiss(jobs: SessionJobs): Changed = jobs.rows().flatMap { rows ->
+    /**
+     * A session that has no job on the list any more is dismissed already. The scratch files are counted before
+     * anything ends, and again before the removal, because a job can write while it stops.
+     */
+    private suspend fun dismiss(jobs: SessionJobs, confirmedFiles: Int): Changed = jobs.rows().flatMap { rows ->
         val own = rows.filter { it.isJob }
         when {
             own.any(::isBusy) -> Outcome.Failure(ChangeError.Busy)
@@ -64,8 +68,21 @@ public object CliSessionChanger : SessionChanger {
             // Asked before anything ends: a session that stays on the list keeps its process too.
             !jobs.canRemove(own) -> Outcome.Failure(ChangeError.OwnWorktree)
 
-            else -> jobs.stop(own).flatMap { jobs.remove(own) }
+            else -> jobs.erasesOnly(confirmedFiles, own)
+                .flatMap { jobs.stop(own) }
+                .flatMap { jobs.erasesOnly(confirmedFiles, own) }
+                .flatMap { jobs.remove(own) }
         }
+    }
+}
+
+/** Counts the scratch files that dismissing a session would erase. */
+public object CliScratchReader : ScratchReader {
+    override suspend fun count(link: HostLink, row: SessionRow): Outcome<Int, ChangeError> {
+        val id = row.sessionId?.takeIf(::isSessionUuid)
+            ?: return Outcome.Failure(ChangeError.Host(HostError.Rejected("not a session id")))
+        val jobs = SessionJobs(link, id)
+        return jobs.rows().flatMap { jobs.scratchFiles(it) }
     }
 }
 
@@ -126,21 +143,19 @@ private class SessionTelling(private val link: HostLink, private val jobs: Sessi
     }
 
     /**
-     * Waits for the change and cleans up behind it: the job that this launch made for a saved conversation, or the
-     * older jobs of one that had some. A job that asks the person something is never touched.
+     * Waits for the change and takes away the job that this launch made for a saved conversation. The older jobs of a
+     * conversation that had some stay: removing a job erases its folder with its scratch files, and the list shows one
+     * row for them anyway. A job that asks the person something is never touched.
      */
     private suspend fun settle(before: List<SessionRow>, isDone: (SessionRow) -> Boolean): Changed {
-        val told = jobs.awaitRow(isDone)
+        val told = jobs.awaitShown(isDone)
         if (told != null && activityOf(told) == SessionActivity.NeedsYou) return Outcome.Failure(ChangeError.AsksFirst)
-        val known = before.filter { it.isJob }
-        if (known.isEmpty()) {
+        if (before.none { it.isJob }) {
             jobs.rows().flatMap { now ->
                 val made = now.filter { it.isJob && mayEnd(it, isTold = told != null) }
                 // Its work is done, so it ends even when it has to stay on the list.
                 jobs.stop(made).flatMap { jobs.remove(made) }
             }
-        } else if (told != null) {
-            jobs.remove(known.filter { it.id != told.id })
         }
         return if (told == null) Outcome.Failure(ChangeError.NotSeen) else DONE
     }

@@ -10,6 +10,7 @@ import com.vibeskoding.familiar.host.session.ChangeError
 import com.vibeskoding.familiar.host.session.GroupMemory
 import com.vibeskoding.familiar.host.session.PendingRemoval
 import com.vibeskoding.familiar.host.session.RecentOutput
+import com.vibeskoding.familiar.host.session.ScratchFiles
 import com.vibeskoding.familiar.host.session.SessionChange
 import com.vibeskoding.familiar.host.session.SessionControl
 import com.vibeskoding.familiar.host.session.SessionMemory
@@ -40,7 +41,12 @@ class OrganiserMemories(
 )
 
 /** The ways to the computers that the list uses. */
-class ComputerPorts(val control: SessionControl, val trash: TrashControl, val output: RecentOutput)
+class ComputerPorts(
+    val control: SessionControl,
+    val trash: TrashControl,
+    val output: RecentOutput,
+    val scratch: ScratchFiles,
+)
 
 /**
  * Does what the person asks for on the list. The work belongs to [scope] and not to the screen; [news] waits until a
@@ -66,6 +72,10 @@ class SessionOrganiser(
 
     private val trashing = SessionTrashing(TrashPorts(computers.trash, control, told::send), scope)
     private val outputs = OutputPages(computers.output, scope)
+    private val dismissing = SessionDismissing(computers.scratch, removals, told::send, scope)
+
+    /** The question before a dismiss that erases scratch files, while one is asked. */
+    val dismissQuestion: StateFlow<DismissQuestion?> get() = dismissing.question
 
     /** The recent output of a session, while the person looks at it. */
     val outputPage: StateFlow<OutputPage?> get() = outputs.page
@@ -86,13 +96,15 @@ class SessionOrganiser(
         when (event) {
             is ListEvent.Search -> filter.query.value = event.query
             is ListEvent.OnlyComputer -> filter.computerId.value = event.computerId
-            is ListEvent.Dismiss -> removals.remove(event.session)
+            is ListEvent.Dismiss -> dismissing.dismiss(event.session)
             is ListEvent.TakeBack -> event.sessions.forEach(removals::restore)
             is ListEvent.OnPhone -> scope.launch { keep(event) }
             is ListEvent.OnComputer -> scope.launch { change(event) }
             is ListEvent.OnTrash -> handleTrash(event)
             is ListEvent.ShowOutput -> outputs.open(event.session)
             ListEvent.CloseOutput -> outputs.close()
+            ListEvent.ConfirmDismiss -> dismissing.confirm()
+            ListEvent.DropDismiss -> dismissing.drop()
         }
     }
 
@@ -198,6 +210,7 @@ internal fun problemOf(error: ChangeError): ChangeProblem = when (error) {
     ChangeError.InProgress -> ChangeProblem.InProgress
     ChangeError.NotRunning -> ChangeProblem.NotRunning
     ChangeError.OwnWorktree -> ChangeProblem.OwnWorktree
+    is ChangeError.ScratchFiles -> ChangeProblem.ScratchFiles(error.count)
     ChangeError.FolderGone -> ChangeProblem.FolderGone
     ChangeError.NotStopped -> ChangeProblem.NotStopped
     ChangeError.NotSeen, ChangeError.AsksFirst -> ChangeProblem.NotSeen

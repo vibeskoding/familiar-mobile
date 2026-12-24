@@ -17,8 +17,11 @@ public sealed interface SessionChange {
     /** Ends its background process and starts it again under the same id. */
     public data object Restart : SessionChange
 
-    /** Takes its background jobs off the computer's list. */
-    public data object Dismiss : SessionChange
+    /**
+     * Takes its background jobs off the computer's list, which erases their folders for good. [confirmedFiles] is how
+     * many scratch files in them the person agreed to lose; with more than that nothing is removed.
+     */
+    public data class Dismiss(val confirmedFiles: Int = 0) : SessionChange
 
     /** Goes on in [folder], an absolute path; an idle process of the session is ended first. */
     public data class Move(val folder: String) : SessionChange
@@ -49,6 +52,9 @@ public sealed interface ChangeError {
 
     /** Taking the job off the list would delete a worktree of its own, or it cannot be told that it has none. */
     public data object OwnWorktree : ChangeError
+
+    /** Removing the jobs would erase [count] scratch files, more than the person agreed to. */
+    public data class ScratchFiles(val count: Int) : ChangeError
 
     /** The folder of the session, or the one it should move to, does not exist. */
     public data object FolderGone : ChangeError

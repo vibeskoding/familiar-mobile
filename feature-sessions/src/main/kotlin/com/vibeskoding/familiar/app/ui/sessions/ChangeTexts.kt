@@ -18,6 +18,9 @@ internal fun problemText(problem: ChangeProblem, resources: Resources): String =
 
     ChangeProblem.OwnWorktree -> resources.getString(R.string.sessions_change_own_worktree)
 
+    is ChangeProblem.ScratchFiles ->
+        resources.getQuantityString(R.plurals.sessions_change_scratch, problem.count, problem.count)
+
     ChangeProblem.FolderGone -> resources.getString(R.string.sessions_change_folder_gone)
 
     ChangeProblem.NotStopped -> resources.getString(R.string.sessions_change_not_stopped)

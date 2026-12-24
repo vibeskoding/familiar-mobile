@@ -16,12 +16,17 @@ private const val SESSION = "0a1b2c3d-0000-4000-8000-000000000001"
 private const val JOB = "0a1b2c3d"
 private const val OLD_JOB = "ffeeddcc"
 
-/** Writes down every call but the list, and makes `after<word>` the new list; `fails<word>` lets a command fail. */
+/**
+ * Writes down every call but the list, and makes `after<word>` the new list; `fails<word>` lets a command fail. As the
+ * real command does, `rm` erases the folder of the job with everything in it.
+ */
 private val STUB_COMMAND = $$"""
     #!/bin/sh
     if [ "$1" = agents ]; then cat "$HOME/list"; exit; fi
     { printf '%s|' "$@"; pwd; } >> "$HOME/calls"
     if [ -f "$HOME/fails$1" ]; then echo "no $1 today"; exit 1; fi
+    if [ "$1" = rm ]; then rm -rf "$HOME/.claude/jobs/$2"; fi
+    if [ -f "$HOME/during$1" ]; then sh "$HOME/during$1"; fi
     if [ -f "$HOME/after$1" ]; then cat "$HOME/after$1" > "$HOME/list"; fi
     [ "$1" != --resume ] || echo "claude attach $$JOB"
 """.trimIndent()
@@ -94,7 +99,7 @@ class CliSessionChangerTest {
         record(OLD_JOB)
         write("list", "[${job(""","pid":7,"status":"idle"""")},${job(""","state":"done"""", OLD_JOB)}]")
         write("afterstop", "[${job("")},${job("", OLD_JOB)}]")
-        assertEquals(Outcome.Success(Unit), change(SessionChange.Dismiss))
+        assertEquals(Outcome.Success(Unit), change(SessionChange.Dismiss()))
         assertEquals(listOf("stop|$JOB", "rm|$JOB", "rm|$OLD_JOB"), words())
     }
 
@@ -103,10 +108,10 @@ class CliSessionChangerTest {
         write("list", "[${job("")},${job("", OLD_JOB)}]")
         listOf("worktree", "", "None").forEach { isolation ->
             record(OLD_JOB, isolation)
-            assertEquals(failure(ChangeError.OwnWorktree), change(SessionChange.Dismiss), isolation)
+            assertEquals(failure(ChangeError.OwnWorktree), change(SessionChange.Dismiss()), isolation)
         }
         File(home, ".claude/jobs/$OLD_JOB/state.json").delete()
-        assertEquals(failure(ChangeError.OwnWorktree), change(SessionChange.Dismiss))
+        assertEquals(failure(ChangeError.OwnWorktree), change(SessionChange.Dismiss()))
         assertEquals(emptyList(), called())
     }
 
@@ -115,7 +120,7 @@ class CliSessionChangerTest {
         record(JOB, isolation = "worktree")
         write("list", "[${job(""","pid":7,"status":"idle"""")}]")
         write("afterstop", "[${job("")}]")
-        assertEquals(failure(ChangeError.OwnWorktree), change(SessionChange.Dismiss))
+        assertEquals(failure(ChangeError.OwnWorktree), change(SessionChange.Dismiss()))
         assertEquals(emptyList(), called())
     }
 
@@ -123,7 +128,7 @@ class CliSessionChangerTest {
     fun aSessionThatWorksOrIsHeldElsewhereIsLeftAlone() = runTest {
         val changes = listOf(SessionChange.Rename("n"), SessionChange.Move(target.path))
         write("list", "[${job(""","pid":7,"status":"busy"""")}]")
-        (changes + SessionChange.Dismiss).forEach { assertEquals(failure(ChangeError.Busy), change(it)) }
+        (changes + SessionChange.Dismiss()).forEach { assertEquals(failure(ChangeError.Busy), change(it)) }
         write("list", """[{"sessionId":"$SESSION","kind":"interactive","pid":7}]""")
         changes.forEach { assertEquals(failure(ChangeError.HeldElsewhere), change(it)) }
         assertEquals(emptyList(), called())
@@ -146,6 +151,95 @@ class CliSessionChangerTest {
         write("after--resume", "[${job(""","pid":8,"name":"n"""")}]")
         assertEquals(Outcome.Success(Unit), change(SessionChange.Rename("n")))
         assertEquals(listOf("stop", "--resume"), words().map { it.substringBefore('|') })
+    }
+
+    private fun scratch(job: String, name: String = "notes.txt"): File = write(".claude/jobs/$job/tmp/$name", "kept")
+
+    @Test
+    fun aRenameNeverErasesAnOlderJobOfTheSession() = runTest {
+        record(OLD_JOB)
+        val kept = scratch(OLD_JOB)
+        val old = job(""","state":"done","startedAt":1""", OLD_JOB)
+        write("list", "[${job(""","pid":7,"status":"idle","startedAt":2""")},$old]")
+        write("afterstop", "[${job(""","startedAt":2""")},$old]")
+        write("after--resume", "[${job(""","pid":8,"name":"n","startedAt":3""")},$old]")
+        assertEquals(Outcome.Success(Unit), change(SessionChange.Rename("n")))
+        assertEquals(listOf("stop", "--resume"), words().map { it.substringBefore('|') })
+        assertEquals(true, kept.exists())
+    }
+
+    @Test
+    fun aMoveNeverErasesAnOlderJobOfTheSession() = runTest {
+        record(OLD_JOB)
+        val kept = scratch(OLD_JOB)
+        val old = job(""","state":"done","startedAt":1""", OLD_JOB)
+        val moved = job(""","pid":8,"startedAt":3""").replace(folder.path, target.path)
+        write("list", "[${job(""","startedAt":2""")},$old]")
+        write("after--resume", "[$moved,$old]")
+        assertEquals(Outcome.Success(Unit), change(SessionChange.Move(target.path)))
+        assertEquals(listOf("--resume"), words().map { it.substringBefore('|') })
+        assertEquals(true, kept.exists())
+    }
+
+    /** An older job may carry the name already; only what the list shows for the session counts. */
+    @Test
+    fun aNameThatOnlyAnOlderJobCarriesIsNotCalledDone() = runTest {
+        record(OLD_JOB)
+        val old = job(""","state":"done","name":"n","startedAt":1""", OLD_JOB)
+        write("list", "[${job(""","name":"m","startedAt":2""")},$old]")
+        assertEquals(failure(ChangeError.NotSeen), change(SessionChange.Rename("n")))
+    }
+
+    @Test
+    fun aDismissErasesNoScratchFileBeforeThePersonAgreed() = runTest {
+        val kept = listOf(scratch(JOB), scratch(JOB, "deep/er/line\nbreak"))
+        write("list", "[${job(""","pid":7,"status":"idle"""")}]")
+        write("afterstop", "[${job("")}]")
+        assertEquals(failure(ChangeError.ScratchFiles(2)), change(SessionChange.Dismiss()))
+        assertEquals(failure(ChangeError.ScratchFiles(2)), change(SessionChange.Dismiss(confirmedFiles = 1)))
+        assertEquals(emptyList(), called())
+        assertEquals(listOf(true, true), kept.map { it.exists() })
+        assertEquals(Outcome.Success(Unit), change(SessionChange.Dismiss(confirmedFiles = 2)))
+        assertEquals(listOf("stop|$JOB", "rm|$JOB"), words())
+        assertEquals(listOf(false, false), kept.map { it.exists() })
+    }
+
+    @Test
+    fun aScratchFileWrittenWhileTheJobStopsKeepsTheJob() = runTest {
+        write("list", "[${job(""","pid":7,"status":"idle"""")}]")
+        write("afterstop", "[${job("")}]")
+        val late = """"${'$'}HOME/.claude/jobs/$JOB/tmp""""
+        write("duringstop", "mkdir -p $late && : > $late/late")
+        assertEquals(failure(ChangeError.ScratchFiles(1)), change(SessionChange.Dismiss()))
+        assertEquals(listOf("stop|$JOB"), words())
+    }
+
+    @Test
+    fun theScratchFilesOfEveryJobAreCounted() = runTest {
+        write("list", "[${job("")},${job("", OLD_JOB)}]")
+        record(OLD_JOB)
+        File(home, ".claude/jobs/$JOB/tmp/empty/folders").mkdirs()
+        assertEquals(Outcome.Success(0), CliScratchReader.count(HomeLink(home), row))
+        scratch(JOB)
+        scratch(OLD_JOB)
+        scratch(OLD_JOB, "it's \$(x)")
+        assertEquals(Outcome.Success(3), CliScratchReader.count(HomeLink(home), row))
+        assertEquals(emptyList(), called())
+    }
+
+    @Test
+    fun aScratchFolderThatCannotBeReadKeepsTheJob() = runTest {
+        val closed = scratch(JOB, "closed/inside").parentFile
+        write("list", "[${job("")}]")
+        closed.setReadable(false)
+        try {
+            assertIs<ChangeError.Refused>(
+                assertIs<Outcome.Failure<ChangeError>>(change(SessionChange.Dismiss(confirmedFiles = 9))).error,
+            )
+            assertEquals(emptyList(), called())
+        } finally {
+            closed.setReadable(true)
+        }
     }
 
     @Test

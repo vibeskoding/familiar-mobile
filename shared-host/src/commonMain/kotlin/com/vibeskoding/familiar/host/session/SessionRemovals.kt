@@ -17,8 +17,11 @@ import kotlin.time.Duration.Companion.seconds
 /** How long a removed session can be taken back (US-097.1). */
 public val RESTORE_WINDOW: Duration = 60.seconds
 
-/** A session that leaves the computer's list at [endsAtMillis] unless the person takes it back. */
-public data class PendingRemoval(val session: SessionEntry, val endsAtMillis: Long)
+/**
+ * A session that leaves the computer's list at [endsAtMillis] unless the person takes it back. [confirmedFiles] are the
+ * scratch files the person agreed to lose with it.
+ */
+public data class PendingRemoval(val session: SessionEntry, val endsAtMillis: Long, val confirmedFiles: Int = 0)
 
 /**
  * Takes sessions off the background list after [RESTORE_WINDOW], so that a slip of the finger costs nothing. Until then
@@ -37,8 +40,9 @@ public class SessionRemovals(
     public val pending: StateFlow<Map<SessionRef, PendingRemoval>> = current.asStateFlow()
 
     /** Starts the time of [session]; a second call for it changes nothing. */
-    public fun remove(session: SessionEntry) {
-        val removal = PendingRemoval(session, clock.nowMillis() + RESTORE_WINDOW.inWholeMilliseconds)
+    public fun remove(session: SessionEntry, confirmedFiles: Int = 0) {
+        val endsAt = clock.nowMillis() + RESTORE_WINDOW.inWholeMilliseconds
+        val removal = PendingRemoval(session, endsAt, confirmedFiles)
         val before = current.getAndUpdate { if (session.ref in it) it else it + (session.ref to removal) }
         if (session.ref !in before) scope.launch { endLater(removal) }
     }
@@ -51,6 +55,8 @@ public class SessionRemovals(
         delay(RESTORE_WINDOW)
         val ref = removal.session.ref
         val before = current.getAndUpdate { if (it[ref] === removal) it - ref else it }
-        if (before[ref] === removal) onEnd(control.change(removal.session, SessionChange.Dismiss))
+        if (before[ref] === removal) {
+            onEnd(control.change(removal.session, SessionChange.Dismiss(removal.confirmedFiles)))
+        }
     }
 }

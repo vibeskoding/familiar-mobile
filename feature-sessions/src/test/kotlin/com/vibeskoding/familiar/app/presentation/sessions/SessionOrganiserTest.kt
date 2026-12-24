@@ -61,16 +61,22 @@ class SessionOrganiserTest {
 
         override suspend fun restore(computerId: Long, entry: TrashEntry) = error("not asked")
     }
-    private val ports = ComputerPorts(control, noTrash) { error("not asked") }
+    private var scratch: Outcome<Int, ChangeError> = Outcome.Success(0)
+    private val ports = ComputerPorts(control, noTrash, output = { error("not asked") }, scratch = { scratch })
     private val news = mutableListOf<ListNews>()
 
     private fun entry(id: String) =
         SessionEntry(SessionRef(1, checkNotNull(SessionId.parse(id).getOrNull())), "desk", SessionRow(sessionId = id))
 
-    private fun TestScope.told(vararg events: ListEvent): List<ListNews> {
+    private fun TestScope.organiser(): SessionOrganiser {
         val memories = OrganiserMemories(memory, GroupMemory(memory, phone, clock), projects, background)
         val organiser = SessionOrganiser(choices, memories, ports, clock, backgroundScope)
         backgroundScope.launch { organiser.news.collect { news += it } }
+        return organiser
+    }
+
+    private fun TestScope.told(vararg events: ListEvent): List<ListNews> {
+        val organiser = organiser()
         events.forEach { organiser.handle(it) }
         runCurrent()
         return news.toList().also { news.clear() }
@@ -115,11 +121,47 @@ class SessionOrganiserTest {
     fun aDismissedSessionCanBeTakenBackUntilItsTimeIsOver() = runTest {
         val (first, second) = entry("a") to entry("b")
         answers = mapOf("b" to ChangeError.OwnWorktree)
-        val before = told(ListEvent.Dismiss(first), ListEvent.TakeBack(listOf(first.ref)), ListEvent.Dismiss(second))
-        assertEquals(emptyList(), before)
+        val organiser = organiser()
+        organiser.handle(ListEvent.Dismiss(first))
+        organiser.handle(ListEvent.Dismiss(second))
+        runCurrent()
+        organiser.handle(ListEvent.TakeBack(listOf(first.ref)))
+        assertEquals(emptyList(), news)
         advanceTimeBy(61.seconds)
         assertEquals(listOf<ListNews>(ListNews.Failed(ChangeProblem.OwnWorktree)), news)
-        assertEquals(listOf<Pair<String, SessionChange>>("b" to SessionChange.Dismiss), asked)
+        assertEquals(listOf<Pair<String, SessionChange>>("b" to SessionChange.Dismiss()), asked)
+    }
+
+    @Test
+    fun aDismissThatErasesScratchFilesWaitsForTheAnswer() = runTest {
+        scratch = Outcome.Success(2)
+        val session = entry("a")
+        val organiser = organiser()
+        organiser.handle(ListEvent.Dismiss(session))
+        runCurrent()
+        assertEquals(DismissQuestion(session, 2), organiser.dismissQuestion.value)
+        assertEquals(emptyMap(), organiser.removed.value)
+        organiser.handle(ListEvent.DropDismiss)
+        advanceTimeBy(61.seconds)
+        assertEquals(emptyList(), asked)
+
+        organiser.handle(ListEvent.Dismiss(session))
+        runCurrent()
+        organiser.handle(ListEvent.ConfirmDismiss)
+        organiser.handle(ListEvent.ConfirmDismiss)
+        assertEquals(null, organiser.dismissQuestion.value)
+        advanceTimeBy(61.seconds)
+        val confirmed = SessionChange.Dismiss(confirmedFiles = 2)
+        assertEquals(listOf<Pair<String, SessionChange>>("a" to confirmed), asked)
+    }
+
+    @Test
+    fun aDismissWhoseFilesCannotBeCountedRemovesNothingAndSaysWhy() = runTest {
+        scratch = Outcome.Failure(ChangeError.Host(HostError.NotConnected))
+        val failed = listOf<ListNews>(ListNews.Failed(ChangeProblem.NoConnection))
+        assertEquals(failed, told(ListEvent.Dismiss(entry("a"))))
+        advanceTimeBy(61.seconds)
+        assertEquals(emptyList(), asked)
     }
 
     @Test

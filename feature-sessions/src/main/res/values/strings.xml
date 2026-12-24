@@ -179,6 +179,16 @@
     <string name="sessions_organise_stop_first">Stop it first</string>
     <string name="sessions_removal_one">Removed \u201c%1$s\u201d. It will be deleted from the list in %2$d s.</string>
     <string name="sessions_removal_restore">Restore</string>
+    <string name="sessions_dismiss_ask">Dismiss \u201c%1$s\u201d?</string>
+    <plurals name="sessions_dismiss_scratch">
+        <item quantity="one">%1$d file in the scratch folder of this session will be erased for good.</item>
+        <item quantity="other">%1$d files in the scratch folder of this session will be erased for good.</item>
+    </plurals>
+    <string name="sessions_dismiss_erase">Dismiss and erase</string>
+    <plurals name="sessions_change_scratch">
+        <item quantity="one">Not dismissed: its scratch folder holds %1$d file now. Dismiss it again to decide.</item>
+        <item quantity="other">Not dismissed: its scratch folder holds %1$d files now. Dismiss it again to decide.</item>
+    </plurals>
     <string name="sessions_removal_restore_all">Restore all</string>
     <string name="sessions_section_this_folder">This folder</string>
     <string name="sessions_section_open_on_computer">Open on the computer</string>

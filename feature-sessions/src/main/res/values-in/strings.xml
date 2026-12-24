@@ -169,6 +169,14 @@
     <string name="sessions_organise_stop_first">Hentikan dulu</string>
     <string name="sessions_removal_one">\u201c%1$s\u201d dihapus. Akan hilang dari daftar dalam %2$d dtk.</string>
     <string name="sessions_removal_restore">Pulihkan</string>
+    <string name="sessions_dismiss_ask">Keluarkan \u201c%1$s\u201d?</string>
+    <plurals name="sessions_dismiss_scratch">
+        <item quantity="other">%1$d berkas di folder scratch sesi ini akan dihapus permanen.</item>
+    </plurals>
+    <string name="sessions_dismiss_erase">Keluarkan dan hapus</string>
+    <plurals name="sessions_change_scratch">
+        <item quantity="other">Tidak dikeluarkan: folder scratch-nya sekarang berisi %1$d berkas. Keluarkan lagi untuk memutuskan.</item>
+    </plurals>
     <string name="sessions_removal_restore_all">Pulihkan semua</string>
     <string name="sessions_section_this_folder">Folder ini</string>
     <string name="sessions_section_open_on_computer">Terbuka di komputer</string>

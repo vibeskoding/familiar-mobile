@@ -25,6 +25,7 @@ import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
 import com.vibeskoding.familiar.app.ui.projects.nameOf
 import com.vibeskoding.familiar.app.ui.sessions.CopiedText
 import com.vibeskoding.familiar.app.ui.sessions.DeleteDialog
+import com.vibeskoding.familiar.app.ui.sessions.DismissDialog
 import com.vibeskoding.familiar.app.ui.sessions.OutputSheet
 import com.vibeskoding.familiar.app.ui.sessions.ProjectScreen
 import com.vibeskoding.familiar.app.ui.sessions.ProjectTool
@@ -62,7 +63,7 @@ internal fun SessionListPlace(
     val actions = remember(parts, navigator) { actionsOf(parts, navigator) { moving = it } }
     OnShortcut(AppShortcut.NewSession, action = actions.onNewSession)
     TellNews(parts.organiser, navigator)
-    TrashOverlays(parts.organiser, ui.controls.computers)
+    QuestionOverlays(parts.organiser, ui.controls.computers)
     OutputOverlay(parts.organiser, actions)
     val session = moving
     if (session == null) {
@@ -120,13 +121,15 @@ private fun actionsOf(parts: SessionsParts, navigator: Navigator, onMove: (Sessi
     onEvent = parts.organiser::handle,
 )
 
-/** The question before a delete and the page of the deleted sessions, above the list. */
+/** The questions before a delete or a dismiss and the page of the deleted sessions, above the list. */
 @Composable
-private fun TrashOverlays(organiser: SessionOrganiser, computers: Map<Long, String>) {
+private fun QuestionOverlays(organiser: SessionOrganiser, computers: Map<Long, String>) {
     val question by organiser.question.collectAsStateWithLifecycle()
+    val dismissal by organiser.dismissQuestion.collectAsStateWithLifecycle()
     val page by organiser.trashPage.collectAsStateWithLifecycle()
     page?.let { TrashSheet(it, computers, organiser::handle) }
     question?.let { DeleteDialog(it, organiser::handle) }
+    dismissal?.let { DismissDialog(it, organiser::handle) }
 }
 
 @Composable

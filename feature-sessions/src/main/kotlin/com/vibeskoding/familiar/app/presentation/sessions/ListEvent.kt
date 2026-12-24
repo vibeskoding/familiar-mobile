@@ -39,6 +39,13 @@ sealed interface ListEvent {
 
     data object CloseOutput : OnOutput
 
+    /** The answer to the question before a dismiss that erases scratch files. */
+    sealed interface OnDismiss : ListEvent
+
+    data object ConfirmDismiss : OnDismiss
+
+    data object DropDismiss : OnDismiss
+
     data class Show(val view: ListView) : OnPhone
 
     /** Finds [query] in the names; null closes the search. */
@@ -139,6 +146,9 @@ sealed interface ChangeProblem {
     data object NotRunning : ChangeProblem
 
     data object OwnWorktree : ChangeProblem
+
+    /** Dismissing would erase [count] scratch files, more than the person agreed to. */
+    data class ScratchFiles(val count: Int) : ChangeProblem
 
     data object FolderGone : ChangeProblem
 

@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.sessions
 
 import com.vibeskoding.familiar.adapter.cli.sessions.CliOutputReader
+import com.vibeskoding.familiar.adapter.cli.sessions.CliScratchReader
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionChanger
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionFeed
 import com.vibeskoding.familiar.adapter.cli.sessions.CliSessionLauncher
@@ -35,6 +36,7 @@ import com.vibeskoding.familiar.host.session.SessionControl
 import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.session.SessionMemory
 import com.vibeskoding.familiar.host.session.liveRecentOutput
+import com.vibeskoding.familiar.host.session.liveScratchFiles
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -70,7 +72,12 @@ class SessionsWiring(val services: AppServices, private val compute: CoroutineDi
         LiveTrashControl(services.connections, CliSessionTrash, live::readChanges, services.platform.scope)
     }
 
-    private fun computerPorts() = ComputerPorts(control, trash, liveRecentOutput(services.connections, CliOutputReader))
+    private fun computerPorts() = ComputerPorts(
+        control,
+        trash,
+        liveRecentOutput(services.connections, CliOutputReader),
+        liveScratchFiles(services.connections, CliScratchReader),
+    )
 
     /** Renames, moves, stops, restarts, dismisses and deletes sessions. */
     val control: SessionControl get() = changes

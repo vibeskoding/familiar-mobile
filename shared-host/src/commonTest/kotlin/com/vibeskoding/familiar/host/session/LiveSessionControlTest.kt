@@ -41,7 +41,7 @@ class LiveSessionControlTest {
         val first = async { control.change(entries[0], SessionChange.Stop) }
         val second = async { control.change(entries[1], SessionChange.Restart) }
         runCurrent()
-        val third: Outcome<Unit, ChangeError> = control.change(entries[0], SessionChange.Dismiss)
+        val third: Outcome<Unit, ChangeError> = control.change(entries[0], SessionChange.Dismiss())
         assertEquals(ChangeError.InProgress, assertIs<Outcome.Failure<ChangeError>>(third).error)
         val running = mapOf(entries[0].ref to SessionChange.Stop, entries[1].ref to SessionChange.Restart)
         assertEquals<Map<SessionRef, SessionChange>>(running, control.running.value)

@@ -19,4 +19,7 @@ internal object LaunchMark {
 
     /** The copy was removed. */
     const val REMOVED: String = "R"
+
+    /** `S TAB files`: how many files the scratch folders of some jobs hold. */
+    const val SCRATCH: String = "S"
 }

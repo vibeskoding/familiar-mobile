@@ -49,10 +49,17 @@ class SessionRemovalsTest {
         advanceTimeBy(59.seconds)
         assertEquals(emptyList(), asked)
         advanceTimeBy(2.seconds)
-        assertEquals<List<Pair<SessionRef, SessionChange>>>(listOf(entry("a").ref to SessionChange.Dismiss), asked)
+        assertEquals<List<Pair<SessionRef, SessionChange>>>(listOf(entry("a").ref to SessionChange.Dismiss()), asked)
         assertEquals(1, ended.size)
         assertEquals(emptyMap(), removals.pending.value)
         assertFalse(removals.restore(entry("a").ref))
+    }
+
+    @Test
+    fun theFilesThePersonAgreedToGoWithTheRemoval() = runTest {
+        removals().remove(entry("a"), confirmedFiles = 3)
+        advanceTimeBy(61.seconds)
+        assertEquals<List<SessionChange>>(listOf(SessionChange.Dismiss(3)), asked.map { it.second })
     }
 
     @Test

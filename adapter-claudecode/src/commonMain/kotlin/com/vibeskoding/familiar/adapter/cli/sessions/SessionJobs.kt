@@ -37,9 +37,12 @@ internal class SessionJobs(private val link: HostLink, private val sessionId: St
 
     fun isOfSession(row: SessionRow): Boolean = row.sessionId == sessionId
 
-    /** The first row of the session that [matches], as soon as the list shows it, or null when it does not in time. */
-    suspend fun awaitRow(matches: (SessionRow) -> Boolean): SessionRow? =
-        awaitRows { rows -> rows.any(matches) }?.first(matches)
+    /**
+     * The row the list shows for the session, as soon as that one [matches], or null when it does not in time. An older
+     * job of the conversation stays on the computer's list and may carry an old name or folder.
+     */
+    suspend fun awaitShown(matches: (SessionRow) -> Boolean): SessionRow? =
+        awaitRows { rows -> shownOf(rows)?.let(matches) == true }?.let(::shownOf)
 
     private suspend fun awaitRows(matches: (List<SessionRow>) -> Boolean): List<SessionRow>? =
         withTimeoutOrNull(SEEN_TIMEOUT) {
@@ -71,6 +74,24 @@ internal class SessionJobs(private val link: HostLink, private val sessionId: St
     /** True when the record of every job of [jobs] says that removing it deletes no worktree. */
     suspend fun canRemove(jobs: List<SessionRow>): Boolean =
         jobs.filter { it.isJob }.all { recordOf(link, it.id.orEmpty())?.sharesFolder == true }
+
+    /** How many files removing [jobs] would erase from their scratch folders. */
+    suspend fun scratchFiles(jobs: List<SessionRow>): Outcome<Int, ChangeError> {
+        val ids = jobs.filter { it.isJob }.map { it.id.orEmpty() }
+        if (ids.isEmpty()) return Outcome.Success(0)
+        return link.run(scratchScript(ids), READ_TIMEOUT)
+            .mapError { ChangeError.Host(it) }
+            .flatMap { output ->
+                linesOf(output)[LaunchMark.SCRATCH]?.firstOrNull()?.toIntOrNull()?.let { Outcome.Success(it) }
+                    ?: Outcome.Failure(ChangeError.Refused("the scratch folder of the job cannot be read"))
+            }
+    }
+
+    /** Fails when removing [jobs] would erase more scratch files than the [confirmed] ones. */
+    suspend fun erasesOnly(confirmed: Int, jobs: List<SessionRow>): Outcome<Unit, ChangeError> =
+        scratchFiles(jobs).flatMap { found ->
+            if (found > confirmed) Outcome.Failure(ChangeError.ScratchFiles(found)) else Outcome.Success(Unit)
+        }
 
     /** Takes [jobs], which have ended, off the list, all of them or none when one may have a worktree. */
     suspend fun remove(jobs: List<SessionRow>): Outcome<Unit, ChangeError> {

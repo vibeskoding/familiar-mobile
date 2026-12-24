@@ -71,6 +71,25 @@ internal fun startScript(folder: String, arguments: List<String>): String? {
 internal fun recordScript(jobId: String): String =
     HELPERS + "\n" + $$"""printf '$${LaunchMark.RECORD}\t%s\n' "$(record $$jobId)"""" + "\n"
 
+/**
+ * Prints how many files the scratch folders of the jobs [jobIds] hold together, or nothing when one of them cannot be
+ * read to its end. Removing a job erases that folder. The ids were checked for a safe alphabet. O(files).
+ */
+internal fun scratchScript(jobIds: List<String>): String = listOf(
+    HELPERS,
+    "jobs='${jobIds.joinToString(" ")}'",
+    $$"""
+    total=0
+    for job in $jobs; do
+      folder=$config/jobs/$job/tmp
+      [ -e "$folder" ] || continue
+      found=$(find "$folder" ! -type d -exec sh -c 'echo "$#"' sh {} +) || exit 0
+      for part in $found; do total=$((total + part)); done
+    done
+    printf '$${LaunchMark.SCRATCH}\t%s\n' "$total"
+    """.trimIndent(),
+).joinToString("\n", postfix = "\n")
+
 /** Removes the job [jobId] unless a conversation of [copyId] exists; both ids were checked for a safe alphabet. */
 internal fun removeCopyScript(jobId: String, copyId: String): String = listOf(
     FIND_COMMAND,

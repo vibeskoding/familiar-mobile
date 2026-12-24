@@ -35,12 +35,17 @@ private fun SessionRow.withFacts(facts: SavedFacts?): SessionRow = if (facts == 
     )
 }
 
-/** Keeps the entry with a process, else the newest one, of each conversation; entries without an id all stay. */
+/** Which entry of a conversation the list shows: one with a process, else the newest. */
+private val SHOWN_ORDER = compareBy<SessionRow>({ it.hasProcess }, { it.startedAt ?: Long.MIN_VALUE })
+
+/** The entry the list shows for one conversation of which [jobs] are listed. */
+internal fun shownOf(jobs: List<SessionRow>): SessionRow? = jobs.maxWithOrNull(SHOWN_ORDER)
+
+/** Keeps the shown entry of each conversation; entries without an id all stay. */
 private fun newestPerConversation(listed: List<SessionRow>): List<SessionRow> {
-    val order = compareBy<SessionRow>({ it.hasProcess }, { it.startedAt ?: Long.MIN_VALUE })
     val (named, unnamed) = listed.partition { it.sessionId != null }
     return named.groupBy { it.sessionId }.values.map { jobs ->
-        jobs.maxWith(order).copy(olderJobs = jobs.size - 1)
+        jobs.maxWith(SHOWN_ORDER).copy(olderJobs = jobs.size - 1)
     } + unnamed
 }
 
