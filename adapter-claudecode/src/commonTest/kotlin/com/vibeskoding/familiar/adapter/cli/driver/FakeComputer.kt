@@ -14,10 +14,10 @@ import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.TerminalChannel
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.transport.ScriptOutput
-import kotlin.time.Duration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlin.time.Duration
 
 /** A list with one session, whose row is what [row] gives; null is a session nobody knows. */
 internal class OneSession(private val row: () -> SessionRow?) : SessionDirectory {

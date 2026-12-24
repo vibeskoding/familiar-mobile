@@ -2,15 +2,15 @@ package com.vibeskoding.familiar.app
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import java.security.Provider
-import java.security.Security
-import kotlin.test.assertIs
 import kotlinx.coroutines.cancel
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.security.Provider
+import java.security.Security
+import kotlin.test.assertIs
 
 private const val STAND_IN_VERSION = 1.0
 
