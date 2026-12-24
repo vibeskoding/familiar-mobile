@@ -11,7 +11,10 @@ import platform.Foundation.NSRegularExpressionCaseInsensitive
 import platform.Foundation.NSString
 import platform.Foundation.NSTextCheckingResult
 import platform.Foundation.create
+import platform.Foundation.enumerateMatchesInString
+import platform.Foundation.firstMatchInString
 import platform.Foundation.precomposedStringWithCompatibilityMapping
+import platform.Foundation.rangeAtIndex
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun compilePattern(source: String, ignoreCase: Boolean): TextPattern {
