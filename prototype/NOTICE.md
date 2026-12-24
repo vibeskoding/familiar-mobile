@@ -169,7 +169,8 @@ SOFTWARE.
 
 - **Title:** modules of https://github.com/vibeskoding/familiar-vscode at commit `e5f82b6a`, MIT, copyright Vibeskoding, bundled **unchanged** into
   `vendor/familiar-vscode/reply-rules.js` by `tools/gen-reply-vendor.js`: format detection, path scanning, the draw.io and Excalidraw SVG writers, the math
-  delimiters and the MathML cleaner, the CSV/TSV parser, the ANSI colour parser and the SVG-to-`data:` URL rule.
+  delimiters and the MathML cleaner, the CSV/TSV parser, the ANSI colour parser, the SVG-to-`data:` URL rule and the alignment rule of table columns (`src/webview/table-columns.js`). The table of
+  slash commands in `js/lib/files-17.js` is a copy of the data in its `src/core/command-routes.js` at `6e048b3`.
 - The draw.io writer is our own: no draw.io code or stencil library is included; an unknown shape is a rectangle with its library name. "draw.io" and
   "Excalidraw" name the file formats only.
 - The Excalidraw writer follows the drawing behaviour of Excalidraw (https://github.com/excalidraw/excalidraw), MIT, Copyright (c) 2020 Excalidraw (MIT text as

@@ -597,7 +597,10 @@ Out of scope: approval cards (E-09); opening a file from a diff (US-026, E-14).
   with a green diff stat for file changes ("Ran 2 commands, Created 1 file +42"; summary wording "Created {n} file(s)", DEC-145); assistant text between groups sits on
   the same turn timeline with a grey 6 px dot (DEC-95);
   given a tap on a row, then its input and output expand inline in mono, cut at 12 lines with "Show all" (12 lines show
-  no "Show all", 13 do).
+  no "Show all", 13 do); a header line cuts at most one of its parts, and the name keeps all of them.
+- US-022.7 Given a call without a result while the session waits for the person, then its row reads "Waiting for permission" ("Waiting for your answer" for a
+  question or a plan) with the needs-you mark, its group is open and headed "Waiting to run 1 call" (or the finished part and "1 waiting"), and it never
+  reads as running; given the answer, then it runs or reads refused. A call in the background and a sub-agent's own calls never read so (DEC-193; U, C: TP and TN).
 - US-022.3 Given an edit, then a unified diff shows with line numbers, word-level highlight and a wrap toggle, coloured
   with the code palette (DEC-85).
 - US-022.4 Given a tool result with ANSI escapes, then the escapes are stripped and nothing reaches any terminal.
@@ -2382,8 +2385,7 @@ Out of scope: running a command without sending it; any sign-in, account switch 
   Terminal"), Support (Status, Help docs, Report a problem, a version footer "Familiar {version} · agent {agentVersion}"; shared wording, DEC-145).
 - US-032.2 Given a filter, then it matches labels, hints and the session's own slash commands (custom commands and skills
   found on the computer), which show as a "Commands" section; ↑/↓, Enter and Esc work; free typing in the composer
-  always works. A command that opens an interactive screen is marked "Opens in Terminal", and sending it switches to the
-  Terminal view (US-041.1).
+  always works. What each command does on the phone (opens here, belongs to the terminal, is sent) is US-226.
 - US-032.3 Given a row whose story or spike is not shipped (for example Customize before SPK-42), then the row is absent,
   never a dead entry (TN). Each row is one 32 dp line (40 dp touch) with icon, label, muted hint and a right-side value,
   switch, slider or ›; a source such as "Built-in", "Project" or "Skill" is muted text, never a tag box.
@@ -2452,8 +2454,7 @@ rewind does not cover them, US-139.6).
 - US-139.2 Given a user message, then a muted ↶ button beside the bubble (50 % opacity, 100 % on hover or focus) opens
   Rewind to here · Fork from here · Edit and resend · Copy, each with its icon. The timestamp sits under the bubble, and
   attachment chips sit inside it above the text.
-- US-139.3 Given Rewind to here, then a dialog says "The conversation goes back to this message. Later messages stay in
-  the history as rewound." with Cancel focused; on confirm the session goes back through the guarded driver (options
+- US-139.3 Given Rewind to here, then the question of US-160.1 opens with Cancel focused; on confirm the session goes back through the guarded driver (options
   chosen by label, CLI version in the known-good set); later entries show as Rewound, derived from the `parentUuid` chain
   because the CLI writes no marker; a rewind cannot be undone forward and is lost if the session ends before the next
   prompt (the dialog says so); and the composer is pre-filled with this message's text, not sent. Edit and resend is
@@ -2466,7 +2467,8 @@ rewind does not cover them, US-139.6).
 - US-139.5 Given the CLI version is not in the driver's known-good set, or the screen does not match, then Rewind, Fork
   from an older message and Edit and resend are hidden and "Open Terminal" is offered (TN: no key is sent into an unknown
   dialog) (DEC-127).
-- US-139.6 Given the command menu's Session › Rewind, then it offers the CLI's own rewind of the code and the conversation
+- US-139.6 Given the command menu's Session › Rewind or a typed `/rewind`, then every message of the conversation is listed, newest first, 50 at a time
+  with "Show 50 more" and a search over all of them (DEC-191; C: 50, 51, 120 messages), and it offers the CLI's own rewind of the code and the conversation
   to a chosen earlier message, with one confirmation that names what goes back; code rewind is offered (SPK-41: 6/6 by
   SHA-256), and the confirmation says that changes made by shell commands, subagents and through symlinks are not
   restored (DEC-136).
@@ -2605,6 +2607,10 @@ answers on disk. Owner feedback 2026-12-22 (SC-99, the side question dialog).
 - US-151.7 Given any entry, then it starts only from a user action (CAC-HUMAN), and the log holds no question or answer
   text (CAC-LOG).
 - US-151.8 Given a side-question answer with code (DEC-148), then it meets CAC-CODE like the chat's code blocks (C).
+- US-151.9 Given the session's folder is not trusted on the computer, then nothing is asked: "Side questions need a trusted folder. Earlier answers stay
+  readable.", the typed question stays in the box, and Open Terminal leads to the computer's own question, after which the dialog is back (DEC-193). The
+  answer runs the CLI in that folder without its trust question, which would start the folder's hooks and MCP servers. Trusted means that the CLI has
+  accepted the folder on that computer, as SPK-48 records it; unknown counts as not trusted (C, I: 0 processes started; TN another folder).
 - CAC: A11Y, STATES, TEXT, LOG, HUMAN.
 
 ### US-152 Add a folder to a session for this session only
@@ -2820,13 +2826,15 @@ M2 | M | VS Code parity G-06 (P2-023), UX-39, DEC-127, DEC-136 | — | US-139, T
 As the owner, I want to choose whether a rewind restores files, the conversation or both, so that I undo only what I
 mean to.
 Out of scope: undoing a rewind forward (the CLI cannot, DEC-136).
-- US-160.1 Given "Rewind to here" (the `undo` icon, or a long-press on the user bubble), then a 3-row picker offers
-  "Restore files and conversation" (default, focused), "Conversation only" and "Files only", and the existing
-  confirmation follows (Cancel focused) (C).
+- US-160.1 Given "Rewind to here" (the `undo` icon, a long-press on the user bubble, or a pick in the list of US-139.6), then one dialog, "Rewind the
+  conversation?", shows the message, how many later messages of yours leave with it, and "What to restore": "Conversation only" (chosen), "Code and
+  conversation", "Code only" (the words, order and default of familiar-vscode, DEC-193), with Cancel focused. Given no file was changed from the message on,
+  then the two choices with code are off with the reason; else a note says that shell changes are not undone (C: TP and TN).
 - US-160.2 Given a choice, then the matching flow of TE-176 runs with the option picked by label; an unknown CLI version
   hides the row (I: 20 of 20 per choice; TN: no key sent).
-- US-160.3 Given a turn is working or the computer is offline, then the row is disabled with "Stop the turn first" or the
-  offline reason. A failed rewind shows the error row of US-157.
+- US-160.3 Given a turn is working, then the row is disabled with "Stop the turn first"; given a card waits, the computer is offline or the rewind cannot
+  start, then the dialog says why with "Open Terminal" and nothing changes (C: each TN). Given "Code only", then the conversation and the box stay as
+  they are. A failed rewind shows the error row of US-157.
 - CAC: A11Y, STATES, HUMAN.
 
 ### US-161 Show the context ring only when it matters
@@ -3087,14 +3095,13 @@ Out of scope: floating bars on any other screen; blurring what lies under a bar;
 - US-176.5 Given tabletop posture, then the transcript fills the upper half and ends 24 dp above the fold, the composer is
   the lower half and overlaps nothing, and no control lies within 24 dp of the fold (US-130.2; E on the foldable
   emulator). Given book posture, no control lies on the hinge.
-- US-176.6 Given a long response, then the pinned prompt of US-140.5 sits flush under the header, is not covered by it, and
+- US-176.6 Given a long response, then the pinned prompt of US-140.5 sits flush against the solid edge of the header with nothing of the transcript between them, is not covered by it, and
   the "Needs you" bar of US-135.1 stacks with the composer without covering the last line; Review, message search and
   "jump to" land clear of both bars (C: the target's edges lie inside the visible band).
-- US-176.7 Given the bars over scrolling text, then (R4) the fade is a 12 dp gradient strip at the free edge of each semi-opaque
-  bar, never a blur over the scrolling surface (no `RenderEffect` blur or `graphicsLayer` blur over the scroller), and it costs no
+- US-176.7 Given the bars over scrolling text, then (R4) each bar is opaque (DEC-190: no text shows through) and the fade is a 12 dp gradient strip at its free edge, never a blur over the scrolling surface (no `RenderEffect` blur or `graphicsLayer` blur over the scroller), and it costs no
   extra frame time: median and 95th-percentile frame time and janky-frame count on the reference device are within 5 % of the
-  previous layout (TE-169 budget; E; TN a blur is not accepted without a measurement). The title and muted text keep 4.5:1 against
-  the worst-case text beneath (measured, light and dark), and no line rests in the fade zone when the view is still.
+  previous layout (TE-169 budget; E; TN a blur is not accepted without a measurement). The title and muted text keep 4.5:1 on the
+  bar (light and dark), and no line rests in the fade zone when the view is still.
 - US-176.8 Given a screen reader and a hardware keyboard, then the reading and focus order stay header, transcript,
   composer; a focused control scrolled under a bar is brought clear of it (CAC-A11Y, CAC-ADAPTIVE).
 - US-176.9 Given the bars, then (R5) they take the pointer and the fade strips do not (a touch in a fade strip reaches the
@@ -3224,14 +3231,14 @@ Out of scope: the install itself (US-013); a new icon in the app bar (no icon bu
 M2 | M | VS Code parity H-06 (R-67), F-080, DEC-158, DEC-164, P7 | — | US-027, US-194, TE-176, TE-195 | U, I, C
 As the owner, I want to send a message I held while the agent works right away, correct it or drop it, so that the queue is not write-only.
 Out of scope: reordering the queue.
-- US-184.1 Given a held message, then its block shows the text, "Queued" and three text buttons, **Send now**, **Edit** and **Remove**, each at least 48 dp tall, with
-  accessible names that name the message (C).
+- US-184.1 Given a held message, then its block shows the text and, on one line under it, "Queued" and three text buttons, **Send now**, **Edit** and **Remove**, 32 dp
+  tall with a 48 dp touch area (CAC-COMPACT, DEC-190), with accessible names that name the message (C).
 - US-184.2 Given Send now, then the message leaves the queue and goes through the guarded driver at once (TE-176): the turn keeps running, the phone starts no second turn, the bubble reads Sending then Sent,
   and a failure reads "Not sent" with Retry; a second tap sends nothing (I on the fake host: only the text and Enter are sent, no interrupt key).
 - US-184.3 Given Edit, then a dialog "Edit queued message" opens with the text, **Save** and **Cancel**: Save is disabled for empty or blank text, Cancel keeps the old text,
   and a shell command stays a shell command. Given the message was sent while the dialog is open, then the dialog says "This message was already sent.", cannot save
   and keeps the text copyable (U, C). The draft in the composer is never touched.
-- US-184.4 Given a card waits, then only Send now is disabled, with "Answer the card first." under it, and Edit and Remove work (they write nothing into
+- US-184.4 Given a card waits, then only Send now is disabled, with "Answer the card first." in place of "Queued", and Edit and Remove work (they write nothing into
   the session); given the computer is offline, Send now is disabled
   with "Not connected to <computer>." and the block reads "Will send when connected", while Edit and Remove work; a read-only session shows no queue (C, TN).
 - US-184.5 Given a queued command line the CLI already holds (TE-195), then Edit and Remove withdraw it through the guarded driver first; when that cannot be confirmed the
@@ -3280,7 +3287,7 @@ Out of scope: showing bookkeeping in a debug view; changing how a failure is dra
 - US-188.2 Given a user or assistant record whose content cannot be read, then it is **one muted "Unsupported item" row each**, never collapsed with its neighbours and never counted into a run; a run of skipped bookkeeping records
   may stay collapsed (the prototype draws nothing for them) (C: three in a row give three rows, skipped records between them change nothing; TN: a failure row (US-157) is never hidden).
 - US-188.3 Given an assistant record, then its **first block** decides: text, thinking, redacted_thinking, tool_use, server_tool_use and mcp_tool_use are known; any other first-block type is "Unsupported item"; a record with no
-  block is skipped (U: each of the six, an image or document first, a known first block with an unknown second one, no block). A meta user record whose text is `[Image: source: <path>]` is not drawn.
+  block is skipped, and a text reply with nothing to show draws nothing, like a blank prompt (corpus case `a-blank-reply-text-draws-nothing`) (U: each of the six, an image or document first, a known first block with an unknown second one, no block). A meta user record whose text is `[Image: source: <path>]` is not drawn.
 - US-188.4 Given the rule, then it is one function of the shared corpus, so both products draw the same rows from the same file (the corpus area is TE-196, DEC-189; the prototype shows it in the session "Explore caching"). These rules
   are the ones familiar-vscode sent on 2026-12-22 (CONVERSATION_TYPES, assistantKind).
 - CAC: A11Y (the row is read as plain text), STATES, TEXT.
@@ -3390,7 +3397,7 @@ As the owner, I want to see where a session works and what it changed without op
 Out of scope: switching branches; tags that act on a tap (reveal the folder, copy the branch); opening the pull request (the web-link sheet of a later batch).
 - US-196.1 Given a session, then one line under the title, at every width, shows in order: folder, "wtree" (a linked worktree only), branch, "+N −M" of the
   session's own edits (opens Changes) and the pull request "#n" with a glyph and colour for its status (open, draft, review required, approved, changes
-  requested, merged, closed) and the status words in its name (C: 7 of 7). In the terminal view the diff is plain
+  requested, merged, closed) and the status words in its name (C: 7 of 7); the tags have no edge and no fill, so they do not read as buttons (DEC-190). In the terminal view the diff is plain
   text (the icon budget of US-041; ⋮ › Changes opens it).
 - US-196.2 Given a folder that is not a repository, an unknown branch, no `gh`, an untrusted folder or no pull request, then no branch, worktree or pull request
   tag shows and nothing reads "null" (TN).
@@ -3405,20 +3412,23 @@ Out of scope: switching branches; tags that act on a tap (reveal the folder, cop
 M2 | S | VS Code parity FC-CMP-07 and FC-CMP-14 (`fix/context-pie`), DEC-167, P7 | — | US-145, US-161 | U, C
 As the owner, I want to read the context share at a glance, from the first turn on, so that I never wonder whether it is filling.
 - US-197.1 Given token counts, then the footer shows a 16 px pie at every level: a 2 px purple ring (`#8B6CF0` dark, `#6A45D9` light) and the same purple at
-  40 % clockwise from 12 o'clock; orange from 80 %, red from 95 % (U, C: 0, 1, 79, 80, 94, 95, 100).
+  40 % clockwise from 12 o'clock, the same colour at every level; from 80 % its name and the popover say "The context is filling up", from 95 % "The
+  context is almost full" (DEC-190) (U, C: 0, 1, 79, 80, 94, 95, 100).
 - US-197.2 Given a value between 0 and 100 %, then the drawn wedge stays within 4 to 96 %; 0 % draws no wedge and 100 % a full one; the name and the popover
   give the exact figure (TN).
 - US-197.3 Given light and dark themes, then the ring is at least 3:1 against the composer. The 40 % wedge has no contrast requirement of its own: the percentage
   text (where the footer has room), the accessible name and the popover carry the value (C).
 - CAC: A11Y.
 
-### US-198 Read code blocks with their name, wrap, fold and viewer
+### US-198 Read code blocks with their name, wrap and viewer
 M2 | M | VS Code parity F-135, DEC-169, P7 | SR-23 | US-021, US-062 | U, C
-As the owner, I want code in a reply shown as a block I can copy, wrap, fold and open, so that I read it comfortably on a phone.
+As the owner, I want code in a reply shown whole as a block I can copy, wrap and open, so that I read it comfortably on a phone.
 Out of scope: running or saving code; rendering HTML or any other source.
 - US-198.1 Given a fence, then a header shows the file name from the fence (a link when the file exists) or else the language, with Copy, Wrap (soft wrap,
   on by default, kept per block) and Open in the code viewer (SC-103); the header stays in view while the block scrolls (C).
-- US-198.2 Given more than 20 lines, then 20 show with "Show more" and "Show less"; 20 lines have no button (limit, limit + 1) (U, C).
+- US-198.2 Given a block of any length, then every line shows with no fold and no "Show more", and it is highlighted at any size: at once for the first piece,
+  each further piece when it comes near the view, with the colours it would have when read whole (DEC-191; U: every cut of a mixed source in 8 languages;
+  C: 30,000 lines drawn within 250 ms).
 - US-198.3 Given any code surface of a reply, inside headings and bold text too, then it is never bold and never larger than the body text (CAC-CODE) (C).
 - US-198.4 Given HTML, JavaScript, Go, Python, Bash, script or text blocks, then they are highlighted source only: nothing is drawn, run or written to disk
   (S: a hostile source with a script and an event handler creates no element) (C, S).
@@ -3456,8 +3466,9 @@ M2 | S | VS Code parity F-144, F-146, DEC-170, P7 | SR-23 | US-021 | U, C
 As the owner, I want tables that fit my phone with figures lined up, so that I can compare values without scrolling.
 Out of scope: editing; sorting; PDF or Office files in chat.
 - US-201.1 Given a table, then cells wrap first and the table scrolls sideways only when 6-character columns do not fit (C: 3 columns at 360 dp do not scroll).
-- US-201.2 Given a column whose filled cells are all numbers or amounts, then it is right-aligned and never breaks; dates and versions are not numbers
-  (U: true and false cases) (C).
+- US-201.2 Given a column with no written alignment, then its header is centred and its cells follow their content: numbers and amounts right; short
+  values (a status, an id, a date, a type that repeats) centred; names, paths and sentences left; right and centred values never break. A written
+  alignment holds for the header and the cells (U: true and false cases of the shared rule) (C).
 - US-201.3 Given a `csv` or `tsv` fence, then it is a table with a Preview | Source switch (quotes, line breaks in a cell, Unicode), its cells plain text;
   a file that cannot be read shows Source and one line "Table error: …" (TN) (U, C).
 - US-201.4 Given 100,000 rows, then 50 show and the rest come 500 at a time (U, C).
@@ -3648,6 +3659,23 @@ Out of scope: stopping one sub-agent.
 - US-225.1 Given a background command started by a sub-agent, then Stop and Change directory see it and say so before they act (I: fake host; TP and TN).
 - US-225.2 Given a hostile reply or record of 200,000 characters, then reading it on the computer and on the phone takes time linear in its length (U: the budgets of 02-architecture §12).
 - CAC: HOST.
+
+### US-226 Get an answer to a slash command on the phone
+M2 | M | VS Code parity F-148, DEC-192, SC-22, SC-107 | SR-19, SR-21 | US-032, US-041, US-143, TE-174, TE-176 | U, C, I
+As the owner, I want a slash command to show its result on the phone when that is possible, so that I do not have to open the terminal to read a list or a setting.
+Out of scope: writing settings other than the auto-compact window; signing in; running a command that has an argument in any other way than sending it.
+- US-226.1 Given a bare command of the shared table (familiar-vscode `command-routes`) that has a view or control on the phone, then sending it, queueing it or
+  picking it in the "/" list opens that view and sends nothing: message list, model, history, agents, context, changes, export, add directory, usage, status, permission
+  rules, memory, MCP servers, hooks, auto-compact window, settings (C: each; TN: the transcript and the queue stay as they were).
+- US-226.2 Given a command that has a meaning in the terminal only, then a sheet says why in one sentence, with Open Terminal; it never offers a sign-in (C).
+- US-226.3 Given an argument, a file or a picture with it, a command the table does not know, or a project command or skill of the same name, then it is sent as
+  typed and the CLI answers: no command is refused (U: TP and TN, `/constructor` and `//mcp` included).
+- US-226.4 Given `/config`, then the settings files of the session show read only, by file; a key outside the closed list of plain values reads "Set, not shown", and its
+  value never leaves the computer (S: a token-shaped canary in `env` and in an unknown key); a file that cannot be read or no file says so.
+- US-226.5 Given `/autocompact`, then the window and the context used show, and a tapped size runs `/autocompact <size>` in the session as one user action:
+  "Saving...", then "Saved" once the settings show it, else "Could not save."; offline or read-only the sizes are off with the reason (C, I).
+- US-226.6 Given a session that has not started, then a command that needs it says so (C).
+- CAC: A11Y, STATES, TEXT, HUMAN, LOG.
 
 ## E-24 Prompt attachments (M3)
 
@@ -3862,8 +3890,10 @@ proposed: it waits for the owner's risk call (OB-22) and for SPK-52.
   block of any other language is untouched (TN) (C).
 - US-154.2 Given a source that does not parse, then Source shows with the one-line "Diagram error: <message>" of at most
   140 characters and no preview (U, C).
-- US-154.3 Given a source of more than 200 nodes, or one that took more than 500 ms to draw before (PP-26), then the block
-  shows "Show preview" and draws nothing until it is tapped; exactly 200 nodes is not gated (limit ± 1) (U, C).
+- US-154.3 Given a source of more than 200 nodes or 500 links, or one that took more than 500 ms to draw before (PP-26), then the block
+  shows "Show preview" and draws nothing until it is tapped; exactly 200 nodes and 500 links are not gated (limit ± 1). No diagram is refused for its size:
+  the renderer's own limits (50,000 characters, 500 links) are lifted (DEC-191; U, C: 600 links and 60,000 characters draw). A drawing that was tapped
+  shows Cancel, which ends the renderer's view (I).
 - US-154.4 Given a preview, then zoom and pan stay inside its box: pinch, drag, and Ctrl or Cmd with the wheel; a plain
   wheel scrolls the page; +, − and 0 act only inside the focused box. The box is 120 to 320 dp high and zooms up to 8×.
   A tap or Enter opens the full-screen viewer (SC-100) with zoom out, zoom in, fit and Close. The box is named "Diagram,
@@ -3968,17 +3998,17 @@ E-35 (second agent adapter) has no user story until its spike. It is gated on co
 | E-38 Permission mode | | 1 (US-102) | | | 1 |
 | E-39 Extras | | 14 (US-025, 032, 033, 048, 069, 070, 139, 143, 144, 146, 150, 151-153) | | | 14 |
 | E-42 Agents, context, workflows | | 3 (US-145, 147, 148) | | | 3 |
-| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 64 (US-155-194, 196-201, 204-209, 214-225) | | | 64 |
+| E-44 Parity with Familiar for Visual Studio Code 2.0 | | 65 (US-155-194, 196-201, 204-209, 214-226) | | | 65 |
 | E-24, E-26, E-27, E-29, E-30, E-31, E-37 | | | 20 (US-103-117, 154, 202, 203, 212, 213) | | 20 |
 | E-32, E-33, E-34, E-40, E-41 | | | | 9 (US-118-124, 127, 128) | 9 |
-| **Total** | **83** | **113** | **20** | **9** | **225** |
+| **Total** | **83** | **114** | **20** | **9** | **226** |
 
 Platform epics E-01, E-02, E-17, E-19 and E-35 carry technical items only (`04-epics.md`). E-28 is mostly TE; its
 user-visible part is US-079.
 
 Story sizes (mid points S 0.4, M 1.0, L 2.25 ideal days):
 - M1, 83 stories = 22 S, 44 M, 17 L ≈ 91.05 d mid (US-140 grew from S to M for the sticky prompt, 2026-12-22; US-195, the status icon, added 2026-12-23; US-210, the problem record, and US-211, its switch, 2026-12-23);
-- M2, 113 stories = 42 S, 67 M, 4 L ≈ 92.8 d mid (recounted from `tools/sizes.py` on 2026-12-23; US-214..US-225 added with parity batches B4 and B6; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
+- M2, 114 stories = 42 S, 68 M, 4 L ≈ 93.8 d mid (recounted from `tools/sizes.py` on 2026-12-23; US-226 added with parity batch C on 2026-12-24; US-214..US-225 added with parity batches B4 and B6; US-205..US-209 added with parity batch B5) (US-149 and US-150 added on 2026-12-21 for prototype screens SC-57 and
   SC-89..SC-95; US-151..US-153 from the owner feedback of 2026-12-22; US-155..US-173 from the parity diff of 2026-12-22 and US-174 from the shell-mode
   requirement of 2026-12-22 and US-175 from the no-limits rule of 2026-12-22 and US-176 from the floating-layout requirement of 2026-12-22 and US-177..US-182 from the decision-digest request of 2026-12-22 and US-183..US-187 from the parity batch A of 2026-12-22 (sweep 3, H-01, H-06, H-10..H-13) and US-188..US-193 from the parity batch B (sweep 3, H-03, H-04, H-05, H-07, H-14) and US-194 from parity batch B1 (DEC-164) and US-196 and US-197 from parity batch B2 (2026-12-23, DEC-166, DEC-167) and US-198..US-201 and US-204 from parity batch B3 (2026-12-23, DEC-168..DEC-173), sizes not yet verified by the tech lead, IS-06);
 - M3, 20 stories = 3 S, 14 M, 3 L ≈ 21.95 d mid (US-154 added 2026-12-22; US-202 and US-203, and US-212 and US-213 with US-108 grown from S to M for problem reports, on 2026-12-23).
@@ -4016,7 +4046,7 @@ Each value is a proposal until its owner role ratifies it, before the story that
 | PP-23 | A long user message clamps to 4 lines on compact and 2 lines from 600 dp | US-166.3 | UX |
 | PP-24 | A holder heartbeat older than 10 min counts as stale | US-159.3 | tech lead |
 | PP-25 | In a session several clients attach to, keep the shared draft and show a "typed elsewhere" notice; send Ctrl+U before a paste only when the last user record has no reply and no interrupt marker (the extension side's recommendation, DEC-147) | US-159.4 | security with tech lead (RK-30, SPK-50) |
-| PP-26 | Mermaid is gated above 200 nodes or after a draw slower than 500 ms (the prototype's limits) | US-154.3 | tech lead (after SPK-52) |
+| PP-26 | Mermaid asks for a tap above 200 nodes or 500 links, or after a draw slower than 500 ms (measured in the prototype, DEC-191) | US-154.3 | tech lead (after SPK-52) |
 
 Ids `PP-nn` are plan proposals made from round 9 on; the prototype's own parity items are always written "PARITY P-nn".
 

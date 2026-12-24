@@ -97,7 +97,7 @@ is either the **64 dp rail or the full 320 dp sidebar, never one inside the othe
     - **R3** The transcript scrolls until its last line is fully above the bottom bars and its first line fully below the header, and no
       further. A further scroll at the end moves nothing; the only slack is the list padding plus the 12 dp fade. `scroll-padding`
       carries the same values, so scrollIntoView, Review and message search land clear of the bars; page keys scroll by the visible band.
-    - **R4** The fade is a gradient strip at the free edge of each bar (`--fam-float-alpha`, 90 % of `--fam-bg`; `--fam-float-fade`, 12 dp),
+    - **R4** Each bar is **opaque** (`--fam-float-alpha`, 100 % of `--fam-bg`; at 90 % the text behind the title could be read, DEC-190). The fade is a gradient strip at its free edge (`--fam-float-fade`, 12 dp),
       never a blur over the scrolling surface: **no `backdrop-filter` anywhere** (allowance measured at 0, check FL-8). It costs no extra
       frame time (measured, DEC-151). The fade belongs to the bar's box, so it counts in the padding and no line rests in it.
     - **R5** The bars take the pointer; the fade strips do not (touches pass to the transcript). No horizontal overflow, and the DOM does
@@ -805,7 +805,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   "when scrolled to the bottom, the text is not blocked by the chat area".
   - The transcript (`.fam-body`, the one vertical scroller) fills the **whole** screen. The **header stack** (app bar, sub-bar, banner
     line) floats over its top; the **dock** (composer text box, toolbar and status rows, queue, "Needs you" bar, card dock) floats over
-    its bottom. Both are semi-opaque with a 12 dp gradient fade and no backdrop-filter; rules, padding and keyboard handling are in §0
+    its bottom. Both are opaque with a 12 dp gradient fade and no backdrop-filter; rules, padding and keyboard handling are in §0
     "Sticky versus floating".
   - **Acceptance (all checks in the CORE presets plus 200 % font; `tools/acceptance/checks/floating.js`; the R-rules of §0 in brackets)**:
     FL-1 last line fully visible at the bottom, no further, padding = dock height (R1, R3); FL-2 first line fully below the header, no
@@ -837,9 +837,10 @@ and the relation rows of §C.4 and §D.1 are superseded.
   - **Tables (OF4, lib `chat-20`; B3, DEC-170)**: a GFM table is a real `<table>` in a block of: a 24 px bar (muted "5 columns, 4 rows" left, a
     **Copy table** icon button right), the table and, past the cap, **Show all N rows**. **Cells wrap first** (at least 6 characters wide); the table is
     as wide as the pane and scrolls sideways (focusable, named "Table, 5 columns, 4 rows") only when those minimums do not fit; the page and the
-    transcript never do. **A column whose filled body cells are all numbers or amounts** (sign, currency mark or code, grouped digits, %, a size or time
-    unit) is **right-aligned with tabular numerals and never breaks**, also when the delimiter row says nothing; empty, `-`, dash and `n/a` cells are
-    ignored; dates and versions ("1.2.3") are not numbers; other columns follow the delimiter row. Header row bold with a 1 px muted bottom line;
+    transcript never do. **Alignment** (DEC-191, familiar-vscode's rule): what the delimiter row says holds for the whole column, header included; else the
+    header is **centred** and the body follows its filled cells: numbers and amounts (sign, currency mark or code, grouped digits, %, a unit) **right**,
+    short values (at most 16 characters, or a date or time: a status, yes or no, an id, a type that repeats) **centred**, names, paths and sentences
+    left. A right or centred value never breaks; empty, `-`, dash and `n/a` cells decide nothing. Header row bold with a 1 px muted bottom line;
     **clean lines**: only horizontal 1 px rules between rows. Cells hold the inline Markdown subset (code, emphasis, links, paths, escaped `\|`); raw
     HTML and remote images stay text, `javascript:` links are blocked. **Copy table** opens a menu: **Copy as Markdown** (the GFM source with its
     alignment row, `|` escaped) and **Copy as TSV**; both copy **every row**; snackbar "Table copied as Markdown / TSV". **More than 50 body rows**
@@ -854,9 +855,10 @@ and the relation rows of §C.4 and §D.1 are superseded.
     nothing is fetched and nothing is written to disk.
     - **Code blocks** (US-198): a header that stays in view while the block scrolls (under the sticky prompt) with the **file name** from the fence
       ("ts src/app.ts", "ts title=x.ts", "ts:src/app.ts"; a link when the file exists) or else the language ("text" when none), and three buttons
-      **Copy code**, **Wrap long lines** (on by default; kept per block), **Open in code viewer** (SC-103). More than **20 lines** fold behind **Show
-      more** / **Show less** (20 has none); an opened block grows a page at a time (2,000 lines or 6,000 highlighted tokens). A line of more than 500
-      tokens is plain text, and a line naming more than 100 paths or addresses has no links. Monospace is never larger than the body text and never bold
+      **Copy code**, **Wrap long lines** (on by default; kept per block), **Open in code viewer** (SC-103). **Every line shows**: no fold, no "Show more", no
+      size above which the colours stop (DEC-191). The first 100 lines (or 4,000 characters) are coloured at once, each further piece of that size when it
+      comes near the view (plain text until then), so a block of 30,000 lines is drawn within 250 ms. A line of more than 500 tokens is plain text, and a
+      line naming more than 100 paths or addresses has no links: each token and each link is an element (technical safeguard). Monospace is never larger than the body text and never bold
       (also inside headings and bold text). HTML, JavaScript, Go, Python, Bash, scripts and text are **source only**.
     - **Inline code**: its own colour (VS Code textPreformat in the default look; a selected code theme's string colour, moved until it reads at 4.5:1)
       on an 8 % tint, no underline, weight 400.
@@ -969,8 +971,8 @@ and the relation rows of §C.4 and §D.1 are superseded.
   - **Folder and git line** (DEC-166, US-196; supersedes PARITY D-31, the familiar-vscode header's left group): one 18 dp row under the title at every width,
     inside the 48 dp bar (40 dp on compact height), 12 px, in this order: **folder** (the last segment of the session's folder; the full path is its name),
     **wtree** (only in a linked worktree; the name "Git worktree <name>"), **branch**, **diff** "+357 −77" of the session's own edit lines (DEC-155; a button
-    that opens Changes, plain text in the terminal view) and the **pull request** "#<n>". Each kind has its own glyph colour and tags a faint tint and edge of it;
-    words stay muted. Pull request status, each with a glyph, colour token and words: open (green), draft (grey, dashed edge), review required (yellow), approved
+    that opens Changes, plain text in the terminal view) and the **pull request** "#<n>". Each kind has its own glyph colour; the words are muted and
+    a tag has **no edge and no fill** (DEC-190: a bordered pill read as a button); the diff is a green and a red figure. Pull request status, each with a glyph, colour token and words: open (green), draft (grey, its own glyph), review required (yellow), approved
     (green), changes requested (red), merged (purple), closed (red). No branch and no pull request where the folder is not a repository or the branch is unknown;
     an unknown status or a number below 1 draws no tag. **Narrow**, by what fits: the pull request goes first, then "wtree", then the branch keeps its glyph; the
     folder is cut and the diff always stays. The tags are not buttons (their 16 dp cannot be a 48 dp target): the facts and their words are in ⋮ › Details.
@@ -1025,9 +1027,14 @@ and the relation rows of §C.4 and §D.1 are superseded.
     connected" offline (US-028). A muted `undo` (↶) icon button left of the bubble, 50 % opacity (100 % on hover or
     focus), opens the **message actions**: Rewind to here · Fork from here · Edit and resend · Copy, each with an icon
     (brief §24 S3, S5). With a pointer the row also shows on hover.
-    - **Rewind to here**: confirm dialog "The conversation goes back to this message. Later messages stay in the history
-      as rewound." **Cancel** has focus. On confirm, later entries get the `rewound` state (grey ring) and the composer is
-      pre-filled with this message's text.
+    - **Rewind to here** (US-139, US-160, DEC-193; the question of familiar-vscode): dialog "Rewind the conversation?" with the message (four lines
+      shown), "This message and everything after it leave the conversation, 2 later messages of yours among them. They stay in the history as rewound,
+      and the message returns to the box." and **What to restore**: **Conversation only** (chosen), **Code and conversation**, **Code only**; the two
+      with code are off, "No file was changed from this message on.", when nothing can be restored, else the note says that shell changes are not
+      undone. **Cancel** has focus. **Rewind** reads "Rewinding...", then later entries get the `rewound` state (grey ring), the composer is pre-filled
+      with the message, and a row says what was restored; "Code only" leaves the conversation and the box alone. While a turn works the row (and Edit
+      and resend) is off with "Stop the turn first"; a waiting card, no connection or a failed start stays in the dialog with its reason and **Open
+      Terminal**, nothing changed.
     - **Fork from here**: creates a new session "Fork of <title>" with the transcript up to this message, opens it, puts
       the message text in the composer; the original is untouched; the new session appears in the sidebar.
     - **Edit and resend** = Rewind + edit.
@@ -1040,7 +1047,10 @@ and the relation rows of §C.4 and §D.1 are superseded.
     files, ran a command ⌄", "Searched 3 times ⌄"; a single tool call is one row in the same style ("Ran a command ›").
     While anything inside runs the header reads "N tool calls ›" and stays expanded with the live row. Groups of 3 or
     more consecutive calls collapse. Under the header, one thin vertical rule connects 8 px dots: green done, orange ring
-    running, red failed. Each row: a muted tool name + a one-line description with an ellipsis; on the right the result
+    running, red failed, the needs-you yellow while the call waits for the person. **A call without a result while the session waits** (F-128, DEC-193) is
+    not running: its row reads "Waiting for permission" ("Waiting for your answer" for a question or a plan), the header "Waiting to run 1 call" or the
+    finished part and "· 1 waiting"; the group is open and has no Collapse row meanwhile, closed in Focus view. A header, a workflow row and the working
+    line show **one ellipsis at most**: a part that does not fit whole leaves the line (its name keeps it), and only the title is ever cut. Each row: a muted tool name + a one-line description with an ellipsis; on the right the result
     size ("2 lines") or the duration, and ›. Tapping a row expands its input and output inline: mono, max 12 lines, then
     "Show all", in a bordered 4 px block with the full verbatim input; "Collapse ^" closes the group. Icons per tool
     (brief §15 K1): Read `file`, Edit `edit`, Write `new-file`, Bash `terminal`, Grep / Glob `search`, WebFetch `globe`,
@@ -1111,7 +1121,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   |---|---|
   | `+` | menu: Attach file, Attach photo (SC-72), Mention @ (SC-21), then after a separator **Previous prompts** (SC-104 in recall form, off in Shell state), **Side question** (SC-99, OF2) and **Shell command** (enters Shell state, §SC-15 Shell mode; disabled with its reason where Send is refused) |
   | `/` | the Command menu (SC-22), also by typing `/` at the start of the box and by Ctrl/Cmd+K with a keyboard |
-  | context ring | A 16 px **pie** at every level (DEC-167): a 2 px ring and the same colour at 40 % clockwise from 12 o'clock for the share of the context window used; purple (`#8B6CF0` dark, `#6A45D9` light) below 80 %, orange from 80 %, red from 95 %, on the figure the name says; between 0 and 100 % the drawn wedge stays within 4 to 96 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
+  | context ring | A 16 px **pie** at every level (DEC-167): a 2 px ring and the same colour at 40 % clockwise from 12 o'clock for the share of the context window used; purple (`#8B6CF0` dark, `#6A45D9` light) at every level (DEC-190); from 80 % and from 95 % its name adds "The context is filling up" and "The context is almost full"; between 0 and 100 % the drawn wedge stays within 4 to 96 %; accessible name "Context 62 % used"; tap opens SC-88 (§25 T2). Seed: s01 62 %, s14 88 %, s05 31 %, s02 96 % |
   | agents chip | agent glyph + number on a phone (the running agents and background tasks while any runs, else all agents), from 840 dp "{n} agents, {m} running", or "{live} running" while a background task runs; accessible name "{n} agents, {m} running, {k} background task(s)" (H-10: the main agent is not counted; Running only on evidence, see SC-85); brand colour while any runs, muted otherwise, hidden when no agent ever ran and no task runs; opens SC-85; the **last item to overflow** (§30 #53) |
   | decisions chip | checklist glyph + count ("3"; `99+`; the word "waiting" from 840 dp) after the agents chip, visible only while a digest question waits (quiet "decided" while only unseen decisions stand, hidden at 0 and 0); a 7 px warning dot; opens SC-102 (owner request 2026-12-22, DEC-153; §SC-15 Decision digest) |
   | model · effort | e.g. "Opus 5.5 · Extra high" (seed data, the CLI-reported name; a value, shown when it fits); opens SC-23 |
@@ -1126,16 +1136,16 @@ and the relation rows of §C.4 and §D.1 are superseded.
     only when short), Send / Stop. The ⋮ menu lists the moved items with icons and their live values and appears only when
     something overflowed. The app-bar ⋮ is unrelated. Measured on mount and on resize (O(n), no per-frame work).
   - **Held messages** (DEC-164, US-184, US-194): they are the **last blocks of the transcript** (after the working line, never in the dock), right-aligned,
-    dashed outline, oldest first, the full text, folded after 6 lines with **Show more / Show less**. Under each: "Queued" and three text buttons (48 dp),
-    **Send now**, **Edit**, **Remove**. A screen reader hears "Queued message 1 of 2: <text>" and, on holding, "Message queued.".
+    dashed outline, oldest first, the full text, folded after 6 lines with **Show more / Show less**. Under each, on **one line**: what it waits for ("Queued") and three
+    text buttons (32 dp, 48 dp touch area), **Send now**, **Edit**, **Remove**; a held `/compact` has "Compacts when this turn ends." and **Remove**. A screen reader hears "Queued message 1 of 2: <text>" and, on holding, "Message queued.".
     | State | What shows |
     |---|---|
     | queued | the block, "Queued" |
     | sent | the block leaves and the bubble arrives in one change (no fade, never both); the bubble reads Sending, then Sent; a failure "Not sent" + Retry |
     | flush | the oldest goes by itself once whatever held it is gone (turn over, card answered, session started, compaction ended or failed, reconnected), also while another screen is shown; the next waits for the next turn |
     | offline | "Will send when connected"; Send now off with "Not connected to <computer>."; Edit and Remove work |
-    | card waiting | Send now off with "Answer the card first."; Edit and Remove work (they write nothing) |
-    | starting / compacting | Send now off with "Starting the session..." / "Compacting the conversation." |
+    | card waiting | "Answer the card first." in place of "Queued"; Send now off; Edit and Remove work (they write nothing) |
+    | starting, start failed / compacting | "Sends when the session starts." / "Compacting the conversation." in place of "Queued"; Send now off. The chat's own line above says once that it is starting or could not start |
     | read-only | no queue |
     A starting session holds a shell command and a decision-digest tap as well. In the footer the agents sentence shortens to its count (after the mode word) before anything is clipped.
     **Edit** opens a dialog "Edit queued message" (field, **Save**, **Cancel**; Save off for blank text). If the message goes out meanwhile: "This message
@@ -1295,7 +1305,7 @@ and the relation rows of §C.4 and §D.1 are superseded.
   | Section | Rows |
   |---|---|
   | Context | Attach file (phone storage, existing flow) · Mention a file from this project (SC-21) |
-  | Session | Rewind (code and conversation) · Bookmarks (SC-86, this session first) · Export session (SC-87) · **Side question** (SC-99, hint "/btw", OF2) · **Decisions** (SC-102; hint "{n} waiting", "{m} decided" or "None"; always reachable, DEC-153) · **Shell command** (hint "! runs a command on <computer>"; closes the menu and enters Shell state; disabled with the reason where Send is refused) · Compact conversation (hint "62 % of context used", SC-88) · Clear and start fresh (`/clear`, one confirmation) · Agents (hint "N running", SC-85) · Workflow runs (hint "1 running", SC-85 scrolled to Workflows) |
+  | Session | Rewind (code and conversation; every message, 50 at a time with **Show 50 more**, the filter looks through all; a pick asks the rewind question) · Bookmarks (SC-86, this session first) · Export session (SC-87) · **Side question** (SC-99, hint "/btw", OF2) · **Decisions** (SC-102; hint "{n} waiting", "{m} decided" or "None"; always reachable, DEC-153) · **Shell command** (hint "! runs a command on <computer>"; closes the menu and enters Shell state; disabled with the reason where Send is refused) · Compact conversation (hint "62 % of context used", SC-88) · Clear and start fresh (`/clear`, one confirmation) · Agents (hint "N running", SC-85) · Workflow runs (hint "1 running", SC-85 scrolled to Workflows) |
   | Model | Model (value on the right, SC-23) · Effort (inline 5-step slider, value in the label) · Fast mode (switch) · Fall back when a message is flagged (switch) |
   | Customize | MCP servers (SC-89) · Plugins (SC-90) · Slash commands (the session's commands list) · Hooks (SC-91) · Instructions (SC-92, CLAUDE.md files) · Memory (SC-92) · Output style (SC-93) · Permission rules (SC-94) · Sandbox (SC-95) · Open in Terminal (switches the view) |
   | Settings | App settings · Focus view (switch, hint "Collapse tool calls", default off) |
@@ -1303,9 +1313,23 @@ and the relation rows of §C.4 and §D.1 are superseded.
   | Support | Status (SC-97) · Help docs · Report a problem (SC-81) · footer "Familiar 0.1.0 · claude 2.5.3" |
 - Filtering matches labels, hints and the session's slash commands, shown as a "Commands" section while filtering (source is
   muted text such as "Built-in", "Project", "Skill"; no tag boxes). ↑ / ↓, Enter, Esc; the highlight follows the pointer; the
-  active row has a 1 px focus outline. A slash command picked from the list goes into the composer box; an interactive one
-  switches to SC-16. A row that opens another screen hides this menu while that screen is open and shows it again when the
+  active row has a 1 px focus outline. **Slash commands** (US-226, DEC-192; lib `files-17`): the word at the right says what a command does: **Opens
+  here** (a view or control of the phone), **Terminal** (SC-107 says why, then Open Terminal; `/cd` switches to SC-16), else its source, and it goes into the composer
+  box. Sending such a command by itself from the box does the same and sends nothing; with an argument, a file or a picture, or when the table does not
+  know it, or when the project or a skill has a command of that name, it is sent as typed. /rewind, /checkpoint, /undo → the message list; /model, /effort →
+  SC-23; /fast, /focus, /help → this menu, filtered; /resume → SC-104; /agents, /tasks → SC-85; /context → SC-88; /diff → SC-62; /export → SC-87; /add-dir →
+  SC-12; /usage, /cost, /stats → SC-96; /status → SC-97; /permissions → SC-94; /memory → SC-92; /mcp → SC-89; /hooks → SC-91; /autocompact, /config, /copy → SC-107. A row that opens another screen hides this menu while that screen is open and shows it again when the
   screen closes with its back button.
+
+**SC-107 · Command view · Picker, 520 px · M2 · frontend (parity batch C; US-226, DEC-192)**
+- What a slash command shows when no other screen has it; the title is the command ("/config"). From the menu it has a back button; from the box it has none.
+- **/autocompact**: "Compacts by itself at" with the window (Auto or a size) and the context used, then the sizes the CLI takes: Auto, 100k, 200k, 400k, 600k,
+  800k, 1M. A tap runs `/autocompact <size>` in the session: "Saving..." · "Saved" · "Could not save." (the old one stays); not connected or a read-only session: off,
+  with the reason.
+- **/config**: the settings files of the session (user, project, local), read only. A key whose value is a switch, a size or a name shows it, every other key reads
+  "Set, not shown": the computer leaves the value out, so it never reaches the phone. "This file cannot be read" · "No settings files yet." · **Edit in settings file**.
+- **/copy**: where the copy buttons are. **A command of the terminal** (/theme, /login, /plugin, ...): one sentence why, then **Open Terminal**; it offers no sign-in.
+- Before the session has started: "This chat has not started yet. Use it again once it has." (/agents, /tasks, /diff, /export, /add-dir).
 
 **SC-23 · Model and effort picker · Picker · M2 · proto-chat**
 - Brief §16 L, §25 T1, §27. Opened from the composer's model · effort item, from the Command menu's Model row, or `/model`. A
@@ -1518,7 +1542,8 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
 
 **SC-88 · Context window usage · Popover · M2 · proto-chat (b07b)**
 - Brief §25 T2-T3. A small anchored popover opened from the composer's context ring, the composer ⋮ menu and the Command menu row.
-  Content: "62 % of context used · 620k of 1M tokens", one thin 4 px bar, "Context window: 1M tokens" (the session's own window, 1M on the seeded models; real CLI 2.1.348, SPK-43: the window is per model and the CLI compacts by itself at the start of a turn, so there is no "auto-compacts at" figure), and one action **Compact now**
+  Content: "62 % of context used · 620k of 1M tokens", one thin 4 px bar in the colour of the pie, from 80 % the line "The context is filling up." and from 95 %
+  "The context is almost full." (DEC-190: in words, not in colour), "Context window: 1M tokens" (the session's own window, 1M on the seeded models; real CLI 2.1.348, SPK-43: the window is per model and the CLI compacts by itself at the start of a turn, so there is no "auto-compacts at" figure), and one action **Compact now**
   (while a turn runs or a card waits the line under it reads "Compacts when this turn ends.", or "Compacts after the queued
   messages are sent or removed." with messages ahead, and the tap holds it; off, with the
   reason, when the session is read-only or not connected, or while one is already held). It redraws with the store. **Compact now**
@@ -1637,6 +1662,7 @@ US-143..US-148 (plan-tl, mapping in `docs/plan/05-stories.md`); they come from o
   | asking | the question on an accent tint and the working line (three brand dots, "Answering…"); Ask is disabled; Esc dismisses, the answer arrives meanwhile (~1.5 s) |
   | answer | the Markdown answer (tables, code, paths), the note "From this conversation only. Not saved in it." and **Copy answer** (raw Markdown, snackbar "Answer copied") |
   | error | "Could not get an answer" + the cause + **Retry** (Retry recovers; disabled while offline); reached with the panel's Force state = error or when the connection is lost before the answer |
+  | folder not trusted yet (DEC-193) | "Side questions need a trusted folder. Earlier answers stay readable." and **Open Terminal** (SC-13, the computer's own question); the typed question stays in the box, nothing starts (the question would run the CLI in the folder without its trust question, and with it the folder's hooks and MCP servers); once trusted the dialog is back |
   | offline / read-only | the reason as one muted line ("Not connected to Studio desktop. Side questions run on the computer, so they need a connection."); the field is disabled ("Not available"); earlier answers stay readable; asking is refused with the reason |
 - Limits: a question has no length limit (DEC-150; only an empty one is refused), one question at a time per session ("busy" otherwise). Question and answer text is
   Fam.text-safe; HTML and bidi controls are shown as text.
@@ -1953,11 +1979,13 @@ chosen by content, never by extension alone (US-060; fake detection reads the `d
 
 **Mermaid blocks (owner item 2026-12-22, shared with familiar-vscode contract 0.3; B3: the shared box of "Reading replies")** — in chat messages and in
 the Markdown viewer's Preview.
-- A fenced ```` ```mermaid ```` block is the box above (noun "diagram"). The Source view is the folded, highlighted code block, so the code theme applies.
+- A fenced ```` ```mermaid ```` block is the box above (noun "diagram"). The Source view is the highlighted code block, every line of it, so the code theme applies.
 - **Default = Preview when the source parses.** A source that does not parse opens **Source** with one inline line above it, "Diagram error: <first line of
   the parser's message>" (at most 140 characters); Preview shows the same line instead of a picture.
-- **Gate:** more than **200 nodes**, or a source that took more than **500 ms** to draw before, shows "Large diagram (N nodes). The preview may be slow." and a
-  **Show preview** button instead of drawing on its own (200 nodes is drawn). The first draw of an unknown source cannot be cancelled, so the 500 ms rule
+- **A tap first, never a refusal** (DEC-191): more than **200 nodes** or **500 links**, or a source that took more than **500 ms** to draw before, shows "Large
+  diagram (N nodes). The preview may be slow." and a **Show preview** button instead of drawing on its own (200 nodes and 500 links are drawn). Mermaid's own
+  limits (50,000 characters, 500 links) are lifted. Why the tap stays: drawing cannot be interrupted and grows faster than the diagram (measured 2026-12-24:
+  200 nodes 0.8 to 1.1 s, 400 nodes 1.9 to 4.4 s, 3,000 links 88 s; with the CPU slowed 4 times 200 nodes take 2.5 to 4.8 s). The first draw of an unknown source cannot be cancelled, so the 500 ms rule
   gates the next mounts of that source.
 - **Preview:** drawn locally, never fetched (the renderer is a vendored Mermaid 12.4.1 loaded once from the app folder, `securityLevel: strict`, SVG labels,
   the drawn SVG cleaned); fitted to the width, 120-320 dp tall; **pinch, Ctrl/Cmd + wheel and, once zoomed, drag** act inside the box only (a plain wheel
@@ -2077,7 +2105,8 @@ the Markdown viewer's Preview.
 | SC-99 | 1 | new in R3 (owner feedback 2026-12-22, OF2): Side question |
 | SC-100..SC-101 | 2 | **new 2026-12-22**: SC-100 Diagram viewer (Mermaid), SC-101 Code theme picker (owner feedback; slots recorded in LIB-CLAIMS; SC-99 belongs to proto-chat) |
 | SC-102 | 1 | **new 2026-12-22**: Decisions (the decision digest sheet; owner request via familiar-vscode; libs system-17, system-18) |
-| **Total** | **102** | IDs are final; new screens take SC-103+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
+| SC-103..SC-107 | 5 | **new 2026-12-23 and 2026-12-24**: Code viewer, Chat history, Cache lifetime, Manage directory, Command view (parity batches B3, B4 and C) |
+| **Total** | **107** | IDs are final; new screens take SC-108+ (that needs `Fam.SCREEN_ID_LAST` raised and a stub file) and are announced to `proto-shell` and `proto-spec` |
 
 Redirects and folded screens (R1): **SC-10** Projects, **SC-49** Background and **SC-50** Archived are redirects to SC-09
 (brief §1); **SC-51** Search is the inline field of SC-09. **SC-01..SC-08** are the steps of one wizard (brief §13). SC-16
@@ -2312,10 +2341,10 @@ VS Code values fetched 2026-12-21 from the VS Code colour registry (MIT), `githu
 | CONTRACT token | familiar-vscode source | VS Code / Familiar id | Light | Dark | Used for |
 |---|---|---|---|---|---|
 | `--fam-status-idle` | familiar-vscode `docs/status-icons.md` `idle` | — | `#6A45D9` | `#8B6CF0` | Idle (saved, interrupted, live with nothing pending); the context pie; the branch and merged tags |
-| `--fam-status-running` | `running` | — | `#B85A00` | `#F27B21` | Working arc; the pie from 80 %; worktree tag |
+| `--fam-status-running` | `running` | — | `#B85A00` | `#F27B21` | Working arc; worktree tag |
 | `--fam-status-input` | `input` | — | `#8A6D00` | `#EBC000` | Needs you; review-required tag; folder glyph |
 | `--fam-status-done` | `done` | — | `#1E7A32` | `#40A34D` | Done; open and approved tags |
-| `--fam-status-killed` | `killed` | — | `#C62828` | `#E24C4B` | Stopped or failed; changes-requested and closed tags; the pie from 95 % |
+| `--fam-status-killed` | `killed` | — | `#C62828` | `#E24C4B` | Stopped or failed; changes-requested and closed tags |
 | `--fam-status-archived` | `archived` | — | `#6B6B6B` | `#8E8E8E` | Archived and superseded (rewound) sessions; draft tag |
 | `--fam-status-input-text` | — | — | `#7A6000` | `#EBC000` | Needs-you words (4.5:1) |
 | `--fam-status-running-text` | — | — | `#9E4D00` | `#F27B21` | Running words (4.5:1) |
@@ -2715,6 +2744,10 @@ to that event. Default speed 1×; the panel offers 4× and "Skip to next step".
 **IS-28 · The next new session fails to start** (SC-14, SC-15) (US-220)
 - Opens New session in Atlas web; after **Start session**: "Starting the session...", then "Could not start the session." and **Retry**.
 
+**IS-29 · A tool call waits for permission** (SC-15) (F-128, US-022)
+- Add rate limiter: the call of the open card is a row of its own above it, "Waiting to run 1 call" and "Waiting for permission"; Allow once turns it into a finished
+  call, Deny into a failed one with the reason.
+
 **IS-19 · The computer ran /clear** and **IS-20 · The computer ran /cd** (SC-15, SC-09) (H-05, US-191)
 - Acts on the session on screen, or Fix flaky login test. IS-19: a new CLI session id, one muted row "Moved to the new session", the draft, queue and route stay.
   IS-20: the session moves to another folder of its computer (a project is added when none has it): one row "Now in {folder}", the sidebar row changes group.
@@ -2937,7 +2970,7 @@ Other projects get 3–6 files each (README.md, a source file, a CSV for ledger-
 
 ### F.10 R2 seed additions (brief §24 S6, §25, §30, §31)
 - **Context** (`context {used, limit}` per session, limit 1M tokens, the seeded models' window): s01 62 % (620k), s14 88 %, s05 31 %, s02 96 %; every other
-  session has a value. The pie's thresholds are purple < 80 %, orange from 80 %, red from 95 % (DEC-167); there is no 95 % phone-side rule.
+  session has a value. The pie's thresholds are words from 80 % and from 95 %, one colour (DEC-190); there is no 95 % phone-side rule.
 - **Compaction**: one seeded divider "Conversation compacted · 168k → 21k tokens" with a 3-5 line summary; "Compact now" in SC-88
   produces another.
 - **Activity** (`activity: {phase, verbSeed, tokens}`): s01 and s14 carry it; IS-01 streams the phase changes thinking → running a
@@ -2972,11 +3005,11 @@ by SC-12 and SC-29), `system-01` banner primitive, `system-02` biometric flow he
 | Module | SC IDs | Count |
 |---|---|---|
 | **proto-sessions** | SC-09, SC-10, SC-11, SC-12, SC-14, SC-19, SC-20, SC-37, SC-49, SC-50, SC-51, SC-52, SC-53, SC-54, SC-55, SC-56, SC-57, SC-58, SC-59, SC-76, SC-78, SC-106 | 22 |
-| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99, SC-102, SC-104, SC-105 | 25 |
+| **proto-chat** | SC-13, SC-15, SC-16, SC-18, SC-21, SC-22, SC-23, SC-24, SC-25, SC-26, SC-27, SC-28, SC-60, SC-61, SC-64, SC-72, SC-85, SC-86, SC-87, SC-88, SC-98, SC-99, SC-102, SC-104, SC-105, SC-107 | 26 |
 | **agent configuration** (builder `b21`; chat-14 helpers) | SC-89, SC-90, SC-91, SC-92, SC-93, SC-94, SC-95, SC-96, SC-97 | 9 |
 | **proto-files** | SC-17, SC-29, SC-30, SC-31, SC-32, SC-33, SC-34, SC-35, SC-36, SC-62, SC-63, SC-69, SC-70, SC-71, SC-79, SC-100 | 16 |
 | **proto-system** | SC-01, SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-08, SC-38, SC-39, SC-40, SC-41, SC-42, SC-43, SC-44, SC-45, SC-46, SC-47, SC-48, SC-65, SC-66, SC-67, SC-68, SC-73, SC-74, SC-75, SC-77, SC-80, SC-81, SC-82, SC-83, SC-84, SC-101 | 33 |
-| **Total** | | **105** |
+| **Total** | | **106** |
 
 R1: the build is split among builders `b01`..`b20` (`b01` sidebar library, `b03` SC-09, `b05` redirects, `b09` SC-15 and SC-85,
 and so on); the owner map is in `builder-brief.md` (not re-listed here, [UNVERIFIED]). SC-49, SC-50 and SC-10 are thin
@@ -3054,7 +3087,7 @@ behaviour); those parts are listed in H.4.
 | US-150 | SC-22, SC-89..SC-95 | | | | |
 | US-214, US-215 | SC-104, SC-15 | US-216 | SC-19, SC-106 | US-217, US-218 | SC-15, SC-88 |
 | US-219 | SC-105 | US-220 | SC-14, SC-15 | US-221 | SC-15, SC-18 |
-| US-222 | SC-15, SC-39 | US-223 | SC-56, SC-15, SC-09 | | |
+| US-222 | SC-15, SC-39 | US-223 | SC-56, SC-15, SC-09 | US-226 | SC-22, SC-107 |
 
 ### H.3 M3 (15)
 | Story | SC | Story | SC | Story | SC |
