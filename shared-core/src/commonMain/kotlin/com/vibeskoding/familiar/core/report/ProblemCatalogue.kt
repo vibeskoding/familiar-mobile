@@ -41,7 +41,7 @@ public enum class ProblemState(override val key: String) : CatalogueValue {
 }
 
 /** Why it went wrong, as far as the app knows. */
-public enum class ProblemError(override val key: String) : CatalogueValue {
+public enum class ProblemReason(override val key: String) : CatalogueValue {
     Timeout("timeout"),
     Refused("refused"),
     Offline("offline"),
@@ -63,7 +63,7 @@ public enum class ReportAction(override val key: String) : CatalogueValue {
  * and an architecture test keeps it that way. Both calls return at once and are safe on any thread.
  */
 public interface ProblemRecorder {
-    public fun problem(code: ProblemCode, state: ProblemState? = null, error: ProblemError? = null)
+    public fun problem(code: ProblemCode, state: ProblemState? = null, error: ProblemReason? = null)
 
     public fun action(action: ReportAction)
 }

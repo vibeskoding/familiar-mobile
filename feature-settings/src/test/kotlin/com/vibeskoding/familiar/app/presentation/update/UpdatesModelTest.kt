@@ -1,11 +1,11 @@
 package com.vibeskoding.familiar.app.presentation.update
 
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
 import com.vibeskoding.familiar.core.approval.DecisionKind
 import com.vibeskoding.familiar.core.approval.PendingDecision
 import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.BlockedVersion
 import com.vibeskoding.familiar.core.update.NoUpdate
 import com.vibeskoding.familiar.core.update.UpdateFailure

@@ -3,14 +3,14 @@ package com.vibeskoding.familiar.app.adapter.about
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
+import androidx.core.net.toUri
+import com.vibeskoding.familiar.core.update.AppVersion
 
 /** Pages outside the app: the browser and the phone's own settings. */
 internal class PhonePages(private val context: Context) {
     /** Opens [address] in the browser; false when the phone has none. */
-    fun browse(address: String): Boolean = open(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+    fun browse(address: String): Boolean = open(Intent(Intent.ACTION_VIEW, address.toUri()))
 
     /** The phone's page with the alert types of this app; false when the phone has none. */
     fun alertTypes(): Boolean = open(

@@ -6,7 +6,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.core.report.ProblemCode
-import com.vibeskoding.familiar.core.report.ProblemError
+import com.vibeskoding.familiar.core.report.ProblemReason
 import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.report.ProblemState
 import com.vibeskoding.familiar.core.report.ReportAction
@@ -26,7 +26,7 @@ class PastExitsTest {
     private val shadow = shadowOf(context.getSystemService(ActivityManager::class.java))
     private val recorded = mutableListOf<ProblemCode>()
     private val recorder = object : ProblemRecorder {
-        override fun problem(code: ProblemCode, state: ProblemState?, error: ProblemError?) {
+        override fun problem(code: ProblemCode, state: ProblemState?, error: ProblemReason?) {
             recorded += code
         }
 

@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.host.data
 
 import com.vibeskoding.familiar.core.report.ProblemCode
-import com.vibeskoding.familiar.core.report.ProblemError
+import com.vibeskoding.familiar.core.report.ProblemReason
 import com.vibeskoding.familiar.core.report.ProblemState
 import com.vibeskoding.familiar.core.report.ReportAction
 import com.vibeskoding.familiar.core.settings.Settings
@@ -29,12 +29,12 @@ class StoredProblemsTest {
         val record = record()
         record.action(ReportAction.OpenSession)
         repeat(8) { record.action(ReportAction.Send) }
-        record.problem(ProblemCode.SendFailed, ProblemState.Working, ProblemError.Offline)
+        record.problem(ProblemCode.SendFailed, ProblemState.Working, ProblemReason.Offline)
         record.action(ReportAction.AnswerCard)
         runCurrent()
         val problem = record.problems.first().single()
         assertEquals(List(8) { ReportAction.Send }, problem.actions)
-        assertEquals(ProblemError.Offline, problem.error)
+        assertEquals(ProblemReason.Offline, problem.error)
         assertEquals(listOf(problem), record().problems.first())
     }
 

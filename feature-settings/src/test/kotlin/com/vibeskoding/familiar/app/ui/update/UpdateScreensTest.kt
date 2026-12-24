@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
 import com.vibeskoding.familiar.app.presentation.update.InstallHold
 import com.vibeskoding.familiar.app.presentation.update.LiveUpdates
 import com.vibeskoding.familiar.app.presentation.update.NextStep
@@ -21,6 +20,7 @@ import com.vibeskoding.familiar.app.presentation.update.UpdateNotice
 import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.app.presentation.update.sampleManifest
 import com.vibeskoding.familiar.app.presentation.update.sampleOffer
+import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.NoUpdate
 import com.vibeskoding.familiar.core.update.UpdateFailure
 import com.vibeskoding.familiar.core.update.UpdateState

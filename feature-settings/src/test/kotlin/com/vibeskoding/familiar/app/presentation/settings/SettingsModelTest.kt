@@ -1,6 +1,5 @@
 package com.vibeskoding.familiar.app.presentation.settings
 
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
 import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.core.computer.Computer
 import com.vibeskoding.familiar.core.computer.SshAddress
@@ -11,6 +10,7 @@ import com.vibeskoding.familiar.core.settings.Setting
 import com.vibeskoding.familiar.core.settings.Settings
 import com.vibeskoding.familiar.core.settings.SwitchSetting
 import com.vibeskoding.familiar.core.settings.ThemeChoice
+import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.host.data.SettingsStore
 import com.vibeskoding.familiar.host.fake.FakeComputers
 import com.vibeskoding.familiar.host.fake.InMemorySettings

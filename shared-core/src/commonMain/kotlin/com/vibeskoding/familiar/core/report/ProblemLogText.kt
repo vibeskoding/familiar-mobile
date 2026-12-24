@@ -21,30 +21,40 @@ public object ProblemLogText {
         ).joinToString(FIELD.toString())
     }
 
-    public fun read(text: String): ProblemLog =
-        ProblemLog(text.lineSequence().mapNotNull(::problemOf).toList().takeLast(ProblemLog.MAX_PROBLEMS))
+    public fun read(text: String): ProblemLog = ProblemLog(
+        text.lineSequence()
+            .map { it.split(FIELD) }
+            .filter { it.size == FIELDS }
+            .mapNotNull(::problemOf)
+            .toList()
+            .takeLast(ProblemLog.MAX_PROBLEMS),
+    )
 
-    private fun problemOf(line: String): Problem? {
-        val fields = line.split(FIELD, limit = FIELDS + 1)
-        if (fields.size != FIELDS) return null
-        val (code, state, error, count) = fields
-        val (first, last, actions) = fields.drop(COUNTED)
-        val problem = Problem(
-            code = ProblemCode.entries.withKey(code) ?: return null,
-            state = ProblemState.entries.withKey(state),
-            error = ProblemError.entries.withKey(error),
-            count = count.toIntOrNull() ?: return null,
-            firstAtMillis = first.toLongOrNull() ?: return null,
-            lastAtMillis = last.toLongOrNull() ?: return null,
-            actions = actions.split(LIST).mapNotNull { ReportAction.entries.withKey(it) }
-                .takeLast(ProblemLog.MAX_ACTIONS),
-        )
-        val isWhole = problem.state?.key.orEmpty() == state && problem.error?.key.orEmpty() == error
-        return problem.takeIf { isWhole && it.count > 0 && it.firstAtMillis <= it.lastAtMillis }
+    private fun problemOf(fields: List<String>): Problem? {
+        val (code, state, error) = fields
+        val (count, first, last) = fields.subList(REASONS, FIELDS - 1).map { it.toLongOrNull() ?: UNREADABLE }
+        val isKnown = (state.isEmpty() || ProblemState.entries.withKey(state) != null) &&
+            (error.isEmpty() || ProblemReason.entries.withKey(error) != null)
+        val isCounted = count in 1..Int.MAX_VALUE && first in 0..last
+        return ProblemCode.entries.withKey(code)?.takeIf { isKnown && isCounted }?.let { known ->
+            Problem(
+                code = known,
+                state = ProblemState.entries.withKey(state),
+                error = ProblemReason.entries.withKey(error),
+                count = count.toInt(),
+                firstAtMillis = first,
+                lastAtMillis = last,
+                actions = fields.last().split(LIST).mapNotNull { ReportAction.entries.withKey(it) }
+                    .takeLast(ProblemLog.MAX_ACTIONS),
+            )
+        }
     }
 
-    /** The fields before the times. */
-    private const val COUNTED = 4
+    /** The fields before the numbers: code, state and error. */
+    private const val REASONS = 3
+
+    /** Stands for a field that is no number; no count and no time is ever negative. */
+    private const val UNREADABLE = -1L
 
     private fun <V : CatalogueValue> List<V>.withKey(key: String): V? = firstOrNull { it.key == key }
 }

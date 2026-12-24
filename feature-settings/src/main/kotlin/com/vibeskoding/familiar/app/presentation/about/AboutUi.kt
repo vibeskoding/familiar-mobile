@@ -1,12 +1,8 @@
 package com.vibeskoding.familiar.app.presentation.about
 
 import androidx.compose.runtime.Immutable
-
-/** The version of the installed app. */
-data class AppVersion(val name: String, val build: Long)
-
-/** A licence text or notice that ships inside the app; [name] is its file name. */
-data class LicenceText(val name: String, val lines: List<String>)
+import com.vibeskoding.familiar.core.text.LicenceText
+import com.vibeskoding.familiar.core.update.AppVersion
 
 /** What the About page shows (US-079). [looksForUpdates] is false in a build that never asks for a new version. */
 @Immutable

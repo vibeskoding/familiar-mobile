@@ -12,10 +12,10 @@ import com.vibeskoding.familiar.app.adapter.update.SessionInstaller
 import com.vibeskoding.familiar.app.adapter.update.UpdateSource
 import com.vibeskoding.familiar.app.adapter.update.buildSource
 import com.vibeskoding.familiar.app.feature.AppServices
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
 import com.vibeskoding.familiar.app.presentation.update.InstalledVersion
 import com.vibeskoding.familiar.app.presentation.update.UnfinishedWork
 import com.vibeskoding.familiar.app.presentation.update.UpdatesModel
+import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.InstalledApp
 import com.vibeskoding.familiar.core.update.ManifestReader
 import com.vibeskoding.familiar.core.update.ReleaseChannel

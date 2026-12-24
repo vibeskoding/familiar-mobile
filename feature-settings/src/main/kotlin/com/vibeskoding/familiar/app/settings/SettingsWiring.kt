@@ -6,10 +6,10 @@ import com.vibeskoding.familiar.app.adapter.report.PastExits
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
 import com.vibeskoding.familiar.app.presentation.settings.SettingsModel
 import com.vibeskoding.familiar.app.presentation.update.UpdatesUi
 import com.vibeskoding.familiar.core.report.ProblemRecorder
+import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.UpdateSettings
 import com.vibeskoding.familiar.host.data.StoredProblems
 import kotlinx.coroutines.flow.first

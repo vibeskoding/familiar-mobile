@@ -21,9 +21,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.presentation.about.AboutLink
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
-import com.vibeskoding.familiar.app.presentation.about.LicenceText
 import com.vibeskoding.familiar.app.settings.R
 import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.core.text.LicenceText
 import com.vibeskoding.familiar.ui.system.component.ActionRow
 import com.vibeskoding.familiar.ui.system.component.AppBar
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
@@ -63,7 +63,12 @@ private fun AboutPage(
     onBrowse: (AboutLink) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
-        item { Paragraph(stringResource(R.string.settings_version, ui.version.name, ui.version.build), TextRole.Row) }
+        item {
+            Paragraph(
+                stringResource(R.string.settings_version, ui.version.name, ui.version.build),
+                role = TextRole.Row,
+            )
+        }
         item { Paragraph(stringResource(R.string.settings_disclaimer)) }
         header(R.string.settings_connects)
         item { Paragraph(stringResource(R.string.settings_connects_computers)) }
@@ -114,7 +119,7 @@ private fun LinkRow(link: AboutLink, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Paragraph(text: String, role: TextRole = TextRole.Body, modifier: Modifier = Modifier) {
+private fun Paragraph(text: String, modifier: Modifier = Modifier, role: TextRole = TextRole.Body) {
     val padding = Modifier.padding(SpacingTokens.padding.toComposeDp(), SpacingTokens.s1.toComposeDp())
     FamiliarText(text, modifier.then(padding), role)
 }

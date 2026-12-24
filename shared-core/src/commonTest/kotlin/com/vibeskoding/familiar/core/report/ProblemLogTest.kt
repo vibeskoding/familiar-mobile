@@ -11,7 +11,7 @@ class ProblemLogTest {
         at: Long = start,
         code: ProblemCode = ProblemCode.SendFailed,
         state: ProblemState? = null,
-        error: ProblemError? = null,
+        error: ProblemReason? = null,
         actions: List<ReportAction> = emptyList(),
     ) = Problem(code, state, error, count = 1, at, at, actions)
 
@@ -29,14 +29,14 @@ class ProblemLogTest {
     fun anotherStateOrErrorIsAnotherProblem() {
         val log = ProblemLog().record(problem())
             .record(problem(state = ProblemState.Working))
-            .record(problem(error = ProblemError.Timeout))
+            .record(problem(error = ProblemReason.Timeout))
             .record(problem(code = ProblemCode.StartFailed))
         assertEquals(4, log.problems.size)
     }
 
     @Test
     fun theFortyFirstEntryReplacesTheOldest() {
-        val kinds = ProblemCode.entries.flatMap { code -> ProblemError.entries.map { code to it } }.take(41)
+        val kinds = ProblemCode.entries.flatMap { code -> ProblemReason.entries.map { code to it } }.take(41)
         val log = kinds.foldIndexed(ProblemLog()) { index, all, (code, error) ->
             all.record(problem(start + index, code, error = error))
         }
@@ -60,7 +60,7 @@ class ProblemLogTest {
                 at = start + index,
                 code = code,
                 state = ProblemState.entries.getOrNull(index % 3),
-                error = ProblemError.entries.getOrNull(index % 7),
+                error = ProblemReason.entries.getOrNull(index % 7),
                 actions = ReportAction.entries.take(index % 5),
             )
         }
@@ -70,7 +70,7 @@ class ProblemLogTest {
 
     @Test
     fun aLineWithAnythingOutsideTheCatalogueIsDropped() {
-        val good = "send.failed\tworking\ttimeout\t2\t10\t20\tcomposer.send"
+        val good = listOf("send.failed", "working", "timeout", "2", "10", "20", "composer.send").joinToString("\t")
         assertEquals(1, ProblemLogText.read(good).problems.size)
         listOf(
             good.replace("send.failed", "my secret prompt"),
@@ -88,13 +88,14 @@ class ProblemLogTest {
 
     @Test
     fun anUnknownActionIsDroppedAndTheProblemStays() {
-        val read = ProblemLogText.read("send.failed\t\t\t1\t10\t10\tcomposer.send,rm -rf,card.answer").problems.single()
+        val line = listOf("send.failed", "", "", "1", "10", "10", "composer.send,rm -rf,card.answer").joinToString("\t")
+        val read = ProblemLogText.read(line).problems.single()
         assertEquals(listOf(ReportAction.Send, ReportAction.AnswerCard), read.actions)
     }
 
     @Test
     fun theKeysAreUniqueAndFitTheStoredForm() {
-        val lists = listOf(ProblemCode.entries, ProblemState.entries, ProblemError.entries, ReportAction.entries)
+        val lists = listOf(ProblemCode.entries, ProblemState.entries, ProblemReason.entries, ReportAction.entries)
         lists.forEach { values -> assertEquals(values.size, values.map { it.key }.toSet().size) }
         assertTrue(lists.flatten().all { Regex("[a-zA-Z.-]{1,60}").matches(it.key) })
     }

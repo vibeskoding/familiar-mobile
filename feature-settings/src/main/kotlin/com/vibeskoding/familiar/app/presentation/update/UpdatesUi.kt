@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.app.presentation.update
 
 import androidx.compose.runtime.Immutable
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
+import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.BlockedVersion
 import com.vibeskoding.familiar.core.update.UpdateManifest
 import com.vibeskoding.familiar.core.update.UpdateState

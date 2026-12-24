@@ -2,9 +2,9 @@ package com.vibeskoding.familiar.host.data
 
 import com.vibeskoding.familiar.core.report.Problem
 import com.vibeskoding.familiar.core.report.ProblemCode
-import com.vibeskoding.familiar.core.report.ProblemError
 import com.vibeskoding.familiar.core.report.ProblemLog
 import com.vibeskoding.familiar.core.report.ProblemLogText
+import com.vibeskoding.familiar.core.report.ProblemReason
 import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.core.report.ProblemState
 import com.vibeskoding.familiar.core.report.ReportAction
@@ -30,7 +30,7 @@ private const val WAITING_EVENTS = 64
  */
 public class StoredProblems(
     private val phoneState: PhoneState,
-    private val settings: SettingsStore,
+    settings: SettingsStore,
     private val clock: WallClock,
     scope: CoroutineScope,
 ) : ProblemRecorder {
@@ -38,7 +38,7 @@ public class StoredProblems(
         data class Failed(
             val code: ProblemCode,
             val state: ProblemState?,
-            val error: ProblemError?,
+            val error: ProblemReason?,
             val atMillis: Long,
         ) : Event
 
@@ -61,7 +61,7 @@ public class StoredProblems(
         scope.launch { for (event in events) oneAtATime.withLock { if (isOn.first()) handle(event) } }
     }
 
-    override fun problem(code: ProblemCode, state: ProblemState?, error: ProblemError?) {
+    override fun problem(code: ProblemCode, state: ProblemState?, error: ProblemReason?) {
         events.trySend(Event.Failed(code, state, error, clock.nowMillis()))
     }
 

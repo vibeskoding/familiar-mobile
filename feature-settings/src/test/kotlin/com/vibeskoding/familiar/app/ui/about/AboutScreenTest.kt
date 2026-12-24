@@ -11,8 +11,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.about.AboutLink
 import com.vibeskoding.familiar.app.presentation.about.AboutUi
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
-import com.vibeskoding.familiar.app.presentation.about.LicenceText
+import com.vibeskoding.familiar.core.text.LicenceText
+import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
 import org.junit.Test

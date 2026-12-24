@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.app.presentation.update
 
-import com.vibeskoding.familiar.app.presentation.about.AppVersion
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.update.AppVersion
 import com.vibeskoding.familiar.core.update.ReleaseChannel
 import com.vibeskoding.familiar.core.update.UpdateManifest
 import com.vibeskoding.familiar.host.data.PhoneState

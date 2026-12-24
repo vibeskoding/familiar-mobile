@@ -4,7 +4,7 @@ package com.vibeskoding.familiar.core.report
 public data class Problem(
     val code: ProblemCode,
     val state: ProblemState?,
-    val error: ProblemError?,
+    val error: ProblemReason?,
     val count: Int,
     val firstAtMillis: Long,
     val lastAtMillis: Long,
@@ -34,8 +34,7 @@ public data class ProblemLog(val problems: List<Problem> = emptyList()) {
     public fun keptAt(nowMillis: Long): ProblemLog =
         ProblemLog(problems.filter { nowMillis - it.lastAtMillis in -KEPT_MILLIS..KEPT_MILLIS })
 
-    private fun Problem.isSameAs(other: Problem) =
-        code == other.code && state == other.state && error == other.error
+    private fun Problem.isSameAs(other: Problem) = code == other.code && state == other.state && error == other.error
 
     public companion object {
         public const val MAX_PROBLEMS: Int = 40

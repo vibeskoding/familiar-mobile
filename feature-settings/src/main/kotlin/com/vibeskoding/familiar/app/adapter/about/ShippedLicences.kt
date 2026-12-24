@@ -1,7 +1,7 @@
 package com.vibeskoding.familiar.app.adapter.about
 
 import android.content.res.AssetManager
-import com.vibeskoding.familiar.app.presentation.about.LicenceText
+import com.vibeskoding.familiar.core.text.LicenceText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
