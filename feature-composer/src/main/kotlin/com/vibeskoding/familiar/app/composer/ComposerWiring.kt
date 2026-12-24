@@ -17,4 +17,7 @@ class ComposerWiring(val services: AppServices) {
 
     /** Message box, queue, chips and pickers of a session. */
     val composer: SessionSlot = pendingSlot
+
+    /** Messages on their way to the computer, drawn by the chat as the last item of its list (US-194). */
+    val outgoing: SessionSlot = pendingSlot
 }
