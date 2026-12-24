@@ -4,6 +4,7 @@ import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
 import com.vibeskoding.familiar.core.transcript.ConversationSignal
+import com.vibeskoding.familiar.core.transcript.LineLink
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.host.agent.HostError
 import kotlinx.coroutines.flow.Flow
@@ -13,12 +14,13 @@ public data class PageCursor(val path: String, val end: Long)
 
 /**
  * A run of a conversation, oldest first. [results] are the tool results found in it by the id of their call, which may
- * be in an older run. [signals] say what the run proves about the turn.
+ * be in an older run. [signals] say what the run proves about the turn, and [links] how its lines hang together.
  */
 public data class ConversationLines(
     val entries: List<ConversationEntry>,
     val results: Map<String, ToolResult>,
     val signals: List<ConversationSignal> = emptyList(),
+    val links: List<LineLink> = emptyList(),
 )
 
 /** [lines] and where to go on before them, or `null` at the start of the conversation. */

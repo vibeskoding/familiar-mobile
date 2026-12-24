@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.host.files.FileError
 import com.vibeskoding.familiar.host.files.RemoteEntry
 import com.vibeskoding.familiar.host.files.RemoteFiles
 import com.vibeskoding.familiar.host.files.RemoteKind
+import com.vibeskoding.familiar.host.files.Saved
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -19,6 +20,8 @@ public class FakeRemoteFiles(public val contents: MutableMap<String, ByteArray> 
 
     override suspend fun stat(path: String): Outcome<RemoteEntry, FileError> = find(path).map { entry(path, it.size) }
 
+    override suspend fun resolve(path: String): Outcome<String, FileError> = find(path).map { path }
+
     override fun list(path: String): Flow<Outcome<List<RemoteEntry>, FileError>> {
         val children = contents.filterKeys { it.substringBeforeLast('/') == path }
         return flowOf(Outcome.Success(children.map { entry(it.key, it.value.size) }))
@@ -30,9 +33,9 @@ public class FakeRemoteFiles(public val contents: MutableMap<String, ByteArray> 
             bytes.copyOfRange(from, (from.toLong() + length).coerceAtMost(bytes.size.toLong()).toInt())
         }
 
-    override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?): Outcome<Unit, FileError> {
+    override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?): Outcome<Saved, FileError> {
         contents[path] = bytes
-        return Outcome.Success(Unit)
+        return Outcome.Success(Saved())
     }
 
     override suspend fun createFolder(path: String): Outcome<Unit, FileError> = Outcome.Success(Unit)

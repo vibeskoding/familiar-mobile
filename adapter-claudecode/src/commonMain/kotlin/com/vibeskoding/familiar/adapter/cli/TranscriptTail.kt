@@ -61,7 +61,9 @@ internal class TranscriptTail(mark: TailMark?) {
         val isSameFile = isChecked && known?.path == seen.path && known.file == seen.file
         return when {
             known == null || seen.size < known.end -> Outcome.Success(null)
+
             isSameFile -> Outcome.Success(known)
+
             else -> lines.fingerprint(known.end).map { head ->
                 known.copy(path = seen.path, file = seen.file).takeIf { head == known.head }
             }

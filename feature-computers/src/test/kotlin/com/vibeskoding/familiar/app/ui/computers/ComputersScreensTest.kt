@@ -23,6 +23,7 @@ import com.vibeskoding.familiar.app.presentation.computers.ComputerDetailsUi
 import com.vibeskoding.familiar.app.presentation.computers.ComputersState
 import com.vibeskoding.familiar.app.presentation.computers.ComputersUi
 import com.vibeskoding.familiar.app.presentation.computers.ConnectionBlocker
+import com.vibeskoding.familiar.app.presentation.computers.FailedAttempt
 import com.vibeskoding.familiar.app.presentation.computers.PhoneKeyState
 import com.vibeskoding.familiar.app.presentation.computers.SaveResult
 import com.vibeskoding.familiar.core.computer.Computer
@@ -32,7 +33,6 @@ import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
 import com.vibeskoding.familiar.host.repository.RepositoryError
-import com.vibeskoding.familiar.host.transport.ConnectError
 import com.vibeskoding.familiar.host.transport.HostKey
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import org.junit.Rule
@@ -83,10 +83,10 @@ class ComputersScreensTest {
 
     private fun detailsOf(
         state: ConnectionState,
-        problem: ConnectError? = null,
+        failure: FailedAttempt? = null,
         blocker: ConnectionBlocker? = null,
     ): @Composable () -> Unit =
-        { ComputerDetailsScreen(ComputerDetailsUi(desk, state, problem, blocker, key), notStored = false, details) }
+        { ComputerDetailsScreen(ComputerDetailsUi(desk, state, failure, blocker, key), notStored = false, details) }
 
     private fun list(
         computers: ComputersState,
@@ -193,7 +193,7 @@ class ComputersScreensTest {
     @Test
     fun theVpnHintComesWithTheThirdFailure() {
         var attempt by mutableStateOf(2)
-        show({ detailsOf(ConnectionState.Reconnecting(attempt, 0), ConnectError.TimedOut)() }) {
+        show({ detailsOf(ConnectionState.Reconnecting(attempt, 0), FailedAttempt.TimedOut)() }) {
             seen("attempt 2")
             seen("did not answer")
             absent("VPN on?")
@@ -215,7 +215,7 @@ class ComputersScreensTest {
 
     @Test
     fun withoutANetworkThePhoneSaysThatItWaits() =
-        show(detailsOf(ConnectionState.Offline(OfflineReason.NoNetwork), ConnectError.NoRoute)) {
+        show(detailsOf(ConnectionState.Offline(OfflineReason.NoNetwork), FailedAttempt.NoRoute)) {
             seen("connects again as soon as there is one")
             absent("Check Wi-Fi")
         }

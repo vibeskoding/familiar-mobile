@@ -19,12 +19,12 @@ data class ComputersUi(
     val phoneKey: PhoneKeyState,
 )
 
-/** One computer. [problem] is why the last attempt failed; [blocker] is set while only the person can go on. */
+/** One computer. [failure] is why the last attempt failed; [blocker] is set while only the person can go on. */
 @Immutable
 data class ComputerDetailsUi(
     val computer: Computer,
     val state: ConnectionState,
-    val problem: ConnectError?,
+    val failure: FailedAttempt?,
     val blocker: ConnectionBlocker?,
     val phoneKey: PhoneKeyState,
 )
@@ -51,7 +51,7 @@ class ConnectionsModel(
         val problem = problems[id]
         // While it dials again the last problem is history, so a screen that asks for something must not come back.
         val blocker = if (state is ConnectionState.Offline) blockerOf(problem) else null
-        computer?.let { ComputerDetailsUi(it, state, problem, blocker, all.phoneKey) }
+        computer?.let { ComputerDetailsUi(it, state, failedAttemptOf(problem), blocker, all.phoneKey) }
     }
 
     /** Connects unless something stopped the tries; the state says what came of it. */

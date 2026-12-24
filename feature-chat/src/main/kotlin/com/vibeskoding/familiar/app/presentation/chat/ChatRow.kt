@@ -1,12 +1,11 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.compose.runtime.Immutable
-
-/** Who wrote a message. */
-enum class Speaker { Person, Agent }
+import com.vibeskoding.familiar.core.render.MarkdownBlock
+import com.vibeskoding.familiar.core.transcript.ToolTally
 
 /** A point in the conversation that says nothing by itself. */
-enum class PointKind { Compacted, Interrupted, Unsupported }
+enum class PointKind { Compacted, Interrupted, Unsupported, RewoundEnd }
 
 /** What a step row stands for; a tool carries its own name. */
 enum class StepKind { Tool, Thinking, Task, Command, CommandOutput, ShellInput, ShellOutput }
@@ -28,8 +27,11 @@ enum class DetailHeading { None, Field, Result }
 sealed interface ChatRow {
     val key: String
 
-    /** A piece of a message, untrusted and as written. */
-    data class Message(override val key: String, val speaker: Speaker, val text: String) : ChatRow
+    /** A piece of what the person sent, untrusted and as written. */
+    data class Message(override val key: String, val text: String) : ChatRow
+
+    /** One block of what the agent wrote. */
+    data class Reply(override val key: String, val block: MarkdownBlock) : ChatRow
 
     /** What came with a prompt: [pictures] and the names of other files, safe to show. */
     data class Attached(override val key: String, val pictures: Int, val files: List<String>) : ChatRow
@@ -44,6 +46,19 @@ sealed interface ChatRow {
         val expansion: Expansion,
     ) : ChatRow
 
+    /** Stands for [calls] tool calls in a row, of which [failed] failed and [open] have no result yet. */
+    data class Group(
+        override val key: String,
+        val tally: List<ToolTally>,
+        val calls: Int,
+        val failed: Int,
+        val open: Int,
+        val expansion: Expansion,
+    ) : ChatRow
+
+    /** Asks for the rest of a text of [lines] lines, of which the first are shown. */
+    data class ShowAll(override val key: String, val lines: Int) : ChatRow
+
     /** A piece of what an open step holds, untrusted and as written. [name] is the field's, safe to show. */
     data class Detail(override val key: String, val heading: DetailHeading, val name: String, val text: String) :
         ChatRow
@@ -53,6 +68,9 @@ sealed interface ChatRow {
 
     /** A piece of what a failed turn said. */
     data class Failure(override val key: String, val text: String) : ChatRow
+
+    /** Stands for [messages] messages a rewind took out of the conversation; open, they follow until its end mark. */
+    data class Rewound(override val key: String, val messages: Int, val expansion: Expansion) : ChatRow
 
     data class Point(override val key: String, val kind: PointKind) : ChatRow
 

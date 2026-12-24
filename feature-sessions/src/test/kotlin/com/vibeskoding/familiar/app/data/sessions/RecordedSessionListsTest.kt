@@ -38,7 +38,7 @@ class RecordedSessionListsTest {
     }
 
     private val table = Table()
-    private val lists = RecordedSessionLists(table, InMemoryPhoneState())
+    private val lists = RecordedSessionLists({ table }, InMemoryPhoneState())
 
     private fun list(rows: List<SessionRow>) = ComputerSessions(1, rows, readAtMillis = 9, isComplete = true)
 

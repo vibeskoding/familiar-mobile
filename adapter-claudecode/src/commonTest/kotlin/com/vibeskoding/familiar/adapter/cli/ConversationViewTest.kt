@@ -18,7 +18,8 @@ class ConversationViewTest {
 
     private fun user(content: String): String = """{"type":"user","message":{"content":$content}}"""
 
-    private fun said(view: ConversationLines): ConversationEntry.Said = assertIs<ConversationEntry.Said>(view.entries.single())
+    private fun said(view: ConversationLines): ConversationEntry.Said =
+        assertIs<ConversationEntry.Said>(view.entries.single())
 
     @Test
     fun aPromptAReplyAndACallAreReadInOrderWithTheirOffsets() {
@@ -119,5 +120,22 @@ class ConversationViewTest {
         for (head in listOf("", """{"type":"snapshot"""", """{"isSidechain":true,"type":"user"""")) {
             assertEquals(ConversationLines(emptyList(), emptyMap()), large(head))
         }
+    }
+
+    @Test
+    fun onlyAMessageOfItsOwnOrACompactionCanBranch() {
+        val attachment = """{"type":"queued_command","commandMode":"prompt","prompt":"later"}"""
+        val view = viewOf(
+            """{"type":"user","uuid":"a","parentUuid":null,"message":{"content":"hi"}}""",
+            """{"type":"assistant","uuid":"b","parentUuid":"a","message":{"content":[]}}""",
+            """{"type":"user","uuid":"c","parentUuid":"b","message":{"content":[{"type":"tool_result"}]}}""",
+            """{"type":"attachment","uuid":"d","parentUuid":"c","attachment":$attachment}""",
+            """{"type":"system","subtype":"compact_boundary","uuid":"e","parentUuid":7}""",
+            """{"type":"user","uuid":"side","isSidechain":true,"message":{"content":"x"}}""",
+            """{"type":"mode"}""",
+        )
+        assertEquals(listOf("a", "b", "c", "d", "e"), view.links.map { it.id })
+        assertEquals(listOf(null, "a", "b", "c", null), view.links.map { it.parentId })
+        assertEquals(listOf(true, false, false, false, true), view.links.map { it.canBranch })
     }
 }

@@ -14,6 +14,11 @@ private val PICTOGRAPHIC = CodePointSet.of(EXTENDED_PICTOGRAPHIC_SPEC)
 private val CONTROLS = CodePointSet.of(listOf("0-8 b-1f 7f-9f 2028-2029 2800-2800 fff9-fffb"))
 private val EMOJI_MODIFIERS = 0x1f3fb..0x1f3ff
 private val SELECTORS = 0xfe0e..0xfe0f
+private val JOINERS = 0x200c..0x200d
+
+/** Arabic, Syriac, the scripts of India and Sri Lanka, Myanmar, Khmer, Mongolian, and the Arabic forms. */
+private val JOINING_SCRIPTS =
+    CodePointSet.of(listOf("600-7ff 860-8ff 900-dff 1000-109f 1780-17ff 1800-18af fb50-fdff fe70-fefc"))
 private const val ZERO_WIDTH_JOINER = 0x200d
 private const val EMOJI_SELECTOR = 0xfe0f
 private const val KEYCAP = 0x20e3
@@ -41,7 +46,18 @@ private enum class Emoji { None, Picture, Dressed }
  * Time O(n log r) for n characters and r table ranges (a few hundred); space O(n). A text with nothing hidden is
  * returned as it is, and neighbouring escapes share one mark.
  */
-public fun visibleText(raw: String): VisibleText {
+public fun visibleText(raw: String): VisibleText = visible(raw) { false }
+
+/**
+ * [raw] as [visibleText], for a text people wrote to be read: a joiner stays between two characters of a script that
+ * spells with it (Persian, Hindi and others). Never for a command, a path or a name, where it could hide.
+ */
+public fun visibleProse(raw: String): VisibleText = visible(raw) { index ->
+    raw[index].code in JOINERS && index > 0 && index + 1 < raw.length &&
+        raw[index - 1].code in JOINING_SCRIPTS && raw[index + 1].code in JOINING_SCRIPTS
+}
+
+private inline fun visible(raw: String, isSpelling: (Int) -> Boolean): VisibleText {
     val out = StringBuilder()
     val marks = mutableListOf<TextMark>()
     var copied = 0
@@ -50,7 +66,7 @@ public fun visibleText(raw: String): VisibleText {
     while (index < raw.length) {
         val codePoint = raw.codePointAtUnit(index)
         val next = index + unitsOf(codePoint)
-        val hidden = isHidden(codePoint) && !buildsEmoji(raw, index, codePoint, emoji)
+        val hidden = isHidden(codePoint) && !buildsEmoji(raw, index, codePoint, emoji) && !isSpelling(index)
         if (hidden) {
             out.append(raw, copied, index)
             marks.addJoined(out.length, out.append(escapeOf(codePoint)).length)
