@@ -1,13 +1,5 @@
 package com.vibeskoding.familiar.app.shell
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,7 +8,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -24,16 +15,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.vibeskoding.familiar.app.feature.R
-import com.vibeskoding.familiar.core.design.SpacingTokens
 import com.vibeskoding.familiar.ui.system.component.ButtonWeight
+import com.vibeskoding.familiar.ui.system.component.CentredPage
 import com.vibeskoding.familiar.ui.system.component.ConfirmDialog
 import com.vibeskoding.familiar.ui.system.component.ConfirmTexts
 import com.vibeskoding.familiar.ui.system.component.FamiliarButton
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
-import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
-import com.vibeskoding.familiar.ui.system.theme.toColor
-import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 import kotlinx.coroutines.launch
 
 /**
@@ -59,16 +47,7 @@ fun LocalDataGate(data: LocalData, startAgain: () -> Unit, content: @Composable 
 @Composable
 private fun NewerDataPage(hasFailed: Boolean, onDelete: () -> Unit) {
     var isAsking by rememberSaveable { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FamiliarTheme.palette.surface.background.toColor())
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(SpacingTokens.s6.toComposeDp()),
-        verticalArrangement = Arrangement.spacedBy(SpacingTokens.s3.toComposeDp(), Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    CentredPage {
         FamiliarText(stringResource(R.string.api_newer_title), Modifier.semantics { heading() }, TextRole.Title)
         FamiliarText(stringResource(R.string.api_newer_body))
         if (hasFailed) {
