@@ -82,6 +82,13 @@ public data class OutgoingPrompt(
             PromptKind.Compaction -> COMPACT_COMMAND
         }
 
+    /**
+     * True for a message the computer would run as a shell command instead of reading it (US-174). It is never typed,
+     * wherever its text came from. A [PromptKind.Shell] is meant to run. O(length).
+     */
+    public val wouldRunAsCommand: Boolean
+        get() = kind == PromptKind.Message && readsAsShellCommand(promptText(typedText))
+
     /** True from the first key until the transcript shows it or its fate is given up. */
     public val inFlight: Boolean get() = delivery == PromptDelivery.Sending || delivery == PromptDelivery.Sent
 

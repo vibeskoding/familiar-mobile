@@ -53,7 +53,10 @@ public data class OutboxState(
     /** The next message that may go out by itself: the oldest one that does not wait for an answer about its fate. */
     public val next: OutgoingPrompt? get() = items.firstOrNull { it.delivery == PromptDelivery.Held }
 
-    /** Why nothing may be typed into the session, or null. A running turn is no reason: it reads what is typed. */
+    /**
+     * Why nothing may be typed into the session, or null. A running turn is a reason too: it can open a dialog at any
+     * moment, and the key that submits a message would answer it.
+     */
     public val typingBlock: QueueBlock?
         get() = when {
             !connected -> QueueBlock.Offline
@@ -63,24 +66,24 @@ public data class OutboxState(
             compaction.state is CompactionState.Running -> QueueBlock.Compacting
 
             else -> when (turn) {
-                TurnState.Idle, TurnState.Working -> null
+                TurnState.Idle -> null
+                TurnState.Working -> QueueBlock.Working
                 TurnState.WaitingForPerson -> QueueBlock.Card
                 TurnState.Compacting -> QueueBlock.Compacting
                 TurnState.Unknown -> QueueBlock.Unknown
             }
         }
 
-    /** True when a compaction is about to run: other messages wait behind it. A running turn still reads them. */
+    /** True when a compaction runs next: other messages wait behind it. */
     internal val compactsNext: Boolean
         get() = items.any { item ->
             val goesNext = item.delivery == PromptDelivery.Held && item.waitsForSession
-            item.kind == PromptKind.Compaction && (item.inFlight || (goesNext && turn != TurnState.Working))
+            item.kind == PromptKind.Compaction && (item.inFlight || goesNext)
         }
 
     /** Why [next] does not go by itself, or null when it does. */
     public val queueBlock: QueueBlock?
         get() = typingBlock ?: when {
-            turn == TurnState.Working -> QueueBlock.Working
             compaction.busy || next?.hold == PromptHold.Compaction -> QueueBlock.Compacting
             items.any(OutgoingPrompt::inFlight) -> QueueBlock.InFlight
             next?.hold == PromptHold.Person -> QueueBlock.Person

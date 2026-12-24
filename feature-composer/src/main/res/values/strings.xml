@@ -8,6 +8,7 @@
     <string name="composer_queue">Queue message</string>
     <string name="composer_stop">Stop this turn</string>
     <string name="composer_queued">Queued</string>
+    <string name="composer_sends_after_turn">Sends when this turn ends.</string>
     <string name="composer_sending">Sending</string>
     <string name="composer_sending_share">Sending %1$d %%</string>
     <string name="composer_sent">Sent · not in the chat yet</string>
@@ -40,6 +41,7 @@
     <string name="composer_message_queued">Message queued.</string>
     <string name="composer_detached">Detached. The session keeps running.</string>
     <string name="composer_stop_failed">Stop was not confirmed. Try again.</string>
+    <string name="composer_stop_unknown">This version of the program on the computer is not known yet, so no key was pressed. Stop the turn in the terminal.</string>
     <string name="composer_waiting_for_session">Waiting for the session</string>
     <string name="composer_compaction_failed">Compaction failed, so the conversation is still too long.</string>
     <string name="composer_compaction_single">Nothing to compact: this conversation is a single exchange. Start a new session or send less.</string>
@@ -47,6 +49,7 @@
     <string name="composer_compaction_unfinished">Compaction did not finish.</string>
     <string name="composer_not_stored">The message could not be saved on this phone, so it was not sent. Free up storage and send it again.</string>
     <string name="composer_not_at_prompt">The session shows a dialog on the computer. The message waits until it is closed.</string>
+    <string name="composer_turn_runs">A turn is running on the computer. The message waits until it ends.</string>
     <string name="composer_held_elsewhere">Another program holds this session. The message waits until it is free.</string>
     <string name="composer_unknown_screen">This version of the program on the computer is not known yet, so nothing was typed. Send it in the terminal.</string>
     <string name="composer_typed_elsewhere">Someone typed a draft on the computer. The message waits until that box is empty.</string>

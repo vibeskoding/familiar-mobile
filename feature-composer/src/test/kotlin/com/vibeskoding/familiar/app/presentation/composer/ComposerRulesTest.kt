@@ -8,6 +8,7 @@ import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.compose.PromptDelivery
 import com.vibeskoding.familiar.core.compose.PromptKind
 import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.host.terminal.TypeError
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
@@ -19,7 +20,7 @@ class ComposerRulesTest {
     fun offersWhatTheSessionTakes() {
         assertEquals(setOf(Send), controls(TurnState.Idle, hasText = true))
         assertEquals(setOf(Send), controls(TurnState.Idle, hasText = false))
-        assertEquals(setOf(Stop, Queue, Send), controls(TurnState.Working, hasText = true))
+        assertEquals(setOf(Stop, Queue), controls(TurnState.Working, hasText = true))
         assertEquals(setOf(Stop), controls(TurnState.Working, hasText = false))
         for (turn in listOf(TurnState.WaitingForPerson, TurnState.Compacting, TurnState.Unknown)) {
             assertEquals(setOf(Queue), controls(turn, hasText = true), turn.name)
@@ -28,6 +29,14 @@ class ComposerRulesTest {
             assertEquals(setOf(Send), controls(turn, hasText = true, connected = false), "offline, $turn")
         }
         assertEquals(setOf(Send), composerControls(OutboxState(connected = true, asleep = true), hasText = true))
+    }
+
+    @Test
+    fun aStopOnAnUnknownVersionHasItsOwnReason() {
+        assertEquals(ComposerNote.StopUnknown, noteOf(TypeError.UnknownScreen))
+        for (error in listOf(TypeError.NotAtPrompt, TypeError.Uncertain, TypeError.HeldElsewhere)) {
+            assertEquals(ComposerNote.StopFailed, noteOf(error), "$error")
+        }
     }
 
     @Test

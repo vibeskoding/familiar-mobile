@@ -16,6 +16,9 @@ public sealed interface TypeError {
     /** A dialog or an unknown screen is open, so a key could answer it. */
     public data object NotAtPrompt : TypeError
 
+    /** A turn runs. It could open a dialog under the submit key, so a message waits until the turn ends. */
+    public data object TurnRuns : TypeError
+
     /** The session is held by another program and the phone may only read it. */
     public data object HeldElsewhere : TypeError
 
@@ -118,8 +121,9 @@ public interface SessionTerminal {
     public fun offered(session: SessionRef): Flow<Set<GuardedAction>>
 
     /**
-     * Types [text] as one bracketed paste and submits it. It never answers a dialog. While a turn runs, the program
-     * queues the message itself. Success means the message box took it and is empty again; the transcript confirms it.
+     * Types [text] as one bracketed paste and submits it. It never answers a dialog, and while a turn runs it types
+     * nothing ([TypeError.TurnRuns]). Success means the message box took it and is empty again; the transcript confirms
+     * it.
      *
      * [unanswered] is the last prompt of the transcript when it has neither a reply nor an interrupt marker, else null:
      * the program may have put that text back into its box. Exactly that text is cleared first; any other text there is

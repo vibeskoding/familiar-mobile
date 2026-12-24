@@ -38,27 +38,45 @@ private val PROMPT_LIMIT = 2.seconds
 /** A screen must still be the same after this pause: the CLI loses keys that come before its first frame is done. */
 private val SETTLE = 100.milliseconds
 
-private class Frame(val screen: TerminalScreen?, val isEnded: Boolean)
+/** Longest wait for a frame that has begun to be complete. */
+private val FRAME_LIMIT = 2.seconds
+
+private enum class FramePhase { Whole, Drawing, Ended }
+
+/** The last whole [screen]; while the next one is [FramePhase.Drawing], what it will show is not known yet. */
+private class Frame(val screen: TerminalScreen?, val phase: FramePhase) {
+    val isEnded: Boolean get() = phase == FramePhase.Ended
+}
 
 /** One attached session: reads its screen and presses keys on a screen that was just seen. */
 internal class AttachedSession(private val channel: TerminalChannel, size: TerminalSize) {
     private val emulator = ScreenEmulator(size.columns, size.rows)
-    private val frames = MutableStateFlow(Frame(screen = null, isEnded = false))
+    private val frames = MutableStateFlow(Frame(screen = null, FramePhase.Whole))
 
     /** Draws the output until the computer ends it. */
     suspend fun read() {
         try {
             channel.output.collect { bytes ->
                 emulator.feed(bytes)
-                if (!emulator.isDrawing) frames.value = Frame(emulator.screen(), isEnded = false)
+                frames.value = if (emulator.isDrawing) {
+                    Frame(frames.value.screen, FramePhase.Drawing)
+                } else {
+                    Frame(emulator.screen(), FramePhase.Whole)
+                }
             }
         } finally {
-            frames.value = Frame(frames.value.screen, isEnded = true)
+            frames.value = Frame(frames.value.screen, FramePhase.Ended)
         }
     }
 
-    /** What [match] finds on the screen now, or null; never from a session that has ended. */
-    fun <T : Any> now(match: (TerminalScreen) -> T?): T? = found(frames.value, match)
+    /**
+     * What [match] finds on the screen now, or null; never from a session that has ended. A frame that is being drawn
+     * may hold a dialog, so its end is awaited first; the drive stops when it does not end.
+     */
+    suspend fun <T : Any> now(match: (TerminalScreen) -> T?): T? {
+        val frame = withTimeoutOrNull(FRAME_LIMIT) { frames.first { it.phase != FramePhase.Drawing } }
+        return found(frame ?: stop(TypeError.NotAtPrompt), match)
+    }
 
     private fun <T : Any> found(frame: Frame, match: (TerminalScreen) -> T?): T? =
         frame.screen?.takeUnless { frame.isEnded }?.let(match)
@@ -78,7 +96,7 @@ internal class AttachedSession(private val channel: TerminalChannel, size: Termi
         return now(::promptScreenOf) ?: stop(TypeError.NotAtPrompt)
     }
 
-    /** Presses [key] when [isExpected] holds for the screen now; else it stops the drive and sends nothing. */
+    /** Presses [key] when [isExpected] holds for the whole screen now; else it stops the drive and sends nothing. */
     suspend fun press(key: DriverKey, isExpected: (TerminalScreen) -> Boolean) = press(key.bytes, isExpected)
 
     /** Presses the number of a choice, which the caller has read from the screen that [isExpected] checks. */

@@ -36,7 +36,6 @@ import com.vibeskoding.familiar.core.compose.QueueBlock
 import com.vibeskoding.familiar.core.design.ControlTokens
 import com.vibeskoding.familiar.core.design.ShapeTokens
 import com.vibeskoding.familiar.core.design.SpacingTokens
-import com.vibeskoding.familiar.core.session.TurnState
 import com.vibeskoding.familiar.ui.system.component.FamiliarMenu
 import com.vibeskoding.familiar.ui.system.component.FamiliarText
 import com.vibeskoding.familiar.ui.system.component.MenuEntry
@@ -125,7 +124,7 @@ private fun placeholder(outbox: OutboxState): String = stringResource(
     when {
         outbox.typingBlock == QueueBlock.Offline -> R.string.composer_hint_offline
         outbox.typingBlock == QueueBlock.Asleep -> R.string.composer_hint
-        outbox.typingBlock != null || outbox.turn == TurnState.Working -> R.string.composer_hint_queue
+        outbox.typingBlock != null -> R.string.composer_hint_queue
         else -> R.string.composer_hint
     },
 )

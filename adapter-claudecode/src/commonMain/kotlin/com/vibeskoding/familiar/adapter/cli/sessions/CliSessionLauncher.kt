@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.adapter.cli.sessions
 
 import com.vibeskoding.familiar.adapter.cli.CliSessionSource
 import com.vibeskoding.familiar.adapter.cli.EXIT_COMMAND_NOT_FOUND
+import com.vibeskoding.familiar.adapter.cli.asHostError
 import com.vibeskoding.familiar.adapter.cli.attachIdFrom
 import com.vibeskoding.familiar.core.model.isSessionUuid
 import com.vibeskoding.familiar.core.result.Outcome
@@ -13,7 +14,6 @@ import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 import com.vibeskoding.familiar.host.session.SessionLauncher
-import com.vibeskoding.familiar.host.session.SessionListError
 import com.vibeskoding.familiar.host.session.WakeError
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -37,7 +37,7 @@ public object CliSessionLauncher : SessionLauncher {
         return if (id == null || !isSessionUuid(id)) {
             failed(HostError.Rejected("not a session id"))
         } else {
-            CliSessionSource(link).list().mapError(::wakeErrorOf).flatMap { rows ->
+            CliSessionSource(link).list().mapError { WakeError.Host(it.asHostError()) }.flatMap { rows ->
                 resumeUnlessRunning(link, row, rows)
             }
         }
@@ -112,13 +112,4 @@ public object CliSessionLauncher : SessionLauncher {
             ?.let { LaunchMark.REMOVED in linesOf(it) } == true
 
     private fun failed(cause: HostError): Launch = Outcome.Failure(WakeError.Host(cause))
-
-    private fun wakeErrorOf(error: SessionListError): WakeError = WakeError.Host(
-        when (error) {
-            is SessionListError.Transport -> error.cause
-            is SessionListError.CommandFailed -> HostError.Failed(error.message)
-            SessionListError.CommandNotFound -> HostError.Failed("command not found")
-            SessionListError.UnexpectedOutput -> HostError.Failed("the session list could not be read")
-        },
-    )
 }
