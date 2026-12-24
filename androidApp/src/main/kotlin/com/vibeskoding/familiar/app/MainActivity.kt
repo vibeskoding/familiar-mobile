@@ -3,6 +3,8 @@ package com.vibeskoding.familiar.app
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,12 +21,15 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.window.layout.WindowInfoTracker
+import com.vibeskoding.familiar.app.shell.LocalDataGate
 import com.vibeskoding.familiar.app.shell.PlaceLink
 import com.vibeskoding.familiar.app.shell.Shell
 import com.vibeskoding.familiar.app.shell.ShellModel
+import com.vibeskoding.familiar.app.shell.forSystemHelper
 import com.vibeskoding.familiar.core.layout.Fold
 import com.vibeskoding.familiar.ui.system.component.LocalFold
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import kotlin.system.exitProcess
 import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /** The single activity. It handles every change of size, fold and keyboard itself, so nothing is built again. */
@@ -38,11 +43,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // A restored activity still has its first intent; the person may have gone elsewhere since.
         if (savedInstanceState == null) shell.openLink(PlaceLink.placesOf(intent))
-        val graph = (application as FamiliarApplication).graph
+        val app = application as FamiliarApplication
+        val graph = app.graph
         setContent {
             CompositionLocalProvider(LocalFold provides currentFold()) {
                 FamiliarTheme {
-                    graph.Locked { Shell(shell, graph.features, graph.notices) }
+                    graph.Locked {
+                        LocalDataGate(app.platform.localData, ::startAgain) {
+                            Shell(shell, graph.features, graph.notices)
+                        }
+                    }
                 }
             }
         }
@@ -57,6 +67,17 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = shell.shortcuts.handle(ComposeKeyEvent(event)) ||
         (keyCode == KeyEvent.KEYCODE_ESCAPE && shell.closeTool()) ||
         super.onKeyDown(keyCode, event)
+
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data += shell.shortcuts.forSystemHelper(this)
+    }
+
+    /** Ends this process and starts a new one, which opens the emptied store. */
+    private fun startAgain() {
+        startActivity(Intent.makeRestartActivityTask(componentName))
+        exitProcess(0)
+    }
 
     @Composable
     private fun currentFold(): Fold? {

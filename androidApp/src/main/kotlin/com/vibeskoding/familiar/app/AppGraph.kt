@@ -22,6 +22,7 @@ import com.vibeskoding.familiar.app.feature.Platform
 import com.vibeskoding.familiar.app.files.FilesWiring
 import com.vibeskoding.familiar.app.sessions.SessionsWiring
 import com.vibeskoding.familiar.app.settings.SettingsWiring
+import com.vibeskoding.familiar.app.shell.LocalData
 import com.vibeskoding.familiar.app.terminal.TerminalWiring
 import com.vibeskoding.familiar.core.report.ProblemRecorder
 import com.vibeskoding.familiar.host.approval.ApprovalDesk
@@ -50,6 +51,7 @@ internal class AndroidPlatform(
 ) : Platform {
     private val store = LocalStore(io) { StoreDatabase.open(context) }
 
+    val localData: LocalData = AndroidLocalData(context, io)
     override val scope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher)
     override val clock: WallClock = WallClock(System::currentTimeMillis)
     override val phoneState: PhoneState = SqlPhoneState(store)
