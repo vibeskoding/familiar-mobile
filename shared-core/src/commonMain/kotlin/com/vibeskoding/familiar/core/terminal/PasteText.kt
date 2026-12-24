@@ -27,11 +27,12 @@ public fun terminalSafe(text: String): String {
     return if (lines.all(::isSafe)) lines else lines.filter(::isSafe)
 }
 
-private fun isSafe(char: Char): Boolean = when {
-    char == '\n' || char == '\t' -> true
-    char < ' ' || char == DELETE -> false
-    else -> char !in C1_FIRST..C1_LAST
-}
+/** [text] without any control character, tab and line ends included: what is left can press no key. O(n). */
+public fun withoutControls(text: CharSequence): String = text.filterNot(::isControl).toString()
+
+private fun isSafe(char: Char): Boolean = char == '\n' || char == '\t' || !isControl(char)
+
+private fun isControl(char: Char): Boolean = char < ' ' || char == DELETE || char in C1_FIRST..C1_LAST
 
 /**
  * One bracketed paste of a message as the pieces to write in order: a start, the text without control characters, and

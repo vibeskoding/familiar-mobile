@@ -21,6 +21,7 @@
     <string name="terminal_say_right">Kanan</string>
 
     <string name="terminal_attaching">Menyambung ke sesi…</string>
+    <string name="terminal_starting">Memulai sesi…</string>
     <string name="terminal_reconnecting">Menyambung ulang… Keluaran dijeda.</string>
     <string name="terminal_offline">Terminal memerlukan koneksi.</string>
     <string name="terminal_connect">Sambungkan</string>
@@ -28,6 +29,11 @@
     <string name="terminal_attach_again">Sambung lagi</string>
     <string name="terminal_held_elsewhere">Jendela lain di komputer sedang membuka sesi ini. Tutup dulu di sana.</string>
     <string name="terminal_not_running">Sesi ini tidak berjalan, jadi tidak ada yang bisa disambungkan.</string>
+    <string name="terminal_start">Mulai</string>
+    <string name="terminal_folder_gone">Folder sesi ini sudah tidak ada.</string>
+    <string name="terminal_copy_removed">Komputer memulai salinan, bukan sesi ini. Salinan itu kosong dan sudah dihapus. Lanjutkan sesi ini di komputer.</string>
+    <string name="terminal_copy_kept">Komputer memulai salinan, bukan sesi ini, dan salinan itu dibiarkan. Lanjutkan sesi ini di komputer.</string>
+    <string name="terminal_not_started">Komputer tidak dapat memulai sesi ini. Coba lagi, atau buka di komputer.</string>
     <string name="terminal_failed">Komputer tidak membuka terminal.</string>
     <string name="terminal_try_again">Coba lagi</string>
 
@@ -37,4 +43,16 @@
     <string name="terminal_link_title">Buka tautan ini?</string>
     <string name="terminal_link_confirm">Buka</string>
     <string name="terminal_link_failed">Tidak ada aplikasi di ponsel ini yang membuka tautan.</string>
+
+    <string name="terminal_password">Kata sandi</string>
+    <string name="terminal_password_note">Tersembunyi saat diketik, hanya dikirim ke program, tidak disimpan.</string>
+    <string name="terminal_password_send">Kirim</string>
+    <string name="terminal_password_close">Ketik di terminal saja</string>
+
+    <string name="terminal_trust_title">Percayai folder ini</string>
+    <string name="terminal_trust_body">Komputer bertanya apakah Anda memercayai %1$s. Jawab di terminal; setelah itu aplikasi membawa Anda kembali.</string>
+    <string name="terminal_trust_this_folder">folder ini</string>
+    <string name="terminal_trust_open">Buka terminal</string>
+    <string name="terminal_trust_accepted">Folder dipercaya</string>
+    <string name="terminal_trust_declined">Tidak ada yang dimulai</string>
 </resources>

@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.core.terminal
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -34,6 +35,21 @@ class ScreenEmulatorTest {
         assertEquals(listOf("", "", "", "         x"), lines("$E[999;999Hx"))
         assertEquals(listOf("x", "", "", ""), lines("$E[3;3H$E[99A$E[99Dx"))
         assertEquals(listOf("", " x", "", ""), lines("$E[2;2Hx"))
+    }
+
+    @Test
+    fun aPartOfTheScreenIsAsWideAsItsLastRow() {
+        val screen = emulator("abcdefghij${NL}klm${NL}nopqrst").screen()
+        val top = screen.leftOf(3, rowCount = 2)
+        assertEquals(listOf("abc", "klm", "nopqrst", ""), top.rows.map { it.text })
+        assertEquals(10, top.columns)
+        assertEquals("", top.rows.first().glyph(3))
+        assertFalse(top.rows.first().hasBackground(9))
+        val whole = screen.leftOf(3, rowCount = 4)
+        assertEquals(listOf("abc", "klm", "nop", ""), whole.rows.map { it.text })
+        assertEquals(3, whole.columns)
+        assertFailsWith<IllegalArgumentException> { screen.leftOf(0, rowCount = 1) }
+        assertFailsWith<IllegalArgumentException> { screen.leftOf(3, rowCount = 5) }
     }
 
     @Test

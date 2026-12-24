@@ -37,9 +37,9 @@ internal sealed interface RewindScreen {
     data object Restoring : RewindScreen
 }
 
-/** The dialog on [screen], or null when it is not open. O(rows). */
+/** The dialog on [screen], or null when it is not open. O(cells). */
 internal fun rewindScreenOf(screen: TerminalScreen): RewindScreen? {
-    val lines = screen.rows.map { it.text }
+    val lines = screen.withoutSidePane().rows.map { it.text }
     val body = lines.after(DIALOG_TITLE).orEmpty()
     return when {
         lines.any { RESTORING in it } -> RewindScreen.Restoring

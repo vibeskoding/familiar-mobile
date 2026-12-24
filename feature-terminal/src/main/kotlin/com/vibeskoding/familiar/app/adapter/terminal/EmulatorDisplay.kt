@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -51,6 +52,9 @@ interface DrawnDisplay : TerminalDisplay {
     /** The terminal itself; it takes the focus and shows the soft keyboard, without suggestions. */
     @Composable
     fun Content(look: EmulatorLook, events: EmulatorEvents, modifier: Modifier)
+
+    /** Gives the focus back to the terminal, which must be on the screen. */
+    fun takeFocus()
 }
 
 /**
@@ -59,6 +63,7 @@ interface DrawnDisplay : TerminalDisplay {
  */
 class EmulatorDisplay(events: DisplayEvents) : DrawnDisplay {
     private val ctrl = MutableStateFlow(false)
+    private val focus = FocusRequester()
     private var selection: SelectionController? = null
 
     private val emulator: TerminalEmulator = TerminalEmulatorFactory.create(
@@ -108,6 +113,10 @@ class EmulatorDisplay(events: DisplayEvents) : DrawnDisplay {
 
     override fun close() = emulator.close()
 
+    override fun takeFocus() {
+        focus.requestFocus()
+    }
+
     @Composable
     override fun Content(look: EmulatorLook, events: EmulatorEvents, modifier: Modifier) {
         val colours = look.colours
@@ -123,6 +132,7 @@ class EmulatorDisplay(events: DisplayEvents) : DrawnDisplay {
             backgroundColor = background,
             foregroundColor = colours.foreground.toColour(),
             keyboardEnabled = true,
+            focusRequester = focus,
             modifierManager = held,
             onSelectionControllerAvailable = { selection = it },
             onHyperlinkClick = events.onLink,
