@@ -250,10 +250,12 @@ ol.fam-tx-mdlist ol.fam-tx-mdlist, ul.fam-tx-mdlist ol.fam-tx-mdlist { list-styl
 .fam-tx-working { min-width: 0; }
 /* The same rule for the working line: what is being done gives way whole, never cut beside another cut word. */
 .fam-tx-wtext { display: flex; flex-wrap: wrap; column-gap: var(--fam-space-1); height: 1lh; min-width: 0; overflow: clip; white-space: nowrap; color: var(--fam-fg); }
-.fam-tx-wverb, .fam-tx-wtime, .fam-tx-wtok { flex: none; }
-.fam-tx-wtime, .fam-tx-wphase, .fam-tx-wtok { color: var(--fam-fg-muted); }
+.fam-tx-wverb, .fam-tx-wtime, .fam-tx-wtok, .fam-tx-wagents { flex: none; }
+.fam-tx-wtime, .fam-tx-wphase, .fam-tx-wtok, .fam-tx-wagents { color: var(--fam-fg-muted); }
 .fam-tx-wphase { flex: none; }
-.fam-app[data-size="compact"] .fam-tx-wtok { display: none; }
+/* On a phone the live count comes first; the agents (also in the composer) and then what is being done give way. */
+.fam-app[data-size="compact"] .fam-tx-wphase { order: 1; }
+.fam-app[data-size="compact"] .fam-tx-wagents { order: 2; }
 
 /* ---- Addendum Z: workflow run row (three brand dots while running; the chevron opens the run) ---- */
 .fam-tx-wfhead .fam-tx-chev { margin-inline-start: auto; color: var(--fam-fg-muted); }

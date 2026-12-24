@@ -14,6 +14,9 @@
  *   turns.cancelSend(sessionId, entryId)     stop a chunked send in progress: the bubble becomes "Not sent" with Retry, the text is kept.
  *                                            A message of any size is sent (DEC-150); above PROGRESS_FROM_BYTES it is written to the
  *                                            terminal in CHUNK_BYTES chunks and the bubble shows `sendProgress` (0..1) and Cancel.
+ *   turns.resumeArgs(session, prompt) -> [argument]   the command that continues a session with no process: no flag when the CLI keeps a job record of it.
+ *   turns.screenTokens(sessionId) -> number | null   the token count of the running turn, as the CLI's status line shows it now (read every
+ *                                            SCREEN_READ_MS while the chat is on screen): never below what the transcript recorded.
  *   turns.compact(sessionId, {auto}) -> Promise<{ok, reason?, before?, after?}>   T3: a ~4 s compaction turn ("compacting conversation",
  *                                            tokens falling to ~11 % of the window), then a `compaction` transcript entry
  *                                            {before, after, auto, summary}, context set to `after`. Refused while the session
@@ -59,6 +62,11 @@
   const SUMMARY_LINE_MAX = 90;
   const SUMMARY_FILES = 3;
   const ATTACHED_TEXT = 'Attached from this phone';
+  const COPY_PATH = 'ui.host.copyOnResume'; // the session whose resume the simulated CLI turns into a copy (IS-30)
+  const COPY_REMOVED_TEXT = 'The CLI started an empty copy instead of continuing this chat, so Familiar removed the copy and sent nothing.';
+  const SCREEN_READ_MS = 500;
+  const SCREEN_TOKENS_PER_S = 34;       // how fast the simulated CLI writes
+  const RECORD_CONTEXT_TOKENS = 4000;   // what a call and its result bring into the context window, simulated
   const STOPPED_TEXT = 'You stopped this turn.';
   const CACHE_DEMO_TOKENS = 12000;
   const START_MS = 1500;
@@ -169,6 +177,35 @@
     patchSession(sessionId, { activityLive: Object.assign({}, live, { phase: step.phase || live.phase, tokens: live.tokens + (step.tokens || 0) }) });
   }
 
+  // ---- The CLI's own token count, read from its status line (familiar-vscode 76a50989) ---------------------------------
+  const counters = new Map(); // sessionId -> {turn, tokens, at}
+
+  /**
+   * The transcript records a count only when a whole block of the reply is finished; the status line counts while the turn thinks or writes a call.
+   * It shows none while reply text streams, so the last figure holds then. O(1).
+   */
+  function screenTokens(sessionId) {
+    const session = sessionOf(sessionId);
+    const live = session && session.activityLive;
+    if (!live || Fam.model.shownStateOf(session) !== 'working') { counters.delete(sessionId); return live ? live.tokens : null; }
+    if (pendingCompactions.has(sessionId)) return live.tokens;
+    const recorded = live.tokens || 0;
+    const now = Fam.clock.now();
+    const known = counters.get(sessionId);
+    const count = known && known.turn === live.verbSeed ? known : { turn: live.verbSeed, tokens: recorded, at: now };
+    if (!streams.has(sessionId)) count.tokens += ((now - count.at) / 1000) * SCREEN_TOKENS_PER_S;
+    count.tokens = Math.max(count.tokens, recorded);
+    count.at = now;
+    counters.set(sessionId, count);
+    return Math.round(count.tokens);
+  }
+
+  /** The context share follows the records of the running turn, in the same change that writes them (the phone reads them within 0.5 s). */
+  function growContext(sessionId, step) {
+    const grown = (step.tokens || 0) + (step.append || []).filter((e) => e.type === 'tool' || e.type === 'subagent').length * RECORD_CONTEXT_TOKENS;
+    if (grown) Fam.lib.chat.context.set(sessionId, Fam.lib.chat.context.get(sessionId).used + grown);
+  }
+
   function finishTurn(sessionId) {
     patchSession(sessionId, { state: 'done', status: 'idle', activity: null, workingSince: null, currentTool: null, activityLive: null });
     if (Fam.lib.chat.agents) Fam.lib.chat.agents.settle(sessionId, 'finished');
@@ -199,6 +236,7 @@
     Fam.store.batch(() => {
       if (step.activity) startWorking(sessionId, step.activity);
       if (step.phase || step.tokens) advanceLive(sessionId, step);
+      growContext(sessionId, step);
       (step.append || []).forEach((entry) => (entry.type === 'assistant' && !entry.error ? appendReply : append)(sessionId, entry));
       (step.patch || []).forEach((p) => patchEntry(sessionId, p.id, resolveFields(sessionId, p)));
       if ('current' in step) patchSession(sessionId, { currentTool: step.current });
@@ -218,10 +256,35 @@
     steps.forEach((step) => schedule(step.at, () => applyStep(sessionId, step)));
   }
 
-  function attachNote(sessionId) {
+  // ---- Continuing a session that has no process (familiar-vscode 2641e263, 16c949ab) -----------------------------------
+
+  /**
+   * The CLI keeps a job record of a session that ran in the background (`jobId`), with its saved options. Any flag then starts an empty copy under a
+   * new id and the message goes nowhere, so such a session is continued with none; a saved session without a record gets its name.
+   */
+  function resumeArgs(session, prompt) {
+    const name = session.name || session.title;
+    return ['claude', '--resume', session.sessionId, '--bg'].concat(session.jobId || !name ? [] : ['--name=' + name], prompt ? ['--', prompt] : []);
+  }
+
+  /**
+   * Continues the session with `prompt` when no process holds it. False when the CLI started a copy all the same: the empty copy is removed, nothing was
+   * sent, the chat says why, and no second try is made for this session.
+   */
+  function resume(sessionId, prompt) {
     const session = sessionOf(sessionId);
+    if (!session || Fam.model.hasProcess(session)) return true;
+    const copied = session.resumeCopied || Fam.store.get(COPY_PATH) === sessionId;
+    if (copied) {
+      if (!session.resumeCopied) patchSession(sessionId, { resumeCopied: true });
+      append(sessionId, { type: 'system', kind: 'not-resumed', text: COPY_REMOVED_TEXT });
+      Fam.a11y.announce(COPY_REMOVED_TEXT, 'polite');
+      return false;
+    }
+    patchSession(sessionId, { resumedWith: resumeArgs(session, prompt) });
     const seen = (Fam.store.get(pathOf(sessionId)) || []).some((e) => e.type === 'system' && e.kind === 'attached');
-    if (session && !Fam.model.hasProcess(session) && !seen) append(sessionId, { type: 'system', kind: 'attached', text: ATTACHED_TEXT });
+    if (!seen) append(sessionId, { type: 'system', kind: 'attached', text: ATTACHED_TEXT });
+    return true;
   }
 
   function defaultReply(sessionId) {
@@ -295,6 +358,7 @@
   }
 
   function resend(sessionId, entryId) {
+    if (!resume(sessionId, (entryOf(sessionId, entryId) || {}).text)) return;
     patchEntry(sessionId, entryId, { send: 'sending' });
     deliver(sessionId, entryId);
   }
@@ -313,7 +377,7 @@
     Fam.lib.system.problemReport.action('composer.send');
     const offline = Boolean(opts && opts.offline);
     const id = append(sessionId, { type: 'user', text, send: offline ? 'queued-offline' : 'sending', fromQueue: Boolean(opts && opts.fromQueue) });
-    attachNote(sessionId);
+    if (!resume(sessionId, text)) { patchEntry(sessionId, id, { send: 'failed' }); return id; }
     if (!offline && opts && opts.now && isBusy(sessionId)) { deliverNow(sessionId, id); return id; }
     if (!offline && COMPACT_COMMAND.test(text.trim())) { deliverCommand(sessionId, id); return id; }
     if (!offline) { deliver(sessionId, id); return id; }
@@ -586,7 +650,7 @@
   const pumpAll = () => Object.keys(Fam.store.get('ui.queue') || {}).forEach(pump);
 
   Fam.onBoot(() => ['sessions', 'computers', 'ui.forceState', 'ui.queue'].forEach((path) => Fam.store.subscribe(path, pumpAll)));
-  Fam.bus.on('app:reset', () => { active.clear(); free.clear(); flushTimers.clear(); streams.clear(); });
+  Fam.bus.on('app:reset', () => { active.clear(); counters.clear(); free.clear(); flushTimers.clear(); streams.clear(); });
 
-  Fam.lib.chat.turns = { start, keepHeld, requestCompact, isCompactQueued, compactLaterText, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
+  Fam.lib.chat.turns = { start, keepHeld, requestCompact, isCompactQueued, compactLaterText, dispatch, holdOf, isCompactCommand: (text) => COMPACT_COMMAND.test(text.trim()), send, resend, cancelSend, resumeArgs, screenTokens, SCREEN_READ_MS, run, compact, isCompacting: (id) => pendingCompactions.has(id), interrupt, isBusy, append, defaultReply, scenarios: SCENARIOS };
 }(window.Fam = window.Fam || {}));

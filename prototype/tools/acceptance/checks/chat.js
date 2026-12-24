@@ -119,7 +119,7 @@ module.exports = [
     ['do', 'when the overflow is open, choose its Model row', (Fam, a, X) => { const row = X.find('Model:'); if (row && !X.find('Effort')) row.click(); }],
     ['see', 'Opus 5.5'], ['see', 'Sonnet 5.5'], ['see', 'Haiku 5.5'], V('Effort'),
     ['do', 'drag the Effort slider to its first and last step and read each value', (Fam, a, X) => { const r = X.find('Effort'); window.__e = []; [0, Number(r.max)].forEach((v) => { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); window.__e.push(r.getAttribute('aria-valuetext')); }); }],
-    ['assert', 'the slider reads Low at the first step and Extra high at the last', () => (window.__e[0] === 'Low' && window.__e[1] === 'Extra high') || JSON.stringify(window.__e)],
+    ['assert', 'the slider reads Low at the first step and Extra high at the last, each being applied', () => (window.__e[0] === 'Low, applying\u2026' && window.__e[1] === 'Extra high, applying\u2026') || JSON.stringify(window.__e)],
     ['tap', 'Sonnet 5.5'],
     ['do', 'reopen the overflow when the picker closed it', (Fam, a, X) => { if (!X.find('Model:')) { const m = X.find('More composer options'); if (m) m.click(); } }],
     ['assert', 'the model chip now names Sonnet 5.5', (Fam, a, X) => { const e = X.find('Model:') || X.find('/^(Opus|Sonnet|Haiku) 5\\.5 (Low|Medium|High|Extra high)$/'); return (!!e && /Sonnet 5\.5/.test(e.getAttribute('aria-label') + ' ' + e.innerText)) || (e ? e.innerText : 'no model control'); }]]),
@@ -127,26 +127,26 @@ module.exports = [
     chat('Add rate limiter'), ['scrollto', 'Run: rm -rf ./build && npm run build'], ['see', 'rm -rf ./build && npm run build'], ['see', 'Written by the agent'], ['see', 'Clean the build folder and rebuild'], ['see', 'Deletes files'], V('Deny'), V('Allow once'),
     ['assert', 'focus is not on Allow once (never the default)', (Fam, a, X) => !/allow once/i.test(X.focusName()) || X.focusName()]]),
   C('C-035-1', A, 'Allow once needs the biometric every time, then the card answers', ['US-035'], ['SC-24', 'SC-73'], 'N', [
-    chat('Add rate limiter'), ['scrollto', 'Allow once'], ['tap', 'Allow once'], ...OK(), ['see', 'Allowed by you'], stateOf('Add rate limiter', 'working')]),
+    chat('Add rate limiter'), ['scrollto', 'Allow once'], ['tap', 'Allow once'], ...OK(), ['tap', 'button:Approvals'], ['see', 'Allowed by you'], stateOf('Add rate limiter', 'working')]),
   C('C-035-2', A, 'Biometric Cancel leaves the card pending and sends nothing', ['US-035'], ['SC-73', 'SC-24'], 'P', [
     chat('Add rate limiter'), ['scrollto', 'Allow once'], ['tap', 'Allow once'], ['see', "/Confirm it.s you/"], ['tap', '=Cancel'], ['see', 'Allow once'], ['notsee', 'Allowed by you'], stateOf('Add rate limiter', 'waiting')]),
   C('C-035-3', A, 'Biometric failures: Not recognised, then Too many attempts, Use PIN works', ['US-035', 'US-071'], ['SC-73'], 'P', [
     chat('Add rate limiter'), ['scrollto', 'Allow once'], ['tap', 'Allow once'], ['hold', 'Fingerprint sensor'], ['see', 'Not recognised. Try again.'], ['hold', 'Fingerprint sensor'], ['hold', 'Fingerprint sensor'], ['see', 'Too many attempts. Use PIN.'], ['tap', 'Use PIN']]),
   C('C-035-4', A, 'Deny with optional reason', ['US-035'], ['SC-24'], 'N', [
-    chat('Add rate limiter'), ['scrollto', 'Deny'], ['tap', 'button:More actions: Run'], ['tap', 'Deny with reason'], V('field:Tell it why'), ['type', 'field:Tell it why', 'Do not touch production'], ['tap', '=Deny'], ['adv', 800], ['see', 'Denied by you'], ['see', 'Reason: Do not touch production']]),
+    chat('Add rate limiter'), ['scrollto', 'Deny'], ['tap', 'button:More actions: Run'], ['tap', 'Deny with reason'], V('field:Tell it why'), ['type', 'field:Tell it why', 'Do not touch production'], ['tap', '=Deny'], ['adv', 800], ['tap', 'button:Approvals'], ['see', 'Denied by you'], ['see', 'Reason: Do not touch production']]),
   C('C-035-5', A, 'No keyboard shortcut approves: Enter on the page never answers', ['US-035', 'US-126'], ['SC-24'], 'P', [
     chat('Add rate limiter'), ['scrollto', 'Allow once'], ['press', 'Control+Enter'], ['press', 'Enter'], ['notsee', 'Allowed by you'], stateOf('Add rate limiter', 'waiting')]),
   C('C-036-1', A, 'Question card: choose an option, Submit with biometric', ['US-036'], ['SC-26', 'SC-73'], 'N', [
-    chat('Migrate invoices table'), ['scrollto', 'Which strategy for the invoices migration?'], ['tap', 'Create a new table and backfill'], ['tap', '=Submit'], ...OK(), ['see', 'Answered here']]),
+    chat('Migrate invoices table'), ['scrollto', 'Which strategy for the invoices migration?'], ['tap', 'Create a new table and backfill'], ['tap', '=Submit'], ...OK(), ['tap', 'button:Approvals'], ['see', 'Answered here']]),
   C('C-036-2', A, 'Question card: Other with text', ['US-036'], ['SC-26'], 'P', [
-    chat('Migrate invoices table'), ['scrollto', 'Other'], ['tap', 'Other'], ['type', 'field:Your own answer', 'Dual write for a week'], ['tap', '=Submit'], ...OK(), ['see', 'Answered here']]),
+    chat('Migrate invoices table'), ['scrollto', 'Other'], ['tap', 'Other'], ['type', 'field:Your own answer', 'Dual write for a week'], ['tap', '=Submit'], ...OK(), ['tap', 'button:Approvals'], ['see', 'Answered here']]),
   C('C-037-1', A, 'Plan review: summary card, Open plan link, a general note sent as feedback after the fingerprint (US-037.3)', ['US-037'], ['SC-27'], 'N', [
     chat('Plan dark mode'), ['scrollto', 'Plan ready: 6 steps'], ['tap', 'Open plan'], ['see', 'Dark mode for the settings page'], ['type', 'field:General note', 'Skip the docs step'], ['tap', '=Send feedback'], ...OK(), ['see', 'Feedback sent']]),
   C('C-037-2', A, 'Plan review: approve with manual edits or with auto mode, both behind the biometric (DEC-176)', ['US-037'], ['SC-27', 'SC-73'], 'N', [
     chat('Plan dark mode'), ['scrollto', 'Plan ready: 6 steps'], ['tap', 'Open plan'], V('Approve, ask before edits'), V('Approve, use auto mode'), ['tap', 'Approve, ask before edits'], ...OK(), ['see', 'Answered here']]),
   C('C-038-1', A, 'Card lifecycle: expired, answered on computer', ['US-038'], ['SC-24'], 'P', [
-    chat('Refactor parser'), ['scrollto', 'Timed out. Answer it in the Terminal.'], V('Open Terminal'),
-    chat('Update README badges'), ['scrollto', 'Answered on Studio desktop']]),
+    chat('Refactor parser'), ['tap', 'button:Approvals'], ['see', 'Timed out. Answer it in the Terminal.'], V('Open Terminal'), ['press', 'Escape'],
+    chat('Update README badges'), ['tap', 'button:Approvals'], ['see', 'Answered on Studio desktop']]),
   C('C-038-2', A, 'Card lifecycle: failed to send shows Not sent and Retry', ['US-038'], ['SC-24'], 'P', [
     ['do', 'make the next card send fail (test hook ui.cardsFailNext)', (Fam) => { Fam.store.set('ui.cardsFailNext', true); }], chat('Add rate limiter'), ['scrollto', 'Allow once'], ['tap', 'Allow once'], ...OK(), ['see', 'Not sent'], V('Retry')]),
   C('C-039-1', A, 'Needs-terminal card sends the user to the Terminal', ['US-039'], ['SC-28', 'SC-16'], 'N', [

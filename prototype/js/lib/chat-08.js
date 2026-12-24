@@ -104,11 +104,11 @@
 
   function activityRow(ctx, opts) {
     const working = h('span', { class: 'chat08-activity__working' });
-    const text = h('span', { class: 'chat08-activity__text' });
     const root = h('button', { class: 'chat08-activity', type: 'button', hidden: true, on: { click: () => openActivity(opts.sessionId) } },
-      working, text, Fam.icon('chevron-right', { size: 16 }));
+      working, Fam.icon('chevron-right', { size: 16 }));
     let since = null;
     let ticker = null;
+    let counter = null; // the CLI's status line, read more often than the second
     let phase = null;
     let agents = '';
     let live = {};
@@ -122,21 +122,28 @@
       const session = sessionOf(opts.sessionId);
       if (session && !connected(session)) {
         working.replaceChildren(h('span', { class: 'chat08-activity__frozen' }, 'Last seen working \u00b7 ' + Fam.format.time(session.lastActivity)));
-        text.textContent = '';
         return;
       }
       const compacting = live.phase === COMPACT_PHASE;
       working.replaceChildren(Fam.lib.chat.workingLine({
         turnId: live.verbSeed || String(since), elapsedMs: Fam.clock.now() - since, phase: compacting ? null : phase,
-        verb: compacting ? COMPACT_VERB : undefined, tokens: live.tokens === undefined ? null : live.tokens,
+        verb: compacting ? COMPACT_VERB : undefined, tokens: Fam.lib.chat.turns.screenTokens(opts.sessionId), agents,
       }));
-      text.textContent = agents ? '\u00b7 ' + agents : '';
       root.title = 'Session activity';
+    }
+
+    // Between two paints only the count changes, so the dots keep their rhythm.
+    function paintCount() {
+      const node = working.querySelector('.fam-tx-wtok');
+      const tokens = Fam.lib.chat.turns.screenTokens(opts.sessionId);
+      if (node && tokens !== null) node.textContent = Fam.lib.chat.tokensPart(tokens);
     }
 
     function stop() {
       if (ticker) ticker.cancel();
+      if (counter) counter.cancel();
       ticker = null;
+      counter = null;
       since = null;
       root.hidden = true;
     }
@@ -153,6 +160,7 @@
       root.hidden = false;
       paint();
       if (!ticker) ticker = ctx.every(TICK_MS, paint);
+      if (!counter) counter = ctx.every(Fam.lib.chat.turns.SCREEN_READ_MS, paintCount);
     }
 
     ctx.subscribe('sessions', sync, { immediate: true });

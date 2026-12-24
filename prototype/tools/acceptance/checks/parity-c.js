@@ -190,7 +190,7 @@ module.exports = [
         'entity relationship': 'erDiagram\n USER ||--o{ ORDER : places\n USER {\n  int id PK\n  string name\n }', 'mind map': 'mindmap\n root((App))\n  Chat\n   Cards\n  Files', timeline: 'timeline\n title History\n 2025 : Plan\n 2026 : Build : Ship', journey: 'journey\n title Day\n section Work\n  Code: 5: Me\n  Meet: 2: Me, You',
         'git graph': 'gitGraph\n commit\n branch dev\n commit\n checkout main\n merge dev', pie: 'pie title Pets\n "Dogs" : 3\n "Cats" : 5', quadrant: 'quadrantChart\n title Reach\n x-axis Low --> High\n y-axis Low --> High\n A: [0.3, 0.6]', 'xy chart': 'xychart-beta\n x-axis [a, b]\n y-axis "n" 0 --> 9\n bar [3, 5]', sankey: 'sankey-beta\n\na,b,3\nb,c,2',
         '50 lines': flow(49), '3,000 characters': sized(3000), 'a line of 300': 'graph LR\n A["' + 'x'.repeat(293) + '"]', '80 links, 41 of them across the chain': 'graph LR\na0' + rep(39, (i) => '-->' + name(i + 1), '') + '\n' + rep(41, (i) => name(i % 8) + '-->' + name(39 - (i % 7))), '8 & signs': 'graph LR\n A & B & C & D & E --> F & G & H & I & J', '50 breaks in labels': 'graph LR\n' + rep(10, (i) => ' A' + i + '["' + 'x<br>'.repeat(5) + '"]'),
-        '400 words of states, 74 links': 'stateDiagram-v2\n' + rep(16, (i) => rep(3, (k) => name(i * 3 + k) + '-->' + name(i * 3 + k + 1), ' ')) + '\n' + rep(26, (i) => name(i % 8) + '-->' + name(47 - (i % 7)) + ' ' + rep(12, (k) => 's' + (i * 12 + k), ' ')), '400 words of entities': 'erDiagram\n' + rep(21, (l) => rep(19, (i) => 'E' + (l * 19 + i), ' ')),
+        '400 words of states, 74 links': 'stateDiagram-v2\n' + rep(16, (i) => rep(3, (k) => name(i * 3 + k) + '-->' + name(i * 3 + k + 1), ' ')) + '\n' + rep(26, (i) => name(i % 8) + '-->' + name(47 - (i % 7)) + ' ' + rep(i < 16 ? 10 : 9, (k) => 's' + (i * 10 + k), ' ')), '400 words of entities': 'erDiagram\n' + rep(21, (l) => rep(19, (i) => 'E' + (l * 19 + i), ' ')),
       };
       const small = 'graph LR\n A-->B'; const day = (format, end) => 'gantt\n dateFormat ' + format + '\n excludes weekends\n section a\n T :t, 2020-01-01, ' + end;
       const swim = rep(30, (i) => ' A' + (i * 7 % 20) + ' --> A' + ((i * 13 + 5) % 20));
@@ -446,7 +446,7 @@ module.exports = [
       window.__opt = { bad: bad.length, first: bad[0], plain: permission('npm test', 80).slice(0, 5).join('|') };
     }],
     ['assert', 'only the two options start like one', () => window.__opt.bad === 0 || window.__opt.bad + ' wrong, first ' + window.__opt.first],
-    ['assert', 'a plain question is drawn as it is', () => window.__opt.plain === 'Allow this action?|  \u2502 Bash: npm test||\u276f 1. Allow once|  2. Deny' || window.__opt.plain]]),
+    ['assert', 'a plain question is drawn as it is', () => window.__opt.plain === '  \u2502 Allow this action?|  \u2502 Bash: npm test||\u276f 1. Allow once|  2. Deny' || window.__opt.plain]]),
 
   // ---------------------------------------------------------------- tables (US-201)
   C('PC-13', A, 'US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)', ['US-201'], ['SC-15'], 'N', [

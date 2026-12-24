@@ -3,6 +3,8 @@
   // chat-03 (owner b08-cards): card frame and lifecycle, shared by SC-24 (permission), SC-26 (question),
   // SC-27 (plan), SC-28 (needs terminal) and system-11 (a CLI prompt, kind 'confirm'). Exposes Fam.lib.chat.cards. Call it at render or click time.
   //
+  // An answered or closed card leaves the chat: its call stays there as a tool row (shownEntries), its outcome in the Approvals popup (SC-108, sessions-13).
+  // Answering never moves the focus to another card: it goes to the message box, and a held key or a second tap presses nothing (dropHeldKey, dropSecondTap).
   // Lifecycle: pending -> sending -> answeredHere | failed -> (retry) sending ...
   //            pending -> answeredOnComputer | expired | superseded   (panel, scripts, terminal)
   // Rules held here, once, for every kind: Allow, Submit and Approve need the biometric every time, as does feedback on a plan (US-037.3); a plain
@@ -15,6 +17,7 @@
     PENDING: 'pending', SENDING: 'sending', ANSWERED: 'answeredHere', COMPUTER: 'answeredOnComputer',
     EXPIRED: 'expired', SUPERSEDED: 'superseded', FAILED: 'failed', QUEUED: 'queued',
   });
+  const CLOSED = new Set([STATUS.ANSWERED, STATUS.COMPUTER, STATUS.EXPIRED, STATUS.SUPERSEDED]);
   const STATUS_ALIAS = Object.freeze({ answered: STATUS.ANSWERED });
   const KIND = Object.freeze({ PERMISSION: 'permission', QUESTION: 'question', PLAN: 'plan', NEEDS_TERMINAL: 'needsTerminal', CONFIRM: 'confirm' });
   const DECISION = Object.freeze({ ALLOW: 'allow', DENY: 'deny', ANSWER: 'answer', APPROVE: 'approve', KEEP_PLANNING: 'keepPlanning', SKIP: 'skip' });
@@ -47,6 +50,12 @@
   const statusOf = (card) => STATUS_ALIAS[card.status] || card.status || STATUS.PENDING;
   const pending = (sessionId) => forSession(sessionId).filter((c) => statusOf(c) === STATUS.PENDING);
   const isOpenStatus = (status) => status === STATUS.PENDING || status === STATUS.FAILED;
+  /** Over: answered here or elsewhere, timed out or no longer needed. A queued card has not arrived yet. */
+  const isClosed = (card) => CLOSED.has(statusOf(card));
+  const closedAt = (card) => answerTime(card) || card.closedAt || card.arrivedAt || 0;
+  const answerTime = (card) => (card.answer && card.answer.at) || card.answeredAt;
+  /** The requests of a session that need nothing more, the newest first. O(cards + n log n). */
+  const closed = (sessionId) => forSession(sessionId).filter(isClosed).sort((a, b) => closedAt(b) - closedAt(a));
 
   function sessionOf(card) { return (Fam.store.get('sessions') || []).find((s) => s.id === card.sessionId) || null; }
   function computerOf(card) {
@@ -215,6 +224,53 @@
     }
   }
 
+  const outcomeText = (card) => (outcomeOf(card) || { text: '' }).text;
+
+  // ---- the call of a closed card, in the chat ------------------------------------------------------------------------
+  const INPUT_FIELD = Object.freeze({ Bash: 'command', Edit: 'path', Write: 'path', Read: 'path', MultiEdit: 'path', NotebookEdit: 'path', WebFetch: 'url', WebSearch: 'query' });
+  const REFUSED = new Set([DECISION.DENY, DECISION.SKIP, DECISION.KEEP_PLANNING]);
+  const CALL_OF = Object.freeze({
+    [KIND.PERMISSION]: (card) => ({ tool: card.tool, input: { [INPUT_FIELD[card.tool] || 'input']: card.input, description: card.description } }),
+    [KIND.QUESTION]: (card) => ({ tool: 'AskUserQuestion', input: { question: card.question } }),
+    [KIND.PLAN]: (card) => ({ tool: 'ExitPlanMode', input: { plan: card.plan || card.title } }),
+  });
+
+  function resultOf(card) {
+    const status = statusOf(card);
+    if (status === STATUS.COMPUTER) return { status: 'ok', output: outcomeText(card) };
+    if (status !== STATUS.ANSWERED) return { status: 'failed', output: outcomeText(card) };
+    const a = answerOf(card);
+    if (REFUSED.has(a.decision)) return { status: 'failed', output: a.reason || answerLine(card).text };
+    return { status: 'ok', output: a.decision === DECISION.ALLOW ? null : a.label || answerLine(card).text };
+  }
+
+  const calls = new WeakMap(); // closed card -> its tool row, so a redraw sees the same object
+
+  /** The tool row that stands in the chat for a closed card, or null when the card was no call of the agent (a dialog of the CLI). O(1). */
+  function callOf(card, entry) {
+    if (!CALL_OF[card.kind]) return null;
+    const known = calls.get(card);
+    if (known && known.id === entry.id && known.rewound === entry.rewound) return known;
+    const call = Object.assign({}, entry, { type: 'tool' }, CALL_OF[card.kind](card), resultOf(card));
+    calls.set(card, call);
+    return call;
+  }
+
+  /**
+   * The transcript as the chat draws it: a card to answer stays a card; one that is over is the row of its call, or nothing when the transcript
+   * already holds that row ({type: 'tool', cardId}). O(entries + cards).
+   */
+  function shownEntries(entries) {
+    if (!entries.some((e) => e.type === 'card')) return entries;
+    const byId = new Map(allCards().map((c) => [c.id, c]));
+    const rows = new Set(entries.filter((e) => e.type === 'tool' && e.cardId).map((e) => e.cardId));
+    return entries.map((e) => {
+      const card = e.type === 'card' ? byId.get(e.cardId) : null;
+      if (!card || !isClosed(card)) return e;
+      return rows.has(card.id) ? null : callOf(card, e);
+    }).filter(Boolean);
+  }
+
   // ---- lifecycle: send, settle, history -------------------------------------------------------------------------
   function releaseSession(card, patch) {
     if (!sessionOf(card) || pending(card.sessionId).length) return;
@@ -286,8 +342,50 @@
     if (!card || !isOpenStatus(statusOf(card)) || !answerInChat()) return false;
     patchCard(card, { status: STATUS.SENDING, outgoing: Object.assign({ via: VIA.APP }, outgoing) });
     Fam.clock.after(SENDING_MS, () => settle(cardId));
+    if (outgoing.via !== VIA.NOTIFICATION) focusMessageBox(card.sessionId);
     return true;
   }
+
+  /** The message box of the session's chat takes the focus; false when that chat is not on screen. Never another card: a second press there would answer
+   *  a request nobody read. */
+  function focusMessageBox(sessionId) {
+    const request = { sessionId, taken: false };
+    Fam.bus.emit('chat:composer:focus', request);
+    return request.taken;
+  }
+
+  // ---- a held key or a double tap answers nothing -------------------------------------------------------------------
+  const DOUBLE_TAP_MS = 300;       // the double-tap time and slop of Android's ViewConfiguration
+  const DOUBLE_TAP_SLOP_PX = 100;
+  const ANSWER_KEY = /^(?:Enter|Escape| |[1-9])$/;
+  const TEXT_FIELD = 'textarea, input:not([type="radio"]):not([type="checkbox"])';
+  let lastTap = null; // {at, x, y} of the last tap anywhere in the app, null after typing
+
+  /** A key still held when its card goes answers nothing on the next one; typing in a note repeats as usual. O(1). */
+  function dropHeldKey(event) {
+    if (!event.repeat || !ANSWER_KEY.test(event.key)) return;
+    if (event.target.matches(TEXT_FIELD) && event.key !== 'Enter' && event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  /**
+   * The second tap of a double tap lands where the first one did, on a button or a card that may have moved into its place: it presses nothing. A tap
+   * elsewhere, one after a pause, and one after typing are taps of their own. O(1).
+   */
+  function dropSecondTap(event) {
+    const first = lastTap;
+    if (event.detail > 0) lastTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
+    if (!first || event.detail === 0 || !event.target.closest('.fam-card__actions')) return;
+    const near = Math.hypot(event.clientX - first.x, event.clientY - first.y) <= DOUBLE_TAP_SLOP_PX;
+    if (event.detail < 2 && !(near && event.timeStamp - first.at < DOUBLE_TAP_MS)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  // One listener for the whole app: the first tap may have been on a menu or a dialog that covered the card.
+  document.addEventListener('click', dropSecondTap, true);
+  document.addEventListener('input', () => { lastTap = null; }, true);
 
   const confirming = new Set();
   // Biometric gate. Fails closed: no helper, a cancel, a failure or a lockout all leave the card pending. A kind with strongBiometric takes the
@@ -512,7 +610,9 @@
     const actionsEl = h('div', { class: 'fam-card__actions' });
     const root = h('article', { class: 'fam-card', role: 'group', 'aria-labelledby': titleId, dataset: { cardId: id, cardKind: card.kind, variant } },
       headEl, bodyEl, statusEl);
+    [root, actionsEl].forEach((el) => el.addEventListener('keydown', dropHeldKey, true));
     let latest = card;
+    let wasOpen = false;
     // A kind that answers only while it is the one open request also redraws when another request of the session comes or goes.
     const siblings = () => (def.exclusive ? pending(card.sessionId).length : 0);
     let others = siblings();
@@ -561,7 +661,9 @@
       const pendingNodes = () => (off ? offNodes(current) : def.actions(current, api));
       const actionNodes = status === STATUS.PENDING ? pendingNodes() : status === STATUS.FAILED ? [off ? offNodes(current) : retryNode(current), Fam.lib.system.problemReport.entryButton('card.failed')].flat() : [];
       placeActions(actionNodes);
-      if (hadFocus) restoreFocus(key);
+      const justAnswered = wasOpen && !open;
+      wasOpen = open;
+      if (hadFocus && !(justAnswered && focusMessageBox(current.sessionId))) restoreFocus(key);
       if (variant === VARIANT.INLINE) announceNew(current, ctx);
     }
 
@@ -602,7 +704,7 @@
 
   chat.cards = Object.freeze({
     STATUS, KIND, DECISION, VIA, VARIANT, INLINE_MAX_LINES, APPROVAL_CAP, SENDING_MS, logCopy,
-    find, forSession, pending, summary, statusOf, computerName, sessionTitle, stamp,
+    find, forSession, pending, closed, outcomeText, shownEntries, focusMessageBox, summary, statusOf, computerName, sessionTitle, stamp,
     registerKind, render, arrive, open, openDetail, openTerminal, focusCard, routeFor, signedSend, patchDraft, answerInChat,
     commandView, agentNote, lineField, visible, escapeText, headLine, keyed, buttonRow, decisionPair, withNote, gated,
     answerDeny: actions.answerDeny, allow: actions.allow, alwaysAllow: actions.alwaysAllow, ruleOf, laterEnabled, RULE_SCOPE, submitAnswer: actions.submitAnswer, approvePlan: actions.approvePlan,

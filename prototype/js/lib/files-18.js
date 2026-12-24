@@ -8,7 +8,7 @@
  * No diagram is refused for its size (DEC-191): Mermaid's own limits of 50,000 characters and 500 edges are lifted, and a tap draws anything.
  * The tap first is a technical safeguard: Mermaid parses and lays out in one task that cannot be interrupted, and no reading of the text predicts
  * how long it takes. So the rule names what is drawn, not what is not: a small, plain diagram of a kind measured here. It is the rule of
- * familiar-vscode, plus ours for sizes and dashes in styles, line breaks in labels, words of a state or entity relationship chart, and unknown kinds.
+ * familiar-vscode, plus ours for sizes and dashes in styles, line breaks in labels, and unknown kinds.
  * Measured 2026-12-24 on the reference desktop, check and render:
  *   ask    20 nodes and 30 links under `layout: swimlane` 6.0 s; a mind map of 8 long labels at a font size of 300 px 14.7 s; 20 gantt tasks that end in
  *          9999-31-12 (YYYY-DD-MM) over 25 s; 19 labels of 195 `<br>` 4.3 s; 930 states on 10 lines 3.1 s
@@ -32,7 +32,7 @@
   const MAX_LINKS = 80;
   const MAX_AMPERSANDS = 8;        // `a & b --> c & d` makes a link for every pair
   const MAX_LABEL_BREAKS = 50;     // each line of a label is measured on its own
-  const MAX_WORDS = 400;           // state and entity charts: a name on its own is a statement, many to a line
+  const MAX_WORDS = 400;           // every kind: hundreds of names on a few lines take seconds to lay out
   const LINK = /--+>?|==+>?|-\.+->?|->+|\.\.+|~~~/g;
   const LABEL_BREAK = /<\s*br|\\n/gi;
   const STATEMENT_ON_LINE = /;(?=[^\r\n]*\S)/g;
@@ -51,7 +51,6 @@
   // The kinds Mermaid detects that were measured at the limits above. A gantt, a packet and a block diagram are not among them: a date or a number of
   // a few characters sets their work. A flow chart laid out by another engine (flowchart-elk) is not either.
   const MEASURED_KINDS = new Set(['flowchart', 'flowchart-v2', 'sequence', 'class', 'classDiagram', 'state', 'stateDiagram', 'er', 'mindmap', 'timeline', 'journey', 'gitGraph', 'pie', 'quadrantChart', 'xychart', 'sankey']);
-  const WORD_KINDS = new Set(['state', 'stateDiagram', 'er']);
   const NOT_PLAIN_REASON = 'This diagram has settings, data or text sizes of its own.';
   const UNKNOWN_SIZE = 'This kind of diagram does not say how large it is.';
   const SLOW_BEFORE = 'This diagram took long to draw before.';
@@ -91,6 +90,9 @@
   const countOf = (text, mark) => (text.match(mark) || []).length;
   const over = (count, limit, noun) => (count > limit ? 'Large diagram (' + Fam.format.count(count, noun) + ').' : '');
 
+  /** Words as Mermaid separates them (spaces) or as punctuation does, whichever is more: `a,b,c` is three names. O(length). */
+  const wordCount = (source) => Math.max(countOf(source, /\S+/g), countOf(source, /[\p{L}\p{N}_]+/gu));
+
   /** True when every style of the diagram only paints. O(length). */
   const paintsOnly = (source) => Array.from(source.matchAll(STYLE)).every(([, rest]) => (rest.match(STYLE_PROPERTY) || []).every((name) => PLAIN_PROPERTIES.has(name)));
 
@@ -102,7 +104,8 @@
     const longest = Math.max(...lines.map((line) => line.length));
     return over(lines.length + countOf(source, STATEMENT_ON_LINE), MAX_STATEMENTS, 'line')
       || (longest > MAX_LINE_CHARS ? 'Large diagram (a line of ' + Fam.format.count(longest, 'character') + ').' : '')
-      || over(countOf(source, LINK), MAX_LINKS, 'link') || over(countOf(source, /&/g), MAX_AMPERSANDS, '"&" sign') || over(countOf(source, LABEL_BREAK), MAX_LABEL_BREAKS, 'line break');
+      || over(countOf(source, LINK), MAX_LINKS, 'link') || over(countOf(source, /&/g), MAX_AMPERSANDS, '"&" sign') || over(countOf(source, LABEL_BREAK), MAX_LABEL_BREAKS, 'line break')
+      || over(wordCount(source), MAX_WORDS, 'word');
   }
 
   function check(text) {
@@ -115,8 +118,6 @@
       try {
         const type = mermaid.detectType(source);
         if (!MEASURED_KINDS.has(type)) return { gate: UNKNOWN_SIZE, type };
-        const words = WORD_KINDS.has(type) ? over(countOf(source, /\S+/g), MAX_WORDS, 'word') : '';
-        if (words) return { gate: words, type };
         await mermaid.parse(source);
         return { type };
       } catch (error) {

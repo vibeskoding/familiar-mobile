@@ -12,7 +12,8 @@
   //     (attach file, attach photo, mention, side question). Sending "/btw <question>" opens SC-99 instead of sending (never queued). The ring (chat-13, SC-88) shows the context window share. The mode
   //     button shows its full label from 840 dp of window width (icon and chevron below) and opens SC-64; Shift+Tab cycles
   //     modes with a hardware keyboard. When the footer does not fit, items move into a vertical ⋮ menu in the order
-  //     clock, model, ring, then the mode word and the agents sentence shorten, then "/" ("/" first while Queue shows); the agents chip and Queue never move.
+  //     clock, model, ring, then the mode word and the agents sentence shorten, then "/" ("/" first while Queue shows), then Approvals; the agents chip and Queue never move.
+  //     The Approvals button (SC-108) shows once there is a closed request or the mode asks for nothing, with the count the popup has not shown yet.
   //     mode: 'normal' | 'working' | 'readonly' | 'offline'. "Working" is also derived from sessions[id] in the store.
   //     Store: draft `ui.drafts.<sessionId>` (string), queue `ui.queue.<sessionId>` ([{id, text}]),
   //            `ui.composer.<sessionId>` {model, mode, modeId} (SC-23, requestMode), attachments `ui.context.<sessionId>`.
@@ -23,7 +24,7 @@
   //     enterShell() -> boolean, leaveShell(), isShell() are on the returned object; onSend gets meta.shell = true for a command.
   //   Fam.lib.chat.composer.DRAG_MIME: a dragged file row sets this dataTransfer type to its project-relative path; dropping
   //     it on the box inserts `@path ` (US-138).
-  //   Fam.lib.chat.composer.filesOf(sessionId) -> mentionable file nodes of the session's project (SC-21).
+  //   Fam.lib.chat.composer.filesOf(sessionId) -> what `@` offers: the files and folders of the session's folder (SC-21).
   //   Fam.lib.chat.composer.util -> pure helpers (sanitize, enterAction, triggerAt,
   //                                 applyInsertion, fuzzyScore, fuzzyRank).
   //   Fam.lib.chat.picker.mount(ctx, container, spec) -> {focus(), refresh(), setStatus(status, text)} (SC-21, SC-22).
@@ -54,10 +55,10 @@
   const DEFAULT_MODEL = 'Sonnet 5.5';
   const DEFAULT_EFFORT = 'Medium';
   // The agents chip never overflows (addendum Y): the live agent count is always visible.
-  const FOOTER_OVERFLOW_ORDER = ['clock', 'model', 'ring', 'digest', 'slash'];
+  const FOOTER_OVERFLOW_ORDER = ['clock', 'model', 'ring', 'digest', 'slash', 'log'];
   // What gives way, in order, when the footer is too narrow: the ring percentage, then the items that move into the ⋮ menu,
   // the mode word before "/". Anything that still fits afterwards comes back (layoutFooter).
-  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'agents', 'digest', 'slash'];
+  const DEGRADE_STEPS = ['percent', 'clock', 'model', 'ring', 'mode', 'agents', 'digest', 'slash', 'log'];
   // Addendum AB (#59): labels (the mode name, the word "agents") show from Fam.config.breakpoints.expanded (840 dp); values (ring %, clock, model) whenever they fit.
   const FUZZY = { match: 1, consecutive: 5, boundary: 8, basename: 10, gapCap: 3, lengthPenalty: 0.01 };
   const WORD_BOUNDARY = '/._- ';
@@ -154,28 +155,49 @@
       .map((r) => r.item);
   }
 
-  // ---- Fake file tree for SC-21 ------------------------------------------------------------------------------------
+  // ---- What `@` offers (SC-21; familiar-vscode 23aedc79) -----------------------------------------------------------------
 
-  const isMentionable = (n) => (n.type === 'file' || n.type === 'symlink') && !n.hidden && !n.ignored && !n.protected
-    && !/protected/i.test(String(n.family || n.detect || ''));
+  // Folders whose content is never offered: dependencies, version control, build output and caches.
+  const SKIPPED_FOLDERS = new Set(['node_modules', '.git', 'dist', 'out', 'build', '.cache', '.venv', '__pycache__']);
+  const HIDDEN_PATH_RE = /(^|\/)\./;
+  const MENTION_TYPES = new Set(['file', 'symlink', 'dir']);
 
-  /** The path relative to the project root, or null when the node lies outside the project (an absolute path elsewhere, or a `..` step). */
-  function projectRelativePath(path, root) {
-    const rel = path.startsWith('/') ? (root && path.startsWith(root + '/') ? path.slice(root.length + 1) : null) : path;
-    return rel && !rel.split('/').includes('..') ? rel : null;
+  const isMentionable = (n, rel) => MENTION_TYPES.has(n.type) && !n.ignored && !n.protectedFile && !/protected/i.test(String(n.family || n.detect || ''))
+    && !rel.split('/').some((part) => part === '..' || SKIPPED_FOLDERS.has(part));
+
+  /** `path` below `root`, or null when it is not inside it: the folder itself and its parents are never offered. */
+  const below = (path, root) => { const base = root.replace(/\/+$/, '') + '/'; return path.startsWith(base) && path.length > base.length ? path.slice(base.length) : null; };
+
+  /**
+   * What the computer lists below `root`: [{node, rel}]. The seed holds `files[projectId]` as a flat array per project; a worktree has the files of its
+   * project. O(projects + files).
+   */
+  function filesBelow(root, session) {
+    const files = Fam.store.get('files') || {};
+    return (Fam.store.get('projects') || []).filter((p) => p.computerId === session.computerId).flatMap((p) => {
+      const base = session.worktree && root === session.cwd && p.id === session.projectId ? root : p.path;
+      return (files[p.id] || []).map((node) => ({ node, rel: below(node.path.startsWith('/') ? node.path : base + '/' + node.path, root) }));
+    }).filter((e) => e.rel !== null && isMentionable(e.node, e.rel));
   }
 
-  /** Mentionable files under the session's project root, newest first, with root-relative paths. The seed holds `files[projectId]` as a flat array of nodes. */
+  /**
+   * The files and folders of the session's folder, then of the folders added to it, never those around them: [{path, shown, dir, type}] with `path` as
+   * the mention writes it (relative to the session's folder, absolute in an added one) and `shown` as the row reads it. Files opened on this phone
+   * come first, the last one on top; then what is near, folders before files, by name; dot files last. O(projects + files log files).
+   */
   function filesOf(sessionId) {
-    const session = (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
-    const projectId = session && (session.projectId || session.project);
-    const project = (Fam.store.get('projects') || []).find((x) => x.id === projectId);
-    const nodes = (Fam.store.get('files') || {})[projectId] || [];
-    return nodes.filter(isMentionable)
-      .map((n) => ({ node: n, rel: projectRelativePath(n.path, project && project.path) }))
-      .filter((e) => e.rel !== null)
-      .map((e) => (e.rel === e.node.path ? e.node : Object.assign({}, e.node, { path: e.rel })))
-      .sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
+    const session = sessionOf(sessionId);
+    if (!session || !session.cwd) return [];
+    const { cwd } = session;
+    const added = Fam.lib.sessions.folders.of(sessionId).all.filter((dir) => dir !== cwd && below(dir, cwd) === null);
+    const opened = new Map([cwd].concat(added).flatMap((root) => Fam.lib.files.fileOps.recentPaths(session.computerId, root)).map((path, i) => [path, i]));
+    const entryOf = (root, own) => ({ node, rel }) => ({
+      path: own ? rel : root + '/' + rel, shown: own ? rel : Fam.path.basename(root) + '/' + rel, dir: node.type === 'dir', type: node.type,
+      used: opened.has(root + '/' + rel) ? opened.get(root + '/' + rel) : Infinity,
+    });
+    const order = (a, b) => (a.used === b.used ? 0 : a.used - b.used) || HIDDEN_PATH_RE.test(a.shown) - HIDDEN_PATH_RE.test(b.shown)
+      || a.shown.split('/').length - b.shown.split('/').length || b.dir - a.dir || (a.shown < b.shown ? -1 : 1);
+    return filesBelow(cwd, session).map(entryOf(cwd, true)).concat(added.flatMap((root) => filesBelow(root, session).map(entryOf(root, false)))).sort(order);
   }
 
   // ---- Permission modes (US-102, US-129; data-driven) -------------------------------------------------------------
@@ -199,7 +221,55 @@
   const metaOf = (sessionId) => Fam.store.get('ui.composer.' + sessionId) || {};
   const sessionOf = (sessionId) => (Fam.store.get('sessions') || []).find((s) => s.id === sessionId);
   const modelOf = (sessionId) => metaOf(sessionId).model || (sessionOf(sessionId) || {}).model || DEFAULT_MODEL;
-  const effortOf = (sessionId) => metaOf(sessionId).effort || (sessionOf(sessionId) || {}).effort || DEFAULT_EFFORT;
+
+  // ---- Effort (US-033; familiar-vscode 68b92747): a chosen level stays chosen and reads as pending until the CLI took it -------------------------
+  const EFFORT_CONFIRM_MS = 800;
+  const EFFORT_BUSY = '. It applies from your next message; the running turn keeps the old level.';
+  const EFFORT_PENDING = Object.freeze({ applying: ', applying\u2026', queued: ', queued' });
+  const effortAskOf = (sessionId) => metaOf(sessionId).effortAsk || null;
+  /** The pending choice, else what the session has. */
+  const effortOf = (sessionId) => (effortAskOf(sessionId) || {}).level || metaOf(sessionId).effort || (sessionOf(sessionId) || {}).effort || DEFAULT_EFFORT;
+  const effortText = (sessionId) => effortOf(sessionId) + (effortAskOf(sessionId) ? EFFORT_PENDING[effortAskOf(sessionId).state] : '');
+
+  /** A command can be typed: the computer is connected and no card holds the session. */
+  function canType(sessionId) {
+    const session = sessionOf(sessionId);
+    return Boolean(session) && Fam.lib.system.connectionInfo(session.computerId).writable && Fam.model.stateOf(session) !== 'waiting';
+  }
+
+  function typeEffort(sessionId, ask) {
+    setComposerMeta(sessionId, { effortAsk: Object.assign({}, ask, { state: 'applying' }) });
+    Fam.clock.after(EFFORT_CONFIRM_MS, () => {
+      const now = effortAskOf(sessionId);
+      if (!now || now.id !== ask.id) return;
+      if (!canType(sessionId)) { setComposerMeta(sessionId, { effortAsk: Object.assign({}, ask, { state: 'queued' }) }); return; }
+      const text = 'Effort set to ' + ask.level + (Fam.model.stateOf(sessionOf(sessionId)) === 'working' ? EFFORT_BUSY : '');
+      Fam.store.batch(() => {
+        setComposerMeta(sessionId, { effort: ask.level, effortAsk: null });
+        postSystemRow(sessionId, text);
+      });
+      Fam.a11y.announce(text, 'polite');
+    });
+  }
+
+  /** Asks the CLI for `level`; false when it is the one shown already. While nothing can be typed the choice waits (releaseEfforts). */
+  function setEffort(sessionId, level) {
+    if (level === effortOf(sessionId)) return false;
+    const ask = { id: Fam.id('effort'), level };
+    if (canType(sessionId)) typeEffort(sessionId, ask);
+    else setComposerMeta(sessionId, { effortAsk: Object.assign(ask, { state: 'queued' }) });
+    return true;
+  }
+
+  /** Types every choice that waited, once its session takes commands again. O(sessions with a choice). */
+  function releaseEfforts() {
+    Object.keys(Fam.store.get('ui.composer') || {}).forEach((sessionId) => {
+      const ask = effortAskOf(sessionId);
+      if (ask && ask.state === 'queued' && canType(sessionId)) typeEffort(sessionId, ask);
+    });
+  }
+  Fam.onBoot(() => ['sessions', 'computers'].forEach((path) => Fam.store.subscribe(path, releaseEfforts)));
+
   const modeById = (id) => PERMISSION_MODES.find((m) => m.id === id) || PERMISSION_MODES[0];
 
   /** The modes the session allows, in CLI order. Falls back to the usual four while the seed has no field. */
@@ -286,19 +356,23 @@
     more.hidden = true;
     more.setAttribute('aria-haspopup', 'menu');
     const clock = h('button', { class: 'chat02-clock', type: 'button', hidden: true, aria: { haspopup: 'dialog' } });
+    const logCount = h('span', { class: 'chat02-log__count', 'aria-hidden': 'true', hidden: true });
+    const log = footerButton([Fam.icon('pass'), logCount], 'Approvals', 'chat02-btn--log');
+    log.hidden = true;
+    log.setAttribute('aria-haspopup', 'dialog');
     const modeBtn = h('button', { class: 'chat02-modebtn', type: 'button', aria: { haspopup: 'dialog' } });
     const stop = footerButton(h('span', { class: 'chat02-stopglyph', 'aria-hidden': 'true' }), 'Stop this turn', 'chat02-btn--stop');
     stop.hidden = true;
     const queueBtn = footerButton(Fam.icon('clockface'), 'Queue message', 'chat02-btn--queue');
     queueBtn.hidden = true;
     const send = footerButton(Fam.icon('send'), 'Send', 'chat02-btn--send');
-    const footer = h('div', { class: 'chat02-footer' }, plus, slash, ring, agents, digest, model, more, h('span', { class: 'chat02-spacer' }), clock, modeBtn, stop, queueBtn, send);
+    const footer = h('div', { class: 'chat02-footer' }, plus, slash, ring, agents, digest, model, more, h('span', { class: 'chat02-spacer' }), log, clock, modeBtn, stop, queueBtn, send);
     const box = h('div', { class: 'chat02-box' }, context, shellBar, field, hint, shellNote, footer);
     const readOnlyAction = h('button', { class: 'chat02-readonly__action', type: 'button', hidden: true });
     const readOnly = h('div', { class: 'chat02-readonly', tabindex: '-1', hidden: true }, Fam.icon('eye', { size: 16 }), h('span', { class: 'chat02-readonly__text' }), readOnlyAction);
     const root = h('div', { class: 'chat02', dataset: { mode: 'normal' } }, box, readOnly);
     (opts.queueHost || root).prepend(queueList);
-    return { root, queueList, context, field, hint, shellNote, shellChip, shellOn, shellBar, footer, plus, slash, ring, ringGlyph, ringPercent, agents, digest, model, more, clock, modeBtn, stop, queueBtn, send, box, readOnly, readOnlyAction };
+    return { root, queueList, context, field, hint, shellNote, shellChip, shellOn, shellBar, footer, plus, slash, ring, ringGlyph, ringPercent, agents, digest, model, more, log, logCount, clock, modeBtn, stop, queueBtn, send, box, readOnly, readOnlyAction };
   }
 
   function labelButton(btn, label) {
@@ -856,6 +930,7 @@
     const openModelSheet = () => openOverlayFrom('SC-23', view.model);
     const openAgentsSheet = () => openOverlayFrom('SC-85', view.agents);
     const openDigestSheet = () => openOverlayFrom('SC-102', view.digest);
+    const openApprovals = () => openOverlayFrom('SC-108', view.log);
     const openContextPopover = () => openOverlayFrom('SC-88', view.ring);
     const openCacheLifetime = () => openOverlayFrom('SC-105', view.clock);
 
@@ -903,7 +978,7 @@
     // -- footer chips: model and effort, agents, clock
     const sessionNow = () => sessionOf(sessionId) || {};
     const modelName = () => modelOf(sessionId);
-    const effortName = () => effortOf(sessionId);
+    const effortName = () => effortText(sessionId);
     const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
     function renderModel() {
@@ -951,6 +1026,17 @@
       layoutFooter();
     }
 
+    /** The Approvals button (sessions-13, SC-108): there while the popup holds something, with the count of what it has not shown yet. */
+    function renderLog() {
+      const info = Fam.lib.sessions.approvals.log(sessionId);
+      const name = 'Approvals' + (info.fresh ? ', ' + info.fresh + ' new' : '');
+      view.log.hidden = !info.note && !info.done.length;
+      view.logCount.hidden = !info.fresh;
+      view.logCount.textContent = info.fresh ? String(info.fresh) : '';
+      labelButton(view.log, name);
+      layoutFooter();
+    }
+
     /**
      * The prompt-cache clock ("4m", DEC-146, DEC-156): sessions-16 decides state and minutes from the transcript (full lifetime while a turn works,
      * then a countdown from the last real reply; hidden with nothing to show). Cooling is emphasised, cold shows a glyph and no number. Its width
@@ -989,7 +1075,7 @@
     // -- priority overflow. Values show whenever they fit (addendum T4, #59); when the footer is wider than its box the
     // DEGRADE_STEPS give way one by one until it fits, then each step is tried again in the same order and kept
     // if it still fits (so a wide model chip does not take the clock with it). At most 2 * DEGRADE_STEPS.length measures.
-    const movable = { clock: view.clock, model: view.model, ring: view.ring, digest: view.digest, slash: view.slash };
+    const movable = { clock: view.clock, model: view.model, ring: view.ring, digest: view.digest, slash: view.slash, log: view.log };
     const moved = new Set();
 
     const stepPresent = (step) => {
@@ -1051,6 +1137,7 @@
         ring: { label: Fam.lib.chat.context.describe(contextInfo()), icon: 'dashboard', onClick: openContextPopover },
         digest: { label: digestMenuLabel(), icon: 'checklist', onClick: openDigestSheet },
         slash: { label: 'Commands', icon: 'symbol-namespace', onClick: () => openPicker('/', null) },
+        log: { label: view.log.title, icon: 'pass', onClick: openApprovals },
       };
       Fam.ui.menu({ anchor: view.more, title: 'More', items: FOOTER_OVERFLOW_ORDER.filter((k) => moved.has(k)).map((k) => labels[k]) });
     }
@@ -1198,7 +1285,8 @@
         leaveShell();
       } else if (enterAction(event, enterSends(), hardwareKeyboard()) === 'send') {
         event.preventDefault();
-        submit();
+        // A held Enter sends once: the box may get the focus with the key already down (a card was just answered).
+        if (!event.repeat) submit();
       } else if (isCommandShortcut(event)) {
         event.preventDefault();
         openPicker('/', null);
@@ -1259,10 +1347,15 @@
       scope.listen(view.model, 'click', openModelSheet);
       scope.listen(view.agents, 'click', openAgentsSheet);
       scope.listen(view.digest, 'click', openDigestSheet);
+      scope.listen(view.log, 'click', openApprovals);
       scope.listen(view.more, 'click', openMoreMenu);
       scope.listen(view.ring, 'click', openContextPopover);
       scope.listen(view.clock, 'click', openCacheLifetime);
       recall.wire();
+      Fam.lib.sessions.approvals.paths(sessionId).forEach((path) => scope.subscribe(path, renderLog));
+      scope.on('chat:composer:focus', (request) => { if (request.sessionId === sessionId && !view.box.hidden && ctx.isVisible()) { focusQuietly(); request.taken = true; } });
+      scope.listen(field, 'pointerdown', wakeKeyboard);
+      scope.listen(field, 'blur', wakeKeyboard);
       scope.subscribe('context.' + sessionId, renderRing);
       scope.onDispose(Fam.layout.subscribe(() => { renderModeButton(); renderRing(); renderAgents(); renderDigest(); }));
       scope.subscribe(paths.draft, (value) => { if ((value || '') !== field.value) { recall.reset(); field.value = value || ''; state.lastValue = field.value; syncControls(); } });
@@ -1332,6 +1425,13 @@
       return true;
     }
 
+    /** Focus given by the app after a card was answered: on touch the on-screen keyboard stays closed until the person taps the box. */
+    function focusQuietly() {
+      if (!Fam.shell.keyboardActive()) field.inputMode = 'none';
+      field.focus({ preventScroll: true });
+    }
+    const wakeKeyboard = () => { field.inputMode = ''; };
+
     let readOnlyHandler = null;
 
     /** The read-only line (replaces the box): text, and an optional text action {label, onClick} such as "Continue here". */
@@ -1365,6 +1465,7 @@
     renderModel();
     renderAgents();
     renderDigest();
+    renderLog();
     renderModeButton();
     renderRing();
     renderContext();
@@ -1417,6 +1518,8 @@
     modeIcon,
     modelOf,
     effortOf,
+    effortText,
+    setEffort,
     modes: { list: availableModes, currentId: currentModeId, request: requestMode, apply: applyModeId, cycle: cycleMode },
     filesOf,
     setComposerMeta,
@@ -1431,7 +1534,7 @@
   const PICKER_ICON_SIZE = 16;
 
   /**
-   * spec: {label, placeholder, loadingText, emptyText, errorText, search(query) -> [{id, icon | fileName, title, subtitle?, tag?}]
+   * spec: {label, placeholder, loadingText, emptyText, errorText, search(query) -> [{id, icon | fileName (with folder: true for a folder), title, subtitle?, tag?}]
    *        best first, onPick(item)}.
    * Rows are one line (icon, title, muted subtitle, muted tag) and reuse the core picker styles; the list is the only scroller.
    * The filter field keeps focus; arrows move the active option (aria-activedescendant), Enter picks, Esc is the overlay's.
@@ -1467,7 +1570,7 @@
 
     function rowOf(item) {
       const li = h('li', { class: 'fam-menu__item chat02-picker__row', id: Fam.id('chat02-opt'), role: 'option', title: item.subtitle ? item.title + ' ' + item.subtitle : item.title, aria: { selected: 'false' } },
-        item.icon || !item.fileName ? Fam.icon(item.icon || 'file', { size: PICKER_ICON_SIZE }) : Fam.icons.file(item.fileName, { size: PICKER_ICON_SIZE }),
+        item.icon || !item.fileName ? Fam.icon(item.icon || 'file', { size: PICKER_ICON_SIZE }) : Fam.icons.file(item.fileName, { size: PICKER_ICON_SIZE, folder: Boolean(item.folder) }),
         h('span', { class: 'fam-menu__label' }, item.title),
         item.subtitle ? h('span', { class: 'fam-menu__hint' }, item.subtitle) : null,
         item.tag ? h('span', { class: 'fam-menu__value' }, item.tag) : null);

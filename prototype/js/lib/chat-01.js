@@ -1815,20 +1815,24 @@
 
   // The live line: three 4 px brand dots in turn (static under reduced motion), our own cat-themed verb, then muted
   // "\u00b7 18s \u00b7 thinking \u00b7 893 tokens". The verb is picked by a hash of `turnId` and rotates every 8 s.
-  // opts: {turnId, elapsedMs, phase, tokens, verb (fixed wording for a
+  // opts: {turnId, elapsedMs, phase, tokens, agents ("3 agents"), verb (fixed wording for a
   // special turn, e.g. "Compacting conversation"; replaces the cat verb)}. No rule joins it: the
   // timeline ends at the last block.
+  const FACT_DOT = '\u00b7 ';
+  const tokensPart = (tokens) => FACT_DOT + formatTokens(tokens);
+
   function workingLine(opts) {
     const o = opts || {};
     // Each fact starts with its own "\u00b7"; the flex gap supplies the single space around it.
-    const part = (cls, text) => h('span', { class: cls }, '\u00b7 ' + text);
+    const part = (cls, text) => h('span', { class: cls }, FACT_DOT + text);
     return h('div', { class: 'fam-tx-working' },
       h('span', { class: 'fam-tx-wdots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
       h('span', { class: 'fam-tx-wtext' },
         h('span', { class: 'fam-tx-wverb' }, o.verb ? str(o.verb).replace(/\u2026?$/, '\u2026') : workingVerb(o.turnId, o.elapsedMs)),
         typeof o.elapsedMs === 'number' ? part('fam-tx-wtime', formatDuration(o.elapsedMs)) : null,
         o.phase ? part('fam-tx-wphase', Fam.text.safe(str(o.phase))) : null,
-        typeof o.tokens === 'number' ? part('fam-tx-wtok', formatTokens(o.tokens)) : null));
+        typeof o.tokens === 'number' ? h('span', { class: 'fam-tx-wtok' }, tokensPart(o.tokens)) : null,
+        o.agents ? part('fam-tx-wagents', o.agents) : null));
   }
 
   // ----- T5: response actions ----------------------------------------------------------------------------------
@@ -2047,7 +2051,7 @@
 
   Object.assign(chat, {
     renderEntry: (entry, ctx) => buildEntry(entry, makeEnv(ctx)),
-    renderMarkdown, renderCode, tableView, renderDiff, storeExpandState, workingLine, workflowInfo,
+    renderMarkdown, renderCode, tableView, renderDiff, storeExpandState, workingLine, tokensPart, workflowInfo,
   });
 
   // ===== Transcript view =========================================================================================
