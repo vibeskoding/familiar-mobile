@@ -116,6 +116,10 @@ The accepted prototype is the UX source of truth (DEC-100). Its measured values 
 (TE-166), so Android and a later iOS app read the same numbers; `ui-system` binds them to Compose. Screens never hold a
 literal size, colour or duration (TE-05 lint). This table is the one the TE-166 value test compares against.
 
+**Two densities since 2026-12-25 (DEC-240..DEC-249, TE-240):** the bar, row, control, icon and type values below are the **Compact** set.
+The app opens in **Normal**; both sets, the ratio between them and the values that never change are in `docs/design/ui-standard.md`
+§2 and §3. The chrome budget is 60 and 108 (48 + 60) in Normal, with a 40 status line.
+
 | Token group | Values (dp unless stated) | Source |
 |---|---|---|
 | Shape | radius 8 on boxes (cards, composer, popovers, chips, buttons, bubbles); switch thumb 6; list rows and start-edge accent bars square; `50%` only for dots and avatars ≤ 8 | DEC-93; `prototype/CONTRACT.md:274` |
