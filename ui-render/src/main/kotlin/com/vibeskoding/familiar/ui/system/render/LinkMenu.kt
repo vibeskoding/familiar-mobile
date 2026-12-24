@@ -57,8 +57,9 @@ internal fun RichLine.links(): List<LineLink> = spans.mapNotNull { span ->
 }.sortedBy { it.start }
 
 /**
- * A long press or a right click on one of [links] calls [onMenu] with it, and Shift+F10 or the menu key with the first; Ctrl+C copies it
- * (US-199.4). A screen reader gets an action for each. [layout] is what the text was last laid out as.
+ * A long press or a right click on one of [links] calls [onMenu] with it, and Shift+F10 or the menu key with the
+ * first; Ctrl+C copies it (US-199.4). A screen reader gets an action for each. [layout] is what the text was last laid
+ * out as.
  */
 @Composable
 internal fun Modifier.linkMenu(
@@ -152,11 +153,7 @@ internal val LinkCopy.main: String
     }
 
 /** What the menu of a link can do; [onShowInFolder] is `null` for what is no file on the computer. */
-internal class LinkChoices(
-    val onOpen: (() -> Unit)?,
-    val onShowInFolder: (() -> Unit)?,
-    val onCopy: (String) -> Unit,
-)
+internal class LinkChoices(val onOpen: (() -> Unit)?, val onShowInFolder: (() -> Unit)?, val onCopy: (String) -> Unit)
 
 /** The menu of one link: its title names the real target. Copying opens and checks nothing. */
 @Composable
@@ -179,7 +176,8 @@ internal fun LinkMenu(link: LineLink, project: String?, choices: LinkChoices, on
         }
         ActionRow(RowTexts(stringResource(main)), { choose { choices.onCopy(copied.main) } })
         (copied as? LinkCopy.File)?.relative?.let { relative ->
-            ActionRow(RowTexts(stringResource(R.string.render_copy_relative_path)), { choose { choices.onCopy(relative) } })
+            val copyRelative = { choose { choices.onCopy(relative) } }
+            ActionRow(RowTexts(stringResource(R.string.render_copy_relative_path)), copyRelative)
         }
     }
 }

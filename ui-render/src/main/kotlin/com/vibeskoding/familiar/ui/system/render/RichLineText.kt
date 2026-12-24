@@ -74,14 +74,19 @@ internal fun RichLineText(
         style = style,
         onTextLayout = { layout = it },
     )
-    asked?.let { link -> LinkMenu(link, project, choicesOf(link, paths, { open(it) }, copy), { asked = null }) }
+    asked?.let { link -> LinkMenu(link, project, choicesOf(link, paths, open, copy)) { asked = null } }
 }
 
 /** A path the computer does not have, or was not asked about yet, is words like the others: no menu (US-199.1). */
 private fun LineLink.isOffered(paths: PathLinks?): Boolean = opens || paths == null || path in paths.found
 
 /** A file that is there opens from the computer; a link to anything else is asked about by the caller. */
-private fun choicesOf(link: LineLink, paths: PathLinks?, onLink: (String) -> Unit, copy: (String) -> Unit): LinkChoices {
+private fun choicesOf(
+    link: LineLink,
+    paths: PathLinks?,
+    onLink: (String) -> Unit,
+    copy: (String) -> Unit,
+): LinkChoices {
     val file = paths?.takeIf { link.path != null && link.path in it.found }
     val open = when {
         file != null -> ({ file.onOpen(link.target) })
@@ -123,7 +128,8 @@ private fun List<Int>.countBelow(limit: Int): Int = binarySearch(limit).let { if
 
 /**
  * [line] in its styles. A tapped link calls [onLink] and a path or a link to a file that is on the computer opens it.
- * Without [paths] to ask, a tapped path calls [onPath]. A path is a child of the text like a link, so a long press on it
+ * Without [paths] to ask, a tapped path calls [onPath]. A path is a child of the text like a link, so a long press
+ * on it
  * starts no selection.
  */
 private fun annotated(

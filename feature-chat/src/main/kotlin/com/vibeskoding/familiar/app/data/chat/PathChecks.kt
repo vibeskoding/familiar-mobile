@@ -56,16 +56,14 @@ class PathChecks(
 
     /** Looks again, at the moment a person opens what was [written] (US-199.2). */
     suspend fun look(written: String): PathAnswer {
-        val path = linkedPath(written)?.let { pathOnComputer(it, project()) } ?: return PathAnswer.Gone
-        val remote = files() ?: return PathAnswer.Unreachable
-        return when (val outcome = remote.stat(path)) {
-            is Outcome.Success -> kindOf(outcome.value.kind)
-                ?.let { PathAnswer.There(path, it, lineNamed(written)) }
-                ?: PathAnswer.Gone
+        val path = linkedPath(written)?.let { pathOnComputer(it, project()) }
+        return if (path == null) PathAnswer.Gone else at(path, lineNamed(written))
+    }
 
-            is Outcome.Failure ->
-                if (outcome.error is FileError.Host) PathAnswer.Unreachable else PathAnswer.Gone
-        }
+    private suspend fun at(path: String, line: Int?): PathAnswer = when (val outcome = files()?.stat(path)) {
+        null -> PathAnswer.Unreachable
+        is Outcome.Success -> kindOf(outcome.value.kind)?.let { PathAnswer.There(path, it, line) } ?: PathAnswer.Gone
+        is Outcome.Failure -> if (outcome.error is FileError.Host) PathAnswer.Unreachable else PathAnswer.Gone
     }
 
     private suspend fun askAll() {
@@ -86,9 +84,7 @@ class PathChecks(
         val path = pathOnComputer(written, project()) ?: return null
         return when (val outcome = files()?.stat(path)) {
             is Outcome.Success -> kindOf(outcome.value.kind)
-
             is Outcome.Failure -> null.also { if (outcome.error is FileError.Host) asked.remove(written) }
-
             null -> null.also { asked.remove(written) }
         }
     }

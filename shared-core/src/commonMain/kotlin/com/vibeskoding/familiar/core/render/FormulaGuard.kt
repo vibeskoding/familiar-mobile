@@ -75,15 +75,32 @@ private fun String.formulaPlace(from: Int, end: Int, marks: String): Int? {
 /** The fence words whose lines a spreadsheet takes apart when they are pasted into it. */
 private val TABLE_LANGUAGES = setOf("csv", "tsv")
 
-internal fun isTableSource(language: String?): Boolean = language?.lowercase() in TABLE_LANGUAGES
+/** The name a fence starts with: in `csv,x` or `csv{.wide}` it is `csv`. */
+private val FENCE_WORD = Regex("""^[A-Za-z0-9_-]*+""")
+
+private val LINE_END = Regex("""\r\n|\r|\n""")
+
+/** The word of a fence that says [language], in small letters. */
+internal fun fenceWord(language: String?): String =
+    FENCE_WORD.find(language.orEmpty().trim())?.value.orEmpty().lowercase()
+
+internal fun isTableSource(language: String?): Boolean = fenceWord(language) in TABLE_LANGUAGES
+
+/** [text] with every field of every line made text; each line keeps its end, whichever of the three it is. */
+internal fun safeLines(text: String): String {
+    val safe = StringBuilder()
+    var from = 0
+    for (end in LINE_END.findAll(text)) {
+        safe.append(safeFields(text.substring(from, end.range.first), CELL_EDGES)).append(end.value)
+        from = end.range.last + 1
+    }
+    return safe.append(safeFields(text.substring(from), CELL_EDGES)).toString()
+}
 
 /**
  * The [text] of a block of code as it is copied. That of a CSV or TSV block has every field made text (US-230.3), line
  * by line and without reading it as a table, so an unclosed quote or any other fault changes nothing about it. Other
  * code stays as written. O(length).
  */
-public fun spreadsheetSafe(language: String?, text: String): String = if (isTableSource(language)) {
-    text.lineSequence().joinToString("\n") { safeFields(it, CELL_EDGES) }
-} else {
-    text
-}
+public fun spreadsheetSafe(language: String?, text: String): String =
+    if (isTableSource(language)) safeLines(text) else text

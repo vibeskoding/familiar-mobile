@@ -35,10 +35,9 @@ public fun lineNamed(written: String): Int? =
  * The file a Markdown link to [target] names, without its line; `null` for an address, an anchor and anything with a
  * scheme. Whether there is such a file only the computer can say. O(length).
  */
-public fun linkedPath(target: String): String? =
-    LINE_AT_END.replace(target, "").takeIf {
-        it.isNotEmpty() && !it.startsWith(ANCHOR_MARK) && SCHEME_MARK !in it && QUERY_MARK !in it
-    }
+public fun linkedPath(target: String): String? = LINE_AT_END.replace(target, "").takeIf {
+    it.isNotEmpty() && !it.startsWith(ANCHOR_MARK) && SCHEME_MARK !in it && QUERY_MARK !in it
+}
 
 /** What a path leads to on the computer. */
 public enum class PathKind { File, Folder }

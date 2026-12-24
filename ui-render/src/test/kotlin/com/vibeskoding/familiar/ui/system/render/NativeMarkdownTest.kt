@@ -12,10 +12,10 @@ import com.vibeskoding.familiar.core.render.htmlOf
 import com.vibeskoding.familiar.core.render.markdownCopy
 import com.vibeskoding.familiar.core.render.readableText
 import com.vibeskoding.familiar.core.render.spreadsheetSafe
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
 
 private const val DEEP = 1_000
 private const val MIB = 1024 * 1024
@@ -41,8 +41,8 @@ class NativeMarkdownTest {
         assertEquals(MarkdownBlock.Quote(listOf(MarkdownBlock.Paragraph(RichLine("q")))), blocks[2])
         assertEquals(2, assertIs<MarkdownBlock.Items>(blocks[3]).items.size)
         assertEquals(MarkdownBlock.Rule, blocks[4])
-        assertEquals(MarkdownBlock.Code("kotlin", "val a\n"), blocks[5])
-        assertEquals(MarkdownBlock.Code(null, "old"), blocks[6])
+        val code = blocks.filterIsInstance<MarkdownBlock.Code>().map { it.language to it.text }
+        assertEquals(listOf("kotlin" to "val a\n", null to "old"), code)
         assertEquals(emptyList(), parse(""))
     }
 
@@ -211,4 +211,3 @@ class NativeMarkdownTest {
         }
     }
 }
-

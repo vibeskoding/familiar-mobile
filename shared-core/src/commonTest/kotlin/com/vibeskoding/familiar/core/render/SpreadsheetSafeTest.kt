@@ -1,3 +1,5 @@
+@file:Suppress("StringShouldBeRawString") // reason: the line breaks are the data under test
+
 package com.vibeskoding.familiar.core.render
 
 import kotlin.test.Test

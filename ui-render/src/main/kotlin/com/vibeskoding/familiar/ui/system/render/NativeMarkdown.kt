@@ -66,7 +66,7 @@ private class BlockReader(private val source: String) {
     private fun blockOf(node: Node): MarkdownBlock? = when (node) {
         is Paragraph -> MarkdownBlock.Paragraph(richLine(node))
         is Heading -> MarkdownBlock.Heading(node.level, richLine(node))
-        is FencedCodeBlock -> MarkdownBlock.Code(languageOf(node.info), node.literal.removeSuffix("\n"))
+        is FencedCodeBlock -> fencedOf(node)
         is IndentedCodeBlock -> MarkdownBlock.Code(language = null, node.literal.removeSuffix("\n"))
         is HtmlBlock -> MarkdownBlock.Source(node.literal)
         is BlockQuote -> quoteOf(node)
@@ -83,16 +83,27 @@ private class BlockReader(private val source: String) {
      * mark is judged as written, so an escaped one stays text (US-204.2).
      */
     private fun quoteOf(quote: BlockQuote): MarkdownBlock {
-        val opening = quote.firstChild as? Paragraph
-        val alert = opening?.let { ALERT_MARKS[sourceOf(it).substringBefore('\n').trim().uppercase()] }
-        if (opening == null || alert == null) return MarkdownBlock.Quote(blocksIn(quote))
-        val line = childrenOf(opening).firstOrNull { it is SoftLineBreak || it is HardLineBreak }
-        if (line == null && opening.next == null) return MarkdownBlock.Quote(blocksIn(quote))
-        val marked = childrenOf(opening).takeWhile { it !== line }.toList() + listOfNotNull(line)
-        marked.forEach(Node::unlink)
-        if (opening.firstChild == null) opening.unlink()
+        val alert = (quote.firstChild as? Paragraph)?.let(::cutMark)
         return MarkdownBlock.Quote(blocksIn(quote), alert)
     }
+
+    /** Takes the mark out of [opening] and says which note it names; `null`, and nothing taken, without one. */
+    private fun cutMark(opening: Paragraph): AlertKind? {
+        val alert = ALERT_MARKS[sourceOf(opening).substringBefore('\n').trim().uppercase()]
+        val end = childrenOf(opening).firstOrNull { it is SoftLineBreak || it is HardLineBreak }
+        return alert?.takeIf { end != null || opening.next != null }?.also {
+            val mark = childrenOf(opening).takeWhile { node -> node !== end }.toList() + listOfNotNull(end)
+            mark.forEach(Node::unlink)
+            if (opening.firstChild == null) opening.unlink()
+        }
+    }
+
+    private fun fencedOf(fence: FencedCodeBlock) = MarkdownBlock.Code(
+        language = languageOf(fence.info),
+        text = fence.literal.removeSuffix("\n"),
+        source = sourceOf(fence),
+        sourceStart = fence.sourceSpans.firstOrNull()?.inputIndex ?: -1,
+    )
 
     private fun orderedItems(list: OrderedList): MarkdownBlock {
         val first = list.markerStartNumber ?: 1
@@ -134,7 +145,7 @@ internal fun childrenOf(node: Node): Sequence<Node> = generateSequence(node.firs
 
 private fun richLine(node: Node): RichLine = InlineReader().read(node).withPaths()
 
-private fun languageOf(info: String?): String? = info?.trim()?.substringBefore(' ')?.ifEmpty { null }
+private fun languageOf(info: String?): String? = info?.trim()?.takeWhile { !it.isWhitespace() }?.ifEmpty { null }
 
 private fun alignmentOf(alignment: TableCell.Alignment?): ColumnAlignment = when (alignment) {
     TableCell.Alignment.CENTER -> ColumnAlignment.Centre

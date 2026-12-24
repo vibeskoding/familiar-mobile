@@ -37,7 +37,9 @@ internal fun rememberPathLinks(
         PathChecks({ services.connections.link(session.computerId).getOrNull()?.files }, { project }, scope)
     }
     val name = remember(session) {
-        services.platform.computers.computers().map { all -> all.getOrNull()?.find { it.id == session.computerId }?.label }
+        services.platform.computers.computers().map { all ->
+            all.getOrNull()?.find { it.id == session.computerId }?.label
+        }
     }.collectAsStateWithLifecycle(null)
     val found by paths.found.collectAsStateWithLifecycle()
     val look: (String, (PathAnswer.There) -> Destination) -> Unit = remember(paths, navigator, context) {

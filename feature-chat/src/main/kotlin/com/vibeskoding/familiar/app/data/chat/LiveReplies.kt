@@ -14,10 +14,7 @@ import kotlinx.coroutines.flow.flowOf
  * the terminal is not asked for them at all.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal fun liveReplies(
-    settings: SettingsStore,
-    terminal: SessionTerminal,
-    session: SessionRef,
-): Flow<List<String>> = settings.observe(Settings.showLiveReply).flatMapLatest { isWanted ->
-    if (isWanted) terminal.liveReply(session) else flowOf(emptyList())
-}
+internal fun liveReplies(settings: SettingsStore, terminal: SessionTerminal, session: SessionRef): Flow<List<String>> =
+    settings.observe(Settings.showLiveReply).flatMapLatest { isWanted ->
+        if (isWanted) terminal.liveReply(session) else flowOf(emptyList())
+    }

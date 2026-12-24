@@ -15,11 +15,11 @@ import com.vibeskoding.familiar.core.transcript.ToolStep
 import com.vibeskoding.familiar.core.transcript.ToolTally
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.Test
 
 private val PATCH = listOf(DiffHunk(1, 1, listOf(" a", "-b", "+c", "+d")))
 

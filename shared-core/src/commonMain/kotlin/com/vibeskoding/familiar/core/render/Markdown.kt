@@ -43,8 +43,16 @@ public sealed interface MarkdownBlock {
 
     public data class Heading(val level: Int, val line: RichLine) : MarkdownBlock
 
-    /** Code exactly as written; [language] is the first word after the fence. */
-    public data class Code(val language: String?, val text: String) : MarkdownBlock
+    /**
+     * Code exactly as written; [language] is the first word after the fence. [source] is its Markdown with the fences,
+     * which begins at [sourceStart] of the parsed text; empty and negative when that is not known.
+     */
+    public data class Code(
+        val language: String?,
+        val text: String,
+        val source: String = "",
+        val sourceStart: Int = -1,
+    ) : MarkdownBlock
 
     /** The piece [text] of the code [whole], for a list that draws only what is on the screen ([codeParts]). */
     public data class CodePart(val whole: Code, val text: String, val isFirst: Boolean, val isLast: Boolean) :
