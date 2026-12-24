@@ -185,12 +185,6 @@ internal class MessageDrive(private val session: AttachedSession) {
         if (!isTaken && session.now(::promptScreenOf) != null) stop(TypeError.Uncertain)
     }
 
-    private suspend fun <T> orUncertain(act: suspend () -> T): T = try {
-        act()
-    } catch (refused: DriveStop) {
-        stop(TypeError.Uncertain, refused)
-    }
-
     /** Stops the running turn; [isBusy] is what the session list says, because a streaming reply hides the status. */
     suspend fun interrupt(isBusy: Boolean) {
         if (!session.prompt().isWorking && !isBusy) return
@@ -206,3 +200,10 @@ internal class MessageDrive(private val session: AttachedSession) {
 }
 
 private fun isEmptyBox(screen: TerminalScreen) = promptScreenOf(screen)?.draft?.isEmpty() == true
+
+/** Runs [act] after a key may have gone: whatever stops it then, nobody knows what arrived. */
+private suspend fun <T> orUncertain(act: suspend () -> T): T = try {
+    act()
+} catch (refused: DriveStop) {
+    stop(TypeError.Uncertain, refused)
+}
