@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.ui.chat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
@@ -33,48 +34,53 @@ import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 /** The headline gets this much more of the row than the name may take. */
 private const val HEADLINE_SHARE = 2f
 
-/** One line of the timeline: a dot, the name, what it did, how it ended, and a way to open it. */
+/** One line of the timeline that a tap on it opens and closes, with [content] before the mark that says so. */
 @Composable
-internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
-    val muted = FamiliarTheme.palette.surface.foregroundMuted
+internal fun TimelineRow(
+    key: String,
+    expansion: Expansion,
+    onToggle: (String) -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .openable(row.key, row.expansion, onToggle)
+            .openable(key, expansion, onToggle)
             .heightIn(ControlTokens.hitTouch.toComposeDp()),
         horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        content()
+        ExpansionMark(expansion)
+    }
+}
+
+/** One line of the timeline: a dot, the name, what it did, how it ended, and a way to open it. */
+@Composable
+internal fun StepView(row: ChatRow.Step, onToggle: (String) -> Unit) {
+    val muted = FamiliarTheme.palette.surface.foregroundMuted
+    TimelineRow(row.key, row.expansion, onToggle) {
         StatusMark(StatusShape.Disc, dotColour(row.outcome))
         // The computer chooses the name: a long one must not push what the tool did off the row.
         val name = row.name.ifEmpty { kindName(row.kind) }
         FamiliarText(name, Modifier.weight(1f, fill = false), TextRole.Meta, muted, maxLines = 1)
         FamiliarText(row.headline, Modifier.weight(HEADLINE_SHARE), TextRole.Code, maxLines = 1)
         row.outcome?.let { FamiliarText(outcomeName(it), role = TextRole.Meta, colour = muted, maxLines = 1) }
-        ExpansionMark(row.expansion)
     }
 }
 
 /** Says that a rewind took messages out of the conversation, and opens them. */
 @Composable
 internal fun RewoundView(row: ChatRow.Rewound, onToggle: (String) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .openable(row.key, row.expansion, onToggle)
-            .heightIn(ControlTokens.hitTouch.toComposeDp()),
-        horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    TimelineRow(row.key, row.expansion, onToggle) {
         StatusMark(StatusShape.Disc, FamiliarTheme.palette.state.rewound)
         val text = pluralStringResource(R.plurals.chat_rewound, row.messages, row.messages)
         FamiliarText(text, Modifier.weight(1f), TextRole.Meta, FamiliarTheme.palette.surface.foregroundMuted)
-        ExpansionMark(row.expansion)
     }
 }
 
 @Composable
-internal fun ExpansionMark(expansion: Expansion) {
+private fun ExpansionMark(expansion: Expansion) {
     val muted = FamiliarTheme.palette.surface.foregroundMuted
     when (expansion) {
         Expansion.Nothing -> Unit
@@ -84,7 +90,7 @@ internal fun ExpansionMark(expansion: Expansion) {
 }
 
 @Composable
-internal fun Modifier.openable(key: String, expansion: Expansion, onToggle: (String) -> Unit): Modifier {
+private fun Modifier.openable(key: String, expansion: Expansion, onToggle: (String) -> Unit): Modifier {
     val (action, state) = when (expansion) {
         Expansion.Nothing -> return this
         Expansion.Closed -> R.string.chat_open_step to R.string.chat_closed

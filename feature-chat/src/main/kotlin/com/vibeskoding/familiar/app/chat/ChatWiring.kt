@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibeskoding.familiar.adapter.cli.CliConversationReader
@@ -71,8 +72,10 @@ class ChatWiring(
         val state by holder.state.collectAsStateWithLifecycle()
         val entry by remember(session) { services.sessions.session(session) }.collectAsStateWithLifecycle(null)
         val context = LocalContext.current
-        val actions = remember(holder, navigator, context) {
-            ChatActions(navigator::back, holder::retry, holder::loadOlder, holder::toggle, WebPages(context)::open)
+        val noBrowser = stringResource(R.string.chat_link_no_browser)
+        val actions = remember(holder, navigator, context, noBrowser) {
+            val pages = WebPages(context, noBrowser)
+            ChatActions(navigator::back, holder::retry, holder::loadOlder, holder::toggle, pages::open)
         }
         val parts = remember(session, navigator) {
             ChatParts(

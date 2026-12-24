@@ -5,10 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.core.net.toUri
-import com.vibeskoding.familiar.app.chat.R
 
-/** Opens web pages in the browser of the phone (adapter). */
-internal class WebPages(private val context: Context) {
+/** Opens web pages in the browser of the phone (adapter). [noBrowser] is what to say when there is none. */
+internal class WebPages(private val context: Context, private val noBrowser: String) {
     /** Opens [address], or says that no app can. */
     fun open(address: String) {
         val intent = Intent(Intent.ACTION_VIEW, address.toUri())
@@ -17,7 +16,7 @@ internal class WebPages(private val context: Context) {
         try {
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, R.string.chat_link_no_browser, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, noBrowser, Toast.LENGTH_LONG).show()
         }
     }
 }
