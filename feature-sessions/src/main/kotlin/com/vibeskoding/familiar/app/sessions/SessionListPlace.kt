@@ -25,6 +25,7 @@ import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
 import com.vibeskoding.familiar.app.ui.projects.nameOf
 import com.vibeskoding.familiar.app.ui.sessions.CopiedText
 import com.vibeskoding.familiar.app.ui.sessions.DeleteDialog
+import com.vibeskoding.familiar.app.ui.sessions.OutputSheet
 import com.vibeskoding.familiar.app.ui.sessions.ProjectScreen
 import com.vibeskoding.familiar.app.ui.sessions.ProjectTool
 import com.vibeskoding.familiar.app.ui.sessions.RemovalBar
@@ -62,6 +63,7 @@ internal fun SessionListPlace(
     OnShortcut(AppShortcut.NewSession, action = actions.onNewSession)
     TellNews(parts.organiser, navigator)
     TrashOverlays(parts.organiser, ui.controls.computers)
+    OutputOverlay(parts.organiser, actions)
     val session = moving
     if (session == null) {
         Column(modifier) {
@@ -110,6 +112,7 @@ private fun actionsOf(parts: SessionsParts, navigator: Navigator, onMove: (Sessi
         )
     },
     onProject = { navigator.open(Destination.Project(it.computerId, it.folder)) },
+    onTerminal = { navigator.open(Destination.Terminal(it)) },
     onNewSessionIn = {
         parts.organiser.handle(ListEvent.ChooseProject(it))
         navigator.open(Destination.NewSession)
@@ -124,6 +127,12 @@ private fun TrashOverlays(organiser: SessionOrganiser, computers: Map<Long, Stri
     val page by organiser.trashPage.collectAsStateWithLifecycle()
     page?.let { TrashSheet(it, computers, organiser::handle) }
     question?.let { DeleteDialog(it, organiser::handle) }
+}
+
+@Composable
+private fun OutputOverlay(organiser: SessionOrganiser, actions: SessionListActions) {
+    val page by organiser.outputPage.collectAsStateWithLifecycle()
+    page?.let { OutputSheet(it, actions) }
 }
 
 /** Says what came of what the person asked for. A session that asks something opens as a chat, never as a terminal. */

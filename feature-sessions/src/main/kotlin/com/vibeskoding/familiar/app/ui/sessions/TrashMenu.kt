@@ -38,3 +38,17 @@ internal fun deleteAllEntry(cards: List<OverviewCard>, context: RowContext, acti
         weight = EntryWeight.Danger,
     )
 }
+
+/** Only a background session that runs has output to show (US-097.3). */
+@Composable
+internal fun outputEntry(card: OverviewCard, context: RowContext, targets: MenuTargets): MenuEntry? {
+    val entry = card.entry
+    if (!isStoppable(entry.row)) return null
+    val isReachable = entry.ref.computerId !in context.offline
+    return MenuEntry(
+        action = UiAction.RecentOutput,
+        label = stringResource(R.string.sessions_output_menu),
+        onClick = { targets.actions.onEvent(ListEvent.ShowOutput(entry)) },
+        enabled = isReachable,
+    )
+}

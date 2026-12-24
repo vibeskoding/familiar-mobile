@@ -284,4 +284,11 @@
     <string name="sessions_trash_restore_title">Restore “%1$s”?</string>
     <string name="sessions_trash_restore_body">These move back:</string>
     <string name="sessions_trash_restore">Restore</string>
+
+    <string name="sessions_output_menu">Show recent output</string>
+    <string name="sessions_output_title">Recent output · %1$s</string>
+    <string name="sessions_output_reading">Reading the output…</string>
+    <string name="sessions_output_empty">No output yet</string>
+    <string name="sessions_output_copy">Copy</string>
+    <string name="sessions_output_terminal">Open in Terminal</string>
 </resources>

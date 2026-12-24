@@ -32,6 +32,13 @@ sealed interface ListEvent {
 
     data class Restore(val computerId: Long, val entry: TrashEntry) : OnTrash
 
+    /** Looking at what a background session printed last (US-097.3). */
+    sealed interface OnOutput : ListEvent
+
+    data class ShowOutput(val session: SessionEntry) : OnOutput
+
+    data object CloseOutput : OnOutput
+
     data class Show(val view: ListView) : OnPhone
 
     /** Finds [query] in the names; null closes the search. */

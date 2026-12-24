@@ -264,4 +264,11 @@
     <string name="sessions_trash_restore_title">Pulihkan “%1$s”?</string>
     <string name="sessions_trash_restore_body">Ini dikembalikan:</string>
     <string name="sessions_trash_restore">Pulihkan</string>
+
+    <string name="sessions_output_menu">Lihat output terbaru</string>
+    <string name="sessions_output_title">Output terbaru · %1$s</string>
+    <string name="sessions_output_reading">Membaca output…</string>
+    <string name="sessions_output_empty">Belum ada output</string>
+    <string name="sessions_output_copy">Salin</string>
+    <string name="sessions_output_terminal">Buka di Terminal</string>
 </resources>

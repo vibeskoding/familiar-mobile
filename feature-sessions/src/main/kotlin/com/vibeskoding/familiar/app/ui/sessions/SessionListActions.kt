@@ -25,6 +25,8 @@ data class SessionListActions(
     val onNewSessionIn: (ProjectRef) -> Unit = {},
     /** Opens a tool for the folder that a session runs in. */
     val onTool: (ProjectTool, SessionRef) -> Unit = { _, _ -> },
+    /** Opens the terminal of a session, which the person asked for. */
+    val onTerminal: (SessionRef) -> Unit = {},
 )
 
 /** What a project page opens for its folder. */

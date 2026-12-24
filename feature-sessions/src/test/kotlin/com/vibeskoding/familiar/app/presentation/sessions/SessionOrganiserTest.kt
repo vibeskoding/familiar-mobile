@@ -61,6 +61,7 @@ class SessionOrganiserTest {
 
         override suspend fun restore(computerId: Long, entry: TrashEntry) = error("not asked")
     }
+    private val ports = ComputerPorts(control, noTrash) { error("not asked") }
     private val news = mutableListOf<ListNews>()
 
     private fun entry(id: String) =
@@ -68,7 +69,7 @@ class SessionOrganiserTest {
 
     private fun TestScope.told(vararg events: ListEvent): List<ListNews> {
         val memories = OrganiserMemories(memory, GroupMemory(memory, phone, clock), projects, background)
-        val organiser = SessionOrganiser(choices, memories, control, noTrash, clock, backgroundScope)
+        val organiser = SessionOrganiser(choices, memories, ports, clock, backgroundScope)
         backgroundScope.launch { organiser.news.collect { news += it } }
         events.forEach { organiser.handle(it) }
         runCurrent()

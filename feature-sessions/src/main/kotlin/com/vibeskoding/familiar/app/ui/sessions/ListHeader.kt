@@ -153,7 +153,7 @@ private fun viewMenu(ui: SessionListUi, actions: SessionListActions, onDialog: (
             onClick = { onDialog(ListDialog.Groups) },
         ),
         MenuEntry(
-            action = UiAction.Unarchive,
+            action = UiAction.Restore,
             label = stringResource(R.string.sessions_trash_menu),
             onClick = { actions.onEvent(openTrash) },
         ),

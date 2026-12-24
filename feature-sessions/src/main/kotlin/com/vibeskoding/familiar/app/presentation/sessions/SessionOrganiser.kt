@@ -9,6 +9,7 @@ import com.vibeskoding.familiar.host.session.BackgroundChoice
 import com.vibeskoding.familiar.host.session.ChangeError
 import com.vibeskoding.familiar.host.session.GroupMemory
 import com.vibeskoding.familiar.host.session.PendingRemoval
+import com.vibeskoding.familiar.host.session.RecentOutput
 import com.vibeskoding.familiar.host.session.SessionChange
 import com.vibeskoding.familiar.host.session.SessionControl
 import com.vibeskoding.familiar.host.session.SessionMemory
@@ -38,6 +39,9 @@ class OrganiserMemories(
     val background: BackgroundChoice,
 )
 
+/** The ways to the computers that the list uses. */
+class ComputerPorts(val control: SessionControl, val trash: TrashControl, val output: RecentOutput)
+
 /**
  * Does what the person asks for on the list. The work belongs to [scope] and not to the screen; [news] waits until a
  * screen reads it, and each is read once.
@@ -45,11 +49,11 @@ class OrganiserMemories(
 class SessionOrganiser(
     private val filter: ListChoices,
     private val memories: OrganiserMemories,
-    private val control: SessionControl,
-    trash: TrashControl,
+    computers: ComputerPorts,
     clock: WallClock,
     private val scope: CoroutineScope,
 ) {
+    private val control = computers.control
     private val told = Channel<ListNews>(Channel.UNLIMITED)
     private val removals = SessionRemovals(control, clock, scope) { ended ->
         told.send(
@@ -60,7 +64,11 @@ class SessionOrganiser(
         )
     }
 
-    private val trashing = SessionTrashing(TrashPorts(trash, control, told::send), scope)
+    private val trashing = SessionTrashing(TrashPorts(computers.trash, control, told::send), scope)
+    private val outputs = OutputPages(computers.output, scope)
+
+    /** The recent output of a session, while the person looks at it. */
+    val outputPage: StateFlow<OutputPage?> get() = outputs.page
 
     /** The question before a delete, while one is asked. */
     val question: StateFlow<DeleteQuestion?> get() = trashing.question
@@ -83,6 +91,8 @@ class SessionOrganiser(
             is ListEvent.OnPhone -> scope.launch { keep(event) }
             is ListEvent.OnComputer -> scope.launch { change(event) }
             is ListEvent.OnTrash -> handleTrash(event)
+            is ListEvent.ShowOutput -> outputs.open(event.session)
+            ListEvent.CloseOutput -> outputs.close()
         }
     }
 

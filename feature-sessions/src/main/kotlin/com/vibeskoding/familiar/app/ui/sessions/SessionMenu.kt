@@ -142,7 +142,8 @@ private fun copyEntries(card: OverviewCard, actions: SessionListActions): List<M
 /** Only for a session whose process Familiar may end: one that runs in the background. */
 @Composable
 private fun endEntries(card: OverviewCard, context: RowContext, targets: MenuTargets): List<MenuEntry> =
-    processEntries(card, context, targets) + listOfNotNull(deleteEntry(card, context, targets))
+    listOfNotNull(outputEntry(card, context, targets)) + processEntries(card, context, targets) +
+        listOfNotNull(deleteEntry(card, context, targets))
 
 @Composable
 private fun processEntries(card: OverviewCard, context: RowContext, targets: MenuTargets): List<MenuEntry> {
