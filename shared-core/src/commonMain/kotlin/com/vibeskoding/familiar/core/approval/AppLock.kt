@@ -3,12 +3,17 @@ package com.vibeskoding.familiar.core.approval
 import com.vibeskoding.familiar.core.fsm.FsmState
 import com.vibeskoding.familiar.core.fsm.Transition
 
-/** Whether the app shows its content (US-071). A new process always starts [Locked]. */
+/**
+ * Whether the app shows its content (US-071). [hiddenAtMillis] is when the app went to the background, or null while it
+ * is on the screen; both states keep it, because the person can be confirmed while the app is hidden, for example by
+ * the system's own screen-lock page. A new process always starts [Locked].
+ */
 public sealed interface LockState : FsmState {
-    public data object Locked : LockState
+    public val hiddenAtMillis: Long?
 
-    /** Open. [hiddenAtMillis] is when the app went to the background, or null while it is on the screen. */
-    public data class Open(val hiddenAtMillis: Long?) : LockState
+    public data class Locked(override val hiddenAtMillis: Long? = null) : LockState
+
+    public data class Open(override val hiddenAtMillis: Long? = null) : LockState
 }
 
 /** What happens to the lock. Times come from a clock that also runs while the phone sleeps and cannot be set. */
@@ -24,27 +29,30 @@ public sealed interface LockEvent {
 /** How long the app stays open in the background (DEC-24): five minutes. An answer to a card never uses it. */
 public const val LOCK_GRACE_MILLIS: Long = 5L * 60L * 1_000L
 
-/** The rules of the app lock. O(1). */
+/**
+ * The rules of the app lock. A confirmation opens the lock but never forgets that the app is hidden, so the time in the
+ * background always counts when it is shown again. O(1).
+ */
 public val LockTransition: Transition<LockState, LockEvent> = Transition { state, event ->
     when (event) {
-        LockEvent.Confirmed -> LockState.Open(hiddenAtMillis = null)
+        LockEvent.Confirmed -> LockState.Open(state.hiddenAtMillis)
 
-        is LockEvent.Hidden -> when (state) {
-            LockState.Locked -> state
-            is LockState.Open -> LockState.Open(state.hiddenAtMillis ?: event.atMillis)
+        is LockEvent.Hidden -> {
+            val since = state.hiddenAtMillis ?: event.atMillis
+            when (state) {
+                is LockState.Locked -> LockState.Locked(since)
+                is LockState.Open -> LockState.Open(since)
+            }
         }
 
-        is LockEvent.Shown -> when (state) {
-            LockState.Locked -> state
-            is LockState.Open -> shownAgain(state.hiddenAtMillis, event.atMillis)
+        is LockEvent.Shown -> if (state is LockState.Open && isWithinGrace(state.hiddenAtMillis, event.atMillis)) {
+            LockState.Open()
+        } else {
+            LockState.Locked()
         }
     }
 }
 
 /** A clock that went back proves nothing about the time that passed, so it locks. */
-private fun shownAgain(hiddenAtMillis: Long?, atMillis: Long): LockState =
-    if (hiddenAtMillis == null || atMillis - hiddenAtMillis in 0..LOCK_GRACE_MILLIS) {
-        LockState.Open(hiddenAtMillis = null)
-    } else {
-        LockState.Locked
-    }
+private fun isWithinGrace(hiddenAtMillis: Long?, atMillis: Long): Boolean =
+    hiddenAtMillis == null || atMillis - hiddenAtMillis in 0..LOCK_GRACE_MILLIS
