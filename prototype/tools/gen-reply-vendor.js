@@ -27,6 +27,7 @@ const MODULES = [
   RENDERERS + 'data/parse.js',
   RENDERERS + 'ansi/sgr.js',
   RENDERERS + 'images/svg.js',
+  'src/webview/table-columns.js',
 ];
 // Bare package names the modules require, and the file of the package that answers each.
 const PACKAGES = { 'roughjs/bundled/rough.cjs.js': ['rough', 'bundled/rough.cjs.js'], 'perfect-freehand': ['freehand', 'dist/cjs/index.js'] };
@@ -41,6 +42,7 @@ const EXPORTS = {
   delimited: RENDERERS + 'data/parse.js',
   sgr: RENDERERS + 'ansi/sgr.js',
   svgImage: RENDERERS + 'images/svg.js',
+  tableColumns: 'src/webview/table-columns.js',
 };
 
 function arg(name) {
