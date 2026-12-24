@@ -46,6 +46,18 @@ internal class FakeHost private constructor(private val name: String) : AutoClos
         sh("echo answer > ~/.fake-claude/scenario")
     }
 
+    /** Lets every later turn first ask [question], with [options] to choose from. */
+    fun asks(question: String, options: List<String>) {
+        val labels = options.joinToString(",") { """{"label":"$it","description":""}""" }
+        val scenario = """{"schema":1,"name":"asks","description":"","permissionMode":"default","steps":[""" +
+            """{"op":"ask","questions":[{"question":"$question","options":[$labels]}]},{"op":"say","text":"Going on"}]}"""
+        docker("exec", "--interactive", name, "sh", "-c", "cat > $STUB/scenarios/asks.json", input = scenario)
+        sh("echo asks > ~/.fake-claude/scenario")
+    }
+
+    /** What the terminals of the sessions received, one JSON object for each event. */
+    fun terminalEvents(): List<String> = sh("cat ~/.fake-claude/tui-events.jsonl 2>/dev/null || true").trim().lines()
+
     override fun close() {
         docker("rm", "--force", "--volumes", name)
     }
