@@ -10,4 +10,10 @@ public interface AdapterCopy {
 
     /** The command the agent installs on the computer, as the user types it. */
     public val commandName: String
+
+    /** The name of the agent's command line in the features of a problem report. */
+    public val agentName: String
+
+    /** Settings files of the agent, below a home folder, that everybody has: their paths may stay in a report. */
+    public val publicFiles: List<String>
 }
