@@ -1,6 +1,6 @@
 # 06 Spikes and RAID log: Familiar for Mobile
 
-Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: SPK-48..SPK-59, RK-30..RK-37, IS-04..IS-09 (IS-07 and IS-08 closed), DEC-138..DEC-193; round 8: real-CLI spike results, DEC-120..DEC-137). Status: plan, phase 2. Epics: `04-epics.md`. Decisions: `07-decisions.md`.
+Owner: `plan-tl` (tech lead). Revision: 2026-12-22, round 9 (owner feedback batch and parity with Familiar for Visual Studio Code 2.0: SPK-48..SPK-59, RK-30..RK-37, IS-04..IS-09 (IS-07 and IS-08 closed), DEC-138..DEC-197; round 8: real-CLI spike results, DEC-120..DEC-137). Status: plan, phase 2. Epics: `04-epics.md`. Decisions: `07-decisions.md`.
 
 ## 1. Spikes
 

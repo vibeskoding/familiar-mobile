@@ -54,6 +54,7 @@ internal class SessionsFeature(parts: () -> SessionsParts) : Feature {
         },
         onRefresh = parts.onRefresh,
         onComputers = { navigator.open(Destination.Computers) },
+        onAddComputer = { navigator.open(Destination.AddComputer) },
         onComputer = { navigator.open(Destination.ComputerDetails(it)) },
         onSettings = { navigator.open(Destination.Settings) },
     )

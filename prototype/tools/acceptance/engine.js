@@ -42,6 +42,7 @@ const HUMAN = {
   focus: (a) => 'Expect keyboard focus on ' + q(a),
   assert: (a) => 'Assert: ' + a,
   do: (a) => 'Do: ' + a,
+  input: (a) => 'With the real mouse, touch or keyboard, at real speed: ' + a,
   newuser: () => 'Panel > Start as new user',
   scrollto: (a) => 'Scroll the transcript or list until visible: ' + q(a),
   drag: (a, b) => 'Drag ' + q(a) + ' onto ' + q(b),

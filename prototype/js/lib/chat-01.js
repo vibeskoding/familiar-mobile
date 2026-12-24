@@ -827,20 +827,40 @@
   };
   const summaryKind = (entry) => (entry.type === 'subagent' ? 'Agent' : (SUMMARY_KINDS[kindOf(entry)] ? kindOf(entry) : 'Other'));
 
+  // A call the person refused, or whose decision the phone does not know (`outcome` 'denied' | 'unknown', set by chat-03), is never told as done.
+  const ASKED_VERB = { Read: 'read', Edit: 'edit', Write: 'create', Bash: 'run', Grep: 'search', Web: 'fetch', Agent: 'run', Other: 'use' };
+  const ANSWER_PHRASE = {
+    AskUserQuestion: { denied: 'skipped', unknown: 'asked', one: 'a question', many: 'questions' },
+    ExitPlanMode: { denied: 'sent back', unknown: 'proposed', one: 'a plan', many: 'plans' },
+  };
+  const DENIED_OBJECT = { Grep: { one: 'a search', many: 'searches' } };
+
+  /** The words of a call in a group header: {verb, one, many}. */
+  function phraseOf(entry) {
+    const kind = summaryKind(entry);
+    const done = SUMMARY_KINDS[kind];
+    if (!entry.outcome) return done;
+    const answer = ANSWER_PHRASE[entry.tool];
+    if (answer) return Object.assign({}, answer, { verb: answer[entry.outcome] });
+    if (entry.outcome === 'denied') return Object.assign({}, done, DENIED_OBJECT[kind], { verb: 'denied' });
+    return Object.assign({}, done, { verb: 'asked to ' + ASKED_VERB[kind] });
+  }
+
   // Pure: past-tense summary "Read a file, ran 9 commands, used a tool" (our own words, in order of first use).
   function groupSummary(entries) {
     const counts = new Map();
-    entries.forEach((e) => { const k = summaryKind(e); counts.set(k, (counts.get(k) || 0) + 1); });
-    const text = Array.from(counts, ([k, n]) => {
-      const p = SUMMARY_KINDS[k];
-      return p.verb + ' ' + (n === 1 ? p.one : n + ' ' + p.many);
-    }).join(', ');
+    entries.forEach((e) => {
+      const phrase = phraseOf(e);
+      const key = phrase.verb + ' ' + phrase.many;
+      counts.set(key, { phrase, n: (counts.get(key) || { n: 0 }).n + 1 });
+    });
+    const text = Array.from(counts.values(), ({ phrase, n }) => phrase.verb + ' ' + (n === 1 ? phrase.one : n + ' ' + phrase.many)).join(', ');
     return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
-  // Pure: total lines added and removed by the Edit and Write calls of a group.
+  // Pure: total lines added and removed by the Edit and Write calls of a group that ran.
   function groupStat(entries) {
-    return entries.filter((e) => e.type === 'tool' && (kindOf(e) === 'Edit' || kindOf(e) === 'Write'))
+    return entries.filter((e) => e.type === 'tool' && !e.outcome && (kindOf(e) === 'Edit' || kindOf(e) === 'Write'))
       .reduce((sum, e) => { const c = editCounts(e); return { added: sum.added + c.added, removed: sum.removed + c.removed }; }, { added: 0, removed: 0 });
   }
 
@@ -973,8 +993,9 @@
   }
 
   // Pure: the muted right side of a call row: elapsed time while it runs, +/- counts for edits, the output size
-  // ("2 lines"), else the duration. '' when nothing is known.
+  // ("2 lines"), else the duration. '' when nothing is known. A refused or undecided call says so (`note`).
   function resultText(entry) {
+    if (entry.note) return entry.note;
     if (isRunning(entry)) { const d = durationOf(entry); return d === null ? '' : formatDuration(d); }
     const kind = kindOf(entry);
     if (kind === 'Edit' || kind === 'Write') { const p = toolParts(entry); if (p.detail) return p.detail; }
@@ -1007,7 +1028,7 @@
       case 'thinking': return 'Thinking';
       case 'tool': {
         const p = toolParts(entry);
-        const status = STATUS_WORD[entry.status];
+        const status = entry.note ? entry.note.toLowerCase() : STATUS_WORD[entry.status];
         return [p.verb, p.target + p.detail].join(' ').trim() + (status ? ' \u00b7 ' + status : '');
       }
       case 'diff': return 'Diff of ' + str(entry.path);
@@ -1677,11 +1698,16 @@
   const ANSWER_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode']);
   const isDiffTool = (entry) => kindOf(entry) === 'Edit' || kindOf(entry) === 'Write';
   const STATUS_LABEL = { running: 'running', failed: 'failed', ok: 'done' };
+  const statusLabel = (entry, status) => (entry.outcome ? '' : STATUS_LABEL[status]); // its note says what became of it
   // What a held call waits for: its question or its plan, else a permission.
   const heldText = (entry) => (ANSWER_TOOLS.has(entry.tool) ? 'Waiting for your answer' : 'Waiting for permission');
 
-  // 'running' | 'failed' | 'ok' (a missing status counts as ok).
-  const statusOf = (entry) => (isRunning(entry) ? 'running' : (isFailed(entry) ? 'failed' : 'ok'));
+  // 'running' | 'failed' | 'unknown' (nobody told the phone what was decided) | 'ok' (a missing status counts as ok).
+  function statusOf(entry) {
+    if (isRunning(entry)) return 'running';
+    if (isFailed(entry)) return 'failed';
+    return entry.outcome === 'unknown' ? 'unknown' : 'ok';
+  }
 
   // The tool's output: file content (highlighted) when a Read returns several lines, otherwise plain output.
   function outputField(entry, env, key) {
@@ -1736,7 +1762,7 @@
     return kids.length ? h('div', { class: 'fam-tx-tdetail' }, kids) : null;
   }
 
-  // The 8 px timeline dot: green done, orange ring running, red failed. A running agent shows a spinner instead.
+  // The 8 px timeline dot: green done, orange ring running, red failed, grey ring when the outcome is not known. A running agent shows a spinner instead.
   function dotNode(status, spinner) {
     if (spinner && status === 'running') return h('span', { class: 'fam-tx-dot fam-tx-dot-spin', dataset: { status }, 'aria-hidden': 'true' }, Fam.icon('loading~spin', { size: 12 }));
     return h('span', { class: 'fam-tx-dot', dataset: { status }, 'aria-hidden': 'true' });
@@ -1757,7 +1783,7 @@
     const dataset = { status };
     const body = toolBody(entry, env);
     if (!body) return staticRow(cls, lead, null, dataset, true);
-    const label = [p.verb, p.target, STATUS_LABEL[status], result].filter(Boolean).join(', ');
+    const label = [p.verb, p.target, statusLabel(entry, status), result].filter(Boolean).join(', ');
     return collapsible(env, entryKey(entry), { cls, lead, after: null, dataset, label, bare: true, toggleCls: 'fam-tx-tbtn', build: () => body });
   }
 
@@ -1800,7 +1826,7 @@
       dataset: { status },
       lead: [h('span', { class: 'fam-tx-dot fam-tx-dot-ring', dataset: { status: waiting ? 'waiting' : (failed ? 'failed' : 'idle') }, 'aria-hidden': 'true' }),
         h('span', { class: 'fam-tx-gtitle' }, textSpan('fam-tx-gmain', header.title), statNode(header.stat), header.meta ? textSpan('fam-tx-gmeta', header.meta) : null)],
-      label: label + (failed ? ', some failed' : ''),
+      label: label + (entries.some((e) => isFailed(e) && !e.outcome) ? ', some failed' : ''),
       build: (close) => h('div', { class: 'fam-tx-tl' },
         h('ul', { class: 'fam-tx-tlist' }, entries.map((e) => h('li', { dataset: { key: entryKey(e) } }, e.type === 'subagent' ? renderSubagent(e, env) : renderTool(e, env)))),
         waiting ? null : h('button', { type: 'button', class: 'fam-tx-collapse', on: { click: close } }, 'Collapse', Fam.icon('chevron-up'))),
@@ -1815,20 +1841,24 @@
 
   // The live line: three 4 px brand dots in turn (static under reduced motion), our own cat-themed verb, then muted
   // "\u00b7 18s \u00b7 thinking \u00b7 893 tokens". The verb is picked by a hash of `turnId` and rotates every 8 s.
-  // opts: {turnId, elapsedMs, phase, tokens, verb (fixed wording for a
+  // opts: {turnId, elapsedMs, phase, tokens, agents ("3 agents"), verb (fixed wording for a
   // special turn, e.g. "Compacting conversation"; replaces the cat verb)}. No rule joins it: the
   // timeline ends at the last block.
+  const FACT_DOT = '\u00b7 ';
+  const tokensPart = (tokens) => FACT_DOT + formatTokens(tokens);
+
   function workingLine(opts) {
     const o = opts || {};
     // Each fact starts with its own "\u00b7"; the flex gap supplies the single space around it.
-    const part = (cls, text) => h('span', { class: cls }, '\u00b7 ' + text);
+    const part = (cls, text) => h('span', { class: cls }, FACT_DOT + text);
     return h('div', { class: 'fam-tx-working' },
       h('span', { class: 'fam-tx-wdots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
       h('span', { class: 'fam-tx-wtext' },
         h('span', { class: 'fam-tx-wverb' }, o.verb ? str(o.verb).replace(/\u2026?$/, '\u2026') : workingVerb(o.turnId, o.elapsedMs)),
         typeof o.elapsedMs === 'number' ? part('fam-tx-wtime', formatDuration(o.elapsedMs)) : null,
         o.phase ? part('fam-tx-wphase', Fam.text.safe(str(o.phase))) : null,
-        typeof o.tokens === 'number' ? part('fam-tx-wtok', formatTokens(o.tokens)) : null));
+        typeof o.tokens === 'number' ? h('span', { class: 'fam-tx-wtok' }, tokensPart(o.tokens)) : null,
+        o.agents ? part('fam-tx-wagents', o.agents) : null));
   }
 
   // ----- T5: response actions ----------------------------------------------------------------------------------
@@ -2047,7 +2077,7 @@
 
   Object.assign(chat, {
     renderEntry: (entry, ctx) => buildEntry(entry, makeEnv(ctx)),
-    renderMarkdown, renderCode, tableView, renderDiff, storeExpandState, workingLine, workflowInfo,
+    renderMarkdown, renderCode, tableView, renderDiff, storeExpandState, workingLine, tokensPart, workflowInfo,
   });
 
   // ===== Transcript view =========================================================================================

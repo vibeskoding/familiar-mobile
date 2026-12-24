@@ -1,8 +1,8 @@
 package com.vibeskoding.familiar.app.data.sessions
 
-import com.vibeskoding.familiar.app.feature.records.CachedSession
-import com.vibeskoding.familiar.app.feature.records.SessionCache
-import com.vibeskoding.familiar.app.feature.records.SessionCursor
+import com.vibeskoding.familiar.host.records.CachedSession
+import com.vibeskoding.familiar.host.records.SessionCache
+import com.vibeskoding.familiar.host.records.SessionCursor
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.SessionState
@@ -38,7 +38,7 @@ class RecordedSessionListsTest {
     }
 
     private val table = Table()
-    private val lists = RecordedSessionLists(table, InMemoryPhoneState())
+    private val lists = RecordedSessionLists({ table }, InMemoryPhoneState())
 
     private fun list(rows: List<SessionRow>) = ComputerSessions(1, rows, readAtMillis = 9, isComplete = true)
 

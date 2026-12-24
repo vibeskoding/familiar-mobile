@@ -60,6 +60,17 @@ public object Themes {
             diffAddWord = Argb(0x339BB955),
             diffRemoveWord = Argb(0x33FF0000),
         ),
+        terminal = TerminalColours(
+            background = Argb.rgb(0xFAFAFA),
+            foreground = Argb.rgb(0x333333),
+            cursor = Argb.rgb(0x005FB8),
+            ansi = ansi(
+                0x000000, 0xCD3131, 0x107C10, 0x949800,
+                0x0451A5, 0xBC05BC, 0x0598BC, 0x555555,
+                0x666666, 0xCD3131, 0x14CE14, 0xB5BA00,
+                0x0451A5, 0xBC05BC, 0x0598BC, 0xA5A5A5,
+            ),
+        ),
     )
 
     public val dark: Palette = Palette(
@@ -111,5 +122,18 @@ public object Themes {
             diffAddWord = Argb(0x339CCC2C),
             diffRemoveWord = Argb(0x33FF0000),
         ),
+        terminal = TerminalColours(
+            background = Argb.rgb(0x181818),
+            foreground = Argb.rgb(0xCCCCCC),
+            cursor = Argb.rgb(0xAEAFAD),
+            ansi = ansi(
+                0x000000, 0xCD3131, 0x0DBC79, 0xE5E510,
+                0x2472C8, 0xBC3FBC, 0x11A8CD, 0xE5E5E5,
+                0x666666, 0xF14C4C, 0x23D18B, 0xF5F543,
+                0x3B8EEA, 0xD670D6, 0x29B8DB, 0xE5E5E5,
+            ),
+        ),
     )
 }
+
+private fun ansi(vararg colours: Int): List<Argb> = colours.map { Argb.rgb(it.toLong()) }

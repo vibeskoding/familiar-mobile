@@ -1,13 +1,14 @@
 (function (Fam) {
   'use strict';
   // SC-21 Mention a file (@): a compact popup modal (Addendum V): filter field on top, one-line rows (file icon, name, muted folder path),
-  // fuzzy search over the session's project, recent first. Resolves {path} to the composer.
+  // fuzzy search over the session's folder and the folders added to it, files opened on this phone first. Resolves {path} to the composer.
   const DIALOG = Object.freeze({ compact: 'dialog', medium: 'dialog', expanded: 'dialog', large: 'dialog' });
   const SYMLINK_ICON = 'file-symlink-file';
 
-  function itemOf(node) {
-    const dir = node.path.includes('/') ? Fam.path.dirname(node.path) : '';
-    return { id: node.path, path: node.path, icon: node.type === 'symlink' ? SYMLINK_ICON : null, fileName: Fam.path.basename(node.path), title: Fam.text.safe(Fam.path.basename(node.path)), subtitle: Fam.text.safe(dir) };
+  function itemOf(entry) {
+    const name = Fam.path.basename(entry.shown);
+    const folder = entry.shown.includes('/') ? Fam.path.dirname(entry.shown) : '';
+    return { id: entry.path, path: entry.path, shown: entry.shown, icon: entry.type === 'symlink' ? SYMLINK_ICON : null, fileName: name, folder: entry.dir, title: Fam.text.safe(name), subtitle: Fam.text.safe(folder) };
   }
 
   Fam.registerScreen('SC-21', {
@@ -29,7 +30,7 @@
         loadingText: 'Listing files…',
         errorText: 'Could not list files. Check the connection and try again.',
         emptyText: 'No file matches',
-        search: (query) => fuzzyRank(items, query, (item) => item.path),
+        search: (query) => fuzzyRank(items, query, (item) => item.shown),
         onPick: (item) => ctx.close({ path: item.path }),
       });
     },

@@ -32,6 +32,8 @@ const SHOW = (sid, prompt, over) => ['do', 'the computer shows a ' + prompt + ' 
 const SERVERS = (title, part, value) => ['do', title, (Fam, a) => { Fam.lib.chat.agentConfig.read('c-studio'); Fam.store.set('ui.agentConfig.c-studio.' + a.part, a.value); }, { part, value }];
 const SWAP = (title, sid, screen) => ['do', title, (Fam, a) => { const c = Fam.lib.system.confirmations; Fam.store.set(c.screenPath(a.sid), a.screen ? c.sample(a.screen.prompt, a.screen.over) : null); }, { sid, screen }];
 const ASKING = ['see', '/Confirm it.s you/'];
+// Longer than a double tap or a double click: the next tap in the same place is one of its own.
+const PAUSE = ['assert', '0.6 s of real time pass', () => { const now = performance.now(); window.__until = window.__until || now + 600; if (now < window.__until) return 'waiting'; window.__until = 0; return true; }];
 const CONFIRM = [['tap', 'Fingerprint sensor'], ['adv', 700], ['adv', 500]];
 
 module.exports = [
@@ -39,7 +41,7 @@ module.exports = [
   C('AP-1', A, 'DEC-174: a recognised folder-trust prompt is answered in chat: the real folder, the two choices, nothing before the tap, one key (the number of the tapped label) after the fingerprint (TP)', ['US-205'], ['SC-15', 'SC-73'], 'N', [
     chat(S10), PROBE, ['script', 'IS-18'], ['see', 'Trust this folder?'], ['see', '/home/dev/work/atlas-web'],
     BUTTONS('No, exit|Yes, proceed|Open Terminal|Details'), ['adv', 60000], NO_KEY('a minute passed without a tap'),
-    ['tap', '=Yes, proceed'], ASKING, NO_KEY('the biometric is still open'), ...CONFIRM, KEYS('s10', ['1']), ['see', 'Answered here'],
+    ['tap', '=Yes, proceed'], ASKING, NO_KEY('the biometric is still open'), ...CONFIRM, KEYS('s10', ['1']), ['tap', 'button:Approvals'], ['see', 'Answered here'],
     ['assert', 'the session is no longer waiting', () => Fam.model.stateOf(Fam.store.get('sessions').find((s) => s.id === 's10')) !== 'waiting' || 'waiting']]),
   C('AP-2', A, 'DEC-174: the option is chosen by its label: a new MCP server offers "use this server" and "continue without", never "all future servers"; the server name is verbatim (TP)', ['US-205'], ['SC-15'], 'P', [
     chat(TRUST_ON), PROBE, ['script', 'IS-22'], ['see', 'Use a new MCP server?'], ['see', 'postgres-readonly'], ['see', 'Other choices of this prompt are only in the Terminal.'],
@@ -112,14 +114,14 @@ module.exports = [
   C('AP-8', A, 'DEC-174 negative: the prompt leaves while the fingerprint is asked, or while the answer is on its way: nothing is sent (TN)', ['US-205'], ['SC-15'], 'P', [
     chat(TRUST_ON), PROBE, ['script', 'IS-23'], ['tap', '=Yes'], ASKING,
     ['do', 'it is answered on the computer', () => { Fam.store.set('ui.screen.s06', null); Fam.store.patchById('sessions', 's06', { status: 'busy', waitingFor: null, state: 'working' }); }], ...CONFIRM,
-    NO_KEY('the session no longer waits'), ['see', 'Answered on Studio desktop'],
+    NO_KEY('the session no longer waits'), ['tap', 'button:Approvals'], ['see', 'Answered on Studio desktop'], ['press', 'Escape'],
     ['script', 'IS-22'], ['tap', '=Use this MCP server'], ASKING, ['tap', 'Fingerprint sensor'], ['adv', 700], SWAP('the screen is gone at the last read', 's06', null), ['adv', 500],
     NO_KEY('nothing to answer at the last read'), ['see', 'No longer waiting. Nothing was sent.']]),
   C('AP-9', A, 'DEC-174 negative: a wrong finger, a locked sensor and a cancel each send nothing and leave the card to answer (TN)', ['US-205'], ['SC-15', 'SC-73'], 'P', [
     chat(TRUST_ON), PROBE, ['script', 'IS-22'],
     ['do', 'the sensor does not recognise the finger', () => { Fam.biometric.mode = 'fail'; }], ['tap', '=Use this MCP server'], ['adv', 500], ['see', 'Not confirmed. Nothing was sent.'], NO_KEY('wrong finger'),
-    ['do', 'the sensor is locked out', () => { Fam.biometric.mode = 'lockout'; }], ['tap', '=Use this MCP server'], ['adv', 500], NO_KEY('lockout'),
-    ['do', 'back to the prompt', () => { Fam.biometric.mode = 'prompt'; }], ['tap', '=Use this MCP server'], ['tap', 'Cancel'], ['adv', 500], NO_KEY('cancelled'),
+    ['do', 'the sensor is locked out', () => { Fam.biometric.mode = 'lockout'; }], PAUSE, ['tap', '=Use this MCP server'], ['adv', 500], NO_KEY('lockout'),
+    ['do', 'back to the prompt', () => { Fam.biometric.mode = 'prompt'; }], PAUSE, ['tap', '=Use this MCP server'], ['tap', 'Cancel'], ['adv', 500], NO_KEY('cancelled'),
     BUTTONS('Continue without using this MCP server|Use this MCP server|Open Terminal')]),
   Object.assign(C('AP-10', A, 'DEC-174 negative: without a biometric at all the gate fails closed and nothing is sent (TN)', ['US-205'], ['SC-15'], 'P', [
     chat(TRUST_ON), PROBE, ['script', 'IS-22'], ['do', 'the biometric helper is absent', () => { Fam.lib.system.confirmBiometric = undefined; }],
@@ -156,7 +158,7 @@ module.exports = [
     chat('Fix flaky login test'), PROBE, ['do', 'the CLI reports a dialog while the turn runs', () => { Fam.store.patchById('sessions', 's01', { status: 'waiting', waitingFor: 'dialog open', state: 'working' }); }],
     ['see', 'A dialog is open on the computer'], ['assert', 'no Working line', () => !document.querySelector('.chat08-activity:not([hidden])') || 'working'],
     ['do', 'the dialog is answered on the computer', () => { Fam.store.patchById('sessions', 's01', { status: 'busy', waitingFor: null, state: 'working' }); }],
-    ['see', 'Answered on Studio desktop'], NO_KEY('the phone sent nothing')]),
+    ['tap', 'button:Approvals'], ['see', 'Answered on Studio desktop'], NO_KEY('the phone sent nothing')]),
   C('AP-15', A, 'US-206: a session whose computer has no hook package says why cards are missing and offers "Set up cards" (TP); with the hook, a waiting permission adds no card of its own and no note shows (TN)', ['US-206'], ['SC-15', 'SC-08'], 'P', [
     chat(TRUST_ON), PROBE, ['script', 'IS-25'], ['see', 'Permission prompt on the computer'], ['see', 'rm -rf ./dist && npm run build'],
     ['see', 'Cards are not set up on Studio desktop, so approvals, questions and plans wait in the Terminal.'], BUTTONS('Set up cards|No|Yes|Open Terminal'),
@@ -326,7 +328,7 @@ module.exports = [
     ['assert', 'no way to a PIN', () => !/Use PIN|device credential/i.test(Fam.ui ? document.body.innerText : '') || 'PIN offered'], ['tap', 'Cancel'], ['adv', 500],
     ['do', 'a device credential answers instead', () => { window.__prompt = Fam.biometric.prompt; Fam.biometric.prompt = () => Promise.resolve({ ok: true, method: 'credential' }); }],
     ['tap', '=Use this MCP server'], ['adv', 1000], NO_KEY('a PIN is not a fingerprint'), ['see', 'Not confirmed. Nothing was sent.'],
-    ['do', 'the fingerprint again', () => { Fam.biometric.prompt = window.__prompt; }], ['tap', '=Use this MCP server'], ...bio(), KEYS('s06', ['2']),
+    ['do', 'the fingerprint again', () => { Fam.biometric.prompt = window.__prompt; }], PAUSE, ['tap', '=Use this MCP server'], ...bio(), KEYS('s06', ['2']),
     ['assert', 'a permission card of the hook still takes the device credential', () => { Fam.lib.chat.cards.arrive({ id: 'k-ap-29', sessionId: 's06', kind: 'permission', tool: 'Bash', input: 'ls', hints: [] }); return true; }],
     ['tap', 'Allow once'], ASKING, V('Use PIN')]),
 ];
