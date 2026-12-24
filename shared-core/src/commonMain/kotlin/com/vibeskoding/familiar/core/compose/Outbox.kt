@@ -74,7 +74,10 @@ public object Outbox {
 
         is OutboxEvent.Refused -> refused(if (event.wasTyped) state else untyped(state, event.id), event.id, now)
 
-        is OutboxEvent.Impossible -> state.change(event.id) { it.held(now).copy(hold = PromptHold.Person) }
+        // Every such answer ends a try before its first key.
+        is OutboxEvent.Impossible -> untyped(state, event.id).change(event.id) {
+            it.held(now).copy(hold = PromptHold.Person)
+        }
 
         is OutboxEvent.Uncertain -> uncertain(state, event.id, now)
 

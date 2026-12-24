@@ -198,6 +198,15 @@ class OutboxTest {
     }
 
     @Test
+    fun anImpossibleTryLeavesNoTraceOfTyping() {
+        val rig = OutboxRig()
+        rig.send("a")
+        rig.on(OutboxEvent.Impossible("a"))
+        rig.showsPrompt("text a")
+        assertEquals("text a", rig.state.items.single().text, "somebody else wrote it")
+    }
+
+    @Test
     fun aLaterTryThatTypesNothingKeepsThatAnEarlierOneDid() {
         val rig = OutboxRig()
         rig.send("a")
