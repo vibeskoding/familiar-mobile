@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,12 +26,6 @@ private const val ITEMS_BELOW_ROWS = 1
 internal data class PinnedPrompt(val row: Int, val push: Int)
 
 /**
- * A row that stays where it is while it opens or closes: its [key], how far up its [top] is, its [size] and the height
- * of the list, [room].
- */
-private class Held(val key: String, val top: Int, val size: Int, val room: Int)
-
-/**
  * Where the reader is in the turns of a conversation, and how to move between them. The [list] is laid out from its
  * end: its item 0 is the lowest, and an item's offset is its distance from the lower edge.
  */
@@ -48,27 +41,21 @@ internal class TurnScroll(val list: LazyListState, private val scope: CoroutineS
     /** The height of each item that was on the screen, by its key. */
     private val heights = mutableMapOf<Any, Int>()
 
-    private var held: Held? = null
-    private var hasMoved = false
+    /** The row that stays where it is while it opens or closes, and the space that takes under the list. */
+    val held = HeldRow(list)
     private var sends = 0
 
     /** The keys of the blocks that have just arrived under a reader who was at the end. */
     private var arrived: Set<String> = emptySet()
 
-    /** The space under the list, so that a row near its end has room to stay where it was (US-140.7). */
-    var spaceUnder by mutableIntStateOf(0)
-        private set
-
     fun show(rows: List<ChatRow>, loadOlder: () -> Unit) {
         this.loadOlder = loadOlder
         if (rows === this.rows) return
         val before = Snapshot.withoutReadObservation { this.rows }
-        if (held == null && isAtEnd) arrived = arrivedSince(before, rows)
+        if (!held.isHolding && isAtEnd) arrived = arrivedSince(before, rows)
         this.rows = rows
         prompts = Prompts.of(rows)
-        hasMoved = true
-        // The space comes with the rows that need it: before them it would only push the list up.
-        held?.let { spaceUnder = it.room }
+        held.rowsChanged()
     }
 
     private val isAtEnd: Boolean
@@ -77,37 +64,17 @@ internal class TurnScroll(val list: LazyListState, private val scope: CoroutineS
         }
 
     /** Puts a held row back where it was after the rows have changed; to be called after every composition. */
-    fun keepPlace() {
-        val place = held.takeIf { hasMoved }
-        hasMoved = false
-        if (place == null) return
-        val row = rows.indexOfFirst { it.key == place.key }
-        if (row < 0) release() else list.requestScrollToItem(indexOf(row), place.size - place.top)
-    }
+    fun keepPlace() = held.keep(rows) { rows.lastIndex - it + ITEMS_BELOW_ROWS }
 
-    /**
-     * Keeps the row with [key] where it is while its step opens or closes. A "Show all" row goes away when it is
-     * tapped, so the row above it is kept.
-     */
+    /** Keeps the row with [key] where it is while its step opens or closes. */
     fun hold(key: String) {
-        val row = rows.indexOfFirst { it.key == key }
-        val kept = if (rows.getOrNull(row) is ChatRow.ShowAll) rows.getOrNull(row - 1)?.key else key
-        val item = list.layoutInfo.visibleItemsInfo.find { it.key == kept } ?: return
-        val room = list.layoutInfo.viewportSize.height
-        held = Held(item.key as String, top = item.offset + item.size, size = item.size, room = room)
-        arrived = emptySet()
-    }
-
-    /** The reader moves on: nothing is held any more, and the space under the list goes. */
-    fun release() {
-        held = null
-        spaceUnder = 0
+        if (held.hold(rows, key)) arrived = emptySet()
     }
 
     /** Goes to the end at once when the person has sent something more from this phone (US-140.6). */
     fun follow(sent: Int) {
         if (sent > sends) {
-            release()
+            held.release()
             arrived = emptySet()
             list.requestScrollToItem(0)
         }
@@ -119,11 +86,11 @@ internal class TurnScroll(val list: LazyListState, private val scope: CoroutineS
         val items = list.layoutInfo.visibleItemsInfo
         val top = items.lastOrNull { rowOf(it.index) in rows.indices } ?: return null
         // The row at the edge counts only when its own start is above it.
-        val edge = if (topOf(top) < 0) rowOf(top.index) else rowOf(top.index) - 1
+        val edge = if (list.topOf(top) < 0) rowOf(top.index) else rowOf(top.index) - 1
         return prompts.lastUpTo(edge)?.let { row ->
             val after = prompts.firstAfter(row)
             val next = items.find { rowOf(it.index) == after }
-            PinnedPrompt(row, push = next?.let { (stripHeight - topOf(it)).coerceIn(0, stripHeight) } ?: 0)
+            PinnedPrompt(row, push = next?.let { (stripHeight - list.topOf(it)).coerceIn(0, stripHeight) } ?: 0)
         }
     }
 
@@ -161,7 +128,7 @@ internal class TurnScroll(val list: LazyListState, private val scope: CoroutineS
     private fun keyOf(index: Int): Any = rows.getOrNull(rowOf(index))?.key ?: END_KEY
 
     fun toLatest() {
-        release()
+        held.release()
         scope.launch { list.animateScrollToItem(0) }
     }
 
@@ -173,33 +140,31 @@ internal class TurnScroll(val list: LazyListState, private val scope: CoroutineS
 
     /** Puts the start of [row] at the upper edge. */
     fun toStart(row: Int) {
-        val index = indexOf(row)
+        val index = rows.lastIndex - row + ITEMS_BELOW_ROWS
         scope.launch {
-            val seen = itemAt(index)
+            val seen = list.itemAt(index)
             if (seen == null) list.scrollToItem(index)
-            val item = seen ?: itemAt(index) ?: return@launch
-            val distance = topOf(item).toFloat()
+            val item = seen ?: list.itemAt(index) ?: return@launch
+            val distance = list.topOf(item).toFloat()
             // Positive is towards the start of the conversation, because the list grows upwards.
             if (seen == null) list.scrollBy(-distance) else list.animateScrollBy(-distance)
         }
     }
 
-    private fun itemAt(index: Int) = list.layoutInfo.visibleItemsInfo.find { it.index == index }
-
     private fun rowOf(index: Int): Int = rows.lastIndex - index + ITEMS_BELOW_ROWS
-
-    private fun indexOf(row: Int): Int = rows.lastIndex - row + ITEMS_BELOW_ROWS
-
-    /** How far the start of [item] is below the upper edge. */
-    private fun topOf(item: LazyListItemInfo): Int = list.layoutInfo.viewportEndOffset - item.offset - item.size
 }
+
+private fun LazyListState.itemAt(index: Int) = layoutInfo.visibleItemsInfo.find { it.index == index }
+
+/** How far the start of [item] is below the upper edge. */
+private fun LazyListState.topOf(item: LazyListItemInfo): Int = layoutInfo.viewportEndOffset - item.offset - item.size
 
 /** The keys of the replies in [now] that stand after the last row of [before]; none for a first or another page. */
 private fun arrivedSince(before: List<ChatRow>, now: List<ChatRow>): Set<String> {
-    val last = before.lastOrNull()?.key ?: return emptySet()
-    val at = now.indexOfLast { it.key == last }
-    if (at < 0) return emptySet()
-    return now.subList(at + 1, now.size).filterIsInstance<ChatRow.Reply>().mapTo(HashSet()) { it.key }
+    val last = before.lastOrNull()?.key
+    val at = if (last == null) -1 else now.indexOfLast { it.key == last }
+    val after = if (at < 0) emptyList() else now.subList(at + 1, now.size)
+    return after.filterIsInstance<ChatRow.Reply>().mapTo(HashSet()) { it.key }
 }
 
 @Composable

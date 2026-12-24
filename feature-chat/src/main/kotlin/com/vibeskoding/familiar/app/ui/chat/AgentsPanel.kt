@@ -48,7 +48,7 @@ class AgentsActions(
     val onToggle: (String) -> Unit,
     val onShowAllCalls: () -> Unit,
     val onRetry: () -> Unit,
-    val onOpenLink: (String) -> Unit,
+    val onOpenLink: (String) -> Unit = {},
 )
 
 /** The main agent as the first row of the panel: the [title] of the session and what its turn does. */

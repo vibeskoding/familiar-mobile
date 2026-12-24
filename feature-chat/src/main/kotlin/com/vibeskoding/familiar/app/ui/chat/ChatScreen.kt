@@ -49,7 +49,8 @@ class ChatActions(
 
 /**
  * What the screen gets from outside: [outgoing], which ends the list, and [below], which stands under it, are drawn by
- * other features; [now] is the time in milliseconds and [sent] how many messages went out from this phone.
+ * other features; [now] is the time in milliseconds, [sent] how many messages went out from this phone and [writing]
+ * the lines of a reply that the transcript does not hold yet.
  */
 @Immutable
 class ChatParts(
@@ -57,6 +58,7 @@ class ChatParts(
     val outgoing: @Composable () -> Unit = {},
     val below: @Composable () -> Unit = {},
     val sent: () -> Int = { 0 },
+    val writing: () -> List<String> = { emptyList() },
 )
 
 /** One conversation: its [title], the messages and, under them, the parts of the other features. */
@@ -87,6 +89,7 @@ fun ChatScreen(
                 ChatState.Empty -> Empty(parts.outgoing)
 
                 is ChatState.Content -> ChatList(state, actions, scroll) {
+                    WritingReply(parts.writing())
                     state.working?.let { WorkingLine(it, parts.now, actions.onAgents) }
                     parts.outgoing()
                 }

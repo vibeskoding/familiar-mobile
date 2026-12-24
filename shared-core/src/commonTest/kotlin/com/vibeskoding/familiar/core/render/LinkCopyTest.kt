@@ -11,7 +11,12 @@ class LinkCopyTest {
     @Test
     fun anAddressIsCopiedAsItIsWritten() {
         val addresses = listOf(
-            "https://a.example/x?q=1#y", "mailto:a@b.example", "javascript:alert(1)", "tel:+62", "#part", "//a.example/x",
+            "https://a.example/x?q=1#y",
+            "mailto:a@b.example",
+            "javascript:alert(1)",
+            "tel:+62",
+            "#part",
+            "//a.example/x",
             "file:///etc/hosts",
         )
         addresses.forEach { assertEquals(LinkCopy.Address(it), linkCopyOf(it, project), it) }

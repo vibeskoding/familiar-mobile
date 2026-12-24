@@ -71,7 +71,7 @@ internal fun ChatList(
     SideEffect { scroll.keepPlace() }
     LaunchedEffect(scroll) { snapshotFlow { list.layoutInfo.visibleItemsInfo }.collect(scroll::measured) }
     LaunchedEffect(scroll) {
-        snapshotFlow { list.isScrollInProgress }.filter { it }.collect { scroll.release() }
+        snapshotFlow { list.isScrollInProgress }.filter { it }.collect { scroll.held.release() }
     }
     LoadOlderNearTheTop(list, content.older, actions.onLoadOlder)
     val isLow = currentWindowShape().height <= BarTokens.compactHeightMax
@@ -107,7 +107,7 @@ private fun Rows(scroll: TurnScroll, content: ChatState.Content, actions: ChatAc
         item(END_KEY) {
             Column(Modifier.fillMaxWidth().gapAbove()) {
                 end()
-                Spacer(Modifier.height(with(LocalDensity.current) { scroll.spaceUnder.toDp() }))
+                Spacer(Modifier.height(with(LocalDensity.current) { scroll.held.spaceUnder.toDp() }))
             }
         }
         items(
@@ -175,7 +175,11 @@ private fun OlderRow(older: Older, onLoadOlder: () -> Unit) {
 
 /** What a person can do in a row: open or close a step, follow a link, look at an agent. */
 @Immutable
-internal class RowActions(val onToggle: (String) -> Unit, val onLink: (String) -> Unit, val onAgent: (AgentId) -> Unit) {
+internal class RowActions(
+    val onToggle: (String) -> Unit,
+    val onLink: (String) -> Unit,
+    val onAgent: (AgentId) -> Unit,
+) {
     /** These actions, but [first] runs before a step opens or closes. */
     fun holding(first: () -> Unit): RowActions = RowActions(
         onToggle = { key ->

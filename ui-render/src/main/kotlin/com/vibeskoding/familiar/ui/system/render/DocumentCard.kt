@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -70,7 +71,12 @@ internal fun DocumentCard(
         val inside = Modifier.fillMaxWidth().padding(SpacingTokens.padding.toComposeDp())
         when {
             showsSource -> CodeText(CodeInput(code.text, code.language), inside)
-            kind == DocumentKind.Markdown -> MarkdownBlocks(blocks, onLink, inside)
+
+            // A fence inside a card stays a box of code: cards in cards would draw without end.
+            kind == DocumentKind.Markdown -> CompositionLocalProvider(LocalDocumentCards provides false) {
+                MarkdownBlocks(blocks, onLink, inside)
+            }
+
             else -> PlainText(code.text.trim(), inside)
         }
     }
@@ -91,7 +97,7 @@ private fun nameOf(kind: DocumentKind): Int = when (kind) {
 internal fun CopiesOfText(label: String, source: String, blocks: () -> List<MarkdownBlock>) {
     val copier = rememberCopier()
     // A table in the Markdown is made safe for a spreadsheet like every other form of it (US-230.3).
-    val markdown = { markdownCopy(source, NativeMarkdown.parse(source)) }
+    val markdown = { markdownCopy(source, NativeMarkdown) }
     CopyButton(copier, label) { Copied(markdown(), htmlOf(blocks())) }
     MoreActions(
         listOf(

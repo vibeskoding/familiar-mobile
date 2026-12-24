@@ -95,6 +95,7 @@ private class BlockReader(private val source: String) {
             // The rows are read before the header is known to be wider or narrower: a cell without a column is cut.
             rows = rows.map { row -> cellsOf(row).take(header.size).map(::richLine) }.toList(),
             source = sourceOf(table),
+            sourceStart = table.sourceSpans.firstOrNull()?.inputIndex ?: -1,
         )
     }
 

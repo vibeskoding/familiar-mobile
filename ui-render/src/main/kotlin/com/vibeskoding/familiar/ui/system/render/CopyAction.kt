@@ -16,9 +16,9 @@ import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.core.render.pasteSafe
 import com.vibeskoding.familiar.ui.system.component.IconAction
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Long enough to be seen by an eye that was on the text. */
 private val CHECK_TIME = 1_500.milliseconds

@@ -50,4 +50,9 @@
         <item quantity="other">Show %1$d more lines</item>
     </plurals>
     <string name="render_outside_project">outside project</string>
+    <string name="render_link_options">Link options</string>
+    <string name="render_link_open">Open</string>
+    <string name="render_copy_link">Copy link</string>
+    <string name="render_copy_path">Copy path</string>
+    <string name="render_copy_relative_path">Copy relative path</string>
 </resources>

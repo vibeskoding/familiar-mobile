@@ -1,3 +1,5 @@
+@file:Suppress("StringShouldBeRawString") // reason: the line breaks are the data under test
+
 package com.vibeskoding.familiar.core.render
 
 import kotlin.test.Test
@@ -9,7 +11,8 @@ class DocumentKindTest {
 
     private val mail = "Subject: Plan for Monday\n\nHi team,\nwe will start the move on Monday morning at nine."
     private val letter = "Dear Ana,\n\nThank you for the notes you sent to me yesterday."
-    private val prose = "The first part of the work is done and reviewed.\nThe second part starts when the first is shipped."
+    private val prose = "The first part of the work is done and reviewed.\n" +
+        "The second part starts when the first is shipped."
 
     @Test
     fun theWordOfTheFenceDecidesFirst() {

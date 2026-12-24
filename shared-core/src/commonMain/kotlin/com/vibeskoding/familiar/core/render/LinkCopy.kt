@@ -27,7 +27,11 @@ private val PLACE = Regex("""(?::(\d+)(?::(\d+))?|#L(\d+)(?:-L?\d+)?)$""")
  */
 public fun linkCopyOf(target: String, project: String?): LinkCopy {
     val seen = oneLineText(target)
-    if (SCHEME.containsMatchIn(target) || target.startsWith("#") || target.startsWith("//")) return LinkCopy.Address(seen)
+    val isAddress = SCHEME.containsMatchIn(target) || target.startsWith("#") || target.startsWith("//")
+    return if (isAddress) LinkCopy.Address(seen) else fileOf(seen, project)
+}
+
+private fun fileOf(seen: String, project: String?): LinkCopy.File {
     val place = PLACE.find(seen)
     val written = if (place == null) seen else seen.substring(0, place.range.first)
     val suffix = place?.let(::suffixOf).orEmpty()
@@ -62,4 +66,7 @@ private fun inside(absolute: String, project: String): String? {
     return if (isInside) parts.drop(root.size).joinToString(PATH_SEPARATOR.toString()) else null
 }
 
-private fun joined(parts: List<String>): String = parts.joinToString(PATH_SEPARATOR.toString(), PATH_SEPARATOR.toString())
+private fun joined(parts: List<String>): String {
+    val separator = PATH_SEPARATOR.toString()
+    return parts.joinToString(separator, prefix = separator)
+}

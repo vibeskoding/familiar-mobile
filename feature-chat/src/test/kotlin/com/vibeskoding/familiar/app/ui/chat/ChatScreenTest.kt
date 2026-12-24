@@ -4,13 +4,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
@@ -21,12 +24,15 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.chat.ChatProblem
 import com.vibeskoding.familiar.app.presentation.chat.ChatRow
@@ -42,6 +48,8 @@ import com.vibeskoding.familiar.app.presentation.chat.Working
 import com.vibeskoding.familiar.app.presentation.chat.replyRows
 import com.vibeskoding.familiar.core.render.DiffHunk
 import com.vibeskoding.familiar.core.render.DiffStat
+import com.vibeskoding.familiar.core.render.InlineSpan
+import com.vibeskoding.familiar.core.render.InlineStyle
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
 import com.vibeskoding.familiar.core.render.diffLines
@@ -51,21 +59,28 @@ import com.vibeskoding.familiar.core.transcript.CompactionFacts
 import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.core.transcript.ToolTally
 import com.vibeskoding.familiar.ui.system.render.DiffText
+import com.vibeskoding.familiar.ui.system.render.LocalProjectFolder
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
-import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 
 private const val MANY = 100
+private const val NESTED = 30
 private const val TABLE_ROWS = 51
 private const val NOW = 1_798_113_600_000L
 private const val HOUR = 3_600_000L
 
-/** Every state of the screen on a phone; [ChatScreenWideTest] runs the same on a wide window. */
+/**
+ * Every state of the screen on a phone; [ChatScreenWideTest] runs the same on a wide window. The text is laid out as
+ * on a device, because where a long press lands on a link depends on where its letters are.
+ */
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w360dp-h740dp")
 open class ChatScreenTest {
     @get:Rule
@@ -520,7 +535,8 @@ open class ChatScreenTest {
         val before = List(MANY) { reply("$it", "line $it") }
         var rows by mutableStateOf(before + step(StepOutcome.Done, Expansion.Closed))
         val opening = ChatActions({}, {}, {}, onToggle = {
-            rows = before + step(StepOutcome.Done, Expansion.Open) + List(MANY) { reply("d$it", "detail $it") }
+            val detail = List(MANY) { line -> reply("d$line", "detail $line") }
+            rows = before + step(StepOutcome.Done, Expansion.Open) + detail
         }, onOpenLink = {})
         compose.setContent {
             FamiliarTheme { ChatScreen("My session", content(*rows.toTypedArray()), opening, ChatParts({ NOW })) }
@@ -546,6 +562,59 @@ open class ChatScreenTest {
     }
 
     @Test
+    fun aLongPressOnALinkOffersToCopyItAndFollowsNothing() {
+        val line = RichLine("the notes", listOf(InlineSpan(0, 9, InlineStyle.Link("https://example.com/notes"))))
+        show(content(ChatRow.Reply("1", MarkdownBlock.Paragraph(line))))
+
+        compose.onNodeWithText("the notes").performTouchInput { longClick(centerLeft + Offset(8f, 0f)) }
+
+        compose.onNodeWithText("https://example.com/notes").assertIsDisplayed()
+        compose.onNodeWithText("Copy link").performClick()
+        compose.onNodeWithText("Copy link").assertDoesNotExist()
+        assertEquals(emptyList(), events)
+    }
+
+    @Test
+    fun aPathCanBeCopiedFromALongPressAlsoRelativeToTheProject() {
+        val line = RichLine("src/a.kt", listOf(InlineSpan(0, 8, InlineStyle.Path("src/a.kt", isInCode = false))))
+        compose.setContent {
+            CompositionLocalProvider(LocalProjectFolder provides "/home/ana/app") {
+                FamiliarTheme {
+                    val shown = content(ChatRow.Reply("1", MarkdownBlock.Paragraph(line)))
+                    ChatScreen("s", shown, actions, ChatParts({ NOW }))
+                }
+            }
+        }
+
+        compose.onNodeWithText("src/a.kt").performTouchInput { longClick(centerLeft + Offset(8f, 0f)) }
+
+        compose.onNodeWithText("/home/ana/app/src/a.kt").assertIsDisplayed()
+        compose.onNodeWithText("Copy path").assertIsDisplayed()
+        compose.onNodeWithText("Copy relative path").assertIsDisplayed()
+        compose.onNodeWithText("Open").assertDoesNotExist()
+    }
+
+    @Test
+    fun theLinesOfAReplyBeingWrittenShowPlainAndHideNothing() {
+        val lines = listOf("**not bold** yet", "a\u202Eb")
+        show(content(reply("1", "asked")), ChatParts(now = { NOW }, writing = { lines }))
+
+        compose.onNodeWithText("**not bold** yet\na\\u202Eb").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFenceInsideADocumentStaysABoxOfCode() {
+        val source = (1..NESTED).fold("text") { body, depth ->
+            val fence = "`".repeat(depth + 2)
+            "${fence}markdown\n$body\n$fence"
+        }
+
+        show(content(ChatRow.Reply("1", NativeMarkdown.parse(source).single())))
+
+        compose.onAllNodesWithText("Show source").assertCountEquals(1)
+    }
+
+    @Test
     fun aLetterReadsAsADocumentAndShowsItsSourceOnRequest() {
         val text = "Dear Ana,\n\nThank you for the notes you sent to me yesterday."
         show(content(ChatRow.Reply("1", MarkdownBlock.Code("letter", text))))
@@ -564,5 +633,4 @@ open class ChatScreenTest {
 
         compose.onNodeWithContentDescription("Copied").assertIsDisplayed()
     }
-
 }

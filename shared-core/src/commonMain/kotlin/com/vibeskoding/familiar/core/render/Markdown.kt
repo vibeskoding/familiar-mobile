@@ -52,12 +52,16 @@ public sealed interface MarkdownBlock {
 
     public data class Items(val items: List<MarkdownItem>) : MarkdownBlock
 
-    /** A table with as many [alignments] as [header] cells; a row may have fewer. [source] is its Markdown. */
+    /**
+     * A table with as many [alignments] as [header] cells; a row may have fewer. [source] is its Markdown, which begins
+     * at [sourceStart] of the parsed text; negative when that is not known.
+     */
     public data class Table(
         val header: List<RichLine>,
         val alignments: List<ColumnAlignment>,
         val rows: List<List<RichLine>>,
         val source: String,
+        val sourceStart: Int = -1,
     ) : MarkdownBlock
 
     public data object Rule : MarkdownBlock

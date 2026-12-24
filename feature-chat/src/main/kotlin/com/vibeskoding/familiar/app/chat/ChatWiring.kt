@@ -31,6 +31,7 @@ import com.vibeskoding.familiar.app.presentation.chat.ChatState
 import com.vibeskoding.familiar.app.presentation.chat.ChatViewModel
 import com.vibeskoding.familiar.app.presentation.chat.ofSession
 import com.vibeskoding.familiar.app.presentation.chat.recordProblems
+import com.vibeskoding.familiar.app.presentation.chat.sentCounts
 import com.vibeskoding.familiar.app.ui.chat.AgentsActions
 import com.vibeskoding.familiar.app.ui.chat.AgentsPanel
 import com.vibeskoding.familiar.app.ui.chat.ChatActions
@@ -113,7 +114,6 @@ class ChatWiring(
                 reconnect = { services.connections.retry(session.computerId) },
                 markdown = NativeMarkdown,
                 work = work,
-                outgoing = services.prompts.outgoing(session),
             )
         }
         val panel = panelOf(session)
@@ -139,7 +139,8 @@ class ChatWiring(
         }
         // A part of this screen that asks for the agents gets the panel over the chat it stands in.
         val within = remember(session, navigator, panel) { AgentsOverChat(navigator, session, panel::openList) }
-        val sent = holder.sent.collectAsStateWithLifecycle()
+        val counts = remember(session) { services.prompts.outgoing(session).sentCounts() }
+        val sent = counts.collectAsStateWithLifecycle(0)
         val parts = remember(session, within, sent) {
             ChatParts(
                 now = services.platform.clock::nowMillis,

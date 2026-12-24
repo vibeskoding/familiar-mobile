@@ -89,5 +89,4 @@ class LinkTargetTest {
     fun whatIsOnlyCopiedIsOneLine() {
         assertEquals("intent://a\\u000Arm\\u0009x", linkTarget("intent://a\nrm\tx").shown)
     }
-
 }

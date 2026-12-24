@@ -44,4 +44,9 @@
         <item quantity="other">Tampilkan %1$d baris lagi</item>
     </plurals>
     <string name="render_outside_project">di luar proyek</string>
+    <string name="render_link_options">Opsi tautan</string>
+    <string name="render_link_open">Buka</string>
+    <string name="render_copy_link">Salin tautan</string>
+    <string name="render_copy_path">Salin path</string>
+    <string name="render_copy_relative_path">Salin path relatif</string>
 </resources>

@@ -5,13 +5,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -34,7 +37,10 @@ import com.vibeskoding.familiar.ui.system.theme.toColor
  */
 val LocalProjectFolder: ProvidableCompositionLocal<String?> = compositionLocalOf { null }
 
-/** One line of Markdown in [style]. A tapped link gives its target to [onLink] and opens nothing by itself. */
+/**
+ * One line of Markdown in [style]. A tapped link gives its target to [onLink] and opens nothing by itself; a long press
+ * on a link or a path offers to copy it.
+ */
 @Composable
 internal fun RichLineText(
     line: RichLine,
@@ -46,10 +52,21 @@ internal fun RichLineText(
     val palette = FamiliarTheme.palette
     val project = LocalProjectFolder.current
     val outside = stringResource(R.string.render_outside_project)
-    val text = remember(line, palette, project, outside) {
-        annotated(withNotes(line, project, " ($outside)"), palette) { open(it) }
-    }
-    BasicText(text, modifier, style)
+    val noted = remember(line, project, outside) { withNotes(line, project, " ($outside)") }
+    val links = remember(noted) { noted.links() }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var asked by remember(links) { mutableStateOf<LineLink?>(null) }
+    val text = remember(noted, palette) { annotated(noted, palette, { open(it) }, { asked = it }) }
+    // Only a line with something to copy needs a way to the clipboard.
+    val copier = if (links.isEmpty()) null else rememberCopier()
+    val copy: (String) -> Unit = { copier?.copy?.invoke(Copied(it)) }
+    BasicText(
+        text = text,
+        modifier = modifier.linkMenu(links, { layout }, { asked = it }, { copy(copyOf(it, project).main) }),
+        style = style,
+        onTextLayout = { layout = it },
+    )
+    asked?.let { link -> LinkMenu(link, project, { open(it) }, copy, onDismiss = { asked = null }) }
 }
 
 /** [line] with [note] after every path outside [project]. O(characters + spans x log paths). */
@@ -82,7 +99,16 @@ private fun isOutsidePath(style: InlineStyle, project: String): Boolean =
 /** How many of these sorted, different numbers are less than [limit]. */
 private fun List<Int>.countBelow(limit: Int): Int = binarySearch(limit).let { if (it < 0) -it - 1 else it }
 
-private fun annotated(line: RichLine, palette: Palette, onLink: (String) -> Unit): AnnotatedString {
+/**
+ * [line] in its styles. A tapped link calls [onLink]; a tapped path, which cannot be opened yet, calls [onPath]. A path
+ * is a child of the text like a link, so a long press on it starts no selection.
+ */
+private fun annotated(
+    line: RichLine,
+    palette: Palette,
+    onLink: (String) -> Unit,
+    onPath: (LineLink) -> Unit,
+): AnnotatedString {
     val linkStyles = TextLinkStyles(
         style = SpanStyle(palette.accent.accent.toColor(), textDecoration = TextDecoration.Underline),
         focusedStyle = SpanStyle(background = palette.surface.surfaceVariant.toColor()),
@@ -96,6 +122,10 @@ private fun annotated(line: RichLine, palette: Palette, onLink: (String) -> Unit
                 addLink(link, span.start, span.end)
             } else {
                 addStyle(spanStyle(style, palette), span.start, span.end)
+            }
+            if (style is InlineStyle.Path) {
+                val path = LineLink(span.start, span.end, line.text.substring(span.start, span.end), opens = false)
+                addLink(LinkAnnotation.Clickable(path.target) { onPath(path) }, span.start, span.end)
             }
         }
     }

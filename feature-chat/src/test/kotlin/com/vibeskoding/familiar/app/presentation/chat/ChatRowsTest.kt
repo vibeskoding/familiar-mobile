@@ -1,3 +1,5 @@
+@file:Suppress("StringShouldBeRawString") // reason: the breaks and control characters are the data under test
+
 package com.vibeskoding.familiar.app.presentation.chat
 
 import com.vibeskoding.familiar.core.render.MarkdownBlock
@@ -249,9 +251,7 @@ class ChatRowsTest {
         val rows = NativeMarkdown.replyRows("9", source)
 
         assertEquals(listOf(null, source), rows.map { it.source })
-        assertEquals(MarkdownBlock.Code("letter", letter), rows.last().block.let { it as MarkdownBlock.Code }.let {
-            MarkdownBlock.Code(it.language, it.text.removeSuffix("\n"))
-        })
+        val card = assertIs<MarkdownBlock.Code>(rows.last().block)
+        assertEquals("letter" to letter, card.language to card.text.removeSuffix("\n"))
     }
-
 }

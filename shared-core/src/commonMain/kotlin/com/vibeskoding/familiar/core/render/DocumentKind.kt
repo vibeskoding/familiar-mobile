@@ -15,8 +15,15 @@ private val GREETING = Regex(
 
 /** A line of code, a log, a tree or a table: an indent, a prompt, a statement, a box drawing character, a pipe row. */
 private val CODE_LINE = Regex(
-    """^(?:\t| {4})[ \t]*\S|^[ \t]*(?:[${'$'}>#] |[{}<]|//|/\*|import |from \S+ import |export |const |let |var |""" +
-        """function |def |class |SELECT )|[{};][ \t]*${'$'}|[\u2500-\u257F]|^[ \t]*\|.*\||^\d{4}-\d{2}-\d{2}[T ]\d{2}:""",
+    listOf(
+        """^(?:\t| {4})[ \t]*\S""",
+        """^[ \t]*(?:[${'$'}>#] |[{}<]|//|/\*|import |from \S+ import |export |const |let |var )""",
+        """^[ \t]*(?:function |def |class |SELECT )""",
+        """[{};][ \t]*${'$'}""",
+        """[\u2500-\u257F]""",
+        """^[ \t]*\|.*\|""",
+        """^\d{4}-\d{2}-\d{2}[T ]\d{2}:""",
+    ).joinToString("|"),
     RegexOption.MULTILINE,
 )
 
@@ -38,10 +45,14 @@ private class Prose(val opening: DocumentKind?, val sentences: Int)
 
 private fun proseOf(text: String): Prose? {
     val lines = text.split('\n').map(String::trim).filter(String::isNotEmpty)
-    if (lines.isEmpty() || CODE_LINE.containsMatchIn(text)) return null
     val marks = text.count { it in CODE_MARKS }
     val letters = text.count { it.isLetter() || it.isWhitespace() || it.isMark() }
-    if (marks > text.length * MAX_CODE_MARK_SHARE || letters < text.length * MIN_LETTER_SHARE) return null
+    val isMostlyWords =
+        marks <= text.length * MAX_CODE_MARK_SHARE && letters >= text.length * MIN_LETTER_SHARE
+    return if (lines.isNotEmpty() && isMostlyWords && !CODE_LINE.containsMatchIn(text)) read(lines) else null
+}
+
+private fun read(lines: List<String>): Prose {
     val first = lines.first()
     val opening = when {
         SUBJECT.containsMatchIn(first) -> DocumentKind.Email
@@ -60,12 +71,17 @@ public fun documentKind(code: MarkdownBlock.Code): DocumentKind? {
     val word = code.language?.lowercase().orEmpty()
     return when (word) {
         "email" -> DocumentKind.Email
+
         "letter" -> DocumentKind.Letter
+
         "markdown", "md" -> DocumentKind.Markdown
+
         "text", "txt" -> proseOf(code.text)?.let { found ->
             DocumentKind.Text.takeIf { found.sentences >= if (found.opening != null) 1 else PROSE_SENTENCES }
         }
+
         "" -> proseOf(code.text)?.let { found -> found.opening?.takeIf { found.sentences > 0 } }
+
         else -> null
     }
 }

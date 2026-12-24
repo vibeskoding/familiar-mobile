@@ -2,7 +2,6 @@ package com.vibeskoding.familiar.app.presentation.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.vibeskoding.familiar.core.compose.OutgoingPrompt
 import com.vibeskoding.familiar.core.render.MarkdownParser
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.session.TurnState
@@ -13,16 +12,14 @@ import com.vibeskoding.familiar.host.transcript.AgentsNow
 import com.vibeskoding.familiar.host.transcript.ConversationPage
 import com.vibeskoding.familiar.host.transcript.LiveConversation
 import com.vibeskoding.familiar.host.transcript.PageCursor
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -30,6 +27,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 /** A rotation takes the screen away for less than this; a screen that stays away stops the reading. */
 private val LINGER = 5.seconds
@@ -37,8 +35,7 @@ private val LINGER = 5.seconds
 /**
  * Holds one conversation while its screen exists (pattern: MVVM, state out and events in). [live] is the followed end
  * of it, which goes on by itself after a [reconnect], and [earlier] reads the pages before; both stay in memory only.
- * [turn] is what the session does now and [agents] what is known of the agents it started. [outgoing] are the messages
- * of this phone that are not in the transcript yet.
+ * [turn] is what the session does now and [agents] what is known of the agents it started.
  * Rows are built on [work], never on the main thread, and nothing is followed while no screen shows them.
  */
 class ChatViewModel(
@@ -48,8 +45,7 @@ class ChatViewModel(
     earlier: suspend (PageCursor) -> Outcome<ConversationPage, HostError>,
     private val reconnect: suspend () -> Unit,
     markdown: MarkdownParser,
-    work: CoroutineDispatcher,
-    outgoing: Flow<List<OutgoingPrompt>> = emptyFlow(),
+    work: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val pages = EarlierPages(earlier)
     private val open = MutableStateFlow<OpenSteps>(emptyMap())
@@ -70,13 +66,6 @@ class ChatViewModel(
             stateOf(conversation, Now(turn, agents), pages, open)
         }.flowOn(work)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LINGER.inWholeMilliseconds), ChatState.Loading)
-
-    /**
-     * How many messages the person has sent from this phone while the conversation was watched; a message that waited
-     * and goes out later is not sent again (US-140.6).
-     */
-    val sent: StateFlow<Int> = outgoing.newMessages()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(LINGER.inWholeMilliseconds), 0)
 
     /** The person asked to try again after a failure. */
     fun retry() {
@@ -112,18 +101,6 @@ class ChatViewModel(
 
     /** What the session does, beside what its conversation says. */
     private data class Now(val turn: TurnState, val agents: Map<String, AgentRun>)
-}
-
-/** The count of the ids that were not there before; what is there at the start was not sent now. O(n) each. */
-private fun Flow<List<OutgoingPrompt>>.newMessages(): Flow<Int> = flow {
-    var known: Set<String>? = null
-    var count = 0
-    collect { messages ->
-        val ids = messages.mapTo(HashSet(), OutgoingPrompt::id)
-        count += known?.let { before -> ids.count { it !in before } } ?: 0
-        known = ids
-        emit(count)
-    }
 }
 
 /** The agents by the call that started them. O(n). */

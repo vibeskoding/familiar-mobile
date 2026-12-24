@@ -1,3 +1,5 @@
+@file:Suppress("StringShouldBeRawString") // reason: the breaks and control characters are the data under test
+
 package com.vibeskoding.familiar.ui.system.render
 
 import com.vibeskoding.familiar.core.render.ColumnAlignment
@@ -5,6 +7,7 @@ import com.vibeskoding.familiar.core.render.InlineSpan
 import com.vibeskoding.familiar.core.render.InlineStyle
 import com.vibeskoding.familiar.core.render.MarkdownBlock
 import com.vibeskoding.familiar.core.render.RichLine
+import com.vibeskoding.familiar.core.render.markdownCopy
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -12,6 +15,8 @@ import kotlin.test.assertTrue
 
 private const val DEEP = 1_000
 private const val MIB = 1024 * 1024
+
+private const val TICKS = "```"
 
 class NativeMarkdownTest {
     private fun parse(source: String) = NativeMarkdown.parse(source)
@@ -128,5 +133,35 @@ class NativeMarkdownTest {
         val texts = noted.spans.map { noted.text.substring(it.start, it.end) }
         assertEquals(listOf("/etc/hosts", "/etc/hosts! b", "/etc/hosts", "/p/a.kt", "/etc/x.y"), texts)
         assertEquals(line, withNotes(line, project = null, note = "!"))
+    }
+
+    @Test
+    fun theTableThatIsGuardedIsTheOneThatIsDrawnAsATable() {
+        val table = "a | b\n--|--\n=1 | 2"
+        val source = "$TICKS\n$table\n$TICKS\n\n$table"
+        val safe = "a | b\n--|--\n'=1 | 2"
+
+        assertEquals("$TICKS\n$table\n$TICKS\n\n$safe", markdownCopy(source, NativeMarkdown))
+    }
+
+    @Test
+    fun aTableInAListOrAQuoteIsGuardedToo() {
+        val source = listOf("- item", "", "  | a |", "  |---|", "  | =1 |", "", "> | b |", "> |---|", "> | **=2** |")
+        val safe = listOf("- item", "", "  | a |", "  |---|", "  | '=1 |", "", "> | b |", "> |---|", "> | '**=2** |")
+
+        val copy = markdownCopy(source.joinToString("\n"), NativeMarkdown)
+
+        assertEquals(safe.joinToString("\n"), copy)
+    }
+
+    @Test
+    fun onlySpacesAndTabsMayStandBesideAClosingFence() {
+        for (other in listOf("\u00A0", "\uFEFF", " x")) {
+            val code = NativeMarkdown.parse("$TICKS\nnpm test\n$TICKS$other\ndeploy\n$TICKS").single()
+            val text = (code as MarkdownBlock.Code).text.trimEnd('\n')
+            assertEquals("npm test\n$TICKS$other\ndeploy", text, other)
+        }
+        val closed = NativeMarkdown.parse("$TICKS\nnpm test\n $TICKS \t\nafter")
+        assertEquals(2, closed.size)
     }
 }

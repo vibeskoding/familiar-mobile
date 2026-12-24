@@ -19,7 +19,8 @@ class CodePartsTest {
     @Test
     fun aShortBlockIsOnePart() {
         for (code in listOf(MarkdownBlock.Code(null, ""), MarkdownBlock.Code("kt", "a\n"))) {
-            assertEquals(listOf(MarkdownBlock.CodePart(code, code.text, isFirst = true, isLast = true)), codeParts(code))
+            val whole = MarkdownBlock.CodePart(code, code.text, isFirst = true, isLast = true)
+            assertEquals(listOf(whole), codeParts(code))
         }
     }
 }

@@ -158,8 +158,11 @@ internal fun Modifier.openable(key: String, expansion: Expansion, onToggle: (Str
 @Composable
 private fun markColour(outcome: StepOutcome?): Argb = when (outcome) {
     StepOutcome.Done -> FamiliarTheme.palette.accent.success
+
     StepOutcome.Failed -> FamiliarTheme.palette.accent.danger
+
     StepOutcome.Running -> FamiliarTheme.palette.state.working
+
     StepOutcome.WaitingForPermission, StepOutcome.MayWaitForPermission, StepOutcome.WaitingForAnswer ->
         FamiliarTheme.palette.state.waiting
 

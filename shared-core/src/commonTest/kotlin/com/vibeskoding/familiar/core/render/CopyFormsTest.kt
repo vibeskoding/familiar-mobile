@@ -1,3 +1,5 @@
+@file:Suppress("StringShouldBeRawString") // reason: the breaks and control characters are the data under test
+
 package com.vibeskoding.familiar.core.render
 
 import kotlin.test.Test
@@ -24,7 +26,8 @@ class CopyFormsTest {
 
     @Test
     fun aNumberALoneSignAndProseStay() {
-        val plain = listOf("-12.5", "+3", "-1,000.00", "-5%", " -7 ", "-", "=", " + ", "@", "a=b", "x - y", "", "\u00E9")
+        val numbers = listOf("-12.5", "+3", "-1,000.00", "-5%", " -7 ")
+        val plain = numbers + listOf("-", "=", " + ", "@", "a=b", "x - y", "", "\u00E9")
         plain.forEach { assertEquals(it, formulaSafe(it), it) }
     }
 
@@ -79,22 +82,6 @@ class CopyFormsTest {
     }
 
     @Test
-    fun theMarkdownOfAReplyHasItsTablesMadeSafe() {
-        val first = "| a |\n|---|\n| x;=cmd |"
-        val second = "> b | c\n> --|--\n> =1 | 2"
-        val source = "=not a cell\n\n$first\n\ntext\n\n$second\n"
-        val blocks = listOf(
-            MarkdownBlock.Paragraph(RichLine("=not a cell")),
-            table("x", source = first),
-            MarkdownBlock.Quote(listOf(table("y", source = "b | c\n> --|--\n> =1 | 2"))),
-        )
-
-        val copy = markdownCopy(source, blocks)
-
-        assertEquals("=not a cell\n\n| a |\n|---|\n| x;'=cmd |\n\ntext\n\n> b | c\n> --|--\n> =1 | 2\n", copy)
-    }
-
-    @Test
     fun aPasteCarriesNoKeyOfItsOwn() {
         assertEquals("a\\u001B[201~b\nc\\u000Dd\te\\u0000", pasteSafe("a\u001B[201~b\r\nc\rd\te\u0000"))
     }
@@ -115,7 +102,56 @@ class CopyFormsTest {
     fun theMarkdownOfATableSplitsNoFormulaOut() {
         val block = table("x", source = "h | i\n--|--\n=1 | a\t=2\n| =3 |")
 
-        assertEquals("h | i\n| --|--\n| =1 | a =2\n| =3 |", tableMarkdown(block))
+        assertEquals("h | i\n--|--\n'=1 | a =2\n| '=3 |", tableMarkdown(block))
+    }
+
+    @Test
+    fun everyCellOfAMarkdownTableIsMadeSafe() {
+        val cases = listOf(
+            "| a | b |\n|--|--|\n| =1+1 | -5 |" to "| a | b |\n|--|--|\n| '=1+1 | -5 |",
+            "a | b\n:-|-:\n=cmd | \uFF1Dx" to "a | b\n:-|-:\n'=cmd | '\uFF1Dx",
+            "> | =a |\n> |---|\n> | @b |" to "> | '=a |\n> |---|\n> | '@b |",
+            "| x \\| =y | **-12.5** |" to "| x \\| =y | **-12.5** |",
+            "| `+1+1` | **=HYPERLINK()** | [=x](y) |" to "| '`+1+1` | '**=HYPERLINK()** | '[=x](y) |",
+        )
+        cases.forEach { (source, safe) -> assertEquals(safe, tableMarkdown(table("x", source = source))) }
+    }
+
+    /** Reads every run of lines with a pipe as a table of one column, at its real place, but none in [skipped]. */
+    private fun parserSkipping(skipped: IntRange, start: (Int) -> Int = { it }) = MarkdownParser { source ->
+        Regex("""(?:^\|.*\|$\n?)+""", RegexOption.MULTILINE).findAll(source)
+            .filter { it.range.first !in skipped }
+            .map { found ->
+                val lines = found.value.trimEnd('\n').split('\n')
+                val cells = lines.map { listOf(RichLine(it.trim('|', ' '))) }
+                MarkdownBlock.Table(
+                    cells.first(),
+                    listOf(ColumnAlignment.Start),
+                    cells.drop(2),
+                    found.value.trimEnd('\n'),
+                    start(found.range.first),
+                )
+            }
+            .toList()
+    }
+
+    private val drawn = "| a |\n|---|\n| =1 |"
+    private val twice = "```\n$drawn\n```\n\n$drawn\n"
+
+    @Test
+    fun theTableIsGuardedWhereItStandsAndNotAnEqualTextBeforeIt() {
+        val copy = markdownCopy(twice, parserSkipping(skipped = 0..10))
+
+        assertEquals("```\n$drawn\n```\n\n| a |\n|---|\n| '=1 |\n", copy)
+    }
+
+    @Test
+    fun aTableWhosePlaceIsNotKnownGuardsEverythingFromThereOn() {
+        val source = "$drawn\n\n$drawn"
+        val safe = "| a |\n|---|\n| '=1 |"
+        listOf<(Int) -> Int>({ -1 }, { it + 1 }, { 0 }).forEach { start ->
+            assertEquals("$safe\n\n$safe", markdownCopy(source, parserSkipping(IntRange.EMPTY, start)))
+        }
     }
 
     @Test
