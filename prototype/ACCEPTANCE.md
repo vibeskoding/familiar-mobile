@@ -1,8 +1,8 @@
 # Familiar for Mobile prototype: acceptance checklist
 
 - Owner: `v-qa` (independent of the builders). Generated from `tools/acceptance/checks/*.js` by `node tools/acceptance.js --emit-md`; the same tables drive `tools/acceptance.js`, so this list and the run cannot drift.
-- Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (165 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
-- Size: **417 checks**, **841 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
+- Sources: `SPEC.md` §A screens, §C parity, §E scripts IS-01..16, §H story coverage; `docs/plan/05-stories.md` (217 M1-M3 stories); familiar-vscode `package.json` (49 mapped commands, 4 views, settings, colours).
+- Size: **699 checks**, **1330 check x layout runs**. Run it: `nice -n 10 node prototype/tools/acceptance.js` (one browser, file://).
 
 ## How to read a check
 
@@ -15,15 +15,656 @@
 
 | Scope | Items | Covered by a check |
 |---|---|---|
-| M1 stories | 80 | 80 |
-| M2 stories | 69 | 47 |
-| M3 stories | 16 | 15 |
+| M1 stories | 83 | 83 |
+| M2 stories | 114 | 94 |
+| M3 stories | 20 | 20 |
 | familiar-vscode parity checks (commands, views, settings, colours, behaviours) | 79 | 79 |
 | Interaction scripts IS-01..IS-16 | 16 | 16 |
 
 Not provable in a browser (listed in SPEC §H.4, never claimed): device timing and budgets, Keystore and crypto internals, OS flags, real decoders, real fold sensors. The prototype shows their UI states and the checks assert those states only.
 
 ## chat
+
+### AP-1 DEC-174: a recognised folder-trust prompt is answered in chat: the real folder, the two choices, nothing before the tap, one key (the number of the tapped label) after the fingerprint (TP)
+
+- Stories: US-205 | Screens: SC-15, SC-73 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Sketch onboarding copy}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-18
+4. Expect visible: "Trust this folder?"
+5. Expect visible: "/home/dev/work/atlas-web"
+6. Assert: the card buttons are exactly: No, exit|Yes, proceed|Open Terminal|Details
+7. Advance the simulated clock 60000 ms
+8. Assert: no key was sent: a minute passed without a tap
+9. Tap "Yes, proceed"
+10. Expect visible: "/Confirm it.s you/"
+11. Assert: no key was sent: the biometric is still open
+12. Tap "Fingerprint sensor"
+13. Advance the simulated clock 700 ms
+14. Advance the simulated clock 500 ms
+15. Assert: exactly the keys 1 were sent to s10
+16. Expect visible: "Answered here"
+17. Assert: the session is no longer waiting
+
+### AP-2 DEC-174: the option is chosen by its label: a new MCP server offers "use this server" and "continue without", never "all future servers"; the server name is verbatim (TP)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-22
+4. Expect visible: "Use a new MCP server?"
+5. Expect visible: "postgres-readonly"
+6. Expect visible: "Other choices of this prompt are only in the Terminal."
+7. Assert: the card buttons are exactly: Continue without using this MCP server|Use this MCP server|Open Terminal
+8. Expect NOT visible: "all future"
+9. Tap "Use this MCP server"
+10. Expect visible: "/Confirm it.s you/"
+11. Tap "Fingerprint sensor"
+12. Advance the simulated clock 700 ms
+13. Advance the simulated clock 500 ms
+14. Assert: exactly the keys 2 were sent to s06
+
+### AP-3 DEC-174: a sandbox network prompt shows the real host; "No" is the third option on the screen and the key is 3; "don't ask again" has no button (TP)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-23
+4. Expect visible: "Allow a network connection?"
+5. Expect visible: "registry.example.invalid"
+6. Assert: the card buttons are exactly: No|Yes|Open Terminal
+7. Assert: no button grants for later
+8. Tap "No"
+9. Expect visible: "/Confirm it.s you/"
+10. Tap "Fingerprint sensor"
+11. Advance the simulated clock 700 ms
+12. Advance the simulated clock 500 ms
+13. Assert: exactly the keys 3 were sent to s06
+
+### AP-4 DEC-174: only an exact recorded screen is recognised: unknown version, footer, option, order, casing, wrapped or injected subject, quoted dialog above the input box, a missing or different unresolved call are all refused (TP and TN), and hostile rows stay linear
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Assert: the six kinds are recognised and offer no lasting grant
+3. Assert: every near miss is refused
+4. Assert: a subject keeps every character but outer spaces
+5. Assert: 200,000 hostile characters per row are refused or read within 500 ms
+
+### AP-5 DEC-174: a hostile server name is shown as inert text with control, bidirectional and zero-width characters visible; the warning counts them (TP)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Do: the computer shows a mcp prompt
+4. Expect visible: "Contains 2 hidden characters, shown as escapes"
+5. Assert: the escapes are on screen, the markup is text, no image element was made
+6. Assert: no key was sent: nothing was tapped
+
+### AP-6 DEC-174 negative: an unrecognised prompt shows "Open Terminal" only; answering it by any call sends nothing; the session needs you and is not Working (TN)
+
+- Stories: US-205, US-206 | Screens: SC-15, SC-28 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-24
+4. Expect visible: "A dialog is open on the computer"
+5. Expect visible: "Answer in Terminal."
+6. Assert: the card buttons are exactly: Open Terminal
+7. Do: try to answer it by every route
+8. Assert: every route refused
+9. Advance the simulated clock 2000 ms
+10. Assert: no key was sent: unrecognised
+11. Assert: the session is waiting and nothing says Working
+12. Tap "Open Terminal"
+13. Assert: the terminal view opened and no key was typed for the user
+
+### AP-7 DEC-174 negative: the prompt changes while the fingerprint is asked, and again after it while the answer is on its way: nothing is sent, the card shows the new one and says so; a new tap answers that one (TN, then TP)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-22
+4. Tap "Use this MCP server"
+5. Expect visible: "/Confirm it.s you/"
+6. Do: the computer now asks about another server
+7. Tap "Fingerprint sensor"
+8. Advance the simulated clock 700 ms
+9. Advance the simulated clock 500 ms
+10. Assert: no key was sent: the prompt changed
+11. Expect visible: "This prompt changed. Nothing was sent."
+12. Expect visible: "filesystem"
+13. Tap "Use this MCP server"
+14. Expect visible: "/Confirm it.s you/"
+15. Tap "Fingerprint sensor"
+16. Advance the simulated clock 700 ms
+17. Do: the prompt changes while the answer is on its way
+18. Advance the simulated clock 500 ms
+19. Assert: no key was sent: the last read before the key saw another prompt
+20. Expect visible: "This prompt changed. Nothing was sent."
+21. Expect visible: "github"
+22. Tap "Use this MCP server"
+23. Expect visible: "/Confirm it.s you/"
+24. Tap "Fingerprint sensor"
+25. Advance the simulated clock 700 ms
+26. Advance the simulated clock 500 ms
+27. Assert: exactly the keys 2 were sent to s06
+
+### AP-8 DEC-174 negative: the prompt leaves while the fingerprint is asked, or while the answer is on its way: nothing is sent (TN)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-23
+4. Tap "Yes"
+5. Expect visible: "/Confirm it.s you/"
+6. Do: it is answered on the computer
+7. Tap "Fingerprint sensor"
+8. Advance the simulated clock 700 ms
+9. Advance the simulated clock 500 ms
+10. Assert: no key was sent: the session no longer waits
+11. Expect visible: "Answered on Studio desktop"
+12. Panel > Interaction scripts > run IS-22
+13. Tap "Use this MCP server"
+14. Expect visible: "/Confirm it.s you/"
+15. Tap "Fingerprint sensor"
+16. Advance the simulated clock 700 ms
+17. Do: the screen is gone at the last read
+18. Advance the simulated clock 500 ms
+19. Assert: no key was sent: nothing to answer at the last read
+20. Expect visible: "No longer waiting. Nothing was sent."
+
+### AP-9 DEC-174 negative: a wrong finger, a locked sensor and a cancel each send nothing and leave the card to answer (TN)
+
+- Stories: US-205 | Screens: SC-15, SC-73 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-22
+4. Do: the sensor does not recognise the finger
+5. Tap "Use this MCP server"
+6. Advance the simulated clock 500 ms
+7. Expect visible: "Not confirmed. Nothing was sent."
+8. Assert: no key was sent: wrong finger
+9. Do: the sensor is locked out
+10. Tap "Use this MCP server"
+11. Advance the simulated clock 500 ms
+12. Assert: no key was sent: lockout
+13. Do: back to the prompt
+14. Tap "Use this MCP server"
+15. Tap "Cancel"
+16. Advance the simulated clock 500 ms
+17. Assert: no key was sent: cancelled
+18. Assert: the card buttons are exactly: Continue without using this MCP server|Use this MCP server|Open Terminal
+
+### AP-10 DEC-174 negative: without a biometric at all the gate fails closed and nothing is sent (TN)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-22
+4. Do: the biometric helper is absent
+5. Tap "Use this MCP server"
+6. Advance the simulated clock 1000 ms
+7. Expect visible: "Not confirmed. Nothing was sent."
+8. Assert: no key was sent: no biometric
+
+### AP-11 DEC-174 negative: no button unless it is the only open request: with a hook card the screen makes no second card; a later request takes the buttons away (TN)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Do: the computer shows a mcp prompt
+4. Expect NOT visible: "Use a new MCP server?"
+5. Assert: only the permission card is open
+6. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+7. Do: install the approvals probe
+8. Panel > Interaction scripts > run IS-22
+9. Do: a second request of the session arrives
+10. Expect visible: "More than one request is open, so no button answers this one. Answer in Terminal."
+11. Do: try to answer the prompt anyway
+12. Assert: the prompt card offers no choice and the call refused
+13. Assert: no key was sent: two requests open
+
+### AP-12 DEC-174 negative: offline the buttons are off and the call refuses; a key that could not be sent asks for the fingerprint again on Retry (TN, then TP)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-18
+4. Expect visible: "Connect to Travel laptop to answer."
+5. Do: try to answer it anyway
+6. Assert: both choices are disabled and the call refused
+7. Assert: no key was sent: offline
+8. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+9. Do: install the approvals probe
+10. Do: the next send fails
+11. Panel > Interaction scripts > run IS-22
+12. Tap "Use this MCP server"
+13. Expect visible: "/Confirm it.s you/"
+14. Tap "Fingerprint sensor"
+15. Advance the simulated clock 700 ms
+16. Advance the simulated clock 500 ms
+17. Expect visible: "Not sent"
+18. Assert: no key was sent: the send failed
+19. Tap "Retry"
+20. Expect visible: "/Confirm it.s you/"
+21. Assert: no key was sent: Retry asks again first
+22. Tap "Fingerprint sensor"
+23. Advance the simulated clock 700 ms
+24. Advance the simulated clock 500 ms
+25. Assert: exactly the keys 2 were sent to s06
+26. Do: forget the key log
+27. Panel > Interaction scripts > run IS-23
+28. Tap "Yes"
+29. Expect visible: "/Confirm it.s you/"
+30. Tap "Fingerprint sensor"
+31. Advance the simulated clock 700 ms
+32. Do: the computer drops while the answer is on its way
+33. Advance the simulated clock 500 ms
+34. Expect visible: "Not sent"
+35. Assert: no key was sent: offline at the last moment
+
+### AP-13 DEC-175: answering in chat is on by default; switched off, cards show what waits with "Open Terminal" and no card answers, a prompt card included (TP, then TN)
+
+- Stories: US-205, US-209 | Screens: SC-39, SC-15 | Owner: b16-settings | Presets: phone
+1. Open route #/settings/privacy (deep link, same as a notification or shortcut)
+2. Expect visible: "Answer approvals and prompts in chat"
+3. Assert: the switch is on without being touched
+4. Do: switch it off
+5. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+6. Do: install the approvals probe
+7. Expect visible: "Answering in chat is off. Answer in Terminal."
+8. Assert: the card buttons are exactly: Open Terminal
+9. Do: try to answer by call, past the biometric
+10. Advance the simulated clock 500 ms
+11. Assert: nothing answered
+12. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+13. Do: install the approvals probe
+14. Panel > Interaction scripts > run IS-22
+15. Expect visible: "Answering in chat is off. Answer in Terminal."
+16. Assert: the card buttons are exactly: Open Terminal
+17. Assert: no key was sent: off
+18. Do: switch it on
+19. Expect visible: "Use this MCP server"
+
+### AP-14 US-206: a dialog the CLI reports as waiting ("dialog open") draws a card instead of Working, and the card goes when the dialog leaves (TP)
+
+- Stories: US-206 | Screens: SC-15, SC-28 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Do: the CLI reports a dialog while the turn runs
+4. Expect visible: "A dialog is open on the computer"
+5. Assert: no Working line
+6. Do: the dialog is answered on the computer
+7. Expect visible: "Answered on Studio desktop"
+8. Assert: no key was sent: the phone sent nothing
+
+### AP-15 US-206: a session whose computer has no hook package says why cards are missing and offers "Set up cards" (TP); with the hook, a waiting permission adds no card of its own and no note shows (TN)
+
+- Stories: US-206 | Screens: SC-15, SC-08 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-25
+4. Expect visible: "Permission prompt on the computer"
+5. Expect visible: "rm -rf ./dist && npm run build"
+6. Expect visible: "Cards are not set up on Studio desktop, so approvals, questions and plans wait in the Terminal."
+7. Assert: the card buttons are exactly: Set up cards|No|Yes|Open Terminal
+8. Tap "Set up cards"
+9. Assert: the consent sheet opened; nothing was installed or sent
+10. Press key Escape
+11. Do: another session waits on a computer without the hook and no screen is read
+12. Open route #/session/{Sketch onboarding copy}/chat (deep link, same as a notification or shortcut)
+13. Expect visible: "A dialog is open on the computer"
+14. Assert: a control named "Set up cards" is visible
+15. Do: the hook is installed and a session waits for a permission it shows on screen
+16. Open route #/session/{Weekly notes cleanup}/chat (deep link, same as a notification or shortcut)
+17. Advance the simulated clock 500 ms
+18. Expect NOT visible: "Set up cards"
+19. Assert: no card and no key: the hook card is the route
+
+### AP-16 US-209: a permission card names the sub-agent that asks, verbatim (TP); a card of the main session has no such line (TN)
+
+- Stories: US-209 | Screens: SC-15, SC-24 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-21
+4. Expect visible: "From sub-agent Write the fix"
+5. Assert: the announcement names it too
+6. Do: a hidden character in the name
+7. Expect visible: "/From sub-agent a\\u202Eb/"
+8. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+9. Expect visible: "Allow once"
+10. Assert: its card names no sub-agent
+
+### AP-17 US-209: the Agents panel is one line a row with the state in the name and title, done ones folded behind "9 done", a shell icon instead of the word, and counts that include background tasks and drop when one stops
+
+- Stories: US-209 | Screens: SC-85, SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: the chip counts agents and background tasks
+3. Tap "/\d+ agents?, \d+ running/"
+4. Expect visible: "14 agents, 3 running, 1 background task"
+5. Expect visible: "9 done"
+6. Assert: one line a row: no row is taller than 48 dp, and each names its state
+7. Assert: done rows are folded, failed and stopped ones show
+8. Assert: the task row has the shell icon and does not write "shell"
+9. Tap "9 done"
+10. Assert: fourteen agent rows
+11. Do: the background task stops
+12. Assert: a stopped task is not counted
+
+### AP-18 DEC-176: comments on a line (keyboard) and on selected text, plus a general note, are sent after the fingerprint as one deny message in text order (TP)
+
+- Stories: US-207 | Screens: SC-27, SC-73 | Owner: b08-cards | Presets: phone, tablet-landscape
+1. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+2. Scroll the transcript or list until visible: "Plan ready: 6 steps"
+3. Tap "Open plan"
+4. Do: focus the third step
+5. Press key Enter
+6. Type "Use secure storage" into field "field:Your comment"
+7. Press key Enter
+8. Expect visible: "Comments: 1"
+9. Do: select part of the first step
+10. Advance the simulated clock 100 ms
+11. Tap "Comment"
+12. Expect visible: "Add colour tokens"
+13. Type "Reuse ours" into field "field:Your comment"
+14. Tap "Add comment"
+15. Expect visible: "Comments: 2"
+16. Type "Keep it small." into field "field:General note"
+17. Expect visible: "Message to send"
+18. Tap "Send feedback"
+19. Expect visible: "/Confirm it.s you/"
+20. Assert: nothing is sent before the fingerprint
+21. Tap "Fingerprint sensor"
+22. Advance the simulated clock 700 ms
+23. Advance the simulated clock 500 ms
+24. Expect visible: "Feedback sent"
+25. Assert: the reason is exactly the message, comments in text order
+
+### AP-19 DEC-176: the message is byte for byte the one familiar-vscode builds, hidden characters are removed from comments, and empty input adds nothing (TP and TN)
+
+- Stories: US-207 | Screens: SC-27 | Owner: b08-cards | Presets: phone
+1. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+2. Assert: the same strings as familiar-vscode
+3. Assert: an empty comment or quote is not kept, a hidden character is removed
+
+### AP-20 DEC-176: "Approve, use auto mode" needs the fingerprint and switches the session to auto mode (TP); Enter in the note sends nothing, a plain "Keep planning" needs no fingerprint, and a session without auto mode has no such button (TN)
+
+- Stories: US-207 | Screens: SC-27, SC-73 | Owner: b08-cards | Presets: phone, tablet-landscape
+1. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+2. Scroll the transcript or list until visible: "Plan ready: 6 steps"
+3. Tap "Open plan"
+4. Assert: a control named "Approve, ask before edits" is visible
+5. Tap "field:General note"
+6. Press key Enter
+7. Advance the simulated clock 500 ms
+8. Assert: still pending
+9. Tap "Approve, use auto mode"
+10. Expect visible: "/Confirm it.s you/"
+11. Tap "Fingerprint sensor"
+12. Advance the simulated clock 700 ms
+13. Advance the simulated clock 500 ms
+14. Expect visible: "plan approved (Auto mode)"
+15. Assert: the session is in auto mode
+16. Do: a new plan in a session without auto mode
+17. Expect NOT visible: "Approve, use auto mode"
+18. Tap "Keep planning"
+19. Advance the simulated clock 500 ms
+20. Expect visible: "Sent back for more planning"
+
+### AP-21 US-208: Explain sends one visible message in familiar-vscode's words and says "Asked"; a second tap sends nothing; Seen turns the check green and the row stays; Undo still works (TP and TN)
+
+- Stories: US-208 | Screens: SC-15, SC-102 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: open the Decisions sheet
+3. Assert: the row actions are icons with names
+4. Do: tap Seen on decision 12
+5. Assert: the row stays in "Decided for you" with a green check
+6. Do: tap Explain twice
+7. Advance the simulated clock 100 ms
+8. Assert: one message, built from the item
+9. Assert: the row says Asked and its button is off
+10. Do: tap Undo on the seen row
+11. Advance the simulated clock 100 ms
+12. Assert: the box holds exactly "undo #12"
+
+### AP-22 US-208: the request to explain is the same string familiar-vscode builds for decisions, questions and titles it would not quote (TP and TN)
+
+- Stories: US-208 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Assert: the same strings
+3. Assert: a 200,000 character first line is titled and folded within 500 ms
+
+### AP-23 US-208: search covers the number, the text and the reason, ignoring case and accents (TP); a word found nowhere says so (TN)
+
+- Stories: US-208 | Screens: SC-102 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: add a decision with accents and a reason, then open the sheet
+3. Type "CAFE RESUME" into field "field:Search decisions"
+4. Expect visible: "/\b1 of \d+\b/"
+5. Assert: only that row is listed
+6. Do: search the number, then the reason
+7. Assert: the number and the reason find it; an unknown word finds nothing; an empty box lists all
+8. Type "zzzz" into field "field:Search decisions"
+9. Expect visible: "No decisions match"
+10. Press key Escape
+11. Assert: the first Escape cleared the search and kept the sheet
+
+### AP-24 US-208: a long decision ends in an ellipsis with "Show more" in the same paragraph; it opens and closes in place (TP); a short one has no button (TN)
+
+- Stories: US-208 | Screens: SC-102 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: add a long and a short decision
+3. Assert: the cut text ends in an ellipsis followed by the button, in one paragraph
+4. Do: show more
+5. Assert: the whole text and "Show less"
+
+### AP-25 DEC-176: every approval states its mode: "ask before edits" leaves a session that was in auto or accept-edits mode asking again, from the full plan and from the card in the chat (TP)
+
+- Stories: US-207 | Screens: SC-27, SC-15 | Owner: b08-cards | Presets: phone
+1. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+2. Do: the session is in auto mode
+3. Scroll the transcript or list until visible: "Plan ready: 6 steps"
+4. Tap "Open plan"
+5. Tap "Approve, ask before edits"
+6. Expect visible: "/Confirm it.s you/"
+7. Tap "Fingerprint sensor"
+8. Advance the simulated clock 700 ms
+9. Advance the simulated clock 500 ms
+10. Expect visible: "plan approved (Ask before edits)"
+11. Assert: the mode reads default
+12. Do: accept-edits mode and a second plan
+13. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+14. Scroll the transcript or list until visible: "Plan ready: 1 step"
+15. Tap "Approve"
+16. Expect visible: "/Confirm it.s you/"
+17. Tap "Fingerprint sensor"
+18. Advance the simulated clock 700 ms
+19. Advance the simulated clock 500 ms
+20. Advance the simulated clock 500 ms
+21. Assert: the mode reads default
+22. Assert: an approval without a mode is refused
+23. Advance the simulated clock 500 ms
+24. Assert: nothing was sent
+
+### AP-26 DEC-174(6): a plan prompt without a hook card offers manual edits only, never auto mode, and approving it leaves the session asking before edits (TP and TN)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Do: the hook package is declined and the session is in auto mode
+4. Do: the computer shows a plan prompt
+5. Expect visible: "Plan approval on the computer"
+6. Assert: the card buttons are exactly: Set up cards|Yes, manually approve edits|Open Terminal
+7. Do: ask for auto by call
+8. Assert: refused
+9. Assert: no key was sent: auto is not offered
+10. Tap "Yes, manually approve edits"
+11. Expect visible: "/Confirm it.s you/"
+12. Tap "Fingerprint sensor"
+13. Advance the simulated clock 700 ms
+14. Advance the simulated clock 500 ms
+15. Assert: exactly the keys 2 were sent to s06
+16. Assert: the mode reads default
+
+### AP-27 DEC-174: an identical prompt that took the place of the first one while the fingerprint was asked, or while the answer was on its way, gets no key: a card is bound to one instance of a prompt (TN)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-23
+4. Tap "Yes"
+5. Expect visible: "/Confirm it.s you/"
+6. Do: the first is answered on the computer and an identical prompt follows
+7. Tap "Fingerprint sensor"
+8. Advance the simulated clock 700 ms
+9. Advance the simulated clock 500 ms
+10. Assert: no key was sent: the same text is another prompt
+11. Expect visible: "This prompt changed. Nothing was sent."
+12. Do: cards declined: a permission prompt
+13. Advance the simulated clock 300 ms
+14. Panel > Interaction scripts > run IS-25
+15. Tap "Yes"
+16. Expect visible: "/Confirm it.s you/"
+17. Tap "Fingerprint sensor"
+18. Advance the simulated clock 700 ms
+19. Do: an identical command asks again while the answer is on its way
+20. Advance the simulated clock 500 ms
+21. Assert: no key was sent: another tool call
+22. Expect visible: "This prompt changed. Nothing was sent."
+
+### AP-28 DEC-174: a server or host name with letters outside ASCII, or one that looks like a configured server, gets a warning row; the server's command from the project's configuration is shown, and a server that has none is only refusable (TP and TN)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-22
+4. Expect visible: "npx pg-mcp --readonly"
+5. Assert: a plain configured name has no warning
+6. Do: the computer shows a mcp prompt
+7. Expect visible: "This name uses letters outside plain ASCII that can look like others."
+8. Expect visible: "No command for this name in the project’s configuration."
+9. Assert: the card buttons are exactly: Continue without using this MCP server|Open Terminal
+10. Do: the computer shows a mcp prompt
+11. Expect visible: "This name looks like the configured server "postgres-readonly" but is not it."
+12. Do: the computer shows a network prompt
+13. Expect visible: "This host is written in punycode and may look like another."
+14. Do: the computer shows a network prompt
+15. Assert: a plain host has no warning
+16. Assert: no key was sent: nothing was tapped
+17. Panel > Interaction scripts > run IS-22
+18. Tap "Use this MCP server"
+19. Expect visible: "/Confirm it.s you/"
+20. Do: the server's command changes in the project
+21. Tap "Fingerprint sensor"
+22. Advance the simulated clock 700 ms
+23. Advance the simulated clock 500 ms
+24. Assert: no key was sent: another command than the one shown
+
+### AP-30 DEC-174 negative: a server set up only for the computer, or only by another project, gives the new server no command: only the refusal and Open Terminal, and no call can use it (TN)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Do: the project defines no server; the computer has one of that name
+4. Panel > Interaction scripts > run IS-22
+5. Expect visible: "No command for this name in the project’s configuration."
+6. Expect visible: "A server of this name set up for the computer or user is a different one."
+7. Expect NOT visible: "npx pg-mcp --readonly"
+8. Expect NOT visible: "npx other-project-server"
+9. Assert: the card buttons are exactly: Continue without using this MCP server|Open Terminal
+10. Do: try to use it anyway
+11. Assert: the call refuses
+12. Assert: no key was sent: no project definition
+
+### AP-31 DEC-174: the card shows the command of the session's own project, never a same-named one of the computer; a different one elsewhere is flagged, and two definitions in the project offer no use (TP and TN)
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Do: the computer's server of that name runs something else
+4. Panel > Interaction scripts > run IS-22
+5. Expect visible: "npx pg-mcp --readonly"
+6. Expect visible: "A server of the same name is set up for the whole computer or user and runs something else: "npx pg-mcp --write"."
+7. Assert: the card buttons are exactly: Continue without using this MCP server|Use this MCP server|Open Terminal
+8. Assert: the card is bound to the project and the scope
+9. Tap "Use this MCP server"
+10. Expect visible: "/Confirm it.s you/"
+11. Tap "Fingerprint sensor"
+12. Advance the simulated clock 700 ms
+13. Advance the simulated clock 500 ms
+14. Assert: exactly the keys 2 were sent to s06
+15. Do: forget the key log
+16. Do: the project now defines the name twice
+17. Do: the computer shows a mcp prompt
+18. Expect visible: "This project defines this name more than once"
+19. Assert: the card buttons are exactly: Continue without using this MCP server|Open Terminal
+20. Assert: no key was sent: nothing was tapped
+
+### AP-32 DEC-174 negative: a look-alike server that appears after the card is shown sends nothing and makes a card that warns; a computer server of the same name without a command is not shown as an empty command
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Do: the computer's server of that name has no command
+4. Panel > Interaction scripts > run IS-22
+5. Expect visible: "npx pg-mcp --readonly"
+6. Expect NOT visible: "runs something else"
+7. Expect visible: "set up for the whole computer or user, and its command is not known."
+8. Tap "Use this MCP server"
+9. Expect visible: "/Confirm it.s you/"
+10. Do: a look-alike name appears
+11. Tap "Fingerprint sensor"
+12. Advance the simulated clock 700 ms
+13. Advance the simulated clock 500 ms
+14. Assert: no key was sent: a warning the user has not seen
+15. Expect visible: "This prompt changed. Nothing was sent."
+16. Expect visible: "This name looks like the configured server "postgres-read0nly" but is not it."
+
+### AP-33 DEC-174 negative: a computer server of the same name without a command that appears after the card is shown sends nothing; the new card says its command is not known
+
+- Stories: US-205 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Do: no server is set up for the computer
+4. Panel > Interaction scripts > run IS-22
+5. Expect NOT visible: "its command is not known"
+6. Tap "Use this MCP server"
+7. Expect visible: "/Confirm it.s you/"
+8. Do: the computer gets a server of that name without a command
+9. Tap "Fingerprint sensor"
+10. Advance the simulated clock 700 ms
+11. Advance the simulated clock 500 ms
+12. Assert: no key was sent: a server nobody can tell from the project's
+13. Expect visible: "This prompt changed. Nothing was sent."
+14. Expect visible: "set up for the whole computer or user, and its command is not known."
+
+### AP-29 DEC-174: a key needs the fingerprint itself: the prompt has no PIN, shows the option number and label it will send, and a device-credential result sends nothing (TP and TN)
+
+- Stories: US-205 | Screens: SC-15, SC-73 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+2. Do: install the approvals probe
+3. Panel > Interaction scripts > run IS-22
+4. Tap "Use this MCP server"
+5. Expect visible: "/Confirm it.s you/"
+6. Expect visible: "Sends option 2, "Use this MCP server""
+7. Assert: no way to a PIN
+8. Tap "Cancel"
+9. Advance the simulated clock 500 ms
+10. Do: a device credential answers instead
+11. Tap "Use this MCP server"
+12. Advance the simulated clock 1000 ms
+13. Assert: no key was sent: a PIN is not a fingerprint
+14. Expect visible: "Not confirmed. Nothing was sent."
+15. Do: the fingerprint again
+16. Tap "Use this MCP server"
+17. Expect visible: "/Confirm it.s you/"
+18. Tap "Fingerprint sensor"
+19. Advance the simulated clock 700 ms
+20. Advance the simulated clock 500 ms
+21. Assert: exactly the keys 2 were sent to s06
+22. Assert: a permission card of the hook still takes the device credential
+23. Tap "Allow once"
+24. Expect visible: "/Confirm it.s you/"
+25. Assert: a control named "Use PIN" is visible
 
 ### OF1-1 Owner feedback 2026-12-22 #1: the bookmark toggle under a response saves {sessionId, entryId, savedAt} and nothing else (no message text, DEC-109); toggling again removes it
 
@@ -246,11 +887,11 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 9. Advance the simulated clock 1600 ms
 10. Expect visible: "No command has run in this session yet."
 
-### OF2-7 Owner feedback 2026-12-22 #2: limits and hostile text: empty and 2,001 characters are refused, 2,000 are accepted; HTML and bidi text is shown as text
+### OF2-7 Owner feedback 2026-12-22 #2 and DEC-150: an empty question is refused, a long one (2,001 and 100,000 characters) is accepted; HTML and bidi text is shown as text
 
 - Stories: none | Screens: SC-99 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
-2. Assert: empty, blank and 2001 characters are refused; 2000 is accepted
+2. Assert: empty and blank are refused (TN); 2001 characters are accepted (TP), the old limit is gone
 3. Assert: a second question while one is answered is refused as busy
 4. Advance the simulated clock 1600 ms
 5. Assert: parse accepts /btw forms only
@@ -328,14 +969,15 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Assert: clean lines: no fill on body rows (no zebra) and no vertical borders
 7. Assert: the header row is bold
 
-### OF4-2 Owner feedback 2026-12-22 #4: only the table scrolls sideways (never the pane or the page); long cells wrap at a maximum width
+### OF4-2 Owner feedback 2026-12-22 #4 as changed by B3: cells wrap first; a table scrolls sideways (alone, never the pane or the page) only when its minimum widths do not fit
 
-- Stories: none | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
+- Stories: US-201 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
 1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
 2. Do: scroll the transcript to e-tbl-a1 + 0 px
-3. Assert: the wrap is the horizontal scroller and the transcript does not scroll sideways
-4. Assert: the long Notes cell wraps within 20 rem (it is several lines tall)
-5. Assert: the wrap can be scrolled sideways and reached by keyboard (tabindex 0, named)
+3. Assert: the five-column table fits its pane at every size: no sideways scroll, and the transcript has none either
+4. Assert: the long Notes cell wraps (it is several lines tall)
+5. Assert: the eight-column table does not fit a narrow pane: it scrolls inside itself, the transcript does not
+6. Assert: the wrap can be scrolled sideways and reached by keyboard (tabindex 0, named)
 
 ### OF4-3 Owner feedback 2026-12-22 #4: Copy table offers Markdown and TSV; the copies hold every row, keep the alignment row and escape pipes; TSV has one tab-separated line per row
 
@@ -474,7 +1116,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 9. Expect visible: "claude 2.4.1"
 10. Expect NOT visible: "newer than tested"
 
-### OF7-1 Owner feedback 2026-12-22 #7: the permission card (inline and the detail pane): Deny and Allow once have the same height, font size, weight, line height and radius, and neither has an icon
+### OF7-1 Owner feedback 2026-12-22 #7: the permission card (inline and the detail pane): Deny and Allow once have the same height, font size, weight, line height and radius, neither has an icon, and each is as wide as its label plus padding and at most 3 times its label (no equal width, DEC-163)
 
 - Stories: none | Screens: SC-24, SC-15 | Owner: b08-cards | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
 1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
@@ -513,23 +1155,23 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 5. Advance the simulated clock 500 ms
 6. Assert: after the answer no glyph is printed
 
-### OF8-1 Owner feedback 2026-12-22 #8: the more menu has Add folder... (enabled on a live session) and the two Move items; Move to current project only where it applies
+### OF8-1 Owner feedback 2026-12-22 #8: the more menu has Add directory... (enabled on a live session) and the two Move items; Move to current project only where it applies
 
 - Stories: none | Screens: SC-15, SC-12 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
 1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
 2. Tap "More actions"
-3. Assert: a control named "Add folder…" is visible
+3. Assert: a control named "Add directory…" is visible
 4. Assert: a control named "Move to current project" is visible
-5. Assert: a control named "Move to folder…" is visible
-6. Assert: all three are enabled and in the order Details, Add folder, Move to current project, Move to folder, Session actions
+5. Assert: a control named "Change directory…" is visible
+6. Assert: all three are enabled and in the order Move to current project, Change directory, Add directory, with no submenu
 7. Press key Escape
 8. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 9. Tap "More actions"
-10. Assert: a control named "Add folder…" is visible
+10. Assert: a control named "Add directory…" is visible
 11. Expect NOT visible: "Move to current project"
-12. Assert: a working session: Move to folder is disabled with its reason, Add folder is enabled
+12. Assert: a working session: Change directory is disabled with its reason, Add directory is enabled
 
-### OF8-2 Owner feedback 2026-12-22 #8: Add folder is disabled with its reason when the session is not live here (not running, open in VS Code) or the computer is offline
+### OF8-2 Owner feedback 2026-12-22 #8: Add directory is disabled with its reason when the session is not live here (not running, open in VS Code) or the computer is offline
 
 - Stories: none | Screens: SC-15, SC-12 | Owner: b09-chat-screen | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
 1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
@@ -546,19 +1188,19 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 12. Assert: offline: disabled, the connection reason
 13. Assert: the lib refuses while offline
 
-### OF8-3 Owner feedback 2026-12-22 #8: Add folder: picker "Add a folder to this session" starts at the session folder (already part: off), a folder inside is added straight away, the transcript records it, Details and the subtitle list it; settings and the session row are untouched
+### OF8-3 Owner feedback 2026-12-22 #8: Add directory: picker "Add a directory to this session" starts at the session folder (already part: off), a folder inside is added straight away, the transcript records it, Details and the subtitle list it; settings and the session row are untouched
 
 - Stories: none | Screens: SC-12, SC-15 | Owner: b04-projects | Presets: phone, phone-land, fold-book, fold-tabletop, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Do: remember settings and session row
 3. Tap "More actions"
-4. Tap "Add folder…"
-5. Expect visible: "Add a folder to this session"
+4. Tap "Add directory…"
+5. Expect visible: "Add a directory to this session"
 6. Expect visible: "Already part of this session"
 7. Assert: the button is off for the session folder
 8. Tap "assets"
 9. Expect visible: "For this session only. Nothing is saved to settings."
-10. Tap "Add folder"
+10. Tap "Add directory"
 11. Expect visible: "Adding…"
 12. Advance the simulated clock 1400 ms
 13. Expect visible: "Added assets for this session"
@@ -576,31 +1218,31 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: none | Screens: SC-12 | Owner: b04-projects | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Tap "More actions"
-3. Tap "Add folder…"
+3. Tap "Add directory…"
 4. Tap "work"
 5. Assert: the parent folder is selectable
-6. Tap "Add folder"
+6. Tap "Add directory"
 7. Expect visible: "answering the folder prompt with “Yes, for this session”"
 8. Advance the simulated clock 1400 ms
 9. Expect visible: "Added work for this session"
 10. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 11. Tap "More actions"
-12. Tap "Add folder…"
+12. Tap "Add directory…"
 13. Tap "bin"
-14. Tap "Add folder"
+14. Tap "Add directory"
 15. Do: the session refuses
 16. Advance the simulated clock 1400 ms
-17. Expect visible: "The session did not accept this folder. Try again."
+17. Expect visible: "The session did not accept this directory. Try again."
 18. Assert: only the first folder was recorded
 19. Assert: the root and an added folder are refused by the check, another folder is allowed
 
-### OF8-5 Owner feedback 2026-12-22 #8: Move to folder... in the more menu opens the same flow as the list (the folder picker in move mode); Move to current project is offered only outside the current project
+### OF8-5 Owner feedback 2026-12-22 #8: Change directory... in the more menu opens the same flow as the list (the folder picker in move mode); Move to current project is offered only outside the current project
 
 - Stories: none | Screens: SC-12, SC-20 | Owner: b04-projects | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Tap "More actions"
-3. Tap "Move to folder…"
-4. Expect visible: "Move to folder"
+3. Tap "Change directory…"
+4. Expect visible: "Change directory"
 5. Assert: a control named "=Move here" is visible
 6. Press key Escape
 7. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
@@ -676,14 +1318,14 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
 2. Do: load earlier items until "Large item (1.2 MiB)" is rendered
 3. Scroll the transcript or list until visible: "Large item (1.2 MiB)"
-4. Do: load earlier items until "Unsupported item: telemetry_note" is rendered
-5. Scroll the transcript or list until visible: "Unsupported item: telemetry_note"
-6. Do: load earlier items until "Ran an agent" is rendered
+4. Do: load earlier items until "Ran an agent" is rendered
+5. Expect NOT visible: "Unsupported item"
+6. Expect NOT visible: "telemetry_note"
 7. Scroll the transcript or list until visible: "Ran an agent"
 8. Tap "Ran an agent"
 9. Assert: the subagent row shows its name and 7 steps or tools
-10. Do: load earlier items until "Earlier messages were summarised" is rendered
-11. Scroll the transcript or list until visible: "Earlier messages were summarised"
+10. Do: load earlier items until "Compacted ·" is rendered
+11. Scroll the transcript or list until visible: "Compacted ·"
 
 ### C-027-1 Send: Sending then Sent; on-screen Enter is a newline
 
@@ -709,15 +1351,144 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 8. Press key Enter
 9. Expect visible: "Sending"
 
-### C-027-3 Message limit: counter at 90 %, Send disabled above 102,400 bytes
+### C-027-8 DEC-64: "Enter sends" off in Settings reaches the composer: hardware Enter is a newline and Ctrl+Enter sends
+
+- Stories: US-027, US-126 | Screens: SC-39, SC-15 | Owner: b16-settings | Presets: phone
+1. Panel toggle "Hardware keyboard attached" = true
+2. Open route #/settings/keyboard (deep link, same as a notification or shortcut)
+3. Do: switch "Enter sends the message" off
+4. Assert: the setting is off
+5. Open route #/session/{Sketch onboarding copy}/chat (deep link, same as a notification or shortcut)
+6. Tap "field:Message"
+7. Press key a
+8. Press key Enter
+9. Press key b
+10. Expect NOT visible: "Sending"
+11. Assert: Enter inserted a newline
+12. Press key Control+Enter
+13. Expect visible: "Sending"
+
+### C-027-3 DEC-150: no message size limit; 102,401 bytes is sent: no counter, no "Message too long", Send enabled (TN: the old refusal is gone)
 
 - Stories: US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
 1. Open route #/session/{Sketch onboarding copy}/chat (deep link, same as a notification or shortcut)
 2. Type "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" into field "field:Message"
-3. Expect visible: "Message too long (102,401 bytes; limit 102,400)"
-4. Assert: Send is disabled
-5. Type "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" into field "field:Message"
-6. Assert: Send is enabled at exactly the limit
+3. Expect NOT visible: "Message too long"
+4. Expect NOT visible: "/of 102,400 bytes/"
+5. Assert: Send is enabled above the old 102,400-byte cap (TP)
+6. Tap "Send"
+7. Expect visible: "Sending"
+8. Advance the simulated clock 1000 ms
+9. Expect visible: "Sent"
+10. Assert: the whole 102,401-byte message is in the transcript (nothing cut)
+
+### C-027-4 DEC-150, US-027.4: a 1 MiB message is sent in chunks with progress and Cancel; Cancel keeps the text (Not sent, Retry); Retry sends it whole
+
+- Stories: US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Sketch onboarding copy}/chat (deep link, same as a notification or shortcut)
+2. Do: fill the composer with 1 MiB
+3. Expect NOT visible: "Message too long"
+4. Tap "Send"
+5. Advance the simulated clock 300 ms
+6. Expect visible: "/Sending \d+ %/"
+7. Assert: a control named "Cancel" is visible
+8. Tap "Cancel"
+9. Expect visible: "Not sent"
+10. Assert: a control named "Retry" is visible
+11. Assert: no Cancel button is left
+12. Tap "Retry"
+13. Advance the simulated clock 400 ms
+14. Expect visible: "/Sending \d+ %/"
+15. Advance the simulated clock 2000 ms
+16. Expect visible: "Sent"
+17. Expect NOT visible: "Not sent"
+18. Assert: the whole 1 MiB message was delivered byte-identical (TP) and no Cancel is left
+
+### C-027-5 DEC-150: an unknown slash command is sent as typed (TP); a known one is not changed; nothing is blocked client-side (TN)
+
+- Stories: US-027, US-032 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Sketch onboarding copy}/chat (deep link, same as a notification or shortcut)
+2. Type "/frobnicate --now" into field "field:Message"
+3. Assert: Send is enabled for an unknown command
+4. Tap "Send"
+5. Expect visible: "Sending"
+6. Expect visible: "/frobnicate --now"
+7. Expect NOT visible: "Unknown command"
+8. Advance the simulated clock 500 ms
+9. Expect visible: "Sent"
+
+### C-027-6 DEC-150, US-175: /exit and /quit in the composer detach: system row, nothing sent or queued (TP); "/exit now" and "say /exit" are sent as typed (TN)
+
+- Stories: US-175, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Sketch onboarding copy}/chat (deep link, same as a notification or shortcut)
+2. Type "/exit" into field "field:Message"
+3. Tap "Send"
+4. Expect visible: "Detached. The session keeps running."
+5. Expect NOT visible: "Sending"
+6. Assert: the composer is empty and no user bubble /exit exists
+7. Type "/quit" into field "field:Message"
+8. Tap "Send"
+9. Assert: a second row for /quit
+10. Type "/exit now" into field "field:Message"
+11. Tap "Send"
+12. Expect visible: "Sending"
+13. Expect visible: "/exit now"
+
+### C-027-7 DEC-150: /exit detaches also while the agent works: nothing is queued
+
+- Stories: US-175, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Type "/exit" into field "field:Message"
+3. Tap "Send"
+4. Expect visible: "Detached. The session keeps running."
+5. Expect NOT visible: "Queued"
+
+### C-041-3 DEC-150, US-175: Terminal: an unknown slash command is sent as typed and answered by the program (TP), never "Unknown command" (TN)
+
+- Stories: US-041, US-175 | Screens: SC-16 | Owner: b10-terminal | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/terminal (deep link, same as a notification or shortcut)
+2. Advance the simulated clock 1500 ms
+3. Expect visible: "esc to interrupt"
+4. Do: focus the terminal input
+5. Press key /
+6. Press key f
+7. Press key o
+8. Press key o
+9. Press key Enter
+10. Advance the simulated clock 1500 ms
+11. Expect NOT visible: "Unknown command"
+12. Expect visible: "/foo"
+13. Expect visible: "Noted."
+
+### C-041-4 DEC-150, US-175: Terminal: /exit and Ctrl+D on an empty prompt detach (row, nothing sent); Ctrl+D on a non-empty prompt does nothing
+
+- Stories: US-041, US-175 | Screens: SC-16 | Owner: b10-terminal | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/terminal (deep link, same as a notification or shortcut)
+2. Advance the simulated clock 1500 ms
+3. Expect visible: "esc to interrupt"
+4. Do: focus the terminal input
+5. Press key /
+6. Press key e
+7. Press key x
+8. Press key i
+9. Press key t
+10. Press key Enter
+11. Advance the simulated clock 1500 ms
+12. Expect visible: "Detached. The session keeps running."
+13. Expect NOT visible: "Noted."
+14. Press key a
+15. Press key Control+d
+16. Assert: one row only: a non-empty prompt is not a detach
+17. Press key Backspace
+18. Press key Control+d
+19. Assert: an empty prompt detaches again
+
+### C-041-5 DEC-150: Terminal paste has no cap: 100,000 characters and a 5,000-character line pass whole (TP); control characters are still removed (TN)
+
+- Stories: US-041 | Screens: SC-16 | Owner: b10-terminal | Presets: phone, tablet-landscape
+1. Assert: sanitizePaste keeps every character
+2. Assert: control characters and ESC are still removed
+3. Assert: a bracketed paste of 100,000 characters reaches the program whole
 
 ### C-028-1 Offline: composer stays on, message queues as Will send when connected
 
@@ -742,21 +1513,20 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-029 | Screens: SC-58, SC-15 | Owner: b02-sess-actions | Presets: phone
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "More"
-3. Tap "Session actions"
-4. Tap "End session"
-5. Expect visible: "Interrupt only stops the current turn"
-6. Expect keyboard focus on "Cancel"
-7. Press key Escape
-8. Expect NOT visible: "Interrupt only stops the current turn"
-9. Assert: Fix flaky login test state is working
-10. Assert: the working line is still shown
+3. Tap "End session"
+4. Expect visible: "Interrupt only stops the current turn"
+5. Expect keyboard focus on "Cancel"
+6. Press key Escape
+7. Expect NOT visible: "Interrupt only stops the current turn"
+8. Assert: Fix flaky login test state is working
+9. Assert: the working line is still shown
 
-### C-126-2 Esc in the composer stops a running turn from 840 dp with a hardware keyboard, and never below 840 dp (US-126.2)
+### C-126-2 Esc in the composer stops a running turn from 840 dp with a hardware keyboard, and never below 840 dp; no "Esc to stop" hint is drawn (US-126.2, H-15)
 
 - Stories: US-126 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Panel toggle "Hardware keyboard attached" = true
 2. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
-3. Expect visible: "Esc to stop" [only: wide]
+3. Expect NOT visible: "Esc to stop"
 4. Tap "field:Message"
 5. Press key Escape
 6. Advance the simulated clock 900 ms
@@ -935,33 +1705,35 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 9. Advance the simulated clock 500 ms
 10. Expect visible: "Answered here"
 
-### C-037-1 Plan review: summary card, Open plan link, Keep planning with feedback
+### C-037-1 Plan review: summary card, Open plan link, a general note sent as feedback after the fingerprint (US-037.3)
 
 - Stories: US-037 | Screens: SC-27 | Owner: b08-cards | Presets: phone, tablet-landscape
 1. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
 2. Scroll the transcript or list until visible: "Plan ready: 6 steps"
 3. Tap "Open plan"
 4. Expect visible: "Dark mode for the settings page"
-5. Tap "Keep planning"
-6. Type "Skip the docs step" into field "field:feedback"
-7. Tap "Send"
-8. Expect visible: "Feedback sent"
+5. Type "Skip the docs step" into field "field:General note"
+6. Tap "Send feedback"
+7. Expect visible: "/Confirm it.s you/"
+8. Tap "Fingerprint sensor"
+9. Advance the simulated clock 700 ms
+10. Advance the simulated clock 500 ms
+11. Expect visible: "Feedback sent"
 
-### C-037-2 Plan review: choose Ask before edits or Accept edits next to Approve, then biometric
+### C-037-2 Plan review: approve with manual edits or with auto mode, both behind the biometric (DEC-176)
 
 - Stories: US-037 | Screens: SC-27, SC-73 | Owner: b08-cards | Presets: phone, tablet-landscape
 1. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
 2. Scroll the transcript or list until visible: "Plan ready: 6 steps"
 3. Tap "Open plan"
-4. Assert: a control named "Ask before edits" is visible
-5. Assert: a control named "Accept edits" is visible
-6. Tap "Accept edits"
-7. Tap "Approve"
-8. Expect visible: "/Confirm it.s you/"
-9. Tap "Fingerprint sensor"
-10. Advance the simulated clock 700 ms
-11. Advance the simulated clock 500 ms
-12. Expect visible: "Answered here"
+4. Assert: a control named "Approve, ask before edits" is visible
+5. Assert: a control named "Approve, use auto mode" is visible
+6. Tap "Approve, ask before edits"
+7. Expect visible: "/Confirm it.s you/"
+8. Tap "Fingerprint sensor"
+9. Advance the simulated clock 700 ms
+10. Advance the simulated clock 500 ms
+11. Expect visible: "Answered here"
 
 ### C-038-1 Card lifecycle: expired, answered on computer
 
@@ -1148,16 +1920,21 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 9. Press key Enter
 10. Expect visible: "Folder trusted"
 
-### C-049-1 Session open in VS Code is read-only with the how-to sheet
+### C-049-1 Session open in VS Code is read-only; Continue here asks first, and offline shows the how-to sheet
 
 - Stories: US-049 | Screens: SC-18, SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop
 1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
 2. Expect visible: "/Read-only . open in Visual Studio Code on Studio desktop/"
 3. Assert: the composer slot is one read-only line: no text field and no Send
 4. Tap "Continue here"
-5. Expect visible: "close the chat tab"
-6. Tap "Got it"
-7. Expect NOT visible: "Got it"
+5. Expect visible: "The tab on Studio desktop closes."
+6. Tap "Cancel"
+7. Expect visible: "/Read-only . open in Visual Studio Code/"
+8. Do: the computer goes offline
+9. Tap "Continue here"
+10. Expect visible: "close the chat tab"
+11. Tap "Got it"
+12. Expect NOT visible: "Got it"
 
 ### C-050-1 Session attached in a terminal elsewhere stays read-only
 
@@ -1198,15 +1975,37 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Tap "badges-preview.png"
 4. Expect visible: "PNG"
 
-### C-103-1 Attach a photo: picker, preview, size cap, path added to the message
+### C-103-1 Attach a photo: picker, upload with progress and Cancel, token [Image #N] added to the message with a chip (US-190); DEC-150: no size refusal, a 24 MiB photo is offered and uploaded
 
 - Stories: US-103 | Screens: SC-72 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
 2. Tap "Add to message"
 3. Tap "Attach photo"
-4. Expect visible: "too large, limit 20 MiB"
-5. Tap "IMG_0042.jpg"
-6. Assert: the upload path is added to the message
+4. Expect NOT visible: "too large"
+5. Expect NOT visible: "limit 20 MiB"
+6. Assert: the 24 MiB photo is enabled (TN: not refused)
+7. Tap "whiteboard_scan.png"
+8. Advance the simulated clock 500 ms
+9. Expect visible: "/Uploading whiteboard_scan.png . \d+ %/"
+10. Assert: a control named "Cancel" is visible
+11. Tap "Cancel"
+12. Expect visible: "IMG_0042.jpg"
+13. Assert: Cancel adds nothing to the message
+14. Tap "whiteboard_scan.png"
+15. Advance the simulated clock 3000 ms
+16. Assert: the token of the photo is added to the message (US-190)
+17. Expect visible: "[Image #1] whiteboard_scan.png"
+
+### C-103-2 Attach a small photo: the upload ends by itself and the token is added (US-190)
+
+- Stories: US-103 | Screens: SC-72 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Add to message"
+3. Tap "Attach photo"
+4. Tap "IMG_0042.jpg"
+5. Advance the simulated clock 1000 ms
+6. Assert: the token of the photo is added to the message (US-190)
+7. Expect visible: "[Image #1] IMG_0042.jpg"
 
 ### C-137-1 Terminal beside the chat from 1200 dp; it replaces the chat below that, and always in book and tabletop (US-133.1)
 
@@ -1260,7 +2059,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Do: select the sentence "The click returns before navigation ends." in the transcript
 3. Expect visible: "Quote"
 4. Tap "Quote selection"
-5. Assert: the composer text itself holds the quote: "> selection" then a blank line
+5. Assert: the composer text itself holds the quote: "> selection" then one line break, no blank line
 6. Assert: the composer has focus
 7. Expect NOT visible: "Quote selection"
 
@@ -1287,20 +2086,22 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 ### C-142-2 S3: Rewind to here confirms first (Cancel has focus); Cancel changes nothing; Rewind marks later entries rewound and pre-fills the composer
 
 - Stories: US-020, US-139 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
-1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Tap "Message actions"
 3. Tap "Rewind to here"
-4. Expect visible: "The conversation goes back to this message. Later messages stay in the history as rewound."
-5. Expect keyboard focus on "Cancel"
-6. Tap "Cancel"
-7. Expect NOT visible: "The conversation goes back to this message"
-8. Assert: Cancel left the composer empty
-9. Assert: Cancel marked nothing rewound
-10. Tap "Message actions"
-11. Tap "Rewind to here"
-12. Tap "Rewind"
-13. Assert: the composer is pre-filled with the rewound message
-14. Assert: later entries are marked rewound
+4. Expect visible: "This message and everything after it leave the conversation"
+5. Expect visible: "They stay in the history as rewound"
+6. Expect keyboard focus on "Cancel"
+7. Tap "Cancel"
+8. Expect NOT visible: "This message and everything after it leave the conversation"
+9. Assert: Cancel left the composer empty
+10. Assert: Cancel marked nothing rewound
+11. Tap "Message actions"
+12. Tap "Rewind to here"
+13. Tap "Rewind"
+14. Advance the simulated clock 700 ms
+15. Assert: the composer is pre-filled with the rewound message
+16. Assert: later entries are marked rewound
 
 ### C-142-3 S3: the message menu lists Copy, Edit and resend, Fork from here, Rewind to here, each with an icon
 
@@ -1409,13 +2210,13 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Expect visible: "Context window: 1M tokens"
 7. Expect NOT visible: "Auto-compacts"
 8. Assert: a control named "Compact now" is visible
-9. Assert: Compact now is disabled while the agent is working
+9. Expect visible: "Compacts when this turn ends."
 10. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
 11. Assert: a control named "Context 88 % used" is visible
 12. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 13. Assert: a control named "Context 31 % used" is visible
 
-### C-145-2 T3: Compact now on an idle session shows the working line with the verb "Compacting conversation" (cannot be queued behind)
+### C-145-2 T3: Compact now on an idle session runs at once and shows the working line with the verb "Compacting conversation"
 
 - Stories: US-024, US-145 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
@@ -1423,15 +2224,17 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Tap "Compact conversation"
 4. Assert: the working line verb is "Compacting conversation…" with elapsed time
 
-### C-145-3 T3: when compaction ends the transcript gets "Conversation compacted · Nk → Nk tokens" and the ring falls
+### C-145-3 T3: when compaction ends the transcript gets "Compacted · N% of 1M context · HH:MM", its tokens under it, and the ring falls
 
 - Stories: US-024, US-145 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
 2. Tap "Commands"
 3. Tap "Compact conversation"
 4. Advance the simulated clock 8000 ms
-5. Expect visible: "/Conversation compacted . \d+k . \d+k tokens/"
-6. Assert: the ring dropped below its old 31 %
+5. Expect visible: "/Compacted . \d+% of 1M context . \d\d:\d\d/"
+6. Tap "/Compacted . \d+%/"
+7. Expect visible: "/\d+k . \d+k tokens/"
+8. Assert: the ring dropped below its old 31 %
 
 ### C-146-1 T4: from 600 dp every footer item shows and there is no composer overflow; on a phone the overflow lists the rest with live values
 
@@ -1487,6 +2290,2889 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Type "@login" into field "field:Message"
 3. Advance the simulated clock 600 ms
 4. Assert: centred modal with a scrim; rows one line (at most 44 dp)
+
+### BC-CH1 US-214: Chat history lists your prompts newest first; a search finds both sides with "You" or "AI" and the words marked; a tap scrolls to the message and tints it (TP)
+
+- Stories: US-214 | Screens: SC-15, SC-104 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 3 entries in the transcript of s05
+3. Tap "More actions"
+4. Tap "Chat history"
+5. Assert: your prompts only, newest first
+6. Type "BADGE" into field "field:Search this chat"
+7. Assert: both sides, newest first, the hit marked, the accents and case aside
+8. Type "cafe" into field "field:Search this chat"
+9. Expect visible: "1 message"
+10. Tap "/Fix the Café badge/"
+11. Assert: the sheet closed and the message is tinted and has the focus
+12. Advance the simulated clock 1600 ms
+13. Assert: the tint is gone
+14. Assert: no "null" or "undefined" is shown
+
+### BC-CH2 US-214: no match, no messages and no connection each say so; tool output and thoughts are never searched (TN)
+
+- Stories: US-214 | Screens: SC-104 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 3 entries in the transcript of s05
+3. Tap "More actions"
+4. Tap "Chat history"
+5. Type "secretname" into field "field:Search this chat"
+6. Expect visible: "No matches."
+7. Type "" into field "field:Search this chat"
+8. Expect visible: "1 message"
+9. Do: put 0 entries in the transcript of s05
+10. Expect visible: "No messages yet."
+11. Do: the computer goes offline
+12. Expect visible: "Needs a connection to Studio desktop."
+13. Assert: no "null" or "undefined" is shown
+
+### BC-CH3 US-214: 120 prompts come in pages of 50 with no cap; a hit far up is drawn before the jump (limit)
+
+- Stories: US-214 | Screens: SC-104, SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 120 entries in the transcript of s05
+3. Tap "More actions"
+4. Tap "Chat history"
+5. Expect visible: "120 messages"
+6. Assert: the first page holds 50
+7. Tap "Show more"
+8. Tap "Show more"
+9. Assert: all 120, and no button left
+10. Tap "/^prompt number 1 /"
+11. Assert: the first message is on the page and tinted
+
+### BC-CH4 US-214: from 600 dp the app bar has a Chat history button; on a phone it is the first chat item of the menu
+
+- Stories: US-214 | Screens: SC-15, SC-104 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Assert: the button only from 600 dp
+3. Tap "More actions"
+4. Assert: first chat item
+
+### BC-RC1 US-215: with a hardware keyboard Up walks your prompts newest first, Down returns and the draft comes back; nothing is sent (TP)
+
+- Stories: US-215 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 4 entries in the transcript of s05
+3. Panel toggle "Hardware keyboard attached" = true
+4. Type "my draft" into field "field:Message"
+5. Do: put the caret in the message box
+6. Do: caret to the start
+7. Press key ArrowUp
+8. Assert: the message box holds "second prompt"
+9. Press key ArrowUp
+10. Assert: the message box holds "first prompt"
+11. Press key ArrowUp
+12. Assert: the message box holds "first prompt"
+13. Press key End
+14. Press key ArrowDown
+15. Assert: the message box holds "second prompt"
+16. Press key ArrowDown
+17. Assert: the message box holds "my draft"
+18. Assert: the stored draft never changed
+19. Assert: nothing was sent or held
+
+### BC-RC2 US-215: without a hardware keyboard, on a later or wrapped line, or with a modifier, Up is left to the box (TN)
+
+- Stories: US-215 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 1 entries in the transcript of s05
+3. Type "" into field "field:Message"
+4. Do: put the caret in the message box
+5. Press key ArrowUp
+6. Assert: the message box holds ""
+7. Panel toggle "Hardware keyboard attached" = true
+8. Type "line one
+line two" into field "field:Message"
+9. Do: put the caret in the message box
+10. Press key ArrowUp
+11. Assert: the message box holds "line one\nline two"
+12. Type "a long line that wraps in the box a long line that wraps in the box a long line that wraps in the box a long line that wraps in the box a long line that wraps in the box a long line that wraps in the box " into field "field:Message"
+13. Do: put the caret in the message box
+14. Press key ArrowUp
+15. Assert: the wrapped text stays
+16. Type "" into field "field:Message"
+17. Do: put the caret in the message box
+18. Press key Shift+ArrowUp
+19. Assert: the message box holds ""
+20. Press key ArrowDown
+21. Assert: the message box holds ""
+22. Press key ArrowUp
+23. Assert: the message box holds "old prompt"
+
+### BC-RC3 US-215: "Previous prompts" in "+" lists them; a tap puts the text in the box, after a draft, and never sends
+
+- Stories: US-215 | Screens: SC-15, SC-104 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 2 entries in the transcript of s05
+3. Tap "Add to message"
+4. Tap "Previous prompts"
+5. Expect visible: "Previous prompts"
+6. Tap "/run the tests/"
+7. Assert: the message box holds "run the tests"
+8. Tap "Add to message"
+9. Tap "Previous prompts"
+10. Tap "/update the readme/"
+11. Assert: the message box holds "run the tests\n\nupdate the readme"
+12. Assert: nothing was sent or held
+
+### BC-RC4 US-215: a touch long press on the empty box opens the list; with text in the box it does not (TP and TN)
+
+- Stories: US-215 | Screens: SC-15, SC-104 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 1 entries in the transcript of s05
+3. Do: long press the empty box
+4. Expect visible: "Previous prompts"
+5. Press key Escape
+6. Type "typing" into field "field:Message"
+7. Do: long press a box with text
+8. Assert: no list
+
+### BC-RC5 US-215: a quote or an answer put in the box while a prompt is recalled goes into the draft, which is never lost
+
+- Stories: US-215 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 2 entries in the transcript of s05
+3. Panel toggle "Hardware keyboard attached" = true
+4. Type "my draft" into field "field:Message"
+5. Do: put the caret in the message box
+6. Do: caret to the start
+7. Press key ArrowUp
+8. Assert: the message box holds "old prompt"
+9. Triple-click (select the paragraph) "an answer to quote"
+10. Tap "Quote selection"
+11. Assert: the message box holds "my draft\n> an answer to quote\n"
+12. Assert: the stored draft is the box
+13. Do: put the caret in the message box
+14. Do: caret to the start
+15. Press key ArrowUp
+16. Assert: the message box holds "old prompt"
+17. Do: an answer button puts its text in the box
+18. Assert: the message box holds "my draft\n> an answer to quote\n\nO-4: yes"
+19. Assert: nothing was sent or held
+
+### BC-SM1 US-216: the chat menu is one flat list with the familiar-vscode labels in order, the destructive item last and red, no submenu
+
+- Stories: US-216 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Assert: labels in order
+4. Assert: Delete is the danger item
+
+### BC-SM2 US-216: Manage directory shows the primary, the added and the settings directories, follows changes and points to /permissions
+
+- Stories: US-216 | Screens: SC-106 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Tap "Manage directory"
+4. Expect visible: "Primary"
+5. Expect visible: "Added in this session"
+6. Expect visible: "From settings"
+7. Expect visible: "~/work/design-tokens"
+8. Expect visible: "None"
+9. Do: a directory is added at the computer
+10. Expect visible: "/home/dev/work/shared-ui"
+11. Expect visible: "To remove a directory, run /permissions in the terminal."
+12. Assert: no "null" or "undefined" is shown
+13. Tap "Open Terminal"
+14. Assert: the terminal view
+
+### BC-SM3 F-119: a directory whose name holds an invisible or control character is refused; ordinary Unicode names are not (TP and TN)
+
+- Stories: US-216 | Screens: SC-12 | Owner: b04-projects | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Assert: refused and accepted names
+
+### BC-SM4 US-216: Add directory is off with its reason for a session that is not running; Manage directory still opens (TN)
+
+- Stories: US-216 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Assert: off, with the reason
+4. Assert: Manage directory is offered
+
+### BC-CP1 US-218: Compact now during a turn is held ("Compacts when this turn ends."), once, and runs at the turn end: divider with percent and time, no /compact bubble
+
+- Stories: US-218 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Context 62"
+3. Expect visible: "Compacts when this turn ends."
+4. Tap "Compact now"
+5. Expect visible: "Compacts when this turn ends."
+6. Tap "Context 62"
+7. Assert: a second request is off
+8. Press key Escape
+9. Assert: one held compaction, only removable
+10. Do: the turn ends
+11. Advance the simulated clock 600 ms
+12. Expect visible: "Compacting conversation"
+13. Advance the simulated clock 5000 ms
+14. Scroll the transcript or list until visible: "/Compacted · \d+% of 1M context · \d\d:\d\d/"
+15. Assert: no /compact bubble and nothing held
+16. Assert: no "null" or "undefined" is shown
+
+### BC-CP3 US-218: with a queued message ahead, a held compaction says it waits for the queued messages; once that one is removed it says it runs at the turn end
+
+- Stories: US-218 | Screens: SC-15, SC-88 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Type "first this" into field "field:Message"
+3. Tap "Queue message"
+4. Tap "Context 62"
+5. Expect visible: "Compacts after the queued messages are sent or removed."
+6. Expect NOT visible: "Compacts when this turn ends."
+7. Tap "Compact now"
+8. Expect visible: "Compacts after the queued messages are sent or removed."
+9. Expect NOT visible: "Compacts when this turn ends."
+10. Do: remove the queued message
+11. Advance the simulated clock 300 ms
+12. Assert: the held compaction is alone and reads that it runs at the turn end
+
+### BC-CP2 US-218: a "Prompt is too long" row offers Compact now; another error does not (TP and TN); an automatic compaction reads "Auto-compacted"
+
+- Stories: US-218 | Screens: IS-27, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-27
+3. Expect visible: "Prompt is too long."
+4. Tap "Compact now"
+5. Expect visible: "Compacting conversation"
+6. Advance the simulated clock 5000 ms
+7. Expect visible: "/Compacted · \d+% of 1M context/"
+8. Do: put 4 entries in the transcript of s05
+9. Expect visible: "/Auto-compacted · 97% of 1M context · \d\d:\d\d/"
+10. Expect NOT visible: "Compact now"
+11. Assert: no "null" or "undefined" is shown
+
+### BC-FV1 US-217: Focus view keeps tool calls, diffs and thoughts as one-line headers that a tap opens; off again the view is as before
+
+- Stories: US-217 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 5 entries in the transcript of s05
+3. Do: turn Focus view on
+4. Expect visible: "Ran a command"
+5. Expect visible: "Edited a.ts"
+6. Expect visible: "Thinking"
+7. Expect NOT visible: "private thought"
+8. Expect NOT visible: "20 passed"
+9. Tap "/Ran a command/"
+10. Expect visible: "npm test"
+11. Tap "/Edited a.ts/"
+12. Expect visible: "src/a.ts"
+13. Do: turn it off
+14. Expect NOT visible: "Edited a.ts"
+15. Expect visible: "src/a.ts"
+
+### BC-TM1 F-114: the time of your message stands above its bubble
+
+- Stories: US-217 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 1 entries in the transcript of s05
+3. Assert: above
+
+### BC-CC1 US-219: the cache clock is a button; 5 min or 1 hour with the current one marked; a choice saves and holds for the next reply
+
+- Stories: US-219 | Screens: SC-15, SC-105 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 2 entries in the transcript of s05
+3. Do: press the clock (in the footer or its overflow menu)
+4. Expect visible: "Cache lifetime"
+5. Assert: 5 min is current
+6. Tap "1 hour"
+7. Expect visible: "Saving..."
+8. Advance the simulated clock 700 ms
+9. Expect visible: "Saved"
+10. Assert: marked and written
+11. Assert: the next reply uses it
+12. Assert: no "null" or "undefined" is shown
+
+### BC-CC2 US-219: a failed write says "Could not save." and keeps the old choice; offline the choices are off (TN)
+
+- Stories: US-219 | Screens: SC-105 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: open the popover
+3. Do: the computer refuses writes
+4. Tap "1 hour"
+5. Advance the simulated clock 700 ms
+6. Expect visible: "Could not save."
+7. Assert: nothing written
+8. Do: offline
+9. Expect visible: "Needs a connection to Studio desktop."
+10. Assert: both off
+
+### BC-LD1 US-220: loading shows nothing under 150 ms, then a bar and one line, after 10 s the slow line (limit)
+
+- Stories: US-220 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: the transcript is being read
+3. Advance the simulated clock 100 ms
+4. Assert: nothing yet
+5. Advance the simulated clock 100 ms
+6. Expect visible: "Loading this session..."
+7. Expect NOT visible: "This is taking longer than usual."
+8. Advance the simulated clock 10000 ms
+9. Expect visible: "This is taking longer than usual."
+10. Do: it arrives
+11. Expect NOT visible: "Loading this session..."
+
+### BC-LD2 US-220: a new session takes messages while it starts and sends them once; a failed start keeps them, says so and Retry sends them
+
+- Stories: US-220 | Screens: IS-28, SC-14, SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-28
+3. Type "start here" into field "field:Prompt"
+4. Tap "Start session"
+5. Tap "Not now" if it is shown within 1 s (optional confirmation)
+6. Advance the simulated clock 200 ms
+7. Expect visible: "Starting the session..."
+8. Type "held one" into field "field:Message"
+9. Tap "Queue message"
+10. Advance the simulated clock 2000 ms
+11. Expect visible: "Could not start the session."
+12. Expect visible: "held one"
+13. Type "still typing" into field "field:Message"
+14. Tap "Retry"
+15. Advance the simulated clock 200 ms
+16. Expect visible: "Starting the session..."
+17. Advance the simulated clock 4000 ms
+18. Expect NOT visible: "Could not start the session."
+19. Assert: the held message is waiting for the turn or sent once, the typed text stays
+20. Assert: no "null" or "undefined" is shown
+
+### BC-CT1 US-221: Continue here asks first; Cancel stays read-only; confirmed, the tab closes and the chat is live
+
+- Stories: US-221 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Tap "Continue here"
+3. Expect visible: "The tab on Studio desktop closes."
+4. Expect NOT visible: "stay held"
+5. Tap "Cancel"
+6. Assert: still read-only
+7. Tap "Continue here"
+8. Tap "Continue here"
+9. Expect visible: "Now running in the background"
+10. Assert: writable
+
+### BC-CT2 US-221: where the tab cannot be closed (terminal attach, offline, another window) the steps are shown and nothing changes (TN)
+
+- Stories: US-221 | Screens: SC-15, SC-18 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Do: the computer changes the session s08
+3. Tap "Continue here"
+4. Expect visible: "How to continue here"
+5. Expect NOT visible: "closes."
+6. Press key Escape
+7. Do: the computer changes the session s08
+8. Do: offline
+9. Tap "Continue here"
+10. Expect visible: "How to continue here"
+11. Assert: unchanged
+
+### BC-CT3 US-221: a takeover sends nothing: a queued message stays held until "Send now", and what is queued after it waits behind it (TP and TN)
+
+- Stories: US-221, US-194 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Do: a message was queued before the panel took the session
+3. Tap "Continue here"
+4. Expect visible: "Queued messages stay held until you send them."
+5. Tap "Continue here"
+6. Advance the simulated clock 3000 ms
+7. Expect visible: "Held until you send it"
+8. Do: another one is queued
+9. Advance the simulated clock 3000 ms
+10. Assert: nothing was sent
+11. Tap "/Send now queued message: held: deploy now/"
+12. Advance the simulated clock 900 ms
+13. Assert: the held one is sent once, the later one still waits for the turn
+14. Advance the simulated clock 12000 ms
+15. Assert: then it goes by itself
+
+### BC-ST1 US-222: a reply appears line by line and the turn ends after its last line; with the setting off it appears whole (TP and TN)
+
+- Stories: US-222 | Screens: SC-15, SC-39 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: a turn with a four line reply
+3. Advance the simulated clock 150 ms
+4. Assert: the first line, still working
+5. Advance the simulated clock 100 ms
+6. Expect visible: "line two"
+7. Expect NOT visible: "line four"
+8. Advance the simulated clock 500 ms
+9. Assert: whole, formatted, the turn over
+10. Do: setting off
+11. Advance the simulated clock 150 ms
+12. Assert: whole at once
+
+### BC-ST2 US-222: Stop keeps the lines already written; a reply of 20,000 lines is drawn in at most 40 steps (limit)
+
+- Stories: US-222 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: start a long reply
+3. Advance the simulated clock 350 ms
+4. Do: stop
+5. Advance the simulated clock 5000 ms
+6. Assert: partial, not streaming, no more patches
+7. Do: let one run out
+8. Advance the simulated clock 6000 ms
+9. Assert: at most 40 drawings and the end
+
+### BC-DL1 US-223: the delete question names the queued messages; deleting drops them, closes the chat's pane and viewers; a restore opens the chat again
+
+- Stories: US-223 | Screens: SC-56, SC-15, SC-106 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: two held messages
+3. Do: ask to delete
+4. Expect visible: "2 queued messages will be discarded."
+5. Press key Escape
+6. Do: one sheet of the chat is open when it is deleted elsewhere
+7. Expect visible: "From settings"
+8. Do: delete from the list
+9. Expect visible: "This session no longer exists"
+10. Assert: the sheet closed, nothing held, no menu left
+11. Do: restore it
+12. Advance the simulated clock 100 ms
+13. Assert: the chat is back
+14. Assert: no "null" or "undefined" is shown
+
+### BC-DL3 US-223: a delete behind the app lock closes the screens that name the session and never the lock; a lock that was closed comes back (TP and TN)
+
+- Stories: US-223, US-071 | Screens: SC-43, SC-15 | Owner: b15-sys-lib | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: two viewers are open, one of this chat and one of another, then the app locks
+3. Do: the session is deleted on the computer
+4. Advance the simulated clock 100 ms
+5. Assert: the lock stays
+6. Assert: only the viewer of the deleted chat is closed
+7. Do: something closes every overlay, then the app is asked to lock again
+8. Assert: the lock is back
+9. Do: return from the background after a long time
+10. Assert: the resume locks
+11. Do: unlock
+12. Assert: SC-43 is closed
+
+### BC-DL4 US-223: a sheet the user cannot dismiss stays when the session it names is deleted (TN)
+
+- Stories: US-223 | Screens: SC-73, SC-15 | Owner: b15-sys-lib | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: the system prompt for this session is open
+3. Assert: SC-73 stays
+4. Do: the session is deleted on the computer
+5. Advance the simulated clock 100 ms
+6. Assert: SC-73 stays
+
+### BC-DL2 F-151: "Ungrouped" is named only when a group exists
+
+- Stories: US-223 | Screens: SC-09 | Owner: b03-inbox | Presets: phone
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Assert: the name follows the groups
+
+### BC-ID1 A session with no state shows the idle icon and the word Idle, never Working (TN)
+
+- Stories: US-195 | Screens: SC-09, SC-15 | Owner: b03-inbox | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: the computer changes the session s05
+3. Tap "More actions"
+4. Tap "Details"
+5. Assert: Details says Idle
+6. Press key Escape
+7. Assert: the icon, the word, the list details and the composer agree
+
+### DG-1 Owner request 2026-12-22 (via familiar-vscode): a reply with a familiar-digest block shows rows instead of the fence (the text around it stays, the block is never shown as code); a reply with a numbered "Decided for you" list gets a card of decided items tagged "Read from text" and never a question button
+
+- Stories: US-177 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Expect visible: "Which layout for the --help output?"
+4. Expect visible: "Use Mermaid for the flag diagrams"
+5. Expect visible: "Evidence: CLAUDE.md:42"
+6. Assert: the fence is gone: no code block holds the tag or the JSON
+7. Assert: the text before and after the block stays
+8. Assert: a question row has option buttons; the decided rows have none
+9. Open route #/session/{Docs sweep}/chat (deep link, same as a notification or shortcut)
+10. Do: install the digest probes
+11. Expect visible: "Read from text"
+12. Expect visible: "Moved the install steps into README.md"
+13. Assert: three decided rows tagged "Read from text" and not one answer button (a question is never read from prose)
+14. Assert: the numbered list stays readable in the reply text
+
+### DG-2 DEC-152: a tap on an option sends exactly "{id}: {label}" as a visible user message, built from the visible fields; a tap on Seen or on a decided row sends nothing
+
+- Stories: US-178 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Assert: nothing was sent: no prompt equals "O-4: Yes"
+4. Tap "button:Yes, recommended. Sends O-4: Yes"
+5. Assert: the last prompt in the transcript is exactly "O-4: Yes"
+6. Expect visible: "Answered: Yes"
+7. Assert: the message is a plain prompt: no biometric sheet and no card was raised
+8. Assert: the row collapsed to one line and the question has no buttons left
+9. Do: tap Seen on decision 13
+10. Assert: Seen sent nothing (the last prompt is still the answer)
+
+### DG-3 DEC-152: a long press puts the text in the composer as a draft and sends nothing; a press shows the exact string and sliding off the button cancels; a short tap afterwards still sends
+
+- Stories: US-178 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Press and hold (touch long-press, 0.7 s) "button:No. Sends O-4: No"
+4. Assert: the composer holds exactly "O-4: No"
+5. Assert: nothing was sent: no prompt equals "O-4: No"
+6. Assert: focus is in the message box
+7. Assert: the row is still open: a draft answers nothing
+8. Do: clear the box
+9. Tap "button:Yes, recommended. Sends O-4: Yes"
+10. Assert: a plain tap after the long press sends
+
+### DG-19 DEC-152: pressing an option shows the exact string above it ("Sends" and the text) after 150 ms; sliding off the button before release cancels: nothing is sent or drafted
+
+- Stories: US-178 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: press the "No" button of O-4 and keep it down
+4. Assert: the bubble names the route and shows exactly "O-4: No"
+5. Do: slide off the button and release
+6. Assert: the bubble is gone
+7. Assert: nothing was sent: no prompt equals "O-4: No"
+8. Assert: nothing was put in the composer
+
+### DG-4 DEC-152: an option with control, bidi or zero-width characters is shown with visible <U+...> chips, is not a button and is never marked Recommended (also when the assistant marked it); the other options and a safe recommended option keep working
+
+- Stories: US-177, US-178 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Expect visible: "<U+200B>"
+4. Expect visible: "<U+202E>"
+5. Expect visible: "Use "Something else…""
+6. Assert: no button carries a hidden-character label; "main" is a button
+7. Assert: no option of O-20 is marked Recommended, though the assistant marked the hidden one
+8. Assert: the safe recommended option of O-9 is marked and says "Recommended"
+9. Assert: the question text shows its hidden character
+10. Assert: the send path refuses an unsafe option even when asked directly
+
+### DG-5 DEC-152, US-181: while a card waits for the answer a digest tap is refused (nothing sent, the reason shows once at the top, buttons are aria-disabled); the box still takes a long press; a session that is not waiting still sends
+
+- Stories: US-181 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: add a digest reply with one question to the session
+4. Assert: the card shows the question
+5. Assert: the buttons are aria-disabled and the reason line shows
+6. Do: click option "Alpha" of q:O-77
+7. Assert: nothing was sent: no prompt equals "O-77: Alpha"
+8. Expect visible: "A card is waiting for your answer"
+9. Press and hold (touch long-press, 0.7 s) "button:Beta. Sends O-77: Beta"
+10. Assert: a long press still puts it in the composer
+11. Assert: nothing was sent: no prompt equals "O-77: Beta"
+12. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+13. Do: install the digest probes
+14. Tap "button:Yes, recommended. Sends O-4: Yes"
+15. Assert: in a session that does not wait, the same tap sends
+
+### DG-6 DEC-152: in bypass permissions mode a tap puts the text in the composer as a draft instead of sending (no approval card could stand between a misleading label and an action); in the default mode it sends
+
+- Stories: US-181 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: switch the session to bypass permissions
+4. Assert: the reason line says the answer goes to the box
+5. Tap "button:Yes, recommended"
+6. Assert: the composer holds exactly "O-4: Yes"
+7. Assert: nothing was sent: no prompt equals "O-4: Yes"
+8. Do: clear the box and back to the default mode
+9. Tap "button:Yes, recommended"
+10. Assert: in the default mode the same tap sends
+
+### DG-7 DEC-152: a tap on an older revision sends nothing, says "This changed. Review it again." and the rows show the newer revision; a tap on the newer row sends exactly once
+
+- Stories: US-178 | Screens: SC-102, SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: open the Decisions sheet from the chip
+4. Assert: the Decisions sheet is open
+5. Do: keep a reference to the old "Yes" button of O-4
+6. Do: the assistant asks O-4 again with a different text
+7. Expect visible: "1 new. Show"
+8. Assert: the old row is replaced in place: "Replaced by a newer version"
+9. Do: tap the OLD button
+10. Expect visible: "This changed. Review it again."
+11. Assert: the stale tap sent nothing
+12. Assert: the stale tap refreshed the rows: the bar is gone and the newer text is shown
+13. Do: tap the NEW "Yes"
+14. Assert: the tap on the current row sent
+15. Assert: exactly one prompt was sent
+
+### DG-8 DEC-153: the chip shows the waiting count ("3", name "3 decisions waiting. Open the list"), goes down when one is answered, is quiet with "decided" when only unseen decisions stand, and is hidden at 0 and 0; the Command menu row "Decisions" opens an empty state when nothing exists
+
+- Stories: US-180 | Screens: SC-15, SC-22, SC-102 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Assert: the chip reads 3 and is named
+4. Tap "button:Yes, recommended. Sends O-4: Yes"
+5. Assert: the count went down to 2
+6. Do: answer the other two questions and mark the decisions Seen
+7. Assert: only decisions stand: the chip is quiet and says decided
+8. Do: mark both decisions Seen
+9. Assert: the chip is hidden at 0 and 0
+10. Do: open the Command menu
+11. Tap "Decisions"
+12. Assert: the Decisions sheet is open
+13. Expect visible: "Nothing waiting · 0 decided"
+14. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+15. Do: install the digest probes
+16. Assert: a session without a digest has no chip
+17. Do: open the Command menu
+18. Tap "Decisions"
+19. Assert: the Decisions sheet is open
+20. Expect visible: "No decisions yet"
+21. Expect visible: "When the agent asks you something or decides for you, it appears here."
+
+### DG-9 DEC-153: while the sheet is open a new item is counted in an "N new. Show" bar and no row moves under the pointer; the bar inserts them; without a new item there is no bar
+
+- Stories: US-180 | Screens: SC-102 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: open the Decisions sheet from the chip
+4. Assert: the Decisions sheet is open
+5. Assert: no new-items bar yet
+6. Do: remember the order and place of the rows
+7. Do: a new question arrives
+8. Assert: the bar says "1 new. Show"
+9. Assert: every row is where it was and the new one is not inserted
+10. Tap "button:=1 new. Show"
+11. Assert: the new row is in and the bar is gone
+
+### DG-10 US-181: offline the option buttons are aria-disabled with the reason, a tap sends nothing and is never held in the offline queue, and a long press still puts the text in the composer; read-only: no box, both routes refuse with the reason
+
+- Stories: US-181 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: go offline
+4. Advance the simulated clock 400 ms
+5. Assert: the buttons are disabled and the reason names the computer
+6. Do: click option "Yes" of q:O-4
+7. Assert: nothing was sent: no prompt equals "O-4: Yes"
+8. Assert: nothing waits in the offline queue
+9. Press and hold (touch long-press, 0.7 s) "button:No. Sends O-4: No"
+10. Assert: offline, a long press puts it in the composer
+11. Do: back online, then the session opens elsewhere (read-only)
+12. Advance the simulated clock 400 ms
+13. Assert: read-only: the reason shows and no box exists
+14. Do: ask for both routes directly
+15. Assert: both were refused and nothing was sent or drafted
+
+### DG-11 DEC-153: a digest item is not "Needs you": adding open questions to a session leaves the Needs you count, the sticky bar and the sidebar unchanged (a card that blocks the CLI does count)
+
+- Stories: US-181, US-180 | Screens: SC-09, SC-15 | Owner: b03-inbox | Presets: phone
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: read the Needs you count
+4. Do: add three open questions to a session
+5. Assert: the Needs you count is the same and the session is not listed in it
+6. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+7. Do: install the digest probes
+8. Assert: the session has no sticky "Needs you" bar though three questions wait
+9. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+10. Do: install the digest probes
+11. Do: add a digest reply with one question to the session
+12. Assert: a card that blocks the CLI still counts: the session is waiting and the digest question is a separate thing
+
+### DG-12 DEC-152: Undo is two steps: the tap puts exactly "undo #12" in the composer and sends nothing; Send in the composer sends it and the row reads "Undo requested"; a decision with undoable false has no Undo button
+
+- Stories: US-179 | Screens: SC-15, SC-102 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: open the Decisions sheet from the chip
+4. Assert: the Decisions sheet is open
+5. Assert: decision 12 has Undo and Seen; decision 13 has Seen only and its note
+6. Do: tap Undo on decision 12
+7. Assert: step one: the composer holds exactly undo #12
+8. Assert: step one sent nothing
+9. Assert: the sheet closed and focus is in the box
+10. Tap "button:Send"
+11. Assert: step two: Send sent it
+12. Do: open the Decisions sheet from the chip
+13. Assert: the Decisions sheet is open
+14. Assert: the row reads "Undo requested"
+
+### DG-23 DEC-152: Undo never joins a draft, because the sent text must be ONLY "undo #{n}": with a non-empty composer Undo is refused with "Send or clear your message first, then Undo.", the draft is left exactly as it was and nothing is written or sent; with an empty composer it gives exactly "undo #12"
+
+- Stories: US-179 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: type a half-written message
+4. Advance the simulated clock 300 ms
+5. Do: tap Undo on decision 12
+6. Expect visible: "Send or clear your message first, then Undo."
+7. Assert: the draft is untouched
+8. Assert: nothing was sent: no prompt equals "undo #12"
+9. Assert: nothing was sent: no prompt equals "keep me\n\nundo #12"
+10. Do: clear the box and wait out the notice
+11. Advance the simulated clock 6000 ms
+12. Do: tap Undo again
+13. Assert: an empty composer gives exactly undo #12
+14. Assert: nothing was sent: no prompt equals "undo #12"
+
+### DG-24 DEC-152: a whitespace-only draft counts as empty and is REPLACED, so the composer holds exactly "undo #12" (Undo) or exactly the answer (long press); a draft with text ("x") is still refused by Undo and kept by a long press, which appends after a blank line
+
+- Stories: US-179, US-178 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: the box holds only blanks
+4. Advance the simulated clock 300 ms
+5. Do: tap Undo on decision 12
+6. Assert: blanks replaced: the box holds exactly undo #12
+7. Do: blanks again, then a long-press answer
+8. Advance the simulated clock 6000 ms
+9. Press and hold (touch long-press, 0.7 s) "button:No. Sends O-4: No"
+10. Assert: the long press also replaces blanks
+11. Do: a draft with text, then Undo
+12. Advance the simulated clock 6000 ms
+13. Do: tap Undo
+14. Assert: a draft of x is still refused by Undo and untouched
+15. Expect visible: "Send or clear your message first, then Undo."
+
+### DG-14 DEC-152: Seen is local: the row stays with a green check, the decided count goes down, and nothing is sent to the session
+
+- Stories: US-179 | Screens: SC-15, SC-102 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Docs sweep}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Assert: the chip is quiet and says 3 decided
+4. Do: tap Seen on decision 1
+5. Assert: the row stays, its check is done, and the count is 2
+6. Assert: nothing was sent: the transcript holds no new prompt
+7. Assert: the Seen mark holds the key and the reply id only, never text
+
+### DG-15 US-182: Settings has "Answer buttons send at once"; switched off, a tap puts the text in the composer and a long press sends it (the gestures swap); the default (on) is covered by DG-2 and DG-3
+
+- Stories: US-182 | Screens: SC-39, SC-15 | Owner: b16-settings | Presets: phone
+1. Open route #/settings/sessions (deep link, same as a notification or shortcut)
+2. Expect visible: "Answer buttons send at once"
+3. Do: switch the setting off
+4. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+5. Do: install the digest probes
+6. Assert: the one-time hint names the swapped gesture
+7. Tap "button:Yes, recommended"
+8. Assert: draft mode: a tap puts it in the composer
+9. Assert: nothing was sent: no prompt equals "O-4: Yes"
+10. Do: clear the box
+11. Press and hold (touch long-press, 0.7 s) "button:No"
+12. Assert: draft mode: a long press sends
+13. Assert: the hint is gone after the first use
+
+### DG-16 DEC-152: in Shell state a tap still sends and leaves the shell draft and the Shell state alone; putting text in the composer (long press, Undo, Something else) is refused with "Leave shell mode to put this in the box."
+
+- Stories: US-181 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: enter Shell with a half-typed command
+4. Advance the simulated clock 300 ms
+5. Press and hold (touch long-press, 0.7 s) "button:Two columns, recommended. Sends O-9: Two columns"
+6. Expect visible: "Leave shell mode to put this in the box."
+7. Assert: the refused long press left the shell draft alone
+8. Tap "button:No. Sends O-4: No"
+9. Assert: a tap sends in Shell state
+10. Assert: the Shell state and the shell draft are untouched
+
+### DG-17 DEC-152: a label that holds an @ mention, a newline, a leading ! or / or is longer than 200 characters goes only through the draft route, whatever the gesture, and the button says so; a plain label of the same question still sends
+
+- Stories: US-178 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Expect visible: "Opens in the box first"
+4. Tap "button:Table, as written in @docs/help-layout.md"
+5. Assert: a tap puts the mention in the box
+6. Assert: nothing was sent: no prompt equals "O-9: Table, as written in @docs/help-layout.md"
+7. Assert: the review rule holds for each trigger (pure)
+8. Do: clear the box
+9. Tap "button:One column. Sends O-9: One column"
+10. Assert: a plain label sends
+
+### DG-18 DEC-153: the footer overflow order is clock, model, ring, mode word, chip, "/": when the chip has moved into the composer menu the menu row reads "Decisions · 3 waiting" and the menu button carries the dot; when it fits, the chip stays
+
+- Stories: US-180 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone:fs2
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Advance the simulated clock 300 ms
+4. Assert: the order is respected: a later item is never moved before an earlier one
+5. Assert: a chip that moved shows as a menu row and the dot on the menu button; a chip that stayed is visible
+
+### DG-20 DEC-153: the sheet is a bottom sheet on compact and medium windows and a centred modal from 840 dp; it never sits across a hinge; Esc closes it and returns the focus to the chip
+
+- Stories: US-180 | Screens: SC-102 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape, fold-book, fold-tabletop
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: focus the chip and open the sheet
+4. Assert: the Decisions sheet is open
+5. Assert: the presentation follows the size class
+6. Assert: a title, a summary and three sections are there
+7. Press key Escape
+8. Assert: closed, focus back on the chip
+
+### DG-13 DEC-151 and US-176 still hold with the chip and a digest-heavy reply: at the end of the scroll the last line is fully visible above the composer (floating layout rule R3), and no horizontal overflow
+
+- Stories: US-176, US-178 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: a digest-heavy reply: 12 questions of 6 options each, with long labels
+4. Do: scroll the transcript to its end and measure the first painted frame
+5. Assert: the last line is fully visible above the composer
+6. Assert: no horizontal overflow and the chip is there
+
+### DG-22 DEC-152: a double tap sends one message (one flight per item, the second tap within 800 ms is ignored and not reported as stale); an answered item cannot be answered again
+
+- Stories: US-178 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Do: tap the "Yes" button twice in the same moment
+4. Assert: exactly one prompt "O-4: Yes" was sent
+5. Assert: no "This changed" notice was raised for the second tap
+6. Advance the simulated clock 100 ms
+7. Do: the same button again after the window (a later tap on a changed row)
+8. Assert: still one prompt: an answered item cannot be answered again
+
+### DG-21 DEC-154 (pure rules, a sample of the shared corpus digestParse): a block with v 2 or invalid JSON stays a code block with a note; a ~~~ fence and a longer closing fence are read; a 4-space indented fence and a fence inside another fence are not; the numbered list is read only outside a fence and gives decisions only
+
+- Stories: US-177 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Do: install the digest probes
+3. Assert: fence rules
+4. Assert: an unreadable block stays a code block with its note in the transcript
+5. Expect visible: "This list uses a newer format. Update Familiar to use it"
+6. Assert: the code block is still shown
+
+### FL-1 Owner requirement 2026-12-22 (DEC-151) R1, R3: at the bottom of the scroll the last line is fully visible above the composer and no further (a further scroll moves nothing), and the scroll padding equals the dock height
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Do: scroll the transcript to its end
+4. Assert: the last line is fully visible above the composer
+5. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+6. Assert: the view stayed at the end
+7. Assert: a further scroll at the end moves nothing, and the slack under the last line is at most 24 px (list padding and fade)
+
+### FL-2 Owner requirement 2026-12-22 (DEC-151) R2, R3: at the top of the scroll the first line is fully below the header and no further, and the scroll padding equals the header height
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Do: scroll the transcript to its start
+4. Assert: the first line is fully below the header
+5. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+6. Assert: the slack above the first line is at most 24 px (list padding and fade), and a further scroll up moves nothing
+
+### FL-3 Owner requirement 2026-12-22 (DEC-151) R1: the last line stays above the dock while the composer grows from 1 to 12 lines and shrinks again, in the first frame of each change, and the view at the end stays at the end
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Do: scroll the transcript to its end
+4. Assert: the last line is fully visible above the composer
+5. Do: the composer holds the given text (it grows or shrinks)
+6. Assert: the last line is still fully visible after the composer grew to 12 lines
+7. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+8. Assert: the view at the end stayed at the end while the composer grew
+9. Assert: the dock really grew (the probe is not vacuous); in tabletop the dock is the fixed lower half and only has to keep its size
+10. Do: the composer holds the given text (it grows or shrinks)
+11. Assert: the last line is fully visible after the composer shrank to 2 lines
+12. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+13. Assert: the view stayed at the end while the composer shrank
+14. Do: the composer holds the given text (it grows or shrinks)
+15. Assert: the last line is fully visible with one line again
+16. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+17. Assert: the view stayed at the end
+18. Do: clear the text
+
+### FL-4 Owner requirement 2026-12-22 (DEC-151) R1, R2: the Shell state of the composer (a "!" in the empty box adds its chip row) keeps the last line fully visible, and a banner under the header keeps the first line below the header stack
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Do: scroll the transcript to its end
+4. Do: remember the dock height
+5. Type "!" into field "field:Message"
+6. Do: read the first frame after the Shell state
+7. Assert: the composer is in Shell state
+8. Assert: the last line is fully visible with the Shell row
+9. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+10. Do: leave Shell
+11. Do: a connection banner appears under the header and the view goes to the start
+12. Assert: the banner line is shown
+13. Assert: the first line is below the header stack including the banner
+14. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+15. Do: back to auto
+
+### FL-5 Owner requirement 2026-12-22 (DEC-151) R1, R2: the "Needs you" bar stacks in the dock without covering the last line, and the pinned prompt of the turn in view sits flush under the header and is not covered by it
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Do: a pending permission card of this session that is not in the transcript (so the bar shows)
+4. Do: scroll the transcript to its end
+5. Assert: the "Needs you" bar shows below 840 dp (from 840 dp the sidebar carries it)
+6. Assert: the last line is fully visible with the bar in the dock
+7. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+8. Do: scroll into the middle of the transcript
+9. Assert: a pinned prompt shows, its top edge is flush with the solid edge of the header stack (within 2 px) and the header does not cover it
+
+### FL-6 Owner requirement 2026-12-22 (DEC-151) R1, R2: with the on-screen keyboard open on the phone the window shrinks, the composer rides above the keyboard and the last line stays fully visible; closing it restores the layout
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone:fs2
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Do: scroll the transcript to its end
+4. Assert: the last line is fully visible above the composer
+5. Do: open the on-screen keyboard (the window shrinks by the keyboard height)
+6. Assert: the window is shorter by exactly the keyboard height
+7. Assert: the dock ends at the bottom of the window, above the keyboard
+8. Assert: the last line is fully visible with the keyboard open
+9. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+10. Do: scroll to the start with the keyboard open
+11. Assert: the first line is fully below the header with the keyboard open
+12. Do: close the keyboard
+13. Assert: the last line is fully visible after the keyboard closed
+14. Assert: the computed scroll padding equals the height the header and the dock cover (top and bottom, within 1 px)
+
+### FL-7 Owner requirement 2026-12-22 (DEC-151) R1, R2, negative probe: a deliberately wrong padding (0) makes the same measurement fail, so FL-1 and FL-2 can fail; the probe is not vacuous
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Do: force the bottom padding to 0 and scroll to the end
+4. Assert: the probe reports the last line hidden under the composer (skipped where the composer is not over the transcript: tabletop)
+5. Do: force the top padding to 0 and scroll to the start
+6. Assert: the probe reports the first line hidden under the header
+7. Assert: the padding assertion also fails when the padding is wrong
+
+### FL-8 Owner requirement 2026-12-22 (DEC-151) R4: no backdrop-filter anywhere (the measured allowance is none: the bars are opaque with a gradient fade); the bars are positioned over the transcript, not in its flow
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Assert: no element of the app has a backdrop-filter
+4. Assert: the header stack is positioned over the transcript (absolute) and the transcript starts at the top of the screen
+5. Assert: the dock is positioned over the transcript (absolute) except in tabletop, where it is the lower half
+
+### FL-9 Owner requirement 2026-12-22 (DEC-151) R5: the bars take the pointer and the fade strips do not; no horizontal overflow; one wrapper element (the screen holds the header stack, the transcript and the dock, nothing more)
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, fold-tabletop
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: install the floating-layout probe
+3. Do: scroll the transcript to its end
+4. Assert: a point on the header bar hits the bar; a point in the header fade strip hits the transcript, not the bar
+5. Assert: a point on the composer hits the dock; a point in the dock fade strip hits the transcript (not in tabletop, where the dock is the lower half and has no fade)
+6. Assert: no horizontal overflow in the transcript or the app
+7. Assert: the screen holds exactly the header stack, the transcript and the dock (one wrapper element, no extra layers)
+
+### NL-02 DEC-150, L-02: while the agent works, 12 messages queue (the old cap was 10); Queue message is never disabled and no "Queue is full" shows
+
+- Stories: US-028, US-027 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Type "later 1" into field "field:Message"
+3. Tap "Queue message"
+4. Type "later 2" into field "field:Message"
+5. Tap "Queue message"
+6. Type "later 3" into field "field:Message"
+7. Tap "Queue message"
+8. Type "later 4" into field "field:Message"
+9. Tap "Queue message"
+10. Type "later 5" into field "field:Message"
+11. Tap "Queue message"
+12. Type "later 6" into field "field:Message"
+13. Tap "Queue message"
+14. Type "later 7" into field "field:Message"
+15. Tap "Queue message"
+16. Type "later 8" into field "field:Message"
+17. Tap "Queue message"
+18. Type "later 9" into field "field:Message"
+19. Tap "Queue message"
+20. Type "later 10" into field "field:Message"
+21. Tap "Queue message"
+22. Type "later 11" into field "field:Message"
+23. Tap "Queue message"
+24. Type "later 12" into field "field:Message"
+25. Tap "Queue message"
+26. Expect NOT visible: "Queue is full"
+27. Assert: all 12 are queued
+28. Type "later 13" into field "field:Message"
+29. Assert: Queue message is enabled
+
+### NL-03 DEC-150, L-03: the new-session prompt has no length limit: 25,000 characters stay whole (TP), an empty prompt is still refused (TN)
+
+- Stories: US-030 | Screens: SC-14 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/project/p-atlas-web/new (deep link, same as a notification or shortcut)
+2. Assert: the prompt field has no maxlength and takes 25,000 characters
+3. Do: empty the prompt
+4. Tap "Start session"
+5. Expect visible: "Enter a prompt to start."
+
+### NL-06 DEC-150, L-06: a /btw question has no upper bound: 5,000 characters are asked (TP); an empty one is refused (TN); the SC-99 input has no maxlength
+
+- Stories: US-151 | Screens: SC-99 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Tap "Add to message"
+3. Tap "Side question"
+4. Assert: the input has no maxlength
+5. Assert: an empty question is refused and 5,000 characters are accepted
+
+### NL-08 DEC-150, L-08: computer name up to 100 and user up to 255 characters are valid; 101 and 256 give a message that says why (TP and TN)
+
+- Stories: US-001 | Screens: SC-02 | Owner: b19-onboard-a | Presets: phone
+1. Assert: validators: name 100 ok, 101 refused with the reason; user 255 ok, 256 refused with the reason
+
+### NL-12 DEC-150, L-12: bookmarks have no count limit: the 501st and the 600th are saved and the oldest is never dropped (TP); a second toggle still removes one (TN)
+
+- Stories: none | Screens: SC-86 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Assert: 600 bookmarks are all kept, the first one included
+2. Assert: toggling the first one removes exactly it
+
+### NL-13 DEC-150, L-13: a 1,500-character deny reason is sent whole and only the history copy is cut to 1,024 with an ellipsis (TP); a 1,024-character reason is kept as typed (TN: no cut at the limit)
+
+- Stories: US-040, US-034 | Screens: SC-24 | Owner: b08-cards | Presets: phone, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Assert: sent answer has 1,500 characters, the history 1,024 ending with an ellipsis; an exact 1,024 is not cut
+
+### NL-14 DEC-150, L-14: the folder alias has no length limit: 120 characters are kept whole (TP); a hidden-character-only alias is still cleaned (TN)
+
+- Stories: US-048 | Screens: SC-54 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/project/p-atlas-api (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Tap "Rename alias"
+4. Assert: the alias field has no maxlength
+5. Do: type a 120-character alias
+6. Tap "Save"
+7. Advance the simulated clock 1000 ms
+8. Assert: the whole alias is stored
+
+### NL-15 DEC-150, L-15: an image or file dragged in from another app is not refused: it opens Attach (TP); a text drag with no file does nothing (TN)
+
+- Stories: US-138, US-103 | Screens: SC-15, SC-72 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: drop a PNG file on the composer box
+3. Advance the simulated clock 300 ms
+4. Expect visible: "Attach a photo"
+5. Expect NOT visible: "later release"
+6. Assert: a control named "whiteboard_scan.png" is visible
+
+### PA-01 H-01, DEC-157: a session whose computer has no hook (Travel laptop) shows a warning dot on the ⋮ and Details > Approvals reads "Not watching" with "Set up approvals", which opens the consent sheet (TP)
+
+- Stories: US-183 | Screens: SC-15, SC-08 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+2. Assert: the ⋮ carries the warning dot and one sentence for a screen reader
+3. Tap "More actions"
+4. Tap "Details"
+5. Expect visible: "Approvals"
+6. Expect visible: "Not watching"
+7. Tap "Set up approvals"
+8. Assert: the consent sheet for cards and alerts opened for that computer
+
+### PA-02 H-01, DEC-157: watching (Studio desktop, hook installed) shows no dot and no "Set up approvals"; a computer not read yet reads "Not checked yet" with no dot (TN)
+
+- Stories: US-183 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: no dot on the ⋮
+3. Tap "More actions"
+4. Tap "Details"
+5. Expect visible: "Watching."
+6. Expect NOT visible: "Set up approvals"
+7. Press key Escape
+8. Do: the first read of the computer has not happened yet
+9. Assert: still no dot while unknown
+10. Tap "More actions"
+11. Tap "Details"
+12. Expect visible: "Not checked yet"
+13. Expect NOT visible: "Set up approvals"
+
+### PA-03 H-13, DEC-157: in a mode that asks for nothing (Bypass) a muted line reads "No approvals needed in this mode" while nothing waits (TP); a card of the session hides it (TP)
+
+- Stories: US-187 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
+2. Expect visible: "No approvals needed in this mode"
+3. Do: a pending approval card of this session appears
+4. Expect NOT visible: "No approvals needed in this mode"
+
+### PA-04 H-13, DEC-157: a mode that asks (Ask before edits) shows no such line; switching the session to Auto shows it (TN, TP)
+
+- Stories: US-187 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Expect NOT visible: "No approvals needed in this mode"
+3. Do: the session is set to Auto
+4. Expect visible: "No approvals needed in this mode"
+
+### PA-05 H-12: the interrupt marker of a stopped turn is one muted row "You stopped this turn." with no action (TP: after Stop and in the seeded Rename env vars session)
+
+- Stories: US-187, US-029 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Stop this turn"
+3. Expect visible: "You stopped this turn."
+4. Assert: the row is a system row of kind stopped with no button in it
+5. Open route #/session/{Rename env vars}/chat (deep link, same as a notification or shortcut)
+6. Expect visible: "You stopped this turn."
+7. Assert: exactly one such row in the seeded session (TN: not repeated)
+
+### PA-06 H-15, US-023, US-126.2: no "Esc to stop" hint anywhere while a turn works, with a hardware keyboard at 840 dp and wider (TN); Esc still stops the turn (TP)
+
+- Stories: US-126, US-023 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Panel toggle "Hardware keyboard attached" = true
+2. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+3. Expect NOT visible: "Esc to stop"
+4. Tap "field:Message"
+5. Press key Escape
+6. Advance the simulated clock 900 ms
+7. Assert: the turn stopped at 840 dp and wider, and kept working below
+
+### PA-07 H-06, US-184: a queued message shows "Send now", "Edit" and "Remove", each with a touch area at least 48 dp tall (40 dp with a pointer); Remove drops it (TP)
+
+- Stories: US-184 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Type "Also check the lint config" into field "field:Message"
+3. Tap "Queue message"
+4. Expect visible: "Queued"
+5. Assert: three actions, each with its whole touch area
+6. Tap "Remove queued message"
+7. Assert: nothing is queued and the box is empty
+
+### PA-08 H-06, US-184: Edit leaves a draft in the box alone; a queued shell command is edited in place and stays a command (TN: nothing typed is lost)
+
+- Stories: US-184 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: a queued shell command and a draft
+3. Type "my draft" into field "field:Message"
+4. Tap "Edit queued command"
+5. Do: change the command
+6. Tap "Save"
+7. Assert: still a shell command with the new text, the draft unchanged
+
+### PA-09 H-06, US-184: Send now sends the queued message at once while the turn keeps working: a Sent bubble, an empty queue, the session still working and no second turn (TP)
+
+- Stories: US-184 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Type "Use the staging database" into field "field:Message"
+3. Tap "Queue message"
+4. Tap "Send now"
+5. Advance the simulated clock 900 ms
+6. Assert: the bubble is sent, the queue is empty, the turn still works
+
+### PA-10 H-06, US-184: with the computer offline Send now is disabled with the reason in words and a tap changes nothing (TN); back online it works again (TP)
+
+- Stories: US-184 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Type "Offline test" into field "field:Message"
+3. Tap "Queue message"
+4. Do: go offline
+5. Advance the simulated clock 400 ms
+6. Expect visible: "Not connected to Studio desktop."
+7. Assert: Send now is disabled, the message is still queued and the box is empty
+8. Do: back online
+9. Advance the simulated clock 400 ms
+10. Expect NOT visible: "Not connected to Studio desktop."
+11. Tap "Send now"
+12. Assert: now it went
+
+### PA-11 H-08, US-176, US-195: twelve queued messages are part of the transcript, not of the dock: the dock stays below 40 % and the box stays whole, also with the keyboard open (TP)
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-a probe
+3. Do: twelve queued messages
+4. Advance the simulated clock 100 ms
+5. Assert: the dock is small, holds no queue and the box is inside it
+6. Do: open the on-screen keyboard
+7. Advance the simulated clock 100 ms
+8. Assert: the ceiling holds with the keyboard open (the transcript keeps at least 40 %)
+
+### PA-12 H-08, US-176 negative: with the ceiling removed and a tall block forced into the dock the probe reads above 60 %, so it can fail (TN)
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-a probe
+3. Advance the simulated clock 100 ms
+4. Assert: below 40 % to begin with
+5. Do: remove the ceiling and stuff the dock
+6. Advance the simulated clock 100 ms
+7. Assert: the probe sees the dock above 60 %
+
+### PA-13 H-09, US-140: Send from the phone snaps the transcript to its end at once, also when it was scrolled to the start (TP)
+
+- Stories: US-140 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-a probe
+3. Do: scroll to the start
+4. Advance the simulated clock 100 ms
+5. Assert: not at the end now
+6. Type "And one more question" into field "field:Message"
+7. Tap "Send"
+8. Assert: at the end in the same frame, no animation to wait for
+
+### PA-14 H-09, US-140 negative: a reply that arrives while the reader is away from the end does not pull the view (TN)
+
+- Stories: US-140 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-a probe
+3. Do: scroll to the start
+4. Advance the simulated clock 200 ms
+5. Do: a block arrives
+6. Advance the simulated clock 200 ms
+7. Assert: still near the start
+
+### PA-15 H-09, US-140: opening and closing a row keeps it where it was, also at the end of the list (the closing distance is added as space under the list) (TP)
+
+- Stories: US-140 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-a probe
+3. Do: three tool calls at the end of the list
+4. Advance the simulated clock 300 ms
+5. Do: remember the group row
+6. Do: tap the row
+7. Advance the simulated clock 600 ms
+8. Assert: opened and in place (within 1 px)
+9. Do: go to the very end and remember the row
+10. Do: tap the row again (closes it at the end of the list)
+11. Advance the simulated clock 600 ms
+12. Assert: closed and still in place
+
+### PA-16 H-09, US-140 negative: the same close done by script (no tap, so no hold) at the end of the list moves the row, so the measurement can fail (TN)
+
+- Stories: US-140 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-a probe
+3. Do: three tool calls, the group opened by a tap, the view at the end
+4. Advance the simulated clock 300 ms
+5. Do: open it by a tap and go to the end
+6. Advance the simulated clock 600 ms
+7. Do: at the end, remember the row, hide its body directly
+8. Advance the simulated clock 300 ms
+9. Assert: the row moved: a close without the hold drifts
+
+### PA-17 H-09, US-140: a block that arrives live fades in over 160 ms (inside 120 to 200 ms); blocks present at the first paint do not; reduced motion shows it at once (TP, TN)
+
+- Stories: US-140 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-a probe
+3. Assert: nothing present at the first paint fades
+4. Do: a block arrives
+5. Advance the simulated clock 50 ms
+6. Assert: it fades in for 160 ms
+7. Do: reduced motion on
+8. Advance the simulated clock 50 ms
+9. Assert: the same block has no animation now
+
+### PA-18 H-09, US-140: a finished block taller than the visible band is read from its first line: the view stops at its top and Jump to latest shows (TP); a short block follows to the end (TN)
+
+- Stories: US-140 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-a probe
+3. Do: at the end, a short block arrives
+4. Advance the simulated clock 200 ms
+5. Assert: the short block is followed to the end
+6. Do: a very tall block arrives
+7. Advance the simulated clock 200 ms
+8. Assert: the first line of the tall block is at the top of the band, not scrolled past
+9. Assert: Jump to latest shows
+
+### PA-19 H-10, US-185: the Agents panel and the chip count the sub-agents only: "14 agents, 3 running"; running rows read Running, finished rows read Done and never Finished (TP)
+
+- Stories: US-185 | Screens: SC-15, SC-85 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: the chip says the sentence
+3. Tap "14 agents, 3 running"
+4. Expect visible: "14 agents, 3 running"
+5. Tap "9 done"
+6. Assert: running rows read Running, finished rows read Done, none reads Finished or Working
+
+### PA-20 H-10, US-185 negative: when the session no longer works, agents that claimed Running read "No result", the header drops the running count and nothing says Running (TN)
+
+- Stories: US-185 | Screens: SC-15, SC-85 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: the session stopped working without the agents being settled
+3. Advance the simulated clock 300 ms
+4. Assert: the chip says 0 running
+5. Tap "14 agents, 0 running"
+6. Expect visible: "14 agents"
+7. Assert: the header counts no running agent, and still the background task
+8. Assert: three rows read No result and none reads Running
+
+### PA-21 H-11, US-186: selecting text in the transcript shows Copy, Quote and "Ask about this", each at least 44 dp; Copy copies the selection; "Ask about this" opens the side question with the quote in the input (TP)
+
+- Stories: US-186 | Screens: SC-15, SC-99 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: capture the clipboard writes and select a sentence
+3. Assert: three actions, each at least 44 dp tall
+4. Do: a block arrives while the selection stands
+5. Advance the simulated clock 200 ms
+6. Assert: the selection and its menu survive the live update
+7. Tap "Copy selection"
+8. Assert: the clipboard holds the selection
+9. Do: select again
+10. Tap "Ask about this selection"
+11. Expect visible: "Side question"
+12. Assert: the input starts with the quote and has the caret at its end
+
+### PA-22 H-11, US-186 negative: with no selection, or a selection inside the message box, there is no selection menu (TN)
+
+- Stories: US-186 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Expect NOT visible: "Ask about this"
+3. Type "some typed words" into field "field:Message"
+4. Do: select the typed words
+5. Advance the simulated clock 100 ms
+6. Expect NOT visible: "Ask about this"
+7. Expect NOT visible: "Copy selection"
+
+### PA-23 DEC-150, DEC-142: /btw keeps every exchange in memory (25 asked, 25 kept; TP) and the older ones are one tap away: "Show 19 older" reveals all (TP); a question is still never added to the conversation (TN)
+
+- Stories: US-151 | Screens: SC-99 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: ask 25 side questions
+3. Assert: all 25 are kept and the transcript has none of them
+4. Tap "Add to message"
+5. Tap "Side question"
+6. Expect visible: "Show 19 older"
+7. Assert: five earlier rows show first
+8. Tap "Show 19 older"
+9. Assert: all 24 earlier rows are reachable and the button is gone
+
+### PA-24 H-02, DEC-156: the working-turn boundary cases of familiar-vscode on the clock function: working with a 1 h TTL and a reply 2 h old = 60 warm; unknown TTL = 5 warm; a 90-minute turn on a 1 h TTL stays 60 warm; the turn ends and counts from the last real reply; a failed or stopped turn the same; no record = hidden; working with no timestamp yet = the default, warm (TP)
+
+- Stories: US-164 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Assert: the eight cases
+
+### PA-25 H-02, DEC-156 negative: nothing to show hides the clock (only error replies, no cache tokens, a compaction after the reply, a sidechain reply); the one-fifth limit is cooling at exactly one fifth and warm just above it; a reply in the future reads elapsed 0 (TN)
+
+- Stories: US-164 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Assert: hidden and limit cases
+
+### PA-26 H-02, US-164: the clock chip in the composer footer counts down from the last real reply with the simulated clock: 5-minute TTL reply 3 min ago = 2m warm, 1 minute later cooling (emphasised), then the cold glyph "Prompt cache: cold" (TP); a 1-hour TTL shows 40m
+
+- Stories: US-164 | Screens: SC-15 | Owner: b09-chat-screen | Presets: tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Assert: the chip reads 2m and is warm
+3. Advance the simulated clock 60000 ms
+4. Assert: one minute left: cooling
+5. Advance the simulated clock 60000 ms
+6. Assert: cold: the glyph, no number, named Prompt cache: cold
+7. Open route #/session/{Bump dependencies}/chat (deep link, same as a notification or shortcut)
+8. Assert: a 1-hour TTL reply 20 minutes ago reads 38m on this page, which advanced the clock by 2 minutes
+
+### PA-27 H-02, DEC-156: while a turn works the chip shows the full lifetime, warm, however long it runs (10 minutes on), and after Stop it counts from the last real reply (here long ago: cold) (TP)
+
+- Stories: US-164 | Screens: SC-15 | Owner: b09-chat-screen | Presets: tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: working: 5m warm
+3. Advance the simulated clock 600000 ms
+4. Assert: ten minutes later and still working: still 5m, warm, never cooling or cold
+5. Tap "Stop this turn"
+6. Advance the simulated clock 900 ms
+7. Assert: after the stop the countdown starts from the last real reply (about 19 minutes ago): cold
+
+### PA-28 H-02, DEC-156 negative: with nothing to show the chip is hidden: only an error reply (CLI flags review), a compaction after the reply (Weekly notes cleanup), and a session with no cache data (Plan dark mode) (TN)
+
+- Stories: US-164 | Screens: SC-15 | Owner: b09-chat-screen | Presets: tablet-landscape
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Assert: hidden with only an error reply
+3. Open route #/session/{Weekly notes cleanup}/chat (deep link, same as a notification or shortcut)
+4. Assert: hidden after a compaction
+5. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+6. Assert: hidden with no cache data
+
+### PA-29 Q-1, DEC-155: the counts are the session's own Edit, MultiEdit and Write lines from the transcript, per call: 3 writes and 4 edits give 4 files, +14 −5; an edit later undone still counts; a call that ended in an error is left out; the pill text follows DEC-105 (999, 1.0k, 5.5k) (TP, TN)
+
+- Stories: US-155 | Screens: SC-15, SC-62 | Owner: b09-chat-screen | Presets: phone
+1. Assert: counts of the fixture
+2. Assert: the pill text: 925, 999, 1.0k and 5.5k
+
+### PA-30 Q-1, DEC-155: from 600 dp the session bar has the text pill "+1 −1" for the one edit of Fix flaky login test; it opens Changes with "Session edits" first and "Git changes" second (the folder is a repository) (TP)
+
+- Stories: US-155, US-092 | Screens: SC-15, SC-62 | Owner: b09-chat-screen | Presets: tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: the pill and its name
+3. Tap "1 line added, 1 line removed. Open changes"
+4. Expect visible: "Session edits"
+5. Expect visible: "Git changes"
+6. Expect visible: "login.test.ts"
+7. Assert: the session list comes before the git list
+
+### PA-31 Q-1, DEC-155, DEC-166: on a phone the counts are the diff of the line under the title and the Changes row is plain (TP); a session with no edits has no diff (TN)
+
+- Stories: US-155 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: the diff is on the line, not among the bar buttons
+3. Tap "More actions"
+4. Assert: a control named "=Changes" is visible
+5. Press key Escape
+6. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+7. Do: no edits in the transcript
+8. Assert: no diff without edits
+
+### PA-32 Q-1, DEC-155: in a folder that is not a git repository the session's edits still show and the pill still counts them (TP), and there is no "Git changes" and no "Not a git repository" line (TN); with no edits that line is the state it was (TN)
+
+- Stories: US-155, US-092 | Screens: SC-15, SC-62 | Owner: b09-chat-screen | Presets: tablet-landscape
+1. Open route #/session/{Workspace-wide lint}/changes (deep link, same as a notification or shortcut)
+2. Expect visible: "Not a git repository"
+3. Expect NOT visible: "Session edits"
+4. Do: the session edits a file and one call fails
+5. Advance the simulated clock 200 ms
+6. Expect visible: "Session edits"
+7. Expect visible: "good-edit.ts"
+8. Assert: the Changes screen lists the good call only and has no git section or git state line
+9. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
+10. Assert: the pill counts the one good call (+2 −1)
+
+### PA-33 H-10, US-185: the agents chip stays reachable in every state: "14 agents, 3 running" while they run and "14 agents, 0 running" after, each opens the Agents panel (TP); a session that never ran an agent has no chip (TN)
+
+- Stories: US-185 | Screens: SC-15, SC-85 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "/\d+ agents?, \d+ running/"
+3. Expect visible: "Agents"
+4. Expect visible: "Background tasks"
+5. Press key Escape
+6. Do: the session stops working
+7. Advance the simulated clock 300 ms
+8. Tap "14 agents, 0 running"
+9. Expect visible: "Agents"
+10. Press key Escape
+11. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+12. Assert: no agents chip
+
+### PA-34 H-02, QA: the cold clock chip is the glyph only, named "Prompt cache: cold", with no text node at all (not "null"); the warm chip has exactly its minutes (TP on s17, TN on s05)
+
+- Stories: US-164 | Screens: SC-15 | Owner: b09-chat-screen | Presets: tablet-landscape, desktop
+1. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+2. Assert: cold: no text besides the glyph
+3. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+4. Assert: warm: exactly the minutes and never the word null
+
+### PA-35 QA: the quiet decisions chip ("decided") draws no "null" where the waiting dot would be (TP), and the waiting chip still has its dot (TN)
+
+- Stories: US-180 | Screens: SC-15 | Owner: b09-chat-screen | Presets: tablet-landscape, desktop
+1. Open route #/session/{CLI flags review}/chat (deep link, same as a notification or shortcut)
+2. Assert: waiting: the dot is there and no null
+3. Do: every question answered, the decisions still unseen
+4. Advance the simulated clock 200 ms
+5. Assert: quiet: no dot, no null
+
+### PA-36 QA: no session screen shows the word null or undefined as text (the clock, the chips, the Details dialog) on the demo sessions with cache data (TN)
+
+- Stories: US-164 | Screens: SC-15 | Owner: b09-chat-screen | Presets: tablet-landscape
+1. Open route #/session/{Old spike: GraphQL}/chat (deep link, same as a notification or shortcut)
+2. Assert: cold
+3. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+4. Assert: working
+5. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+6. Assert: warm
+7. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+8. Assert: unwatched
+
+### PA-37 QA, Q-1: an Edit of a subagent (sidechain) is not counted in the pill or the Changes list, like the cache clock ignores sidechain replies (TP); the same edit without the sidechain flag is counted (TN)
+
+- Stories: US-155 | Screens: SC-15, SC-62 | Owner: b09-chat-screen | Presets: phone
+1. Assert: sidechain edit left out, main edit counted
+
+### PB-01 H-03, US-188: a user or assistant record that cannot be read is one "Unsupported item" row each, never collapsed; bookkeeping records and an assistant record with no block draw nothing; an assistant record whose first block is an image is unsupported (TP)
+
+- Stories: US-188 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Assert: seven Unsupported item rows (six unreadable records and one unknown first block), each a muted system row with no button, and no "items not shown" row
+3. Expect visible: "The hybrid option keeps a small memory cache and spills to disk."
+4. Expect visible: "A tool-use block first is known: the record is drawn."
+5. Expect NOT visible: "No block at all."
+6. Expect NOT visible: "This record starts with a block the app does not know."
+7. Expect NOT visible: "queue-operation"
+8. Expect NOT visible: "file-history-snapshot"
+
+### PB-02 H-03, US-188 negative: bookkeeping never gets a row, a sidechain and an error are handled, the first block decides, and a long session with an unknown record shows no "Unsupported item" (TN); the pure rule is exact
+
+- Stories: US-188 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: no Unsupported item in an ordinary session
+3. Assert: the pure rule: one row per unreadable record, skipped records between them change nothing, a sidechain, an error that is kept, unknown types, empty and null input
+4. Assert: the first block decides: the six known types draw, any other type is unsupported, no block is skipped, a known first block with an unknown second one draws, no `blocks` field is already parsed
+5. Open route #/session/{Long investigation}/chat (deep link, same as a notification or shortcut)
+6. Do: install the parity-b probe
+7. Assert: no "Unsupported item" for the unknown record of the long session
+
+### PB-03 H-03, US-189: injected text is never raw: a reminder is cut from the prompt, a slash command and its output and a task notification are one compact system line each (TP)
+
+- Stories: US-189 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Expect visible: "Use the hybrid option, and keep the disk part small."
+3. Expect visible: "Ran /model opus"
+4. Expect visible: "Set model to opus …"
+5. Expect visible: "Background task: Background command "npm run bench" completed (exit code 0)"
+6. Expect NOT visible: "Plan mode is still active"
+7. Expect NOT visible: "Todo list is empty"
+8. Expect NOT visible: "<system-reminder>"
+9. Expect NOT visible: "<command-name>"
+10. Expect NOT visible: "<task-notification>"
+11. Expect NOT visible: "<local-command-stdout>"
+12. Assert: the three system lines have kind note, and the prompt that held only a reminder drew nothing
+
+### PB-04 H-03, US-189 negative: text that only mentions a tag, an unclosed tag and an ordinary prompt stay as the user typed them (TN); the cleaner is exact on its cases
+
+- Stories: US-189 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Assert: cleanPrompt keeps what is not a closed block, cuts what is, and returns one note per command
+
+### PB-05 H-03, US-189: a hidden-tag block of a tool result is never deleted: it leaves the output and stays reachable, collapsed, as "System note" under the row (TP); a result without one has no such row (TN)
+
+- Stories: US-189 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Explore caching}/chat (deep link, same as a notification or shortcut)
+2. Tap "Read a file"
+3. Tap "Read, docs/cache.md"
+4. Expect visible: "Cache design notes"
+5. Expect NOT visible: "consider whether it is malware"
+6. Expect visible: "System note"
+7. Tap "System note"
+8. Expect visible: "consider whether it is malware"
+9. Assert: the block is shown whole, tags included, as inert text
+10. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+11. Assert: an ordinary session has no System note
+12. Assert: splitHidden leaves a result without a block untouched and returns every block
+
+### PB-06 H-04, US-190: one user record with its pictures shows a 56 dp tile and the file name for each known picture, drops the trailing @path lines and the pasted-content wrapper lines, and a tap opens the viewer (TP)
+
+- Stories: US-190 | Screens: SC-15, SC-69 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Refactor parser}/chat (deep link, same as a notification or shortcut)
+2. Assert: two tiles of 56 dp thumbnails with their names, in order, at least 48 dp tall
+3. Expect visible: "Ignore [Image #3]."
+4. Expect visible: "expected: 3 modules"
+5. Assert: no trailing @path line, no wrapper and no meta text in the page
+6. Assert: the transcript itself is unchanged: the stored text still holds the lines and the wrapper, and the meta record is stored
+7. Tap "Open image IMG_0042.jpg, [Image #2]"
+8. Assert: the viewer shows that picture
+9. Press key Escape
+
+### PB-07 H-04, US-190 negative: a missing picture draws no tile and its token stays; a meta [Image: source: ...] record is not drawn but a message that only quotes it is (TN, TP); the bubble rules are exact
+
+- Stories: US-190 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Refactor parser}/chat (deep link, same as a notification or shortcut)
+2. Assert: no tile for old mockup.png, and the meta record has no bubble
+3. Do: the file is back (the record gets a new object)
+4. Advance the simulated clock 200 ms
+5. Assert: now three tiles
+6. Do: a user message that only mentions the meta form
+7. Advance the simulated clock 200 ms
+8. Expect visible: "What does [Image: source: x.png] mean?"
+9. Assert: parse: trailing image lines only, quoted path, non-image line kept, wrapper lines dropped, blocks first, no token shows every picture, repeated token one tile
+10. Assert: isImageSourceMeta is exact
+
+### PB-08 H-04, US-190: Attach photo puts [Image #N] in the box with a thumbnail chip, the chip x removes the token; on send the text ends with one @path line per picture, renumbered from 1, the bubble shows the tile and no @path line (TP)
+
+- Stories: US-190 | Screens: SC-15, SC-72 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Tap "Add to message"
+3. Tap "Attach photo"
+4. Tap "IMG_0042.jpg"
+5. Advance the simulated clock 4200 ms
+6. Assert: the box holds the token and one chip with a 32 dp thumbnail
+7. Tap "Remove [Image #1]"
+8. Assert: the token and the chip are gone
+9. Tap "Add to message"
+10. Tap "Attach photo"
+11. Tap "IMG_0042.jpg"
+12. Advance the simulated clock 4200 ms
+13. Assert: inside one draft a number is never reused: the next image is number 2
+14. Type "[Image #2] what is wrong here?" into field "field:Message"
+15. Tap "Send"
+16. Advance the simulated clock 900 ms
+17. Assert: the stored record: tokens renumbered from 1 and one trailing @path line; the bubble shows one tile and no @path line; the chip row is empty
+
+### PB-09 H-04, US-190 negative: deleting the token by hand drops its chip; compose renumbers by first appearance, quotes a path with a space and leaves an unattached token alone; there is no cap on the number or the size of images (TN, DEC-150)
+
+- Stories: US-190 | Screens: SC-15, SC-72 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: attach twelve images, the largest 24 MiB
+3. Advance the simulated clock 100 ms
+4. Assert: all twelve are pending
+5. Do: a token is deleted by hand
+6. Assert: eleven remain and #3 is not among them
+7. Assert: compose: renumbered by first appearance, one line per picture (space quoted), a token with no image stays, the draft list is emptied
+
+### PB-10 H-05, US-191: when the computer runs /clear the open screen stays, shows one muted row "Moved to the new session", gets a new CLI session id, and the draft in the box is kept (TP)
+
+- Stories: US-191 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-b probe
+3. Type "a draft I am typing" into field "field:Message"
+4. Do: remember the ids
+5. Panel > Interaction scripts > run IS-19
+6. Expect visible: "Moved to the new session"
+7. Assert: same route, a new session id with the old one kept, one row, draft kept
+
+### PB-11 H-05, US-191 negative: with the computer offline nothing moves and no row appears; when the connection is back the change is applied once (TN, TP)
+
+- Stories: US-191 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the parity-b probe
+3. Do: the computer cannot be reached
+4. Advance the simulated clock 300 ms
+5. Panel > Interaction scripts > run IS-19
+6. Panel > Interaction scripts > run IS-19
+7. Expect NOT visible: "Moved to the new session"
+8. Assert: one change is waiting (the second replaced the first)
+9. Do: back online
+10. Advance the simulated clock 600 ms
+11. Assert: applied exactly once
+
+### PB-12 H-05, US-191: when the computer runs /cd the open screen shows one muted row "Now in atlas-api", the subtitle and Details follow, and the sidebar row changes group (TP)
+
+- Stories: US-191 | Screens: SC-15, SC-09 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-20
+3. Expect visible: "Now in atlas-api"
+4. Tap "More actions"
+5. Tap "Details"
+6. Expect visible: "/home/dev/work/atlas-api"
+7. Press key Escape
+8. Assert: the session record follows and nothing else about it changed (id, title, still working)
+
+### PB-13 H-05, US-191 negative: a folder no project has is added as a project; a second /cd to the same folder adds a second row only because the folder was asked for again (TN: no crash, no "undefined")
+
+- Stories: US-191 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: cd to a new folder, then to one with a trailing slash
+3. Advance the simulated clock 200 ms
+4. Expect visible: "Now in new-idea"
+5. Expect visible: "Now in atlas-web"
+6. Expect NOT visible: "undefined"
+7. Expect NOT visible: "null"
+8. Assert: a project exists for the new folder
+
+### PB-14 H-07, US-192: a workspace-trust gate is a needs-terminal card named for the step with Open Terminal and Details only; Details lists step, folder and that nothing is sent (TP)
+
+- Stories: US-192 | Screens: SC-15, SC-28 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-18u
+3. Expect visible: "Workspace trust is waiting on the computer"
+4. Expect visible: "The computer asks whether you trust /Users/dev/sketches/tide-ui."
+5. Assert: the card has exactly two buttons, Open Terminal and Details, and no button that answers or sends anything
+6. Tap "Details"
+7. Expect visible: "Workspace trust"
+8. Expect visible: "Nothing is sent from this phone for this step."
+9. Expect visible: "/Users/dev/sketches/tide-ui"
+10. Press key Escape
+11. Tap "Open Terminal"
+12. Assert: the terminal view opened for that session and no key was typed into it
+
+### PB-15 H-07, US-192: first run, custom API key and sign-in each get their own title and sentence; the API-key and sign-in copy never shows or asks for a secret (TP)
+
+- Stories: US-192 | Screens: SC-15, SC-28 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-18f
+3. Expect visible: "First-run setup is waiting on the computer"
+4. Panel > Interaction scripts > run IS-18k
+5. Expect visible: "The API key question is waiting on the computer"
+6. Expect visible: "Familiar never reads or shows the key."
+7. Panel > Interaction scripts > run IS-18l
+8. Expect visible: "Sign-in is waiting on the computer"
+9. Expect visible: "Familiar never handles sign-in."
+10. Assert: three gate cards, each with Open Terminal and Details, and no text field in any of them
+
+### PB-16 H-07, US-192: an interactive TUI page is a read-only copy: plain text in a scrollable box, Open Terminal and Details, no Close and no key (TP); an ordinary needs-terminal card keeps its single sentence and no Details (TN)
+
+- Stories: US-192 | Screens: SC-15, SC-28 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-18p
+3. Expect visible: "The Config page is open on the computer"
+4. Assert: the mirror is a pre with the lines, focusable, labelled read-only; the card has no Close
+5. Assert: a page line with markup stays inert text
+6. Open route #/session/{Seed staging data}/chat (deep link, same as a notification or shortcut)
+7. Expect NOT visible: "Details"
+8. Assert: the ordinary card is unchanged
+
+### PB-17 H-14, US-193, DEC-166: Details shows "Branch" for a repository project and the line under the title shows it at every width (TP); a project that is not a repository, or whose branch is unknown, shows none (TN)
+
+- Stories: US-193 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Tap "More actions"
+3. Tap "Details"
+4. Expect visible: "Branch"
+5. Expect visible: "feat/rate-limit"
+6. Press key Escape
+7. Assert: the line under the title carries the branch, the subtitle does not
+8. Do: the project is not a repository
+9. Tap "More actions"
+10. Tap "Details"
+11. Expect NOT visible: "Branch"
+12. Expect NOT visible: "null"
+13. Expect NOT visible: "undefined"
+
+### PB-18 H-16, US-031.2: a path with a space is inserted as @"path", a path with a double quote as the plain absolute path; the bubble draws @"a b" as one path (TP, TN)
+
+- Stories: US-031 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: mentionToken cases
+3. Do: a message with a quoted mention arrives
+4. Advance the simulated clock 300 ms
+5. Assert: two path buttons, the first with the whole name
+
+### PB-19 Buttons fit their text (DEC-163): in the cards (Deny / Allow once, Skip / Submit, Keep planning / Approve, Open Terminal / Show details) every button is its label plus padding, at most 3 times its label, none is cut below its label, the pair keeps the same height, font, weight and radius and has no icon, the hit area is 48 dp (TP)
+
+- Stories: none | Screens: SC-24, SC-26, SC-27, SC-28, SC-15 | Owner: b08-cards | Presets: phone, fold-book, phone:fs2, fold-book:fs2
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: install the fit probe
+3. Assert: the permission pair fits its text, no icons, one look, 48 dp hit area
+4. Assert: the two widths differ (no equal width): the labels differ in length
+5. Assert: one gap of 8 dp between the two (or a second row when it wraps)
+6. Open route #/session/{Migrate invoices table}/chat (deep link, same as a notification or shortcut)
+7. Do: install the fit probe
+8. Assert: Skip / Submit fit
+9. Open route #/session/{Plan dark mode}/chat (deep link, same as a notification or shortcut)
+10. Do: install the fit probe
+11. Assert: Keep planning / Approve and Open plan fit
+12. Open route #/session/{Refactor parser}/chat (deep link, same as a notification or shortcut)
+13. Do: install the fit probe
+14. Assert: Open Terminal / Show details fit
+15. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+16. Do: install the fit probe
+17. Panel > Interaction scripts > run IS-18
+18. Assert: the setup card buttons fit
+
+### PB-20 Buttons fit their text (DEC-163) negative: the probe can fail: stretching the same buttons to the row makes it list them, and the pair still wraps instead of shrinking below a label (TN)
+
+- Stories: none | Screens: SC-24, SC-15 | Owner: b08-cards | Presets: phone, fold-book, phone:fs2, fold-book:fs2
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: install the fit probe
+3. Assert: clean first
+4. Do: stretch every button (the old equal-width form)
+5. Advance the simulated clock 100 ms
+6. Assert: the probe now lists the stretched buttons
+7. Do: restore
+8. Advance the simulated clock 100 ms
+9. Assert: clean again and no button is shrunk below its label
+10. Assert: the pair never overflows its card sideways (it wraps)
+
+### PB-21 Buttons fit their text (DEC-163): dialogs, sheets, empty states and settings: Cancel / Delete / Save are their label plus padding; a list row (session row, digest option) stays full width because it is the tap target (TP, exception)
+
+- Stories: none | Screens: SC-15, SC-09 | Owner: b09-chat-screen | Presets: phone, fold-book, phone:fs2, fold-book:fs2
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the fit probe
+3. Do: open a dialog and a sheet with two buttons each
+4. Advance the simulated clock 300 ms
+5. Assert: the dialog buttons fit
+6. Press key Escape
+7. Advance the simulated clock 300 ms
+8. Do: open a sheet
+9. Advance the simulated clock 300 ms
+10. Assert: the sheet buttons fit
+11. Press key Escape
+12. Advance the simulated clock 300 ms
+13. Do: the inbox in its empty state
+14. Open route #/inbox (deep link, same as a notification or shortcut)
+15. Advance the simulated clock 300 ms
+16. Assert: the empty state action fits
+17. Do: back to normal
+18. Open route #/settings (deep link, same as a notification or shortcut)
+19. Advance the simulated clock 300 ms
+20. Assert: no settings button is stretched
+21. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+22. Advance the simulated clock 200 ms
+23. Assert: the exception: the sidebar group header (a row that is itself the tap target) is NOT counted as a button and stays wide
+
+### PB-22 Buttons fit their text (DEC-163): the queue actions Send now / Edit / Remove, a banner action, the digest buttons and the setup card are label plus padding with a 48 dp touch area; the floating layout still holds: the dock stays within 60 % of the window with a wrapping pair at 200 % font (TP)
+
+- Stories: US-184, US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, phone:fs2, fold-book:fs2
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the fit probe
+3. Do: one queued message
+4. Advance the simulated clock 200 ms
+5. Assert: Send now, Edit and Remove fit and have their whole touch area
+6. Open route #/session/{Tide UI prototype}/chat (deep link, same as a notification or shortcut)
+7. Do: install the fit probe
+8. Assert: the connection banner action fits
+9. Open route #/session/{Docs sweep}/chat (deep link, same as a notification or shortcut)
+10. Do: install the fit probe
+11. Advance the simulated clock 300 ms
+12. Assert: the digest buttons, where the session has them, fit
+13. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+14. Do: install the fit probe
+15. Assert: the dock stays within 60 % of the window and the card pair stays inside it
+
+### PC-01 DEC-190: no transcript text shows through the floating header or the dock: both bars are fully opaque up to their fade (TP), and the fade still ends transparent (TN)
+
+- Stories: US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone:dark, fold-book
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Assert: the solid part of both bars has alpha 1 and the free edge alpha 0
+
+### PC-02 DEC-190: the pinned prompt sits against the solid edge of the header, so no strip of transcript shows between them, and no third line shows under its two (TP); at the top nothing is pinned and the fade is back (TN)
+
+- Stories: US-140, US-176 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone:dark, fold-book
+1. Open route #/session/{Try new router (fork)}/chat (deep link, same as a notification or shortcut)
+2. Do: scroll into the middle of a turn
+3. Advance the simulated clock 100 ms
+4. Assert: the prompt starts where the solid header ends, and every point between them is the header or the prompt
+5. Assert: the words are cut to whole lines
+6. Do: scroll to the start
+7. Advance the simulated clock 100 ms
+8. Assert: nothing pinned, the header fades again
+
+### PC-03 DEC-190: a held message is its bubble and one line of 32 dp under it (state, Send now, Edit, Remove), each with a 48 dp touch area; a held /compact is "Compacts when this turn ends." with Remove on the same line
+
+- Stories: US-184, US-194 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: one held message
+3. Advance the simulated clock 200 ms
+4. Assert: its footer is one line
+5. Assert: the state and the buttons stand on one line
+6. Assert: a touch 20 dp above or below the middle of Edit still presses it
+7. Do: a held compaction instead
+8. Advance the simulated clock 200 ms
+9. Assert: it says when it runs, with Remove on the same line
+
+### PC-04 DEC-190: a session that does not start says so once, with Retry; the message under it says when it goes (TP)
+
+- Stories: US-220, US-194 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: the session could not start and one message is held
+3. Advance the simulated clock 300 ms
+4. Assert: the sentence is on the screen once
+5. Expect visible: "Sends when the session starts."
+6. Assert: a control named "Retry" is visible
+
+### PC-05 DEC-190: the branch, worktree and pull request of the header are plain facts (no edge, no fill, not a button); the changed lines are two coloured figures without an edge that still open Changes (TP, TN)
+
+- Stories: US-196 | Screens: SC-15, SC-62 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: a pull request and a worktree too
+3. Advance the simulated clock 100 ms
+4. Assert: no tag has a border or a background, none is a button
+5. Assert: the figures: a button with no edge, one colour each
+6. Do: tap the figures
+7. Assert: Changes opened
+
+### PC-06 DEC-190: a group, workflow or working line shows at most one ellipsis: what does not fit whole leaves the line, and its accessible name keeps it
+
+- Stories: US-022, US-023 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Advance the simulated clock 200 ms
+3. Assert: no line cuts two of its parts, and none of them is half visible
+4. Assert: the workflow row keeps its facts in its name
+
+### PC-07 DEC-190: Chat history opens on touch with no row marked (TP); with a keyboard, Down marks the first row (TN)
+
+- Stories: US-214 | Screens: SC-104 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: open Chat history
+3. Advance the simulated clock 200 ms
+4. Assert: no row has the focus
+5. Press key Escape
+6. Panel toggle "Hardware keyboard attached" = true
+7. Do: open it again
+8. Press key ArrowDown
+9. Assert: the first row has the focus
+
+### PC-08 US-197: the context popover says how full it is in words from 80 % and from 95 %, in the one colour of the pie; 79 % says nothing (TP, TN)
+
+- Stories: US-197, US-145 | Screens: SC-88, SC-15 | Owner: b09-chat-screen | Presets: phone, phone:dark
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: open the popover
+3. Assert: the words and the bar at 79, 80, 94, 95 and 100 %
+4. Assert: the title is not cut by the edge of the popover
+
+### PC-09 DEC-191: a block of 5,000 lines (over 200,000 characters) is whole in the page from the start with no "Show more", is drawn within 250 ms, and is coloured wherever the reader scrolls, right after an open comment too
+
+- Stories: US-198, US-200 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: draw it and take the time
+3. Assert: every line, no button to see more, in time
+4. Do: scroll near its end
+5. Assert: what is on screen is coloured, and the text is still the source
+6. Do: scroll into the comment
+7. Assert: its lines read as a comment though it opened pieces above
+
+### PC-10 DEC-191: code read in pieces has the colours of code read at once, wherever it is cut, in every language; a text of 1,000,000 characters has no limit and takes linear time
+
+- Stories: US-198, US-200 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: pieces and whole agree at every cut
+3. Assert: a million characters are coloured, in time that grows with the length
+
+### PC-11 US-199: inside a code block an existing path and a web address are links with the same menu as in prose (TP); a missing path is not (TN)
+
+- Stories: US-199, US-198 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: put 1 entries in the transcript of s01
+3. Assert: one web link, one path link, the text unchanged
+4. Do: tap the address
+5. Expect visible: "Open in browser?"
+6. Expect visible: "example.test"
+
+### PC-29 Security: the input of a tool call is never read as terminal output: every control, bidi, tag and carriage return character of a command or an argument is seen, in the tool row as in the approval card, and nothing is hidden or restyled (TP); the output of a program keeps its colours, with a mark where another code was dropped (TN)
+
+- Stories: US-022, US-035 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: a command, an unknown tool and a search that try to hide a part of themselves
+3. Advance the simulated clock 100 ms
+4. Assert: the command shows every character, the same as the card would
+5. Assert: nothing of an input is drawn as terminal colour, and no raw control character is left in it
+6. Assert: the closed row of the call and its label hide nothing either
+7. Assert: the one-line form of a call (Agents panel, working line) hides nothing either
+8. Assert: the outputs: red stays red, and a mark stands for each run of dropped codes
+
+### PC-30 Security: a reply fence that names a language shows escape codes as text, also in its copy and after its first screen (TP); an `ansi` fence and one with no language that starts with colours are drawn as program output (TN)
+
+- Stories: US-198, US-204 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: put 5 entries in the transcript of s01
+3. Assert: sh is text, the other two are coloured
+4. Do: copy the first block
+5. Assert: the copy holds what is shown
+
+### PC-13 US-201: with no alignment written, headers are centred, numbers and amounts right, short values (an id, a state, a date) centred and whole, names, paths and sentences left; a written alignment holds for the header too (TN)
+
+- Stories: US-201 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: put 1 entries in the transcript of s01
+3. Assert: the columns of the first table
+4. Assert: a date and an amount stay on one line
+5. Assert: the second table keeps what was written
+6. Assert: the rule itself: edge cases
+
+### PC-14 US-226: a bare command with a view on the phone opens it and is not sent: /permissions, /mcp, /hooks, /memory, /status, /usage, /export, /resume, /model, /context, /rewind; /diff opens Changes (TP)
+
+- Stories: US-226 | Screens: SC-15, SC-89, SC-91, SC-94 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Type "/permissions" into field "field:Message"
+3. Tap "Send"
+4. Assert: the dialog is SC-94, with no "Back to commands"
+5. Assert: nothing was sent or held, and the box is empty
+6. Press key Escape
+7. Advance the simulated clock 200 ms
+8. Type "/mcp" into field "field:Message"
+9. Tap "Send"
+10. Assert: the dialog is SC-89, with no "Back to commands"
+11. Assert: nothing was sent or held, and the box is empty
+12. Press key Escape
+13. Advance the simulated clock 200 ms
+14. Type "/hooks" into field "field:Message"
+15. Tap "Send"
+16. Assert: the dialog is SC-91, with no "Back to commands"
+17. Assert: nothing was sent or held, and the box is empty
+18. Press key Escape
+19. Advance the simulated clock 200 ms
+20. Type "/memory" into field "field:Message"
+21. Tap "Send"
+22. Assert: the dialog is SC-92, with no "Back to commands"
+23. Assert: nothing was sent or held, and the box is empty
+24. Press key Escape
+25. Advance the simulated clock 200 ms
+26. Type "/status" into field "field:Message"
+27. Tap "Send"
+28. Assert: the dialog is SC-97, with no "Back to commands"
+29. Assert: nothing was sent or held, and the box is empty
+30. Press key Escape
+31. Advance the simulated clock 200 ms
+32. Type "/usage" into field "field:Message"
+33. Tap "Send"
+34. Assert: the dialog is SC-96, with no "Back to commands"
+35. Assert: nothing was sent or held, and the box is empty
+36. Press key Escape
+37. Advance the simulated clock 200 ms
+38. Type "/export" into field "field:Message"
+39. Tap "Send"
+40. Assert: the dialog is SC-87, with no "Back to commands"
+41. Assert: nothing was sent or held, and the box is empty
+42. Press key Escape
+43. Advance the simulated clock 200 ms
+44. Type "/resume" into field "field:Message"
+45. Tap "Send"
+46. Assert: the dialog is SC-104, with no "Back to commands"
+47. Assert: nothing was sent or held, and the box is empty
+48. Press key Escape
+49. Advance the simulated clock 200 ms
+50. Type "/model" into field "field:Message"
+51. Tap "Send"
+52. Assert: the dialog is SC-23, with no "Back to commands"
+53. Assert: nothing was sent or held, and the box is empty
+54. Press key Escape
+55. Advance the simulated clock 200 ms
+56. Type "/context" into field "field:Message"
+57. Tap "Send"
+58. Assert: the dialog is SC-88, with no "Back to commands"
+59. Assert: nothing was sent or held, and the box is empty
+60. Press key Escape
+61. Advance the simulated clock 200 ms
+62. Type "/rewind" into field "field:Message"
+63. Tap "Send"
+64. Assert: the dialog is SC-22, with no "Back to commands"
+65. Assert: nothing was sent or held, and the box is empty
+66. Press key Escape
+67. Advance the simulated clock 200 ms
+68. Type "/diff" into field "field:Message"
+69. Tap "Send"
+70. Assert: Changes opened
+71. Assert: nothing was sent or held, and the box is empty
+
+### PC-15 US-226: /config shows each settings file read only: names and plain values, "Set, not shown" for one that can hold a secret, and never its text (TP, TN); a file that cannot be read says so; no files says so
+
+- Stories: US-226 | Screens: SC-107 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Type "/config" into field "field:Message"
+3. Tap "Send"
+4. Assert: the dialog is SC-107, with no "Back to commands"
+5. Assert: titled /config, read only
+6. Expect visible: "User settings"
+7. Expect visible: "Project settings"
+8. Expect visible: "effortLevel"
+9. Assert: env and apiKeyHelper are named and not shown
+10. Press key Escape
+11. Do: one file cannot be read
+12. Type "/settings" into field "field:Message"
+13. Tap "Send"
+14. Assert: it says the file cannot be read
+15. Press key Escape
+16. Do: there are no files
+17. Type "/config" into field "field:Message"
+18. Tap "Send"
+19. Assert: it says there are none
+
+### PC-16 US-226: /autocompact shows the window and saves a tapped size through "Saving..." to "Saved" (TP); a failed write says "Could not save." and keeps the old one, and offline the sizes are off with the reason (TN)
+
+- Stories: US-226 | Screens: SC-107 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Type "/autocompact" into field "field:Message"
+3. Tap "Send"
+4. Assert: the dialog is SC-107, with no "Back to commands"
+5. Expect visible: "310k of 1M tokens"
+6. Assert: Auto is the current one
+7. Tap "200k"
+8. Expect visible: "Saving..."
+9. Advance the simulated clock 700 ms
+10. Expect visible: "Saved"
+11. Assert: 200k is marked, alone, and stored
+12. Do: the next write fails
+13. Tap "1M"
+14. Advance the simulated clock 700 ms
+15. Expect visible: "Could not save."
+16. Assert: still 200k
+17. Do: the computer is not connected
+18. Advance the simulated clock 100 ms
+19. Expect visible: "Needs a connection to Studio desktop."
+20. Assert: every size is off
+21. Assert: nothing was sent or held, and the box is empty
+
+### PC-17 US-226: a command that only the terminal has says why, then opens it on "Open Terminal" (TP); /copy says where the copy buttons are; nothing offers a sign-in
+
+- Stories: US-226, US-041 | Screens: SC-107, SC-16 | Owner: b10-terminal | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Type "/copy" into field "field:Message"
+3. Tap "Send"
+4. Assert: the copy buttons
+5. Press key Escape
+6. Type "/login" into field "field:Message"
+7. Tap "Send"
+8. Assert: why
+9. Expect NOT visible: "Sign in"
+10. Expect NOT visible: "Log in"
+11. Press key Escape
+12. Type "/theme" into field "field:Message"
+13. Tap "Send"
+14. Assert: why
+15. Assert: nothing was sent or held, and the box is empty
+16. Tap "Open Terminal"
+17. Advance the simulated clock 300 ms
+18. Assert: the terminal is open and the dialog is gone
+
+### PC-18 US-226: what is sent as before: an argument, a command the table does not know, a skill or project command, text around it, a file attached (TN); a new chat that has not started says so
+
+- Stories: US-226, US-027 | Screens: SC-15, SC-107 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Assert: the table
+3. Type "/autocompact 200k" into field "field:Message"
+4. Tap "Send"
+5. Advance the simulated clock 900 ms
+6. Assert: it was sent as typed
+7. Do: the turn ends; a file is attached
+8. Advance the simulated clock 300 ms
+9. Type "/config" into field "field:Message"
+10. Tap "Send"
+11. Advance the simulated clock 900 ms
+12. Assert: with the file it is a message
+13. Do: the turn ends; the session starts again
+14. Advance the simulated clock 300 ms
+15. Do: open /export while it starts
+16. Assert: it says the chat has not started
+
+### PC-19 US-226: the "/" list marks what opens here and what belongs to the terminal; a tap on one opens it over the menu, and Back returns to the menu
+
+- Stories: US-226, US-032 | Screens: SC-22, SC-107 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Tap "Commands"
+3. Type "/" into field "field:Search commands"
+4. Assert: the marks
+5. Type "/config" into field "field:Search commands"
+6. Tap "/^\/config/"
+7. Assert: the view opened
+8. Tap "Back to commands"
+9. Assert: a control named "field:Search commands" is visible
+10. Assert: nothing was sent or held, and the box is empty
+
+### PC-20 US-139, DEC-191: the Rewind list holds every message: 120 come 50 at a time, a search looks through all of them, and picking the oldest asks about it
+
+- Stories: US-139, US-160 | Screens: SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 120 entries in the transcript of s05
+3. Type "/rewind" into field "field:Message"
+4. Tap "Send"
+5. Assert: 50 messages, newest first, and the button for more
+6. Tap "Show 50 more"
+7. Assert: 100, and the first new one has the focus
+8. Tap "Show 20 more"
+9. Expect NOT visible: "/Show \d+ more/"
+10. Tap "Back to commands"
+11. Type "rewind" into field "field:Search commands"
+12. Tap "/^Rewind/"
+13. Expect visible: "Show 50 more"
+14. Type "number 100" into field "field:Search commands"
+15. Tap "prompt number 100"
+16. Assert: the question names it and what goes with it
+
+### PC-21 US-160: the rewind question asks what to restore, "Conversation only" first; with no file changed the two code choices are off with the reason (TN)
+
+- Stories: US-160, US-139 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 4 entries in the transcript of s05
+3. Do: ask about the first message
+4. Expect keyboard focus on "Cancel"
+5. Expect visible: "What to restore"
+6. Expect visible: "No file was changed from this message on."
+7. Expect visible: "one later message of yours among them"
+8. Assert: one choice is on, and chosen
+9. Tap "Rewind"
+10. Expect visible: "Rewinding..."
+11. Advance the simulated clock 700 ms
+12. Expect NOT visible: "What to restore"
+13. Assert: both turns are rewound and the message is back
+
+### PC-22 US-160: with a changed file "Code and conversation" restores both, "Code only" leaves the conversation and the box alone; the note says what is not undone (TP)
+
+- Stories: US-160 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: a turn that edited a file
+3. Expect visible: "Changes made by shell commands are not undone"
+4. Do: choose code
+5. Tap "Rewind"
+6. Advance the simulated clock 700 ms
+7. Expect visible: "The files are as they were before "change it". The conversation is unchanged."
+8. Assert: nothing rewound, nothing in the box
+9. Do: ask again
+10. Do: choose both
+11. Tap "Rewind"
+12. Advance the simulated clock 700 ms
+13. Expect visible: "The files are as they were before it."
+14. Assert: rewound, and the message is back
+
+### PC-23 US-160: no rewind while a turn runs, a card waits, the computer is away or the start fails: the reason and "Open Terminal", nothing changed (TN); the message menu says "Stop the turn first"
+
+- Stories: US-160 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Tap "Message actions"
+3. Assert: Rewind and Edit are off with the reason, Fork and Copy on
+4. Press key Escape
+5. Do: ask from /rewind instead
+6. Assert: busy
+7. Expect NOT visible: "What to restore"
+8. Tap "Close"
+9. Do: a card waits
+10. Assert: waiting
+11. Tap "Close"
+12. Do: the computer is away
+13. Assert: offline
+14. Tap "Close"
+15. Do: the start fails
+16. Tap "Rewind"
+17. Advance the simulated clock 700 ms
+18. Assert: failed
+19. Assert: a control named "Open Terminal" is visible
+20. Tap "Close"
+21. Assert: no transcript changed
+
+### PC-24 DEC-193: the call of an open card is a row "Waiting for permission" with the needs-you mark, open and not running; allowed, it reads as done (TP); a running call of a working session never says so (TN)
+
+- Stories: US-022, US-206 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Expect NOT visible: "Waiting for permission"
+3. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+4. Panel > Interaction scripts > run IS-29
+5. Expect visible: "Waiting to run 1 call"
+6. Expect visible: "Waiting for permission"
+7. Assert: the row, its name and its mark
+8. Do: the card is allowed
+9. Advance the simulated clock 3000 ms
+10. Expect NOT visible: "Waiting for permission"
+11. Assert: the call is done
+
+### PC-25 DEC-193: two calls, one done and one waiting: the header sums up the done one and says "1 waiting"; a question reads "Waiting for your answer"; Focus view keeps the group closed (TP, TN)
+
+- Stories: US-022, US-217 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: a read and an open question
+3. Expect visible: "Read a file"
+4. Expect visible: "1 waiting"
+5. Expect visible: "Waiting for your answer"
+6. Do: Focus view on
+7. Expect NOT visible: "Waiting for your answer"
+8. Expect visible: "1 waiting"
+
+### PC-26 DEC-193: a side question in a folder that is not trusted yet asks nothing: the reason, the question kept in the box, "Open Terminal" to the computer's own question; once trusted it can be asked (TP); another folder is not affected (TN)
+
+- Stories: US-151 | Screens: SC-99, SC-13 | Owner: b20-onboard-b | Presets: phone, tablet-landscape
+1. Open route #/session/{Refactor parser}/chat (deep link, same as a notification or shortcut)
+2. Type "/btw which file?" into field "field:Message"
+3. Tap "Send"
+4. Expect visible: "Side questions need a trusted folder."
+5. Advance the simulated clock 2000 ms
+6. Assert: nothing was asked, the question is in the box, Ask is off
+7. Assert: a direct ask is refused too
+8. Tap "Open Terminal"
+9. Expect visible: "Trust this folder"
+10. Tap "Open Terminal"
+11. Do: the computer reports the answer
+12. Advance the simulated clock 300 ms
+13. Assert: the dialog is back with the question
+14. Tap "Ask"
+15. Advance the simulated clock 2000 ms
+16. Expect visible: "Not saved in it."
+17. Press key Escape
+18. Assert: a folder that needs no question is open to ask
+
+### PC-27 DEC-193: a reply or a message with nothing to show draws nothing (the corpus case a-blank-reply-text-draws-nothing) (TP); a reply being written, a message with a picture and a reply after a blank one are drawn (TN)
+
+- Stories: US-188 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: put 6 entries in the transcript of s05
+3. Assert: two items, and the response row is on the last one that is drawn
+4. Do: a reply being written, and a message that is only a picture
+5. Assert: both are drawn
+
+### RD-01 B3 code blocks: a header with the file name (a link, the file exists) or the language, Copy, Wrap and Open; Copy takes the source; Wrap switches soft wrap
+
+- Stories: US-198 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd01
+3. Assert: the header names the file as a link, the second block names its language, three buttons with names
+4. Assert: wrap is on: the long line stays inside the block; off: the block scrolls sideways; the page never does
+5. Do: stub the clipboard and press Copy
+6. Assert: the clipboard holds the source only
+
+### RD-02 B3 code blocks, DEC-191: every line shows, 21 and 130 lines as 20, with no "Show more"; the header stays in view while the block scrolls; code is never bold or larger than the text
+
+- Stories: US-198 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd02a
+3. Do: add the assistant record rd02b
+4. Assert: all lines are there and nothing folds
+5. Do: add the assistant record rd02c
+6. Do: scroll into the middle of it
+7. Assert: the header is still inside the visible band, above the lines, and the block is not
+8. Assert: monospace is weight 400 and no larger than the text everywhere, heading and bold included
+
+### RD-03 B3 code blocks: Open shows the block in the code viewer; HTML, JavaScript, Go, Python, Bash and text are source only: no picture, no preview box, nothing runs
+
+- Stories: US-198 | Screens: SC-15, SC-103 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: watch for scripts and remote requests
+3. Do: add the assistant record rd03
+4. Assert: five source blocks, no preview box, no image element
+5. Assert: no script of the reply ran, nothing remote was loaded, and no live element of it can load or run
+6. Do: open the first block in the viewer
+7. Expect visible: "onerror"
+8. Assert: the viewer is the code viewer with the source as text; nothing of it became an element
+9. Tap "Close"
+10. Assert: the viewer is gone
+
+### RD-04 B3 links: an existing path (inline code, plain text, inside code, a link target) is a link; a missing one and words like and/or or v1.2.3 are not; nothing opens on render; the three looks differ
+
+- Stories: US-199 | Screens: SC-15, SC-31 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd04
+3. Assert: exactly the existing paths are links
+4. Assert: the missing ones stay code or text; the link to a missing file reads as blocked
+5. Assert: nothing opened on render: the chat is still the route and no dialog is up
+6. Assert: inline code: own colour on a tint, no underline; path: dotted underline; web: solid underline and an arrow; none bold
+7. Tap "Open docs/architecture.md"
+8. Expect visible: "Architecture"
+
+### RD-05 B3 links: a tap checks again: a file removed after the reply was drawn says "File not found on Studio desktop." and does not open
+
+- Stories: US-199 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd05
+3. Do: the file is removed on the computer after the reply was drawn
+4. Do: tap the link
+5. Expect visible: "File not found on"
+6. Assert: no viewer opened
+
+### RD-06 B3 web links: a tap shows a sheet with the real host and "Open in browser"; a user name before the host and an IDN are named; hidden characters are shown; blocked schemes are text
+
+- Stories: US-199 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd06
+3. Assert: the four blocked schemes are struck-through text, not links
+4. Do: tap the link whose label pretends to be another host
+5. Expect visible: "Open in browser?"
+6. Assert: the sheet names the real host and warns about the user name; no toast, no navigation
+7. Tap "Cancel"
+8. Assert: closed without opening
+9. Do: tap the IDN link
+10. Expect visible: "Internationalised domain name"
+11. Tap "Cancel"
+12. Do: tap the link with a right-to-left override
+13. Assert: the override is visible as text and encoded in the address
+14. Tap "Open in browser"
+15. Expect visible: "It would open example.test"
+
+### RD-07 B3 links: a long press (or right click) on a path offers Open, Copy and Show in folder; on a web address Open and Copy; Show in folder opens Files
+
+- Stories: US-199 | Screens: SC-15, SC-29 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd07
+3. Do: long-press the path
+4. Assert: Open, Copy, Show in folder
+5. Press key Escape
+6. Do: long-press the address
+7. Assert: Open and Copy only
+8. Press key Escape
+9. Do: long-press the path again
+10. Tap "Show in folder"
+11. Expect visible: "architecture.md"
+12. Assert: Files is open on the folder
+
+### RD-08 B3 large items: "Open" shows the item in the phone viewer, paged; no "on the computer" notice
+
+- Stories: US-200 | Screens: SC-15, SC-103 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add a 1.2 MB item
+3. Tap "Open"
+4. Expect visible: "first lines of a very large output"
+5. Expect NOT visible: "on the computer"
+6. Assert: the viewer pages it: few rows in the page, many lines behind
+7. Tap "Close"
+
+### RD-09 B3 tables, DEC-191: cells wrap instead of scrolling; without the Markdown saying so numbers and amounts align right, dates and versions are centred and text is left; Copy as Markdown stays
+
+- Stories: US-201 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd09
+3. Assert: Price and Total are right, the dates and versions centred, names and notes left; every header is centred
+4. Assert: every column is at least 6 characters wide, so short words stay whole
+5. Assert: the three-column table wraps to the phone: it scrolls sideways only if three 6-character columns are wider than the pane (200 % text)
+6. Do: open the copy menu of the first table
+7. Expect visible: "Copy as Markdown"
+
+### RD-10 B3 CSV and TSV fences are tables (quotes, line breaks, Unicode), cells are plain text; a broken file shows its source; huge input is paged
+
+- Stories: US-201 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: watch for scripts and remote requests
+3. Do: add the assistant record rd10
+4. Assert: every box of the reply finished: drawn, or showing its source
+5. Assert: the CSV table has 3 rows with the quoted comma, the two lines, plain markup and a right-aligned price
+6. Assert: the TSV is a table, the unclosed quote shows the source with a table error
+7. Assert: no script of the reply ran, nothing remote was loaded, and no live element of it can load or run
+8. Do: add a CSV of 100,000 rows
+9. Assert: the first 50 rows are drawn and the next come 500 at a time
+10. Assert: a 2,000 by 2,000 CSV (a wide header over one-cell rows) is drawn in under 100 ms
+11. Assert: only one page of it is in the page: 50 rows of 50 columns and the two buttons
+12. Do: ask for more columns, then copy the table as Markdown
+13. Tap "Copy as Markdown"
+14. Assert: a hundred columns are shown and the copy holds every column and every row
+
+### RD-11 B3 draw.io and Excalidraw fences draw offline in the Preview | Source box, open full screen, and redraw in dark; a file of another format shows its source
+
+- Stories: US-202 | Screens: SC-15, SC-100 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: watch for scripts and remote requests
+3. Do: add the assistant record rd11
+4. Assert: every box of the reply finished: drawn, or showing its source
+5. Assert: four drawn boxes, each a data: picture; plain xml and json stay code
+6. Do: note the first picture, choose page Two, switch the second box to Source
+7. Assert: page Two is another picture
+8. Do: open the first diagram full screen
+9. Assert: a control named "Fit to screen" is visible
+10. Assert: the viewer drew the picture, visibly, in a box that fills the screen
+11. Tap "Close"
+12. Do: switch the app to the other theme
+13. Assert: the drawing was made again for that theme
+14. Assert: no script of the reply ran, nothing remote was loaded, and no live element of it can load or run
+
+### RD-12 B3 diagrams from a hostile reply: script, event handlers, javascript:, remote images, foreignObject and themeCSS imports do nothing, in draw.io, Excalidraw, SVG and Mermaid
+
+- Stories: US-202 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: watch for scripts and remote requests
+3. Do: add the assistant record rd12
+4. Assert: every box of the reply finished: drawn, or showing its source
+5. Advance the simulated clock 1000 ms
+6. Assert: no script of the reply ran, nothing remote was loaded, and no live element of it can load or run
+7. Assert: no live svg keeps a remote url() or @import
+
+### RD-13 B3 huge input: a compressed draw.io page that inflates past the limit and an Excalidraw scene past the drawing budget show their source with a reason; the page stays responsive
+
+- Stories: US-202 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add a deflate bomb page and a two-million-line text
+3. Assert: both boxes show "too large to draw" and their source
+
+### RD-14 B3 math: $, $$ and ```math are drawn as MathML; money, code and escaped dollars are not; bad TeX shows its source; \href and macro bombs do nothing
+
+- Stories: US-203 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: watch for scripts and remote requests
+3. Do: add the assistant record rd14
+4. Do: add the assistant record rd14n
+5. Do: add the assistant record rd14h
+6. Assert: every box of the reply finished: drawn, or showing its source
+7. Assert: four formulas drawn: two inline, one display, one in the box
+8. Assert: the negatives stay text: no formula, the dollars as written
+9. Assert: no link from a formula, errors keep the source, the huge rule is capped, the page answers
+10. Assert: no script of the reply ran, nothing remote was loaded, and no live element of it can load or run
+
+### RD-15 B3 ANSI: terminal colours in output and ansi fences; bold is a bright colour, never weight; every colour reads at 4.5:1 on every code theme
+
+- Stories: US-204 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd15
+3. Assert: spans carry the colours, one mark stands for the cursor codes, nothing is bold
+4. Assert: all 16 colours of every theme variant are at least 4.5:1 on that theme's code background; inline code too on the app surfaces
+
+### RD-16 B3 colours of the three looks: inline code, path and web link read at 4.5:1 on the chat and bubble surfaces, light and dark
+
+- Stories: US-199 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone:dark
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Assert: the three tokens pass on the page background and the second surface
+
+### RD-17 B3 alert blocks show an icon and a word; a marker alone, escaped or later in the quote stays a quote; very deep quoting does not break the chat
+
+- Stories: US-204 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the assistant record rd17
+3. Do: add the assistant record rd17n
+4. Assert: five alerts with their word, each a note landmark
+5. Assert: no alert from the negatives, four plain quotes
+6. Do: add 20,000 nested quote marks and 20,000 unclosed math openers
+7. Assert: the reply is drawn, quoting stops at 32 levels, the reply is paged
+
+### RD-18 B3 the user's own message: lines that start with ">" are quote blocks without blank lines around them; Copy keeps ">"; quoting leaves no blank line
+
+- Stories: US-204 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: add the user record rd18
+3. Assert: two quote blocks (one nested), the answer between them, no empty line
+4. Assert: the message keeps its ">" lines; quoting text adds the marks and one line break, no blank line
+
+### RD-20 B3 hostile input, 200 KB each: the Markdown parser, quotes, alerts, math and code highlighting stay linear
+
+- Stories: US-200 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: time the renderers on 200 KB hostile inputs: emphasis, brackets, links, backticks, autolinkParens, hardBreak, heading, tableRule, fence, list, mathDollar, mathBlocks, mathBrackets, quotes, alerts, userQuotes, html, shell
+3. Assert: each is answered within 2000 ms
+
+### RD-21 B3 hostile input, 200 KB each: terminal colours, path detection, CSV, TSV, formulas, draw.io, Excalidraw, SVG, the SVG cleaner and the Mermaid checks stay linear
+
+- Stories: US-201, US-202 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: time the renderers on 200 KB hostile inputs: ansi, ansiOpen, paths, pathsDeep, pathsDistinct, csv, csvWide, tsv, formula, braces, drawioLabel, drawioBroken, excalidraw, svg, cleanCss, cleanImport, mermaid
+3. Assert: each is answered within 2000 ms
+
+### RD-22 B3 trailing punctuation: 200,000 closing brackets after an address are trimmed in under 50 ms; balanced brackets stay, extra ones go (true and false)
+
+- Stories: US-199 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Assert: the link finder and the parser answer in under 50 ms each and end the address before the brackets
+3. Assert: balanced brackets belong to the address, unbalanced ones and punctuation do not
+4. Assert: a table rule, a heading with closing marks and a hard break still parse (negatives of the new rules)
+
+### RD-23 B3 hostile input, 64,000 repeats: unclosed brackets, images, emphasis, link targets and the two digest patterns are parsed within 150 ms each
+
+- Stories: US-200 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Assert: each parse is linear, and real links, emphasis and code spans still parse (true and false)
+
+### RD-24 B3 hostile replies of up to 64,000 characters: matrices, macros, formulas, digest lines, hidden characters, mentions, diffs, task lists, pictures, a long code line and quotes are on screen within 0.6 s as one page
+
+- Stories: US-200, US-203 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: draw each hostile record alone in the chat: matrix, macros, formulas, longFormula, numberedFence, openFence, hidden
+3. Assert: each is on screen within 600 ms and as at most 10,000 elements
+4. Do: draw each hostile record alone in the chat: mentions, diff, tasks, pictures, codeLine, quotes
+5. Assert: each is on screen within 600 ms and as at most 10,000 elements
+
+### RD-25 B3 paging keeps everything: numbered lists, long paragraphs, alerts, headings, wide tables, digest cards, mentions and code lines show all their content, page by page or as source (limit, limit + 1)
+
+- Stories: US-200, US-201 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: 200 paragraphs
+3. Assert: 200 blocks are one page
+4. Do: 201 paragraphs
+5. Assert: the 201st waits behind "Show all"
+6. Do: a list of 3,000 numbered items
+7. Do: press "Show more" until nothing is left
+8. Assert: every item is there once, with its own number
+9. Do: an alert of 3,000 paragraphs, one paragraph of 9,000 words and a heading of 2,000 links
+10. Do: press "Show more" until nothing is left
+11. Assert: one alert title, one heading, and no word or link lost
+12. Do: a table of 1,000 columns over 200 short rows
+13. Do: press "Show more" until nothing is left
+14. Assert: all 1,000 columns and 200 rows are a table
+15. Do: a table of 1,000 columns over 2,000 short rows
+16. Do: press "Show more" until nothing is left
+17. Assert: past a million positions the table shows its source, with every row
+18. Do: a digest of 300 questions, the first with 100 answers
+19. Assert: the card starts with 20 rows and 20 answers
+20. Do: press "Show more" until nothing is left
+21. Assert: every question and every answer can be reached
+22. Do: a message naming 1,000 files
+23. Assert: 200 are chips, the rest stay as text
+24. Do: one code line of 30,000 characters
+25. Assert: the whole line is there as plain text
+
+### RD-26 B3 formula budget: 2,000 table cells, 8,000 characters and ordinary macros are typeset; a row past 2,000 cells, 8,001 characters and a macro that runs away show their source (TP and TN, limit and limit + 1)
+
+- Stories: US-203 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: typeset the limits and ordinary formulas
+3. Assert: each is typeset or refused as expected, within the time
+4. Do: add the assistant record rd26
+5. Assert: a refused formula shows its source and says why
+
+### RD-27 B3 formula budget, evasions: padded rows hidden behind groups, comments and brackets, CD diagrams, and commands or macros that copy their argument are stopped where they are produced (TN)
+
+- Stories: US-203 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: typeset every evasion
+3. Assert: each is typeset or refused as expected, within the time
+4. Do: draw each hostile record alone in the chat: nestedRows, leftRows, macroCopies, doubling
+5. Assert: each is on screen within 600 ms and as at most 10,000 elements
+
+### RD-31 B3 the three bypasses of a source scan (a bracket after \quad, CD arrows, \cancelto three times over) draw as source, in time
+
+- Stories: US-203 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: draw each hostile record alone in the chat: quadBracket, cdArrows, tripled
+3. Assert: each is on screen within 600 ms and as at most 10,000 elements
+4. Assert: each shows its source, not a formula
+
+### RD-32 B3 one budget for the formulas of one page: many that are each allowed stop together, the later ones as source (limit)
+
+- Stories: US-203 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: forty formulas of 243 fractions each
+3. Assert: some are typeset, the rest show their source, and the page stays within one budget
+4. Do: the same formulas, each between two digest blocks that cannot be read
+5. Assert: the segments of one reply share the budget
+
+### RD-33 B3 nesting fuzz (seeded, 300 formulas of random groups, environments, copying commands and macros): each is typeset or refused within 0.7 s and 30,000 elements
+
+- Stories: US-203 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: draw 300 random formulas
+3. Assert: none froze or ran past the budget, and both outcomes occurred
+
+### RD-28 B3 tables with formulas in their cells: the page weighs them, and header and rows share one budget, past which cells show their source
+
+- Stories: US-200, US-201 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: draw each hostile record alone in the chat: tableFormulas
+3. Assert: each is on screen within 600 ms and as at most 10,000 elements
+4. Assert: one page holds at most one budget of formulas, and more follow on request
+5. Do: a table whose header spends the budget
+6. Assert: the body cell after it shows its source
+
+### RD-29 B3 a long code block, DEC-191: 30,000 lines are drawn within 250 ms as pieces of their own; colouring the ones that come into view leaves the earlier lines alone, and every line is there
+
+- Stories: US-198, US-200 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: 30,000 code lines, timed
+3. Assert: in time, in pieces, whole
+4. Do: scroll to the end
+5. Assert: the last piece is coloured, the first line is the same element, few pieces were touched
+
+### RD-19 B3 safety net: the page policy blocks a remote image, style, request and an inline event handler even when markup reaches the page; a data: picture still loads (negative)
+
+- Stories: US-202 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Do: watch for scripts and remote requests
+3. Do: put hostile markup straight into the page
+4. Assert: nothing ran; the image, the style sheet and the request were refused; the data: picture loaded
+
+### SQ-01 While the turn works Send goes out at once (one bubble, nothing held, same turn); Queue holds and sends nothing
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "steer now" into field "field:Message"
+4. Tap "Send"
+5. Advance the simulated clock 900 ms
+6. Assert: one sent bubble, nothing held, the turn still works, the box is empty
+7. Type "hold this" into field "field:Message"
+8. Tap "Queue message"
+9. Assert: held, not sent
+
+### SQ-02 DEC-64: hardware Enter sends at once while working and never queues; Shift+Enter is a newline; the on-screen keyboard Enter sends nothing
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "soft enter" into field "field:Message"
+4. Press key Enter
+5. Advance the simulated clock 500 ms
+6. Assert: without a hardware keyboard Enter sends and holds nothing
+7. Panel toggle "Hardware keyboard attached" = true
+8. Type "two lines" into field "field:Message"
+9. Press key Shift+Enter
+10. Advance the simulated clock 500 ms
+11. Assert: Shift+Enter sent nothing
+12. Type "hw enter" into field "field:Message"
+13. Press key Enter
+14. Press key Enter
+15. Advance the simulated clock 900 ms
+16. Assert: two presses of Enter send one bubble and queue nothing
+
+### SQ-03 Held messages are the last blocks of the transcript (not in the dock), oldest first, numbered for a screen reader; more than 6 lines fold, 6 do not
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "1
+2
+3
+4
+5
+6" into field "field:Message"
+4. Tap "Queue message"
+5. Type "1
+2
+3
+4
+5
+6
+7" into field "field:Message"
+6. Tap "Queue message"
+7. Advance the simulated clock 300 ms
+8. Assert: in the scroller after the transcript, none in the dock
+9. Assert: numbered 1 of 2 and 2 of 2
+10. Assert: only the 7-line one offers Show more
+11. Tap "Show more"
+12. Assert: unfolded, the button reads Show less
+
+### SQ-04 The queue sends by itself, one per turn: the block becomes the bubble without a fade, leaves the queue, and the next one waits for the next turn
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "first held" into field "field:Message"
+4. Tap "Queue message"
+5. Type "second held" into field "field:Message"
+6. Tap "Queue message"
+7. Advance the simulated clock 2000 ms
+8. Assert: nothing leaves while the turn works
+9. Do: the turn ends
+10. Advance the simulated clock 700 ms
+11. Assert: the head is one bubble without a fade, the second is still held
+12. Advance the simulated clock 12000 ms
+13. Advance the simulated clock 1500 ms
+14. Assert: after that turn the second went once and the queue is empty
+
+### SQ-05 Edit queued message: empty text cannot be saved, Cancel keeps the old text, Save replaces it; Remove drops it
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "draft one" into field "field:Message"
+4. Tap "Queue message"
+5. Tap "Edit queued message"
+6. Expect visible: "Edit queued message"
+7. Do: type in the edit dialog
+8. Assert: Save is disabled for blank text
+9. Do: type in the edit dialog
+10. Tap "Cancel"
+11. Assert: Cancel kept the text
+12. Tap "Edit queued message"
+13. Do: type in the edit dialog
+14. Tap "Save"
+15. Assert: saved
+16. Tap "Remove queued message"
+17. Assert: gone, never sent
+
+### SQ-06 A message sent while its edit dialog is open says so, cannot be saved and stays copyable
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "goes first" into field "field:Message"
+4. Tap "Queue message"
+5. Tap "Edit queued message"
+6. Do: the turn ends
+7. Advance the simulated clock 700 ms
+8. Expect visible: "This message was already sent."
+9. Assert: the text is there, read-only, no Save
+
+### SQ-07 A card waits: Send is replaced by Queue, Enter holds, nothing is written; only Send now is off ("Answer the card first."), Edit and Remove work; answered, the edited text goes once
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Do: a card waits
+4. Panel toggle "Hardware keyboard attached" = true
+5. Type "after the card" into field "field:Message"
+6. Assert: no Send, a Queue button
+7. Press key Enter
+8. Expect visible: "Answer the card first."
+9. Advance the simulated clock 2000 ms
+10. Assert: held and not written; Send now off, Edit and Remove on
+11. Tap "Edit queued message"
+12. Do: type in the edit dialog
+13. Tap "Save"
+14. Type "to be removed" into field "field:Message"
+15. Tap "Queue message"
+16. Tap "Remove queued message: to be removed"
+17. Assert: edited and removed while the card waits
+18. Do: the turn ends
+19. Advance the simulated clock 700 ms
+20. Assert: sent once
+
+### SQ-08 Offline the block reads "Will send when connected"; Send now is off, Edit and Remove work; back online with the turn over it goes once
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "offline one" into field "field:Message"
+4. Tap "Queue message"
+5. Do: go offline
+6. Advance the simulated clock 300 ms
+7. Do: the turn ends
+8. Advance the simulated clock 2000 ms
+9. Expect visible: "Will send when connected"
+10. Assert: still held, Send now off, Edit on
+11. Do: back online
+12. Advance the simulated clock 900 ms
+13. Assert: sent once
+
+### SQ-09 A starting session holds the message and sends it once when started; a compacting one holds it and releases it when compaction stops
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Do: the turn ends
+4. Do: the session is starting
+5. Type "early words" into field "field:Message"
+6. Tap "Queue message"
+7. Advance the simulated clock 1500 ms
+8. Expect visible: "Starting the session..."
+9. Assert: held while starting
+10. Do: started
+11. Advance the simulated clock 900 ms
+12. Assert: sent once
+13. Advance the simulated clock 12000 ms
+14. Do: compact
+15. Advance the simulated clock 600 ms
+16. Type "after compaction" into field "field:Message"
+17. Tap "Queue message"
+18. Expect visible: "Compacting the conversation."
+19. Do: compaction stops without finishing
+20. Advance the simulated clock 900 ms
+21. Assert: released once
+
+### SQ-10 The Queue button stays in the footer (never behind the ⋮) and the footer does not overflow; with an empty box there is Stop only
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Assert: empty box while working: Stop, no Send, no Queue
+4. Type "text" into field "field:Message"
+5. Advance the simulated clock 100 ms
+6. Assert: Stop, Queue and Send fit
+
+### SQ-11 A compaction that ends normally releases the queue once
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Do: the turn ends
+4. Do: compact
+5. Advance the simulated clock 600 ms
+6. Type "held over compaction" into field "field:Message"
+7. Tap "Queue message"
+8. Assert: held while compacting
+9. Advance the simulated clock 6000 ms
+10. Assert: sent once, queue empty
+
+### SQ-12 Long held messages: the snap to the end counts "Show more", so the last one is whole above the composer
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-portrait
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "1
+2
+3
+4
+5
+6
+7" into field "field:Message"
+4. Tap "Queue message"
+5. Type "1
+2
+3
+4
+5
+6
+7
+8" into field "field:Message"
+6. Tap "Queue message"
+7. Type "1
+2
+3
+4
+5
+6
+7
+8
+9" into field "field:Message"
+8. Tap "Queue message"
+9. Advance the simulated clock 500 ms
+10. Assert: at the end, the last block above the dock
+
+### SQ-13 With a draft in a working turn the footer never overflows, at 100 % and 200 % font: the agents sentence shortens first
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, split
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "draft" into field "field:Message"
+4. Advance the simulated clock 300 ms
+5. Assert: no overflow at 100 %
+6. Do: 200 % font
+7. Advance the simulated clock 500 ms
+8. Assert: no overflow at 200 %
+
+### SQ-14 A starting session holds a shell command too, and a digest tap would be held
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Do: the turn ends
+4. Do: the session is starting
+5. Panel toggle "Hardware keyboard attached" = true
+6. Type "!" into field "field:Message"
+7. Type "ls" into field "field:Message"
+8. Press key Enter
+9. Advance the simulated clock 1500 ms
+10. Assert: the command is held and did not run
+11. Assert: the digest gate queues
+12. Do: started
+13. Advance the simulated clock 900 ms
+14. Assert: ran once
+
+### SQ-15 Held messages go out while another screen is shown
+
+- Stories: US-194, US-195 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: install the send-queue probe
+3. Type "sent while away" into field "field:Message"
+4. Tap "Queue message"
+5. Open route #/inbox (deep link, same as a notification or shortcut)
+6. Advance the simulated clock 300 ms
+7. Do: the turn ends
+8. Advance the simulated clock 900 ms
+9. Assert: sent once without returning to the chat
 
 ### SH-1 Owner requirement 2026-12-22 (via familiar-vscode): a "!" typed in an empty composer enters Shell (the "!" is consumed, a $ Shell chip and "on <computer>" show, placeholder "Command to run…"); a "!" in a non-empty box or inside text is a normal character
 
@@ -1610,10 +5296,10 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 22. Assert: the failed command has its text in the stderr part and no status word
 23. Do: wait for the reply
 24. Type "!" into field "field:Message"
-25. Do: type one byte more than the limit
-26. Assert: Send is off and the limit message shows
-27. Do: one byte less is fine
-28. Assert: Send is on at exactly the limit
+25. Do: type one byte above the old cap
+26. Assert: DEC-150: no limit: one byte above the old 102,400 cap, Send stays on and no limit message shows
+27. Do: back to the old cap
+28. Assert: Send is on at exactly the old cap
 
 ### SH-6 Owner requirement 2026-12-22: while the turn works the command is queued ("Runs when the turn ends", row "$ cmd", Queue command) and runs after the turn ends; it never runs while the turn works; a message is queued alongside as before
 
@@ -1730,16 +5416,189 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 10. Do: scroll a shell row into view
 11. Assert: the row command and both output parts are inside both bands against the chat text
 
-### C-024-T1 Decision cards: the Deny / Allow once and Keep planning / Approve pairs have identical size and at least a 48 dp touch target, on the card screens and in the chat
+### ST-1 DEC-165: all 36 cells of the matrix (6 places and forks x 6 states) have their name, their status colour and a text label naming state, place and fork; running is one arc for every place (TP); light and dark
+
+- Stories: US-195 | Screens: SC-09 | Owner: b03-inbox | Presets: phone, phone:dark
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Do: install the colour probe
+3. Do: draw every cell of the matrix in the pane
+4. Assert: every cell has the matrix name and 31 names differ (one arc for running)
+5. Assert: each cell is painted with the token of its status, and the six tokens are the matrix values of this theme
+6. Assert: every cell has role img and a label with the state word, the place and "forked" only for a fork
+7. Assert: the running cells all draw the same arc, whatever the place and the fork
+
+### ST-2 DEC-165: the shapes are the matrix shapes: disc, ring with its lower left half, hollow ring; a fork has a diagonal gap or two breaks (hit-tested on the SVG, TP and TN points)
+
+- Stories: US-195 | Screens: SC-09 | Owner: b03-inbox | Presets: phone
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Do: draw every cell of the matrix in the pane
+3. Assert: each shape fills and strokes the right points and leaves the others empty
+
+### ST-3 DEC-165: every status colour is at least 3:1 against every surface it sits on, light and dark, and none is blue (TP); the oracle fails on a yellow on white and reads a blue as blue (TN)
+
+- Stories: US-195 | Screens: SC-09 | Owner: b03-inbox | Presets: phone, phone:dark
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Do: install the colour probe
+3. Assert: six colours against background, sidebar, surface, raised surface and the selected row tint: 3:1 at least, the two text colours 4.5:1
+4. Assert: every drawn icon is at least 3:1 against what is really behind it
+5. Assert: no status colour is blue (hue 190 to 260): needs input is yellow
+6. Assert: negative control: yellow on white is under 3:1 and the old working blue reads as blue
+
+### ST-4 DEC-165: the seeded sessions draw their cell in the list: place against the current project (root, inside, outside and a parent folder), a fork, a rewound original, an archived one and a waiting archived one
+
+- Stories: US-195 | Screens: SC-09 | Owner: b03-inbox | Presets: phone, tablet-landscape
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Tap "Archived"
+3. Assert: each row has the expected icon and its accessible name carries what the icon says
+4. Assert: a chat panel session shows what its process does and says both, and no icon or name reads null or undefined (TN)
+5. Do: archive the waiting session
+6. Assert: its icon turns archived grey, its name still says Needs you, and it stays listed under Needs you
+
+### ST-5 DEC-165: the status rules exactly: idle, running, needs you, done, stopped, archived; fork and place boundaries (TP and TN)
+
+- Stories: US-195 | Screens: SC-09 | Owner: b03-inbox | Presets: phone
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Assert: statusOf, isForked and locationOf over a truth table
+
+### ST-6 DEC-165: the same icon in every place a session status appears: header, Agents panel (main row and agents), Needs you section, waiting card; the arc stands still under reduced motion (TP) and turns otherwise (TN)
+
+- Stories: US-195 | Screens: SC-15, SC-85, SC-09 | Owner: b09-chat-screen | Presets: tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: install the colour probe
+3. Assert: header icon, Needs you section icon and the waiting card icon are the needs-you yellow
+4. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+5. Assert: the header arc turns
+6. Tap "/\d+ agents?, \d+ running/"
+7. Assert: the main row carries the session icon and every agent dot is a status icon with its own word
+8. Press key Escape
+9. Do: reduced motion on
+10. Assert: the arc stands still
+
+### ST-7 DEC-165: an agent dot draws the place and fork of its session and carries the full name (status, the agent word, place, forked) (TP)
+
+- Stories: US-195 | Screens: SC-85 | Owner: proto-shell (no builder assigned) | Presets: tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: the session is a fork outside the current project
+3. Tap "/\d+ agents?, \d+ running/"
+4. Assert: every agent dot is outside and forked, and its name says so
+
+### ST-8 DEC-165: with no current project the project screen draws the same outside shape as the list and the header, not a root one (TN)
+
+- Stories: US-195 | Screens: SC-11, SC-09 | Owner: b04-projects | Presets: phone
+1. Open route #/inbox (deep link, same as a notification or shortcut)
+2. Do: the computer has no current project
+3. Open route #/project/p-atlas-api (deep link, same as a notification or shortcut)
+4. Assert: the project screen row is outside
+
+### HD-1 DEC-166: the line under the title has folder, "wtree", branch, the diff and the pull request in this order, each with a text name; Details lists worktree, branch and pull request (TP)
+
+- Stories: US-196 | Screens: SC-15 | Owner: b09-chat-screen | Presets: tablet-landscape
+1. Open route #/session/{Split auth module}/chat (deep link, same as a notification or shortcut)
+2. Do: the session edits one file
+3. Advance the simulated clock 300 ms
+4. Assert: five tags in order with their names
+5. Expect visible: "split-auth"
+6. Expect visible: "wtree"
+7. Expect visible: "feat/split-auth"
+8. Expect visible: "#51"
+9. Assert: the diff opens Changes
+10. Advance the simulated clock 400 ms
+11. Expect visible: "Session edits"
+12. Tap "More actions"
+13. Tap "Details"
+14. Expect visible: "Worktree"
+15. Expect visible: "Pull request"
+16. Expect visible: "#51 · draft"
+
+### HD-2 DEC-166: each of the seven pull request statuses has its own glyph, colour token and words, 3:1 against the bar, light and dark (TP); an unknown status or a bad number draws no tag (TN)
+
+- Stories: US-196 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone:dark
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: install the colour probe
+3. Assert: seven statuses: seven glyphs, the token colour, the words, contrast
+4. Assert: the folder, worktree and branch glyph colours are 3:1 too
+5. Assert: an unknown status, a zero, a text number and no pull request draw no tag and no "null"
+
+### HD-3 DEC-166 negative: a folder that is not a repository, or has no known branch, shows the folder and the diff only, even with a pull request on record (TN); branch names with hidden characters are made visible
+
+- Stories: US-196 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
+2. Do: not a repository
+3. Assert: folder only, besides the diff
+4. Do: a repository with no branch
+5. Assert: still the folder only
+6. Do: a branch with a bidi override
+7. Assert: the override is visible text
+
+### HD-4 DEC-166: the narrow line drops the pull request first, then "wtree", then the branch keeps its glyph; the folder is cut and the diff always stays; the bar stays 48 dp (TP and TN)
+
+- Stories: US-196 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone-land
+1. Open route #/session/{Split auth module}/chat (deep link, same as a notification or shortcut)
+2. Do: the session edits one file
+3. Advance the simulated clock 300 ms
+4. Assert: from 460 px down to 90 px: a monotonic drop order and the diff in every state
+5. Assert: the line fits the bar, the diff is inside it and the bar is not taller
+
+### HD-7 DEC-166: the hit area of the diff is not overflow: at 130 % text a line that fits keeps every tag (TP); narrowing still drops them (TN)
+
+- Stories: US-196 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Switch font scale to 1.3
+2. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+3. Advance the simulated clock 300 ms
+4. Assert: folder, branch and diff fit, so the branch keeps its name
+5. Assert: a line too narrow for them still gives up the branch name
+
+### HD-5 DEC-166: the right group sits in the bar and its ⋮ menu (Decisions, Bookmarks, Approval history, New session here) within the icon budget; no context figure in the header (TN)
+
+- Stories: US-196 | Screens: SC-15, SC-102, SC-14 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: two icon buttons on compact, four from 600 dp (Chat history, US-214), no pill among them and no percent in the bar
+3. Tap "More actions"
+4. Expect visible: "Decisions"
+5. Expect visible: "Bookmarks"
+6. Expect visible: "Approval history"
+7. Expect visible: "New session here"
+8. Tap "Decisions"
+9. Expect visible: "No decisions yet"
+10. Press key Escape
+11. Tap "More actions"
+12. Tap "New session here"
+13. Assert: the new session screen opens for this project
+
+### HD-6 DEC-166: at 200 % text the line is hidden like the subtitle; the Changes row carries the counts and Details the branch (TP); the terminal view draws the diff as text, not a button (icon budget)
+
+- Stories: US-196 | Screens: SC-15, SC-16 | Owner: b09-chat-screen | Presets: phone:fs2
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Assert: the line is not shown
+3. Tap "More actions"
+4. Expect visible: "Changes +1 −1"
+5. Tap "Details"
+6. Expect visible: "Branch"
+7. Expect visible: "main"
+8. Press key Escape
+9. Switch layout preset to Phone compact 360x800
+10. Open route #/session/{Fix flaky login test}/terminal (deep link, same as a notification or shortcut)
+11. Advance the simulated clock 1500 ms
+12. Assert: the diff is text in the terminal view, with its words for a screen reader
+
+### CR-1 DEC-167, DEC-190: the pie at 0, 1, 79, 80, 94, 95 and 100 %: shown at every level, wedge 4 to 96 % between empty and full, purple at every level with the fullness in its name from 80 and from 95, 2 px ring, wedge at 40 %, 3:1 against the composer; light and dark (TP, TN)
+
+- Stories: US-197 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, phone:dark
+1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
+2. Do: install the colour probe
+3. Assert: the boundary table
+4. Assert: between the whole percents the wedge still tells empty and full apart
+
+### C-024-T1 Decision cards: the Deny / Allow once and Keep planning / Approve pairs have the same height and at least a 48 dp touch target, on the card screens and in the chat
 
 - Stories: US-035, US-036 | Screens: SC-24, SC-27 | Owner: b08-cards | Presets: phone, fold-book, tablet-landscape
 1. Do: define the measurer: visual size and hit area (the ::after extension) of every decision button on screen
 2. Do: open the permission card (SC-24)
 3. Advance the simulated clock 800 ms
-4. Assert: SC-24: a pair of two buttons, same width and height, each with a 48 dp or larger hit area and a visual height of at least 30 dp
+4. Assert: SC-24: a pair of two buttons, the same height (each as wide as its own label, DEC-163), each with a 48 dp or larger hit area and a visual height of at least 30 dp
 5. Do: open the plan review card (SC-27)
 6. Advance the simulated clock 800 ms
-7. Assert: SC-27: a pair of two buttons, same width and height, each with a 48 dp or larger hit area and a visual height of at least 30 dp
+7. Assert: SC-27: a pair of two buttons, the same height (each as wide as its own label, DEC-163), each with a 48 dp or larger hit area and a visual height of at least 30 dp
 8. Assert: negative control: a 22 dp button with no hit extension is rejected by the same measure
 
 ### C-041-T1 Terminal view icon budget: at most three icon buttons and the one overflow, none in the key row, a key row that never scrolls
@@ -2093,7 +5952,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 7. Expect NOT visible: "Auto-compacts"
 8. Expect visible: "Compact now"
 
-### X-T2b T2 Context ring thresholds: 88 % is warning-coloured, 96 % is error-coloured
+### X-T2b T2 Context ring: a session at 88 % and one at 96 % name their share and say how full that is
 
 - Stories: US-023, US-145 | Screens: SC-88 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/session/{Workspace-wide lint}/chat (deep link, same as a notification or shortcut)
@@ -2101,7 +5960,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Open route #/session/{Add rate limiter}/chat (deep link, same as a notification or shortcut)
 4. Assert: ring for 96 % exists
 
-### X-T3 T3 Compacting (idle session; disabled while working): working line verb, then a divider "Conversation compacted · a → b tokens", ring drops
+### X-T3 T3 Compacting (idle session): working line verb, then a divider "Compacted · N% of 1M context · HH:MM" with the tokens under it, ring drops
 
 - Stories: US-024, US-023, US-145 | Screens: SC-88, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Update README badges}/chat (deep link, same as a notification or shortcut)
@@ -2109,9 +5968,10 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Tap "Compact now"
 4. Expect visible: "Compacting conversation"
 5. Advance the simulated clock 8000 ms
-6. Scroll the transcript or list until visible: "Conversation compacted"
-7. Expect visible: "→"
-8. Assert: the ring now reads a lower share
+6. Scroll the transcript or list until visible: "/Compacted . \d+% of 1M context/"
+7. Tap "/Compacted . \d+%/"
+8. Expect visible: "→"
+9. Assert: the ring now reads a lower share
 
 ### X-T4 T4 Composer footer: all items visible from 600 dp; below that a vertical menu inside the toolbar lists the overflow
 
@@ -2733,6 +6593,33 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 4. Expect visible: "Appearance"
 5. Expect visible: "Updates" [only: listdetail]
 
+### PC-12 DEC-191: a diagram is never refused for its size: 600 links and 60,000 characters (past Mermaid's own limits of 500 and 50,000) ask for a tap and then draw (TP); 500 links draw without a tap, and a broken one still says why (TN)
+
+- Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: mount two large diagrams and a broken one
+3. Assert: 600 links and the long text ask first, 500 links are drawn, the broken one is an error
+4. Do: press Show preview where it is asked
+5. Assert: both are drawn
+
+### PC-28 DEC-191: every kind of diagram is weighed before it is drawn, and parsed no further than the limits: a tap is asked above its limit, for work hidden on one line, and always when the kind does not show its size (TP); at its limit it is free to draw, and a source of no known kind is an error (TN)
+
+- Stories: US-154 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Do: check each measured kind at its limit and one above, and the sources that hide their size
+3. Assert: each is what it should be, and none is read for more than 2 s (a product took over 12 s)
+4. Do: draw small ones
+5. Assert: two drawn, the packet asks, the last is an error
+6. Do: press Show preview on the packet
+7. Assert: it draws
+
+### RD-30 B3 file viewer: hostile Markdown is drawn and the file type is read within 500 ms each; links, code spans, emphasis, headings and ragged tables still read as written (TP and TN)
+
+- Stories: none | Screens: SC-31 | Owner: b14-preview | Presets: phone
+1. Open route #/session/s01/chat (deep link, same as a notification or shortcut)
+2. Assert: each pattern is linear
+3. Assert: the same text still reads the same way
+
 ### F-CODE-T1 Code type in the real transcript: code block, tool input, tool preview, command block, approval command, diff, inline chip and path chip against the chat text beside them (0.85-0.90 x-height, pitch at most 0.80), measured
 
 - Stories: US-062 | Screens: SC-15 | Owner: b09-chat-screen | Presets: phone, fold-book, tablet-landscape, phone:fs2
@@ -2829,7 +6716,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Assert: the invalid block is in the error state, Source is selected, the error is one line starting "Diagram error:", the preview is hidden
 3. Assert: the valid block draws with X and Y, the js block is a plain code block (negative)
 
-### F-062-M3 Mermaid gate: more than 200 nodes, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 200 nodes is not gated
+### F-062-M3 Mermaid asks before a long drawing: more than 200 nodes, or a source that took more than 500 ms before, shows "Show preview" and draws nothing until it is pressed; 200 nodes is not gated
 
 - Stories: US-062 | Screens: SC-31 | Owner: b14-preview | Presets: phone
 1. Do: mount a 250-node, a 200-node and a known-slow block
@@ -2851,8 +6738,8 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 9. Assert: the full-screen viewer drew the diagram and zoomed in one step; the bar has zoom out, zoom in, fit and Close only
 10. Tap "Close"
 11. Assert: the viewer is gone
-12. Do: switch the app to dark
-13. Assert: the preview was drawn again for dark: its colour variables changed
+12. Do: note the light fill of a node, then switch the app to dark
+13. Assert: the preview was drawn again for dark: the node boxes are no longer the light fill
 
 ## parity
 
@@ -2916,8 +6803,8 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-099 | Screens: SC-19, SC-12, SC-20 | Owner: b02-sess-actions | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:CLI flags review"
-3. Tap "Move to folder"
-4. Expect visible: "Move to folder"
+3. Tap "Change directory"
+4. Expect visible: "Change directory"
 5. Type "atlas-web" into field "Filter this folder"
 6. Tap "atlas-web"
 7. Tap "Move here"
@@ -3114,7 +7001,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-098 | Screens: SC-19 | Owner: b02-sess-actions | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Fix flaky login test"
-3. Tap "Restart on current version"
+3. Tap "Restart"
 4. Expect visible: "Restarted on version 2.4.1"
 
 ### P-cmd-remove familiar.remove: Remove from Background with a Restore snackbar
@@ -3122,7 +7009,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-097 | Screens: SC-55 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Bump dependencies"
-3. Tap "Remove from Background"
+3. Tap "Dismiss background"
 4. Expect visible: "Removed "Bump dependencies""
 5. Expect visible: "Restore"
 6. Tap "Restore"
@@ -3133,7 +7020,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-097 | Screens: SC-19, SC-55 | Owner: b02-sess-actions | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Fix flaky login test"
-3. Assert: Remove from Background is disabled for a working session
+3. Assert: Dismiss background is disabled for a working session
 4. Expect visible: "Stop it first"
 
 ### P-cmd-remove-worktree familiar.remove: disabled for a session with its own worktree
@@ -3148,7 +7035,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-098 | Screens: SC-56 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Sketch onboarding copy"
-3. Tap "Delete permanently"
+3. Tap "Delete session"
 4. Expect visible: "Delete permanently?"
 5. Expect visible: ""Sketch onboarding copy""
 6. Expect visible: "Nothing is erased"
@@ -3161,7 +7048,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-098 | Screens: SC-56, SC-58 | Owner: b02-sess-actions | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Fix flaky login test"
-3. Tap "Delete permanently"
+3. Tap "Delete session"
 4. Expect visible: "Stop and delete permanently?"
 5. Expect visible: ""Fix flaky login test""
 6. Assert: a control named "Stop and Delete" is visible
@@ -3225,7 +7112,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-019 | Screens: SC-19 | Owner: b02-sess-actions | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Fix flaky login test"
-3. Tap "Copy session id"
+3. Tap "Copy session ID"
 4. Expect visible: "Copied"
 
 ### P-cmd-copyTitle familiar.copyTitle: Copy title
@@ -3241,7 +7128,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-019, US-072 | Screens: SC-19, SC-59 | Owner: b02-sess-actions | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Fix flaky login test"
-3. Tap "Copy folder"
+3. Tap "Copy directory"
 4. Expect visible: "Copied"
 
 ### P-cmd-openAgentView familiar.openAgentView: Open agent view in Terminal
@@ -3273,12 +7160,12 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Type "flaky zzz" into field "Search"
 7. Expect visible: "No session"
 
-### P-cmd-search-limit familiar.search: 256-character cap, 257th refused
+### P-cmd-search-limit familiar.search: no length limit (DEC-150), a 300-character query is kept whole
 
 - Stories: US-095 | Screens: SC-51 | Owner: b05-background | Presets: phone
 1. Open route #/search (deep link, same as a notification or shortcut)
-2. Type "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" into field "Search"
-3. Assert: field holds at most 256 characters
+2. Type "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" into field "Search"
+3. Assert: field holds all 300 characters (TP) and none is cut at 256 (TN)
 
 ### P-cmd-clearSearch familiar.clearSearch: Clear search
 
@@ -3366,7 +7253,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-097 | Screens: SC-59, SC-55 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions for Recent"
-3. Tap "Remove all from Background"
+3. Tap "Dismiss all background"
 4. Expect visible: "Restore"
 
 ### P-cmd-group-removeArchived familiar.group.removeArchived: Remove all from Archived
@@ -3374,7 +7261,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-094 | Screens: SC-59, SC-55 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions for Archived"
-3. Tap "Remove all from Archived"
+3. Tap "Dismiss all archived"
 4. Expect visible: "Restore"
 
 ### P-cmd-group-delete familiar.group.delete: Delete all sessions shows the plan, Cancel focused
@@ -3402,8 +7289,8 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-099 | Screens: SC-59, SC-12, SC-20 | Owner: b04-projects | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Tap "More actions for Recent"
-3. Tap "Move all to folder"
-4. Expect visible: "Move to folder"
+3. Tap "Change directory of all"
+4. Expect visible: "Change directory"
 
 ### P-view-projects View Projects: folder tree with In Visual Studio Code node first
 
@@ -3509,18 +7396,18 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Expect NOT visible: "Send to Background"
 4. Expect NOT visible: "Retry in Chat Panel"
 
-### P-model-states Eight states: label, icon and ring rule from Fam.model.iconOf (familiar-vscode model.js)
+### P-model-states Eight states and the status icon matrix from Fam.model.iconOf (familiar-vscode model.js)
 
 - Stories: US-017 | Screens: SC-09 | Owner: b03-inbox | Presets: phone
 1. Assert: STATES has 8 keys: panel, waiting, working, done, stopped, saved, interrupted, rewound
-2. Assert: spinner for working; ring when no process; dot with process
+2. Assert: the icon says state (colour) and place (shape), not the process: a running one is the arc, the others are named by place and state
 3. Assert: relation: inside, overlap (parent folder), outside
 
-### P-colour-waiting Needs you is orange (brief 14 J): the waiting bullet uses the orange token, not yellow
+### P-colour-waiting Needs you is yellow (DEC-165, the familiar-vscode matrix, superseding the orange of DEC-77): the waiting icon uses the input token
 
 - Stories: US-017 | Screens: SC-09 | Owner: b03-inbox | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
-2. Assert: Add rate limiter bullet colour is the waiting token and is orange (hue 15..40)
+2. Assert: Add rate limiter icon colour is yellow (hue 40..60)
 
 ### P-129-swipe P-129: swipe-reveal buttons Stop, Kill, Delete in order for a running job; Delete only for stopped or saved; none for a panel row; Unarchive then Delete for archived
 
@@ -3542,7 +7429,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-097 | Screens: SC-55 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Bump dependencies"
-3. Tap "Remove from Background"
+3. Tap "Dismiss background"
 4. Open route #/search?q=Bump (deep link, same as a notification or shortcut)
 5. Tap "row:Bump dependencies"
 6. Expect visible: "Removal cancelled: you used this session"
@@ -3552,7 +7439,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-097 | Screens: SC-55 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Bump dependencies"
-3. Tap "Remove from Background"
+3. Tap "Dismiss background"
 4. Advance the simulated clock 59000 ms
 5. Expect visible: "Restore"
 6. Advance the simulated clock 2000 ms
@@ -3564,7 +7451,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-099 | Screens: SC-20 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Fix flaky login test"
-3. Assert: Move to folder is disabled for a working session
+3. Assert: Change directory is disabled for a working session
 
 ### P-beh-archive-unarchive-ungrouped Unarchive returns a session to Ungrouped
 
@@ -3582,11 +7469,11 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 2. Tap "Archived"
 3. Long-press (right-click) "row:Logo experiments"
 4. Assert: a control named "=Unarchive" is visible
-5. Assert: a control named "Move to folder" is visible
-6. Assert: a control named "Rename" is visible
-7. Assert: a control named "Delete permanently" is visible
+5. Assert: a control named "Change directory" is visible
+6. Assert: a control named "Rename session" is visible
+7. Assert: a control named "Delete session" is visible
 8. Assert: a control named "Copy title" is visible
-9. Assert: a control named "Copy folder" is visible
+9. Assert: a control named "Copy directory" is visible
 
 ### P-131-sectionMenu P-131: section menus end with Kill all then Delete all (destructive last); Archived has Delete all
 
@@ -3732,12 +7619,15 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 15. Panel > Interaction scripts > run IS-3-next
 16. Expect visible: "Plan ready: 6 steps"
 17. Tap "Open plan"
-18. Tap "Keep planning"
-19. Type "Skip the docs step" into field "field:feedback"
-20. Tap "Send"
-21. Expect visible: "Feedback sent"
-22. Advance the simulated clock 3000 ms
-23. Expect visible: "Plan ready: 5 steps"
+18. Type "Skip the docs step" into field "field:General note"
+19. Tap "Send feedback"
+20. Expect visible: "/Confirm it.s you/"
+21. Tap "Fingerprint sensor"
+22. Advance the simulated clock 700 ms
+23. Advance the simulated clock 500 ms
+24. Expect visible: "Feedback sent"
+25. Advance the simulated clock 3000 ms
+26. Expect visible: "Plan ready: 5 steps"
 
 ### IS-04 IS-04 Connection lost, reconnecting, restored, catch-up
 
@@ -3981,7 +7871,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-099 | Screens: IS-13, SC-19, SC-12, SC-20 | Owner: b02-sess-actions | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:CLI flags review"
-3. Tap "Move to folder"
+3. Tap "Change directory"
 4. Type "atlas-web" into field "Filter this folder"
 5. Tap "atlas-web"
 6. Tap "Move here"
@@ -3998,7 +7888,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-099 | Screens: IS-13, SC-20 | Owner: proto-shell (no builder assigned) | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Explore caching"
-3. Assert: Move to folder is offered but disabled for a session open in Visual Studio Code
+3. Assert: Change directory is offered but disabled for a session open in Visual Studio Code
 
 ### IS-13c IS-13 move times out: Not moved with Retry and Open Terminal
 
@@ -4018,7 +7908,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-097 | Screens: IS-14, SC-19, SC-55, SC-49 | Owner: b02-sess-actions | Presets: phone, fold-book, tablet-landscape, fold-tabletop
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Bump dependencies"
-3. Tap "Remove from Background"
+3. Tap "Dismiss background"
 4. Expect visible: "Removed "Bump dependencies""
 5. Expect visible: "60 s"
 6. Advance the simulated clock 1000 ms
@@ -4028,7 +7918,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 10. Tap "Restore"
 11. Expect visible: "Bump dependencies"
 12. Long-press (right-click) "row:Bump dependencies"
-13. Tap "Remove from Background"
+13. Tap "Dismiss background"
 14. Advance the simulated clock 60500 ms
 15. Expect visible: "Removed"
 16. Advance the simulated clock 4100 ms
@@ -4039,7 +7929,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 - Stories: US-098, US-142 | Screens: IS-15, SC-56 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Sketch onboarding copy"
-3. Tap "Delete permanently"
+3. Tap "Delete session"
 4. Expect visible: "transcript"
 5. Expect visible: "file-history"
 6. Expect visible: "tasks"
@@ -4222,8 +8112,8 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Fix flaky login test"
 3. Expect visible: "Copy title"
-4. Expect visible: "Copy folder"
-5. Expect visible: "Copy session id"
+4. Expect visible: "Copy directory"
+5. Expect visible: "Copy session ID"
 6. Tap "Copy title"
 7. Expect visible: "Copied"
 
@@ -4314,7 +8204,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Assert: Archived is expanded
 7. Tap "More actions for Archived"
 8. Assert: a control named "Unarchive all sessions" is visible
-9. Assert: a control named "Remove all from Archived" is visible
+9. Assert: a control named "Dismiss all archived" is visible
 10. Assert: a control named "Delete all sessions" is visible
 
 ### R1-007 Old routes map to the new home: background, archived, projects, search
@@ -4424,12 +8314,12 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 7. Expect visible: "Harbor config"
 8. Expect visible: "Tide UI"
 
-### S-cmd-isDisabled Remove from Background is disabled for a working session
+### S-cmd-isDisabled Dismiss background is disabled for a working session
 
 - Stories: US-097 | Screens: SC-19 | Owner: b02-sess-actions | Presets: phone
 1. Open route #/inbox (deep link, same as a notification or shortcut)
 2. Long-press (right-click) "row:Fix flaky login test"
-3. Assert: Remove from Background is disabled
+3. Assert: Dismiss background is disabled
 4. Expect visible: "Stop it first"
 
 ## setup
@@ -4546,7 +8436,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 - Stories: US-147 | Screens: SC-85 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
-2. Tap "/agents? running/"
+2. Tap "/[0-9]+ agents?, [0-9]+ running/"
 3. Expect visible: "Agents"
 4. Expect visible: "Background tasks"
 5. Expect visible: "Write the fix"
@@ -4567,7 +8457,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 - Stories: US-147 | Screens: SC-85, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
-2. Tap "/agents? running/"
+2. Tap "/[0-9]+ agents?, [0-9]+ running/"
 3. Tap "Write the fix"
 4. Tap "Open transcript"
 5. Advance the simulated clock 400 ms
@@ -4596,7 +8486,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 - Stories: US-148 | Screens: SC-85, SC-22 | Owner: b07-composer | Presets: phone, tablet-landscape
 1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
-2. Tap "/agents? running/"
+2. Tap "/[0-9]+ agents?, [0-9]+ running/"
 3. Expect visible: "Workflows"
 4. Expect visible: "review-changes"
 5. Assert: the run is listed once in the Workflows section
@@ -4715,6 +8605,247 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 
 ## system
 
+### RP-1 Settings entry, nothing recorded: public notice, optional note, confirmation before the page opens
+
+- Stories: US-108, US-211 | Screens: SC-81, SC-39 | Owner: b16-settings | Presets: phone, tablet-landscape
+1. Open route #/settings (deep link, same as a notification or shortcut)
+2. Tap "Report a problem"
+3. Expect visible: "Issues are public. Anyone can read what you submit."
+4. Expect visible: "Nothing is sent from the app."
+5. Expect visible: "No problem recorded yet. You can still describe one."
+6. Assert: Open issue page is disabled
+7. Do: tick "I checked the preview and the images"
+8. Assert: Open issue page is enabled
+9. Tap "Open issue page"
+10. Expect visible: "Would open the browser"
+11. Expect visible: "On the issue page"
+12. Expect visible: "Text you add on the GitHub page is not hidden automatically."
+13. Assert: the link is the fixed repository page with the fixed layout
+
+### RP-2 A failed send: Report on the row preselects it; values are hidden as chips and the rest stays
+
+- Stories: US-108, US-210, US-212 | Screens: SC-81, SC-15 | Owner: b09-chat-screen | Presets: phone, tablet-landscape
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-26
+3. Advance the simulated clock 600 ms
+4. Expect visible: "Not sent"
+5. Tap "Report a problem"
+6. Expect visible: "Send clicked while the session was working → The message was not delivered"
+7. Type "Send failed twice on Studio desktop, version 2.5.3 at 12:04:59. ssh dev@studio.home.arpa /home/dev/work/atlas-web token=abc123" into field "field:What happened?"
+8. Tap "/^Preview/" [only: !wide]
+9. Assert: secrets, names, host and path are chips; version, time and words stay
+10. Expect visible: "/items hidden: /"
+11. Type "twice" into field "field:Text to hide"
+12. Tap "Hide"
+13. Assert: a text the user names is hidden too
+14. Tap "Show the last hidden text again"
+15. Assert: and comes back on request
+
+### RP-3 Any change takes the confirmation back
+
+- Stories: US-212 | Screens: SC-81 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-26
+3. Advance the simulated clock 600 ms
+4. Expect visible: "Not sent"
+5. Tap "Report a problem"
+6. Do: tick "I checked the preview and the images"
+7. Assert: Open issue page is enabled
+8. Type "it stalled" into field "field:What happened?"
+9. Assert: Open issue page is disabled
+10. Do: tick "I checked the preview and the images"
+11. Assert: Open issue page is enabled
+12. Do: choose None of these (radio covered by its row label)
+13. Assert: Open issue page is disabled
+14. Expect visible: "Feature"
+15. Do: tick "I checked the preview and the images"
+16. Assert: Open issue page is enabled
+17. Tap "/^Preview/" [only: !wide]
+18. Type "stalled" into field "field:Text to hide"
+19. Tap "Hide"
+20. Assert: Open issue page is disabled
+
+### RP-4 A long note is never cut: the whole report goes to the clipboard and the link asks to paste it
+
+- Stories: US-108 | Screens: SC-81 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Do: stub the clipboard
+2. Open route #/settings (deep link, same as a notification or shortcut)
+3. Tap "Report a problem"
+4. Type "漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. 漢字 and words that go on. THE-LAST-WORDS" into field "field:What happened?"
+5. Do: tick "I checked the preview and the images"
+6. Tap "Open issue page"
+7. Expect visible: "The report is too long for a link."
+8. Assert: clipboard holds the whole report; the link holds only the summary and the paste request
+
+### RP-5 Problem reports off: record deleted, nothing recorded, no entry anywhere; on starts empty
+
+- Stories: US-211 | Screens: SC-39, SC-22, SC-65, SC-15 | Owner: b16-settings | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-26
+3. Advance the simulated clock 600 ms
+4. Expect visible: "Not sent"
+5. Assert: a control named "Report a problem" is visible
+6. Assert: one problem recorded
+7. Open route #/settings/privacy (deep link, same as a notification or shortcut)
+8. Do: toggle Problem reports
+9. Assert: the record is deleted and stays deleted
+10. Expect NOT visible: "Report a problem"
+11. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+12. Expect visible: "Not sent"
+13. Expect NOT visible: "Report"
+14. Tap "Commands"
+15. Expect NOT visible: "Report a problem"
+16. Press key Escape
+17. Open route #/settings (deep link, same as a notification or shortcut)
+18. Expect NOT visible: "Report a problem"
+19. Tap "About"
+20. Tap "tab:Diagnostics"
+21. Expect visible: "Export"
+22. Expect NOT visible: "Report a problem"
+23. Open route #/settings/privacy (deep link, same as a notification or shortcut)
+24. Do: toggle Problem reports
+25. Assert: on again with an empty record
+26. Open route #/settings (deep link, same as a notification or shortcut)
+27. Expect visible: "Report a problem"
+
+### RP-6 A screenshot goes through the blackout editor, is re-encoded and is listed as not hidden automatically
+
+- Stories: US-213 | Screens: SC-81 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/settings (deep link, same as a notification or shortcut)
+2. Tap "Report a problem"
+3. Expect visible: "Screenshots are not hidden automatically. Black out anything private."
+4. Do: pick a picture file
+5. Expect visible: "Black out"
+6. Tap "Cancel"
+7. Expect NOT visible: "screenshot-1.png"
+8. Do: pick a picture file
+9. Press key Enter
+10. Press key Shift+ArrowRight
+11. Tap "Done"
+12. Expect visible: "screenshot-1.png"
+13. Expect visible: "Check before attaching"
+14. Do: read the attached picture
+15. Assert: PNG without the metadata marker, the box burned into the pixels
+16. Do: tick "I checked the preview and the images"
+17. Assert: Open issue page is enabled
+18. Tap "Remove screenshot-1.png"
+19. Expect NOT visible: "screenshot-1.png"
+20. Assert: Open issue page is disabled
+21. Do: pick a broken file
+22. Expect visible: "That file is not a picture Familiar can read."
+
+### RP-7 Offline saves the report; no browser offers the link
+
+- Stories: US-108 | Screens: SC-81, SC-79 | Owner: b14-preview | Presets: phone
+1. Do: stub the clipboard
+2. Do: go offline
+3. Open route #/settings (deep link, same as a notification or shortcut)
+4. Tap "Report a problem"
+5. Expect visible: "You are offline. Save the report and open the issue page when you are back online."
+6. Tap "Save report"
+7. Expect visible: "Save to phone"
+8. Assert: the picker names the report file
+9. Press key Escape
+10. Do: the browser is missing
+11. Do: tick "I checked the preview and the images"
+12. Tap "Open issue page"
+13. Expect visible: "No browser found. Copy the link instead."
+14. Tap "Copy link"
+15. Assert: the copied link is the issue page
+
+### RP-8 Start, transcript and card failures and a lost connection are recorded and offer Report
+
+- Stories: US-210 | Screens: SC-14, SC-15, SC-81 | Owner: b09-chat-screen | Presets: phone
+1. Do: force the error state
+2. Open route #/project/p-atlas-web/new (deep link, same as a notification or shortcut)
+3. Expect visible: "Could not start"
+4. Tap "Report a problem"
+5. Expect visible: "A new chat was started → The session did not start"
+6. Press key Escape
+7. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+8. Expect visible: "Could not read this session"
+9. Tap "Report a problem"
+10. Expect visible: "The transcript was read → It could not be shown"
+11. Press key Escape
+12. Do: back to normal
+13. Do: lose the connection to the studio computer
+14. Assert: the log holds codes only, newest first
+
+### RP-9 A prompt never reaches the record or the report; a pasted chat line is hidden
+
+- Stories: US-210, US-212 | Screens: SC-81, SC-15 | Owner: b09-chat-screen | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Type "CANARY-PROMPT rotate the billing keys of the Acme account" into field "field:Message"
+3. Tap "/^Send/"
+4. Advance the simulated clock 500 ms
+5. Panel > Interaction scripts > run IS-26
+6. Advance the simulated clock 600 ms
+7. Open route #/settings (deep link, same as a notification or shortcut)
+8. Tap "Report a problem"
+9. Assert: neither the record nor the report holds it
+10. Type "I sent:
+CANARY-PROMPT rotate the billing keys of the Acme account
+and it failed" into field "field:What happened?"
+11. Tap "/^Preview/" [only: !wide]
+12. Assert: the pasted line is a chip
+
+### RP-10 Every layout: notice, note, preview and footer are reachable; two panes from 840 dp when flat
+
+- Stories: US-108 | Screens: SC-81 | Owner: proto-shell (no builder assigned) | Presets: phone, fold-book, tablet-landscape, fold-tabletop
+1. Open route #/settings (deep link, same as a notification or shortcut)
+2. Tap "Report a problem"
+3. Expect visible: "Issues are public"
+4. Assert: a control named "Copy report" is visible
+5. Assert: a control named "Open issue page" is visible
+6. Assert: a control named "Add a screenshot" is visible
+7. Assert: two panes exactly when the window is flat and 840 dp or wider
+
+### RP-11 Keyboard: focus order follows the reading order, Escape closes and returns focus
+
+- Stories: US-108 | Screens: SC-81 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/session/{Fix flaky login test}/chat (deep link, same as a notification or shortcut)
+2. Panel > Interaction scripts > run IS-26
+3. Advance the simulated clock 600 ms
+4. Expect visible: "Not sent"
+5. Tap "Report a problem"
+6. Assert: order: problem, note, preview, attachments, confirmation, copy, open
+7. Press key Escape
+8. Expect NOT visible: "Issues are public"
+9. Assert: focus is back on the row's Report
+
+### RP-13 Typed words are never stored; after the page opens the form is gone and the words are forgotten; off applies at once
+
+- Stories: US-211, US-212 | Screens: SC-81 | Owner: proto-shell (no builder assigned) | Presets: phone, tablet-landscape
+1. Open route #/settings (deep link, same as a notification or shortcut)
+2. Tap "Report a problem"
+3. Type "password=CANARY-TYPED-NOTE and more words" into field "field:What happened?"
+4. Tap "/^Preview/" [only: !wide]
+5. Type "CANARY-TYPED-HIDE" into field "field:Text to hide"
+6. Tap "Hide"
+7. Assert: neither the note nor the hidden text is in the store
+8. Press key Escape
+9. Tap "Report a problem"
+10. Assert: a closed sheet keeps the words in memory
+11. Do: tick "I checked the preview and the images"
+12. Tap "Open issue page"
+13. Expect visible: "On the issue page"
+14. Assert: a control named "Save diagnostics again" is visible
+15. Expect NOT visible: "What happened? (optional)"
+16. Expect NOT visible: "Copy report"
+17. Assert: the words are forgotten
+18. Tap "Close"
+19. Tap "Report a problem"
+20. Assert: a new report starts empty
+
+### RP-12 A hostile 200,000 character note stays responsive and whole
+
+- Stories: US-212 | Screens: SC-81 | Owner: proto-shell (no builder assigned) | Presets: phone
+1. Open route #/settings (deep link, same as a notification or shortcut)
+2. Tap "Report a problem"
+3. Tap "/^Preview/" [only: !wide]
+4. Do: type 200k characters and time the next preview
+5. Assert: the preview repaints in under 3 s with the last words in it
+
 ### Y-010-1 Welcome: requirements, 1 of 3, Add a computer, Setup guide
 
 - Stories: US-010, US-110 | Screens: SC-01 | Owner: b19-onboard-a | Presets: phone, fold-book, tablet-landscape, fold-tabletop
@@ -4772,7 +8903,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 5. Press key Tab
 6. Expect visible: "Name already used"
 
-### Y-008-1 Several addresses: up to 5, the 6th is refused
+### Y-008-1 Several addresses, no limit (DEC-150): the 6th and the 8th address can be added and Add another address stays offered
 
 - Stories: US-008 | Screens: SC-02 | Owner: b19-onboard-a | Presets: phone
 1. Open route #/onboarding/add (deep link, same as a notification or shortcut)
@@ -4780,7 +8911,11 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 3. Tap "Add another address"
 4. Tap "Add another address"
 5. Tap "Add another address"
-6. Assert: a 6th address cannot be added
+6. Assert: the 6th address can still be added (TN: no limit message, button enabled)
+7. Tap "Add another address"
+8. Tap "Add another address"
+9. Tap "Add another address"
+10. Assert: eight address fields exist (TP)
 
 ### Y-002-1 Import from ssh_config: pick entries, wildcard not listed, ignored keys noted
 
@@ -4846,6 +8981,15 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 10. Expect keyboard focus on "Cancel"
 11. Press key Enter
 12. Expect NOT visible: "Trust and connect"
+
+### Y-004-2 First-use fingerprint: dismissing it for a computer whose key is already trusted leaves the connection and starts no timer
+
+- Stories: US-004 | Screens: SC-05 | Owner: b20-onboard-b | Presets: phone
+1. Do: open the sheet for a trusted computer
+2. Expect visible: "Check that this is your computer"
+3. Tap "Cancel"
+4. Advance the simulated clock 0 ms
+5. Assert: still connected, no new timer
 
 ### Y-006-1 Changed identity blocks with only Close
 
@@ -5138,7 +9282,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 6. Expect visible: "/\d+(\.\d+)? MiB/"
 7. Expect NOT visible: "prompt text"
 
-### Y-081-1 Diagnostics: redacted, Export through the picker, Report a bug
+### Y-081-1 Diagnostics: redacted, Export through the picker, Report a problem
 
 - Stories: US-081, US-108 | Screens: SC-65, SC-81, SC-79 | Owner: b16-settings | Presets: phone, tablet-landscape
 1. Open route #/settings (deep link, same as a notification or shortcut)
@@ -5148,12 +9292,9 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 5. Tap "Export"
 6. Expect visible: "/Save|Downloads/"
 7. Press key Escape
-8. Tap "Report a bug"
-9. Expect NOT visible: "of 6,000"
-10. Type "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" into field "field:What happened?"
-11. Expect visible: "5,000 of 6,000"
-12. Tap "Share (opens the issue page)"
-13. Expect visible: "Would open the browser"
+8. Tap "Report a problem"
+9. Expect visible: "Issues are public"
+10. Expect visible: "What happened? (optional)"
 
 ### Y-082-1 Clear cached data: confirm, settings and computers stay
 
@@ -5378,13 +9519,46 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 17. Expect NOT visible: "Code theme"
 
 
-## Latest results (merged 2026-12-22T06:17:28.633Z)
+## Latest results (merged 2026-12-24T06:31:41.157Z)
 
-- Runs: 841, pass 841, fail 0. Stories all green: 142 of 142 with a run.
+- Runs: 1330, pass 1330, fail 0. Stories all green: 197 of 197 with a run.
 - Checks with no run in any report: 0 (listed as not run below).
 
 | Check | Result | Presets run | First failure |
 |---|---|---|---|
+| AP-1 | pass | phone, tablet-landscape |  |
+| AP-2 | pass | phone |  |
+| AP-3 | pass | phone |  |
+| AP-4 | pass | phone |  |
+| AP-5 | pass | phone |  |
+| AP-6 | pass | phone, tablet-landscape |  |
+| AP-7 | pass | phone |  |
+| AP-8 | pass | phone |  |
+| AP-9 | pass | phone |  |
+| AP-10 | pass | phone |  |
+| AP-11 | pass | phone |  |
+| AP-12 | pass | phone |  |
+| AP-13 | pass | phone |  |
+| AP-14 | pass | phone, tablet-landscape |  |
+| AP-15 | pass | phone |  |
+| AP-16 | pass | phone, tablet-landscape |  |
+| AP-17 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| AP-18 | pass | phone, tablet-landscape |  |
+| AP-19 | pass | phone |  |
+| AP-20 | pass | phone, tablet-landscape |  |
+| AP-21 | pass | phone |  |
+| AP-22 | pass | phone |  |
+| AP-23 | pass | phone |  |
+| AP-24 | pass | phone |  |
+| AP-25 | pass | phone |  |
+| AP-26 | pass | phone |  |
+| AP-27 | pass | phone |  |
+| AP-28 | pass | phone |  |
+| AP-30 | pass | phone |  |
+| AP-31 | pass | phone |  |
+| AP-32 | pass | phone |  |
+| AP-33 | pass | phone |  |
+| AP-29 | pass | phone |  |
 | OF1-1 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
 | OF1-2 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
 | OF1-3 | pass | phone, phone-land, fold-book, fold-tabletop, tablet-landscape |  |
@@ -5434,7 +9608,15 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | C-024-1 | pass | phone |  |
 | C-027-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | C-027-2 | pass | phone |  |
+| C-027-8 | pass | phone |  |
 | C-027-3 | pass | phone |  |
+| C-027-4 | pass | phone |  |
+| C-027-5 | pass | phone |  |
+| C-027-6 | pass | phone |  |
+| C-027-7 | pass | phone, tablet-landscape |  |
+| C-041-3 | pass | phone, tablet-landscape |  |
+| C-041-4 | pass | phone, tablet-landscape |  |
+| C-041-5 | pass | phone, tablet-landscape |  |
 | C-028-1 | pass | phone, tablet-landscape |  |
 | C-029-1 | pass | phone, tablet-landscape |  |
 | C-029-2 | pass | phone |  |
@@ -5475,6 +9657,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | C-053-1 | pass | phone |  |
 | C-025-1 | pass | phone, tablet-landscape |  |
 | C-103-1 | pass | phone |  |
+| C-103-2 | pass | phone |  |
 | C-137-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | C-138-1 | pass | phone |  |
 | C-130-1 | pass | phone |  |
@@ -5499,6 +9682,38 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | C-148-1 | pass | phone, tablet-landscape |  |
 | C-149-1 | pass | phone, tablet-landscape |  |
 | C-148-2 | pass | phone, tablet-landscape |  |
+| BC-CH1 | pass | phone, tablet-landscape |  |
+| BC-CH2 | pass | phone |  |
+| BC-CH3 | pass | phone |  |
+| BC-CH4 | pass | phone, tablet-landscape |  |
+| BC-RC1 | pass | phone, tablet-landscape |  |
+| BC-RC2 | pass | phone |  |
+| BC-RC3 | pass | phone, tablet-landscape |  |
+| BC-RC4 | pass | phone |  |
+| BC-RC5 | pass | phone |  |
+| BC-SM1 | pass | phone, tablet-landscape |  |
+| BC-SM2 | pass | phone, tablet-landscape |  |
+| BC-SM3 | pass | phone |  |
+| BC-SM4 | pass | phone |  |
+| BC-CP1 | pass | phone, tablet-landscape |  |
+| BC-CP3 | pass | phone, tablet-landscape |  |
+| BC-CP2 | pass | phone, tablet-landscape |  |
+| BC-FV1 | pass | phone, tablet-landscape |  |
+| BC-TM1 | pass | phone |  |
+| BC-CC1 | pass | phone, tablet-landscape |  |
+| BC-CC2 | pass | phone |  |
+| BC-LD1 | pass | phone |  |
+| BC-LD2 | pass | phone |  |
+| BC-CT1 | pass | phone, tablet-landscape |  |
+| BC-CT2 | pass | phone |  |
+| BC-CT3 | pass | phone, tablet-landscape |  |
+| BC-ST1 | pass | phone |  |
+| BC-ST2 | pass | phone |  |
+| BC-DL1 | pass | phone, tablet-landscape |  |
+| BC-DL3 | pass | phone, tablet-landscape |  |
+| BC-DL4 | pass | phone |  |
+| BC-DL2 | pass | phone |  |
+| BC-ID1 | pass | phone, tablet-landscape |  |
 | X-001 | pass | phone |  |
 | X-002 | pass | phone |  |
 | X-003 | pass | phone |  |
@@ -5525,6 +9740,30 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | X-W3 | pass | phone, tablet-landscape |  |
 | X-X | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | X-SC86 | pass | phone |  |
+| DG-1 | pass | phone, fold-book, tablet-landscape |  |
+| DG-2 | pass | phone, fold-book, tablet-landscape |  |
+| DG-3 | pass | phone |  |
+| DG-19 | pass | phone |  |
+| DG-4 | pass | phone, fold-book, tablet-landscape |  |
+| DG-5 | pass | phone |  |
+| DG-6 | pass | phone |  |
+| DG-7 | pass | phone |  |
+| DG-8 | pass | phone, fold-book, tablet-landscape |  |
+| DG-9 | pass | phone |  |
+| DG-10 | pass | phone |  |
+| DG-11 | pass | phone |  |
+| DG-12 | pass | phone |  |
+| DG-23 | pass | phone |  |
+| DG-24 | pass | phone |  |
+| DG-14 | pass | phone |  |
+| DG-15 | pass | phone |  |
+| DG-16 | pass | phone |  |
+| DG-17 | pass | phone |  |
+| DG-18 | pass | phone, phone:fs2 |  |
+| DG-20 | pass | phone, tablet-landscape, fold-book, fold-tabletop |  |
+| DG-13 | pass | phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2 |  |
+| DG-22 | pass | phone |  |
+| DG-21 | pass | phone |  |
 | F-059-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | F-141-1 | pass | phone, tablet-landscape |  |
 | F-141-2 | pass | phone, tablet-landscape |  |
@@ -5562,6 +9801,112 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | F-117-1 | pass | phone |  |
 | F-HEIF-1 | pass | phone |  |
 | F-125-1 | pass | phone, tablet-landscape |  |
+| FL-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2 |  |
+| FL-2 | pass | phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2 |  |
+| FL-3 | pass | phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2 |  |
+| FL-4 | pass | phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2 |  |
+| FL-5 | pass | phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2 |  |
+| FL-6 | pass | phone, phone:fs2 |  |
+| FL-7 | pass | phone, fold-book, tablet-landscape, fold-tabletop, phone:fs2 |  |
+| FL-8 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| FL-9 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| NL-02 | pass | phone, tablet-landscape |  |
+| NL-03 | pass | phone, tablet-landscape |  |
+| NL-06 | pass | phone, tablet-landscape |  |
+| NL-08 | pass | phone |  |
+| NL-12 | pass | phone, tablet-landscape |  |
+| NL-13 | pass | phone, tablet-landscape |  |
+| NL-14 | pass | phone, tablet-landscape |  |
+| NL-15 | pass | phone |  |
+| PA-01 | pass | phone, tablet-landscape |  |
+| PA-02 | pass | phone, tablet-landscape |  |
+| PA-03 | pass | phone, tablet-landscape |  |
+| PA-04 | pass | phone, tablet-landscape |  |
+| PA-05 | pass | phone, tablet-landscape |  |
+| PA-06 | pass | phone, tablet-landscape |  |
+| PA-07 | pass | phone, tablet-landscape |  |
+| PA-08 | pass | phone, tablet-landscape |  |
+| PA-09 | pass | phone, tablet-landscape |  |
+| PA-10 | pass | phone, tablet-landscape |  |
+| PA-11 | pass | phone, phone-land, tablet-landscape |  |
+| PA-12 | pass | phone, tablet-landscape |  |
+| PA-13 | pass | phone, tablet-landscape |  |
+| PA-14 | pass | phone, tablet-landscape |  |
+| PA-15 | pass | phone, tablet-landscape |  |
+| PA-16 | pass | phone, tablet-landscape |  |
+| PA-17 | pass | phone, tablet-landscape |  |
+| PA-18 | pass | phone, tablet-landscape |  |
+| PA-19 | pass | phone, tablet-landscape |  |
+| PA-20 | pass | phone, tablet-landscape |  |
+| PA-21 | pass | phone, tablet-landscape |  |
+| PA-22 | pass | phone, tablet-landscape |  |
+| PA-23 | pass | phone, tablet-landscape |  |
+| PA-24 | pass | phone |  |
+| PA-25 | pass | phone |  |
+| PA-26 | pass | tablet-landscape |  |
+| PA-27 | pass | tablet-landscape |  |
+| PA-28 | pass | tablet-landscape |  |
+| PA-29 | pass | phone |  |
+| PA-30 | pass | tablet-landscape |  |
+| PA-31 | pass | phone |  |
+| PA-32 | pass | tablet-landscape |  |
+| PA-33 | pass | phone, tablet-landscape |  |
+| PA-34 | pass | tablet-landscape, desktop |  |
+| PA-35 | pass | tablet-landscape, desktop |  |
+| PA-36 | pass | tablet-landscape |  |
+| PA-37 | pass | phone |  |
+| PB-01 | pass | phone, tablet-landscape |  |
+| PB-02 | pass | phone, tablet-landscape |  |
+| PB-03 | pass | phone, tablet-landscape |  |
+| PB-04 | pass | phone, tablet-landscape |  |
+| PB-05 | pass | phone, tablet-landscape |  |
+| PB-06 | pass | phone, tablet-landscape |  |
+| PB-07 | pass | phone, tablet-landscape |  |
+| PB-08 | pass | phone, tablet-landscape |  |
+| PB-09 | pass | phone, tablet-landscape |  |
+| PB-10 | pass | phone, tablet-landscape |  |
+| PB-11 | pass | phone, tablet-landscape |  |
+| PB-12 | pass | phone, tablet-landscape |  |
+| PB-13 | pass | phone, tablet-landscape |  |
+| PB-14 | pass | phone, tablet-landscape |  |
+| PB-15 | pass | phone, tablet-landscape |  |
+| PB-16 | pass | phone, tablet-landscape |  |
+| PB-17 | pass | phone, tablet-landscape |  |
+| PB-18 | pass | phone, tablet-landscape |  |
+| PB-19 | pass | phone, fold-book, phone:fs2, fold-book:fs2 |  |
+| PB-20 | pass | phone, fold-book, phone:fs2, fold-book:fs2 |  |
+| PB-21 | pass | phone, fold-book, phone:fs2, fold-book:fs2 |  |
+| PB-22 | pass | phone, fold-book, phone:fs2, fold-book:fs2 |  |
+| PC-01 | pass | phone, phone:dark, fold-book |  |
+| PC-02 | pass | phone, phone:dark, fold-book |  |
+| PC-03 | pass | phone |  |
+| PC-04 | pass | phone, tablet-landscape |  |
+| PC-05 | pass | phone, tablet-landscape |  |
+| PC-06 | pass | phone, fold-book, tablet-landscape |  |
+| PC-07 | pass | phone |  |
+| PC-08 | pass | phone, phone:dark |  |
+| PC-09 | pass | phone |  |
+| PC-10 | pass | phone |  |
+| PC-11 | pass | phone |  |
+| PC-12 | pass | phone |  |
+| PC-28 | pass | phone |  |
+| PC-29 | pass | phone, tablet-landscape |  |
+| PC-30 | pass | phone |  |
+| PC-13 | pass | phone, tablet-landscape |  |
+| PC-14 | pass | phone, tablet-landscape |  |
+| PC-15 | pass | phone, tablet-landscape |  |
+| PC-16 | pass | phone, tablet-landscape |  |
+| PC-17 | pass | phone, tablet-landscape |  |
+| PC-18 | pass | phone, tablet-landscape |  |
+| PC-19 | pass | phone, tablet-landscape |  |
+| PC-20 | pass | phone, tablet-landscape |  |
+| PC-21 | pass | phone, tablet-landscape |  |
+| PC-22 | pass | phone |  |
+| PC-23 | pass | phone, tablet-landscape |  |
+| PC-24 | pass | phone, tablet-landscape |  |
+| PC-25 | pass | phone |  |
+| PC-26 | pass | phone, tablet-landscape |  |
+| PC-27 | pass | phone |  |
 | P-cmd-refresh | pass | phone |  |
 | P-cmd-newSession | pass | phone, tablet-landscape |  |
 | P-cmd-newSessionIn | pass | phone, tablet-landscape |  |
@@ -5641,6 +9986,52 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | P-132-icons | pass | phone |  |
 | P-134-deleteAll | pass | phone |  |
 | P-137-brand | pass | phone |  |
+| RD-01 | pass | phone, tablet-landscape |  |
+| RD-02 | pass | phone, tablet-landscape |  |
+| RD-03 | pass | phone, tablet-landscape |  |
+| RD-04 | pass | phone, tablet-landscape |  |
+| RD-05 | pass | phone, tablet-landscape |  |
+| RD-06 | pass | phone, tablet-landscape |  |
+| RD-07 | pass | phone, tablet-landscape |  |
+| RD-08 | pass | phone, tablet-landscape |  |
+| RD-09 | pass | phone |  |
+| RD-10 | pass | phone, tablet-landscape |  |
+| RD-11 | pass | phone, tablet-landscape |  |
+| RD-12 | pass | phone, tablet-landscape |  |
+| RD-13 | pass | phone |  |
+| RD-14 | pass | phone, tablet-landscape |  |
+| RD-15 | pass | phone |  |
+| RD-16 | pass | phone, phone:dark |  |
+| RD-17 | pass | phone, tablet-landscape |  |
+| RD-18 | pass | phone, tablet-landscape |  |
+| RD-20 | pass | phone |  |
+| RD-21 | pass | phone |  |
+| RD-22 | pass | phone |  |
+| RD-23 | pass | phone |  |
+| RD-24 | pass | phone |  |
+| RD-25 | pass | phone |  |
+| RD-26 | pass | phone |  |
+| RD-27 | pass | phone |  |
+| RD-31 | pass | phone |  |
+| RD-32 | pass | phone |  |
+| RD-33 | pass | phone |  |
+| RD-28 | pass | phone |  |
+| RD-29 | pass | phone |  |
+| RD-30 | pass | phone |  |
+| RD-19 | pass | phone |  |
+| RP-1 | pass | phone, tablet-landscape |  |
+| RP-2 | pass | phone, tablet-landscape |  |
+| RP-3 | pass | phone |  |
+| RP-4 | pass | phone |  |
+| RP-5 | pass | phone |  |
+| RP-6 | pass | phone |  |
+| RP-7 | pass | phone |  |
+| RP-8 | pass | phone |  |
+| RP-9 | pass | phone |  |
+| RP-10 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| RP-11 | pass | phone |  |
+| RP-13 | pass | phone, tablet-landscape |  |
+| RP-12 | pass | phone |  |
 | IS-01 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | IS-01b | pass | phone |  |
 | IS-02 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
@@ -5679,6 +10070,21 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | Y-094-1 | pass | phone |  |
 | Y-016-1 | pass | phone |  |
 | Y-106-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
+| SQ-01 | pass | phone, tablet-landscape |  |
+| SQ-02 | pass | phone, tablet-landscape |  |
+| SQ-03 | pass | phone, tablet-landscape |  |
+| SQ-04 | pass | phone, tablet-landscape |  |
+| SQ-05 | pass | phone, tablet-landscape |  |
+| SQ-06 | pass | phone, tablet-landscape |  |
+| SQ-07 | pass | phone, tablet-landscape |  |
+| SQ-08 | pass | phone, tablet-landscape |  |
+| SQ-09 | pass | phone, tablet-landscape |  |
+| SQ-10 | pass | phone, tablet-landscape |  |
+| SQ-11 | pass | phone, tablet-landscape |  |
+| SQ-12 | pass | phone, tablet-portrait |  |
+| SQ-13 | pass | phone, fold-book, tablet-landscape, split |  |
+| SQ-14 | pass | phone, tablet-landscape |  |
+| SQ-15 | pass | phone, tablet-landscape |  |
 | S-017-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | S-017-2 | pass | phone, tablet-landscape |  |
 | S-017-3 | pass | phone, tablet-landscape |  |
@@ -5733,6 +10139,22 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | SH-9 | pass | phone, fold-book, tablet-landscape |  |
 | SH-10 | pass | phone, fold-book, tablet-landscape |  |
 | SH-11 | pass | phone, fold-book, tablet-landscape, phone:fs2 |  |
+| ST-1 | pass | phone, phone:dark |  |
+| ST-2 | pass | phone |  |
+| ST-3 | pass | phone, phone:dark |  |
+| ST-4 | pass | phone, tablet-landscape |  |
+| ST-5 | pass | phone |  |
+| ST-6 | pass | tablet-landscape |  |
+| ST-7 | pass | tablet-landscape |  |
+| ST-8 | pass | phone |  |
+| HD-1 | pass | tablet-landscape |  |
+| HD-2 | pass | phone, phone:dark |  |
+| HD-3 | pass | phone, tablet-landscape |  |
+| HD-4 | pass | phone, phone-land |  |
+| HD-7 | pass | phone |  |
+| HD-5 | pass | phone, tablet-landscape |  |
+| HD-6 | pass | phone:fs2 |  |
+| CR-1 | pass | phone, phone:dark |  |
 | Y-010-1 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
 | Y-001-1 | pass | phone, tablet-landscape |  |
 | Y-001-2 | pass | phone |  |
@@ -5743,6 +10165,7 @@ Not provable in a browser (listed in SPEC §H.4, never claimed): device timing a
 | Y-005-1 | pass | phone, tablet-landscape |  |
 | Y-005-2 | pass | phone |  |
 | Y-004-1 | pass | phone, tablet-landscape |  |
+| Y-004-2 | pass | phone |  |
 | Y-006-1 | pass | phone, tablet-landscape |  |
 | Y-007-1 | pass | phone, tablet-landscape |  |
 | Y-007-2 | pass | phone, fold-book, tablet-landscape, fold-tabletop |  |
