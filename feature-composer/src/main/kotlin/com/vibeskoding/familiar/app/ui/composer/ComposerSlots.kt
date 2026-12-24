@@ -41,6 +41,7 @@ internal fun ComposerDock(
     field: suspend () -> TextFieldState,
     places: ComposerPlaces,
     modifier: Modifier = Modifier,
+    approvals: @Composable () -> Unit = {},
 ) {
     val text by produceState<TextFieldState?>(null, presenter) { value = field() }
     val view by presenter.state.collectAsStateWithLifecycle(ComposerState())
@@ -82,6 +83,7 @@ internal fun ComposerDock(
             ContextButton(it, CompactNow(compactPlanOf(view.outbox), computer), contextSheet, asks)
         }
         Spacer(Modifier.weight(1f))
+        approvals()
         ModeControl(presenter.mode, mode.known)
     }
     ModeSheet(presenter.mode, mode)

@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.app.composer
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import com.vibeskoding.familiar.app.data.composer.Drafts
 import com.vibeskoding.familiar.app.data.composer.OutboxDesk
 import com.vibeskoding.familiar.app.data.composer.OutboxStore
@@ -26,7 +27,12 @@ import kotlinx.coroutines.Dispatchers
  *
  * Package P6 of docs/build/parallel-plan.md. It must not read a port of [services] while it is built.
  */
-class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Dispatchers.Default) {
+class ComposerWiring(
+    val services: AppServices,
+    work: CoroutineDispatcher = Dispatchers.Default,
+    /** The Approvals button of package P3, drawn in the footer of the box (DEC-194); empty until the shell joins it. */
+    approvals: SessionSlot = SessionSlot { _, _, _ -> },
+) {
     private val drafts by lazy {
         Drafts(services.platform.phoneState, services.platform.scope, Dispatchers.Main)
     }
@@ -59,7 +65,9 @@ class ComposerWiring(val services: AppServices, work: CoroutineDispatcher = Disp
             sessions = { navigator.open(Destination.Sessions) },
             terminal = { navigator.open(Destination.Terminal(session)) },
         )
-        ComposerDock(presenterOf(session), mentions, { drafts.of(session) }, places, modifier)
+        ComposerDock(presenterOf(session), mentions, { drafts.of(session) }, places, modifier) {
+            approvals.Content(session, navigator, Modifier)
+        }
     }
 
     /** Messages on their way to the computer, drawn by the chat as the last item of its list (US-194). */
