@@ -102,7 +102,7 @@ private fun RowFacts(card: OverviewCard, context: RowContext) {
     val muted = palette.surface.foregroundMuted
     val row = card.entry.row
     val needsYou = card.icon.status == SessionStatus.NeedsYou
-    val word = if (card.entry.ref in context.changing) R.string.organise_changing else wordOf(card.activity)
+    val word = if (card.entry.ref in context.changing) R.string.sessions_organise_changing else wordOf(card.activity)
     val colour = if (needsYou) palette.state.waitingText else muted
     FamiliarText(stringResource(word), role = TextRole.Meta, colour = colour, maxLines = 1)
     if (row.kind == SessionRow.KIND_BACKGROUND) {

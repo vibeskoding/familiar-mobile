@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vibeskoding.familiar.app.presentation.sessions.ListControls
 import com.vibeskoding.familiar.app.presentation.sessions.ListEvent
+import com.vibeskoding.familiar.app.presentation.sessions.ProjectUi
 import com.vibeskoding.familiar.app.presentation.sessions.RemovalsUi
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
 import com.vibeskoding.familiar.core.model.SessionId
@@ -64,7 +65,8 @@ class ProjectScreenTest {
         controls = controls.copy(computers = mapOf(1L to "desk")),
     )
 
-    private fun show(ui: SessionListUi) = compose.setContent { ProjectScreen(ui, project, actions, { did += "back" }) }
+    private fun show(ui: SessionListUi) =
+        compose.setContent { ProjectScreen(ProjectUi(project, ui), actions, { did += "back" }) }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 

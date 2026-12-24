@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.vibeskoding.familiar.app.presentation.sessions.BackgroundNotice
 import com.vibeskoding.familiar.app.presentation.sessions.ComputerNotice
 import com.vibeskoding.familiar.app.presentation.sessions.ComputerTrouble
 import com.vibeskoding.familiar.app.presentation.sessions.ListControls
@@ -30,6 +31,7 @@ import com.vibeskoding.familiar.core.organise.SessionMarks
 import com.vibeskoding.familiar.core.organise.SessionSearch
 import com.vibeskoding.familiar.core.organise.overviewOf
 import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.session.SessionRow
@@ -147,6 +149,9 @@ class SessionOrganisingScreenTest {
         tap("Move to folder…")
         openMenuOf("Fix the parser")
         tap("Move to current project")
+        compose.onNodeWithText("Move “Fix the parser”?").assertIsDisplayed()
+        assertEquals(listOf<Any>("move saved"), did)
+        compose.onNodeWithText("Stop and move").performClick()
         assertEquals(listOf("move saved", ListEvent.Move(running, "/w/lib/")), did)
     }
 
@@ -159,6 +164,23 @@ class SessionOrganisingScreenTest {
         compose.onNodeWithText("Stop").assertIsNotEnabled()
         tap("Archive")
         assertEquals(listOf<Any>(ListEvent.Archive(listOf(running.ref))), did)
+    }
+
+    @Test
+    fun aComputerWithoutBackgroundSessionsSaysWhyAndCanBeLeftSo() {
+        val notice = BackgroundNotice(1, "desk", BackgroundOff.TooOld, isAccepted = false)
+        var shown by mutableStateOf(ui(entries = listOf(saved)).copy(background = listOf(notice)))
+        compose.setContent { SessionListScreen(shown, "agent", actions) }
+        compose.onNodeWithText("older than 2.1.139", substring = true).assertIsDisplayed()
+        openMenuOf("Old talk")
+        compose.onNodeWithText("Rename session… · Background sessions are off").assertIsNotEnabled()
+        tap("Archive")
+        compose.onNodeWithText("Keep disabled").performClick()
+        shown = shown.copy(background = listOf(notice.copy(isAccepted = true)))
+        compose.onNodeWithText("older than 2.1.139", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Why?").performClick()
+        val expected = listOf(ListEvent.KeepBackgroundOff(1), ListEvent.ExplainBackground(1))
+        assertEquals<List<Any>>(expected, did.drop(1))
     }
 
     @Test

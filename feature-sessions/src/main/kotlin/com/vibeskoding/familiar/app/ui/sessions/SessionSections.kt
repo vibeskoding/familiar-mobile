@@ -137,7 +137,7 @@ private fun SectionHead(section: OverviewSection, title: String, open: OpenParts
             val arrow = if (isOpen) FamiliarIcon.KeyboardArrowDown else FamiliarIcon.ChevronRight
             FamiliarIconImage(arrow, label = null, colour = muted)
         }
-        MenuButton(UiAction.MoreActions, stringResource(R.string.section_more, title), menu)
+        MenuButton(UiAction.MoreActions, stringResource(R.string.sessions_section_more, title), menu)
     }
 }
 
@@ -172,13 +172,14 @@ private fun titleOf(heading: ListHeading, context: RowContext): String = when (h
     is ListHeading.Group -> heading.group.name
 
     is ListHeading.Project ->
-        context.nameOf(heading.project.computerId, heading.project.folder) ?: stringResource(R.string.section_no_folder)
+        context.nameOf(heading.project.computerId, heading.project.folder)
+            ?: stringResource(R.string.sessions_section_no_folder)
 
-    is ListHeading.Folder -> cleanName(heading.path).ifEmpty { stringResource(R.string.section_this_folder) }
+    is ListHeading.Folder -> cleanName(heading.path).ifEmpty { stringResource(R.string.sessions_section_this_folder) }
 
-    ListHeading.OpenOnComputer -> stringResource(R.string.section_open_on_computer)
+    ListHeading.OpenOnComputer -> stringResource(R.string.sessions_section_open_on_computer)
 
-    ListHeading.Archived -> stringResource(R.string.section_archived)
+    ListHeading.Archived -> stringResource(R.string.sessions_section_archived)
 }
 
 private class SectionTargets(
@@ -191,8 +192,8 @@ private class SectionTargets(
 @Composable
 private fun sectionMenu(section: OverviewSection, open: OpenParts, targets: SectionTargets): List<MenuEntry> {
     val folding = listOf(
-        MenuEntry(UiAction.ShowAll, stringResource(R.string.section_expand_all), { open.setAll(true) }),
-        MenuEntry(UiAction.Close, stringResource(R.string.section_collapse_all), { open.setAll(false) }),
+        MenuEntry(UiAction.ShowAll, stringResource(R.string.sessions_section_expand_all), { open.setAll(true) }),
+        MenuEntry(UiAction.Close, stringResource(R.string.sessions_section_collapse_all), { open.setAll(false) }),
     )
     if (targets.context.search != null) return folding
     val group = (section.heading as? ListHeading.Group)?.group
@@ -205,8 +206,12 @@ private fun sectionMenu(section: OverviewSection, open: OpenParts, targets: Sect
 
 @Composable
 private fun projectEntries(project: ProjectRef, actions: SessionListActions): List<MenuEntry> = listOf(
-    MenuEntry(UiAction.Open, stringResource(R.string.project_open), { actions.onProject(project) }),
-    MenuEntry(UiAction.NewSession, stringResource(R.string.section_new_session), { actions.onNewSessionIn(project) }),
+    MenuEntry(UiAction.Open, stringResource(R.string.sessions_project_open), { actions.onProject(project) }),
+    MenuEntry(
+        action = UiAction.NewSession,
+        label = stringResource(R.string.sessions_section_new_session),
+        onClick = { actions.onNewSessionIn(project) },
+    ),
 )
 
 @Composable
@@ -216,13 +221,13 @@ private fun archiveEntry(section: OverviewSection, targets: SectionTargets): Men
     return if (section.heading == ListHeading.Archived) {
         MenuEntry(
             action = UiAction.Unarchive,
-            label = stringResource(R.string.section_unarchive_all),
+            label = stringResource(R.string.sessions_section_unarchive_all),
             onClick = { onEvent(ListEvent.Unarchive(sessions)) },
         )
     } else {
         MenuEntry(
             action = UiAction.Archive,
-            label = stringResource(R.string.section_archive_all),
+            label = stringResource(R.string.sessions_section_archive_all),
             onClick = { onEvent(ListEvent.Archive(sessions)) },
         )
     }
@@ -237,12 +242,12 @@ private fun stopEntries(section: OverviewSection, targets: SectionTargets): List
     return listOf(
         MenuEntry(
             action = UiAction.EndSession,
-            label = stringResource(R.string.section_stop_all),
+            label = stringResource(R.string.sessions_section_stop_all),
             onClick = { targets.actions.onEvent(ListEvent.Stop(running)) },
         ),
         MenuEntry(
             action = UiAction.EndSession,
-            label = stringResource(R.string.section_kill_all),
+            label = stringResource(R.string.sessions_section_kill_all),
             onClick = { targets.onDialog(ListDialog.Kill(running)) },
             weight = EntryWeight.Danger,
         ),

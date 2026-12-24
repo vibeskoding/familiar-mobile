@@ -13,6 +13,7 @@ import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.InMemoryPhoneState
 import com.vibeskoding.familiar.host.project.ProjectMemory
+import com.vibeskoding.familiar.host.session.BackgroundChoice
 import com.vibeskoding.familiar.host.session.ChangeError
 import com.vibeskoding.familiar.host.session.GroupMemory
 import com.vibeskoding.familiar.host.session.SessionChange
@@ -38,9 +39,10 @@ class SessionOrganiserTest {
     private val clock = WallClock { 7 }
     private val memory = SessionMemory(phone, clock)
     private val projects = ProjectMemory(phone, clock)
+    private val background = BackgroundChoice(phone)
     private val choices = ListChoices()
     private val asked = mutableListOf<Pair<String, SessionChange>>()
-    private var answers = mapOf<String, ChangeError>()
+    private var answers = emptyMap<String, ChangeError>()
     private val control = object : SessionControl {
         override val running: StateFlow<Map<SessionRef, SessionChange>> = MutableStateFlow(emptyMap())
 
@@ -56,7 +58,7 @@ class SessionOrganiserTest {
         SessionEntry(SessionRef(1, checkNotNull(SessionId.parse(id).getOrNull())), "desk", SessionRow(sessionId = id))
 
     private fun TestScope.told(vararg events: ListEvent): List<ListNews> {
-        val memories = OrganiserMemories(memory, GroupMemory(memory, phone, clock), projects)
+        val memories = OrganiserMemories(memory, GroupMemory(memory, phone, clock), projects, background)
         val organiser = SessionOrganiser(choices, memories, control, clock, backgroundScope)
         backgroundScope.launch { organiser.news.collect { news += it } }
         events.forEach { organiser.handle(it) }
@@ -116,7 +118,10 @@ class SessionOrganiserTest {
         told(ListEvent.PinProject(project), ListEvent.NameProject(project, "Mine"), ListEvent.ChooseProject(project))
         val kept = projects.remembered().first()
         assertEquals(Triple(setOf(project), "Mine", project), Triple(kept.pinned, kept.aliases[project], kept.last))
-        told(ListEvent.UnpinProject(project), ListEvent.NameProject(project, ""))
+        told(ListEvent.UnpinProject(project), ListEvent.NameProject(project, ""), ListEvent.KeepBackgroundOff(1))
+        assertEquals<Set<Long>>(setOf(1), background.accepted().first())
+        told(ListEvent.ExplainBackground(1))
+        assertEquals(emptySet(), background.accepted().first())
         assertEquals(emptySet(), projects.remembered().first().pinned)
         assertEquals(emptyList(), asked)
     }

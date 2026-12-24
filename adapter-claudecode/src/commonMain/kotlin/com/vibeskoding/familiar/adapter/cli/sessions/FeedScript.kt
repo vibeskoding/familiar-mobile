@@ -114,6 +114,7 @@ internal fun feedScript(sinceSeconds: Long, pauseSeconds: Int = ROUND_PAUSE_SECO
     cd "$root" 2>/dev/null || cd /
     while :; do
       printed=
+      if ! usable "$cli"; then cli=${FAMILIAR_CLI:-}; fi
       if ! usable "$cli"; then cli=$(command -v claude 2>/dev/null); fi
       agents
       if [ "$PWD" = / ]; then cd "$root" 2>/dev/null; fi

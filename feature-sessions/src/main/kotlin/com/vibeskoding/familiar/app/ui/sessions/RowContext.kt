@@ -16,6 +16,8 @@ internal data class RowContext(
     val showsComputer: Boolean,
     /** The computers that cannot be asked for anything now. */
     val offline: Set<Long> = emptySet(),
+    /** The computers without background sessions, where no session can be continued. */
+    val withoutBackground: Set<Long> = emptySet(),
     /** The sessions that the computer is changing now. */
     val changing: Set<SessionRef> = emptySet(),
     /** The current project folder of each computer. */
@@ -37,6 +39,7 @@ internal fun contextOf(ui: SessionListUi): RowContext = RowContext(
     nowMillis = ui.nowMillis,
     showsComputer = ui.computerCount > 1,
     offline = ui.notices.mapTo(mutableSetOf()) { it.computerId },
+    withoutBackground = ui.background.mapTo(mutableSetOf()) { it.computerId },
     changing = ui.changing,
     projects = ui.controls.projects,
     aliases = ui.controls.aliases,

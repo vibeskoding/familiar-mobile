@@ -2,11 +2,16 @@ package com.vibeskoding.familiar.app.presentation.sessions
 
 import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.connection.OfflineReason
+import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.organise.ListView
 import com.vibeskoding.familiar.core.organise.SessionMarks
+import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.project.RememberedProjects
+import com.vibeskoding.familiar.core.result.getOrNull
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
+import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.session.ComputerSessions
 import com.vibeskoding.familiar.host.session.PendingRemoval
@@ -30,8 +35,9 @@ class SessionListModelTest {
     private val online = ConnectionState.Online(0)
     private val lists = MutableStateFlow(mapOf(1L to ComputerSessions(1)))
     private val connections = MutableStateFlow<Map<Long, ConnectionState>>(mapOf(1L to online))
+    private val entries = MutableStateFlow(emptyList<SessionEntry>())
     private val sources = SessionListSources(
-        entries = MutableStateFlow(emptyList<SessionEntry>()),
+        entries = entries,
         lists = lists,
         connections = connections,
         labels = MutableStateFlow(mapOf(1L to "desk")),
@@ -39,8 +45,9 @@ class SessionListModelTest {
     )
     private val choices = ListChoices()
     private val removed = MutableStateFlow<Map<SessionRef, PendingRemoval>>(emptyMap())
+    private val accepted = MutableStateFlow(emptySet<Long>())
     private val organise =
-        OrganiseSources(choices, flowOf(SessionMarks()), flowOf(ListView()), MutableStateFlow(emptySet()), removed)
+        OrganiseSources(choices, flowOf(SessionMarks()), flowOf(ListView()), flowOf(emptySet()), removed, accepted)
 
     @Test
     fun aConnectedComputerWithItsListNeedsNoNotice() {
@@ -81,6 +88,37 @@ class SessionListModelTest {
         assertEquals(emptyList(), model.state.first().sections)
         lists.value = emptyMap()
         assertEquals(0, model.state.first().computerCount)
+    }
+
+    @Test
+    fun aComputerWithoutBackgroundSessionsIsExplainedAndNoProblem() = runTest {
+        val off = ComputerSessions(1, rows = emptyList(), backgroundOff = BackgroundOff.Setting)
+        lists.value = mapOf(1L to off)
+        val model = SessionListModel(sources, organise) { 5 }
+        val expected = BackgroundNotice(1, "desk", BackgroundOff.Setting, isAccepted = false)
+        assertEquals(listOf(expected) to emptyList(), model.state.first().let { it.background to it.notices })
+        accepted.value = setOf(1)
+        assertEquals(listOf(expected.copy(isAccepted = true)), model.state.first().background)
+        lists.value = mapOf(1L to off.copy(backgroundOff = null))
+        assertEquals(emptyList(), model.state.first().background)
+    }
+
+    @Test
+    fun aRemovalCountsDownAndHidesItsSession() = runTest {
+        val id = checkNotNull(SessionId.parse("a").getOrNull())
+        val entry = SessionEntry(SessionRef(1, id), "desk", SessionRow(sessionId = "a", cwd = "/w"))
+        entries.value = listOf(entry)
+        lists.value = mapOf(1L to ComputerSessions(1, rows = listOf(entry.row)))
+        val model = SessionListModel(sources, organise) { currentTime }
+        assertEquals(1, model.state.first().sections?.size)
+        assertNull(model.removals.first())
+        val seen = mutableListOf<RemovalsUi?>()
+        backgroundScope.launch { model.removals.toList(seen) }
+        removed.value = mapOf(entry.ref to PendingRemoval(entry, endsAtMillis = 60_000))
+        advanceTimeBy(1_001)
+        assertEquals(listOf<Long?>(60, 59), seen.takeLast(2).map { it?.secondsLeft })
+        assertEquals(emptyList(), model.state.first().sections)
+        assertEquals(emptyList(), model.stateOf(ProjectRef(1, "/w")).first().sections)
     }
 
     @Test

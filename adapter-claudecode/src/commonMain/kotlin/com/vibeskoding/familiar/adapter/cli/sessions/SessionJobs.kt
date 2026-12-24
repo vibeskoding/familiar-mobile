@@ -68,11 +68,15 @@ internal class SessionJobs(private val link: HostLink, private val sessionId: St
         return if (hasEnded) Outcome.Success(Unit) else Outcome.Failure(ChangeError.NotStopped)
     }
 
+    /** True when the record of every job of [jobs] says that removing it deletes no worktree. */
+    suspend fun canRemove(jobs: List<SessionRow>): Boolean =
+        jobs.filter { it.isJob }.all { recordOf(link, it.id.orEmpty())?.sharesFolder == true }
+
     /** Takes [jobs], which have ended, off the list, all of them or none when one may have a worktree. */
     suspend fun remove(jobs: List<SessionRow>): Outcome<Unit, ChangeError> {
-        val ids = jobs.filter { it.isJob }.map { it.id.orEmpty() }
-        if (!ids.all { recordOf(link, it)?.sharesFolder == true }) return Outcome.Failure(ChangeError.OwnWorktree)
-        return ids.map { run(JobCommand.Remove, it) }.firstOrNull { it is Outcome.Failure } ?: Outcome.Success(Unit)
+        if (!canRemove(jobs)) return Outcome.Failure(ChangeError.OwnWorktree)
+        val removed = jobs.filter { it.isJob }.map { run(JobCommand.Remove, it.id.orEmpty()) }
+        return removed.firstOrNull { it is Outcome.Failure } ?: Outcome.Success(Unit)
     }
 }
 

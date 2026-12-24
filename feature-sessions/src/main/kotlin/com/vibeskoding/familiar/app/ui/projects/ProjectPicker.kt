@@ -30,11 +30,11 @@ internal fun ProjectPicker(
         PickerItem(keyOf(project.ref), cleanName(project.name), place, icon)
     }
     val browse = ui.labels.map { (id, label) ->
-        val text = stringResource(R.string.projects_browse, cleanName(label))
+        val text = stringResource(R.string.sessions_projects_browse, cleanName(label))
         PickerItem("$BROWSE$id", text, icon = FamiliarIcon.FolderOpen)
     }
     PickerSheet(
-        title = stringResource(R.string.projects_switch),
+        title = stringResource(R.string.sessions_projects_switch),
         items = rows + browse,
         onPick = { key ->
             val computer = key.takeIf { it.startsWith(BROWSE) }?.removePrefix(BROWSE)?.toLongOrNull()

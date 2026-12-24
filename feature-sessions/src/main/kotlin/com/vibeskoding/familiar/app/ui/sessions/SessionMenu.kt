@@ -7,6 +7,7 @@ import com.vibeskoding.familiar.app.sessions.R
 import com.vibeskoding.familiar.core.organise.OverviewCard
 import com.vibeskoding.familiar.core.project.tidyPath
 import com.vibeskoding.familiar.core.session.ArchiveMark
+import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.core.session.isBusy
 import com.vibeskoding.familiar.core.session.isHeldElsewhere
@@ -34,26 +35,33 @@ private fun computerEntries(card: OverviewCard, context: RowContext, targets: Me
     return listOfNotNull(
         MenuEntry(
             action = UiAction.Rename,
-            label = withReason(stringResource(R.string.organise_rename), reason),
+            label = withReason(stringResource(R.string.sessions_organise_rename), reason),
             onClick = { targets.onDialog(ListDialog.RenameSession(entry)) },
             enabled = reason == null,
         ),
         project?.takeIf { isElsewhere }?.let { folder ->
             MenuEntry(
                 action = UiAction.Move,
-                label = withReason(stringResource(R.string.organise_move_here), reason),
-                onClick = { targets.actions.onEvent(ListEvent.Move(entry, folder)) },
+                label = withReason(stringResource(R.string.sessions_organise_move_here), reason),
+                onClick = { move(entry, folder, targets) },
                 enabled = reason == null,
             )
         },
         MenuEntry(
             action = UiAction.Move,
-            label = withReason(stringResource(R.string.organise_move), reason),
-            onClick = { targets.actions.onMove(entry) },
+            label = withReason(stringResource(R.string.sessions_organise_move), reason),
+            onClick = { move(entry, folder = null, targets) },
             enabled = reason == null,
         ),
         dismissEntry(card, context, targets),
     )
+}
+
+/** Asks first when a process of the session has to end for it. Without a [folder] the person looks for one. */
+private fun move(entry: SessionEntry, folder: String?, targets: MenuTargets) = when {
+    isStoppable(entry.row) -> targets.onDialog(ListDialog.StopAndMove(entry, folder))
+    folder != null -> targets.actions.onEvent(ListEvent.Move(entry, folder))
+    else -> targets.actions.onMove(entry)
 }
 
 /** Takes the session off the background list; the conversation stays, and for a while the session comes back. */
@@ -62,13 +70,13 @@ private fun dismissEntry(card: OverviewCard, context: RowContext, targets: MenuT
     val row = card.entry.row
     if (row.kind != SessionRow.KIND_BACKGROUND) return null
     val reason = when {
-        card.entry.ref.computerId in context.offline -> stringResource(R.string.organise_needs_connection)
-        isBusy(row) -> stringResource(R.string.organise_stop_first)
+        card.entry.ref.computerId in context.offline -> stringResource(R.string.sessions_organise_needs_connection)
+        isBusy(row) -> stringResource(R.string.sessions_organise_stop_first)
         else -> null
     }
     return MenuEntry(
         action = UiAction.Close,
-        label = withReason(stringResource(R.string.organise_dismiss), reason),
+        label = withReason(stringResource(R.string.sessions_organise_dismiss), reason),
         onClick = { targets.actions.onEvent(ListEvent.Dismiss(card.entry)) },
         enabled = reason == null,
     )
@@ -79,10 +87,11 @@ private fun dismissEntry(card: OverviewCard, context: RowContext, targets: MenuT
 private fun reasonAgainst(card: OverviewCard, context: RowContext): String? {
     val row = card.entry.row
     val id = when {
-        card.entry.ref.computerId in context.offline -> R.string.organise_needs_connection
-        isHeldElsewhere(row) -> R.string.organise_held_elsewhere
-        isBusy(row) -> R.string.organise_when_idle
-        card.entry.ref in context.changing -> R.string.organise_changing
+        card.entry.ref.computerId in context.offline -> R.string.sessions_organise_needs_connection
+        card.entry.ref.computerId in context.withoutBackground -> R.string.sessions_organise_no_background
+        isHeldElsewhere(row) -> R.string.sessions_organise_held_elsewhere
+        isBusy(row) -> R.string.sessions_organise_when_idle
+        card.entry.ref in context.changing -> R.string.sessions_organise_changing
         else -> null
     }
     return id?.let { stringResource(it) }
@@ -90,29 +99,30 @@ private fun reasonAgainst(card: OverviewCard, context: RowContext): String? {
 
 @Composable
 private fun withReason(label: String, reason: String?): String =
-    if (reason == null) label else stringResource(R.string.organise_with_reason, label, reason)
+    if (reason == null) label else stringResource(R.string.sessions_organise_with_reason, label, reason)
 
 @Composable
 private fun phoneEntries(card: OverviewCard, targets: MenuTargets): List<MenuEntry> {
     val session = listOf(card.entry.ref)
     val onEvent = targets.actions.onEvent
     val isArchived = card.mark == ArchiveMark.Archived
+    val archiveLabel = if (isArchived) R.string.sessions_organise_unarchive else R.string.sessions_organise_archive
     return listOfNotNull(
         MenuEntry(
             action = UiAction.GroupBy,
-            label = stringResource(R.string.organise_move_to_group),
+            label = stringResource(R.string.sessions_organise_move_to_group),
             onClick = { targets.onDialog(ListDialog.PickGroup(session, card.group)) },
         ),
         card.group?.let {
             MenuEntry(
                 action = UiAction.Close,
-                label = stringResource(R.string.organise_leave_group),
+                label = stringResource(R.string.sessions_organise_leave_group),
                 onClick = { onEvent(ListEvent.Assign(session, groupId = null)) },
             )
         },
         MenuEntry(
             action = if (isArchived) UiAction.Unarchive else UiAction.Archive,
-            label = stringResource(if (isArchived) R.string.organise_unarchive else R.string.organise_archive),
+            label = stringResource(archiveLabel),
             onClick = { onEvent(if (isArchived) ListEvent.Unarchive(session) else ListEvent.Archive(session)) },
         ),
     )
@@ -138,19 +148,19 @@ private fun endEntries(card: OverviewCard, context: RowContext, targets: MenuTar
     return listOf(
         MenuEntry(
             action = UiAction.Refresh,
-            label = stringResource(R.string.organise_restart),
+            label = stringResource(R.string.sessions_organise_restart),
             onClick = { targets.actions.onEvent(ListEvent.Restart(entry)) },
             enabled = isReachable,
         ),
         MenuEntry(
             action = UiAction.EndSession,
-            label = stringResource(R.string.organise_stop),
+            label = stringResource(R.string.sessions_organise_stop),
             onClick = { targets.actions.onEvent(ListEvent.Stop(listOf(entry))) },
             enabled = isReachable,
         ),
         MenuEntry(
             action = UiAction.EndSession,
-            label = stringResource(R.string.organise_kill),
+            label = stringResource(R.string.sessions_organise_kill),
             onClick = { targets.onDialog(ListDialog.Kill(listOf(entry))) },
             weight = EntryWeight.Danger,
             enabled = isReachable,

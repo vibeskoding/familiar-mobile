@@ -13,6 +13,7 @@ import com.vibeskoding.familiar.core.organise.overviewOf
 import com.vibeskoding.familiar.core.organise.projectOverviewOf
 import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.project.RememberedProjects
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.agent.HostError
@@ -80,6 +81,14 @@ data class ListControls(
     val isNarrowed: Boolean get() = !query.isNullOrBlank() || computerId != null || view.isBackgroundOnly
 }
 
+/** A computer without background sessions. [isAccepted] is true when the person wants it so. */
+data class BackgroundNotice(
+    val computerId: Long,
+    val label: String,
+    val reason: BackgroundOff,
+    val isAccepted: Boolean,
+)
+
 /** Everything the session list shows. [sections] is null until a first list is known. */
 @Immutable
 data class SessionListUi(
@@ -92,7 +101,12 @@ data class SessionListUi(
     val changing: Set<SessionRef> = emptySet(),
     /** Finds the parts of a name to mark; null while nobody searches. */
     val search: SessionSearch? = null,
+    val background: List<BackgroundNotice> = emptyList(),
 )
+
+/** Everything the page of [project] shows; [list] holds only its sessions. */
+@Immutable
+data class ProjectUi(val project: ProjectRef, val list: SessionListUi)
 
 /** What the person chose for the moment; the kept choices are in [ListView]. */
 class ListChoices {
@@ -108,6 +122,8 @@ class OrganiseSources(
     val changing: Flow<Set<SessionRef>>,
     /** The sessions that leave the background list soon; no list shows them. */
     val removed: StateFlow<Map<SessionRef, PendingRemoval>>,
+    /** The computers that stay without background sessions as their person wants it. */
+    val backgroundAccepted: Flow<Set<Long>>,
 )
 
 /** The removals that can still be taken back; [secondsLeft] is the time of the first one. */
@@ -170,19 +186,26 @@ class SessionListModel(
         val isKnown = lists.isEmpty() || lists.values.any { it.rows != null }
         val sections = now.sections.takeIf { isKnown }
         SessionListUi(sections, notices, lists.size, nowMillis, now.controls, changing, now.search)
-    }.distinctUntilChanged()
+    }.combine(background()) { ui, background -> ui.copy(background = background) }.distinctUntilChanged()
+
+    private fun background(): Flow<List<BackgroundNotice>> =
+        combine(sources.lists, sources.labels, organise.backgroundAccepted) { lists, labels, accepted ->
+            lists.values.mapNotNull { list ->
+                val id = list.computerId
+                list.backgroundOff?.let { BackgroundNotice(id, labels[id].orEmpty(), it, id in accepted) }
+            }
+        }
 
     private class Shown(val sections: List<OverviewSection>, val controls: ListControls, val search: SessionSearch?)
 
     /** The newest choice wins: a list that is still being made for an older query is dropped. */
-    private fun shown(): Flow<Shown> =
-        combine(listed(), organise.marks, controls()) { entries, marks, controls ->
-            Triple(entries, marks, controls)
-        }.mapLatest { (entries, marks, controls) ->
-            val search = controls.query?.let { SessionSearch(it, ::withoutAccents) }?.takeUnless { it.matchesAll }
-            val filter = ListFilter(controls.view, search, controls.computerId)
-            Shown(overviewOf(entries, controls.projects, marks, filter), controls, search)
-        }
+    private fun shown(): Flow<Shown> = combine(listed(), organise.marks, controls()) { entries, marks, controls ->
+        Triple(entries, marks, controls)
+    }.mapLatest { (entries, marks, controls) ->
+        val search = controls.query?.let { SessionSearch(it, ::withoutAccents) }?.takeUnless { it.matchesAll }
+        val filter = ListFilter(controls.view, search, controls.computerId)
+        Shown(overviewOf(entries, controls.projects, marks, filter), controls, search)
+    }
 
     private fun controls(): Flow<ListControls> {
         val chosen = combine(organise.view, organise.choices.query, organise.choices.computerId, ::Triple)

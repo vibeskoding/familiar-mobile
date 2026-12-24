@@ -77,12 +77,6 @@ class NewSessionModel(
 
     fun cancel() = sessions.cancel()
 
-    /** The person goes to answer whether to trust [project]; it stays the chosen one, and Start is free again after. */
-    suspend fun leaveForTrust(project: ProjectRef) {
-        memory.choose(project)
-        sessions.finish()
-    }
-
     /** The started session is about to open: its prompt is no draft any more. */
     suspend fun finish() {
         keepDraft("")

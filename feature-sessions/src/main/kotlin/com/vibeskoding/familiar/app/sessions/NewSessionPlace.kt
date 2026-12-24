@@ -24,7 +24,6 @@ import com.vibeskoding.familiar.adapter.cli.CliAdapterCopy
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.presentation.projects.NewSessionModel
-import com.vibeskoding.familiar.app.presentation.projects.StartProblem
 import com.vibeskoding.familiar.app.presentation.projects.StartStage
 import com.vibeskoding.familiar.app.ui.projects.FolderActions
 import com.vibeskoding.familiar.app.ui.projects.FolderScreen
@@ -101,9 +100,9 @@ internal fun NewSessionPlace(parts: ProjectParts, navigator: Navigator, modifier
 @Composable
 private fun GoneFolder(project: ProjectRef, onRemove: (ProjectRef) -> Unit, onClose: () -> Unit) = ConfirmDialog(
     texts = ConfirmTexts(
-        title = stringResource(R.string.projects_folder_gone),
-        body = stringResource(R.string.projects_folder_gone_body, cleanName(project.folder)),
-        confirm = stringResource(R.string.projects_remove),
+        title = stringResource(R.string.sessions_projects_folder_gone),
+        body = stringResource(R.string.sessions_projects_folder_gone_body, cleanName(project.folder)),
+        confirm = stringResource(R.string.sessions_projects_remove),
     ),
     onConfirm = {
         onRemove(project)
@@ -129,7 +128,7 @@ private fun rememberProjectChoice(parts: ProjectParts, model: NewSessionModel): 
                 scope.launch {
                     if (parts.exists(project)) {
                         model.choose(project)
-                        messages.show(resources.getString(R.string.projects_current, nameOf(project.folder)))
+                        messages.show(resources.getString(R.string.sessions_projects_current, nameOf(project.folder)))
                     } else {
                         gone.value = project
                     }
@@ -178,9 +177,8 @@ private fun KeepPrompt(prompt: TextFieldState, model: NewSessionModel) {
 }
 
 /**
- * Opens the chat of a session as soon as it runs. A session that waits for the person at once shows its own screen on
- * top. A folder that nobody trusted yet opens in the terminal, which asks about it (US-043.1); nothing runs then, the
- * prompt and the project stay here, and the person starts again. The app never answers such a question.
+ * Opens the chat of a session as soon as it runs. When the session asks something at once, a message says so. No
+ * terminal opens by itself: a key that was meant for the prompt could answer a question about trust unread.
  */
 @Composable
 private fun OpenStarted(start: StartStage, model: NewSessionModel, navigator: Navigator) {
@@ -188,16 +186,10 @@ private fun OpenStarted(start: StartStage, model: NewSessionModel, navigator: Na
     val messages = LocalMessages.current
     val resources by rememberUpdatedState(LocalResources.current)
     LaunchedEffect(start, model) {
-        val problem = (start as? StartStage.Failed)?.problem
-        if (problem is StartProblem.NotTrusted) {
-            model.leaveForTrust(problem.project)
-            messages.show(resources.getString(R.string.new_session_not_trusted, nameOf(problem.project.folder)))
-            currentNavigator.open(Destination.FolderTerminal(problem.project.computerId, problem.project.folder))
-        }
         if (start is StartStage.Started) {
             model.finish()
             currentNavigator.open(Destination.Chat(start.session))
-            if (start.asksFirst) currentNavigator.open(Destination.Terminal(start.session))
+            if (start.asksFirst) messages.show(resources.getString(R.string.sessions_new_session_asks_first))
         }
     }
 }

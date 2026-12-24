@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.adapter.cli.sessions
 import com.vibeskoding.familiar.adapter.cli.CliSessionSource
 import com.vibeskoding.familiar.adapter.cli.EXIT_COMMAND_NOT_FOUND
 import com.vibeskoding.familiar.adapter.cli.attachIdFrom
+import com.vibeskoding.familiar.adapter.cli.backgroundRefusalIn
 import com.vibeskoding.familiar.adapter.cli.newSessionArgs
 import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
@@ -65,8 +66,14 @@ public object CliSessionStarter : SessionStarter {
         }
     }
 
-    private fun refusalIn(text: String): StartError =
-        if (text.contains(NOT_TRUSTED, ignoreCase = true)) StartError.NotTrusted else StartError.Refused(reasonIn(text))
+    private fun refusalIn(text: String): StartError {
+        val noBackground = backgroundRefusalIn(text)
+        return when {
+            text.contains(NOT_TRUSTED, ignoreCase = true) -> StartError.NotTrusted
+            noBackground != null -> StartError.NoBackground(noBackground)
+            else -> StartError.Refused(reasonIn(text))
+        }
+    }
 
     private suspend fun sessionOf(link: HostLink, job: String): Start {
         val row = CliSessionSource(link).list().getOrNull().orEmpty().firstOrNull { it.id == job }

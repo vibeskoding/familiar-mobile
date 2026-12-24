@@ -52,6 +52,7 @@ import com.vibeskoding.familiar.ui.system.component.PickerSheet
 import com.vibeskoding.familiar.ui.system.component.RowTexts
 import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
 import com.vibeskoding.familiar.ui.system.icons.UiAction
+import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 import com.vibeskoding.familiar.ui.system.R as SystemR
 
@@ -61,6 +62,9 @@ private const val NEW_GROUP = "new"
 /** What the list asks the person in a panel above it. */
 internal sealed interface ListDialog {
     data class RenameSession(val session: SessionEntry) : ListDialog
+
+    /** Moves [session], whose idle process ends first, to [folder]; for null the person looks for a folder then. */
+    data class StopAndMove(val session: SessionEntry, val folder: String?) : ListDialog
 
     data class RenameGroup(val group: SessionGroup) : ListDialog
 
@@ -84,27 +88,43 @@ internal sealed interface ListDialog {
 internal fun ListDialogs(
     dialog: ListDialog,
     controls: ListControls,
-    onEvent: (ListEvent) -> Unit,
+    actions: SessionListActions,
     onOpen: (ListDialog?) -> Unit,
 ) {
     val close = { onOpen(null) }
+    val onEvent = actions.onEvent
     when (dialog) {
-        is ListDialog.RenameSession ->
-            NameDialog(stringResource(R.string.organise_rename_session), nameOf(dialog.session.row), close) {
+        is ListDialog.RenameSession -> {
+            val note = stringResource(R.string.sessions_organise_ends_process)
+            NameDialog(
+                title = stringResource(R.string.sessions_organise_rename_session),
+                name = nameOf(dialog.session.row),
+                onClose = close,
+                note = note.takeIf { isStoppable(dialog.session.row) },
+            ) {
                 onEvent(ListEvent.Rename(dialog.session, it))
             }
+        }
+
+        is ListDialog.StopAndMove -> StopAndMoveDialog(dialog.session, close) {
+            if (dialog.folder == null) {
+                actions.onMove(dialog.session)
+            } else {
+                onEvent(ListEvent.Move(dialog.session, dialog.folder))
+            }
+        }
 
         is ListDialog.RenameGroup ->
-            NameDialog(stringResource(R.string.organise_rename_group), dialog.group.name, close) {
+            NameDialog(stringResource(R.string.sessions_organise_rename_group), dialog.group.name, close) {
                 onEvent(ListEvent.RenameGroup(dialog.group, it))
             }
 
         is ListDialog.NameProject ->
-            NameDialog(stringResource(R.string.project_alias), dialog.name, close, isNeeded = false) {
+            NameDialog(stringResource(R.string.sessions_project_alias), dialog.name, close, isNeeded = false) {
                 onEvent(ListEvent.NameProject(dialog.project, it))
             }
 
-        is ListDialog.NewGroup -> NameDialog(stringResource(R.string.organise_new_group), "", close) {
+        is ListDialog.NewGroup -> NameDialog(stringResource(R.string.sessions_organise_new_group), "", close) {
             onEvent(ListEvent.NewGroup(it, dialog.sessions))
         }
 
@@ -127,6 +147,7 @@ private fun NameDialog(
     name: String,
     onClose: () -> Unit,
     isNeeded: Boolean = true,
+    note: String? = null,
     onName: (String) -> Unit,
 ) {
     val field = rememberTextFieldState(name)
@@ -140,20 +161,21 @@ private fun NameDialog(
             onName(typed)
         }
     }
-    val problem = if (isRefused) stringResource(R.string.organise_enter_name) else null
+    val problem = if (isRefused) stringResource(R.string.sessions_organise_enter_name) else null
     val gap = SpacingTokens.s3.toComposeDp()
     ContentSheet(title, onClose) {
         Column(Modifier.fillMaxWidth().padding(SpacingTokens.padding.toComposeDp()), Arrangement.spacedBy(gap)) {
             LabelledField(
                 state = field,
-                texts = FieldTexts(stringResource(R.string.organise_name), problem = problem),
+                texts = FieldTexts(stringResource(R.string.sessions_organise_name), problem = problem),
                 modifier = Modifier.focusRequester(focus),
                 keyboard = KeyboardOptions(imeAction = ImeAction.Done),
                 onSubmit = save,
             )
+            note?.let { FamiliarText(it, role = TextRole.Meta) }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap, Alignment.End)) {
                 FamiliarButton(stringResource(SystemR.string.cancel), onClose)
-                FamiliarButton(stringResource(R.string.organise_save), save, weight = ButtonWeight.Primary)
+                FamiliarButton(stringResource(R.string.sessions_organise_save), save, weight = ButtonWeight.Primary)
             }
         }
     }
@@ -171,10 +193,10 @@ private fun GroupPicker(
     onOpen: (ListDialog?) -> Unit,
 ) {
     val rows = groups.map { PickerItem(it.id, it.name, icon = FamiliarIcon.Layers) }
-    val none = PickerItem(NO_GROUP, stringResource(R.string.organise_no_group))
-    val new = PickerItem(NEW_GROUP, stringResource(R.string.organise_new_group), icon = FamiliarIcon.Add)
+    val none = PickerItem(NO_GROUP, stringResource(R.string.sessions_organise_no_group))
+    val new = PickerItem(NEW_GROUP, stringResource(R.string.sessions_organise_new_group), icon = FamiliarIcon.Add)
     PickerSheet(
-        title = stringResource(R.string.organise_pick_group),
+        title = stringResource(R.string.sessions_organise_pick_group),
         items = listOf(none) + rows + new,
         onPick = { key ->
             if (key == NEW_GROUP) {
@@ -192,11 +214,11 @@ private fun GroupPicker(
 /** The person's own groups (SC-53). Deleting one asks nothing, because it can be undone. */
 @Composable
 private fun GroupsSheet(groups: List<SessionGroup>, onEvent: (ListEvent) -> Unit, onOpen: (ListDialog?) -> Unit) {
-    ContentSheet(stringResource(R.string.organise_groups), onDismiss = { onOpen(null) }) {
+    ContentSheet(stringResource(R.string.sessions_organise_groups), onDismiss = { onOpen(null) }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             if (groups.isEmpty()) {
                 FamiliarText(
-                    text = stringResource(R.string.organise_no_groups_yet),
+                    text = stringResource(R.string.sessions_organise_no_groups_yet),
                     modifier = Modifier.padding(SpacingTokens.padding.toComposeDp()),
                 )
             }
@@ -207,7 +229,7 @@ private fun GroupsSheet(groups: List<SessionGroup>, onEvent: (ListEvent) -> Unit
                 }
             }
             ActionRow(
-                texts = RowTexts(stringResource(R.string.organise_new_group), icon = FamiliarIcon.Add),
+                texts = RowTexts(stringResource(R.string.sessions_organise_new_group), icon = FamiliarIcon.Add),
                 onClick = { onOpen(ListDialog.NewGroup(emptyList())) },
             )
         }
@@ -222,12 +244,12 @@ internal fun groupActions(
 ): List<MenuEntry> = listOf(
     MenuEntry(
         action = UiAction.Rename,
-        label = stringResource(R.string.organise_rename_group_action),
+        label = stringResource(R.string.sessions_organise_rename_group_action),
         onClick = { onOpen(ListDialog.RenameGroup(group)) },
     ),
     MenuEntry(
         action = UiAction.Delete,
-        label = stringResource(R.string.organise_delete_group),
+        label = stringResource(R.string.sessions_organise_delete_group),
         onClick = { onEvent(ListEvent.DeleteGroup(group)) },
         weight = EntryWeight.Danger,
     ),
@@ -235,7 +257,7 @@ internal fun groupActions(
 
 @Composable
 private fun SortPicker(current: ListSort, onClose: () -> Unit, onPick: (ListSort) -> Unit) = PickerSheet(
-    title = stringResource(R.string.organise_sort),
+    title = stringResource(R.string.sessions_organise_sort),
     items = ListSort.entries.map { PickerItem(it.name, stringResource(wordOf(it))) },
     onPick = { key ->
         onClose()
@@ -246,13 +268,28 @@ private fun SortPicker(current: ListSort, onClose: () -> Unit, onPick: (ListSort
 )
 
 internal fun wordOf(sort: ListSort): Int = when (sort) {
-    ListSort.NameUp -> R.string.sort_name_up
-    ListSort.NameDown -> R.string.sort_name_down
-    ListSort.NewestFirst -> R.string.sort_newest
-    ListSort.OldestFirst -> R.string.sort_oldest
-    ListSort.NeedsYouFirst -> R.string.sort_needs_you_first
-    ListSort.NeedsYouLast -> R.string.sort_needs_you_last
+    ListSort.NameUp -> R.string.sessions_sort_name_up
+    ListSort.NameDown -> R.string.sessions_sort_name_down
+    ListSort.NewestFirst -> R.string.sessions_sort_newest
+    ListSort.OldestFirst -> R.string.sessions_sort_oldest
+    ListSort.NeedsYouFirst -> R.string.sessions_sort_needs_you_first
+    ListSort.NeedsYouLast -> R.string.sessions_sort_needs_you_last
 }
+
+/** Asks before the idle process of a session ends, because work it left in the background ends too (US-099.2). */
+@Composable
+private fun StopAndMoveDialog(session: SessionEntry, onClose: () -> Unit, onConfirm: () -> Unit) = ConfirmDialog(
+    texts = ConfirmTexts(
+        title = stringResource(R.string.sessions_organise_move_title, titleOf(session.row)),
+        body = stringResource(R.string.sessions_organise_ends_process),
+        confirm = stringResource(R.string.sessions_organise_stop_and_move),
+    ),
+    onConfirm = {
+        onClose()
+        onConfirm()
+    },
+    onCancel = onClose,
+)
 
 /** Names the session, or how many and which of them work (SC-58). */
 @Composable
@@ -261,18 +298,18 @@ private fun KillDialog(sessions: List<SessionEntry>, onClose: () -> Unit, onConf
     val working = sessions.filter { isBusy(it.row) }
     val untitled = stringResource(SystemR.string.untitled_session)
     val body = if (single != null || working.isEmpty()) {
-        stringResource(R.string.organise_kill_body)
+        stringResource(R.string.sessions_organise_kill_body)
     } else {
         val names = working.joinToString { nameOf(it.row).ifEmpty { untitled } }
-        pluralStringResource(R.plurals.organise_kill_working, working.size, working.size, names)
+        pluralStringResource(R.plurals.sessions_organise_kill_working, working.size, working.size, names)
     }
     val title = if (single != null) {
-        stringResource(R.string.organise_kill_title, nameOf(single.row).ifEmpty { untitled })
+        stringResource(R.string.sessions_organise_kill_title, nameOf(single.row).ifEmpty { untitled })
     } else {
-        pluralStringResource(R.plurals.organise_kill_all_title, sessions.size, sessions.size)
+        pluralStringResource(R.plurals.sessions_organise_kill_all_title, sessions.size, sessions.size)
     }
     ConfirmDialog(
-        texts = ConfirmTexts(title, body, stringResource(R.string.organise_kill_confirm)),
+        texts = ConfirmTexts(title, body, stringResource(R.string.sessions_organise_kill_confirm)),
         onConfirm = {
             onClose()
             onConfirm()

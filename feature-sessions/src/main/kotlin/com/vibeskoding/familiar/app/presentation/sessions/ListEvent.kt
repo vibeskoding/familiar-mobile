@@ -54,6 +54,12 @@ sealed interface ListEvent {
     /** Takes back the removal of [sessions]. */
     data class TakeBack(val sessions: List<SessionRef>) : OnPhone
 
+    /** The person is fine without background sessions on the computer; the list explains it no more. */
+    data class KeepBackgroundOff(val computerId: Long) : OnPhone
+
+    /** The person wants the explanation back. */
+    data class ExplainBackground(val computerId: Long) : OnPhone
+
     data class Rename(val session: SessionEntry, val name: String) : OnComputer
 
     /** Ends the processes of [sessions]; their conversations stay. */

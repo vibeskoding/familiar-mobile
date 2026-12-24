@@ -36,6 +36,7 @@ internal fun SessionListScreen(
     Column(modifier.fillMaxSize()) {
         ListHeader(ui, actions) { dialog = it }
         if (ui.notices.isNotEmpty()) ComputerNotices(ui.notices, commandName, actions)
+        ui.background.forEach { BackgroundCard(it, actions.onEvent) }
         val sections = ui.sections
         when {
             ui.computerCount == 0 -> NoComputer(actions.onAddComputer)
@@ -44,7 +45,7 @@ internal fun SessionListScreen(
             else -> PullToRefresh(actions.onRefresh) { SessionSections(ui, sections, actions) { dialog = it } }
         }
     }
-    dialog?.let { ListDialogs(it, ui.controls, actions.onEvent) { next -> dialog = next } }
+    dialog?.let { ListDialogs(it, ui.controls, actions) { next -> dialog = next } }
 }
 
 /** The first screen of a new phone: the one thing to do next is one tap away. */
@@ -65,9 +66,9 @@ private fun NoSession(onStart: () -> Unit) =
 private fun NoMatch(controls: ListControls) {
     val query = controls.query?.trim().orEmpty()
     if (query.isEmpty()) {
-        Message(R.string.organise_nothing_shown)
+        Message(R.string.sessions_organise_nothing_shown)
     } else {
-        Message(stringResource(R.string.organise_no_match, query))
+        Message(stringResource(R.string.sessions_organise_no_match, query))
     }
 }
 

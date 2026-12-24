@@ -57,10 +57,13 @@ public object CliSessionChanger : SessionChanger {
     /** A session that has no job on the list any more is dismissed already. */
     private suspend fun dismiss(jobs: SessionJobs): Changed = jobs.rows().flatMap { rows ->
         val own = rows.filter { it.isJob }
-        if (own.any(::isBusy)) {
-            Outcome.Failure(ChangeError.Busy)
-        } else {
-            jobs.stop(own).flatMap { jobs.remove(own) }
+        when {
+            own.any(::isBusy) -> Outcome.Failure(ChangeError.Busy)
+
+            // Asked before anything ends: a session that stays on the list keeps its process too.
+            !jobs.canRemove(own) -> Outcome.Failure(ChangeError.OwnWorktree)
+
+            else -> jobs.stop(own).flatMap { jobs.remove(own) }
         }
     }
 }
@@ -132,6 +135,7 @@ private class SessionTelling(private val link: HostLink, private val jobs: Sessi
         if (known.isEmpty()) {
             jobs.rows().flatMap { now ->
                 val made = now.filter { it.isJob && mayEnd(it, isTold = told != null) }
+                // Its work is done, so it ends even when it has to stay on the list.
                 jobs.stop(made).flatMap { jobs.remove(made) }
             }
         } else if (told != null) {

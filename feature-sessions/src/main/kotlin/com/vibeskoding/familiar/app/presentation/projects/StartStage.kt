@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.presentation.projects
 
 import com.vibeskoding.familiar.core.project.ProjectRef
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.session.NewSessionState
 import com.vibeskoding.familiar.host.session.StartError
@@ -30,6 +31,9 @@ sealed interface StartProblem {
     /** Nobody trusted the folder of [project] on its computer yet; its own question about that is in the terminal. */
     data class NotTrusted(val project: ProjectRef) : StartProblem
 
+    /** The computer has no background sessions, for this [reason]. */
+    data class NoBackground(val reason: BackgroundOff) : StartProblem
+
     /** The command on the computer said no, in these words. */
     data class Refused(val message: String) : StartProblem
 
@@ -51,6 +55,7 @@ private fun problemOf(error: StartError, request: StartRequest): StartProblem = 
     StartError.FolderGone -> StartProblem.FolderGone
     StartError.NotFound -> StartProblem.NotListed
     StartError.NotTrusted -> StartProblem.NotTrusted(ProjectRef(request.computerId, request.folder))
+    is StartError.NoBackground -> StartProblem.NoBackground(error.reason)
     is StartError.Refused -> StartProblem.Refused(error.message)
     is StartError.Host -> StartProblem.ConnectionFailed
 }

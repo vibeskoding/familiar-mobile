@@ -5,6 +5,7 @@ import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.core.text.cleanName
 import com.vibeskoding.familiar.host.project.ProjectMemory
+import com.vibeskoding.familiar.host.session.BackgroundChoice
 import com.vibeskoding.familiar.host.session.ChangeError
 import com.vibeskoding.familiar.host.session.GroupMemory
 import com.vibeskoding.familiar.host.session.PendingRemoval
@@ -29,7 +30,12 @@ import kotlinx.coroutines.sync.withPermit
 private const val BATCH_WIDTH = 4
 
 /** What the phone keeps about sessions and projects. */
-class OrganiserMemories(val sessions: SessionMemory, val groups: GroupMemory, val projects: ProjectMemory)
+class OrganiserMemories(
+    val sessions: SessionMemory,
+    val groups: GroupMemory,
+    val projects: ProjectMemory,
+    val background: BackgroundChoice,
+)
 
 /**
  * Does what the person asks for on the list. The work belongs to [scope] and not to the screen; [news] waits until a
@@ -105,6 +111,10 @@ class SessionOrganiser(
         is ListEvent.UnpinProject -> memories.projects.unpin(event.project)
 
         is ListEvent.NameProject -> memories.projects.rename(event.project, event.name)
+
+        is ListEvent.KeepBackgroundOff -> memories.background.accept(event.computerId)
+
+        is ListEvent.ExplainBackground -> memories.background.reconsider(event.computerId)
     }
 
     private suspend fun change(event: ListEvent.OnComputer) {

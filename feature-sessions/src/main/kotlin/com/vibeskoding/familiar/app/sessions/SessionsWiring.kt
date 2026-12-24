@@ -19,6 +19,7 @@ import com.vibeskoding.familiar.core.connection.ConnectionState
 import com.vibeskoding.familiar.core.project.knownProjects
 import com.vibeskoding.familiar.core.result.getOrNull
 import com.vibeskoding.familiar.host.project.ProjectMemory
+import com.vibeskoding.familiar.host.session.BackgroundChoice
 import com.vibeskoding.familiar.host.session.ControlPorts
 import com.vibeskoding.familiar.host.session.DirectoryPorts
 import com.vibeskoding.familiar.host.session.GroupMemory
@@ -79,11 +80,19 @@ class SessionsWiring(val services: AppServices, private val compute: CoroutineDi
         )
         val marks = SessionMemory(platform.phoneState, platform.clock)
         val groups = GroupMemory(marks, platform.phoneState, platform.clock)
+        val background = BackgroundChoice(platform.phoneState)
         val choices = ListChoices()
-        val memories = OrganiserMemories(marks, groups, memory)
+        val memories = OrganiserMemories(marks, groups, memory, background)
         val organiser = SessionOrganiser(choices, memories, control, platform.clock, platform.scope)
         val changing = control.running.map { it.keys }
-        val organise = OrganiseSources(choices, marks.marks(), marks.view(), changing, organiser.removed)
+        val organise = OrganiseSources(
+            choices = choices,
+            marks = marks.marks(),
+            view = marks.view(),
+            changing = changing,
+            removed = organiser.removed,
+            backgroundAccepted = background.accepted(),
+        )
         SessionsParts(
             projects = projectParts(memory),
             list = SessionListModel(sources, organise, platform.clock),

@@ -101,6 +101,15 @@ class NewSessionScreenTest {
     }
 
     @Test
+    fun anUntrustedFolderSaysWhatToDoOnTheComputerAndKeepsThePrompt() {
+        show(ready.copy(start = StartStage.Failed(StartProblem.NotTrusted(project))))
+        compose.onNodeWithText("Nobody has trusted the folder app 😀", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Open agent in it once", substring = true).assertExists()
+        compose.onNodeWithText("do it").assertExists()
+        compose.onNodeWithText("Start").assertIsEnabled()
+    }
+
+    @Test
     fun thePickerOffersProjectsAndAFolderOfEveryComputer() {
         val known = KnownProject(project, ProjectSessions(project.folder, 2, 1), pickedAt = null, isCurrent = true)
         compose.setContent {

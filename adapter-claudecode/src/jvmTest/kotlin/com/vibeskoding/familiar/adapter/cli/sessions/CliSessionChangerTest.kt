@@ -111,6 +111,15 @@ class CliSessionChangerTest {
     }
 
     @Test
+    fun aJobThatIsNotRemovedIsNotStoppedEither() = runTest {
+        record(JOB, isolation = "worktree")
+        write("list", "[${job(""","pid":7,"status":"idle"""")}]")
+        write("afterstop", "[${job("")}]")
+        assertEquals(failure(ChangeError.OwnWorktree), change(SessionChange.Dismiss))
+        assertEquals(emptyList(), called())
+    }
+
+    @Test
     fun aSessionThatWorksOrIsHeldElsewhereIsLeftAlone() = runTest {
         val changes = listOf(SessionChange.Rename("n"), SessionChange.Move(target.path))
         write("list", "[${job(""","pid":7,"status":"busy"""")}]")

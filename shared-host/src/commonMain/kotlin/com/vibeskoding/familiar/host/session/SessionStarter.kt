@@ -2,6 +2,7 @@ package com.vibeskoding.familiar.host.session
 
 import com.vibeskoding.familiar.core.model.SessionId
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.connection.HostLink
 
@@ -26,6 +27,9 @@ public sealed interface StartError {
 
     /** Nobody trusted the folder on the computer yet. Only a person answers that question, in the terminal. */
     public data object NotTrusted : StartError
+
+    /** The computer has no background sessions, for this [reason]. */
+    public data class NoBackground(val reason: BackgroundOff) : StartError
 
     /** The command refused and said why. */
     public data class Refused(val message: String) : StartError

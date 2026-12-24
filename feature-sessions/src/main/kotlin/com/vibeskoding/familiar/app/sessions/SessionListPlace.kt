@@ -19,6 +19,7 @@ import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.feature.OnShortcut
 import com.vibeskoding.familiar.app.presentation.sessions.ListEvent
 import com.vibeskoding.familiar.app.presentation.sessions.ListNews
+import com.vibeskoding.familiar.app.presentation.sessions.ProjectUi
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
 import com.vibeskoding.familiar.app.presentation.sessions.SessionOrganiser
 import com.vibeskoding.familiar.app.ui.projects.nameOf
@@ -64,7 +65,7 @@ internal fun SessionListPlace(
             if (project == null) {
                 SessionListScreen(ui, CliAdapterCopy.commandName, actions, Modifier.weight(1f))
             } else {
-                ProjectScreen(ui, project, actions, navigator::back, Modifier.weight(1f))
+                ProjectScreen(ProjectUi(project, ui), actions, navigator::back, Modifier.weight(1f))
             }
             removals?.let { RemovalBar(it, actions.onEvent) }
         }
@@ -113,7 +114,7 @@ private fun actionsOf(parts: SessionsParts, navigator: Navigator, onMove: (Sessi
     onEvent = parts.organiser::handle,
 )
 
-/** Says what came of what the person asked for; a session that asks something shows its own screen. */
+/** Says what came of what the person asked for. A session that asks something opens as a chat, never as a terminal. */
 @Composable
 private fun TellNews(organiser: SessionOrganiser, navigator: Navigator) {
     val messages = LocalMessages.current
@@ -122,10 +123,7 @@ private fun TellNews(organiser: SessionOrganiser, navigator: Navigator) {
     LaunchedEffect(organiser, messages) {
         organiser.news.collect { news ->
             messages.show(textOf(news, resources), undoOf(news, resources, organiser::handle))
-            if (news is ListNews.AsksFirst) {
-                currentNavigator.open(Destination.Chat(news.session))
-                currentNavigator.open(Destination.Terminal(news.session))
-            }
+            if (news is ListNews.AsksFirst) currentNavigator.open(Destination.Chat(news.session))
         }
     }
 }
@@ -140,29 +138,29 @@ private fun undoOf(news: ListNews, resources: Resources, onEvent: (ListEvent) ->
         ListNews.Restarted, ListNews.Dismissed,
         -> null
     }
-    return undo?.let { NoticeAction(resources.getString(R.string.news_undo)) { onEvent(it) } }
+    return undo?.let { NoticeAction(resources.getString(R.string.sessions_news_undo)) { onEvent(it) } }
 }
 
 private fun textOf(news: ListNews, resources: Resources): String = when (news) {
-    is ListNews.Archived -> resources.countText(R.plurals.news_archived, news.sessions.size)
-    is ListNews.GroupDeleted -> resources.countText(R.plurals.news_group_deleted, news.members.size)
+    is ListNews.Archived -> resources.countText(R.plurals.sessions_news_archived, news.sessions.size)
+    is ListNews.GroupDeleted -> resources.countText(R.plurals.sessions_news_group_deleted, news.members.size)
     is ListNews.Renamed -> renamedText(news.hidden, resources)
     is ListNews.Stopped -> stoppedText(news, resources)
-    is ListNews.Moved -> resources.getString(R.string.news_moved, nameOf(news.folder))
-    is ListNews.AsksFirst -> resources.getString(R.string.news_asks_first)
+    is ListNews.Moved -> resources.getString(R.string.sessions_news_moved, nameOf(news.folder))
+    is ListNews.AsksFirst -> resources.getString(R.string.sessions_news_asks_first)
     is ListNews.Failed -> problemText(news.problem, resources)
-    ListNews.Restarted -> resources.getString(R.string.news_restarted)
-    ListNews.Dismissed -> resources.getString(R.string.news_dismissed)
+    ListNews.Restarted -> resources.getString(R.string.sessions_news_restarted)
+    ListNews.Dismissed -> resources.getString(R.string.sessions_news_dismissed)
 }
 
 private fun Resources.countText(id: Int, count: Int): String = getQuantityString(id, count, count)
 
 private fun renamedText(hidden: Int, resources: Resources): String = listOfNotNull(
-    resources.getString(R.string.news_renamed),
-    hidden.takeIf { it > 0 }?.let { resources.countText(R.plurals.news_hidden, it) },
+    resources.getString(R.string.sessions_news_renamed),
+    hidden.takeIf { it > 0 }?.let { resources.countText(R.plurals.sessions_news_hidden, it) },
 ).joinToString(" · ")
 
 private fun stoppedText(news: ListNews.Stopped, resources: Resources): String = listOfNotNull(
-    resources.countText(R.plurals.news_stopped, news.stopped),
-    news.failed.takeIf { it > 0 }?.let { resources.countText(R.plurals.news_not_stopped, it) },
+    resources.countText(R.plurals.sessions_news_stopped, news.stopped),
+    news.failed.takeIf { it > 0 }?.let { resources.countText(R.plurals.sessions_news_not_stopped, it) },
 ).joinToString(" · ")

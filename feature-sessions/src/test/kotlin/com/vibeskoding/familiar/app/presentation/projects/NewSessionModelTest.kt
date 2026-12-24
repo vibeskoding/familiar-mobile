@@ -3,6 +3,7 @@ package com.vibeskoding.familiar.app.presentation.projects
 import com.vibeskoding.familiar.core.project.ProjectRef
 import com.vibeskoding.familiar.core.project.knownProjects
 import com.vibeskoding.familiar.core.result.Outcome
+import com.vibeskoding.familiar.core.session.BackgroundOff
 import com.vibeskoding.familiar.core.session.SessionRow
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.fake.FakeConnections
@@ -77,21 +78,12 @@ class NewSessionModelTest {
     }
 
     @Test
-    fun theProjectStaysWhileThePersonAnswersAboutTrust() = runTest(main) {
-        val model = model()
-        model.start("go", name = "")
-        runCurrent()
-        model.leaveForTrust(ProjectRef(1, "/w/b"))
-        runCurrent()
-        assertEquals(ProjectRef(1, "/w/b") to StartStage.Ready, model.state.value.let { it.target to it.start })
-    }
-
-    @Test
     fun everyErrorHasItsOwnProblem() {
         val problems = mapOf(
             StartError.NoPrompt to StartProblem.NoPrompt,
             StartError.NotFound to StartProblem.NotListed,
             StartError.NotTrusted to StartProblem.NotTrusted(ProjectRef(1, "/w")),
+            StartError.NoBackground(BackgroundOff.TooOld) to StartProblem.NoBackground(BackgroundOff.TooOld),
             StartError.Refused("no") to StartProblem.Refused("no"),
             StartError.Host(HostError.TimedOut) to StartProblem.ConnectionFailed,
         )

@@ -60,8 +60,9 @@ internal fun ListHeader(ui: SessionListUi, actions: SessionListActions, onDialog
 
 @Composable
 private fun HeaderActions(actions: SessionListActions) {
-    IconAction(UiAction.Search, stringResource(R.string.organise_search), { actions.onEvent(ListEvent.Search("")) })
-    IconAction(UiAction.NewSession, stringResource(R.string.new_session_title), actions.onNewSession)
+    val openSearch = { actions.onEvent(ListEvent.Search("")) }
+    IconAction(UiAction.Search, stringResource(R.string.sessions_organise_search), openSearch)
+    IconAction(UiAction.NewSession, stringResource(R.string.sessions_new_session_title), actions.onNewSession)
 }
 
 /** Back and Esc close the search and show every session again. */
@@ -75,7 +76,10 @@ private fun SearchBar(query: String, onEvent: (ListEvent) -> Unit) {
         BackAction(close)
         LabelledField(
             state = field,
-            texts = FieldTexts(stringResource(R.string.organise_search), stringResource(R.string.organise_search_hint)),
+            texts = FieldTexts(
+                label = stringResource(R.string.sessions_organise_search),
+                hint = stringResource(R.string.sessions_organise_search_hint),
+            ),
             modifier = Modifier
                 .weight(1f)
                 .focusRequester(focus)
@@ -96,7 +100,7 @@ private fun SearchBar(query: String, onEvent: (ListEvent) -> Unit) {
 @Composable
 private fun ComputerChip(controls: ListControls, onEvent: (ListEvent) -> Unit) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
-    val everyone = stringResource(R.string.organise_all_computers)
+    val everyone = stringResource(R.string.sessions_organise_all_computers)
     val name = controls.computerId?.let { controls.computers[it] }?.let(::cleanName) ?: everyone
     Box(Modifier.padding(horizontal = SpacingTokens.padding.toComposeDp())) {
         Chip(name, { isOpen = true }, icon = FamiliarIcon.Computer, selected = controls.computerId != null)
@@ -125,24 +129,28 @@ private fun viewMenu(
     return listOf(
         MenuEntry(
             action = UiAction.GroupBy,
-            label = stringResource(R.string.organise_by_status),
+            label = stringResource(R.string.sessions_organise_by_status),
             onClick = { show(view.copy(grouping = ListGrouping.Status)) },
             choice = choiceOf(view.grouping == ListGrouping.Status),
         ),
         MenuEntry(
             action = UiAction.GroupByProject,
-            label = stringResource(R.string.organise_by_project),
+            label = stringResource(R.string.sessions_organise_by_project),
             onClick = { show(view.copy(grouping = ListGrouping.Project)) },
             choice = choiceOf(view.grouping == ListGrouping.Project),
         ),
         MenuEntry(
             action = UiAction.BackgroundOnly,
-            label = stringResource(R.string.organise_background_only),
+            label = stringResource(R.string.sessions_organise_background_only),
             onClick = { show(view.copy(isBackgroundOnly = !view.isBackgroundOnly)) },
             choice = choiceOf(view.isBackgroundOnly),
         ),
-        MenuEntry(UiAction.Sort, stringResource(R.string.organise_sort_action), { onDialog(ListDialog.Sort) }),
-        MenuEntry(UiAction.GroupBy, stringResource(R.string.organise_groups_action), { onDialog(ListDialog.Groups) }),
+        MenuEntry(UiAction.Sort, stringResource(R.string.sessions_organise_sort_action), { onDialog(ListDialog.Sort) }),
+        MenuEntry(
+            action = UiAction.GroupBy,
+            label = stringResource(R.string.sessions_organise_groups_action),
+            onClick = { onDialog(ListDialog.Groups) },
+        ),
         MenuEntry(UiAction.Refresh, stringResource(SystemR.string.refresh), actions.onRefresh),
         MenuEntry(UiAction.Computers, stringResource(SystemR.string.computers), actions.onComputers),
         MenuEntry(UiAction.Settings, stringResource(R.string.sessions_settings), actions.onSettings),

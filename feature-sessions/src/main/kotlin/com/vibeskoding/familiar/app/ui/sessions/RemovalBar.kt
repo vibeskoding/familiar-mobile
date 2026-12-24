@@ -34,13 +34,14 @@ internal fun RemovalBar(removals: RemovalsUi, onEvent: (ListEvent) -> Unit, modi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val text = if (single != null) {
-            stringResource(R.string.removal_one, titleOf(single.row), removals.secondsLeft)
+            stringResource(R.string.sessions_removal_one, titleOf(single.row), removals.secondsLeft)
         } else {
-            pluralStringResource(R.plurals.removal_many, count, count)
+            pluralStringResource(R.plurals.sessions_removal_many, count, count)
         }
+        val restore = if (single != null) R.string.sessions_removal_restore else R.string.sessions_removal_restore_all
         FamiliarText(text, Modifier.weight(1f))
         FamiliarButton(
-            label = stringResource(if (single != null) R.string.removal_restore else R.string.removal_restore_all),
+            label = stringResource(restore),
             onClick = { onEvent(ListEvent.TakeBack(removals.sessions.map { it.ref })) },
         )
     }

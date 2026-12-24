@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.vibeskoding.familiar.app.presentation.sessions.ListEvent
+import com.vibeskoding.familiar.app.presentation.sessions.ProjectUi
 import com.vibeskoding.familiar.app.presentation.sessions.SessionListUi
 import com.vibeskoding.familiar.app.sessions.R
 import com.vibeskoding.familiar.core.design.SpacingTokens
@@ -36,12 +37,12 @@ import com.vibeskoding.familiar.ui.system.R as SystemR
 /** One project (SC-11): where it is, what can be opened in it, and its sessions by folder. */
 @Composable
 internal fun ProjectScreen(
-    ui: SessionListUi,
-    project: ProjectRef,
+    page: ProjectUi,
     actions: SessionListActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val (project, ui) = page
     var dialog by remember { mutableStateOf<ListDialog?>(null) }
     val name = contextOf(ui).nameOf(project.computerId, project.folder) ?: cleanName(project.folder)
     val computer = ui.controls.computers[project.computerId]?.let(::cleanName)
@@ -52,11 +53,11 @@ internal fun ProjectScreen(
         val sections = ui.sections
         when {
             sections == null -> CentredText(stringResource(SystemR.string.loading_sessions))
-            sections.isEmpty() -> CentredText(stringResource(R.string.project_empty))
+            sections.isEmpty() -> CentredText(stringResource(R.string.sessions_project_empty))
             else -> SessionSections(ui, sections, actions) { dialog = it }
         }
     }
-    dialog?.let { ListDialogs(it, ui.controls, actions.onEvent) { next -> dialog = next } }
+    dialog?.let { ListDialogs(it, ui.controls, actions) { next -> dialog = next } }
 }
 
 /** The whole path, and what opens there. Files and changes belong to a session, so they need one in the folder. */
@@ -72,14 +73,14 @@ private fun ProjectHead(ui: SessionListUi, project: ProjectRef, actions: Session
         FamiliarText(cleanName(project.folder), role = TextRole.Meta, colour = muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
             FamiliarButton(
-                label = stringResource(R.string.new_session_title),
+                label = stringResource(R.string.sessions_new_session_title),
                 onClick = { actions.onNewSessionIn(project) },
                 weight = ButtonWeight.Primary,
             )
             if (session != null) {
                 val tools = listOf(
-                    R.string.project_files to ProjectTool.Files,
-                    R.string.project_changes to ProjectTool.Changes,
+                    R.string.sessions_project_files to ProjectTool.Files,
+                    R.string.sessions_project_changes to ProjectTool.Changes,
                 )
                 tools.forEach { (label, tool) ->
                     FamiliarButton(stringResource(label), { actions.onTool(tool, session) })
@@ -111,17 +112,17 @@ private fun projectMenu(
     return listOfNotNull(
         MenuEntry(
             action = UiAction.Computers,
-            label = stringResource(R.string.project_set_current),
+            label = stringResource(R.string.sessions_project_set_current),
             onClick = { onEvent(ListEvent.ChooseProject(project)) },
         ).takeUnless { isCurrent },
         MenuEntry(
             action = if (isPinned) UiAction.Close else UiAction.Save,
-            label = stringResource(if (isPinned) R.string.project_unpin else R.string.project_pin),
+            label = stringResource(if (isPinned) R.string.sessions_project_unpin else R.string.sessions_project_pin),
             onClick = { onEvent(if (isPinned) ListEvent.UnpinProject(project) else ListEvent.PinProject(project)) },
         ),
         MenuEntry(
             action = UiAction.Rename,
-            label = stringResource(R.string.project_alias_action),
+            label = stringResource(R.string.sessions_project_alias_action),
             onClick = { onDialog(ListDialog.NameProject(project, name)) },
         ),
         MenuEntry(
