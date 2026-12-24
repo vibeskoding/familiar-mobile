@@ -79,18 +79,31 @@ dependencies {
 
     implementation(libs.sqldelight.android.driver)
 
+    implementation(libs.sshj)
+    // The full provider: Android's own "BC" provider lacks the algorithms SSH needs.
+    implementation(libs.bouncycastle.provider)
+    // Folding features only; the artifact is already on the classpath through Compose.
+    implementation(libs.androidx.window)
+
     debugImplementation(libs.leakcanary.android)
+    // The empty activity that hosts a composable under test.
+    debugImplementation(platform(libs.compose.bom))
+    debugImplementation(libs.compose.ui.test.manifest)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlin.test.junit5)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.sqldelight.sqlite.driver)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mina.sshd.core)
     testRuntimeOnly(platform(libs.junit.bom))
     testRuntimeOnly(libs.junit.platform.launcher)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.leakcanary.android.instrumentation)
 }
 

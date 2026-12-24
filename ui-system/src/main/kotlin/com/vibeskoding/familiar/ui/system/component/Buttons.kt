@@ -1,0 +1,117 @@
+package com.vibeskoding.familiar.ui.system.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import com.vibeskoding.familiar.core.design.ControlTokens
+import com.vibeskoding.familiar.core.design.IconTokens
+import com.vibeskoding.familiar.core.design.ShapeTokens
+import com.vibeskoding.familiar.core.design.SpacingTokens
+import com.vibeskoding.familiar.ui.system.icons.ActionIcons
+import com.vibeskoding.familiar.ui.system.icons.FamiliarIcon
+import com.vibeskoding.familiar.ui.system.icons.UiAction
+import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
+import com.vibeskoding.familiar.ui.system.theme.TextRole
+import com.vibeskoding.familiar.ui.system.theme.toColor
+import com.vibeskoding.familiar.ui.system.theme.toComposeDp
+
+private const val DISABLED_ALPHA = 0.5f
+
+/** The corner shape of every box. */
+internal val boxShape = RoundedCornerShape(ShapeTokens.box.toComposeDp())
+
+/** A box has a hairline edge, and a thick one while it has the focus. */
+internal fun edgeWidth(focused: Boolean): Dp = if (focused) SpacingTokens.s1.toComposeDp() / 2 else Dp.Hairline
+
+/** How much a button stands out. */
+enum class ButtonWeight {
+    /** The one main action of a panel. */
+    Primary,
+    Quiet,
+}
+
+/** A text button: 32 dp to see, 48 dp to touch. */
+@Composable
+fun FamiliarButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    weight: ButtonWeight = ButtonWeight.Quiet,
+    enabled: Boolean = true,
+    icon: FamiliarIcon? = null,
+) {
+    val palette = FamiliarTheme.palette
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val fill = if (weight == ButtonWeight.Primary) palette.accent.accent.toColor() else Color.Transparent
+    val content = if (weight == ButtonWeight.Primary) palette.accent.onAccent else palette.surface.foreground
+    val edge = when {
+        focused -> palette.accent.focus.toColor()
+        weight == ButtonWeight.Primary -> fill
+        else -> palette.surface.border.toColor()
+    }
+    Box(
+        modifier = modifier
+            .defaultMinSize(ControlTokens.hitTouch.toComposeDp(), ControlTokens.hitTouch.toComposeDp())
+            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(boxShape)
+                .background(fill)
+                .border(edgeWidth(focused), edge, boxShape)
+                .defaultMinSize(minHeight = ControlTokens.buttonVisual.toComposeDp())
+                .padding(SpacingTokens.s3.toComposeDp(), SpacingTokens.s1.toComposeDp()),
+            horizontalArrangement = Arrangement.spacedBy(SpacingTokens.s2.toComposeDp()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon?.let { FamiliarIconImage(it, label = null, colour = content) }
+            FamiliarText(label, role = TextRole.Row, colour = content)
+        }
+    }
+}
+
+/** An icon button; the action picks the icon, and [label] is its accessible name. */
+@Composable
+fun IconAction(action: UiAction, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    IconAction(ActionIcons.of(action), label, onClick, modifier)
+}
+
+/** An icon button for an icon that is no menu action, such as going back. */
+@Composable
+fun IconAction(icon: FamiliarIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val ring = if (focused) FamiliarTheme.palette.accent.focus.toColor() else Color.Transparent
+    Box(
+        modifier = modifier
+            .size(ControlTokens.hitTouch.toComposeDp())
+            .clip(boxShape)
+            .border(SpacingTokens.s1.toComposeDp() / 2, ring, boxShape)
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        FamiliarIconImage(icon, label, size = IconTokens.bar)
+    }
+}

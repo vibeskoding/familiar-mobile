@@ -6,7 +6,8 @@ material below. Licences were checked on 2026-12-21. Not legal advice.
 ## Licence texts
 
 The full texts ship inside the app (assets `licenses/`, copied from `legal/licenses/` and this file at build time) and are
-shown by the About screen: `APACHE-2.0.txt`, `MIT-material-icon-theme.txt`, `MIT-vscode-colour-registry.txt` and `NOTICE.md`.
+shown by the About screen: `APACHE-2.0.txt`, `MIT-material-icon-theme.txt`, `MIT-vscode-colour-registry.txt`,
+`MIT-bouncy-castle.txt`, `MIT-slf4j.txt`, `NOTICE-sshj.txt` and `NOTICE.md`.
 
 ## Shipped in the app
 
@@ -19,8 +20,16 @@ Resolved from the release runtime classpath of `androidApp` on 2026-12-21.
 | Kotlin standard library (`org.jetbrains.kotlin:kotlin-stdlib`), `org.jetbrains:annotations` | JetBrains s.r.o. |
 | kotlinx-coroutines (core, android) | JetBrains s.r.o. and contributors |
 | SQLDelight (`app.cash.sqldelight:runtime`, `android-driver`) 2.4.1, added 2026-12-22 | Square, Inc. and contributors |
+| sshj (`com.hierynomus:sshj`) 0.50.0, added 2026-12-24; its NOTICE is `NOTICE-sshj.txt` | sshj contributors |
+| ASN-One (`com.hierynomus:asn-one`) 0.8.0, added 2026-12-24 | Jeroen van Erp and contributors |
 | `org.jspecify:jspecify` | JSpecify authors |
 | `com.google.guava:listenablefuture` | Google LLC |
+
+### Libraries (MIT)
+| Artifacts | Licence text |
+|---|---|
+| Bouncy Castle (`org.bouncycastle:bcprov-jdk18on`, `bcpkix-jdk18on`, `bcutil-jdk18on`) 1.87, added 2026-12-24; the Bouncy Castle Licence is the MIT text | `MIT-bouncy-castle.txt` |
+| SLF4J API (`org.slf4j:slf4j-api`) 2.0.17, added 2026-12-24 | `MIT-slf4j.txt` |
 
 ### Material Symbols (UI icons)
 - Source: `@material-symbols/svg-400` 0.51.0, Outlined style, weight 400 (https://github.com/marella/material-symbols;
@@ -52,4 +61,4 @@ MIT licence, Copyright (c) 2015 - present Microsoft Corporation. Values are fact
 
 ## Build tools (not shipped)
 detekt (Apache-2.0), PMD CPD (BSD-style), Konsist (Apache-2.0), kotlin-test and the JUnit Platform (Apache-2.0 / EPL-2.0), the SQLDelight Gradle plugin and JDBC driver with `sqlite-jdbc` (Apache-2.0; bundles SQLite, public domain; tests only),
-LeakCanary in the debug variant only (Apache-2.0). Comparisons: `docs/decisions/dep-*.md`.
+Apache MINA SSHD (Apache-2.0; the SSH server of the JVM tests), LeakCanary in the debug variant only (Apache-2.0). Comparisons: `docs/decisions/dep-*.md`.
