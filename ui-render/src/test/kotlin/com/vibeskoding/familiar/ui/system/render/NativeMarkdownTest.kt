@@ -112,4 +112,21 @@ class NativeMarkdownTest {
         val text = single<MarkdownBlock.Paragraph>(word.repeat(MIB / word.length)).line.text
         assertEquals(MIB / word.length, Regex("word").findAll(text).count())
     }
+
+    @Test
+    fun aPathIsMarkedInTextAndInCodeButNotInALink() {
+        val line = line("see `src/a.kt` or /etc/hosts or [/b/c.kt](http://x)")
+        val paths = line.spans.filter { it.style is InlineStyle.Path }.map { line.text.substring(it.start, it.end) }
+        assertEquals(listOf("src/a.kt", "/etc/hosts"), paths)
+    }
+
+    @Test
+    fun onlyAPathOutsideTheProjectHasANoteBehindIt() {
+        val line = line("**`/etc/hosts` b** /p/a.kt /etc/x.y")
+        val noted = withNotes(line, "/p", "!")
+        assertEquals("/etc/hosts! b /p/a.kt /etc/x.y!", noted.text)
+        val texts = noted.spans.map { noted.text.substring(it.start, it.end) }
+        assertEquals(listOf("/etc/hosts", "/etc/hosts! b", "/etc/hosts", "/p/a.kt", "/etc/x.y"), texts)
+        assertEquals(line, withNotes(line, project = null, note = "!"))
+    }
 }

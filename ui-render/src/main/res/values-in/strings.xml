@@ -35,4 +35,5 @@
     <plurals name="render_more_lines">
         <item quantity="other">Tampilkan %1$d baris lagi</item>
     </plurals>
+    <string name="render_outside_project">di luar proyek</string>
 </resources>

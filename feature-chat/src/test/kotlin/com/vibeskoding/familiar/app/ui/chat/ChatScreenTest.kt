@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,6 +32,7 @@ import com.vibeskoding.familiar.app.presentation.chat.Older
 import com.vibeskoding.familiar.app.presentation.chat.PointKind
 import com.vibeskoding.familiar.app.presentation.chat.StepKind
 import com.vibeskoding.familiar.app.presentation.chat.StepOutcome
+import com.vibeskoding.familiar.app.presentation.chat.Working
 import com.vibeskoding.familiar.core.render.DiffHunk
 import com.vibeskoding.familiar.core.render.DiffStat
 import com.vibeskoding.familiar.core.render.MarkdownBlock
@@ -50,6 +52,8 @@ import kotlin.test.assertEquals
 
 private const val MANY = 100
 private const val TABLE_ROWS = 51
+private const val NOW = 1_798_113_600_000L
+private const val HOUR = 3_600_000L
 
 /** Every state of the screen on a phone; [ChatScreenWideTest] runs the same on a wide window. */
 @RunWith(AndroidJUnit4::class)
@@ -68,8 +72,8 @@ open class ChatScreenTest {
         onOpenLink = { events += "open $it" },
     )
 
-    private fun show(state: ChatState, parts: ChatParts = ChatParts()) = compose.setContent {
-        FamiliarTheme { ChatScreen("My session", state, actions, parts = parts) }
+    private fun show(state: ChatState, parts: ChatParts = ChatParts(now = { NOW })) = compose.setContent {
+        FamiliarTheme { ChatScreen("My session", state, actions, parts) }
     }
 
     private fun content(vararg rows: ChatRow) = ChatState.Content(rows.toList(), Older.None)
@@ -96,7 +100,7 @@ open class ChatScreenTest {
 
     @Test
     fun anEmptyConversationInvitesAndShowsTheOtherParts() {
-        show(ChatState.Empty, ChatParts({ BasicText("on its way") }, { BasicText("message box") }))
+        show(ChatState.Empty, ChatParts({ NOW }, { BasicText("on its way") }, { BasicText("message box") }))
         for (text in listOf("No messages yet", "on its way", "message box")) {
             compose.onNodeWithText(text).assertIsDisplayed()
         }
@@ -176,7 +180,7 @@ open class ChatScreenTest {
     fun messagesThatComeWhileReadingFurtherUpAreCountedAndOneTapAway() {
         val rows = List(MANY) { reply("$it", "message $it") }
         var state by mutableStateOf(content(*rows.take(MANY - 2).toTypedArray()))
-        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions) } }
+        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions, ChatParts({ NOW })) } }
         compose.onNodeWithText("Jump to latest").assertDoesNotExist()
         compose.onNode(hasScrollAction()).performScrollToIndex(MANY / 2)
         compose.onNodeWithText("Jump to latest").assertIsDisplayed()
@@ -191,7 +195,7 @@ open class ChatScreenTest {
     fun aNewReplyAtTheEndIsShownAndSaidOnce() {
         val rows = List(MANY) { reply("$it", "message $it") }
         var state by mutableStateOf(content(*rows.dropLast(1).toTypedArray()))
-        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions) } }
+        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions, ChatParts({ NOW })) } }
         compose.onNodeWithContentDescription("New message", substring = true).assertDoesNotExist()
         state = content(*rows.toTypedArray())
         compose.onNodeWithText("message ${MANY - 1}").assertIsDisplayed()
@@ -346,5 +350,41 @@ open class ChatScreenTest {
         show(content(ChatRow.Output("o", DetailHeading.Result, output)))
         compose.onNodeWithText("Result").assertIsDisplayed()
         compose.onNodeWithText("red and \u241bplain").assertIsDisplayed()
+    }
+
+    private fun workingName(working: Working): String {
+        show(ChatState.Content(listOf(reply("1", "hi")), Older.None, working = working))
+        val line = compose.onNodeWithContentDescription("Working", substring = true).assertIsDisplayed()
+        return line.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+    }
+
+    @Test
+    fun theWorkingLineSaysHowLongAndWhat() {
+        val name = workingName(Working(NOW - HOUR + 1_000L, 1_234L, ToolKind.Agent, agents = 2))
+        assertEquals("Working \u00b7 59m 59s \u00b7 Running an agent… \u00b7 1.2k tokens \u00b7 2 agents", name)
+    }
+
+    @Test
+    fun theWorkingLineLeavesOutWhatIsNotKnown() {
+        assertEquals("Working", workingName(Working(null, 0L, null, 0)))
+    }
+
+    @Test
+    fun aClockOfTheComputerThatRunsAheadShowsNoTime() {
+        assertEquals("Working \u00b7 0s", workingName(Working(NOW + HOUR, 0L, null, 0)))
+    }
+
+    @Test
+    fun aTurnKeepsItsVerbForEightSecondsAndStartsWithTheSameOne() {
+        val first = verbIndex(NOW, NOW, 20)
+        assertEquals(first, verbIndex(NOW, NOW + 7_999L, 20))
+        assertEquals((first + 1) % 20, verbIndex(NOW, NOW + 8_000L, 20))
+        assertEquals(first, verbIndex(NOW, NOW - HOUR, 20))
+    }
+
+    @Test
+    fun nothingWorksWithoutAWorkingLine() {
+        show(content(reply("1", "hi")))
+        compose.onNodeWithContentDescription("Working", substring = true).assertDoesNotExist()
     }
 }

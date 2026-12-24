@@ -119,13 +119,14 @@ class ChatViewModel(
         val older = if (cursor == null) Older.None else pages?.reading ?: Older.More
         val rows = builder.rows(
             pages?.entries.orEmpty() + conversation.entries,
-            CallFacts(pages?.results.orEmpty() + conversation.results, conversation.progress.openCalls, turn),
+            CallFacts(pages?.results.orEmpty() + conversation.results, conversation.progress.openCalls.keys, turn),
             open,
             pages?.links.orEmpty() + conversation.links,
         )
         val problem = conversation.problem?.let(::problemOf)
         val isEmpty = rows.isEmpty() && older == Older.None && problem == null
-        return if (isEmpty) ChatState.Empty else ChatState.Content(rows, older, problem)
+        if (isEmpty) return ChatState.Empty
+        return ChatState.Content(rows, older, problem, workingOf(conversation.progress, turn))
     }
 
     private fun OlderPages.of(live: LiveConversation.Open): OlderPages? = takeIf { it.opening == live.opening }

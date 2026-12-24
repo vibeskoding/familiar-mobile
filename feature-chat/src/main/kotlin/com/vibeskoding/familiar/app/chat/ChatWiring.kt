@@ -1,6 +1,7 @@
 package com.vibeskoding.familiar.app.chat
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -27,6 +28,7 @@ import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
 import com.vibeskoding.familiar.host.transcript.ConversationReader
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
+import com.vibeskoding.familiar.ui.system.render.LocalProjectFolder
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +82,7 @@ class ChatWiring(
         }
         val parts = remember(session, navigator) {
             ChatParts(
+                now = services.platform.clock::nowMillis,
                 outgoing = { slots.outgoing.Content(session, navigator, Modifier) },
                 below = {
                     slots.decisions.Content(session, navigator, Modifier)
@@ -87,7 +90,9 @@ class ChatWiring(
                 },
             )
         }
-        ChatScreen(entry?.let(::titleOf), state.ofSession(entry?.row?.hasProcess == true), actions, modifier, parts)
+        CompositionLocalProvider(LocalProjectFolder provides entry?.row?.cwd) {
+            ChatScreen(entry?.let(::titleOf), state.ofSession(entry?.row?.hasProcess == true), actions, parts, modifier)
+        }
     }
 }
 

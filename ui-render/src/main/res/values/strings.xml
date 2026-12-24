@@ -42,4 +42,5 @@
         <item quantity="one">Show %1$d more line</item>
         <item quantity="other">Show %1$d more lines</item>
     </plurals>
+    <string name="render_outside_project">outside project</string>
 </resources>

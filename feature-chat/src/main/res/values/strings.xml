@@ -129,4 +129,33 @@
         <item quantity="one">Waiting to run %1$d call</item>
         <item quantity="other">Waiting to run %1$d calls</item>
     </plurals>
+    <string name="chat_working">Working</string>
+    <string name="chat_working_verb">%1$s…</string>
+    <string name="chat_working_tokens">%1$s tokens</string>
+    <plurals name="chat_working_agents">
+        <item quantity="one">%1$d agent</item>
+        <item quantity="other">%1$d agents</item>
+    </plurals>
+    <string-array name="chat_working_verbs">
+        <item>Prowling</item>
+        <item>Pawing through</item>
+        <item>Sniffing around</item>
+        <item>Kneading</item>
+        <item>Pouncing</item>
+        <item>Purring</item>
+        <item>Stalking the bug</item>
+        <item>Batting at it</item>
+        <item>Chasing the cursor</item>
+        <item>Whisker-twitching</item>
+        <item>Tail-flicking</item>
+        <item>Stretching</item>
+        <item>Circling</item>
+        <item>Tiptoeing</item>
+        <item>Perching</item>
+        <item>Eyeing it</item>
+        <item>Nudging</item>
+        <item>Pacing</item>
+        <item>Untangling yarn</item>
+        <item>Sharpening claws</item>
+    </string-array>
 </resources>

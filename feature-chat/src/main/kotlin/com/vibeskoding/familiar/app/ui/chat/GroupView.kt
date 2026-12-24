@@ -21,7 +21,8 @@ import com.vibeskoding.familiar.ui.system.theme.FamiliarTheme
 import com.vibeskoding.familiar.ui.system.theme.TextRole
 import com.vibeskoding.familiar.ui.system.theme.toComposeDp
 
-private const val SEPARATOR = " \u00b7 "
+/** Stands between the parts of a line. */
+internal const val SEPARATOR = " \u00b7 "
 
 /** One line for several tool calls: what they did or do, how many wait, failed or never ended, and what changed. */
 @Composable
@@ -87,7 +88,7 @@ private fun finishedParts(row: ChatRow.Group): List<String> {
     return parts
 }
 
-private fun presentOf(kind: ToolKind): Int = when (kind) {
+internal fun presentOf(kind: ToolKind): Int = when (kind) {
     ToolKind.Read -> R.string.chat_does_read
     ToolKind.Search -> R.string.chat_does_search
     ToolKind.Fetch -> R.string.chat_does_fetch

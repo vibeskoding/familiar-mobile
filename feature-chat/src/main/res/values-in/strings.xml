@@ -110,4 +110,32 @@
     <plurals name="chat_group_waiting_to_run">
         <item quantity="other">Menunggu untuk menjalankan %1$d panggilan</item>
     </plurals>
+    <string name="chat_working">Bekerja</string>
+    <string name="chat_working_verb">%1$s…</string>
+    <string name="chat_working_tokens">%1$s token</string>
+    <plurals name="chat_working_agents">
+        <item quantity="other">%1$d agen</item>
+    </plurals>
+    <string-array name="chat_working_verbs">
+        <item>Mengendap</item>
+        <item>Mengais</item>
+        <item>Mengendus</item>
+        <item>Meremas</item>
+        <item>Menerkam</item>
+        <item>Mendengkur</item>
+        <item>Mengintai bug</item>
+        <item>Menepuk-nepuk</item>
+        <item>Mengejar kursor</item>
+        <item>Menggerakkan kumis</item>
+        <item>Mengibaskan ekor</item>
+        <item>Menggeliat</item>
+        <item>Berputar-putar</item>
+        <item>Berjingkat</item>
+        <item>Bertengger</item>
+        <item>Mengamati</item>
+        <item>Menyenggol</item>
+        <item>Mondar-mandir</item>
+        <item>Mengurai benang</item>
+        <item>Mengasah cakar</item>
+    </string-array>
 </resources>

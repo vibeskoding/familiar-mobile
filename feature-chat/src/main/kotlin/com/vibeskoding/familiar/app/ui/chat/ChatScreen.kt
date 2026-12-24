@@ -38,9 +38,12 @@ class ChatActions(
     val onOpenLink: (String) -> Unit,
 )
 
-/** The parts of the screen that other features draw: [outgoing] ends the list, [below] stands under it. */
+/**
+ * What the screen gets from outside: [outgoing], which ends the list, and [below], which stands under it, are drawn by
+ * other features; [now] is the time in milliseconds.
+ */
 @Immutable
-class ChatParts(val outgoing: @Composable () -> Unit = {}, val below: @Composable () -> Unit = {})
+class ChatParts(val now: () -> Long, val outgoing: @Composable () -> Unit = {}, val below: @Composable () -> Unit = {})
 
 /** One conversation: its [title], the messages and, under them, the parts of the other features. */
 @Composable
@@ -48,8 +51,8 @@ fun ChatScreen(
     title: String?,
     state: ChatState,
     actions: ChatActions,
+    parts: ChatParts,
     modifier: Modifier = Modifier,
-    parts: ChatParts = ChatParts(),
 ) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         AppBar(title ?: stringResource(R.string.chat_untitled), onBack = actions.onBack)
@@ -59,9 +62,15 @@ fun ChatScreen(
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
             when (state) {
                 ChatState.Loading -> Notice(stringResource(R.string.chat_loading))
+
                 is ChatState.Failed -> Problem(state.problem, actions.onRetry)
+
                 ChatState.Empty -> Empty(parts.outgoing)
-                is ChatState.Content -> ChatList(state, actions, parts.outgoing)
+
+                is ChatState.Content -> ChatList(state, actions) {
+                    state.working?.let { WorkingLine(it, parts.now) }
+                    parts.outgoing()
+                }
             }
         }
         Column(Modifier.widthIn(max = CapTokens.content.toComposeDp())) { parts.below() }

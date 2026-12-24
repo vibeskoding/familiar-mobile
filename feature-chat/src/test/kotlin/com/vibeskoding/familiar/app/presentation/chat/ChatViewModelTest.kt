@@ -6,6 +6,7 @@ import com.vibeskoding.familiar.app.support.TestComputer
 import com.vibeskoding.familiar.app.support.TestComputer.Companion.prompt
 import com.vibeskoding.familiar.core.render.plainText
 import com.vibeskoding.familiar.core.session.TurnState
+import com.vibeskoding.familiar.core.transcript.ToolKind
 import com.vibeskoding.familiar.ui.system.render.NativeMarkdown
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +85,9 @@ class ChatViewModelTest {
         assertEquals(StepOutcome.NoResult, outcome())
         turn.tryEmit(TurnState.Working)
         assertEquals(StepOutcome.Running, outcome())
+        assertEquals(Working(null, 0L, ToolKind.Run, agents = 0), content(holder).working)
         turn.tryEmit(TurnState.WaitingForPerson)
+        assertEquals(null, content(holder).working)
         assertEquals(StepOutcome.WaitingForPermission, outcome())
     }
 
