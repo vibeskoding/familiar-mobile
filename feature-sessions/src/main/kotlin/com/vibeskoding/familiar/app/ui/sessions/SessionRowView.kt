@@ -83,13 +83,13 @@ private fun StateLine(card: SessionCard, muted: Argb) {
 }
 
 /** The last part of the folder path; the root folder is itself. */
-private fun folderOf(cwd: String?): String? {
+internal fun folderOf(cwd: String?): String? {
     val path = cleanName(cwd)
     return path.trimEnd('/').substringAfterLast('/').ifEmpty { path }.takeIf { it.isNotEmpty() }
 }
 
 @Composable
-private fun ageText(startedAt: Long, nowMillis: Long): String {
+internal fun ageText(startedAt: Long, nowMillis: Long): String {
     val age = compactAge(startedAt, nowMillis)
     return when (age.unit) {
         AgeUnit.Now -> stringResource(R.string.age_now)
@@ -100,7 +100,7 @@ private fun ageText(startedAt: Long, nowMillis: Long): String {
 }
 
 @StringRes
-private fun wordOf(activity: SessionActivity): Int = when (activity) {
+internal fun wordOf(activity: SessionActivity): Int = when (activity) {
     SessionActivity.NeedsYou -> R.string.word_needs_you
     SessionActivity.Working -> R.string.word_working
     SessionActivity.OpenOnComputer -> R.string.word_open

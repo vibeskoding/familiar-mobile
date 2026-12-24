@@ -124,7 +124,7 @@ private fun checkCommandFor(key: HostKey): String {
     return "ssh-keygen -lf /etc/ssh/ssh_host_${file}_key.pub"
 }
 
-private fun problemOf(error: SessionListError): ListProblem = when (error) {
+internal fun problemOf(error: SessionListError): ListProblem = when (error) {
     SessionListError.CommandNotFound -> ListProblem.NoCommand
 
     is SessionListError.CommandFailed -> ListProblem.CommandFailed(error.exitCode, error.message)
