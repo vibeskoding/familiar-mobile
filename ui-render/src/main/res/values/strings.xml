@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="render_copy_code">Copy code</string>
+    <string name="render_copy_table">Copy table</string>
+    <string name="render_copy_markdown">Copy as Markdown</string>
+    <string name="render_copy_tsv">Copy as TSV</string>
+    <plurals name="render_columns">
+        <item quantity="one">%1$d column</item>
+        <item quantity="other">%1$d columns</item>
+    </plurals>
+    <plurals name="render_rows">
+        <item quantity="one">%1$d row</item>
+        <item quantity="other">%1$d rows</item>
+    </plurals>
+    <string name="render_table_size">%1$s, %2$s</string>
+    <string name="render_table_name">Table, %1$s</string>
+    <plurals name="render_all_rows">
+        <item quantity="one">Show all %1$d row</item>
+        <item quantity="other">Show all %1$d rows</item>
+    </plurals>
+    <plurals name="render_all_lines">
+        <item quantity="one">Show all %1$d line</item>
+        <item quantity="other">Show all %1$d lines</item>
+    </plurals>
+    <string name="render_task_done">Done</string>
+    <string name="render_task_open">Not done</string>
+</resources>

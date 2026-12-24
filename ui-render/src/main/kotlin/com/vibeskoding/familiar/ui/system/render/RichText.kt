@@ -2,11 +2,8 @@ package com.vibeskoding.familiar.ui.system.render
 
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -20,22 +17,33 @@ import com.vibeskoding.familiar.ui.system.theme.toColor
 import com.vibeskoding.familiar.ui.system.theme.toTextUnit
 
 @Composable
-private fun bodyStyle(): TextStyle {
+internal fun bodyStyle(): TextStyle {
     val size = TypeTokens.chat.toTextUnit()
     val colour = FamiliarTheme.palette.surface.foreground.toColor()
     return TextStyle(colour, size, lineHeight = size * TypeTokens.ASSISTANT_LEADING)
 }
 
+/**
+ * Code beside prose: its small letters are 0.85 to 0.90 as high as those of the prose, and its lines at most 0.80 as
+ * far apart (CAC-CODE), so it never looks larger than the text around it.
+ */
+internal const val CODE_SCALE: Float = 0.87f
+
 /** Code always reads from left to right: a name in another script must not move the words around it. */
 @Composable
-private fun codeStyle(): TextStyle = TextRole.Code.style.copy(
-    color = FamiliarTheme.palette.surface.foreground.toColor(),
-    textDirection = TextDirection.Ltr,
-)
+internal fun codeStyle(): TextStyle {
+    val size = TypeTokens.chat.toTextUnit() * CODE_SCALE
+    return TextRole.Code.style.copy(
+        color = FamiliarTheme.palette.surface.foreground.toColor(),
+        fontSize = size,
+        lineHeight = size * TypeTokens.LEADING,
+        textDirection = TextDirection.Ltr,
+    )
+}
 
 /** [raw] with every hidden character as an escape in its own colour, so it is not taken for text of the source. */
 @Composable
-private fun visible(raw: String): AnnotatedString {
+internal fun visible(raw: String): AnnotatedString {
     val colour = FamiliarTheme.palette.state.waitingText.toColor()
     return remember(raw, colour) {
         val seen = visibleText(raw)
@@ -46,18 +54,13 @@ private fun visible(raw: String): AnnotatedString {
 
 /**
  * Markdown [source] as native text; raw HTML stays text and a remote picture is never fetched (SR-23). [onLink] gets
- * the target of a tapped link as written, and the caller decides what may open. Package P5 replaces the plain body.
+ * the target of a tapped link as written, and the caller decides what may open. It parses while it is composed: a long
+ * text is parsed elsewhere ([NativeMarkdown]) and drawn block by block ([MarkdownBlockView]).
  */
 @Composable
 fun MarkdownText(source: String, onLink: (String) -> Unit, modifier: Modifier = Modifier) {
-    val handler = remember(onLink) {
-        object : UriHandler {
-            override fun openUri(uri: String) = onLink(uri)
-        }
-    }
-    CompositionLocalProvider(LocalUriHandler provides handler) {
-        BasicText(visible(source), modifier, style = bodyStyle())
-    }
+    val blocks = remember(source) { NativeMarkdown.parse(source) }
+    MarkdownBlocks(blocks, onLink, modifier)
 }
 
 /**
@@ -67,6 +70,12 @@ fun MarkdownText(source: String, onLink: (String) -> Unit, modifier: Modifier = 
 @Composable
 fun CodeText(code: CodeInput, modifier: Modifier = Modifier) {
     BasicText(visible(code.text), modifier, style = codeStyle())
+}
+
+/** [text] exactly as written, in the font of prose, with every hidden character shown. For what a person typed. */
+@Composable
+fun PlainText(text: String, modifier: Modifier = Modifier) {
+    BasicText(visible(text), modifier, style = bodyStyle())
 }
 
 /** One unified [diff] of one file, with added and removed lines marked by sign and colour. */
