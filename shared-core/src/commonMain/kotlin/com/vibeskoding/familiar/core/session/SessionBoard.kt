@@ -55,10 +55,10 @@ private fun sectionOf(activity: SessionActivity): SessionSection = when (activit
     -> SessionSection.Recent
 }
 
-/** Oldest first where the user is waited for; newest first elsewhere. A row without a start time comes last. */
+/** Oldest first where the user is waited for; newest first elsewhere. A row without a time comes last. */
 private fun orderOf(section: SessionSection): Comparator<SessionCard> = when (section) {
-    SessionSection.NeedsYou -> compareBy { it.row.startedAt ?: Long.MAX_VALUE }
-    SessionSection.Working, SessionSection.Recent -> compareByDescending { it.row.startedAt ?: Long.MIN_VALUE }
+    SessionSection.NeedsYou -> compareBy { it.row.lastActiveAt ?: Long.MAX_VALUE }
+    SessionSection.Working, SessionSection.Recent -> compareByDescending { it.row.lastActiveAt ?: Long.MIN_VALUE }
 }
 
 /**

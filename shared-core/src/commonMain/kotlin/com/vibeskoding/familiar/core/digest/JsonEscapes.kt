@@ -7,13 +7,13 @@ private const val HEX_RADIX = 16
 private const val HEX_LETTERS = 10
 
 /** The character an escape stands for, and the number of characters of text it takes. */
-internal class JsonEscape(val char: Char, val length: Int)
+public class JsonEscape internal constructor(public val char: Char, public val length: Int)
 
 /**
  * The escapes of a JSON string: `\" \\ \/ \b \f \n \r \t` and `\uXXXX` with four hexadecimal digits (a lone surrogate
  * is kept).
  */
-internal object JsonEscapes {
+public object JsonEscapes {
     private val SIMPLE: Map<Char, Char> = mapOf(
         '"' to '"',
         '\\' to '\\',
@@ -26,7 +26,7 @@ internal object JsonEscapes {
     )
 
     /** The escape whose backslash is at [at] in [text], or `null` when it is not one JSON allows. O(1). */
-    fun decode(text: String, at: Int): JsonEscape? {
+    public fun decode(text: String, at: Int): JsonEscape? {
         val kind = text.getOrNull(at + 1)
         return when {
             kind == null -> null
