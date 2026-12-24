@@ -75,4 +75,11 @@ public data class Palette(
     val accent: AccentColours,
     val state: StateColours,
     val code: CodeColours,
+    val terminal: TerminalColours,
 )
+
+/**
+ * The colours of a terminal. [ansi] holds the 16 colours a program picks by number: black, red, green, yellow, blue,
+ * magenta, cyan and white, then the bright eight in the same order.
+ */
+public data class TerminalColours(val background: Argb, val foreground: Argb, val cursor: Argb, val ansi: List<Argb>)
