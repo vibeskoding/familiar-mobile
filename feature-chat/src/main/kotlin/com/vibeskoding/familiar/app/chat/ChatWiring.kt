@@ -7,19 +7,21 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibeskoding.familiar.adapter.cli.CliConversationReader
+import com.vibeskoding.familiar.app.data.chat.ConversationActivity
+import com.vibeskoding.familiar.app.data.chat.LiveConversations
 import com.vibeskoding.familiar.app.feature.AppServices
 import com.vibeskoding.familiar.app.feature.ChatSlots
 import com.vibeskoding.familiar.app.feature.Destination
 import com.vibeskoding.familiar.app.feature.Feature
 import com.vibeskoding.familiar.app.feature.Navigator
 import com.vibeskoding.familiar.app.presentation.chat.ChatViewModel
+import com.vibeskoding.familiar.app.presentation.chat.ofSession
 import com.vibeskoding.familiar.app.ui.chat.ChatActions
 import com.vibeskoding.familiar.app.ui.chat.ChatParts
 import com.vibeskoding.familiar.app.ui.chat.ChatScreen
 import com.vibeskoding.familiar.core.render.visibleText
 import com.vibeskoding.familiar.core.session.SessionEntry
 import com.vibeskoding.familiar.core.session.SessionRef
-import com.vibeskoding.familiar.host.fake.FakeActivityFeed
 import com.vibeskoding.familiar.host.transcript.ConversationReader
 import com.vibeskoding.familiar.host.transcript.SessionActivityFeed
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,8 +39,10 @@ class ChatWiring(
 ) {
     private val reader: ConversationReader by lazy { CliConversationReader(services.connections) }
 
+    private val conversations by lazy { LiveConversations({ reader }, services.platform.scope, work) }
+
     /** What a conversation does now. */
-    val activity: SessionActivityFeed = FakeActivityFeed()
+    val activity: SessionActivityFeed by lazy { ConversationActivity(conversations) { services.sessions } }
 
     /** The screens of this feature. */
     val feature: Feature = object : Feature {
@@ -53,7 +57,12 @@ class ChatWiring(
     @Composable
     private fun Chat(session: SessionRef, navigator: Navigator, modifier: Modifier) {
         val holder = viewModel(key = "chat-${session.computerId}-${session.sessionId}") {
-            ChatViewModel(reader, session, work)
+            ChatViewModel(
+                live = conversations.of(session),
+                earlier = { reader.earlier(session, it) },
+                reconnect = { services.connections.retry(session.computerId) },
+                work = work,
+            )
         }
         val state by holder.state.collectAsStateWithLifecycle()
         val entry by remember(session) { services.sessions.session(session) }.collectAsStateWithLifecycle(null)
@@ -70,7 +79,7 @@ class ChatWiring(
                 },
             )
         }
-        ChatScreen(entry?.let(::titleOf), state, actions, modifier, parts)
+        ChatScreen(entry?.let(::titleOf), state.ofSession(entry?.row?.hasProcess == true), actions, modifier, parts)
     }
 }
 

@@ -1,10 +1,14 @@
 package com.vibeskoding.familiar.app.ui.chat
 
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -138,5 +142,38 @@ open class ChatScreenTest {
         assertEquals(emptyList(), events)
         compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf("older"), events)
+    }
+
+    @Test
+    fun aConversationThatIsNotLiveKeepsItsTextAndSaysWhy() {
+        show(content(ChatRow.Message("1", Speaker.Agent, "read before")).copy(problem = ChatProblem.NotConnected))
+        compose.onNodeWithText("read before").assertIsDisplayed()
+        compose.onNodeWithText("The computer is not connected.").assertIsDisplayed()
+    }
+
+    @Test
+    fun messagesThatComeWhileReadingFurtherUpAreCountedAndOneTapAway() {
+        val rows = List(MANY) { ChatRow.Message("$it", Speaker.Agent, "message $it") }
+        var state by mutableStateOf(content(*rows.take(MANY - 2).toTypedArray()))
+        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions) } }
+        compose.onNodeWithText("Jump to latest").assertDoesNotExist()
+        compose.onNode(hasScrollAction()).performScrollToIndex(MANY / 2)
+        compose.onNodeWithText("Jump to latest").assertIsDisplayed()
+        state = content(*rows.toTypedArray())
+        compose.onNodeWithText("message ${MANY - 1}").assertDoesNotExist()
+        compose.onNodeWithText("Jump to latest · 2 new").performClick()
+        compose.onNodeWithText("message ${MANY - 1}").assertIsDisplayed()
+        compose.onNodeWithText("Jump to latest", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewReplyAtTheEndIsShownAndSaidOnce() {
+        val rows = List(MANY) { ChatRow.Message("$it", Speaker.Agent, "message $it") }
+        var state by mutableStateOf(content(*rows.dropLast(1).toTypedArray()))
+        compose.setContent { FamiliarTheme { ChatScreen("My session", state, actions) } }
+        compose.onNodeWithContentDescription("New message", substring = true).assertDoesNotExist()
+        state = content(*rows.toTypedArray())
+        compose.onNodeWithText("message ${MANY - 1}").assertIsDisplayed()
+        compose.onNodeWithContentDescription("New message: message ${MANY - 1}").assertExists()
     }
 }

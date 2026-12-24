@@ -19,7 +19,8 @@ sealed interface ChatState {
     /** The conversation has no message. */
     data object Empty : ChatState
 
-    data class Content(val rows: List<ChatRow>, val older: Older) : ChatState
+    /** [problem] says why new messages cannot be seen now, else `null`. */
+    data class Content(val rows: List<ChatRow>, val older: Older, val problem: ChatProblem? = null) : ChatState
 }
 
 internal fun problemOf(error: HostError): ChatProblem = when (error) {

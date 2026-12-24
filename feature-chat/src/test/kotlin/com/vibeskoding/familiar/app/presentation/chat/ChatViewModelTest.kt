@@ -1,18 +1,15 @@
 package com.vibeskoding.familiar.app.presentation.chat
 
 import com.vibeskoding.familiar.adapter.cli.CliConversationReader
-import com.vibeskoding.familiar.core.model.SessionId
-import com.vibeskoding.familiar.core.result.Outcome
-import com.vibeskoding.familiar.core.result.getOrNull
-import com.vibeskoding.familiar.core.session.SessionRef
-import com.vibeskoding.familiar.host.agent.HostError
-import com.vibeskoding.familiar.host.connection.HostLink
-import com.vibeskoding.familiar.host.fake.FakeConnections
-import com.vibeskoding.familiar.host.fake.FakeLink
-import com.vibeskoding.familiar.host.fake.FakeRemoteFiles
-import com.vibeskoding.familiar.host.transport.ScriptOutput
+import com.vibeskoding.familiar.app.data.chat.LiveConversations
+import com.vibeskoding.familiar.app.support.TestComputer
+import com.vibeskoding.familiar.app.support.TestComputer.Companion.prompt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -21,10 +18,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
-private const val COMPUTER = 1L
-private const val PATH = "/home/u/projects/p/s1.jsonl"
 private const val PROMPTS = 40
 private const val PROMPT_CHARS = 20_000
 
@@ -32,42 +27,34 @@ private const val PROMPT_CHARS = 20_000
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
-    private val files = FakeRemoteFiles()
-    private val connections = FakeConnections()
-
-    /** A computer that finds the conversation at [found]. */
-    private class Computer(base: FakeLink, private val found: String) : HostLink by base {
-        override suspend fun run(script: String, timeout: Duration): Outcome<ScriptOutput, HostError> =
-            Outcome.Success(ScriptOutput(0, found, ""))
-    }
+    private val scope = CoroutineScope(dispatcher + SupervisorJob())
+    private val computer = TestComputer()
+    private var retries = 0
 
     @BeforeEach
     fun setUp() = Dispatchers.setMain(dispatcher)
 
     @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
-
-    private fun connect(found: String = "$PATH\n") {
-        connections.links[COMPUTER] = Computer(FakeLink(files), found)
+    fun tearDown() {
+        scope.cancel()
+        Dispatchers.resetMain()
     }
 
-    private fun write(vararg lines: String) {
-        files.contents[PATH] = lines.joinToString("") { "$it\n" }.encodeToByteArray()
-    }
-
-    private fun prompt(text: String) = """{"type":"user","message":{"content":"$text"}}"""
-
+    /** A holder whose screen is shown. */
     private fun open(): ChatViewModel {
-        val id = checkNotNull(SessionId.parse("s1").getOrNull())
-        return ChatViewModel(CliConversationReader(connections), SessionRef(COMPUTER, id), dispatcher)
+        val reader = CliConversationReader(computer.connections)
+        val live = LiveConversations({ reader }, scope, dispatcher).of(computer.session)
+        val holder = ChatViewModel(live, { reader.earlier(computer.session, it) }, { retries++ }, dispatcher)
+        scope.launch { holder.state.collect { } }
+        return holder
     }
 
     private fun content(holder: ChatViewModel) = assertIs<ChatState.Content>(holder.state.value)
 
     @Test
     fun aConversationIsReadFromTheComputer() {
-        connect()
-        write(prompt("hello"), """{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}""")
+        computer.connect()
+        computer.write(prompt("hello"), """{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}]}}""")
         val state = content(open())
         assertEquals(listOf("hello", "hi"), state.rows.map { (it as ChatRow.Message).text })
         assertEquals(Older.None, state.older)
@@ -75,31 +62,31 @@ class ChatViewModelTest {
 
     @Test
     fun aConversationWithoutAMessageIsEmpty() {
-        connect()
-        write()
+        computer.connect()
+        computer.write()
         assertEquals(ChatState.Empty, open().state.value)
-        write("""{"type":"mode"}""")
+        computer.write("""{"type":"mode"}""")
         assertEquals(ChatState.Empty, open().state.value)
     }
 
     @Test
-    fun aFailureIsNamedAndTheNextTryReads() {
+    fun aFailureIsNamedAndTheConversationOpensWhenTheComputerIsBack() {
         val holder = open()
         assertEquals(ChatState.Failed(ChatProblem.NotConnected), holder.state.value)
-        connect(found = "")
         holder.retry()
+        assertEquals(1, retries)
+        computer.connect()
+        dispatcher.scheduler.advanceTimeBy(1.minutes)
         assertEquals(ChatState.Failed(ChatProblem.NotFound), holder.state.value)
-        connect()
-        write(prompt("hello"))
-        holder.retry()
+        computer.write(prompt("hello"))
         assertEquals(1, content(holder).rows.size)
     }
 
     @Test
     fun olderPagesArePutBeforeTheRowsUntilTheStart() {
-        connect()
+        computer.connect()
         val texts = List(PROMPTS) { "$it".padEnd(PROMPT_CHARS, 'x') }
-        write(*texts.map(::prompt).toTypedArray())
+        computer.write(*texts.map(::prompt).toTypedArray())
         val holder = open()
         val first = content(holder).rows
         assertEquals(Older.More, content(holder).older)
@@ -114,33 +101,67 @@ class ChatViewModelTest {
 
     @Test
     fun aFailedOlderPageKeepsTheRowsAndCanBeReadAgain() {
-        connect()
-        write(*Array(PROMPTS) { prompt("x".repeat(PROMPT_CHARS)) })
+        computer.connect()
+        computer.write(*Array(PROMPTS) { prompt("x".repeat(PROMPT_CHARS)) })
         val holder = open()
         val rows = content(holder).rows
-        connections.links.clear()
+        computer.connections.links.clear()
         holder.loadOlder()
         assertEquals(ChatState.Content(rows, Older.Failed), holder.state.value)
-        connect()
+        computer.connect()
         holder.loadOlder()
         assertEquals(true, content(holder).rows.size > rows.size)
     }
 
     @Test
     fun aResultOnANewerPageBelongsToItsOlderCall() {
-        connect()
+        computer.connect()
         val call = """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t","name":"Bash"}]}}"""
         val result = """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t"}]}}"""
-        write(call, *Array(PROMPTS) { prompt("x".repeat(PROMPT_CHARS)) }, result)
+        computer.write(call, *Array(PROMPTS) { prompt("x".repeat(PROMPT_CHARS)) }, result)
         val holder = open()
         while (content(holder).older == Older.More) holder.loadOlder()
         assertEquals(StepOutcome.Done, assertIs<ChatRow.Step>(content(holder).rows.first()).outcome)
     }
 
     @Test
+    fun newMessagesJoinThePagesThatWereLoaded() {
+        computer.connect()
+        computer.write(*Array(PROMPTS) { prompt("$it".padEnd(PROMPT_CHARS, 'x')) })
+        val holder = open()
+        while (content(holder).older == Older.More) holder.loadOlder()
+        val before = content(holder).rows
+        computer.append(prompt("new"))
+        val after = content(holder).rows
+        assertEquals(before, after.dropLast(1))
+        assertEquals("new", assertIs<ChatRow.Message>(after.last()).text)
+    }
+
+    @Test
+    fun aReplacedConversationForgetsThePagesOfTheOldOne() {
+        computer.connect()
+        computer.write(*Array(PROMPTS) { prompt("$it".padEnd(PROMPT_CHARS, 'x')) })
+        val holder = open()
+        holder.loadOlder()
+        computer.write(prompt("other"))
+        assertEquals("other", assertIs<ChatRow.Message>(content(holder).rows.single()).text)
+        assertEquals(Older.None, content(holder).older)
+    }
+
+    @Test
+    fun aLostConnectionKeepsTheRowsAndIsNamed() {
+        computer.connect()
+        computer.write(prompt("a"))
+        val holder = open()
+        val rows = content(holder).rows
+        computer.disconnect()
+        assertEquals(ChatState.Content(rows, Older.None, ChatProblem.NotConnected), holder.state.value)
+    }
+
+    @Test
     fun aStepOpensAndCloses() {
-        connect()
-        write(prompt("<bash-input>ls</bash-input>"))
+        computer.connect()
+        computer.write(prompt("<bash-input>ls</bash-input>"))
         val holder = open()
         val step = assertIs<ChatRow.Step>(content(holder).rows.single())
         holder.toggle(step.key)

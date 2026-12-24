@@ -53,6 +53,9 @@ fun ChatScreen(
 ) {
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         AppBar(title ?: stringResource(R.string.chat_untitled), onBack = actions.onBack)
+        (state as? ChatState.Content)?.problem?.let {
+            Notice(stringResource(textOf(it)), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
         Box(Modifier.weight(1f).fillMaxWidth(), Alignment.TopCenter) {
             when (state) {
                 ChatState.Loading -> Notice(stringResource(R.string.chat_loading))
@@ -76,16 +79,17 @@ private fun Empty(outgoing: @Composable () -> Unit) {
 
 @Composable
 private fun Problem(problem: ChatProblem, onRetry: () -> Unit) {
-    val text = when (problem) {
-        ChatProblem.NotConnected -> R.string.chat_problem_not_connected
-        ChatProblem.NotFound -> R.string.chat_problem_not_found
-        ChatProblem.TooSlow -> R.string.chat_problem_too_slow
-        ChatProblem.Other -> R.string.chat_problem_other
-    }
     Page {
-        FamiliarText(stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        FamiliarText(stringResource(textOf(problem)), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         FamiliarButton(stringResource(R.string.chat_retry), onRetry)
     }
+}
+
+private fun textOf(problem: ChatProblem): Int = when (problem) {
+    ChatProblem.NotConnected -> R.string.chat_problem_not_connected
+    ChatProblem.NotFound -> R.string.chat_problem_not_found
+    ChatProblem.TooSlow -> R.string.chat_problem_too_slow
+    ChatProblem.Other -> R.string.chat_problem_other
 }
 
 @Composable

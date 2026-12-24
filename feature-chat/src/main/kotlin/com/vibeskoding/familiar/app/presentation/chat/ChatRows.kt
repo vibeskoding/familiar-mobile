@@ -18,20 +18,80 @@ private val TELLING_FIELDS =
 private const val HEADLINE_CHARS = 200
 private const val MORE = " …"
 
+/** The keys of the open steps by the line they are of, so a line can tell at once whether its own changed. */
+internal typealias OpenSteps = Map<Long, Set<String>>
+
+/** [key] opened, or closed when it was open. Every key starts with the offset of its line. */
+internal fun OpenSteps.toggled(key: String): OpenSteps {
+    val line = lineOf(key) ?: return this
+    val keys = this[line].orEmpty()
+    return this + (line to if (key in keys) keys - key else keys + key)
+}
+
 /**
- * The rows of [entries], oldest first. [results] holds the tool results by the id of their call and [open] the keys of
- * the steps the person opened. Time and space O(characters of the messages and of the open steps).
+ * Builds the rows of a conversation and keeps those of every line that did not change, so a new line costs its own
+ * text and not that of the whole window (pattern: memoisation). It belongs to one conversation and one coroutine.
  */
-internal fun chatRows(
-    entries: List<ConversationEntry>,
-    results: Map<String, ToolResult>,
-    open: Set<String>,
-): List<ChatRow> = RowBuilder(results, open).apply { entries.forEach(::add) }.rows
+internal class ChatRowBuilder {
+    /** The rows of one line and everything they were built from. */
+    private class Line(
+        val entries: List<ConversationEntry>,
+        val results: List<ToolResult?>,
+        val open: Set<String>,
+        val rows: List<ChatRow>,
+    )
 
-private class RowBuilder(private val results: Map<String, ToolResult>, private val open: Set<String>) {
-    val rows = mutableListOf<ChatRow>()
+    private var lines: Map<Long, Line> = emptyMap()
 
-    fun add(entry: ConversationEntry) {
+    /**
+     * The rows of [entries], oldest first. [results] holds the tool results by the id of their call. O(characters of
+     * the lines that are new or changed) plus one look at every line.
+     */
+    fun rows(entries: List<ConversationEntry>, results: Map<String, ToolResult>, open: OpenSteps): List<ChatRow> {
+        val next = LinkedHashMap<Long, Line>(entries.size)
+        var start = 0
+        while (start < entries.size) {
+            val offset = entries[start].offset
+            var end = start + 1
+            while (end < entries.size && entries[end].offset == offset) end++
+            next[offset] = lineOf(entries.subList(start, end), results, open[offset].orEmpty(), lines[offset])
+            start = end
+        }
+        lines = next
+        return next.values.flatMap { it.rows }
+    }
+
+    private fun lineOf(
+        entries: List<ConversationEntry>,
+        results: Map<String, ToolResult>,
+        open: Set<String>,
+        before: Line?,
+    ): Line {
+        val own = entries.flatMap { it.steps() }.map { results[it.id] }
+        val isSame = before != null && before.open == open &&
+            before.entries.isSameAs(entries) && before.results.isSameAs(own)
+        return if (isSame) before else Line(entries.toList(), own, open, LineRows(results, open).of(entries))
+    }
+}
+
+private fun ConversationEntry.steps(): List<ToolStep> = when (this) {
+    is ConversationEntry.Said -> steps
+    is ConversationEntry.Large -> emptyList()
+}
+
+/** Whether both hold the very same objects: a line is read once, so equal texts need no comparing. */
+private fun <T> List<T>.isSameAs(other: List<T>): Boolean = size == other.size && indices.all { this[it] === other[it] }
+
+/** The rows of one line. */
+private class LineRows(private val results: Map<String, ToolResult>, private val open: Set<String>) {
+    private val rows = mutableListOf<ChatRow>()
+
+    fun of(entries: List<ConversationEntry>): List<ChatRow> {
+        entries.forEach(::add)
+        return rows
+    }
+
+    private fun add(entry: ConversationEntry) {
         val key = entry.offset.toString()
         when (entry) {
             is ConversationEntry.Large -> rows += ChatRow.Large(key, entry.bytes)
@@ -149,7 +209,7 @@ private fun shellKind(stream: ShellStream): StepKind = when (stream) {
 }
 
 /** The first line of [text] with something in it, hidden characters shown, and a mark when there is more. */
-private fun headlineOf(text: String): String {
+internal fun headlineOf(text: String): String {
     val start = text.indexOfFirst { !it.isWhitespace() }
     if (start < 0) return ""
     val lineEnd = text.indexOf('\n', start).let { if (it < 0) text.length else it }

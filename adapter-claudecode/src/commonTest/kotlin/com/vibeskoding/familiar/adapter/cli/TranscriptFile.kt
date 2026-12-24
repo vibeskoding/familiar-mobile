@@ -17,13 +17,11 @@ internal class TranscriptFile(var content: ByteArray) : RemoteFiles {
     var bytesRead: Long = 0L
     var refusal: FileError? = null
 
-    /** The size that is reported, when it is not the real one: the file was replaced after it was measured. */
-    var reportedSize: Int? = null
-
     override suspend fun stat(path: String): Outcome<RemoteEntry, FileError> = refusal?.let { Outcome.Failure(it) }
-        ?: Outcome.Success(RemoteEntry(path, "t.jsonl", RemoteKind.File, (reportedSize ?: content.size).toLong(), 0L))
+        ?: Outcome.Success(RemoteEntry(path, "t.jsonl", RemoteKind.File, content.size.toLong(), 0L))
 
     override suspend fun read(path: String, offset: Long, length: Int): Outcome<ByteArray, FileError> {
+        refusal?.let { return Outcome.Failure(it) }
         val from = offset.toInt().coerceAtMost(content.size)
         val part = content.copyOfRange(from, (from + length).coerceAtMost(content.size))
         bytesRead += part.size

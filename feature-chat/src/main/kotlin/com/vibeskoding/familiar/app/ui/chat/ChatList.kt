@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -44,8 +45,23 @@ internal fun ChatList(content: ChatState.Content, actions: ChatActions, outgoing
     val list = rememberLazyListState()
     val rows = content.rows
     LoadOlderNearTheTop(list, content.older, actions.onLoadOlder)
+    Box(Modifier.widthIn(max = CapTokens.content.toComposeDp()), Alignment.BottomCenter) {
+        Rows(list, content, actions, outgoing)
+        AnnounceNewMessages(rows, Modifier.align(Alignment.BottomEnd))
+        JumpToLatest(list, rows, Modifier.padding(SpacingTokens.gapBlock.toComposeDp()))
+    }
+}
+
+@Composable
+private fun Rows(
+    list: LazyListState,
+    content: ChatState.Content,
+    actions: ChatActions,
+    outgoing: @Composable () -> Unit,
+) {
+    val rows = content.rows
     LazyColumn(
-        modifier = Modifier.widthIn(max = CapTokens.content.toComposeDp()).fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         state = list,
         contentPadding = PaddingValues(SpacingTokens.padding.toComposeDp()),
         reverseLayout = true,

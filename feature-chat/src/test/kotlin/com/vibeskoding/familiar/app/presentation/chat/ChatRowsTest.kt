@@ -8,6 +8,8 @@ import com.vibeskoding.familiar.core.transcript.ToolStep
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
+import kotlin.test.assertNotEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -27,7 +29,7 @@ class ChatRowsTest {
         entry: ConversationEntry,
         results: Map<String, ToolResult> = emptyMap(),
         open: Set<String> = emptySet(),
-    ): List<ChatRow> = chatRows(listOf(entry), results, open)
+    ): List<ChatRow> = ChatRowBuilder().rows(listOf(entry), results, mapOf(entry.offset to open))
 
     private fun stepOf(entry: ConversationEntry, results: Map<String, ToolResult> = emptyMap()): ChatRow.Step =
         assertIs<ChatRow.Step>(rowsOf(entry, results).single())
@@ -44,7 +46,7 @@ class ChatRowsTest {
                 ChatRow.Attached("0/attached", 1, listOf("a\\u200B")),
                 ChatRow.Message("9", Speaker.Agent, "hi"),
             ),
-            chatRows(entries, emptyMap(), emptySet()),
+            ChatRowBuilder().rows(entries, emptyMap(), emptyMap()),
         )
     }
 
@@ -123,10 +125,31 @@ class ChatRowsTest {
             said(5L, TranscriptItem.Notice(0, NoticeVariant.Task), "done"),
             ConversationEntry.Large(6L, 9L),
         )
-        val rows = chatRows(entries, emptyMap(), emptySet())
+        val rows = ChatRowBuilder().rows(entries, emptyMap(), emptyMap())
         assertEquals(rows.size, rows.map { it.key }.toSet().size)
         assertEquals(ChatRow.Point("1", PointKind.Compacted), rows.first())
         assertEquals(StepKind.Task, rows.filterIsInstance<ChatRow.Step>().single().kind)
         assertEquals(ChatRow.Large("6", 9L), rows.last())
+    }
+
+    @Test
+    fun onlyTheLinesThatChangedAreBuiltAgain() {
+        val builder = ChatRowBuilder()
+        val step = ConversationEntry.Said(0L, TranscriptItem.ToolCall(0), steps = listOf(ToolStep("t", "Bash", emptyList())))
+        val reply = ConversationEntry.Said(9L, TranscriptItem.Reply(1, "hi"))
+        val before = builder.rows(listOf(step, reply), emptyMap(), emptyMap())
+        val after = builder.rows(listOf(step, reply), mapOf("t" to ToolResult("ok")), emptyMap())
+        assertNotEquals(before.first(), after.first())
+        assertSame(before.last(), after.last())
+        val opened = builder.rows(listOf(step, reply), mapOf("t" to ToolResult("ok")), emptyMap<Long, Set<String>>().toggled("0/tool0"))
+        assertEquals(after.size + 1, opened.size)
+        assertSame(after.last(), opened.last())
+    }
+
+    @Test
+    fun aStepIsOpenAfterOneToggleAndClosedAfterTwo() {
+        val once = emptyMap<Long, Set<String>>().toggled("12/tool0")
+        assertEquals(setOf("12/tool0"), once[12L])
+        assertEquals(emptySet(), once.toggled("12/tool0")[12L])
     }
 }

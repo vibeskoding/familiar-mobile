@@ -1,25 +1,25 @@
 package com.vibeskoding.familiar.adapter.cli
 
 import com.vibeskoding.familiar.core.transcript.ConversationEntry
+import com.vibeskoding.familiar.core.transcript.ConversationSignal
 import com.vibeskoding.familiar.core.transcript.ShellStream
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
+import com.vibeskoding.familiar.host.transcript.ConversationLines
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-
-/** What a run of lines draws, oldest first, and the tool results it holds by the id of their call. */
-internal data class LinesView(val entries: List<ConversationEntry>, val results: Map<String, ToolResult>)
 
 /**
  * The view of [lines]. What each line is drawn as is the rule of [transcriptView]; this adds the text and the tool
  * calls behind it. A line that is not JSON draws nothing. Time and space O(total characters).
  */
-internal fun conversationView(lines: List<TranscriptLine>): LinesView {
+internal fun conversationView(lines: List<TranscriptLine>): ConversationLines {
     val records = lines.map { (it as? TranscriptLine.Whole)?.let { whole -> jsonTree(whole.text) } ?: JsonNull }
     val items = transcriptView(records).groupBy { it.record }
     val entries = mutableListOf<ConversationEntry>()
     val results = mutableMapOf<String, ToolResult>()
+    val signals = mutableListOf<ConversationSignal>()
     lines.forEachIndexed { index, line ->
         val record = (records[index] as? JsonObject)?.takeUnless { it["isSidechain"].isTrue() }
         when {
@@ -28,10 +28,11 @@ internal fun conversationView(lines: List<TranscriptLine>): LinesView {
             record != null -> {
                 entries += entriesOf(line.offset, index, record, items[index].orEmpty())
                 if (record["type"].string() == "user") results += toolResults(record)
+                signals += signalsOf(record, items[index].orEmpty())
             }
         }
     }
-    return LinesView(entries, results)
+    return ConversationLines(entries, results, signals)
 }
 
 private fun entriesOf(

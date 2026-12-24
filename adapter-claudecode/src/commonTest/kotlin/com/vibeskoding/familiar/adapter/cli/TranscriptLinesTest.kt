@@ -18,7 +18,7 @@ class TranscriptLinesTest {
         val reader = TranscriptLines(file, TRANSCRIPT)
         val lines = ArrayDeque<TranscriptLine>()
         val starts = mutableListOf<Long>()
-        var end = checkNotNull(reader.end().getOrNull())
+        var end = checkNotNull(reader.endWithin(file.content.size.toLong()).getOrNull())
         while (end > 0L) {
             val page = checkNotNull(reader.pageBefore(end).getOrNull())
             assertTrue(page.start < end, "a page moves towards the start")
@@ -26,7 +26,22 @@ class TranscriptLinesTest {
             starts += page.start
             end = page.start
         }
+        assertEquals(lines.toList(), readForwards(file), "both directions give the same lines")
         return lines to starts
+    }
+
+    private suspend fun readForwards(file: TranscriptFile): List<TranscriptLine> {
+        val reader = TranscriptLines(file, TRANSCRIPT)
+        val size = file.content.size.toLong()
+        val lines = mutableListOf<TranscriptLine>()
+        var at = 0L
+        while (at < size) {
+            val ahead = checkNotNull(reader.linesFrom(at, size).getOrNull())
+            if (ahead.end == at) return lines
+            lines += ahead.lines
+            at = ahead.end
+        }
+        return lines
     }
 
     private suspend fun textsOf(content: String): List<String> =
@@ -98,17 +113,17 @@ class TranscriptLinesTest {
     fun theNewestPageOfALargeFileReadsOnlyItsEnd() = runTest {
         val file = TranscriptFile("0123456789\n".repeat(READ_BYTES))
         val reader = TranscriptLines(file, TRANSCRIPT)
-        reader.pageBefore(checkNotNull(reader.end().getOrNull()))
+        reader.pageBefore(checkNotNull(reader.endWithin(file.content.size.toLong()).getOrNull()))
         assertTrue(file.bytesRead <= 2L * READ_BYTES)
     }
 
     @Test
     fun aFileThatShrankOrCannotBeReadIsATypedError() = runTest {
-        val shrunk = TranscriptFile("a\n").apply { reportedSize = 100 }
-        assertEquals(Outcome.Failure(FileError.Changed), TranscriptLines(shrunk, TRANSCRIPT).end())
+        val shrunk = TranscriptFile("a\n")
+        assertEquals(Outcome.Failure(FileError.Changed), TranscriptLines(shrunk, TRANSCRIPT).endWithin(100L))
         assertEquals(Outcome.Failure(FileError.Changed), TranscriptLines(shrunk, TRANSCRIPT).pageBefore(50L))
         val refused = TranscriptFile("a\n").apply { refusal = FileError.NotAllowed }
-        assertEquals(Outcome.Failure(FileError.NotAllowed), TranscriptLines(refused, TRANSCRIPT).end())
+        assertEquals(Outcome.Failure(FileError.NotAllowed), TranscriptLines(refused, TRANSCRIPT).endWithin(100L))
     }
 
     @Test

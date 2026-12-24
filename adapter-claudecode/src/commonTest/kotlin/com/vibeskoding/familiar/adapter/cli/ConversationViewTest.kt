@@ -5,19 +5,20 @@ import com.vibeskoding.familiar.core.transcript.ToolField
 import com.vibeskoding.familiar.core.transcript.ToolResult
 import com.vibeskoding.familiar.core.transcript.ToolStep
 import com.vibeskoding.familiar.core.transcript.TranscriptItem
+import com.vibeskoding.familiar.host.transcript.ConversationLines
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class ConversationViewTest {
-    private fun viewOf(vararg lines: String): LinesView =
+    private fun viewOf(vararg lines: String): ConversationLines =
         conversationView(lines.mapIndexed { index, line -> TranscriptLine.Whole(index * 100L, line) })
 
     private fun assistant(blocks: String): String = """{"type":"assistant","message":{"content":[$blocks]}}"""
 
     private fun user(content: String): String = """{"type":"user","message":{"content":$content}}"""
 
-    private fun said(view: LinesView): ConversationEntry.Said = assertIs<ConversationEntry.Said>(view.entries.single())
+    private fun said(view: ConversationLines): ConversationEntry.Said = assertIs<ConversationEntry.Said>(view.entries.single())
 
     @Test
     fun aPromptAReplyAndACallAreReadInOrderWithTheirOffsets() {
@@ -101,22 +102,22 @@ class ConversationViewTest {
     fun bookkeepingSidechainsAndBrokenLinesDrawNothing() {
         val sidechain = """{"type":"assistant","isSidechain":true,"message":{"content":"x"}}"""
         val view = viewOf("{", "", "null", "[]", "[".repeat(MAX_JSON_DEPTH + 1), """{"type":"mode"}""", sidechain)
-        assertEquals(LinesView(emptyList(), emptyMap()), view)
+        assertEquals(ConversationLines(emptyList(), emptyMap()), view)
     }
 
     @Test
     fun aLargeLineIsToldByItsHead() {
-        fun large(head: String): LinesView = conversationView(listOf(TranscriptLine.Large(5L, 9L, head)))
-        val message = LinesView(listOf(ConversationEntry.Large(5L, 9L)), emptyMap())
+        fun large(head: String): ConversationLines = conversationView(listOf(TranscriptLine.Large(5L, 9L, head)))
+        val message = ConversationLines(listOf(ConversationEntry.Large(5L, 9L)), emptyMap())
         assertEquals(message, large("""{"type":"user","message":{"content":[{"type":"image"""))
         val reply = """{"message":{"type":"message","content":[{"type":"text"}]},"type":"assistant"}"""
         assertEquals(message, large(reply))
         assertEquals(
-            LinesView(emptyList(), mapOf("t" to ToolResult("", omittedBytes = 9L))),
+            ConversationLines(emptyList(), mapOf("t" to ToolResult("", omittedBytes = 9L))),
             large("""{"type":"user","message":{"content":[{"tool_use_id":"t","type":"tool_result"""),
         )
         for (head in listOf("", """{"type":"snapshot"""", """{"isSidechain":true,"type":"user"""")) {
-            assertEquals(LinesView(emptyList(), emptyMap()), large(head))
+            assertEquals(ConversationLines(emptyList(), emptyMap()), large(head))
         }
     }
 }
