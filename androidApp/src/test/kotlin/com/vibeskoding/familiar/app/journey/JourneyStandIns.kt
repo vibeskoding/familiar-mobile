@@ -1,13 +1,13 @@
 package com.vibeskoding.familiar.app.journey
 
 import com.vibeskoding.familiar.app.AndroidPlatform
-import com.vibeskoding.familiar.app.presentation.terminal.PhoneActions
 import com.vibeskoding.familiar.app.presentation.terminal.TerminalModel
 import com.vibeskoding.familiar.core.computer.NewComputer
 import com.vibeskoding.familiar.core.computer.SshAddress
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.terminal.TerminalKey
 import com.vibeskoding.familiar.host.terminal.DisplayEvents
+import com.vibeskoding.familiar.host.terminal.PhoneActions
 import com.vibeskoding.familiar.host.terminal.TerminalDisplay
 import com.vibeskoding.familiar.host.terminal.TerminalSize
 import com.vibeskoding.familiar.host.transport.HostKey

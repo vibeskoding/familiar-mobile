@@ -1,11 +1,11 @@
 package com.vibeskoding.familiar.app.terminal
 
-import com.vibeskoding.familiar.app.presentation.terminal.PhoneActions
 import com.vibeskoding.familiar.core.result.Outcome
 import com.vibeskoding.familiar.core.terminal.TerminalScreen
 import com.vibeskoding.familiar.host.agent.HostError
 import com.vibeskoding.familiar.host.terminal.FolderTrust
 import com.vibeskoding.familiar.host.terminal.OpenError
+import com.vibeskoding.familiar.host.terminal.PhoneActions
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalOpener
 import com.vibeskoding.familiar.host.terminal.TerminalPlace

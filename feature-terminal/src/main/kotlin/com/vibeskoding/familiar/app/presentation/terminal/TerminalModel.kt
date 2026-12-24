@@ -11,6 +11,7 @@ import com.vibeskoding.familiar.host.session.SessionDirectory
 import com.vibeskoding.familiar.host.session.WakeError
 import com.vibeskoding.familiar.host.terminal.DisplayEvents
 import com.vibeskoding.familiar.host.terminal.OpenError
+import com.vibeskoding.familiar.host.terminal.PhoneActions
 import com.vibeskoding.familiar.host.terminal.PlaceTerminal
 import com.vibeskoding.familiar.host.terminal.TerminalDisplay
 import com.vibeskoding.familiar.host.terminal.TerminalOpener

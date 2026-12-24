@@ -1,13 +1,13 @@
-package com.vibeskoding.familiar.app.presentation.terminal
+package com.vibeskoding.familiar.host.terminal
 
 /** What the terminal does on the phone itself. Every call follows a tap or a key of the person. */
-interface PhoneActions {
+public interface PhoneActions {
     /** The text on the clipboard, or null when there is none. */
-    fun clipboardText(): String?
+    public fun clipboardText(): String?
 
     /** Puts [text] on the clipboard; false when it did not work. */
-    fun copy(text: String): Boolean
+    public fun copy(text: String): Boolean
 
     /** Opens [address] in the browser; false when no app can. */
-    fun openLink(address: String): Boolean
+    public fun openLink(address: String): Boolean
 }
