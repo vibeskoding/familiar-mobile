@@ -96,7 +96,7 @@ dependencies). Spike IDs in the dependency column must have a recorded result be
 | E-14 | File explorer, detection, isolated decoding and read-only preview | M1 | 14 | E-11, E-07; SPK-21..SPK-24, SPK-37 | 7.75 – 19.5 (13.7) |
 | E-17 | Release engineering and key ceremony | M1 | 15 | E-01; SPK-20, SPK-30, SPK-36; owner approval of the GitHub settings batch at E-17 start (OB-06.2) | 2.5 – 5.5 (4.05) |
 | E-16 | In-app self-update | M1 | 16 | E-17; SPK-18, SPK-19 | 2.5 – 6.5 (4.6) |
-| E-18 | Settings, diagnostics and privacy | M1 | 17 | E-16 | 2.5 – 6.5 (4.6) |
+| E-18 | Settings, diagnostics and privacy | M1 | 17 | E-16 | 4 – 9.5 (6.85) |
 | E-20 | Text editing with conflict guard | M2 | 1 | E-14; SPK-25, SPK-26 | 2.75 – 6.5 (4.65) |
 | E-21 | Rich formats: HTML static preview and source edit, CSV, JSON/XML | M2 | 2 | E-20; SPK-27 | 2.5 – 7.5 (5) |
 | E-22 | Changes view (read-only git diff) | M2 | 3 | E-14 | 0.5 – 1.5 (1) |
@@ -514,9 +514,9 @@ PM-48, LC-13. SR: SR-39, SR-40. Stories: US-073 … US-077.
 | TE-78 | After `MY_PACKAGE_REPLACED`: restart FGS, reconnect, check the host hook protocol, show release notes | Service running ≤ 60 s after update (SPK-18) | E | S | P |
 | TE-162 | Pre-release channel for acceptance demos (DEC-66): Settings → "Receive pre-releases" (off by default) adds `pre` to the stable build's accepted channels (the rule in TE-75; with the stable manifest unavailable or invalid it fails closed and installs nothing from `pre`), published as a GitHub pre-release signed with the production keys; debug builds may override the manifest URL and say "debug build" on screen; release builds have no URL override | A release build with the setting off ignores `pre` manifests; on, it installs N+1 from a pre-release; a release build exposes no manifest-URL setting (S check) | U, E, S | S | P |
 
-### E-18 Settings, diagnostics and privacy (M1, order 17, 2.5 – 6.5 d)
+### E-18 Settings, diagnostics and privacy (M1, order 17, 4 – 9.5 d)
 Goal: the user can see, export and erase what the app keeps; the owner can debug without telemetry. Aspects: AR-40,
-PM-34..PM-36, PM-50, PM-55, SEC-37, SEC-38, QA-30, LC-33, LC-43. SR: SR-30, SR-31. Stories: US-078 … US-082, US-210, US-211.
+PM-34..PM-36, PM-50, PM-55, SEC-37, SEC-38, QA-30, LC-33, LC-43. SR: SR-30, SR-31. Stories: US-078 … US-082, US-210, US-211, US-240.
 
 | TE | Item | Pass/fail check | Levels | Size | Counted in |
 |---|---|---|---|---|---|
@@ -526,6 +526,8 @@ PM-34..PM-36, PM-50, PM-55, SEC-37, SEC-38, QA-30, LC-33, LC-43. SR: SR-30, SR-3
 | TE-70 | About, privacy notice, warranty notice, clear cache | Content review | U | S | US-079, US-082 |
 | TE-207 | Problem model in `shared`: the closed catalogue (codes, states, error codes, actions) and the recorder API with enum, integer and version parameters only (DEC-178) | No public recorder function takes a `String` (architecture test); an unknown value read back is dropped | U | S | US-210 |
 | TE-208 | Problem record store (JSON lines, 40 entries, 7 days, deleted when off), hooks in send, start, connect and cards, and canary tests over record, file, link and clipboard | Canaries: 0 hits; 41st entry evicts the oldest; 7 days + 1 ms is gone | U, I | M | US-210 |
+| TE-240 | Two size tables of one type in `shared-core` (`UiSizes.compact`, `UiSizes.normal`), provided by `FamiliarTheme`; the text styles, the shared components of `ui-system` and `ui-render` and the bar height of the layout policy read the active table; raw spacing steps become the named tokens of `docs/design/ui-standard.md` §3.3 (DEC-241..DEC-243, DEC-245) | A value test compares both tables with §3 of that document and proves the ratio rules and the five exceptions; the architecture test fails on a seeded screen that reads a size outside the theme; Compact golden screenshots: 0 differences | U, S, C | M | US-240 |
+| TE-241 | The setting `appearance.density` wired to the app root before the first frame, and the work per screen of `docs/design/ui-standard.md` §9. The full screenshot matrix (TE-155) runs in Normal; Compact is drawn at 360 and 1280 dp only, so the number of goldens does not double | Switching with a chat, a sheet and the terminal open: 0 lost drafts, 0 new connections, at most one terminal resize; every tapped element is 48 dp or more in Normal; 0 frames in the wrong density after a cold start | C, E, D | M | US-240 |
 
 ### E-20 Text editing with conflict guard (M2, order 1, 2.75 – 6.5 d)
 Goal: safe edits while the agent may write the same file. Aspects: AR-29a, AR-29b, RD-04, RD-05, RD-11..RD-15,

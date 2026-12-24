@@ -108,7 +108,7 @@ no restriction of its own on the session's settings: "it depends on the session;
 restrictions." Its own safeguards cover only what the phone itself does: verbatim cards, a biometric for every approval,
 no approval from a notification, and a person behind every prompt (P9, P11).
 
-**Look and feel (owner decisions, 2026-12-21):** compact and clean everywhere (P13), in the visible layout of the
+**Look and feel (owner decisions, 2026-12-21; two densities since 2026-12-25, DEC-240):** clean and proportional everywhere (P13), in the visible layout of the
 Claude Code extension for Visual Studio Code where that helps (composer footer, tool-call timeline, Explorer tree with git colours),
 built from public docs and observed UI only, with our own icons and copy (clean room). The accepted prototype is the
 reference for every screen; `05-stories.md` maps each story to its screens.
@@ -148,7 +148,7 @@ Each principle is a pass/fail gate at every milestone. A failing gate blocks the
 | P10 | Nothing leaves the app silently | Files leave only through "Save a copy" (system picker); no implicit share or open-with intent, except the one text share of DEC-116 (public key line and install command, as `text/plain`) | DEC-14, DEC-116 |
 | P11 | A person behind every prompt and approval | Every prompt and every answer starts from a user action in that moment; the host-command log of an idle run shows 0 sends and 0 answers (CAC-HUMAN) | LC-28, DEC-45 |
 | P12 | Every screen size | Every screen passes CAC-ADAPTIVE: compact, medium, expanded and large widths, compact height, portrait and landscape, folded and unfolded, split-screen, keyboard and mouse; no letterboxing, no orientation lock, nothing across a hinge | Owner requirement 8; `familiar-mobile/CLAUDE.md` §8; UX-06 |
-| P13 | Compact, clean and consistent | Every screen passes CAC-COMPACT: one 48 dp app bar at every width (40 dp at compact height), at most one quiet banner line under it, one vertical scroller per pane with sticky parent headers; the same control in the same place on every screen; one button and row scale from tokens; 8 px corners on boxes and square list rows; nothing floats except the scroll buttons, snackbars and, in the session screen only, the app bar and the composer over the full-height transcript (US-176, DEC-151; no FAB; "+" sits in the header); labels only from 840 dp where an icon is enough, values whenever they fit; every menu item with an icon | Owner design decisions, 2026-12-21 (DEC-74, DEC-75, DEC-80, DEC-84, DEC-93, DEC-96, DEC-99) |
+| P13 | Clean, proportional and consistent, in two densities: Normal (default) and Compact (DEC-240) | Every screen passes CAC-COMPACT in both densities: one app bar height at every width (60 dp in Normal, 48 dp in Compact; 48 and 40 dp at compact height), at most one quiet banner line under it, one vertical scroller per pane with sticky parent headers; the same control in the same place on every screen; one button and row scale from tokens; 8 px corners on boxes and square list rows; nothing floats except the scroll buttons, snackbars and, in the session screen only, the app bar and the composer over the full-height transcript (US-176, DEC-151; no FAB; "+" sits in the header); labels only from 840 dp where an icon is enough, values whenever they fit; every menu item with an icon | Owner design decisions, 2026-12-21 (DEC-74, DEC-75, DEC-80, DEC-84, DEC-93, DEC-96, DEC-99) |
 
 ## 6. "Like VS Code, but for prompting": capability map (requirement 7)
 
