@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.flowOf
  * The CLI versions whose message box was recorded, with the flows whose screens were recorded too. On any other version
  * no key is pressed at all; a flow that is missing is hidden and refused.
  */
-private val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
+internal val PROVEN: Map<String, Set<GuardedAction>> = mapOf(
     "2.1.348" to setOf(GuardedAction.SwitchMode, GuardedAction.Rewind),
     "2.1.357" to setOf(GuardedAction.Rewind),
 )
