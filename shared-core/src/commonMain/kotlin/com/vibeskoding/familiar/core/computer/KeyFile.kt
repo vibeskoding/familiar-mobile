@@ -2,11 +2,17 @@ package com.vibeskoding.familiar.core.computer
 
 private const val LINE_END = '\n'.code.toByte()
 private const val COMMENT = '#'
+private const val QUOTE = '"'
+private const val ESCAPE = '\\'
 private val SPACES = Regex("[ \\t\\r\\n]+")
+
+/** How the name of a key type begins, the security keys included. */
+private val KEY_TYPES = listOf("ssh-", "ecdsa-sha2-", "sk-ssh-", "sk-ecdsa-")
 
 /**
  * An `authorized_keys` file without the lines of this phone: [remaining] is every other byte unchanged, [removed] how
- * many lines went. [otherStays] says that the key is still there under another comment, so it still signs in.
+ * many lines went. [otherStays] says that a line that stays holds the key of this phone, under another comment or
+ * written in a way the app cannot read, so the key may still sign in.
  */
 public class KeyFileWithout(public val remaining: ByteArray, public val removed: Int, public val otherStays: Boolean)
 
@@ -19,10 +25,12 @@ public fun withoutPhoneKey(content: ByteArray, phoneLine: String): KeyFileWithou
     var removed = 0
     var otherStays = false
     val kept = linesOf(content).filter { line ->
-        val found = keyOf(line.decodeToString())
-        val isThisKey = found != null && found.type == phone.type && found.blob == phone.blob
-        val isOwn = isThisKey && found.comment == phone.comment
-        if (isOwn) removed++ else if (isThisKey) otherStays = true
+        val text = line.decodeToString().trim()
+        val found = keyOf(text)
+        val isOwn = found != null && found.type == phone.type && found.blob == phone.blob &&
+            found.comment == phone.comment
+        // A safety net beside the parser: whatever a line looks like, the key in it is not overlooked.
+        if (isOwn) removed++ else if (!text.startsWith(COMMENT) && phone.blob in text) otherStays = true
         !isOwn
     }
     val remaining = ByteArray(kept.sumOf { it.size })
@@ -37,18 +45,36 @@ public fun withoutPhoneKey(content: ByteArray, phoneLine: String): KeyFileWithou
 private class KeyOnLine(val type: String, val blob: String, val comment: String)
 
 /**
- * The key of one line: after the options, a word that names the type, then the key and the first word of the comment.
- * `null` for a comment line and for a line without a key.
+ * The key of one line, read as `sshd` reads it: an options field may stand first, and it ends at the first space
+ * outside quotes. `null` for a comment line and for a line without a key.
  */
 private fun keyOf(line: String): KeyOnLine? {
-    val words = line.split(SPACES).filter { it.isNotEmpty() }
-    if (words.firstOrNull()?.startsWith(COMMENT) != false) return null
-    val at = words.indexOfFirst { it.startsWith("ssh-") || it.startsWith("ecdsa-") }
-    return if (at < 0 || at + 1 >= words.size) {
+    val text = line.trim()
+    if (text.isEmpty() || text.startsWith(COMMENT)) return null
+    val fromKey = if (isKeyType(text)) text else text.substring(endOfOptions(text))
+    val words = fromKey.split(SPACES).filter { it.isNotEmpty() }
+    return if (words.size < 2 || !isKeyType(words[0])) {
         null
     } else {
-        KeyOnLine(words[at], words[at + 1], words.getOrElse(at + 2) { "" })
+        KeyOnLine(words[0], words[1], words.getOrElse(2) { "" })
     }
+}
+
+private fun isKeyType(text: String): Boolean = KEY_TYPES.any(text::startsWith)
+
+/** Where the options of a line end; `\"` is a quote inside a value and opens or closes nothing. O(length). */
+private fun endOfOptions(line: String): Int {
+    var isQuoted = false
+    var at = 0
+    while (at < line.length && (isQuoted || !line[at].isWhitespace())) {
+        if (line[at] == ESCAPE && line.getOrNull(at + 1) == QUOTE) {
+            at++
+        } else if (line[at] == QUOTE) {
+            isQuoted = !isQuoted
+        }
+        at++
+    }
+    return at
 }
 
 /** Each line with its line end, so that joining them gives the file back byte for byte. */

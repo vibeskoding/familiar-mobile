@@ -195,7 +195,8 @@
     <string name="computers_remove_forget">%1$s is forgotten on this phone.</string>
     <string name="computers_remove_key">Also remove this phone\'s key from the computer</string>
     <string name="computers_removed_key">%1$s is removed, and this phone\'s key is deleted from it.</string>
-    <string name="computers_removed_other_stays">%1$s is removed. A second line with this phone\'s key is still in ~/.ssh/authorized_keys there; delete it by hand.</string>
-    <string name="computers_removed_no_line">%1$s is removed. Its ~/.ssh/authorized_keys had no line of this phone.</string>
     <string name="computers_remove_failed">The key could not be removed, so %1$s is still here. Try again, or remove it without the key.</string>
+    <string name="computers_remove_still_signs_in">This phone\'s key still signs in there, so %1$s is still here. Delete every line with this key in ~/.ssh/authorized_keys there, and check other key files.</string>
+    <string name="computers_remove_unchecked">The lines of this phone were deleted, but the app could not check that the key is refused, so %1$s is still here. Try again.</string>
+    <string name="computers_remove_conflict">%1$s is still here: the key file changed while it was saved. The other version is in %2$s there; compare it with ~/.ssh/authorized_keys.</string>
 </resources>

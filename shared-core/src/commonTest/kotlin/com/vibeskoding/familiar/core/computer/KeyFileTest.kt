@@ -6,7 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-private const val PHONE = "restrict,pty ecdsa-sha2-nistp256 AAAA+/= familiar@Pixel 2026-12-24"
+private const val KEY = "ecdsa-sha2-nistp256 AAAA+/= familiar@Pixel 2026-12-24"
+private const val PHONE = "restrict,pty $KEY"
 
 /** US-009.2: only the lines of this phone go, every other byte stays. */
 class KeyFileTest {
@@ -28,7 +29,7 @@ class KeyFileTest {
         val others = listOf(
             "# $PHONE",
             PHONE.replace("AAAA+/=", "AAAB+/="),
-            PHONE.replace("AAAA+/=", "AAAA+/=x"),
+            PHONE.replace("AAAA+/=", "AAAA+/x="),
             "ecdsa-sha2-nistp256",
             "",
         ).joinToString("\n")
@@ -53,5 +54,24 @@ class KeyFileTest {
         val result = withoutPhoneKey(junk + "$PHONE\n".encodeToByteArray() + junk, PHONE)
         assertContentEquals(junk + junk, result.remaining)
         assertEquals(0, without("").remaining.size)
+    }
+
+    @Test
+    fun aKeyTypeWrittenInsideTheOptionsIsNotTheKeyOfTheLine() {
+        val quoted = "command=\"echo ssh-ed25519 ZZZZ\",no-pty $KEY"
+        val escaped = "command=\"say \\\"ssh-rsa x\\\" now\",from=\"10.0.0.0/8\" $KEY"
+        val result = without("$quoted\n  $escaped\n")
+        assertEquals("", result.text())
+        assertEquals(2, result.removed)
+    }
+
+    @Test
+    fun aLineThatCannotBeReadButHoldsTheKeyCountsAsStaying() {
+        val unreadable = listOf("command=\"never closed $KEY", "x-new-type@example.com AAAA+/= familiar@Pixel")
+        unreadable.forEach { line ->
+            val result = without("$line\n")
+            assertEquals("$line\n", result.text())
+            assertTrue(result.otherStays, line)
+        }
     }
 }

@@ -21,11 +21,13 @@ class PhoneKeyRemovalTest {
     private val files = FakeRemoteFiles()
     private val keys = PhoneKeys { Outcome.Success(PhonePublicKey(LINE)) }
     private val expected = mutableListOf<String?>()
+    private var signsIn: Boolean? = false
 
     private fun removal(remote: RemoteFiles = files, phone: PhoneKeys = keys) = PhoneKeyRemoval(
         FakeConnections(mutableMapOf(1L to FakeLink(remote))),
         phone,
-    ) { "digest of ${it.size} bytes" }
+        { "digest of ${it.size} bytes" },
+    ) { signsIn }
 
     @Test
     fun theLineGoesAndTheSaveNamesWhatWasRead() = runTest {
@@ -35,15 +37,39 @@ class PhoneKeyRemovalTest {
             override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?) =
                 files.replace(path, bytes, expectedSha256).also { expected += expectedSha256 }
         }
-        assertEquals(KeyRemoval.Removed(otherStays = false), removal(watched).remove(1))
+        assertEquals(KeyRemoval.Removed, removal(watched).remove(1))
         assertEquals("ssh-rsa BBBB other\n", files.contents.getValue(FILE).decodeToString())
         assertEquals(listOf<String?>("digest of ${before.length} bytes"), expected)
     }
 
     @Test
-    fun nothingIsWrittenWhenThereIsNoLineOfThisPhone() = runTest {
+    fun withoutALineOfThisPhoneOnlyTheComputerCanSayThatTheKeyIsGone() = runTest {
         files.contents[FILE] = "ssh-rsa BBBB other\n".encodeToByteArray()
-        assertEquals(KeyRemoval.NotFound, removal().remove(1))
+        assertEquals(KeyRemoval.Removed, removal().remove(1))
+        signsIn = true
+        assertEquals(KeyRemoval.StillSignsIn, removal().remove(1), "allowed from another place")
+        signsIn = null
+        assertEquals(KeyRemoval.Unchecked, removal().remove(1))
+    }
+
+    @Test
+    fun aKeyThatStaysUnderAnotherCommentIsNeverCalledRemoved() = runTest {
+        val byHand = "ssh-ed25519 AAAA by hand\n"
+        files.contents[FILE] = byHand.encodeToByteArray()
+        assertEquals(KeyRemoval.StillSignsIn, removal().remove(1))
+        files.contents[FILE] = (byHand + LINE + "\n").encodeToByteArray()
+        assertEquals(KeyRemoval.StillSignsIn, removal().remove(1))
+        assertEquals(byHand, files.contents.getValue(FILE).decodeToString(), "the own line is still taken out")
+    }
+
+    @Test
+    fun aSaveThatMetAnotherChangeNamesWhereThatVersionIs() = runTest {
+        files.contents[FILE] = "$LINE\n".encodeToByteArray()
+        val raced = object : RemoteFiles by files {
+            override suspend fun replace(path: String, bytes: ByteArray, expectedSha256: String?) =
+                Outcome.Success(Saved(otherVersion = "$path.familiar-1"))
+        }
+        assertEquals(KeyRemoval.Conflict("$FILE.familiar-1"), removal(raced).remove(1))
     }
 
     @Test

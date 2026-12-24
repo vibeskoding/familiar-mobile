@@ -189,7 +189,8 @@
     <string name="computers_remove_forget">%1$s dilupakan di ponsel ini.</string>
     <string name="computers_remove_key">Hapus juga kunci ponsel ini dari komputernya</string>
     <string name="computers_removed_key">%1$s sudah dihapus, dan kunci ponsel ini sudah dibuang dari sana.</string>
-    <string name="computers_removed_other_stays">%1$s sudah dihapus. Masih ada baris kedua dengan kunci ponsel ini di ~/.ssh/authorized_keys di sana; hapus manual.</string>
-    <string name="computers_removed_no_line">%1$s sudah dihapus. ~/.ssh/authorized_keys di sana tidak berisi baris ponsel ini.</string>
     <string name="computers_remove_failed">Kuncinya tidak bisa dihapus, jadi %1$s masih ada. Coba lagi, atau hapus tanpa membuang kuncinya.</string>
+    <string name="computers_remove_still_signs_in">Kunci ponsel ini masih bisa masuk di sana, jadi %1$s masih ada. Hapus setiap baris berisi kunci ini di ~/.ssh/authorized_keys di sana, dan periksa berkas kunci lain.</string>
+    <string name="computers_remove_unchecked">Baris ponsel ini sudah dihapus, tetapi aplikasi tidak bisa memastikan kuncinya ditolak, jadi %1$s masih ada. Coba lagi.</string>
+    <string name="computers_remove_conflict">%1$s masih ada: berkas kunci berubah saat disimpan. Versi lainnya ada di %2$s di sana; bandingkan dengan ~/.ssh/authorized_keys.</string>
 </resources>

@@ -39,6 +39,7 @@ import com.vibeskoding.familiar.host.computer.CheckTools
 import com.vibeskoding.familiar.host.computer.CheckUp
 import com.vibeskoding.familiar.host.computer.CliProfiles
 import com.vibeskoding.familiar.host.computer.KeyReplacements
+import com.vibeskoding.familiar.host.computer.KeySignInProbe
 import com.vibeskoding.familiar.host.computer.PhoneKeyRemoval
 import com.vibeskoding.familiar.host.computer.SetupProgress
 import com.vibeskoding.familiar.host.connection.BackgroundHealth
@@ -162,7 +163,8 @@ class ComputersWiring(val services: AppServices, private val io: CoroutineDispat
         val installer = SshKeyInstaller(SshjConnector(identity, io))
         val keyInstall = KeyInstallModel(repository, installer, pool)
         val checkUpModel = CheckUpModel(checkUp, profiles, background)
-        val keyRemoval = PhoneKeyRemoval(pool, identity, ::sha256Hex)
+        val probe = KeySignInProbe(repository, SshjConnector(identity, io))
+        val keyRemoval = PhoneKeyRemoval(pool, identity, ::sha256Hex, probe::stillSignsIn)
         val removal = ComputerRemovalModel(computers, keyRemoval)
         val models = ComputerModels(computers, connections, checkUpModel, keyInstall, removal)
         val phone = PhoneSide(copies) { withContext(io) { localNetworks() } }

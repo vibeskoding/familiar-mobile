@@ -68,19 +68,16 @@ internal fun RemoveQuestion(computer: Computer, choices: RemoveChoices, onKeep: 
 /** What the removal did, until the person has read it. */
 @Composable
 internal fun RemovalNotice(report: RemovalReport, onPutAway: () -> Unit) {
+    val name = report.computer
     val text = when (val result = report.result) {
-        is KeyRemoval.Removed -> if (result.otherStays) {
-            R.string.computers_removed_other_stays
-        } else {
-            R.string.computers_removed_key
-        }
-
-        KeyRemoval.NotFound -> R.string.computers_removed_no_line
-
-        KeyRemoval.Failed -> R.string.computers_remove_failed
+        KeyRemoval.Removed -> stringResource(R.string.computers_removed_key, name)
+        KeyRemoval.StillSignsIn -> stringResource(R.string.computers_remove_still_signs_in, name)
+        KeyRemoval.Unchecked -> stringResource(R.string.computers_remove_unchecked, name)
+        is KeyRemoval.Conflict -> stringResource(R.string.computers_remove_conflict, name, result.backup)
+        KeyRemoval.Failed -> stringResource(R.string.computers_remove_failed, name)
     }
     Column(Modifier.fillMaxWidth()) {
-        FamiliarText(stringResource(text, report.computer))
+        FamiliarText(text)
         FamiliarButton(stringResource(R.string.computers_put_away), onPutAway)
     }
 }

@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /** What the person is told after a removal that also touched the computer. */
 @Immutable
 data class RemovalReport(val computer: String, val result: KeyRemoval) {
-    /** The computer stays in the list while its key could not be taken off, so that it can be tried again. */
-    val isKept: Boolean get() = result == KeyRemoval.Failed
+    /** The computer stays in the list unless it refuses the key now, so that it can be dealt with there. */
+    val isKept: Boolean get() = result != KeyRemoval.Removed
 }
 
 /** Removes a computer, and on request first this phone's key from it (US-009). */
@@ -28,7 +28,7 @@ class ComputerRemovalModel(private val computers: ComputersModel, private val ke
         computers.remove(computer.id)
     }
 
-    /** Takes the key off [computer] first; the computer is forgotten unless that failed. */
+    /** Takes the key off [computer] first; the computer is forgotten only when it refuses the key then. */
     suspend fun removeWithKey(computer: Computer) {
         latest.value = null
         val report = RemovalReport(computer.label, keyRemoval.remove(computer.id))
